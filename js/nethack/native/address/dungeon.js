@@ -2332,7 +2332,7 @@ function load_exclusions(nhfp)
     nhfp=C.ptr(nhfp);
     const stackFrame=C.stackSave();
     try {
-    let ez;
+    let ez, tail = 0;
     let nez=C.local("int",0);
     C.sfi_int(nhfp,nez.address,C.literal("exclusion_count"));
     ;
@@ -2344,8 +2344,10 @@ function load_exclusions(nhfp)
         C.sfi_int16(nhfp,A84(ez),C.literal("exclusion-ly"));
         C.sfi_int16(nhfp,A85(ez),C.literal("exclusion-hx"));
         C.sfi_int16(nhfp,A86(ez),C.literal("exclusion-hy"));
-        (W87(ez,R98(C.sve)));
-        (W98(C.sve,ez));
+        W87(ez, 0);
+        if (tail) W87(tail, ez);
+        else W98(C.sve, ez);
+        tail = ez;
     }
     } finally {C.stackRestore(stackFrame); }
 }
@@ -2669,18 +2671,8 @@ function count_feat_lastseentyp(mptr,x,y)
          */
         case (C.DOOR):
             if(((Number(!!((Number(!!(C.i32(R26(A63(A96(C.svd))))||C.i32(R25(A63(A96(C.svd)))))))&&C.i32(on_level(A248(C.u),A63(A96(C.svd))))))))) {
-                let ty; let tx=C.i32((C.i32(x)-4));
-                /* Throne is four columns to left, either directly in
-             * line or one row higher or lower, and doesn't have
-             * to have been seen yet.
-             *   ......|}}}.
-             *   ..\...S}...
-             *   ..\...S}...
-             *   ......|}}}.
-             * For 3.6.0 and earlier, it was always in direct line:
-             * both throne and door on the lower of the two rows.
-             */
-                for((ty=C.i32((C.i32(y)-1)));Number(ty<=C.i32((C.i32(y)+1)));(ty=C.i32((ty+1)))) if(Number(!!(C.isok(C.i16(tx),C.i16(ty))&&(Number(C.i32((R189((A66(A101(C.svl))+Number(tx)*(C.sizes["struct rm"]*21))+Number(ty)*C.sizes["struct rm"])))==C.THRONE))))) {
+                /* Check both orientations of the throne room. */
+                for (let ty = y - 1; ty <= y + 1; ++ty) for (const tx of [x - 4, x + 4]) if(Number(!!(C.isok(C.i16(tx),C.i16(ty))&&(Number(C.i32((R189((A66(A101(C.svl))+Number(tx)*(C.sizes["struct rm"]*21))+Number(ty)*C.sizes["struct rm"])))==C.THRONE))))) {
                     (W151(A126(mptr),C.u32(1)));
                     break;
                 }

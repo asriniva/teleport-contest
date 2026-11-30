@@ -3300,10 +3300,10 @@ const threelineorder_initial = [
     [
         "BL_LEVELDESC",
         "BL_TIME",
-        "BL_CONDITION",
         "BL_WEAPON",
         "BL_ARMOR",
         "BL_TERRAIN",
+        "BL_CONDITION",
         "BL_VERS",
         "BL_FLUSH",
         "BL_FLUSH",
@@ -3922,6 +3922,8 @@ function render_status() {
         while (0);
         (y = row);
         tty_curs(C.WIN_STATUS, 1, y);
+        const rightEdge = C.ptrAdd(C.deref(C.ptrAdd(C.finalx, row, "int[2]"), "int[2]"), C.NOW, "int");
+        C.store(rightEdge, "int", 0);
         for ((i = 0); Number(((idx = C.int(C.deref(C.ptrAdd(C.deref(C.ptrAdd(C.fieldorder, row, "const enum statusfields[19]"), "const enum statusfields[19]"), i, "const enum statusfields"), "const enum statusfields")))) != C.BL_FLUSH); (i = C.int((i + 1)))) {
             if (Number(!(C.deref(C.ptrAdd(C.status_activefields, idx, "boolean"), "boolean")))) continue;
             (x = (C.deref(C.ptrAdd(C.deref(C.ptrAdd(C.tty_status, C.NOW, "struct tty_status_fields[27]"), "struct tty_status_fields[27]"), idx, "struct tty_status_fields"), "struct tty_status_fields")).x);
@@ -4190,7 +4192,7 @@ function render_status() {
 /* not rendered => same text as before */
                 (x = C.int(C.int((x + tlth))));
             }
-            C.store(C.ptrAdd(C.deref(C.ptrAdd(C.finalx, row, "int[2]"), "int[2]"), C.NOW, "int"), "int", C.int((x - 1)));
+            if (x - 1 > C.deref(rightEdge, "int")) C.store(rightEdge, "int", x - 1);
 /* reset .redraw and .dirty now that field has been rendered */
             ((C.deref(C.ptrAdd(C.deref(C.ptrAdd(C.tty_status, C.NOW, "struct tty_status_fields[27]"), "struct tty_status_fields[27]"), idx, "struct tty_status_fields"), "struct tty_status_fields")).dirty = C.FALSE);
             ((C.deref(C.ptrAdd(C.deref(C.ptrAdd(C.tty_status, C.NOW, "struct tty_status_fields[27]"), "struct tty_status_fields[27]"), idx, "struct tty_status_fields"), "struct tty_status_fields")).redraw = C.FALSE);

@@ -155,6 +155,15 @@
           "ctype": "struct mextra *",
           "bit": false,
           "const": false
+        },
+        {
+          "name": "movement",
+          "d": {
+            "t": "i16"
+          },
+          "ctype": "short",
+          "bit": false,
+          "const": false
         }
       ]
     },

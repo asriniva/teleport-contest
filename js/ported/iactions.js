@@ -182,11 +182,12 @@ export function itemactions_pushkeys(otmp, act)
         C.cmdq_add_key(C.CQ_CANNED, otmp.invlet);
         break;
     case IA_SACRIFICE:
+        C.cmdq_add_ec(C.CQ_CANNED, C.do_reqmenu);
         C.cmdq_add_ec(C.CQ_CANNED, C.dosacrifice);
         C.cmdq_add_key(C.CQ_CANNED, otmp.invlet);
         break;
     case IA_BUY_OBJ:
-        C.cmdq_add_ec(C.CQ_CANNED, C.dopay);
+        C.cmdq_add_ec(C.CQ_CANNED, C.ia_buy);
         C.cmdq_add_key(C.CQ_CANNED, otmp.invlet);
         break;
     case IA_QUAFF_OBJ:

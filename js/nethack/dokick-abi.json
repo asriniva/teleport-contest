@@ -496,7 +496,8 @@
         "olocked",
         "otrapped",
         "blessed",
-        "cursed"
+        "cursed",
+        "in_use"
       ]
     },
     "terrain": {

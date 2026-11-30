@@ -424,7 +424,7 @@ export function make_deaf(xtime, talk)
 export function make_glib(xtime)
 {
     xtime = C.int(C.int(xtime));
-    C.disp.botl = C.int((C.disp.botl) | (C.int((!C.Glib) ^ (!!xtime))));
+    C.disp.botl = C.int((C.disp.botl) | (C.int((!!C.Glib) ^ (!!xtime))));
     set_itimeout(C.propertyReference("Glib"), xtime);
     /* may change "(being worn)" to "(being worn; slippery)" or vice versa */
     if (C.uarmg)

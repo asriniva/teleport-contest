@@ -1,3 +1,4 @@
+import records from "../records.json" with {type: "json"};
 import {createNativeAddressFields} from '../native/address-fields.js';
 import {createNativeAddressNamespace} from '../native/address/mkobj.js';
 import * as CAdapter from '../../c-runtime/adapter-factories.js';
@@ -9,6 +10,7 @@ export function createMkobjEnvironment(services,layout,namespace) {
         if(layout[k]!==v)throw Error('Review changed MKOBJ ABI: '+k);
     const ptr=v=>{return CAdapter.exactAddress(v,"MKOBJ pointer exceeds exact address range",false);};
     const {env,types,memory,type,decode,kinds}=CAdapter.createScalarAdapter(services,layout,schema,ptr,{profile:"signed-enum",errors:["Review MKOBJ scalar type ","Review MKOBJ cell type ","Review MKOBJ field "]});
+    env.restoringLevel = () => env.cell(env.program_state + records.records.sinfo.fields.in_getlev.offset, "int").value;
     env.global=name=>{const g=schema.globals.find(g=>g.name===name);if(!g)throw Error('Review MKOBJ global '+name);return env.cell(env[name],g.canonical);};
     const initialized=new Set();
     const typeSize=t=>{const a=/^(.*?)\[(\d+)\]$/.exec(t);return a?typeSize(a[1])*Number(a[2]):t.includes('*')?8:env.sizes[t]??({char:1,'signed char':1,'unsigned char':1,short:2,'unsigned short':2,int:4,'unsigned int':4,long:8,'unsigned long':8})[t];};

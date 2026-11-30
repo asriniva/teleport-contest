@@ -972,7 +972,7 @@ function gd_move(grd)
                 gd_letknow(grd);
                 return -1;
             } else {
-                if (!C.Deaf) {
+                if (!C.Deaf && C.distu(grd.mx, grd.my) <= 100) {
                     C.SetVoice(grd, 0, 80, 0);
                     C.verbalize("Well, begone.");
                 }

@@ -1162,14 +1162,19 @@ function movemon_singlemon(mtmp)
             C.gd_move(mtmp);
             (mtmp.mlstmv = C.long(C.svm.moves));
         }
+        mtmp.movement = 0;
         return ((0)<<24>>24);
     }
-    if (C.DEADMONSTER(mtmp))
+    if (C.DEADMONSTER(mtmp)) {
+        mtmp.movement = 0;
         return ((0)<<24>>24);
+    }
 
     /* monster isn't on this map anymore */
-    if (C.mon_offmap(mtmp))
+    if (C.mon_offmap(mtmp)) {
+        mtmp.movement = 0;
         return ((0)<<24>>24);
+    }
 
     C.m_everyturn_effect(mtmp);
 
@@ -1322,6 +1327,7 @@ function m_consume_obj(mtmp,otmp)
     } else if (C.samePtr(otmp, C.uchain)) {
         C.unpunish(); /* frees uchain */
     } else {
+        const pyroEgg = otmp.otyp === C.EGG && otmp.corpsenm === C.PM_PYROLISK;
         let deadmimic, slimer;
         let poly, grow, heal, eyes, mstone, vis = C.int(C.canseemon(mtmp));
         let corpsenm = (C.int(((otmp.otyp == C.CORPSE) ? otmp.corpsenm : C.NON_PM)));
@@ -1359,7 +1365,7 @@ function m_consume_obj(mtmp,otmp)
             C.mcureblindness(mtmp, C.canseemon(mtmp));
         if (((ispet && deadmimic) ? 1 : 0))
             C.quickmimic(mtmp);
-        if ((((otmp.otyp == C.EGG) && (corpsenm == C.PM_PYROLISK)) ? 1 : 0))
+        if (pyroEgg)
             C.explode(mtmp.mx, mtmp.my, -11, C.d(3, 6, 1449, "m_consume_obj"), 0, C.EXPL_FIERY);
         if ((corpsenm != C.NON_PM))
             mon_givit(mtmp, C.mons[corpsenm]);
@@ -1507,7 +1513,7 @@ function meatobj(mtmp)
 
         /* lastly, edible items; yum! */
         } else {
-            /* devour */
+            const pyroEgg = otmp.otyp === C.EGG && otmp.corpsenm === C.PM_PYROLISK;
             ++count;
             if (C.cansee(mtmp.mx, mtmp.my)) {
                 /* (see above; distant_name() sometimes has side-effects */
@@ -1528,6 +1534,7 @@ function meatobj(mtmp)
             (ptr = mtmp.data);
             if (!C.samePtr(ptr, original_ptr))
                 return ((!ptr ? 2 : 1)|0);
+            if (pyroEgg) otmp2 = 0;
         }
 
         /* Engulf & devour is instant, so don't set meating */

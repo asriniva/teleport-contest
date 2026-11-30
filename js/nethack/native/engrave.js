@@ -1548,7 +1548,7 @@ function save_engravings(nhfp)
 
 function rest_engravings(nhfp)
 {
-    let ep;
+    let ep, tail = 0;
     const lth = C.uintLocal(0);
     let szeach;
 
@@ -1560,8 +1560,10 @@ function rest_engravings(nhfp)
         ep = C.newengr(lth.value);
         C.Sfi_engr(nhfp, ep, "engraving");
         szeach = ep.engr_szeach;
-        ep.nxt_engr = C.head_engr;
-        C.head_engr = ep;
+        ep.nxt_engr = 0;
+        if (tail) tail.nxt_engr = ep;
+        else C.head_engr = ep;
+        tail = ep;
         C.setEngrText(ep,C.actual_text,C.engr_text_space(ep)); /* Andreas Bormann */
         C.setEngrText(ep,C.remembered_text,C.engrText(ep,C.actual_text) + szeach);
         C.setEngrText(ep,C.pristine_text,C.engrText(ep,C.remembered_text) + szeach);

@@ -2086,12 +2086,6 @@ function fprefx(otmp)
         } else if ((((((otmp.otyp == C.APPLE) && otmp.cursed) ? 1 : 0) && !C.Sleep_resistance) ? 1 : 0)) {
             ; /* skip core joke; feedback deferred til fpostfx() */
 
-        /* KMH -- Why should Unix have all the fun?
-           We check MACOS before UNIX to get the Apple-specific apple
-           message; the '#if UNIX' code will still kick in for pear. */
-        } else if ((otmp.otyp == C.APPLE)) {
-            C.pline("Delicious!  Must be a Macintosh!");
-
         } else if ((((otmp.otyp == C.APPLE) || (otmp.otyp == C.PEAR)) ? 1 : 0)) {
             if (!C.Hallucination) {
                 C.pline("Core dumped.");

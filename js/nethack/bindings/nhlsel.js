@@ -15,6 +15,12 @@ export function createNhlselEnvironment(services,L,source) {
     const ref=(get,set)=>({get value(){return get();},set value(v){set(v);}});
     const withRefs=(spec,fn)=>{const saved=services.stackSave();try{const cells=spec.map(([p,size,kind])=>{const at=services.stackAlloc(size);if(kind==='pointer')view().setBigUint64(at,raw(p.value),true);else if(size===8)view().setBigInt64(at,BigInt(p.value??0),true);else view().setInt16(at,Number(p.value??0),true);return at;});const result=fn(...cells);spec.forEach(([p,size,kind],i)=>{p.value=kind==='pointer'?Number(view().getBigUint64(cells[i],true)):size===8?view().getBigInt64(cells[i],true):view().getInt16(cells[i],true);});return result;}finally{services.stackRestore(saved);}};
     const env=Object.assign(Object.create(services),L,{address,selection,rect,ref,coordxy:v=>Number(BigInt.asIntN(16,BigInt(v))),int:v=>Number(BigInt.asIntN(32,BigInt(v))),max:Math.max,
+        copySelectionMap(source) {
+            const size = L.COLNO * L.ROWNO + 1;
+            const map = services.alloc(size);
+            copy(map, source, size);
+            return map;
+        },
         copySelection:(a,b)=>copy(a,b,L.selectionSize),copyRect:(a,b)=>copy(a,b,L.rectSize),rectLocal:input=>{const at=services.stackAlloc(L.rectSize);copy(at,input,L.rectSize);return rect(at);},charArrayLocal:n=>services.stackAlloc(n),
         SP_COORD_PACK:(x,y)=>BigInt((x&255)+((y&255)<<16)),SP_COORD_PACK_RANDOM:f=>BigInt(L.SP_COORD_IS_RANDOM|f),
         cg:{zeroNhRect:global(0)},gc:{},gx:{},gy:{},svn:{},svr:{rooms:new Proxy({}, {get(t,k){return /^\d+$/.test(String(k))?room(global(5)+Number(k)*L.roomSize):Reflect.get(t,k);}})},

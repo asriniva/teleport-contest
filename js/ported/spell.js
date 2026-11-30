@@ -320,6 +320,11 @@ export function learn()
     let costly = 1, faded_to_blank = 0;
     let book = C.svc.context.spbook.book;
 
+    if (!book) {
+        C.svc.context.spbook.delay = 0;
+        C.svc.context.spbook.o_id = 0;
+        return 0;
+    }
     /* JDS: lenses give 50% faster reading; 33% smaller read time */
     if (C.svc.context.spbook.delay && C.ublindf
         && C.ublindf.otyp == C.LENSES && C.rn2(2, 366, 'learn'))

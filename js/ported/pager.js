@@ -1521,8 +1521,10 @@ export function do_screen_description(cc, looked, sym, out_str, firstmatch, for_
             if (look_buf[0] != 0)
                 firstmatch.value = look_buf;
             if (C.loadChar(firstmatch.value)) {
-                C.Sprintf(temp_buf, " (%s", firstmatch.value);
+                C.Snprintf("do_screen_description", 1611, temp_buf, C.BUFSZ, " (%s", firstmatch.value);
                 C.callLocal(add_quoted_engraving, cc.x, cc.y, temp_buf, C.FALSE);
+                const room = Math.max(0, C.BUFSZ - 2 - C.strlen(out_str));
+                if (C.strlen(temp_buf) > room) C.storeCharAt(temp_buf, room, 0);
                 C.Strcat(temp_buf, ")");
                 C.strncat(out_str, temp_buf,
                                C.BUFSZ - C.strlen(out_str) - 1);
@@ -2067,6 +2069,7 @@ export function look_engrs(nearby)
     let e;
     const lookbuf = C.automaticBuffer("look_engrs.lookbuf", C.BUFSZ);
     const outbuf = C.automaticBuffer("look_engrs.outbuf", C.BUFSZ);
+    const obscured = C.automaticBuffer("look_engrs.obscured", C.QBUFSZ);
     let x, y;
     const lo_x = C.cell("coord");
     const lo_y = C.cell("coord");
@@ -2082,6 +2085,7 @@ export function look_engrs(nearby)
     for (y = C.short(lo_y.value); y <= hi_y.value; y++) {
         for (x = C.short(lo_x.value); x <= hi_x.value; x++) {
             C.storeCharAt(lookbuf, 0, 0);
+            C.storeCharAt(obscured, 0, 0);
             if (!C.levl[x][y].seenv)
                 continue;
             /* this won't find remembered engravings which aren't there
@@ -2111,8 +2115,7 @@ export function look_engrs(nearby)
                 ++count;
             } else {
                 /* engraving or grave covered by object(s) */
-                C.Snprintf("look_engrs", 2190, C.eos(lookbuf), (C.BUFSZ) - C.strlen(lookbuf),
-                         ", obscured by %s", C.encglyph(glyph));
+                C.Sprintf(obscured, ", obscured by %s", C.encglyph(glyph));
                 glyph = is_headstone ? C.cmap_to_glyph(C.S_grave)
                                      : C.engraving_to_glyph(e);
                 ++count;
@@ -2140,8 +2143,9 @@ export function look_engrs(nearby)
                         C.coord_desc(x, y, coordbuf, cmode));
                 C.Sprintf(C.eos(outbuf), "%s ", C.encglyph(glyph));
                 /* guard against potential overflow */
-                C.storeCharAt(lookbuf, (C.BUFSZ) - 1 - C.strlen(outbuf), 0);
+                C.storeCharAt(lookbuf, (C.BUFSZ) - 1 - C.strlen(outbuf) - C.strlen(obscured), 0);
                 C.Strcat(outbuf, lookbuf);
+                C.Strcat(outbuf, obscured);
                 C.putmixed(win, 0, outbuf);
             }
         }

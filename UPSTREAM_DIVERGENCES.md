@@ -1,3 +1,113 @@
+## Phase II Base bug fixes (2026-11-30)
+
+The target is NetHack 5.0.1-0 at `f08b2abe3`. The reference executable was
+compiled from the patched copy in `nethack-c/recorder` with the inherited contest
+build script and patches, macOS Command Line Tools SDK, fixed build epoch
+1777723200 and the recorder's wizard-enabled sysconf. The pinned submodule is
+the pristine source. The JS game still uses its own tty implementation,
+input transport, shadow recorder, terminal emulator and snapshot serializer.
+The bundled game data and the translated routines listed below are workspace
+changes. No new runtime dependency is required.
+
+**Current validation.** Of 44 historical public input recipes recorded anew
+against Phase II C, 42 passed. Of 11,405 input boundaries, 11,382 had
+byte-identical serialized screens and 11,396 had identical cursor triples.
+1,422 of 1,423 animation frames matched in both screen bytes and cursor.
+All 805,880 ordered RNG operations, arguments and results matched. There
+were no extra screens, frames or RNG calls. Source locations in RNG log lines
+were excluded. The frozen runner independently reported the same totals.
+The historical Phase I 44/44 was measured against a different executable.
+
+Both runs used the same seeds, keys, options, local game dates and New York
+timezone. JS used `TELEPORT_RECORDING_EPOCH=1796032800` to match the
+standard-time setting of the November C recording process. The legacy JS
+replay default models the earlier recording season. The default JS HOME
+comes from `js/recording-profile.js`; the C recorder creates a temporary
+HOME for a recipe without an explicit configuration path.
+
+| Remaining replay | Observed difference |
+|---|---|
+| 7, Rogue snake swamp | 16 screens and one animation frame differ. The Advanced options menu shows `v - undo [true]` in C and `v - use_inverse [true]` in JS. Subsequent keys select different rows. The option and move rollback are deferred to the undo work. |
+| 2200, Wizard quaff/zap/read | Seven screens differ. Config help shows a recorder-specific path and the command lists have different rows and pagination, including the missing undo/redo entries. |
+
+The numbers refer to [the upstream commit and behavior catalogue](phase2/BUGFIXES.md).
+Locations below are modules in `js/ported/`; edits also cover their existing
+optimized counterparts under `js/nethack/native/` when present. The JS port
+simulates C storage, so a stale pointer can refer to a different live game
+object and an unchecked write can change an adjacent field.
+
+| Fix | Location | Change and effect |
+|---|---|---|
+| 1, 23, 28, 34 | shk | Check container ownership when pricing theft, advance shopkeeper and bill iterators on every pass, and use the shop room index when blocking a door. |
+| 2, 6 | mhitu, mon, timeout | Skip armor reduction on total digestion. Explode ingested pyrolisk eggs and handle a cube killed by the explosion. |
+| 3, 4, 25 | pager, hacklib | Bound long engraving descriptions, reserve room for a complete encoded glyph and skip the trailing byte write for a zero-size buffer. |
+| 5, 7–9 | spell, uhitm, zap, priest, mkobj | Clear study state on book loss, propagate weapon consumption through hit processing, and clear or recheck the current wand after destructive effects. |
+| 10, 13 | trap, object-chain | Look up surviving inventory and saddle objects by ID after lava or a mine can consume them. |
+| 11, 12 | dbridge, steal and their bindings | Relocate a worm with its segments and snapshot worn armor before floor effects destroy it so monster extrinsics can be updated. |
+| 14–16 | pickup, bones, dokick, dog | Mark a bag in use through its explosion, avoid dropping or freeing it mid-effect and place arriving monsters before restoring their shape. |
+| 17 | lua-sandbox | Reuse the outer jump target on nested calls within one Lua state. The old JS binding restored the outer target after return but intercepted timeouts raised inside the nested call. |
+| 36 | restore | No source change. Floor objects are already placed before the hiding check in this port. Verified by inspection only. |
+| 18–21 | dungeon, polyself, insight, potion | Recognize the mirrored Ludios throne, stop superseded form changes, print born/died totals and refresh status for slippery fingers. |
+| 22, 24, 30, 33 | mkroom, mkobj, restore, save, engrave, dungeon and lifecycle bindings | Restore subrooms by saved index, suppress crysknife rerolls during level load, retain chain order and round-trip the hero's disguise using the spare save slot. |
+| 26, 29, 32, 37, 39 | options, cmd, allmain, turn-loop | Honor disabled permanent inventory, preserve the previous key binding for reporting, parse the delete key spelling, suppress a spurious alias and honor tutorial decor. |
+| 27, 40 | wintty, topl | Lay out weapon and armor before conditions, erase a shrinking right-aligned status field, and start a fresh line after a no-history message. |
+| 31, 35 | game-assets.json and manifest | Sort Lua callbacks and serialized table keys, and unlock the water-vault chest containing glass. |
+| 38, 41, 42 | selvar, nhlsel, nhlua, sp_lev | Copy the whole selection map, maintain selection bounds, decode string booleans and pad ragged map rows. |
+| 43–45 | lock, iactions, cmd, shk, item-inventory, special-interactions and command ABI | Clear stale lock targets, queue the chosen offering and route an inventory purchase through selected-item billing with a full affordability check. |
+
+Additional reference differences found with replay include the meat theme room,
+the Monk and Tourist levels, Knox exclusions, Medusa placement, tutorial,
+quest and encyclopedia text. The asset manifest identifies the updated members
+and their hashes. Quest messages reuse one Lua interpreter per game as in
+`questpgr.c`. The tty advertises the permanent-inventory option, the apple
+message uses the recorder's Unix branch, and MDLIB identifies the target as
+Teleport Work-in-progress. These latter settings reflect inherited recorder
+patches 007–009. They affect visible menus, messages and the banner. Advertising
+the tty option does not implement a persistent inventory window.
+
+The other replay-driven changes have the following scope.
+
+| Location | Reference behavior and validation |
+|---|---|
+| `restore`, its schema and layout, `mon`, `monmove`, `vault` | Clear movement when restoring monsters from bones and when processing inactive monsters. Skip the off-map guard redraw and limit its farewell to squared distance 100. The escort, ten-deaths and Tourist stress replays match. |
+| `pickup`, `cmd`, command bindings and layout | Count eligible tipping destinations before prompting, name the surface and skip an empty destination menu. Offer prayer, engraving, attributes, message recall and conditional jumping in the self-action menu. The Wizard wishlist replay matches all 303 screens. Each individual action has not been replayed separately. |
+| `mdlib`, `version`, `runtime-info-abi.json`, bundled history/options | Use the reference build identity, build-options text and revised history. Accept save headers in the inclusive reference version range subject to feature and entity checks. Both version-check implementations accepted 5.0.0 and 5.0.1 and rejected versions immediately outside the interval. This checks the header gate only. |
+| `nhlua` and Lua sandbox | Read the pinned C Lua header version/copyright for the NetHack build report without constructing an interpreter or consuming game RNG. The JS interpreter and bytecode codec still target Lua 5.4.8. Full Lua 5.5.1 language/library behavior is unverified. The in-game report follows the prepared C build. Direct timeout checks sent an inner call's timeout to the outer call and kept independent Lua states separate. |
+| `shk`, inventory actions and ABI | In the normal bookstore action menu, buying the 178-zorkmid scroll reduced gold from 690 to 512, cleared its unpaid flag and reduced the bill from one entry to zero. This focused test used the historical bookstore fixture assets. The partly used stack and insufficient-credit cases have source comparisons only. |
+
+All 157 bundle members and the bundle itself were checked against the asset
+manifest. The public sessions sample ordinary gameplay and do not exercise
+every curated trigger. The private Phase II Base sessions are unavailable.
+The initial curated implementation passed 24/44 before the replay-driven
+updates. The previous shop-only checkpoint is retained below.
+
+**Remaining Phase II plan.** Wire the session adapter to the existing input
+boundary and pass launch configuration through to the game. Implement undo
+and redo there, including the visible option and command rows. Then verify
+Livesnap export/import by continuing both sides of a command-boundary save.
+Finish with the extension API and compare Quendor against the worked example.
+
+## Historical initial Phase II shop checks (2026-11-30)
+
+Workspace edits to the Phase I JavaScript port implement three observable fixes
+listed in `phase2/BUGFIXES.md` for the Phase II C target `f08b2abe3`.
+Both `js/ported/shk.js` and the optimized copy in
+`js/nethack/native/address/shk.js` contained the old logic.
+
+| Reference fix | Routine | Change and observable effect |
+|---|---|---|
+| #1, `b86120d09` | `stolen_value` | Apply inventory pricing only when the container is carried. An in-transit container now includes chargeable contents and contained gold in the theft value. |
+| #23, `3c71a7ccf` | `alter_cost` | Resume the search at the next monster. An item billed by a later shopkeeper can be repriced without looping on the first shopkeeper. |
+| #28, `020f0f3d2` | `gem_learned` | Advance the bill pointer on every iteration. A used-up item whose object cannot be found no longer prevents later matching gems on the bill from being repriced. |
+
+Isolated before/after checks exercised the translated routines with controlled
+dependencies. They reproduced the old charge classification, repeated shopkeeper
+and stale gem price, and passed the new expectations. The existing standalone
+shop replay passed 14 cases and 147 checks against the historical Phase I C
+fixture, including purchases and cross-fed saves. That replay covers ordinary
+shop behavior. Exact Phase II recordings for the three edge cases and the
+Phase II score remain unverified. Earlier public scores below are historical.
+
 ## Phase II runtime source declaration (2026-11-30)
 
 The root `package.json` declares `js/` in `phase2.sources`. The Phase I

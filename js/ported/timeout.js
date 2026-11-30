@@ -449,8 +449,6 @@ export function slimed_to_death(kptr)
      * [formerly implicit] change of form; polymon() takes care of that.
      * Temporarily ungenocide if necessary.
      */
-    if (C.emits_light(C.gy.youmonst.data))
-        C.del_light_source(C.LS_MONSTER, C.monst_to_any(C.gy.youmonst));
     save_mvflags = C.svm.mvitals[C.PM_GREEN_SLIME].mvflags;
     C.svm.mvitals[C.PM_GREEN_SLIME].mvflags = save_mvflags & ~C.G_GENOD;
     /* become a green slime; also resets youmonst.m_ap_type+.mappearance */

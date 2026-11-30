@@ -172,8 +172,8 @@
     {
       "path": "Mon-loca.lua",
       "mode": 420,
-      "bytes": 3738,
-      "sha256": "3dbeb40cd45fe4b28c7c0d36bc8e6b182eebde70dfa6008a1b89a81293aaf140"
+      "bytes": 3144,
+      "sha256": "ca4ab4817917fc92d8aef0f80788c8d45781c860e3b14cc630cb38a8522ff18f"
     },
     {
       "path": "Mon-strt.lua",
@@ -304,8 +304,8 @@
     {
       "path": "Tou-fila.lua",
       "mode": 420,
-      "bytes": 980,
-      "sha256": "7961d770c6bcfbb0032ba92d3fc208427e9510741a409d481beabc1fa108c766"
+      "bytes": 1236,
+      "sha256": "460185e74d4a40f49e1d44718ec04aabefd2057c6633d287724338428c5821f0"
     },
     {
       "path": "Tou-filb.lua",
@@ -322,14 +322,14 @@
     {
       "path": "Tou-loca.lua",
       "mode": 420,
-      "bytes": 6147,
-      "sha256": "595f7f6265dd3346624aa6de81e7093b05705e67f8c73ed39e75b54caf213d82"
+      "bytes": 7314,
+      "sha256": "f1561d42fc63ce332c30d857e31f4f64a916c3b13677e1373937247f08d06571"
     },
     {
       "path": "Tou-strt.lua",
       "mode": 420,
-      "bytes": 4895,
-      "sha256": "ed2ad657aba1789bda47e02c2bfbffe5390b5d30a9f12f9de37feb9d1eda760a"
+      "bytes": 5662,
+      "sha256": "09102824f13a150cb15ead29e370f5e77dfaf472e6d777827da36568bf275030"
     },
     {
       "path": "Val-fila.lua",
@@ -515,7 +515,7 @@
       "path": "data",
       "mode": 420,
       "bytes": 287177,
-      "sha256": "a2f419019ba4e8b83b2b8409980dd0a1b9395b5454315337a293513b96f6c4c5"
+      "sha256": "7e4b91b40dfbb87cca72db3c37b1d6908d1330c899a775952ad33367a11f3816"
     },
     {
       "path": "dungeon.lua",
@@ -580,8 +580,8 @@
     {
       "path": "history",
       "mode": 420,
-      "bytes": 21879,
-      "sha256": "f1dbd5d61b8782c15250794fc9a0571f544d86d6f45f2206e3ed9de8716b34f9"
+      "bytes": 21878,
+      "sha256": "b6e9e8ac60d34e5ad05847a61d5405c6bf3aeae61f76d71a0dd98647fd51a50b"
     },
     {
       "path": "juiblex.lua",
@@ -598,8 +598,8 @@
     {
       "path": "knox.lua",
       "mode": 420,
-      "bytes": 6883,
-      "sha256": "7ce25a67ea55484a10d5893be5e0abe1d01f2a36f675a6521c0937b36766a4d5"
+      "bytes": 7261,
+      "sha256": "01cf4b37938586f611caf0b5a6fd2fbde7ff87f2d9eeaa73c1c989755893361d"
     },
     {
       "path": "license",
@@ -622,8 +622,8 @@
     {
       "path": "medusa-1.lua",
       "mode": 420,
-      "bytes": 4742,
-      "sha256": "bf0b7ae4538e172cbdd2d1b76764c67b42167de0f2a76773d86b96c2a9a36b75"
+      "bytes": 4696,
+      "sha256": "05a29ce8902d269da20a286e3dd731a3c82a1d63ae62534ceb4cda45f97ad20a"
     },
     {
       "path": "medusa-2.lua",
@@ -712,14 +712,14 @@
     {
       "path": "nhcore.lua",
       "mode": 420,
-      "bytes": 4817,
-      "sha256": "45c42ace2fe61acea1d4202bf1fc040937275d5d9b20d1898358b4a95d6afd94"
+      "bytes": 5146,
+      "sha256": "13c0b3b1999099774d101dd4e25783267b7f52d868e6195318d7755bb38c561b"
     },
     {
       "path": "nhlib.lua",
       "mode": 420,
-      "bytes": 7101,
-      "sha256": "5ea21df2d77e0fbde7e5e96167c907986b332458326a0568be87b33929e5daf0"
+      "bytes": 7430,
+      "sha256": "7befb71c6650e9f701ff4d97a0d2aadb08215fbde12209805690d43019f2918d"
     },
     {
       "path": "opthelp",
@@ -730,8 +730,8 @@
     {
       "path": "options",
       "mode": 420,
-      "bytes": 1629,
-      "sha256": "e4367bc887b7d1d763eb87040c1acc91392849657dcfef20cef3d09d7d6ca72e"
+      "bytes": 1635,
+      "sha256": "fda9f891ac8621548180db28a06f078a30f61a68074fe0edb77b42f835de63b8"
     },
     {
       "path": "optmenu",
@@ -766,8 +766,8 @@
     {
       "path": "quest.lua",
       "mode": 420,
-      "bytes": 132016,
-      "sha256": "93258f0b61014269d718b3e26cc4e5384680083d5ff1ee0312c7f4065da2e9d2"
+      "bytes": 132790,
+      "sha256": "6de353768c8893157b5dbea2499ab33955bcd9b26ede40c761a6986b99b43a94"
     },
     {
       "path": "record",
@@ -856,8 +856,8 @@
     {
       "path": "themerms.lua",
       "mode": 420,
-      "bytes": 33949,
-      "sha256": "bcd213626a0d773c2149abe53eb0623caa944cde7e89d42f2f7446a486945fbb"
+      "bytes": 34441,
+      "sha256": "969094f9016249410a7674edb9fbce7264b33db25532f72666eb5f3b97e141e9"
     },
     {
       "path": "tower1.lua",
@@ -886,8 +886,8 @@
     {
       "path": "tut-1.lua",
       "mode": 420,
-      "bytes": 14907,
-      "sha256": "1e97aeb8d9e393db218353f21b4b4ae898d3581ede842998db76dabf5230c681"
+      "bytes": 15343,
+      "sha256": "7010d0a80d43ae1772f5a6cdf56c68a0ecf6768f9ddb0fe147a03598276e0b77"
     },
     {
       "path": "tut-2.lua",
@@ -945,10 +945,10 @@
     }
   ],
   "fileCount": 157,
-  "totalBytes": 1533749,
-  "bundleSha256": "6efb6155a2861536bc335e3be7a80c2b00148725f0cd304789d2827bc8ad68ba",
+  "totalBytes": 1538042,
+  "bundleSha256": "eb05513326469e015588a3a4829845af996c76e828d3e5ea8bd66b7a9b0fd32e",
   "provenance": {
-    "source": "Exact assets embedded by the sealed complete prepared original-C reference; prepared configured data, not a claim of pristine upstream bytes.",
+    "source": "Phase I prepared asset bundle with the Phase II updates listed below.",
     "upstream": "16ff59115315917b93185d026aeefea06db9b0f4",
     "profile": "complete prepared original C, SDK musl/TRE, C Lua5.4.8, C ncurses/ncompress; native ABI transport in C",
     "buildEnvironment": {
@@ -959,7 +959,8 @@
     "preparedPristineDifferencesSha256": "0c5ecda6f3dcc297239cf8ede9fc1dc40d9c456c13588851115cf8c1abe09acd",
     "exporterSha256": "e0f2b676ced924b24707bc827d365b9e6d81acc5117b23ba7e8fc2322f29237f",
     "originalCBuilderSha256": "3e04307c9c0fd1ce68247df53ff3b270f2e1e1635d97e030c4d22f897274855a",
-    "loaderSha256": "b7aefae920fc399567121b119403eb7a4e0770a3dc5255b31d672d935fe6aa6e"
+    "loaderSha256": "b7aefae920fc399567121b119403eb7a4e0770a3dc5255b31d672d935fe6aa6e",
+    "phase2": "Applied the callback changes to nhcore.lua and nhlib.lua. Copied from the installed f08b2abe3 recorder: Mon-loca.lua, Tou-fila.lua, Tou-loca.lua, Tou-strt.lua, data, knox.lua, medusa-1.lua, quest.lua, themerms.lua, tut-1.lua, history, options."
   },
   "licenses": {
     "NetHack": "Verbatim original game license is both the /nethack/license bundle member and game-assets.LICENSE.",

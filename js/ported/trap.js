@@ -1,3 +1,4 @@
+import {findObjectOnChain} from "./object-chain.js";
 // Source-faithful configured TRAP policy; typed C ABI/memory helpers are injected.
 
 import { C } from "../c-runtime/context.js";
@@ -2993,6 +2994,7 @@ export function trapeffect_landmine(mtmp, trap, trflags)
         let forcebungle = C.cast("i8", Number((C.binary("u32", "&", trflags, 4)) !== C.cast("u32", 0)));
         let steed_mid = C.cast("u32", 0);
         let saddle = C.cast({"pointer":"struct obj"}, 0);
+        let saddleId = 0;
         if (C.truth(Number(C.truth((Number(C.truth((Number(C.truth((Number(C.truth(C.read(C.field(C.offset(C.field(C.global("u"), "you", "uprops"), C.constant("LEVITATION"), 24), "prop", "intrinsic"), "i64"))
             || C.truth(C.read(C.field(C.offset(C.field(C.global("u"), "you", "uprops"), C.constant("LEVITATION"), 24), "prop", "extrinsic"), "i64")))))
             && C.truth(Number(!C.truth(C.read(C.field(C.offset(C.field(C.global("u"), "you", "uprops"), C.constant("LEVITATION"), 24), "prop", "blocked"), "i64")))))))
@@ -3030,6 +3032,7 @@ export function trapeffect_landmine(mtmp, trap, trflags)
             C.callLocal(steedintrap, trap, C.cast({"pointer":"struct obj"}, 0));
             C.write(C.data("trapeffect_landmine__recursive_mine"), "i8", (C.cast("i8", 0)));
             (saddle = C.cast({"pointer":"struct obj"}, C.api(732, C.constant("SADDLE"), C.read(C.field(C.global("u"), "you", "ux"), "i16"), C.read(C.field(C.global("u"), "you", "uy"), "i16"))));
+            if (saddle) saddleId = C.read(C.field(saddle, "obj", "o_id"), "u32");
             C.api(737, 131072n, (C.binary("i32", "+", ((C.truth(C.cast("i32", C.api(733))) ? ((C.api(734, C.literal("trap.c"), 2581, (C.literal("trapeffect_landmine"))), C.api(735, 35))) : C.api(736, 35))), (41))));
             C.api(742, 262144n, (C.binary("i32", "+", ((C.truth(C.cast("i32", C.api(738))) ? ((C.api(739, C.literal("trap.c"), 2582, (C.literal("trapeffect_landmine"))), C.api(740, 35))) : C.api(741, 35))), (41))));
             C.api(743, C.constant("A_DEX"), (C.cast("i8", 0)));
@@ -3041,10 +3044,11 @@ export function trapeffect_landmine(mtmp, trap, trflags)
         C.api(744, ((C.truth(((Number(C.truth(C.read(C.field(C.offset(C.field(C.global("u"), "you", "uprops"), C.constant("HALF_PHDAM"), 24), "prop", "intrinsic"), "i64"))
             || C.truth(C.read(C.field(C.offset(C.field(C.global("u"), "you", "uprops"), C.constant("HALF_PHDAM"), 24), "prop", "extrinsic"), "i64")))))) ? (C.binary("i32", "/", (C.binary("i32", "+", damage, 1)), 2)) : damage)), C.literal("land mine"), C.cast("i8", 0));
         C.callLocal(blow_up_landmine, trap);
-        if (C.truth(Number(C.truth(Number(C.truth(steed_mid)
-            && C.truth(saddle)))
-            && C.truth(Number(!C.truth(C.read(C.field(C.global("u"), "you", "usteed"), {"pointer":"struct monst"})))))))
-            C.callLocal(keep_saddle_with_steedcorpse, steed_mid, C.read(C.field(C.field(C.global("svl"), "instance_globals_saved_l", "level"), "anonymous_473_9", "objlist"), {"pointer":"struct obj"}), saddle);
+        if (steed_mid && saddleId && !C.read(C.field(C.global("u"), "you", "usteed"), {"pointer":"struct monst"})) {
+            const floor = C.read(C.field(C.field(C.global("svl"), "instance_globals_saved_l", "level"), "anonymous_473_9", "objlist"), {"pointer":"struct obj"});
+            saddle = findObjectOnChain(C, saddleId, floor);
+            if (saddle) C.callLocal(keep_saddle_with_steedcorpse, steed_mid, floor, saddle);
+        }
         C.api(745, C.read(C.field(C.global("u"), "you", "ux"), "i16"), C.read(C.field(C.global("u"), "you", "uy"), "i16"));
         /* update trap symbol */
         /* fall recursively into the pit... */
@@ -8392,6 +8396,7 @@ export function lava_effects()
                 else
                 if (C.truth(C.bit(C.field(obj, "obj", "in_use"), 2, 1)))
                 {
+                    const nextId = obj2 ? C.read(C.field(obj2, "obj", "o_id"), "u32") : 0;
                     if (C.truth(C.read(C.field(obj, "obj", "owornmask"), "i64")))
                     {
                         if (C.truth(usurvive))
@@ -8403,6 +8408,10 @@ export function lava_effects()
                     }
                     C.api(1938, obj);
                     (burncount = C.cast("i32", C.binary("i32", "+", burncount, 1)));
+                    if (nextId) {
+                        const inventory = C.read(C.field(C.global("gi"), "instance_globals_i", "invent"), {"pointer":"struct obj"});
+                        if (!findObjectOnChain(C, nextId, inventory)) obj2 = inventory;
+                    }
                 }
             }
             if (C.truth(Number(C.truth(C.cast("i32", usurvive)) && C.truth(Number(burncount > burnmesgcount)))))

@@ -86,6 +86,7 @@ export function enableDbridge(environment, layouts) {
             return field('struct u_event', event, ['uopened_dbridge', 'uheard_tune'][i], transport
                 .uint(v));
         },
+        rloc_to: (mon, x, y) => resolve('rloc_to')(address(mon), x, y),
         phraseBuffer: () => phrase,
     });
     for (const name of ['rn2', 'rnd']) local[name] = (n, line, caller) => {

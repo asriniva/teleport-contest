@@ -2220,7 +2220,7 @@ export function place_object(otmp, x, y)
         && Number(C.i32(y) < 21))))
         || ((C.__assert_fail(C.literal("x >= 0 && x < COLNO && y >= 0 && y < ROWNO"), C.literal("mkobj.c"), 2327, (C.literal("place_object"))), 0))))));
     (otmp2 = C.cell(((C.field(C.field(C.svl, "instance_globals_saved_l", "level").address, "dlevel_t", "objects").address + Number(x) * (8 * 21)) + Number(y) * 8), "struct obj *").value);
-    C.obj_no_longer_held(otmp);
+    if (!C.restoringLevel()) C.obj_no_longer_held(otmp);
     if (Number(C.i32(C.field(otmp, "obj", "otyp").value) == C.BOULDER)) {
         if (Number(!!(Number(!(otmp2)) || Number(C.i32(C.field(otmp2, "obj", "otyp").value) != C.BOULDER)))) C.block_point(C.i32(x), C.i32(y));
         /* vision */
@@ -2663,6 +2663,8 @@ export function dealloc_obj(obj)
     }
     if (Number(obj == C.field(C.gt, "instance_globals_t", "thrownobj").value)) (C.field(C.gt, "instance_globals_t", "thrownobj").value = 0);
     if (Number(obj == C.field(C.gk, "instance_globals_k", "kickedobj").value)) (C.field(C.gk, "instance_globals_k", "kickedobj").value = 0);
+    const wand = C.field(C.gc, "instance_globals_c", "current_wand");
+    if (obj === wand.value) wand.value = 0;
     if (Number(obj == C.field(C.field(C.field(C.svc, "instance_globals_saved_c", "context").address, "context_info", "tin").address, "tin_info", "tin").value)) {
         (C.field(C.field(C.field(C.svc, "instance_globals_saved_c", "context").address, "context_info", "tin").address, "tin_info", "tin").value = 0);
         (C.field(C.field(C.field(C.svc, "instance_globals_saved_c", "context").address, "context_info", "tin").address, "tin_info", "o_id").value = C.u32(0));

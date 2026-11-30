@@ -731,16 +731,20 @@ export function do_entity(etmp)
         C.pline("Moving %s", e_nam(etmp));
         C.iflags.last_msg = save_plnmsg;
     }
-        if (!C.samePtr(etmp.emon, C.gy.youmonst)) {
-            C.remove_monster(etmp.ex, etmp.ey);
-            C.place_monster(etmp.emon, newx.value, newy.value);
-            C.update_monster_region(etmp.emon);
-        } else {
-            C.u.ux = newx.value;
-            C.u.uy = newy.value;
+        if (!C.samePtr(etmp.edata, C.mons[C.PM_LONG_WORM_TAIL])) {
+            if (C.samePtr(etmp.emon, C.gy.youmonst)) {
+                C.u.ux = newx.value;
+                C.u.uy = newy.value;
+            } else if (etmp.emon.wormno) {
+                C.rloc_to(etmp.emon, newx.value, newy.value);
+            } else {
+                C.remove_monster(etmp.ex, etmp.ey);
+                C.place_monster(etmp.emon, newx.value, newy.value);
+                C.update_monster_region(etmp.emon);
+            }
+            etmp.ex = newx.value;
+            etmp.ey = newy.value;
         }
-        etmp.ex = newx.value;
-        etmp.ey = newy.value;
         e_inview = (C.samePtr(etmp.emon, C.gy.youmonst) || C.canseemon(etmp.emon));
     }
     if (C.debugcore("dbridge.c", 1)) {

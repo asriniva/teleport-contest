@@ -19,9 +19,9 @@
     "versionFieldSize": 8,
     "VERSION_MAJOR": 5,
     "VERSION_MINOR": 0,
-    "PATCHLEVEL": 0,
+    "PATCHLEVEL": 1,
     "EDITLEVEL": 0,
-    "NH_DEVEL_STATUS": 0,
+    "NH_DEVEL_STATUS": 1,
     "SFCTOOL_BIT": 1073741824,
     "NUM_OBJECTS": 481,
     "NUMMONS": 383,
@@ -113,7 +113,7 @@
     "flag__MSC_VER": 0,
     "flag___DJGPP__": 0,
     "strings": {
-      "PORT_ID": "MacOS",
+      "PORT_ID": "Teleport",
       "DEFAULT_WINDOW_SYS": "tty",
       "DEV_RANDOM": "/dev/random"
     }

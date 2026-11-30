@@ -51,7 +51,7 @@ export function l_selection_push_new(L)
     C.lua_setmetatable(L, -2);
 
     C.copySelection(sel, tmp);
-    sel.map = C.dupstr(tmp.map);
+    sel.map = C.copySelectionMap(tmp.map);
     C.selection_free(tmp, C.TRUE);
 
     return sel;
@@ -68,7 +68,7 @@ export function l_selection_push_copy(L, tmp)
     C.lua_setmetatable(L, -2);
 
     C.copySelection(sel, tmp);
-    sel.map = C.dupstr(tmp.map);
+    sel.map = C.copySelectionMap(tmp.map);
 }
 
 /* local sel = selection.new(); */
@@ -93,7 +93,7 @@ export function l_selection_clone(L)
     if (tmp.map)
         C.free(tmp.map);
     C.copySelection(tmp, sel);
-    tmp.map = C.dupstr(sel.map);
+    tmp.map = C.copySelectionMap(sel.map);
     return 1;
 }
 

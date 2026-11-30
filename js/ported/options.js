@@ -208,7 +208,6 @@ export function parseoptions(opts, tinitial, tfrom_file)
     let optlen_wo_val;
     let retval = (C.i8(1));
     (C.cell(C.staticAddress("duplicate"), "signed char").value = (C.i8(0)));
-    (C.cell(C.staticAddress("using_alias"), "signed char").value = (C.i8(0)));
     (C.field(C.go, "instance_globals_o", "opt_initial").value = tinitial);
     (C.field(C.go, "instance_globals_o", "opt_from_file").value = tfrom_file);
     /*
@@ -226,6 +225,7 @@ export function parseoptions(opts, tinitial, tfrom_file)
            then the process will recurse deeper as it is processed */
         if (Number(!(parseoptions(op, C.field(C.go, "instance_globals_o", "opt_initial").value, C.field(C.go, "instance_globals_o", "opt_from_file").value)))) (retval = (C.i8(0)));
     }
+    (C.cell(C.staticAddress("using_alias"), "signed char").value = (C.i8(0)));
     if (Number(C.strlen(opts) > C.u64(C.i32(Math.trunc((256 / 2)))))) {
         C.variadic(1, C.literal("Option too long, max length is %i characters"), (C.i32(Math.trunc((256 / 2)))));
         return (C.i8(0));
@@ -2412,7 +2412,7 @@ export function optfn_perminv_mode(optidx, req, negated, opts, op)
                         C.variadic(68, C.literal("%s: unavailable perm_invent mode '%s', using '%s'"), C.field((C.staticAddress("allopt") + Number(optidx) * C.sizes["struct allopt_t"]), "allopt_t", "name").value, pi0, C.cell(((C.staticAddress("perminv_modes") + Number(i) * (8 * 3)) + Number(0) * 8), "char *").value);
                     }
                     (C.field(C.iflags, "instance_flags", "perminv_mode").value = C.u8(i));
-                    (C.field(C.iflags, "instance_flags", "perm_invent").value = (C.i8(1)));
+                    (C.field(C.iflags, "instance_flags", "perm_invent").value = C.i8(i !== 0));
                     break;
                 }
             }
@@ -5841,6 +5841,7 @@ export function txt2key(txt)
     if (Number(!(C.strcmp(txt, C.literal("<enter>"))))) return C.u8(10);
     if (Number(!(C.strcmp(txt, C.literal("<space>"))))) return C.u8(32);
     if (Number(!(C.strcmp(txt, C.literal("<esc>"))))) return C.u8(27);
+    if (!C.strcmp(txt, C.literal("<del>"))) return C.u8(127);
     /* handle things like \b and \7 and \mX */
     if (Number(C.i32(C.cell(txt, "char").value) == 92)) {
         let tbuf = C.automatic("txt2key.tbuf", (1 * 128));

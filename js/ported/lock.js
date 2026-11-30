@@ -727,6 +727,7 @@ export function doforce()
             else
                 C.You("start bashing it with %s.", C.yname(C.uwep));
             C.gx.xlock.box = otmp;
+            C.gx.xlock.door = 0;
             C.gx.xlock.chance = C.objects[C.uwep.otyp].oc_wldam * 2;
             C.gx.xlock.picktyp = picktyp;
             C.gx.xlock.magic_key = 0;

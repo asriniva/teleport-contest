@@ -94,17 +94,16 @@ export function enableLuaSandbox(environment, layouts) {
             return functions.indirect(p, signature(call.return, call.args), ...args);
         },
         setjmpBooleanScope: (buffer, continuation) => {
+            const at = environment.address(buffer);
+            if (jumps.has(at)) return continuation(0);
             const result = functions.withJumpScope(scope => {
-                const at = environment.address(buffer),
-                    previous = jumps.get(at);
                 jumps.set(at, scope);
                 try {
                     return {
                         value: continuation(0)
                     };
                 } finally {
-                    if (previous) jumps.set(at, previous);
-                    else jumps.delete(at);
+                    jumps.delete(at);
                 }
             });
             return typeof result === 'object' ? result.value : continuation(1);
@@ -116,6 +115,9 @@ export function enableLuaSandbox(environment, layouts) {
         },
     });
     const env = createNhluaEnvironment(local, { initialized: false });
+    env.freeQuestPager = () => {
+        if (environment.hasFunction('free_questpager')) environment.resolve('free_questpager')();
+    };
     const policies = createNativeNhlua(env);
     const convert = (type, value) => typeof type === 'object' ? (typeof value === 'string' && type.pointer ===
         'char' ? services.literal(value) : environment.address(value)) : value;

@@ -1622,7 +1622,7 @@ function postmov(mtmp, ptr, omx, omy, mmoved, seenflgs, can_tunnel, can_unlock, 
             C.u.uy0 = C.u.uy;
             C.u_on_newpos(mtmp.mx, mtmp.my);
             C.swallowed(0);
-        } else {
+        } else if (mtmp.mx) {
             C.newsym(mtmp.mx, mtmp.my);
         }
     } /* mmoved==MMOVE_MOVED */

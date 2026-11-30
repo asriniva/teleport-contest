@@ -1641,8 +1641,9 @@ function menu_pick_pay_items(ibillct,ibill)
 }
 
 /* the #pay command */
-function dopay()
+function dopay(purchase = 0)
 {
+    purchase = C.ptr(purchase);
     const stackFrame=C.stackSave();
     const automaticFrame=C.enterAutomatic([["dopay.ibill@59882",8],["dopay.paid@59991",1],["dopay.cc@61746",C.sizes["struct nhcoord"]],["dopay.sbuf@66837",(1*256)]]);
     try {
@@ -1670,6 +1671,25 @@ function dopay()
         }
         if((Number(!!(C.canseemon(shkp)||C.sensemon(shkp))))) (()=>{const old=seensk;seensk=C.i32((old+1));return old;})();
         if(Number(!!(inhishop(shkp)&&(Number(C.i32(RC0(A201(C.u)))==C.i32(R34(R77(R104(shkp))))))))) (resident=shkp);
+    }
+    if (purchase) {
+        if (!resident || !onbill(purchase, resident, 1)) {
+            C.variadic(66, C.literal("This item is not on this shop's bill."));
+            return 0;
+        }
+        const mx = C.field(resident, "monst", "mx").value, my = C.field(resident, "monst", "my").value;
+        if (C.dist2(mx, my, C.field(C.u, "you", "ux").value, C.field(C.u, "you", "uy").value) > 2
+            && !C.canseemon(resident) && !C.sensemon(resident)) {
+            C.variadic(66, C.literal("You cannot see the shopkeeper to pay."));
+            return 0;
+        }
+        const eshk = C.field(C.field(resident, "monst", "mextra").value, "mextra", "eshk").value;
+        if (C.field(eshk, "eshk", "debit").value) {
+            C.variadic(66, C.literal("You must settle your shop debt first."));
+            return 0;
+        }
+        shkp = resident;
+        break proceed;
     }
     if(Number(!!(nxtm&&Number(nexttosk==1)))) {
         (shkp=nxtm);
@@ -1863,7 +1883,7 @@ function dopay()
     /* assume success */
     if(R41(eshkp)) {
         let ibillct=make_itemized_bill(shkp,ibill.address);
-        if(Number(!(pay_billed_items(shkp,ibillct,ibill.value,stashed_gold,paid.address)))) (pay_done=(C.i8(0)));
+        if(Number(!(pay_billed_items(shkp,ibillct,ibill.value,stashed_gold,paid.address,purchase)))) (pay_done=(C.i8(0)));
         /* skip thank you message */
     }
     /* {mute shk,deaf hero}-aware thank you message */
@@ -1894,7 +1914,7 @@ function dopay()
    player can use 'm' prefix before 'p' command to invert those behaviors;
    once the method is chosen, actually pay for the selected items, item by
    item for as long as hero has enough credit+cash */
-function pay_billed_items(shkp,ibillct,ibill,stashed_gold,paid_p)
+function pay_billed_items(shkp,ibillct,ibill,stashed_gold,paid_p,purchase = 0)
 {
     shkp=C.ptr(shkp);
     ibillct=C.i32(ibillct);
@@ -1920,7 +1940,7 @@ function pay_billed_items(shkp,ibillct,ibill,stashed_gold,paid_p)
     (more_than_one=C.i8((Number(!!(Number(!!(Number(ebillct>1)||Number(R116(otmp)<R10(bp))))||Number(C.i32(R173(ibill+Number(0)*C.sizes["struct sortbill_item"]))==C.UndisclosedContainer))))));
     /* note: will only get here for a single item, so
                         we can deduce that it is ibill[0] */
-    if(Number((C.i64((umoney+R30(eshkp))))<cheapest_item(ibillct,ibill))) {
+    if(!purchase && Number((C.i64((umoney+R30(eshkp))))<cheapest_item(ibillct,ibill))) {
         C.variadic(105,C.literal("don't have enough gold to buy%s the item%s %s."),(C.i32(more_than_one)?C.literal(" any of"):C.literal("")),(((Number(((C.i32(more_than_one)?2:1))==1))?C.literal(""):C.literal("s"))),((Number(ebillct>1))?C.literal("you've picked"):C.literal("on your bill")));
         if(stashed_gold) C.variadic(106,C.literal("Maybe you have some gold stashed away?"));
         return (C.i8(1));
@@ -1935,7 +1955,18 @@ function pay_billed_items(shkp,ibillct,ibill,stashed_gold,paid_p)
     /* this will loop for a second iteration iff not initially using a
        menu and player answers 'm' at custom ynq prompt */
     do {
-        if(via_menu) {
+        if (purchase) {
+            let price = 0n;
+            for (let i = 0; i < ibillct; ++i) {
+                const entry = ibill + i * C.sizes["struct sortbill_item"];
+                if (C.field(entry, "sortbill_item", "obj").value !== purchase) continue;
+                C.field(entry, "sortbill_item", "queuedpay").value = 1;
+                price += C.field(entry, "sortbill_item", "cost").value;
+            }
+            if (insufficient_funds(shkp, purchase, price)) return 0;
+            queuedpay = 1;
+            itemize = via_menu = 0;
+        } else if(via_menu) {
             /*&& more_than_one*/
             if(Number(!(menu_pick_pay_items(ibillct,ibill)))) return (C.i8(1));
             (queuedpay=(C.i8(1)));
@@ -2902,12 +2933,11 @@ function gem_learned(oindx)
     for((shkp=next_shkp(R26(A65(C.svl)),(C.i8(1))));shkp;(shkp=next_shkp(R85(shkp),(C.i8(1))))) {
         (ct=R41(R77(R104(shkp))));
         (bp=R43(R77(R104(shkp))));
-        while(Number((()=>{const old=ct;ct=C.i32((old-1));return ct;})()>=0)) {
+        for (; ct > 0; --ct, bp = C.ptr(bp + C.sizes["struct bill_x"])) {
             (obj=find_oid(R7(bp)));
             if(Number(!(obj))) continue;
             /* shouldn't happen */
             if(((Number(oindx!=C.STRANGE_OBJECT))?(Number(C.i32(R114(obj))==oindx)):(Number(C.i32(R118(obj))==C.GEM_CLASS)))) (W9(bp,get_cost(obj,shkp)));
-            (()=>{const old=bp;bp=C.ptr((old+Number(C.sizes["struct bill_x"])));return bp;})();
         }
     }
 }
@@ -2924,7 +2954,7 @@ function alter_cost(obj,amt)
     let bp=0;
     let shkp;
     let new_price;
-    for((shkp=next_shkp(R26(A65(C.svl)),(C.i8(1))));shkp;(shkp=next_shkp(shkp,(C.i8(1))))) if(Number(((bp=onbill(obj,shkp,(C.i8(1)))))!=0)) {
+    for((shkp=next_shkp(R26(A65(C.svl)),(C.i8(1))));shkp;(shkp=next_shkp(R85(shkp),(C.i8(1))))) if(Number(((bp=onbill(obj,shkp,(C.i8(1)))))!=0)) {
         (new_price=(Number(!(amt))?get_cost(obj,shkp):((Number(amt<0n))?C.i64((-amt)):amt)));
         if(Number(!!(Number(new_price>R9(bp))||Number(amt<0n)))) {
             (W9(bp,new_price));
@@ -3399,7 +3429,7 @@ function stolen_value(obj,x,y,peaceful,silent)
         if(billamt) (value=C.i64(value+billamt));
  else if(Number(!(R125(obj)))) (value=C.i64(value+C.i64((get_pricing_units(obj)*get_cost(obj,shkp.value)))));
         if((Number(R110(obj)!=0))) {
-            let ininv=C.i8((Number(!!(Number(C.i32(R120(obj))==3)||Number(C.i32(R120(obj))==0)))));
+            const ininv = C.i8(R120(obj) === 3); // OBJ_INVENT
             (value=C.i64(value+stolen_container(obj,shkp.value,0n,ininv)));
             if(Number(!(ininv))) (gvalue=C.i64(gvalue+contained_gold(obj,(C.i8(1)))));
         }
@@ -4951,7 +4981,7 @@ function block_door(x,y)
     y=C.i16(y);
     let roomno=C.i32(RC0(C.in_rooms(x,y,C.SHOPBASE)));
     let shkp;
-    if(Number(!!(Number(roomno<0)||Number(!((Number(C.i32(R83(A69(C.svr)+Number(roomno)*C.sizes["struct mkroom"]))>=C.SHOPBASE))))))) return (C.i8(0));
+    if(Number(!!(Number(roomno < 3)||Number(!((Number(C.i32(R83(A69(C.svr)+Number(roomno - 3)*C.sizes["struct mkroom"]))>=C.SHOPBASE))))))) return (C.i8(0));
     if(Number(!((Number(C.i32((R160((A21(A65(C.svl))+Number(x)*(C.sizes["struct rm"]*21))+Number(y)*C.sizes["struct rm"])))==C.DOOR))))) return (C.i8(0));
     if(Number(roomno!=C.i32(RC0(A201(C.u))))) return (C.i8(0));
     (shkp=shop_keeper(C.i8(roomno)));
@@ -4978,7 +5008,7 @@ function block_entry(x,y)
     let shkp;
     if(Number(!((Number(!!((Number(C.i32((R160((A21(A65(C.svl))+Number(R194(C.u))*(C.sizes["struct rm"]*21))+Number(R195(C.u))*C.sizes["struct rm"])))==C.DOOR))&&Number(C.i32(R162((A21(A65(C.svl))+Number(R194(C.u))*(C.sizes["struct rm"]*21))+Number(R195(C.u))*C.sizes["struct rm"]))==1))))))) return (C.i8(0));
     (roomno=C.i32(RC0(C.in_rooms(x,y,C.SHOPBASE))));
-    if(Number(!!(Number(roomno<0)||Number(!((Number(C.i32(R83(A69(C.svr)+Number(roomno)*C.sizes["struct mkroom"]))>=C.SHOPBASE))))))) return (C.i8(0));
+    if(Number(!!(Number(roomno < 3)||Number(!((Number(C.i32(R83(A69(C.svr)+Number(roomno - 3)*C.sizes["struct mkroom"]))>=C.SHOPBASE))))))) return (C.i8(0));
     (shkp=shop_keeper(C.i8(roomno)));
     if(Number(!!(Number(!(shkp))||Number(!(inhishop(shkp)))))) return (C.i8(0));
     if(Number(!!(Number(C.i32(R106(A39(R77(R104(shkp)))))!=C.i32(R194(C.u)))||Number(C.i32(R107(A39(R77(R104(shkp)))))!=C.i32(R195(C.u)))))) return (C.i8(0));

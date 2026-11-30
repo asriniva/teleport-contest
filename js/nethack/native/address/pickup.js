@@ -939,6 +939,7 @@ function autopick_testobj(otmp,calc_costly)
     if(calc_costly) (WC1(C.staticAddress("autopick_testobj.costly"),C.i8((Number(!!(Number(C.i32(R137(otmp))==1)&&C.i32(C.costly_spot(R128(otmp),R129(otmp)))))))));
     /* first check: reject if an unpaid item in a shop */
     if(Number(!!(C.i32(RC1(C.staticAddress("autopick_testobj.costly")))&&Number(!(R142(otmp)))))) return (C.i8(0));
+    if (C.field(otmp, "obj", "in_use").value) return 0;
     /* pickup_thrown/pickup_stolen/nopick_dropped override pickup_types and
        exceptions */
     if(Number(!!((Number(!!(C.i32(R54(C.flags))&&Number(C.i32(R165(otmp))==1))))||(Number(!!(C.i32(R53(C.flags))&&Number(C.i32(R165(otmp))==3))))))) return (C.i8(1));
@@ -2445,6 +2446,7 @@ function in_container(obj)
         C.variadic(73,C.literal("As you put %s inside, you are blasted by a magical explosion!"),C.doname(obj));
         /* did not actually insert obj yet */
         if(was_unpaid) C.addtobill(obj,(C.i8(0)),(C.i8(0)),(C.i8(1)));
+        C.field(C.field(C.gc, "instance_globals_c", "current_container").value, "obj", "in_use").value = 1;
         if(Number(C.i32(R130(obj))==C.BAG_OF_HOLDING)) do_boh_explosion(obj,C.i8((Number(C.i32(R137(obj))==1))));
         /* one bag of holding into another */
         C.obfree(obj,0);
@@ -2461,7 +2463,7 @@ function in_container(obj)
         }
         do_boh_explosion(R87(C.gc),floor_container);
         if(Number(!(floor_container))) C.useup(R87(C.gc));
- else if(C.obj_here(R87(C.gc),R208(C.u),R209(C.u))) C.useupf(R87(C.gc),R132(R87(C.gc)));
+ else if(R137(R87(C.gc)) === 1) C.useupf(R87(C.gc),R132(R87(C.gc)));
  else C.variadic(74,C.literal("in_container:  bag not found."));
         C.losehp(((C.i32(C.rng_log_enabled())?((C.nativeRngCaller("pickup.c",2692,"in_container"),C.d((6),(6)))):C.d((6),(6)))),C.literal("magical explosion"),C.i8(0));
         (W87(C.gc,0));
@@ -3280,7 +3282,10 @@ function dotip()
                 for((cobj=C.cell(((A43(A106(C.svl))+Number(R122(cc))*(8*21))+Number(R123(cc))*8),"struct obj *").value);cobj;(cobj=nobj)) {
                     (nobj=R198(A125(cobj)));
                     if(Number(!((Number(!!(Number(C.i32(R130(cobj))>=C.LARGE_BOX)&&Number(C.i32(R130(cobj))<=C.BAG_OF_TRICKS))))))) continue;
-                    (c=C.yn_function(C.safe_qbuf(qbuf,C.literal("There is "),C.literal(" here, tip it?"),cobj,C.nativeFunctionPointer("doname"),C.nativeFunctionPointer("ansimpleoname"),C.literal("container")),C.ynqchars,C.i8(113),(C.i8(1))));
+                    const targets = tipcontainer_gettarget(cobj, 0, true);
+                    if (!targets) C.variadic(115, buf, C.literal(" here, tip it onto the %s?"),
+                                            C.surface(C.field(cobj, "obj", "ox").value, C.field(cobj, "obj", "oy").value));
+                    (c=C.yn_function(C.safe_qbuf(qbuf,C.literal("There is "),(targets ? C.literal(" here, tip it?") : buf),cobj,C.nativeFunctionPointer("doname"),C.nativeFunctionPointer("ansimpleoname"),C.literal("container")),C.ynqchars,C.i8(113),(C.i8(1))));
                     if(Number(C.i32(c)==113)) return 0;
                     if(Number(C.i32(c)==110)) continue;
                     tipcontainer(cobj);
@@ -3413,6 +3418,7 @@ function tipcontainer(box)
                     C.variadic(109,2n,C.literal("just blew up %s bag of holding via tipping"),(R0(C.genders+Number((C.i32(R47(C.flags))?1:0))*C.sizes["struct Gender"])));
                     /* explicitly mention what item is triggering explosion */
                     C.variadic(110,C.literal("As %s %s inside, you are blasted by a magical explosion!"),C.doname(otmp),C.otense(otmp,C.literal("tumble")));
+                    C.field(targetbox, "obj", "in_use").value = 1;
                     /* if putting one bag of holding into another, first
                        blow up the one going in, then (below) blow up the
                        one it's going into */
@@ -3473,7 +3479,7 @@ function tipcontainer(box)
 /* ask user for a carried container into which they want box to be emptied;
    cancelled is TRUE if user cancelled the menu pick; hands aren't required
    when tipping to the floor but are when tipping into another container */
-function tipcontainer_gettarget(box,cancelled)
+function tipcontainer_gettarget(box,cancelled, countOnly = false)
 {
     box=C.ptr(box);
     cancelled=C.ptr(cancelled);
@@ -3487,8 +3493,35 @@ function tipcontainer_gettarget(box,cancelled)
     let dummyobj=C.stackAlloc(C.sizes["struct obj"]); let otmp;
     let hands_available=(C.i8(1)); let exclude_it;
     let clr=8;
-    /* [skip potential early return so that menu response is needed
-         *  regardless of whether other containers are being carried] */
+    let eligible = 0;
+    function visitTargets(showMenu) {
+        (n_conts=0);
+        for((otmp=R91(C.gi));otmp;(otmp=R124(otmp))) {
+            if(Number(otmp==box)) continue;
+            /* skip non-containers; bag of tricks passes Is_container() test,
+               only include it if it isn't known to be a bag of tricks */
+            if(Number(!!(Number(!((Number(!!(Number(C.i32(R130(otmp))>=C.LARGE_BOX)&&Number(C.i32(R130(otmp))<=C.BAG_OF_TRICKS))))))||(Number(!!(Number(!!(Number(C.i32(R130(otmp))==C.BAG_OF_TRICKS)&&C.i32(R146(otmp))))&&C.i32(R176(C.objects+Number(R130(otmp))*C.sizes["struct objclass"])))))))) continue;
+            if(Number(!((()=>{const __old=n_conts;n_conts=C.i32((__old+1));return __old;})()))) (hands_available=u_handsy());
+            /* might issue message */
+            /* container-to-container tip requires free hands;
+               exclude container as possible target when known to be locked */
+            (exclude_it=C.i8(Number(!!(Number(!(hands_available))||(Number(!!(C.i32(R156(otmp))&&C.i32(R150(otmp)))))))));
+            if (!showMenu) {
+                if (!exclude_it) ++eligible;
+                continue;
+            }
+            C.copy(any,A37(C.cg),C.sizes["union any"]);
+            (W3(any,Number(!(exclude_it))?otmp:0));
+            C.variadic(114,buf,C.literal("%s%s"),(Number(!(exclude_it))?C.literal(""):C.literal("    ")),C.doname(otmp));
+            C.add_menu(win,C.nul_glyphinfo,any,C.i8((Number(!(exclude_it))?C.i32(R135(otmp)):0)),C.i8(0),0,clr,buf,0);
+        }
+    }
+    visitTargets(false);
+    if (countOnly) return eligible;
+    if (!eligible) {
+        C.cell(cancelled, "signed char").value = 0;
+        return 0;
+    }
     (win=C.indirect(38,(R201(C.windowprocs)),4));
     C.indirect(39,(R206(C.windowprocs)),win,C.u64(0));
     C.copy(dummyobj,A36(C.cg),C.sizes["struct obj"]);
@@ -3496,25 +3529,10 @@ function tipcontainer_gettarget(box,cancelled)
     C.copy(any,A37(C.cg),C.sizes["union any"]);
     (W3(any,dummyobj));
     /* tip to floor does not require free hands */
-    C.add_menu(win,C.nul_glyphinfo,any,C.i8(45),C.i8(0),0,clr,C.literal("on the floor"),1);
-    /* [TODO? vary destination string depending on surface()] */
+    C.variadic(115, buf, C.literal("on the %s"), C.surface(C.field(C.u, "you", "ux").value, C.field(C.u, "you", "uy").value));
+    C.add_menu(win,C.nul_glyphinfo,any,C.i8(45),C.i8(0),0,clr,buf,1);
     C.add_menu_str(win,C.literal(""));
-    (n_conts=0);
-    for((otmp=R91(C.gi));otmp;(otmp=R124(otmp))) {
-        if(Number(otmp==box)) continue;
-        /* skip non-containers; bag of tricks passes Is_container() test,
-           only include it if it isn't known to be a bag of tricks */
-        if(Number(!!(Number(!((Number(!!(Number(C.i32(R130(otmp))>=C.LARGE_BOX)&&Number(C.i32(R130(otmp))<=C.BAG_OF_TRICKS))))))||(Number(!!(Number(!!(Number(C.i32(R130(otmp))==C.BAG_OF_TRICKS)&&C.i32(R146(otmp))))&&C.i32(R176(C.objects+Number(R130(otmp))*C.sizes["struct objclass"])))))))) continue;
-        if(Number(!((()=>{const __old=n_conts;n_conts=C.i32((__old+1));return __old;})()))) (hands_available=u_handsy());
-        /* might issue message */
-        /* container-to-container tip requires free hands;
-           exclude container as possible target when known to be locked */
-        (exclude_it=C.i8(Number(!!(Number(!(hands_available))||(Number(!!(C.i32(R156(otmp))&&C.i32(R150(otmp)))))))));
-        C.copy(any,A37(C.cg),C.sizes["union any"]);
-        (W3(any,Number(!(exclude_it))?otmp:0));
-        C.variadic(114,buf,C.literal("%s%s"),(Number(!(exclude_it))?C.literal(""):C.literal("    ")),C.doname(otmp));
-        C.add_menu(win,C.nul_glyphinfo,any,C.i8((Number(!(exclude_it))?C.i32(R135(otmp)):0)),C.i8(0),0,clr,buf,0);
-    }
+    visitTargets(true);
     C.variadic(115,buf,C.literal("Where to tip the contents of %s"),C.doname(box));
     C.indirect(40,(R207(C.windowprocs)),win,buf);
     (n=C.select_menu(win,1,pick_list.address));

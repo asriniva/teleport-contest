@@ -770,7 +770,6 @@ export function ghod_hitsu(priest)
 {
     let troom;
     let oldbuzzer;
-    let oldcurrwand;
     let x, y, ax, ay;
     let roomno = C.int(temple_occupied(C.u.urooms));
 
@@ -836,13 +835,10 @@ export function ghod_hitsu(priest)
     }
 
     /* bolt of lightning cast by unspecified monster */
-    oldcurrwand = C.gc.current_wand;
-    C.gc.current_wand = 0;
     oldbuzzer = C.gb.buzzer;
     C.gb.buzzer = 0;
     C.buzz(C.BZ_M_SPELL(C.BZ_OFS_AD(C.AD_ELEC)), 6, x, y, C.sgn(C.gt.tbx), C.sgn(C.gt.tby));
     C.gb.buzzer = oldbuzzer;
-    C.gc.current_wand = oldcurrwand;
     C.exercise(C.A_WIS, 0);
 }
 

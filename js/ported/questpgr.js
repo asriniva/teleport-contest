@@ -441,18 +441,20 @@ export function com_pager_core(section, msgid, showerror, rawtext)
     if (skip_pager(1))
         return 0;
 
-    L = C.nhl_init(sbi);
-    if (!L) {
-        if (showerror)
-            C.impossible("com_pager: nhl_init() failed");
-        break compagerdone;
+    if (!C.questLua) {
+        L = C.nhl_init(sbi);
+        if (!L) {
+            if (showerror) C.impossible("com_pager: nhl_init() failed");
+            break compagerdone;
+        }
+        if (!C.nhl_loadlua(L, QTEXT_FILE)) {
+            if (showerror) C.impossible("com_pager: %s not found.", QTEXT_FILE);
+            C.nhl_done(L);
+            break compagerdone;
+        }
+        C.questLua = L;
     }
-
-    if (!C.nhl_loadlua(L, QTEXT_FILE)) {
-        if (showerror)
-            C.impossible("com_pager: %s not found.", QTEXT_FILE);
-        break compagerdone;
-    }
+    L = C.questLua;
 
     C.lua_settop(L, 0);
     C.lua_getglobal(L, "questtext");
@@ -570,8 +572,13 @@ export function com_pager_core(section, msgid, showerror, rawtext)
         C.free(synopsis);
     if (fallback_msgid)
         C.free(fallback_msgid);
-    C.nhl_done(L);
     return res;
+}
+
+export function free_questpager()
+{
+    if (C.questLua) C.nhl_done(C.questLua);
+    C.questLua = 0;
 }
 
 export function com_pager(msgid)

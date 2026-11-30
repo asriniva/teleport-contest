@@ -128,6 +128,12 @@ export function enableItemInventory(environment, layouts) {
     environment.enableAddressPort('shk', {
         only: ['picked_container', 'same_price', 'obfree', 'oid_price_adjustment']
     });
+    const unpaid = obj => obj && object(obj).unpaid;
+    const buyFilter = environment.functionPointer("buy_ok", "ip", obj => unpaid(obj) ? 2 : -3);
+    environment.extend("shk", {ia_buy() {
+        const selected = environment.resolve("getobj")(environment.services.literal("buy"), buyFilter, 0);
+        return unpaid(selected) ? environment.resolve("dopay")(selected) : 2;
+    }});
     environment.enableAddressPort('display', {
         only: ['suppress_map_output']
     });

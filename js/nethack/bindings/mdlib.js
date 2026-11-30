@@ -39,7 +39,7 @@ export function createMdlibEnvironment(services, layout, state) {
     if (layout.pointerSize !== 8 || layout.intSize !== 4 || layout.longSize !== 8
         || layout.charSize !== 1 || !layout.charSigned || layout.CHAR_BIT !== 8
         || layout.booleanSize !== 1 || !layout.booleanSigned
-        || layout.versionFieldSize !== 8 || layout.MAXOPT !== 60 || layout.NH_DEVEL_STATUS !== 0)
+        || layout.versionFieldSize !== 8 || layout.MAXOPT !== 60 || layout.NH_DEVEL_STATUS !== 1)
         throw new Error('Review changed mdlib ABI or development configuration');
     for (const [name, expected] of Object.entries(configured_flags))
         if (layout['flag_' + name] !== expected)
@@ -62,7 +62,7 @@ export function createMdlibEnvironment(services, layout, state) {
         ...services,
         ...layout,
         ...layout.strings,
-        STATUS_ARG: '',
+        STATUS_ARG: ' [work-in-progress]',
         SFCTOOL_BIT: BigInt(layout.SFCTOOL_BIT),
         mdlibState: state,
         version: state.version,

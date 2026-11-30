@@ -56,6 +56,7 @@ export function l_nhcore_done()
         C.write(C.field(C.global("gl"), "instance_globals_l", "luacore"), {"pointer":"void"}, C.cast({"pointer":"void"}, 0));
     }
     C.callLocal(end_luapat);
+    C.freeQuestPager();
 }
 
 export function l_nhcore_call(callidx)
@@ -1111,7 +1112,6 @@ export function get_table_boolean(L, name)
 {
     L = C.cast({"pointer":"lua_State"}, L);
     name = C.cast({"pointer":"char"}, name);
-    /* static const int boolstr2i[] = { TRUE, FALSE, TRUE, FALSE, -1 }; */
     var ltyp;
     var ret = C.unary("i32", "-", 1);
     C.api(209, L, C.unary("i32", "-", 1), name);
@@ -1119,9 +1119,9 @@ export function get_table_boolean(L, name)
     if (C.truth(Number(ltyp === 4)))
     {
         (ret = C.cast("i32", C.api(211, L, C.unary("i32", "-", 1), C.cast({"pointer":"char"}, (C.cast({"pointer":"void"}, 0))), C.data("get_table_boolean__boolstr"))));
+        ret = [1, 0, 1, 0][ret];
     }
     else
-    /* nhUse(boolstr2i[0]); */
     if (C.truth(Number(ltyp === 1)))
     {
         (ret = C.cast("i32", C.api(212, L, C.unary("i32", "-", 1))));
@@ -2353,50 +2353,13 @@ export function load_lua(name, sbi)
 
 export function get_lua_version()
 {
-    var sbi = C.local(16);
-    C.initialize(sbi, {"record":"nhl_sandbox_info"}, {"flags":1073741824, "memlimit":1048576, "steps":0, "perpcall":1048576});
-    if (C.truth(Number(C.cast("i32", C.read(C.offset(C.field(C.global("gl"), "instance_globals_l", "lua_ver"), 0, 1), "i8")) === 0)))
-    {
-        let L = C.callLocal(nhl_init, sbi);
-        if (C.truth(L))
-        {
-            let len = C.local(8);
-            C.write(len, "u64", C.cast("u64", 0));
-            let vs = C.cast({"pointer":"char"}, 0);
-            /* LUA_VERSION yields "<major>.<minor>" although we check to see
-               whether it is "Lua-<major>.<minor>" and strip prefix if so;
-               LUA_RELEASE is <LUA_VERSION>.<LUA_VERSION_RELEASE> but doesn't
-               get set up as a lua global */
-            C.api(469, L, C.literal("_RELEASE"));
-            if (C.truth(C.api(470, L, C.unary("i32", "-", 1))))
-                (vs = C.cast({"pointer":"char"}, C.api(471, L, C.unary("i32", "-", 1), len)));
-            else
-                ((vs = C.cast({"pointer":"char"}, C.literal("Lua 5.4.8"))), C.write(len, "u64", C.api(472, vs)));
-            if (C.truth(Number(!C.truth(vs))))
-            {
-                C.api(473, L, C.literal("_VERSION"));
-                if (C.truth(C.api(474, L, C.unary("i32", "-", 1))))
-                    (vs = C.cast({"pointer":"char"}, C.api(475, L, C.unary("i32", "-", 1), len)));
-                else
-                    ((vs = C.cast({"pointer":"char"}, C.literal("Lua 5.4"))), C.write(len, "u64", C.api(476, vs)));
-            }
-            if (C.truth(Number(C.truth(vs) && C.truth(Number(C.read(len, "u64") < 20n)))))
-            {
-                if (C.truth(Number(!C.truth(C.api(477, vs, C.literal("Lua"), 3)))))
-                {
-                    (vs = C.cast({"pointer":"char"}, C.offset(vs, 3, 1)));
-                    if (C.truth(Number(C.truth(Number(C.cast("i32", C.read(vs, "i8")) === 45))
-                        || C.truth(Number(C.cast("i32", C.read(vs, "i8")) === 32)))))
-                        (vs = C.cast({"pointer":"char"}, C.offset(vs, 1, 1)));
-                }
-                C.api(478, C.field(C.global("gl"), "instance_globals_l", "lua_ver"), vs);
-            }
-        }
-        C.callLocal(nhl_done, L);
-        if (C.truth(Number(52n <= 120n)))
-            C.api(479, C.field(C.global("gl"), "instance_globals_l", "lua_copyright"), C.literal("Lua 5.4.8  Copyright (C) 1994-2025 Lua.org, PUC-Rio"));
+    // NetHack reports the Lua header constants from the configured reference build.
+    const version = C.field(C.global("gl"), "instance_globals_l", "lua_ver");
+    if (!C.read(version, "i8")) {
+        C.api(478, version, C.literal("5.5.1"));
+        C.api(479, C.field(C.global("gl"), "instance_globals_l", "lua_copyright"), C.literal("Lua 5.5.1  Copyright (C) 1994-2026 Lua.org, PUC-Rio"));
     }
-    return C.field(C.global("gl"), "instance_globals_l", "lua_ver");
+    return version;
 }
 
 /***

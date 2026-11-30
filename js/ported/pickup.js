@@ -872,6 +872,7 @@ export function autopick_testobj(otmp, calc_costly)
     /* first check: reject if an unpaid item in a shop */
     if (Number(!!(C.i32(C.cell(C.staticAddress("autopick_testobj.costly"), "signed char").value)
         && Number(!(C.field(otmp, "obj", "no_charge").value))))) return (C.i8(0));
+    if (C.field(otmp, "obj", "in_use").value) return 0;
     /* pickup_thrown/pickup_stolen/nopick_dropped override pickup_types and
        exceptions */
     if (Number(!!((Number(!!(C.i32(C.field(C.flags, "flag", "pickup_thrown").value)
@@ -2560,6 +2561,7 @@ export function in_container(obj)
         C.variadic(73, C.literal("As you put %s inside, you are blasted by a magical explosion!"), C.doname(obj));
         /* did not actually insert obj yet */
         if (was_unpaid) C.addtobill(obj, (C.i8(0)), (C.i8(0)), (C.i8(1)));
+        C.field(C.field(C.gc, "instance_globals_c", "current_container").value, "obj", "in_use").value = 1;
         if (Number(C.i32(C.field(obj, "obj", "otyp").value) == C.BAG_OF_HOLDING)) do_boh_explosion(obj, C.i8((Number(C.i32(C.field(obj, "obj", "where").value) == 1))));
         /* one bag of holding into another */
         C.obfree(obj, 0);
@@ -2577,7 +2579,7 @@ export function in_container(obj)
         }
         do_boh_explosion(C.field(C.gc, "instance_globals_c", "current_container").value, floor_container);
         if (Number(!(floor_container))) C.useup(C.field(C.gc, "instance_globals_c", "current_container").value);
- else if (C.obj_here(C.field(C.gc, "instance_globals_c", "current_container").value, C.field(C.u, "you", "ux").value, C.field(C.u, "you", "uy").value)) C.useupf(C.field(C.gc, "instance_globals_c", "current_container").value, C.field(C.field(C.gc, "instance_globals_c", "current_container").value, "obj", "quan").value);
+ else if (C.field(C.field(C.gc, "instance_globals_c", "current_container").value, "obj", "where").value === 1) C.useupf(C.field(C.gc, "instance_globals_c", "current_container").value, C.field(C.field(C.gc, "instance_globals_c", "current_container").value, "obj", "quan").value);
      else C.variadic(74, C.literal("in_container:  bag not found."));
         C.losehp(((C.i32(C.rng_log_enabled()) ? ((C.rng_log_set_caller(C.literal("pickup.c"), 2692, (C.literal("in_container"))), C.d((6), (6)))) : C.d((6), (6)))), C.literal("magical explosion"), C.i8(0));
         (C.field(C.gc, "instance_globals_c", "current_container").value = 0);
@@ -3471,7 +3473,10 @@ export function dotip()
                     (nobj = C.field(C.field(cobj, "obj", "v").address, "vptrs", "v_nexthere").value);
                     if (Number(!((Number(!!(Number(C.i32(C.field((cobj), "obj", "otyp").value) >= C.LARGE_BOX)
                         && Number(C.i32(C.field((cobj), "obj", "otyp").value) <= C.BAG_OF_TRICKS))))))) continue;
-                    (c = C.yn_function(C.safe_qbuf(qbuf, C.literal("There is "), C.literal(" here, tip it?"), cobj, C.nativeFunctionPointer("doname"), C.nativeFunctionPointer("ansimpleoname"), C.literal("container")), C.ynqchars, C.i8(113), (C.i8(1))));
+                    const targets = tipcontainer_gettarget(cobj, 0, true);
+                    if (!targets) C.variadic(115, buf, C.literal(" here, tip it onto the %s?"),
+                                            C.surface(C.field(cobj, "obj", "ox").value, C.field(cobj, "obj", "oy").value));
+                    (c = C.yn_function(C.safe_qbuf(qbuf, C.literal("There is "), (targets ? C.literal(" here, tip it?") : buf), cobj, C.nativeFunctionPointer("doname"), C.nativeFunctionPointer("ansimpleoname"), C.literal("container")), C.ynqchars, C.i8(113), (C.i8(1))));
                     if (Number(C.i32(c) == 113)) return 0;
                     if (Number(C.i32(c) == 110)) continue;
                     tipcontainer(cobj);
@@ -3629,6 +3634,7 @@ export function tipcontainer(box)
                     C.variadic(109, 2n, C.literal("just blew up %s bag of holding via tipping"), (C.field((C.genders + Number((C.i32(C.field(C.flags, "flag", "female").value) ? 1 : 0)) * C.sizes["struct Gender"]), "Gender", "his").value));
                     /* explicitly mention what item is triggering explosion */
                     C.variadic(110, C.literal("As %s %s inside, you are blasted by a magical explosion!"), C.doname(otmp), C.otense(otmp, C.literal("tumble")));
+                    C.field(targetbox, "obj", "in_use").value = 1;
                     /* if putting one bag of holding into another, first
                        blow up the one going in, then (below) blow up the
                        one it's going into */
@@ -3690,7 +3696,7 @@ export function tipcontainer(box)
 /* ask user for a carried container into which they want box to be emptied;
    cancelled is TRUE if user cancelled the menu pick; hands aren't required
    when tipping to the floor but are when tipping into another container */
-export function tipcontainer_gettarget(box, cancelled)
+export function tipcontainer_gettarget(box, cancelled, countOnly = false)
 {
     box = C.ptr(box);
     cancelled = C.ptr(cancelled);
@@ -3707,8 +3713,41 @@ export function tipcontainer_gettarget(box, cancelled)
     let hands_available = (C.i8(1));
     let exclude_it;
     let clr = 8;
-    /* [skip potential early return so that menu response is needed
-         *  regardless of whether other containers are being carried] */
+    let eligible = 0;
+    function visitTargets(showMenu) {
+        (n_conts = 0);
+        for ((otmp = C.field(C.gi, "instance_globals_i", "invent").value); otmp; (otmp = C.field(otmp, "obj", "nobj").value)) {
+            if (Number(otmp == box)) continue;
+            /* skip non-containers; bag of tricks passes Is_container() test,
+               only include it if it isn't known to be a bag of tricks */
+            if (Number(!!(Number(!((Number(!!(Number(C.i32(C.field((otmp), "obj", "otyp").value) >= C.LARGE_BOX)
+                && Number(C.i32(C.field((otmp), "obj", "otyp").value) <= C.BAG_OF_TRICKS))))))
+                || (Number(!!(Number(!!(Number(C.i32(C.field(otmp, "obj", "otyp").value) == C.BAG_OF_TRICKS)
+                && C.i32(C.field(otmp, "obj", "dknown").value)))
+                && C.i32(C.field((C.objects + Number(C.field(otmp, "obj", "otyp").value) * C.sizes["struct objclass"]), "objclass", "oc_name_known").value))))))) continue;
+            if (Number(!((() => {const __old = n_conts;n_conts = C.i32((__old + 1));return __old;})()))) (hands_available = u_handsy());
+            /* might issue message */
+            /* container-to-container tip requires free hands;
+               exclude container as possible target when known to be locked */
+            (exclude_it = C.i8(Number(!!(Number(!(hands_available))
+                || (Number(!!(C.i32(C.field(otmp, "obj", "olocked").value)
+                && C.i32(C.field(otmp, "obj", "lknown").value))))))));
+            if (!showMenu) {
+                if (!exclude_it) ++eligible;
+                continue;
+            }
+            C.copy(any, C.field(C.cg, "const_globals", "zeroany").address, C.sizes["union any"]);
+            (C.field(any, "any", "a_obj").value = (Number(!(exclude_it)) ? otmp : 0));
+            C.variadic(114, buf, C.literal("%s%s"), (Number(!(exclude_it)) ? C.literal("") : C.literal("    ")), C.doname(otmp));
+            C.add_menu(win, C.nul_glyphinfo, any, C.i8((Number(!(exclude_it)) ? C.i32(C.field(otmp, "obj", "invlet").value) : 0)), C.i8(0), 0, clr, buf, 0);
+        }
+    }
+    visitTargets(false);
+    if (countOnly) return eligible;
+    if (!eligible) {
+        C.cell(cancelled, "signed char").value = 0;
+        return 0;
+    }
     (win = C.indirect(38, (C.field(C.windowprocs, "window_procs", "win_create_nhwindow").value), 4));
     C.indirect(39, (C.field(C.windowprocs, "window_procs", "win_start_menu").value), win, C.u64(0));
     C.copy(dummyobj, C.field(C.cg, "const_globals", "zeroobj").address, C.sizes["struct obj"]);
@@ -3716,31 +3755,10 @@ export function tipcontainer_gettarget(box, cancelled)
     C.copy(any, C.field(C.cg, "const_globals", "zeroany").address, C.sizes["union any"]);
     (C.field(any, "any", "a_obj").value = dummyobj);
     /* tip to floor does not require free hands */
-    C.add_menu(win, C.nul_glyphinfo, any, C.i8(45), C.i8(0), 0, clr, C.literal("on the floor"), 1);
-    /* [TODO? vary destination string depending on surface()] */
+    C.variadic(115, buf, C.literal("on the %s"), C.surface(C.field(C.u, "you", "ux").value, C.field(C.u, "you", "uy").value));
+    C.add_menu(win, C.nul_glyphinfo, any, C.i8(45), C.i8(0), 0, clr, buf, 1);
     C.add_menu_str(win, C.literal(""));
-    (n_conts = 0);
-    for ((otmp = C.field(C.gi, "instance_globals_i", "invent").value); otmp; (otmp = C.field(otmp, "obj", "nobj").value)) {
-        if (Number(otmp == box)) continue;
-        /* skip non-containers; bag of tricks passes Is_container() test,
-           only include it if it isn't known to be a bag of tricks */
-        if (Number(!!(Number(!((Number(!!(Number(C.i32(C.field((otmp), "obj", "otyp").value) >= C.LARGE_BOX)
-            && Number(C.i32(C.field((otmp), "obj", "otyp").value) <= C.BAG_OF_TRICKS))))))
-            || (Number(!!(Number(!!(Number(C.i32(C.field(otmp, "obj", "otyp").value) == C.BAG_OF_TRICKS)
-            && C.i32(C.field(otmp, "obj", "dknown").value)))
-            && C.i32(C.field((C.objects + Number(C.field(otmp, "obj", "otyp").value) * C.sizes["struct objclass"]), "objclass", "oc_name_known").value))))))) continue;
-        if (Number(!((() => {const __old = n_conts;n_conts = C.i32((__old + 1));return __old;})()))) (hands_available = u_handsy());
-        /* might issue message */
-        /* container-to-container tip requires free hands;
-           exclude container as possible target when known to be locked */
-        (exclude_it = C.i8(Number(!!(Number(!(hands_available))
-            || (Number(!!(C.i32(C.field(otmp, "obj", "olocked").value)
-            && C.i32(C.field(otmp, "obj", "lknown").value))))))));
-        C.copy(any, C.field(C.cg, "const_globals", "zeroany").address, C.sizes["union any"]);
-        (C.field(any, "any", "a_obj").value = (Number(!(exclude_it)) ? otmp : 0));
-        C.variadic(114, buf, C.literal("%s%s"), (Number(!(exclude_it)) ? C.literal("") : C.literal("    ")), C.doname(otmp));
-        C.add_menu(win, C.nul_glyphinfo, any, C.i8((Number(!(exclude_it)) ? C.i32(C.field(otmp, "obj", "invlet").value) : 0)), C.i8(0), 0, clr, buf, 0);
-    }
+    visitTargets(true);
     C.variadic(115, buf, C.literal("Where to tip the contents of %s"), C.doname(box));
     C.indirect(40, (C.field(C.windowprocs, "window_procs", "win_end_menu").value), win, buf);
     (n = C.select_menu(win, 1, pick_list.address));

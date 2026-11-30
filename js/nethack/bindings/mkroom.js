@@ -38,6 +38,7 @@ export function createMkroomEnvironment(services, layout) {
     const env=Object.assign(Object.create(services),layout,{room,coord,object,monster,permonst,svr,svn,gs,gn,svl,svd,svm,u,levl,mons,shtypes,def_oc_syms,int,
         long:v=>BigInt.asIntN(64,BigInt(v)),short:v=>int(v)<<16>>16,coordxy:v=>int(v)<<16>>16,char:v=>int(v)<<24>>24,boolean:v=>int(v)<<24>>24,bool:v=>Number(Boolean(v)),
         samePtr:(a,b)=>raw(a)===raw(b),roomNext:r=>room(raw(r)+BigInt(layout.roomSize)),roomDifference:(a,b)=>BigInt.asIntN(64,raw(a)-raw(b))/BigInt(layout.roomSize),
+        copyRoom:(dst,src)=>services.heap().copyWithin(addr(dst),addr(src),addr(src)+layout.roomSize),
         coordLocal:()=>coord(services.stackAlloc(layout.coordSize)),shrineCoord:()=>coord(services.shrine()),nroomRef:()=>({address:glob(1)+layout.nroom}),loadChar:p=>view().getInt8(addr(p)),
         IS_ROOM:t=>t>=layout.ROOM,IS_WALL:t=>Boolean(t&&t<=layout.DBWALL),IS_DOOR:t=>t===layout.DOOR,IS_THRONE:t=>t===layout.THRONE,SPACE_POS:t=>t>layout.DOOR,
         OBJ_AT:(x,y)=>Boolean(pointer(glob(4)+layout.floorObjects+(x*layout.ROWNO+y)*layout.pointerSize)),MON_AT:(x,y)=>Boolean(pointer(glob(4)+layout.floorMonsters+(x*layout.ROWNO+y)*layout.pointerSize)),

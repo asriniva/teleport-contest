@@ -323,7 +323,7 @@ export function check_version(version_data, filename, complain, utdflags)
     }
     if (
 /* patchlevel.h */
-        version_data.incarnation != C.nomakedefs.version_number
+        version_data.incarnation < 0x05000000n || version_data.incarnation > C.nomakedefs.version_number
         ) {
         if (complain) {
             C.pline("Version mismatch for file \"%s\".", filename);

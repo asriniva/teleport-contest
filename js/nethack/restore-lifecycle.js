@@ -1,3 +1,4 @@
+import {createNativeRecordViews} from "./native/record-views.js";
 import { recordNativeRngCaller } from './native/rng-output.js';
 // Original RESTORE on shared records/files and native reference semantics.
 import abi from './restore-lifecycle-abi.json' with { type: 'json' };
@@ -75,7 +76,16 @@ export function enableRestoreLifecycle(environment, layouts) {
         const at = ctypes.locate('struct window_procs', environment.requireGlobal('windowprocs'), name).at;
         return functions.indirect(memory.view.getBigUint64(at, true), signature, ...boundary(args));
     }
+    const heroViews = createNativeRecordViews(environment);
+    const disguiseHero = () => heroViews.record("struct you", environment.requireGlobal("u"));
+    const heroMonster = () => heroViews.record("struct instance_globals_y", environment.requireGlobal("gy")).youmonst;
     Object.assign(local, {
+        restoreDisguise() {
+            const hero = disguiseHero(), mon = heroMonster();
+            mon.m_ap_type = Number(hero.uspare1 & 255n);
+            mon.mappearance = Number(hero.uspare1 >> 8n);
+            hero.uspare1 = 0n;
+        },
         moduleKey: environment,
         heap: () => memory.HEAPU8,
         literal: services.literal,

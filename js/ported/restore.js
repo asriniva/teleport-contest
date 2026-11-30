@@ -515,6 +515,7 @@ export function restgamestate(nhfp)
     C.Sfi_int32(nhfp, C.addressOf(C.svw, "wtreserved"), "wtreserved");
     C.Sfi_you(nhfp, C.u, "gamestate-you");
     C.gy.youmonst.cham = C.u.mcham;
+    C.restoreDisguise();
 
     if (restoring_special && C.iflags.explore_error_flag) {
         /* savefile has wizard or explore mode, but player is no longer
@@ -839,6 +840,14 @@ export function rest_stairs(nhfp)
         if (newst)
             newst.u_traversed = stway.u_traversed;
     }
+    let previous = 0;
+    for (let stair = C.gs.stairs; stair;) {
+        const next = stair.next;
+        stair.next = previous;
+        previous = stair;
+        stair = next;
+    }
+    C.gs.stairs = previous;
 }
 
 export function restcemetery(nhfp, cemeteryaddr)
@@ -985,6 +994,7 @@ export function getlev(nhfp, pid, lev)
     C.rest_worm(nhfp);    /* restore worm information */
 
     C.gf.ftrap = 0;
+    let trapTail = 0;
     for (;;) {
         trap = C.newtrap();
         C.Sfi_trap(nhfp, trap, "trap");
@@ -994,8 +1004,10 @@ export function getlev(nhfp, pid, lev)
                 /* convert relative destination to absolute */
                 trap.dst.dlevel += C.u.uz.dlevel;
             }
-            trap.ntrap = C.gf.ftrap;
-            C.gf.ftrap = trap;
+            trap.ntrap = 0;
+            if (trapTail) trapTail.ntrap = trap;
+            else C.gf.ftrap = trap;
+            trapTail = trap;
         } else
             break;
     }
@@ -1017,6 +1029,7 @@ export function getlev(nhfp, pid, lev)
     for (mtmp = C.fmon; mtmp; mtmp = mtmp.nmon) {
         if (mtmp.isshk)
             C.set_residency(mtmp, 0);
+        if (ghostly) mtmp.movement = 0;
         if (mtmp.m_id == C.u.usteed_mid) {
             /* steed is kept on fmon list but off the map */
             C.u.usteed = mtmp;

@@ -25,6 +25,19 @@ export const no_longer_petrify_resistant =
     "No longer petrify-resistant, you";
 
 /* update the gy.youmonst.data structure pointer and intrinsics */
+function updateFormLight(old_light) {
+    let new_light = C.emits_light(C.gy.youmonst.data);
+    if (old_light != new_light) {
+        if (old_light)
+            C.del_light_source(C.LS_MONSTER, C.monst_to_any(C.gy.youmonst));
+        if (new_light == 1)
+            ++new_light; /* otherwise it's undetectable */
+        if (new_light)
+            C.new_light_source(C.u.ux, C.u.uy, new_light, C.LS_MONSTER,
+                             C.monst_to_any(C.gy.youmonst));
+    }
+}
+
 export function set_uasmon()
 {
     let mdat = C.mons[C.u.umonnum];
@@ -104,6 +117,7 @@ export function set_uasmon()
         C.status_initialize(C.REASSESS_ONLY);
 // #endif
     /* we can reset this now, having just done what it is meant to trigger */
+    C.formGeneration = (C.formGeneration ?? 0n) + 1n;
     C.gw.were_changes = 0n;
 }
 
@@ -188,7 +202,9 @@ export function polyman(fmt, arg)
         C.u.umonnum = C.u.umonster;
         C.flags.female = C.u.mfemale;
     }
+    const oldLight = C.emits_light(C.gy.youmonst.data);
     C.callLocal(set_uasmon);
+    updateFormLight(oldLight);
 
     C.u.mh = C.u.mhmax = 0;
     C.u.mtimedone = 0;
@@ -450,7 +466,7 @@ export function polyself(psflags)
 {
     psflags = C.int(psflags);
     const buf = C.stackAlloc(C.BUFSZ);
-    let old_light, new_light, mntmp, mclass, tryct, gvariant = C.NEUTRAL;
+    let mntmp, mclass, tryct, gvariant = C.NEUTRAL;
     let forcecontrol = ((psflags & C.POLY_CONTROLLED) != 0),
             low_control = ((psflags & C.POLY_LOW_CTRL) != 0),
             monsterpoly = ((psflags & C.POLY_MONSTER) != 0),
@@ -475,7 +491,6 @@ export function polyself(psflags)
             return;
         }
     }
-    old_light = C.emits_light(C.gy.youmonst.data);
     mntmp = C.NON_PM;
 
     if (formrevert) {
@@ -562,8 +577,7 @@ export function polyself(psflags)
                 /* in wizard mode, picking own role while poly'd reverts to
                    normal without newman()'s chance of level or sex change */
                 C.callLocal(rehumanize);
-                old_light = 0; /* rehumanize() extinguishes u-as-mon light */
-                { _polyself_target = 'made_change'; break select_form; }
+                return;
             } else if (iswere && (C.were_beastie(mntmp) == C.u.ulycn
                                   || mntmp == C.counter_were(C.u.ulycn)
                                   || (C.Upolyd && mntmp == C.PM_HUMAN))) {
@@ -613,7 +627,7 @@ export function polyself(psflags)
     }
     if (!_polyself_target && !(controllable_poly || forcecontrol) && (draconian || iswere || isvamp))
         _polyself_target = draconian ? 'do_merge' : iswere ? 'do_shift' : 'do_vampyr';
-    if (_polyself_target && _polyself_target !== 'made_change') {
+    if (_polyself_target) {
         /* special changes that don't require polyok() */
         if (_polyself_target === 'do_merge') {
             mntmp = C.callLocal(armor_to_dragon, C.uarm.otyp);
@@ -679,9 +693,8 @@ export function polyself(psflags)
             C.callLocal(newman); /* werecritter */
         else
             C.callLocal(polymon, mntmp);
-        _polyself_target = 'made_change'; /* maybe not, but this is right anyway */
+        return;
     }
-    if (_polyself_target !== 'made_change') {
     if (mntmp < C.LOW_PM) {
         tryct = 200;
         do {
@@ -704,18 +717,8 @@ export function polyself(psflags)
     }
     C.gs.sex_change_ok--; /* reset */
 
-    } // original made_change join
 
-    new_light = C.emits_light(C.gy.youmonst.data);
-    if (old_light != new_light) {
-        if (old_light)
-            C.del_light_source(C.LS_MONSTER, C.monst_to_any(C.gy.youmonst));
-        if (new_light == 1)
-            ++new_light; /* otherwise it's undetectable */
-        if (new_light)
-            C.new_light_source(C.u.ux, C.u.uy, new_light, C.LS_MONSTER,
-                             C.monst_to_any(C.gy.youmonst));
-    }
+
 }
 
 /* (try to) make a mntmp monster out of the player; return 1 if successful */
@@ -799,8 +802,11 @@ export function polymon(mntmp)
     }
 
     C.u.mtimedone = C.rn1(() => (500), () => ( 500), 18);
+    const oldLight = C.emits_light(C.gy.youmonst.data);
     C.u.umonnum = mntmp;
     C.callLocal(set_uasmon);
+    updateFormLight(oldLight);
+    const generation = C.formGeneration;
 
     /* New stats for monster, to last only as long as polymorphed.
      * Currently only strength gets changed.
@@ -875,6 +881,7 @@ export function polymon(mntmp)
         C.callLocal(skinback, 0);
     C.callLocal(break_armor);
     C.callLocal(drop_weapon, 1);
+    if (C.formGeneration !== generation) return 1;
     C.find_ac(); /* (repeated below) */
     /* if hiding under something and can't hide anymore, unhide now;
        but don't auto-hide when not already hiding-under */
@@ -916,8 +923,7 @@ export function polymon(mntmp)
             }
             C.expels(C.u.ustuck, C.u.ustuck.data, expels_mesg);
             was_expelled = 1;
-            /* FIXME? if expels() triggered rehumanize then we should
-               return early */
+            if (C.formGeneration !== generation) return 1;
         }
 
     /* [note:  this 'sticking' handling is only sufficient for changing from
@@ -952,14 +958,14 @@ export function polymon(mntmp)
             C.dismount_steed(C.DISMOUNT_POLY);
     }
 
+    if (C.formGeneration !== generation) return 1;
     C.find_ac();
     if (((!C.Levitation && !C.u.ustuck && !C.Flying && C.is_pool_or_lava(C.u.ux, C.u.uy))
          || (C.Underwater && !C.Swimming))
         /* if expelled above, expels() already called spoteffects() */
         && !was_expelled) {
         C.spoteffects(1);
-        /* FIXME? if spoteffects() triggered rehumanize then we should
-           return early */
+        if (C.formGeneration !== generation) return 1;
     }
     if (C.Passes_walls && C.u.utrap
         && (C.u.utraptype == C.TT_INFLOOR || C.u.utraptype == C.TT_BURIEDBALL)) {
@@ -1011,6 +1017,7 @@ export function polymon(mntmp)
        wielding cockatrice corpse and hit by stone-to-flesh, becomes
        flesh golem above, now gets transformed back into stone golem;
        fortunately neither form uses #monster] */
+    if (C.formGeneration !== generation) return 1;
     if (!C.uarmg)
         C.selftouch(no_longer_petrify_resistant);
 
@@ -1143,6 +1150,7 @@ export function dropp(obj)
 export function break_armor()
 {
     let otmp;
+    const generation = C.formGeneration;
     let uptr = C.gy.youmonst.data;
 
     if (C.breakarm(uptr)) {
@@ -1242,6 +1250,7 @@ export function break_armor()
             /* Glib manipulation (ends immediately) handled by Gloves_off */
             C.callLocal(dropp, otmp);
         }
+        if (C.formGeneration !== generation) return;
         if ((otmp = C.uarms) != 0) {
             C.You("can no longer hold your shield!");
             C.Shield_off();
@@ -1256,6 +1265,7 @@ export function break_armor()
             C.callLocal(dropp, otmp);
         }
     }
+    if (C.formGeneration !== generation) return;
     if (C.nohands(uptr) || C.verysmall(uptr)
         || C.slithy(uptr) || uptr.mlet == C.S_CENTAUR) {
         if ((otmp = C.uarmf) != 0) {
@@ -1274,6 +1284,7 @@ export function break_armor()
        it/them on (should also come off if head is too tiny or too huge,
        but putting accessories on doesn't reject those cases [yet?]);
        amulet stays worn */
+    if (C.formGeneration !== generation) return;
     if ((otmp = C.ublindf) != 0 && !C.has_head(uptr)) {
         let l;
         let eyewear = C.simpleonames(otmp); /* blindfold|towel|lenses */
@@ -1375,8 +1386,6 @@ export function rehumanize()
      * reverts to human rather than to vampire.
      */
 
-    if (C.emits_light(C.gy.youmonst.data))
-        C.del_light_source(C.LS_MONSTER, C.monst_to_any(C.gy.youmonst));
     C.callLocal(polyman, "You return to %s form!", C.gu.urace.adj);
 
     if (C.u.uhp < 1) {

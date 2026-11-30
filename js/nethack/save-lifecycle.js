@@ -1,3 +1,4 @@
+import {createNativeRecordViews} from "./native/record-views.js";
 // Original SAVE policies on shared records, real files and serializer owners.
 import abi from './save-lifecycle-abi.json' with { type: 'json' };
 import publicFunctions from './public-functions.json' with { type: 'json' };
@@ -64,7 +65,15 @@ export function enableSaveLifecycle(environment, layouts) {
         const f = ctypes.locate('struct window_procs', environment.requireGlobal('windowprocs'), name);
         return functions.indirect(memory.view.getBigUint64(f.at, true), signature, ...boundary(args));
     }
+    const heroViews = createNativeRecordViews(environment);
+    const disguiseHero = () => heroViews.record("struct you", environment.requireGlobal("u"));
+    const heroMonster = () => heroViews.record("struct instance_globals_y", environment.requireGlobal("gy")).youmonst;
     Object.assign(local, {
+        packDisguise() {
+            const mon = heroMonster();
+            disguiseHero().uspare1 = (BigInt(mon.mappearance) << 8n) | BigInt(mon.m_ap_type);
+        },
+        clearDisguiseSlot() { disguiseHero().uspare1 = 0n; },
         moduleKey: environment,
         heap: () => memory.HEAPU8,
         literal: services.literal,

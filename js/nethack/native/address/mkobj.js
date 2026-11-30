@@ -2143,7 +2143,7 @@ function place_object(otmp,x,y)
     if(Number(C.i32(R84(otmp))!=0)) C.variadic(16,C.literal("place_object: obj \"%s\" [%d] not free"),C.safe_typename(C.i32(R78(otmp))),C.i32(R84(otmp)));
     ((Number(!!((Number(!!(Number(!!(Number(!!(Number(C.i32(x)>=0)&&Number(C.i32(x)<80)))&&Number(C.i32(y)>=0)))&&Number(C.i32(y)<21))))||((C.__assert_fail(C.literal("x >= 0 && x < COLNO && y >= 0 && y < ROWNO"),C.literal("mkobj.c"),2327,(C.literal("place_object"))),0))))));
     (otmp2=C.cell(((A21(A48(C.svl))+Number(x)*(8*21))+Number(y)*8),"struct obj *").value);
-    C.obj_no_longer_held(otmp);
+    if (!C.restoringLevel()) C.obj_no_longer_held(otmp);
     if(Number(C.i32(R78(otmp))==C.BOULDER)) {
         if(Number(!!(Number(!(otmp2))||Number(C.i32(R78(otmp2))!=C.BOULDER)))) C.block_point(C.i32(x),C.i32(y));
         /* vision */
@@ -2563,6 +2563,8 @@ function dealloc_obj(obj)
     }
     if(Number(obj==R51(C.gt))) (W51(C.gt,0));
     if(Number(obj==R37(C.gk))) (W37(C.gk,0));
+    const wand = C.field(C.gc, "instance_globals_c", "current_wand");
+    if (obj === wand.value) wand.value = 0;
     if(Number(obj==R155(A12(A46(C.svc))))) {
         (W155(A12(A46(C.svc)),0));
         (W156(A12(A46(C.svc)),C.u32(0)));

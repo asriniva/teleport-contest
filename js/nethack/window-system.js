@@ -270,6 +270,9 @@ export function enableWindowSystem(environment, layouts, terminalOptions) {
             'win_tty_init'), ctypes.locate('struct instance_globals_s', environment.requireGlobal('gs'),
             'showsyms').at
     ];
+    const ttyProcs = environment.requireGlobal('tty_procs');
+    const capabilities = ctypes.getField('struct window_procs', ttyProcs, 'wincap', 'unsigned long');
+    ctypes.setField('struct window_procs', ttyProcs, 'wincap', 'unsigned long', capabilities | 0x08000000n);
     const privateCells = [environment.allocateGlobal('windows.previnterface_exit_nhwindows', 8), environment
         .allocateGlobal('windows.dumplog_file', 8)
     ];

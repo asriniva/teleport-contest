@@ -534,6 +534,7 @@ export function maybe_do_tutorial(C = activeContext())
         return;
 
     if (C.ask_do_tutorial()) {
+        C.heedTutorialDecor();
         C.assign_level(C.u.ucamefrom, C.u.uz);
         C.iflags.nofollowers = C.TRUE;
         C.schedule_goto(sp.dlevel, C.UTOTYPE_NONE,

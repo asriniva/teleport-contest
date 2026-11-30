@@ -840,9 +840,12 @@ export function mdrop_obj(mon, obj, verbosely)
     /* obj_no_longer_held(obj); -- done by place_object */
     if (verbosely && C.cansee(omx, omy))
         C.pline_mon(mon, "%s drops %s.", C.Monnam(mon), obj_name);
+    const wornCopy = unwornmask ? C.copyWornObject(obj) : 0;
     if (!C.flooreffects(obj, omx, omy, "fall")) {
         C.place_object(obj, omx, omy);
         C.stackobj(obj);
+    } else {
+        obj = wornCopy;
     }
     /* do this last, after placing obj on floor; removing steed's saddle
        throws rider, possibly inflicting fatal damage and producing bones; this

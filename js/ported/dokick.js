@@ -1602,6 +1602,7 @@ export function impact_drop(missile, x, y, dlev) /* caused impact, won't drop it
         oct += obj.quan;
         if (C.samePtr(obj, C.uball) || C.samePtr(obj, C.uchain))
             continue;
+        if (obj.in_use) continue;
         /* boulders can fall too, but rarely & never due to rocks */
         if ((isrock && obj.otyp == C.BOULDER)
             || C.rn2(obj.otyp == C.BOULDER ? 30 : 3, 1569, 'impact_drop'))

@@ -59,6 +59,7 @@ export function createDokickEnvironment(services,L){
   Object.defineProperty(out,'olocked',{get:()=>services.objectBit(at,5),set:v=>services.setObjectBit(at,5,v)});
   Object.defineProperty(out,'otrapped',{get:()=>services.objectBit(at,6),set:v=>services.setObjectBit(at,6,v)});
   Object.defineProperty(out,'blessed',{get:()=>services.objectBit(at,7),set:v=>services.setObjectBit(at,7,v)});
+  Object.defineProperty(out,'in_use',{get:()=>services.objectBit(at,9)});
   Object.defineProperty(out,'cursed',{get:()=>services.objectBit(at,8),set:v=>services.setObjectBit(at,8,v)});
   return out;};
  const permonst=p=>{if(!raw(p))return 0;const out=basic(p),at=address(p);

@@ -2856,6 +2856,7 @@ export const extcmdlist = C => [
     [C.u8(0), C.literal("mouseaction"), 0, C.functionPointer("domouseaction"), C.u32(C.i32((64 | 2048))), 0],
     [C.u8(0), C.literal("altadjust"), 0, C.functionPointer("adjust_split"), C.u32(64), 0],
     [C.u8(0), C.literal("altdip"), 0, C.functionPointer("dip_into"), C.u32(64), 0],
+    [C.u8(0), C.literal("altbuy"), 0, C.functionPointer("ia_buy"), C.u32(64), 0],
     [C.u8(0), C.literal("alttakeoff"), 0, C.functionPointer("ia_dotakeoff"), C.u32(64), 0],
     [C.u8(0), C.literal("altunwield"), 0, C.functionPointer("remarm_swapwep"), C.u32(64), 0],
     [C.u8(0), 0, 0, C.functionPointer("donull"), C.u32(0), 0]
@@ -2935,7 +2936,7 @@ export const misc_keys = C => [
     [C.NHKF_COUNT, C.literal("Prefix: for digits when preceding a command with a count"), ( C.i8(1))],
     [0, 0, ( C.i8(0))]
 ];
-export const extcmdlist_length = C => C.i32((C.i32((C.u64((BigInt((C.sizes["struct ext_func_tab"] * 171)) / BigInt(C.sizes["struct ext_func_tab"]))))) - 1));
+export const extcmdlist_length = C => C.i32((C.i32((C.u64((BigInt((C.sizes["struct ext_func_tab"] * 172)) / BigInt(C.sizes["struct ext_func_tab"]))))) - 1));
 /* get entry i in the extended commands list. for windowport use. */
 export function extcmds_getentry(i)
 {
@@ -3151,7 +3152,6 @@ export function handler_rebind_keys_add(keyfirst)
     (npick = C.select_menu(win, 1, picksAddress));
     C.callProc((C.field(C.windowprocs, "window_procs", "win_destroy_nhwindow").value), "void (winid)", win);
     if (Number(npick > 0)) {
-        let prevcmd;
         let cmdstr = C.stackAlloc((1 * 256));
         (i = C.field(C.field(C.cell(picksAddress, "struct mi *").value, "mi", "item").address, "any", "a_int").value);
         C.free(C.cell(picksAddress, "struct mi *").value);
@@ -3181,11 +3181,12 @@ export function handler_rebind_keys_add(keyfirst)
             (key = C.u8(pgetchar()));
             if (Number(!!(Number(!(key)) || Number(C.i32(key) == 27)))) return;
         }
-        (prevcmd = cmdbind_get(key));
+        const prevbind = cmdbind_get(key);
+        const prevcmd = prevbind ? C.field(prevbind, "Cmd_bind", "cmd").value : 0;
         if (bind_key(key, cmdstr, (C.i8(1)))) {
-            if (Number(!!(prevcmd && Number(C.field(prevcmd, "Cmd_bind", "cmd").value != ec)))) {
-                C.variadic(48, C.literal("Changed key '%s' from \"%s\" to \"%s\"."), key2txt(key, buf2), C.field(C.field(prevcmd, "Cmd_bind", "cmd").value, "ext_func_tab", "ef_txt").value, cmdstr);
-            } else if (Number(!(prevcmd))) {
+            if (Number(!!(prevbind && Number(prevcmd != ec)))) {
+                C.variadic(48, C.literal("Changed key '%s' from \"%s\" to \"%s\"."), key2txt(key, buf2), C.field(prevcmd, "ext_func_tab", "ef_txt").value, cmdstr);
+            } else if (Number(!(prevbind))) {
                 C.variadic(49, C.literal("Bound key '%s' to \"%s\"."), key2txt(key, buf2), cmdstr);
             }
         } else {
@@ -4180,7 +4181,7 @@ export function randomkey()
             (c = C.i8((C.i32((((C.i32(C.rng_log_enabled()) ? ((C.rng_log_set_caller(C.literal("cmd.c"), 3548, (C.literal("randomkey"))), C.rn2(C.i32((C.i32((90 - 65)) + 1))))) : C.rn2(C.i32((C.i32((90 - 65)) + 1))))) + (65))))));
         break;
         case (8):
-            (c = C.i8(C.field((C.extcmdlist + Number(C.u32((((C.cell(i, "unsigned int").value = C.u32((C.cell(i, "unsigned int").value + 1))) - 1) % C.u32(C.i32((C.u64((BigInt((C.sizes["struct ext_func_tab"] * 171)) / BigInt(C.sizes["struct ext_func_tab"]))))))))) * C.sizes["struct ext_func_tab"]), "ext_func_tab", "key").value));
+            (c = C.i8(C.field((C.extcmdlist + Number(C.u32((((C.cell(i, "unsigned int").value = C.u32((C.cell(i, "unsigned int").value + 1))) - 1) % C.u32(C.i32((C.u64((BigInt((C.sizes["struct ext_func_tab"] * 172)) / BigInt(C.sizes["struct ext_func_tab"]))))))))) * C.sizes["struct ext_func_tab"]), "ext_func_tab", "key").value));
         break;
         case (9):
             (c = C.i8(35));
@@ -5004,9 +5005,18 @@ export function there_cmd_menu_self(win, x, y, act)
     (mcmd_addmenu(win, C.MCMD_REST, C.literal("Rest one turn")), (K = C.i32((K + 1))));
     (mcmd_addmenu(win, C.MCMD_SEARCH, C.literal("Search around you")), (K = C.i32((K + 1))));
     (mcmd_addmenu(win, C.MCMD_LOOK_HERE, C.literal("Look at what is here")), (K = C.i32((K + 1))));
+    mcmd_addmenu(win, C.MCMD_PRAY, C.literal("Pray here"));
+    mcmd_addmenu(win, C.MCMD_ENGRAVE, C.literal("Engrave here"));
+    mcmd_addmenu(win, C.MCMD_ATTRIBUTES, C.literal("View attributes"));
+    mcmd_addmenu(win, C.MCMD_PREVIOUS_MESSAGES, C.literal("Access memories"));
+    K += 4;
     if (Number(C.num_spells() > 0)) (mcmd_addmenu(win, C.MCMD_CAST_SPELL, C.literal("Cast a spell")), (K = C.i32((K + 1))));
     if (Number(!!(Number(((ttmp = C.t_at(x, y))) != 0) && C.i32(C.field(ttmp, "trap", "tseen").value)))) {
         if (Number(C.i32(C.field(ttmp, "trap", "ttyp").value) != C.VIBRATING_SQUARE)) (mcmd_addmenu(win, C.MCMD_UNTRAP_HERE, C.literal("Attempt to disarm trap")), (K = C.i32((K + 1))));
+    }
+    if (C.heroCanJump()) {
+        mcmd_addmenu(win, C.MCMD_JUMP, C.literal("Jump"));
+        ++K;
     }
     return K;
     } finally {C.stackRestore(stackFrame); }
@@ -5297,6 +5307,21 @@ export function act_on_act(act, dx, dy)
         case (C.MCMD_REST):
             cmdq_add_ec(C.CQ_CANNED, C.functionPointer("donull"));
         break;
+        case (C.MCMD_PRAY):
+            cmdq_add_ec(C.CQ_CANNED, C.functionPointer("dopray"));
+            break;
+        case (C.MCMD_ENGRAVE):
+            cmdq_add_ec(C.CQ_CANNED, C.functionPointer("doengrave"));
+            break;
+        case (C.MCMD_ATTRIBUTES):
+            cmdq_add_ec(C.CQ_CANNED, C.functionPointer("doattributes"));
+            break;
+        case (C.MCMD_JUMP):
+            cmdq_add_ec(C.CQ_CANNED, C.functionPointer("dojump"));
+            break;
+        case (C.MCMD_PREVIOUS_MESSAGES):
+            cmdq_add_key(C.CQ_CANNED, C.i8(16));
+            break;
         case (C.MCMD_LOOK_HERE):
             cmdq_add_ec(C.CQ_CANNED, C.functionPointer("dolook"));
         break;

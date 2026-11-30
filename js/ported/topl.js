@@ -244,7 +244,7 @@ export function update_topl(bp)
     /* But messages like "You die..." deserve their own line */
     n0 = C.int(C.strlen(bp));
     if ((C.ttyDisplay.toplin == C.TOPLINE_NEED_MORE || skip)
-        && cw.cury == 0
+        && cw.cury == 0 && C.byte(C.gt.toplines).value
         && n0 + C.int(C.strlen(C.gt.toplines)) + 3 < C.CO - 8 /* room for --More-- */
         && (notdied = C.int(C.strncmp(bp, "You die", 7))) != 0) {
         C.Strcat(C.gt.toplines, "  ");

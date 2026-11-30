@@ -442,10 +442,11 @@ export function mon_arrive(mtmp, when)
        getlev() when returning to a previously visited level and by the
        special level code for monsters specified in the level, but needed
        here for monsters migrating to a newly created level */
-    C.restore_cham(mtmp);
-
-    if (C.samePtr(mtmp, C.u.usteed))
-        return; /* don't place steed on the map */
+    if (C.samePtr(mtmp, C.u.usteed)) {
+        C.restore_cham(mtmp);
+        mtmp.mstate &= ~C.MON_STILL_ARRIVING;
+        return;
+    }
     if (when == With_you) {
         /* When a monster accompanies you, sometimes it will arrive
            at your intended destination and you'll end up next to
@@ -457,6 +458,7 @@ export function mon_arrive(mtmp, when)
             C.rloc_to(mtmp, C.u.ux, C.u.uy);
         else
             C.mnexto(mtmp, C.RLOC_NOMSG);
+        if (mtmp.mx) C.restore_cham(mtmp);
         mtmp.mstate &= ~C.MON_STILL_ARRIVING;
         return;
     } else if (when == Wiz_arrive) {
@@ -599,6 +601,8 @@ export function mon_arrive(mtmp, when)
             C.relmon(mtmp, C.failedArrivalsReference());
         else /* when==Wiz_arrive => not being called by losedogs() */
             C.m_into_limbo(mtmp);
+    } else {
+        C.restore_cham(mtmp);
     }
     mtmp.mstate &= ~C.MON_STILL_ARRIVING;
 }

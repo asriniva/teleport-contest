@@ -1260,7 +1260,7 @@ function gulpmu(mtmp, mattk)
     let tim_tmp;
     let otmp2, nextobj;
     let i;
-    let physical_damage = 0;
+    let physical_damage = 0, totalDigestion = false;
 
     if (!C.u.uswallow) { /* swallows you */
         let omx = monsterX(C, mtmp), omy = monsterY(C, mtmp);
@@ -1390,6 +1390,7 @@ function gulpmu(mtmp, mattk)
             C.u.uswldtim = 0;
             tmp = 0;
         } else if (C.u.uswldtim == 0) {
+            totalDigestion = true;
             C.pline("%s totally digests you!", C.Monnam(mtmp));
             tmp = C.u.uhp;
             if (C.Half_physical_damage)
@@ -1515,7 +1516,7 @@ function gulpmu(mtmp, mattk)
 
     if (physical_damage) {
         /* same damage reduction for AC as in hitmu */
-        if (C.u.uac < 0)
+        if (C.u.uac < 0 && !totalDigestion)
             tmp -= C.rnd(() => (-C.u.uac), 28);
         if (tmp < 0)
             tmp = 1;

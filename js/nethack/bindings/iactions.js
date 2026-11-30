@@ -126,7 +126,7 @@ export function createIactionsEnvironment(services, layout) {
         Object.defineProperty(env, field, { get() { return object(services.equipment(index)); } });
     for (const [index, name] of ['dowield', 'remarm_swapwep', 'dowieldquiver', 'donull', 'doapply', 'dip_into',
         'docallcmd', 'dodrop', 'do_reqmenu', 'doeat', 'doengrave', 'dofire', 'doorganize', 'adjust_split',
-        'dosacrifice', 'dopay', 'dodrink', 'doread', 'dorub', 'dothrow', 'ia_dotakeoff', 'dotip',
+        'dosacrifice', 'ia_buy', 'dodrink', 'doread', 'dorub', 'dothrow', 'ia_dotakeoff', 'dotip',
         'doinvoke', 'dowear', 'doswapweapon', 'dotwoweapon', 'dozap', 'dowhatis'].entries())
         Object.defineProperty(env, name, { get() { return services.command(index); } });
     for (const name of ['W_ARMOR', 'W_ACCESSORY', 'W_AMUL', 'W_RING', 'W_TOOL']) {

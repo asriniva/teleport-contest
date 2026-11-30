@@ -61,7 +61,9 @@ function selection_clone(sel)
     let tmps = C.selection(C.alloc(C.selectionSize));
 
     C.copySelection(tmps, sel);
-    tmps.map = C.dupstr(sel.map);
+    const size = C.COLNO * C.ROWNO + 1;
+    tmps.map = C.alloc(size);
+    C.HEAPU8.copyWithin(tmps.map, sel.map, sel.map + size);
 
     return tmps;
 }
@@ -180,7 +182,7 @@ function selection_setpoint(x, y, sel, c)
         return;
 
     const point = map + width * y + x;
-    if (c && !sel.bounds_dirty) {
+    if (c) {
         const bounds = sel.bounds;
         if (bounds.lx > x)
             bounds.lx = x;
@@ -193,7 +195,7 @@ function selection_setpoint(x, y, sel, c)
 
     /* only set bounds_dirty if changing a point from 1 to 0; if changing
        a point from 0 to 0, nothing has really changed with the bounds */
-    } else if (C.HEAP8[point] != 0) {
+    } else if (selection_getpoint(x, y, sel)) {
         sel.bounds_dirty = 1;
     }
 

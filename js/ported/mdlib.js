@@ -201,9 +201,7 @@ export function mdlib_version_string(outbuf, delim)
 {
     C.Sprintf(outbuf, "%d%s%d%s%d", C.VERSION_MAJOR, delim, C.VERSION_MINOR, delim,
             C.PATCHLEVEL);
-//#if (NH_DEVEL_STATUS != NH_STATUS_RELEASED)
-//    Sprintf(eos(outbuf), "-%d", EDITLEVEL);
-//#endif
+    C.Sprintf(C.eos(outbuf), "-%d", C.EDITLEVEL);
     return outbuf;
 }
 
@@ -212,19 +210,7 @@ export function version_id_string(outbuf, bufsz, build_date)
     const subbuf = C.stackAlloc(64), versbuf = C.stackAlloc(64);
     const statusbuf = C.stackAlloc(64);
 
-//#if (NH_DEVEL_STATUS != NH_STATUS_RELEASED)
-//#if (NH_DEVEL_STATUS == NH_STATUS_BETA)
-//    Strcpy(statusbuf, " Beta");
-//#else
-//#if (NH_DEVEL_STATUS == NH_STATUS_WIP)
-//    Strcpy(statusbuf, " Work-in-progress");
-//#else
-//    Strcpy(statusbuf, " post-release");
-//#endif
-//#endif
-//#else
-    C.HEAP8[statusbuf] = 0;
-//#endif
+    C.Strcpy(statusbuf, " Work-in-progress");
     C.HEAP8[subbuf] = 0;
 //#ifdef PORT_SUB_ID
 //    C.HEAP8[subbuf] = ' ';
@@ -246,13 +232,7 @@ export function bannerc_string(outbuf, bufsz, build_date)
 //    C.HEAP8[subbuf] = ' ';
 //    Strcpy(&subbuf[1], PORT_SUB_ID);
 //#endif
-//#if (NH_DEVEL_STATUS != NH_STATUS_RELEASED)
-//#if (NH_DEVEL_STATUS == NH_STATUS_BETA)
-//    Strcat(subbuf, " Beta");
-//#else
-//    Strcat(subbuf, " Work-in-progress");
-//#endif
-//#endif
+    C.Strcat(subbuf, " Work-in-progress");
 
     C.Snprintf(outbuf, bufsz, "         Version %s %s%s, %s %s.",
             mdlib_version_string(versbuf, "."), C.PORT_ID, subbuf,
@@ -262,31 +242,12 @@ export function bannerc_string(outbuf, bufsz, build_date)
 
 export function build_savebones_compat_string()
 {
-//#ifdef VERSION_COMPATIBILITY
-//    unsigned long uver = VERSION_COMPATIBILITY,
-//                  cver  = (((unsigned long) VERSION_MAJOR << 24)
-//                         | ((unsigned long) VERSION_MINOR << 16)
-//                         | ((unsigned long) PATCHLEVEL    <<  8));
-//#endif
-
-    C.Strcpy(C.save_bones_compat_buf,
-           "save and bones files accepted from version");
-//#ifdef VERSION_COMPATIBILITY
-//    if (uver != cver)
-//        Sprintf(eos(save_bones_compat_buf), "s %lu.%lu.%lu through %d.%d.%d",
-//                ((uver >> 24) & 0x0ffUL),
-//                ((uver >> 16) & 0x0ffUL),
-//                ((uver >>  8) & 0x0ffUL),
-//                VERSION_MAJOR, VERSION_MINOR, PATCHLEVEL);
-//    else
-//#endif
-        C.Sprintf(C.eos(C.save_bones_compat_buf), " %d.%d.%d only",
-                C.VERSION_MAJOR, C.VERSION_MINOR, C.PATCHLEVEL);
+    C.Strcpy(C.save_bones_compat_buf, "save and bones files accepted from versions 5.0.0 through ");
+    C.Sprintf(C.eos(C.save_bones_compat_buf), "%d.%d.%d", C.VERSION_MAJOR, C.VERSION_MINOR, C.PATCHLEVEL);
 }
 
 export const build_opts_initial = [
     "color",
-    "data file compression",
     "deferred handling of hangup signal",
     "insurance files for recovering from crashes",
     "live logging support",

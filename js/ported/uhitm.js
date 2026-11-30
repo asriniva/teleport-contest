@@ -833,6 +833,8 @@ export function hmon_hitmon_barehands(hmd, mon)
         hmd.silvermsg = 1;
 }
 
+const consumedWeapons = new WeakSet();
+
 export function hmon_hitmon_weapon_ranged(hmd, mon, obj)
 /* obj is not NULL */
 {
@@ -857,8 +859,10 @@ export function hmon_hitmon_weapon_ranged(hmd, mon, obj)
         if (!more_than_1)
             C.uwepgone(); /* set gu.unweapon */
         C.useup(obj);
-        if (!more_than_1)
+        if (!more_than_1) {
             obj = 0;
+            consumedWeapons.add(hmd);
+        }
         hmd.hittxt = 1;
         if (hmd.mdat != C.mons[C.PM_SHADE])
             hmd.dmg++;
@@ -1073,6 +1077,7 @@ export function hmon_hitmon_misc_obj(hmd, mon, obj)
             C.change_luck(-2);
             C.useup(obj);
             obj = 0;
+            consumedWeapons.add(hmd);
             hmd.unarmed = 0; /* avoid obj==0 confusion */
             hmd.get_dmg_bonus = 0;
             hmd.hittxt = 1;
@@ -1140,7 +1145,7 @@ export function hmon_hitmon_misc_obj(hmd, mon, obj)
                   : "petrifying",
                   C.plur(cnt));
             obj.known = 1; /* (not much point...) */
-            do { if (hmd.thrown) C.obfree(obj, 0); else C.useupall(obj); obj = 0; } while (0);
+            do { if (hmd.thrown) C.obfree(obj, 0); else C.useupall(obj); obj = 0; consumedWeapons.add(hmd); } while (0);
             if (!C.munstone(mon, 1))
                 C.minstapetrify(mon, 1);
             if (C.resists_ston(mon))
@@ -1172,14 +1177,14 @@ export function hmon_hitmon_misc_obj(hmd, mon, obj)
                 if (hmd.thrown)
                     C.place_object(obj, monsterX(C, mon), monsterY(C, mon));
             } else if (obj.corpsenm == C.PM_PYROLISK) {
-                do { if (hmd.thrown) C.obfree(obj, 0); else C.useupall(obj); obj = 0; } while (0);
+                do { if (hmd.thrown) C.obfree(obj, 0); else C.useupall(obj); obj = 0; consumedWeapons.add(hmd); } while (0);
                 C.explode(monsterX(C, mon), monsterY(C, mon), -11, (C.rngSource(1246, 20), C.d(3, 6)), 0, C.EXPL_FIERY);
                 hmd.doreturn = 1;
                 hmd.retval = !C.DEADMONSTER(mon);
                 return;
             } else {
                 C.pline("Splat!");
-                do { if (hmd.thrown) C.obfree(obj, 0); else C.useupall(obj); obj = 0; } while (0);
+                do { if (hmd.thrown) C.obfree(obj, 0); else C.useupall(obj); obj = 0; consumedWeapons.add(hmd); } while (0);
                 C.exercise(C.A_WIS, 0);
             }
         }
@@ -1238,8 +1243,10 @@ export function hmon_hitmon_misc_obj(hmd, mon, obj)
             else
                 C.useup(obj);
 
-            if (!more_than_1)
+            if (!more_than_1) {
                 obj = 0;
+                consumedWeapons.add(hmd);
+            }
         }
         hmd.hittxt = 1;
         hmd.get_dmg_bonus = 0;
@@ -1261,8 +1268,10 @@ export function hmon_hitmon_misc_obj(hmd, mon, obj)
             else
                 C.useup(obj);
 
-            if (!more_than_1)
+            if (!more_than_1) {
                 obj = 0;
+                consumedWeapons.add(hmd);
+            }
         }
         hmd.hittxt = 1;
         hmd.get_dmg_bonus = 0;
@@ -1483,7 +1492,8 @@ export function hmon_hitmon_jousting(hmd, mon, obj)
         /* minor side-effect: broken lance won't split puddings */
         C.useup(obj);
         obj = 0;
-    }
+        consumedWeapons.add(hmd);
+}
     if (C.callLocal(mhurtle_to_doom, mon, hmd.dmg, C.fieldRef(hmd, "mdat")))
         hmd.already_killed = 1;
     hmd.hittxt = 1;
@@ -1690,7 +1700,9 @@ export function hmon_hitmon(mon, obj, thrown, dieroll)
     hmd.retval = 0;
     C.byte(hmd.saved_oname + (0)).value = 0;
 
+    consumedWeapons.delete(hmd);
     C.callLocal(hmon_hitmon_do_hit, hmd, mon, obj);
+    if (consumedWeapons.has(hmd)) obj = 0;
     if (hmd.doreturn)
         return hmd.retval;
 
@@ -1722,6 +1734,7 @@ export function hmon_hitmon(mon, obj, thrown, dieroll)
 
     if (hmd.jousting) {
         C.callLocal(hmon_hitmon_jousting, hmd, mon, obj);
+        if (consumedWeapons.has(hmd)) obj = 0;
     } else if (hmd.unarmed && hmd.dmg > 1 && !thrown && !obj && !C.Upolyd) {
         C.callLocal(hmon_hitmon_stagger, hmd, mon, obj);
     } else if (!hmd.unarmed && hmd.dmg > 1 && !thrown && !C.Upolyd

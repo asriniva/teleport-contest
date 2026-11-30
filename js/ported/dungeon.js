@@ -2257,7 +2257,7 @@ export function load_exclusions(nhfp)
     nhfp = C.ptr(nhfp);
     const stackFrame = C.stackSave();
     try {
-    let ez;
+    let ez, tail = 0;
     let nez = C.local("int", 0);
     C.sfi_int(nhfp, nez.address, C.literal("exclusion_count"));
     ;
@@ -2269,8 +2269,10 @@ export function load_exclusions(nhfp)
         C.sfi_int16(nhfp, C.field(ez, "exclusion_zone", "ly").address, C.literal("exclusion-ly"));
         C.sfi_int16(nhfp, C.field(ez, "exclusion_zone", "hx").address, C.literal("exclusion-hx"));
         C.sfi_int16(nhfp, C.field(ez, "exclusion_zone", "hy").address, C.literal("exclusion-hy"));
-        (C.field(ez, "exclusion_zone", "next").value = C.field(C.sve, "instance_globals_saved_e", "exclusion_zones").value);
-        (C.field(C.sve, "instance_globals_saved_e", "exclusion_zones").value = ez);
+        C.field(ez, "exclusion_zone", "next").value = 0;
+        if (tail) C.field(tail, "exclusion_zone", "next").value = ez;
+        else C.field(C.sve, "instance_globals_saved_e", "exclusion_zones").value = ez;
+        tail = ez;
     }
     } finally {C.stackRestore(stackFrame); }
 }
@@ -2642,19 +2644,8 @@ export function count_feat_lastseentyp(mptr, x, y)
             if (((Number(!!((Number(!!(C.i32(C.field((C.field(C.field(C.svd, "instance_globals_saved_d", "dungeon_topology").address, "dgn_topology", "d_knox_level").address), "d_level", "dlevel").value)
                 || C.i32(C.field((C.field(C.field(C.svd, "instance_globals_saved_d", "dungeon_topology").address, "dgn_topology", "d_knox_level").address), "d_level", "dnum").value))))
                 && C.i32(on_level(C.field(C.u, "you", "uz").address, C.field(C.field(C.svd, "instance_globals_saved_d", "dungeon_topology").address, "dgn_topology", "d_knox_level").address))))))) {
-                let ty;
-                let tx = C.i32((C.i32(x) - 4));
-                /* Throne is four columns to left, either directly in
-             * line or one row higher or lower, and doesn't have
-             * to have been seen yet.
-             *   ......|}}}.
-             *   ..\...S}...
-             *   ..\...S}...
-             *   ......|}}}.
-             * For 3.6.0 and earlier, it was always in direct line:
-             * both throne and door on the lower of the two rows.
-             */
-                for ((ty = C.i32((C.i32(y) - 1))); Number(ty <= C.i32((C.i32(y) + 1))); (ty = C.i32((ty + 1)))) if (Number(!!(C.isok(C.i16(tx), C.i16(ty))
+                /* Check both orientations of the throne room. */
+                for (let ty = y - 1; ty <= y + 1; ++ty) for (const tx of [x - 4, x + 4]) if (Number(!!(C.isok(C.i16(tx), C.i16(ty))
                     && (Number(C.i32((C.field(((C.field(C.field(C.svl, "instance_globals_saved_l", "level").address, "dlevel_t", "locations").address + Number(tx) * (C.sizes["struct rm"] * 21)) + Number(ty) * C.sizes["struct rm"]), "rm", "typ").value)) == C.THRONE))))) {
                     (C.field(C.field(mptr, "mapseen", "flags").address, "mapseen_flags", "ludios").value = C.u32(1));
                     break;

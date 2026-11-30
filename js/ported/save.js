@@ -246,7 +246,8 @@ export function savegamestate(nhfp)
                                       C.urealtime.start_timing);
     C.Sfo_long(nhfp, C.addressOf(C.svw, "wreserve"), "wreserve");
     C.Sfo_int32(nhfp, C.addressOf(C.svw, "wtreserved"), "wtreserved");
-    C.Sfo_you(nhfp, C.u, "gamestate-you");
+    C.packDisguise();
+    try { C.Sfo_you(nhfp, C.u, "gamestate-you"); } finally { C.clearDisguiseSlot(); }
     C.Sfo_char(nhfp, C.yyyymmddhhmmss(C.ubirthday), "gamestate-ubirthday", 14);
     C.Sfo_long(nhfp, C.addressOf(C.urealtime, "realtime"), "gamestate-realtime");
     C.Sfo_char(nhfp, C.yyyymmddhhmmss(C.urealtime.start_timing), "gamestate-start_timing", 14);

@@ -45,6 +45,7 @@ export function resetobjs(ochain, restore)
         if (otmp.cobj)
             resetobjs(otmp.cobj, restore);
         if (otmp.in_use) {
+            if (otmp.cobj) C.delete_contents(otmp);
             C.obj_extract_self(otmp);
             C.dealloc_obj(otmp);
             continue;

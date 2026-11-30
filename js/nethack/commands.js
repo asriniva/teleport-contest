@@ -31,6 +31,12 @@ export function enableCommands(environment, layouts) {
     });
     group.services.nativeCommandFunctions = createNativeCommandFunctions(environment, nativeStateFor(
         environment));
+    group.services.heroCanJump = () => {
+        const props = environment.ctypes.locate('struct you', environment.requireGlobal('u'), 'uprops').at;
+        const at = props + layouts.worn.JUMPING * records.records.prop.size;
+        const prop = field => environment.ctypes.getField('struct prop', at, field, 'long');
+        return Boolean(prop('intrinsic') || prop('extrinsic'));
+    };
     group.services.repeatCommands = {
         entries: []
     };

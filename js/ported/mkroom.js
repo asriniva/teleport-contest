@@ -842,9 +842,18 @@ export function rest_room(nhfp, r)
     C.Sfi_mkroom(nhfp, r, "room-mkroom");
 
     for (i = 0; i < r.nsubrooms; i = C.short(i + 1)) {
-        r.sbrooms[i] = C.gs.subrooms[C.gn.nsubroom];
-        rest_room(nhfp, C.gs.subrooms[C.gn.nsubroom]);
-        C.gs.subrooms[C.gn.nsubroom++].resident = 0;
+        const tmp = C.room(C.stackAlloc(C.roomSize));
+        rest_room(nhfp, tmp);
+        let index = tmp.roomnoidx - (C.MAXNROFROOMS + 1);
+        if (index < 0 || index >= C.MAXNROFROOMS) {
+            C.impossible("rest_room: bad subroom index %d", index);
+            index = C.gn.nsubroom;
+        }
+        const room = C.gs.subrooms[index];
+        C.copyRoom(room, tmp);
+        room.resident = 0;
+        r.sbrooms[i] = room;
+        C.gn.nsubroom++;
     }
 }
 

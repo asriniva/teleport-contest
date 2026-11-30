@@ -153,6 +153,11 @@ export function createStealEnvironment(services, layout, core) {
         engulfing_u(mon) { return !!u.uswallow && mon.address === (u.ustuck?.address ?? 0); },
         bimanual(obj) { return (obj.oclass === layout.WEAPON_CLASS || obj.oclass === layout.TOOL_CLASS) && !!env.objects[obj.otyp].oc_bimanual; },
         min(a, b) { return a < b ? a : b; },
+        copyWornObject(obj) {
+            const dst = address(services.stackAlloc(layout.objectSize));
+            services.heap().copyWithin(dst, address(obj), address(obj) + layout.objectSize);
+            return object(dst);
+        },
         booleanLocal() { const at = address(services.stackAlloc(layout.booleanSize)); return { address: at,
             get value() { return view().getInt8(at); }, set value(v) { view().setInt8(at, Number(v)); } }; },
     };

@@ -5252,7 +5252,7 @@
     "doorganize",
     "adjust_split",
     "dosacrifice",
-    "dopay",
+    "ia_buy",
     "dodrink",
     "doread",
     "dorub",
