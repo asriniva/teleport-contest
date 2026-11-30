@@ -1,3 +1,18 @@
+## Phase II runtime source declaration (2026-11-30)
+
+The root `package.json` declares `js/` in `phase2.sources`. The Phase I
+recorder enters through `js/jsmain.js` and `js/standalone-recorder-adapter.js`.
+Game translations live in `js/ported/`, with game services and bundled assets
+in `js/nethack/`. Runtime dependencies include the bundled layout table in
+`js/wasm/tu-layouts.json`. Keep the existing paths when editing the engine.
+The judge includes the root `phase2-adapter.mjs` automatically and measures
+changes under `js/` and to that adapter against checkpoint
+`87baf07bb45d5d94efb018ffa5d25d59640a7229`. Reference builds, tests and
+documentation outside the declared source tree are excluded from that diff.
+The declaration changes judge file selection only. The selected tree matches
+the checkpoint byte for byte in this setup commit. Phase II adapter behavior
+and the worked example have yet to be verified.
+
 ## Porting methodology in the README (2026-11-20)
 
 The fork's README now describes the Emscripten reference build, the LLM's
