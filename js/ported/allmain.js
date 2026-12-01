@@ -498,6 +498,11 @@ export function moveloop_core(C = activeContext())
 
         C.rhack(0);
     }
+    finishCommand(C, state);
+}
+
+function finishCommand(C, state)
+{
     if (state.levelChange())       /* change dungeon level */
         C.deferred_goto(); /* after rhack() */
 
@@ -553,6 +558,20 @@ export function moveloop(resuming, C = activeContext())
     if (!resuming)
         maybe_do_tutorial(C);
 
+    continueMoveloop(C);
+}
+
+export function resumeCommand(C)
+{
+    C.nativeTurn(() => {
+        C.rhack(0);
+        finishCommand(C, turnStateFor(C));
+    });
+    continueMoveloop(C);
+}
+
+function continueMoveloop(C)
+{
     const turn = () => moveloop_core(C);
     for (;;) {
         if (Object.hasOwn(C, "nativeTurn"))

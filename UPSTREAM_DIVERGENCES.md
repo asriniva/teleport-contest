@@ -1,3 +1,57 @@
+## Phase II interactive input boundary (2026-11-30)
+
+The root `phase2-adapter.mjs` now launches the standalone JS game, accepts
+one key at a time, and returns the phase, turn, screen, RNG calls and animation
+frames. This is workspace code on top of the Base bug-fix revision `6736f3e`.
+The reference for this work is the supplied Phase II example and the historical
+recipes re-recorded with the patched C executable described below.
+
+| Location | Change, purpose and observable effect |
+|---|---|
+| `js/standalone-recorder-adapter.js`, `js/recording-profile.js` | Both hosts use the same program construction, option-file player name and CR-to-LF / byte transport. Interactive launches use the supplied seed, fixed local datetime and minutes west of UTC (default zero). The default config path is `/home/rodney/.nethackrc`. A supplied path names the actual virtual options file. The older whole-recording host retains its historical launch profile. |
+| `js/nethack/environment.js`, `js/nethack/unix-platform.js`, `js/ported/options.js` | The interactive profile installs the supplied Unix account name in the virtual passwd record for sysconf checks. An omitted name matches a wildcard. An unnamed ordinary player gets the name prompt. Startup options accept the explicit empty module selection `mods:none` in the Base example. Enabled extension modules are outside this slice. |
+| `js/nethack/program.js`, `js/nethack/turn-loop.js`, `js/ported/{allmain,cmd,wintty}.js` and active `js/nethack/native/{address/cmd,wintty}.js` | Tag the first blocking physical read of the top-level command parser. Subsequent count digits, prefix directions and nested questions are prompts. Resume an ordinary move at command dispatch, then execute the shared end-of-command work and subsequent turns. Release the tty nested-read counter on unwind so the next key reaches the host. |
+| `js/ported/getline.js`, `js/nethack/terminal-input.js` | Keep the actual line editor suspended between keys, including its cursor, buffer and completion hook. The interactive driver owns its prompt and output bytes while the caller's stack is unwound. Reconstruct the enclosing command when the line finishes. |
+| `phase2-adapter.mjs` | For other unwound prompts, recreate a private game from the original launch files and accepted key prefix. This reconstructs engine and filesystem state before applying the newest key. Publish the accepted virtual file delta to caller-provided storage on close. Retry does not publish file writes. The adapter retains no undo checkpoints. Livesnap entry points report unsupported operations. |
+| `js/phase2-observation.js` | Decode the existing recorder shadow's encoded settled and animation screens into 24 × 80 cells and visible cursors. Preserve DEC graphics, default versus indexed foreground and inverse/bold/underline attributes. Read the current game turn and filter the newest RNG-log byte range to canonical gameplay returns. The terminal capabilities, terminal emulator, shadow recorder and its space compression still come from the existing engine. |
+
+**Verification.** All seven ordinary launch/step observations before the first
+Livesnap checkpoint in the supplied example matched the reference screens and
+cursors, with 2,845 RNG calls. The example runner stops at export. The focused
+regression `node scripts/test-phase2-session.mjs` also compares 21 boundaries
+with uninterrupted play through inventory, a direction prefix, a count,
+extended-command completion and paginated output. The seed 60 C trace through
+the first nine keys checked nested prompts after RNG consumption and ordered
+animations. Two complete C recipes (seeds 15 and 16) matched all 80 screens,
+cursors and per-boundary RNG and animation arrays, covering 7,398 calls and four
+animation frames. Save, close and relaunch restored the saved turn and consumed
+the save. Quit preserved the score files. Default, relative and absolute config
+paths, named and anonymous sysconf checks, and offsets including half-hour and
+quarter-hour zones were checked separately.
+
+The whole-recording host reproduced the prior 42/44 result in a single run
+of all 44 recipes with the frozen worker timeout disabled. Of 11,405 boundaries, 11,382 screens and 11,396
+cursors matched. Of 1,423 animation frames, 1,422 matched. All 805,880 RNG
+calls matched. Two runs with the frozen worker's 45-second timeout each
+reported 37/44; individual workers timed out on different recipes, and their
+completed retries recovered the totals above. These historical inputs go
+through the whole-recording adapter. The two stepped recipes above exercise
+the new interactive interface.
+
+**Limits.** The generic retry point is the launch image and input history.
+There is no reusable in-memory command-start checkpoint yet. Long histories and
+repeated nested reads can exceed judge time or memory limits. On macOS arm64,
+Node 24.22.3 with a 768 MiB V8 heap, the two complete stepped comparisons took
+8.78 s and 20.15 s, peaking at 902 and 978 MiB respectively. In a focused run,
+an ordinary wait took about 2 ms and each letter of `#version` about 1 ms.
+Submitting that line took about 0.9 s. A 76-character extended-command input
+matched uninterrupted execution after every key. Each letter took at most 1 ms
+at the measurement's millisecond precision, and submission took 1.06 s.
+These are local measurements. The
+private score and performance on the judge's Linux Node 25.6.0 remain
+unverified. Undo/redo, Livesnap and extension execution are deferred. This
+change adds no dependencies, compiler flags, C patches or generated data.
+
 ## Phase II Base bug fixes (2026-11-30)
 
 The target is NetHack 5.0.1-0 at `f08b2abe3`. The reference executable was

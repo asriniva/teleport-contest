@@ -3100,8 +3100,11 @@ export function tty_nhgetch() {
     else {
         if ((C.program_state).resize_pending) resize_tty();
         C.bump(C.fieldRef(C.program_state, "getting_char"), 1, true, "int");
-        (i = (((Number((C.program_state).getting_char == 1))) ? C.teleport_getch() : ((((Number(C.read(C.fileno((C.stdin)), C.castPointer(nestbuf, "void *"), C.ulong(1)) == C.long(1)))) ? C.int(nestbuf.value) : C.EOF))));
-        C.bump(C.fieldRef(C.program_state, "getting_char"), -1, true, "int");
+        try {
+            (i = (((Number((C.program_state).getting_char == 1))) ? C.teleport_getch() : ((((Number(C.read(C.fileno((C.stdin)), C.castPointer(nestbuf, "void *"), C.ulong(1)) == C.long(1)))) ? C.int(nestbuf.value) : C.EOF))));
+        } finally {
+            C.bump(C.fieldRef(C.program_state, "getting_char"), -1, true, "int");
+        }
         if (C.resize_mesg) {
             (C.resize_mesg = 0);
             tty_clear_nhwindow(C.WIN_MESSAGE);

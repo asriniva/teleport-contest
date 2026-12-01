@@ -16,7 +16,7 @@ import { createNativeMail } from './native/mail.js';
 import { createMailEnvironment } from './bindings/mail.js';
 import { extendMail } from './mail.js';
 import { nativeStateFor } from './native/state-bridge.js';
-export function enableUnixPlatform(environment, layouts) {
+export function enableUnixPlatform(environment, layouts, unixUsername) {
     const ctypes = createCTypes(environment.memory, {
         ...records,
         aliases: {
@@ -62,7 +62,12 @@ export function enableUnixPlatform(environment, layouts) {
             if (name === 'unixmain') local.functionAddress = index => environment.functionPointer(schema
                 .functionAddresses[index], 'vi');
             local.teleport_native_signal = (sig, handler) => environment.services.signal(sig, handler);
-            return factory(local);
+            const context = factory(local);
+            if (name === 'unixmain' && unixUsername !== undefined) {
+                const passwd = context.staticAddress('get_unix_pw.virtual_user');
+                context.field(passwd, 'passwd', 'pw_name').value = environment.services.literal(unixUsername);
+            }
+            return context;
         };
         const only = Object.keys(schema.functionTypes).filter(key => typeof namespace[key] === 'function' && (
                 key === 'main' || Object.hasOwn(publicFunctions.functions, key)) && !environment

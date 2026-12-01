@@ -2948,7 +2948,7 @@ function reset_cmd_vars(reset_cmdq)
     }
 }
 
-function rhack(key)
+function rhack(key,commandInput)
 {
     key=C.i32(key);
     const stackFrame=C.stackSave();
@@ -2977,7 +2977,8 @@ function rhack(key)
            to the !*cmd handling which clears out the command-queue */
                 key = C.i32(queuedKey);
             } else if(firsttime) {
-                (key=parse());
+                (key=parse(prefix_seen ? undefined : commandInput));
+                commandInput=undefined;
                 /* parse() pushed a cmd but didn't return any key */
                 if(Number(!!(Number(!(key))&&cmdq_peek(C.CQ_CANNED)))) continue got_prefix_input;
             }
@@ -4139,7 +4140,7 @@ function domouseaction()
 }
 
 /* gather typed digits into a number in *count; return the next non-digit */
-function get_count(allowchars,inkey,maxcount,count,gc_flags)
+function get_count(allowchars,inkey,maxcount,count,gc_flags,commandInput)
 {
     inkey=C.i8(inkey);
     maxcount=C.i64(maxcount);
@@ -4170,7 +4171,8 @@ function get_count(allowchars,inkey,maxcount,count,gc_flags)
             /* if readchar() has already been called in this loop, it will
                have reset input_state; put that back to its previous value */
             (W148(C.program_state,save_input_state));
-            (key=C.i32(readchar()));
+            (key=C.i32(readchar(commandInput)));
+            commandInput=undefined;
         }
         if(C.digit(C.i8(key))) {
             let dgt=C.i64((C.i32((key-48))));
@@ -4216,7 +4218,7 @@ function get_count(allowchars,inkey,maxcount,count,gc_flags)
 /* main command input routine when not repeating and not executing canned
    commands; input comes via get_count() which collects repeat count if one
    is present and returns next non-digit to us */
-function parse()
+function parse(commandInput)
 {
     let foo;
     let bind;
@@ -4229,14 +4231,14 @@ function parse()
     /* affects readchar() behavior for ESC iff 'altmeta' option is On;
        is always reset to otherInp by readchar() */
     (W148(C.program_state,C.commandInp));
-    if(Number(!!(Number(!(R21(A91(C.gc))))||Number(((foo=C.i32(readchar())))==C.i32(RC0(A29(A91(C.gc))+Number(C.NHKF_COUNT)*1)))))) {
+    if(Number(!!(Number(!(R21(A91(C.gc))))||Number(((foo=C.i32(readchar(commandInput))))==C.i32(RC0(A29(A91(C.gc))+Number(C.NHKF_COUNT)*1)))))) {
         /* if 'num_pad' is On then readchar() has just reset input_state;
            set it back to commandInp, so that get_count() supports 'altmeta';
            otherwise "n<count>ESC<character>" becomes "n<count>ESC" (with
            <character> not read from keyboard yet) rather than intended count
            and meta keystroke "n<count>M-<character>" */
         (W148(C.program_state,C.commandInp));
-        (foo=C.i32(get_count(0,C.i8(0),C.i64(32767),A95(C.gc),C.u32(0))));
+        (foo=C.i32(get_count(0,C.i8(0),C.i64(32767),A95(C.gc),C.u32(0),foo === undefined ? commandInput : undefined)));
     }
     (W101(C.gl,R95(C.gc)));
     if(Number(foo==C.i32(RC0(A29(A91(C.gc))+Number(C.NHKF_ESC)*1)))) {
@@ -4303,7 +4305,7 @@ function end_of_input()
 }
 
 /* HANGUPHANDLING */
-function readchar_core(x,y,mod)
+function readchar_core(x,y,mod,commandInput)
 {
     let sym;
     readchar_done: {
@@ -4313,7 +4315,14 @@ function readchar_core(x,y,mod)
         }
         if(RC0(C.cell(C.readchar_queue,"char *").value)) (sym=C.i32(RC0((C.cell(C.readchar_queue,"char *").value=C.ptr((C.cell(C.readchar_queue,"char *").value+Number(1))))-Number(1))));
  else if(R98(C.gi)) (sym=C.i32(pgetchar()));
- else (sym=NWC15(R170(C.windowprocs),x,y,mod));
+ else {
+            if (commandInput) commandInput.reading = true;
+            try {
+                (sym=NWC15(R170(C.windowprocs),x,y,mod));
+            } finally {
+                if (commandInput) commandInput.reading = false;
+            }
+        }
         if(Number(sym==(C.i32((-1))))) {
             let cnt=20;
             /*
@@ -4355,14 +4364,14 @@ function readchar_core(x,y,mod)
 }
 
 /* get a character */
-function readchar()
+function readchar(commandInput)
 {
     const stackFrame=C.stackSave();
     try {
     let ch;
     let xAddress=C.stackAlloc(2); WC3(xAddress,R177(C.u)); let yAddress=C.stackAlloc(2); WC3(yAddress,R178(C.u));
     let modAddress=C.stackAlloc(4); WC5(modAddress,0);
-    (ch=readchar_core(xAddress,yAddress,modAddress));
+    (ch=readchar_core(xAddress,yAddress,modAddress,commandInput));
     return ch;
     } finally {C.stackRestore(stackFrame); }
 }

@@ -64,6 +64,15 @@ export function hooked_tty_getlin(
     bufp,
     hook)
 {
+    if (C.getlineState.driveEditor)
+        return C.getlineState.driveEditor(editLine, query, bufp, hook);
+    const editor = editLine(query, bufp, hook);
+    let next = editor.next();
+    while (!next.done) next = editor.next(C.pgetchar());
+}
+
+function* editLine(query, bufp, hook)
+{
     let obufp = bufp;
     let c;
     let cw = C.wins[C.WIN_MESSAGE];
@@ -99,7 +108,7 @@ export function hooked_tty_getlin(
         C.fflush(C.stdout);
         C.Strcat(C.strcat(C.strcpy(C.gt.toplines, query), " "), obufp);
         C.term_curs_set(1);
-        c = C.pgetchar();
+        c = yield;
         C.term_curs_set(0);
         if (c == 27 || c == C.EOF) {
             if (c == C.EOF)

@@ -85,6 +85,36 @@ export function enableTerminalInput(environment, layouts, { readKey } = {}) {
     };
     const state = createGetlineState(),
         context = createGetlineEnvironment(local, layouts.getline, state);
+    // When a session parks at a read, the surrounding C stack unwinds.
+    // Preserve the editor's two pointer arguments independently for that case.
+    Object.defineProperty(state, 'driveEditor', { get: () => environment.lineInputExhausted && driveEditor });
+    function driveEditor(edit, query, output, hook) {
+        const prompt = environment.libc.strdup(text(query));
+        const buffer = memory.malloc(context.BUFSZ);
+        const editor = edit(prompt, buffer, hook);
+        function advance() {
+            while (true) {
+                let key;
+                try {
+                    key = context.pgetchar();
+                } catch (error) {
+                    if (error === environment.lineInputExhausted) {
+                        environment.resumeLineInput = () => {
+                            environment.resumeLineInput = undefined;
+                            return transport.scoped(() => withCEnvironment(context, advance));
+                        };
+                    }
+                    throw error;
+                }
+                if (editor.next(key).done) return;
+            }
+        }
+        editor.next();
+        advance();
+        context.strcpy(output, buffer);
+        memory.free(buffer);
+        memory.free(prompt);
+    }
     // The unchanged factory spreads concrete services; keep missing function
     // dispatch lazy through the prototype, as the Unix tty provider does.
     Object.setPrototypeOf(context, local);

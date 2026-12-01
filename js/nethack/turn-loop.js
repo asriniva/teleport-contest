@@ -146,7 +146,7 @@ export function enableTurnLoop(environment,layouts,startup){
  const entries=['moveloop_preamble','moveloop_core','moveloop','stop_occupation','timet_to_seconds','timet_delta'];
  const implementations=Object.fromEntries(entries.filter(name=>!environment.hasFunction(name)).map(name=>{let started=false;const invoke=(...args)=>{if(!started){environment.startModule('game-startup');started=true;}if(name==='moveloop_preamble'||name==='moveloop')args[0]=transport.char(args[0]);else if(name==='timet_to_seconds'||name==='timet_delta')args=args.map(transport.long);return name==='moveloop'?native[name](...args):C.nativeTurn(()=>native[name](...args));};invoke.nativeState=nativeState;invoke.nativeDirect=true;nativeState.functions.set(name,invoke);return [name,invoke];}));
  environment.extend('game-startup',implementations);
- return {environment:C,state:C.allmainState,entries:Object.keys(implementations),native,views,
+ return {environment:C,resumeCommand:()=>allmain.resumeCommand(C),state:C.allmainState,entries:Object.keys(implementations),native,views,
   displayExecution:()=>nativeState.functions.get('suppress_map_output')?.nativeValuesEntry?.nativeExecutionState,
   limitation:'Native ALLMAIN turns share startup state and canonical typed actors; finite recording acceptance is required separately.'};
 }
@@ -154,7 +154,7 @@ export function enableTurnLoop(environment,layouts,startup){
 
 // Bind the full-game turn graph at the first native turn, after startup has
 // installed the live level, windows, RNG and module initializers.
-export function connectTurnPolicies({turn,monsters,monsterMovement,vision,heroMovement,commands,heroCombat,monsterAttack,monsterCombat,timers,environment}) {
+export function connectTurnPolicies({turn,commandInput,monsters,monsterMovement,vision,heroMovement,commands,heroCombat,monsterAttack,monsterCombat,timers,environment}) {
  const context=turn.environment;
  const enterTurn=context.nativeTurn;
  context.nativeTurn=fn=>enterTurn(()=>{
@@ -236,8 +236,8 @@ export function connectTurnPolicies({turn,monsters,monsterMovement,vision,heroMo
    const command=commands.nativeExecution.namespace;
    if(typeof command?.rhack!=='function')return executeCommand(key);
    commands.nativeExecution.context.domove=moveHero;
-   context.rhack=command.rhack;
-   return command.rhack(key);
+   context.rhack=key=>command.rhack(key,commandInput);
+   return context.rhack(key);
   };
   context.nativeTurn=enterTurn;
   return fn();

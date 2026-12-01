@@ -28,6 +28,18 @@ export function recordingProfile() {
     return profile;
 }
 
+export function phase2RecordingProfile(config) {
+    const offset = config.tzOffset ?? 0;
+    const minutes = Math.abs(offset);
+    return {
+        ...PUBLIC_RECORDING_PROFILE,
+        home: '/home/rodney',
+        configPath: config.configfile_path ?? '/home/rodney/.nethackrc',
+        username: config.unix_username ?? '',
+        timeZone: `UTC${offset < 0 ? '-' : '+'}${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`,
+    };
+}
+
 export function profileSysconf(text, profile) {
     const lines = text.split('\n').filter(line => !/^\s*(WIZARDS|SUPPORT)\s*=/.test(line));
     lines.push('# Recording profile; see js/recording-profile.js.', `WIZARDS=${profile.wizards}`);

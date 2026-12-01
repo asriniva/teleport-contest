@@ -78,7 +78,8 @@ export function createStandaloneProgram({
     env.enableShknam(layouts);
     env.enableHeroEquipment(layouts);
     env.enableQuestPager(layouts);
-    env.enableTerminalInput(layouts, { readKey });
+    const commandInput = { reading: false };
+    env.enableTerminalInput(layouts, { readKey: () => readKey(commandInput.reading) });
     env.enableTerminalMessages(layouts);
     env.enableMessages(layouts);
     env.enableDoLifecycle(layouts);
@@ -137,6 +138,7 @@ export function createStandaloneProgram({
     env.enableDiscoveries(layouts);
     connectTurnPolicies({
         turn,
+        commandInput,
         monsters,
         monsterMovement,
         vision: level.vision,
@@ -153,6 +155,7 @@ export function createStandaloneProgram({
         environment,
         stdio,
         terminal: window.terminal,
+        resumeCommand: turn.resumeCommand,
         run(argv = [], {
             programName = './this.program'
         } = {}) {

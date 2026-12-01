@@ -237,6 +237,9 @@ export function parseoptions(opts, tinitial, tfrom_file)
     while (Number(!!(Number((() => {const old = op;op = C.ptr((old - Number(1)));return op;})() >= opts)
         && C.__isspace(C.i32(C.u8(C.cell(op, "char").value)))))) (C.cell(op, "char").value = C.i8(0));
 
+    // The Phase II base game accepts an explicitly empty module selection.
+    if (tinitial && !C.strncmpi(opts, C.literal("mods:none"), 10)) return retval;
+
     if (Number(!(C.cell(opts, "char").value))) {
         C.variadic(2, C.literal("Empty statement"));
         return (C.i8(0));

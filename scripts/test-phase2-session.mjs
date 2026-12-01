@@ -1,0 +1,65 @@
+// Compare public Phase II observations, then compare prompt continuation against one
+// uninterrupted execution. Keep the reference trace outside the shipping adapter.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createSession } from '../phase2-adapter.mjs';
+import { prepareRecorderLaunch, recorderKey } from '../js/standalone-recorder-adapter.js';
+import { phase2RecordingProfile } from '../js/recording-profile.js';
+import { DEFAULT_RECORDING_EPOCH } from '../js/wasm-replay-support.js';
+import { canonicalRng, decodeFrame } from '../js/phase2-observation.js';
+
+const example = JSON.parse(readFileSync(new URL('../phase2/example/session.json', import.meta.url)));
+const { config, keys } = example.segments[0];
+const game = await createSession(config);
+let observation = game.observation;
+let draws = 0;
+try {
+    for (let i = 0; i <= keys.length; i++) {
+        if (i) observation = await game.session.step(keys[i - 1]);
+        assert.deepEqual(observation.screen, example.reference.screens[i]);
+        assert.equal(observation.phase, i ? 'command' : 'prompt');
+        assert.equal(observation.turn, Math.max(1, i));
+        assert.deepEqual(observation.animationFrames, []);
+        assert.deepEqual(observation.rng, example.reference.rng.slice(draws, draws + observation.rng.length));
+        draws += observation.rng.length;
+    }
+    assert.equal(draws, 2845);
+} finally {
+    await game.session.close();
+}
+
+const sequence = ' .i Fh23s#version\n  ';
+const expected = [];
+const stop = new Error('End of test input');
+const launch = await prepareRecorderLaunch(config, phase2RecordingProfile(config), DEFAULT_RECORDING_EPOCH);
+let previousBytes = 0;
+const { program, name } = launch(isCommand => {
+    const { filesystem, ctypes } = program.environment;
+    const frames = program.terminal.frames.splice(0);
+    const bytes = filesystem.readFile('/rng.log');
+    const index = expected.length;
+    expected.push({
+        phase: isCommand ? 'command' : 'prompt',
+        turn: Number(ctypes.getField('struct instance_globals_saved_m',
+            program.environment.requireGlobal('svm'), 'moves', 'long')),
+        screen: decodeFrame(frames.at(-1)),
+        rng: canonicalRng(new TextDecoder().decode(bytes.subarray(previousBytes))),
+        animationFrames: frames.filter(frame => frame.animation).map(decodeFrame)
+    });
+    previousBytes = bytes.length;
+    if (index === sequence.length) throw stop;
+    return recorderKey(sequence.charCodeAt(index));
+});
+assert.throws(() => program.run(['-u', name], { programName: 'nethack' }), err => err === stop);
+
+const continued = await createSession(config);
+try {
+    assert.deepEqual(continued.observation, expected[0]);
+    for (let i = 0; i < sequence.length; i++) {
+        const next = await continued.session.step(sequence[i]);
+        assert.deepEqual(next, expected[i + 1], 'Mismatch after ' + JSON.stringify(sequence.slice(0, i + 1)));
+    }
+} finally {
+    await continued.session.close();
+}
+console.log('Matched 7 Base example observations and ' + expected.length + ' uninterrupted input boundaries.');
