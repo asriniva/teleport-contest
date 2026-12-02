@@ -63,4 +63,18 @@ for (const damage of [
     damage(invalid);
     await assert.rejects(async () => importLivesnap(invalid), /Livesnap/);
 }
+// An imported landmark changes the native map display at its square while
+// preserving the underlying memory glyph. Exercise the normal public adapter.
+const quendor = await load('quendor.livesnap.json');
+const imported = await importLivesnap(quendor);
+const levelId = quendor.game.manifest.currentLevel;
+const namespace = 'ai.mazesofmenace.phase2.map-descriptions.v1';
+const landmarks = quendor.game.parts[levelId].extensions[namespace];
+const [heroX,heroY]=quendor.game.parts.global.hero.position;
+for (const {position:[x,y]} of landmarks.descriptions.filter(row => row.glyph==='^'))
+    assert.equal(imported.observation.screen.cells[y+1][x-1].ch,x===heroX&&y===heroY?'@':'^');
+assert.deepEqual(imported.observation.rng,[]);
+const exported = await imported.session.exportLivesnap();
+assert.deepEqual(exported.game.parts[levelId].extensions[namespace],landmarks);
+imported.session.close();
 console.log('Base reference, fresh two-level handoff, modified state, undo branch and invalid records passed.');

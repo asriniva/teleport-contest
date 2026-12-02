@@ -1,3 +1,35 @@
+## Phase II level map descriptions
+
+The worked Quendor import now reproduces the supplied command-boundary screen
+(all 1,920 cells, colors, attributes and cursor) with zero RNG calls. The
+previous multilevel milestone differed on 45 cells. The full Quendor command
+sequence and public score are unverified for this revision.
+
+- The workspace adds the Phase II map-description facility to the standalone
+  JavaScript engine in `js/nethack/map-descriptions.js`. Each retained level
+  owns its descriptions by absolute square. Creation checks the position,
+  text, glyph and color, rejects duplicates, and runtime replacement can clear
+  an entry. Native symbol lookup selects the current player's map-symbol byte.
+  This is a JavaScript port change implementing the kit's extension contract.
+- `window-system.js`, `native/wintty.js` and `js/ported/wintty.js` apply
+  the stored glyph and color when tty paints that square's background.
+  Monsters, objects, traps and unexplored squares keep their native appearance.
+  Animated frames may supply the originating square's landmark. `pager-lookup.js`
+  and `js/ported/pager.js` supply the description to terrain farlook.
+  During play replacement repaints the current buffered glyph without rerolling
+  its appearance. Terrain, remembered glyphs and movement keep their native owners.
+- `livesnap-export.js` and `livesnap-import.js` exchange these records under
+  `ai.mazesofmenace.phase2.map-descriptions.v1`. The writer sorts positions
+  by row and column. `do-lifecycle.js` forgets a deleted level's descriptions.
+  The new regression in `scripts/test-phase2-livesnap.mjs` checks the Quendor
+  record's lever, the hero drawn over the other lever, zero import RNG and
+  lossless re-export of the landmarks.
+- A live Base test set a yellow landmark, invoked native terrain farlook,
+  rejected a duplicate, and cleared the landmark. Both ISAAC game streams
+  were unchanged. The imported Quendor fixture verified its literal and
+  named map-symbol overrides. Other symbol sets, intermediate animation
+  frames and the full runtime module API remain unverified by these checks.
+
 ## Phase II multilevel Livesnap handoff
 
 The two worked Base segments match the supplied screen and RNG prefixes. A

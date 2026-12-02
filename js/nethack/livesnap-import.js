@@ -1,3 +1,4 @@
+import { installMapDescriptions } from './map-descriptions.js';
 import { createNativeRecordViews } from './native/record-views.js';
 import { enumIndex, enums, gameGlobals, writeRng } from './livesnap-state.js';
 import { levelFlags, writeLevelFeatures, writeMap } from './livesnap-level.js';
@@ -273,6 +274,7 @@ export function installLivesnapCore(program, saved) {
     const env=program.environment, {global,currentLevel}=saved;
     requireValue(!global.tutorial,'unsupported tutorial suspension');
     initializeRuntime(env);
+    installMapDescriptions(env,saved.levels);
     env.livesnapGameId=global.identity.gameId;
     const moduleState=global.extensions?.['ai.mazesofmenace.phase2.modules.v1'];
     const ids=saved.enabledModules;

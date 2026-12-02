@@ -1,3 +1,4 @@
+import { readMapDescriptions,mapDescriptionExtension } from './map-descriptions.js';
 import layouts from '../wasm/tu-layouts.json' with {type:'json'};
 import { questTextLoaded } from './bindings/questpgr.js';
 import { transferHero } from './livesnap-hero.js';
@@ -19,6 +20,8 @@ function collectLevel(env, levelOnly) {
     const identity={levelId,ledger,depth:Number(env.resolve('depth')(u.uz.address)),
         dungeon:env.memory.readString(G('svd').dungeons[u.uz.dnum].dname.address)};
     const level=readCurrentLevel(env,ruleset,identity), data=readEntities(env,levelId,{levelOnly});
+    const descriptions=readMapDescriptions(env,levelId);
+    if(descriptions)(level.extensions??={})[mapDescriptionExtension]=descriptions;
     const queues=readQueues(env,levelId,data,levelOnly);
     Object.assign(level.entities,data.levelEntities);
     Object.assign(level.ordering,data.levelOrdering);

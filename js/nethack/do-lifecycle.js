@@ -1,3 +1,4 @@
+import { forgetMapDescriptions } from './map-descriptions.js';
 import { recordNativeRngCaller } from './native/rng-output.js';
 import { nativeStateFor } from './native/state-bridge.js';
 import { createNativeRecordViews } from './native/record-views.js';
@@ -62,7 +63,10 @@ export function enableDoLifecycle(environment, layouts) {
     };
     local.delete_levelfile = ledger => {
         const result = resolve('delete_levelfile')(ledger);
-        environment.livesnapLevels?.delete('level:' + Number(ledger));
+        const levelId='level:'+Number(ledger);
+        environment.livesnapLevels?.delete(levelId);
+        environment.livesnapQueues?.delete(levelId);
+        forgetMapDescriptions(environment,levelId);
         return result;
     };
     const kinds = Object.keys(abi.schemas),
