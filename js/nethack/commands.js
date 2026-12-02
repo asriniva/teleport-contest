@@ -46,6 +46,7 @@ export function enableCommands(environment, layouts) {
     group.services.repeatCommands = {
         entries: []
     };
+    environment.repeatCommandEntries = () => group.services.repeatCommands.entries;
     group.services.nativeCommandWindowDispatch = createNativeCommandWindowDispatch(environment,
         nativeStateFor(environment), ctypes);
     group.services.Strlen_ = (value, caller, line) => environment.strutil('Strlen_', typeof value ===

@@ -3,6 +3,9 @@ import { phase2RecordingProfile } from './js/recording-profile.js';
 import { DEFAULT_RECORDING_EPOCH, shouldPersistGameFile } from './js/wasm-replay-support.js';
 import { CExit } from './js/nethack/functions.js';
 import { canonicalRng, decodeFrame } from './js/phase2-observation.js';
+import { exportLivesnap } from './js/nethack/livesnap-export.js';
+
+import { validateLivesnap, restoreLivesnap } from './js/nethack/livesnap-import.js';
 
 const stateKey = 'vfs:/teleport-standalone-state.json';
 
@@ -15,11 +18,16 @@ function rngLogSize(filesystem) {
     }
 }
 
-export async function importLivesnap() {
-    throw new Error('Livesnap import is not implemented');
+export function importLivesnap(record, config = record?.config, context) {
+    const checkpoint = structuredClone(record);
+    return openSession(config, context, checkpoint, validateLivesnap(checkpoint, config));
 }
 
-export async function createSession(config, { storage } = {}) {
+export function createSession(config, context) {
+    return openSession(config, context);
+}
+
+async function openSession(config, { storage } = {}, checkpoint, saved) {
     let launch = await prepareRecorderLaunch(config, phase2RecordingProfile(config), DEFAULT_RECORDING_EPOCH);
     let initialFiles = storage?.getItem(stateKey);
     const waiting = new Error('Waiting for a key');
@@ -95,6 +103,14 @@ export async function createSession(config, { storage } = {}) {
             if (path === '/nethack' || (path.startsWith('/nethack/') && shouldPersistGameFile(path)))
                 files = undefined;
         };
+        if (checkpoint) {
+            restoreLivesnap(opened.program, saved, checkpoint);
+            if (!keys.length) {
+                phase = 'command';
+                throw waiting;
+            }
+            return opened.program.resumeCommand();
+        }
         return opened.program.run(['-u', opened.name], { programName: 'nethack' });
     }
 
@@ -173,7 +189,16 @@ export async function createSession(config, { storage } = {}) {
                 return advance();
             },
             exportLivesnap() {
-                throw new Error('Livesnap export is not implemented');
+                if (closed || phase !== 'command') throw Error('Livesnap requires a command boundary');
+                if (!opened) {
+                    try {
+                        restart();
+                    } catch (error) {
+                        if (error !== waiting) throw error;
+                    }
+                }
+                return exportLivesnap(opened.program, config, { inputSequence: Number(checkpoint?.game.manifest.checkpoint.inputSequence ?? 0) + keys.length,
+                    screen: decodeFrame(history[position].frame) });
             },
             close() {
                 if (closed) return;

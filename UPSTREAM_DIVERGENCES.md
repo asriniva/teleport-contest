@@ -1,3 +1,38 @@
+## Phase II single-level Livesnap checkpoint
+
+The public runner passes both Base segments: the new-game export at input six
+and the fresh import of the supplied save followed by three keys. Full screen
+cells, cursor, RNG and animation frames matched uninterrupted play in the direct
+continuation comparison. The complete worked example still fails in Quendor.
+This result is local. The last confirmed public result was for `9e5a535`.
+
+- `phase2-adapter.mjs` exports at command boundaries, reconstructs a selected
+  undo boundary if needed and starts imported history from the supplied record.
+  `js/nethack/livesnap-{state,export,import}.js` read and install semantic
+  records. The importer initializes the runtime without generating a new game.
+  Its Base bootstrap read no keys and emitted zero bytes of RNG log. Imported
+  caches load the normal Lua scripts while skipping their new-game alignment
+  shuffle. Cached dungeon alignments come from the record. Multiple-level
+  import and general script state remain incomplete.
+- `livesnap-{hero,entities,level,glyph,world}.js` map the current map, actors,
+  inventory, hero, dungeon, knowledge, quest progress and mutable ruleset
+  definitions. The worked Base fixture exercises one level. A separate
+  read/write check covered nonempty immediate and delayed death attribution and
+  the remaining oracle order after a consultation. Untended shop overview
+  continuation and uncommon actor types remain unverified.
+- `livesnap-{presentation,context,options}.js` connect the portable screen,
+  cursor, message history, command context and game options to their owners.
+  `commands.js` exposes the repeat queue. The native and ported TOPL message
+  paths retain game timestamps for history. This concerns the recorded terminal
+  state and resume, and does not change terminal capability selection.
+- `hero-startup.js`, the Phase II recording profile and launch adapter set a
+  new hero's underlying punishment glyphs to NO_GLYPH as in the reference
+  snapshot. Import preserves recorded glyph values. `ported/role.js` accepts
+  saved quest genders on import. The quest pager and its binding expose the
+  live Lua cache and allow it to load without displaying a message. These
+  changes affect the JS engine. The upstream C checkout and recorder build
+  were not changed for this checkpoint.
+
 ## Phase II asset packaging and shared ABI descriptors (2026-12-02)
 
 The ordinary JS host loads the same 157 asset paths, modes and byte sequences as
