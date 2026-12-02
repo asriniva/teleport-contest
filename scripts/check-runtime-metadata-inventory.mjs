@@ -6,7 +6,7 @@ const groups={
  public_functions:['js/nethack/public-functions.json'],
  layouts_and_plans:['js/wasm/tu-layouts.json','js/nethack/display-direct-fields.json','js/nethack/do-name-native-layout.json','js/nethack/weapon-native-layout.json'],
  runtime_recipes_profiles:['js/nethack/decl-storage.json','js/nethack/lua-api.json','js/nethack/terminal-metadata.json','js/c-runtime/libc-profile.json'],
- supporting_data_manifests:['js/nethack/game-assets.json','js/nethack/game-assets-manifest.json','js/c-runtime/errno-messages.json','js/wasm/build.json','js/wasm/drawing-constants.json','js/ported-utilities/tilemap-generator-constants.json','js/ported-utilities/tilemap-generator-formats.json','js/ported-utilities/random-data.json'],
+ supporting_data_manifests:['js/nethack/game-asset-updates.json','js/nethack/game-assets.json','js/nethack/game-assets-manifest.json','js/c-runtime/errno-messages.json','js/wasm/build.json','js/wasm/drawing-constants.json','js/ported-utilities/tilemap-generator-constants.json','js/ported-utilities/tilemap-generator-formats.json','js/ported-utilities/random-data.json'],
 };
 const metadataNames=new Set(['schema','schemas','globals','nativeReturns','nativeTypes','typeAliases','fieldAliases','signatures','callbackTypes','fieldTypes','scalarTypes','primitive','scalars','recordTypes','types','aliases','sizes','fields']);
 const isMetadataName=name=>metadataNames.has(name)||/(?:Schema|Schemas|Metadata|TypeAliases|FieldAliases|CallbackTypes|FieldTypes|ScalarTypes|FunctionTypes)$/.test(name);

@@ -8716,15 +8716,14 @@
     }
   },
   "sourceSha256": {
-    "scripts/export-standalone-command-abi.py": "589e8151d4816eee8d174b6cccc8a187245572390ee4209b8cc9c3de9376c210",
-    "js/standalone/commands.js": "5e6c4743b7219e14605caf6abaa08ad61051521279fb02801d5bd8e1bbb27aa0",
+    "scripts/export-standalone-command-abi.py": "fe3f5dd1c909f97c2fcb0a4298f6c46a69b927d592469c49c146eff4598fd664",
+    "js/nethack/commands.js": "39efd0108c865623bd93324c20af71a1d262b560c1e7e1a4e62ba9d41ee3c369",
     "nethack-c/wasm/tu-libraries/cmd.js": "822d5692a45556341f7c3ce26338dbe265db6f39c20002c302c4d962afe7e559",
-    "js/nethack/bindings/cmd.js": "89fce2d76b1364cffca9619dc5f025ac8f37ad902cc285f2a84f23333b5e0b39",
-    "js/ported/cmd.js": "01aefdf33f5e36c561c248367b21dc5d9a8ac2a5ece67089799ae33f65a9cf9a",
+    "js/nethack/bindings/cmd.js": "b481b1d1bcf25f4862a9c16643e71fbc200f08a5d9991629b899223b74f4a276",
+    "js/ported/cmd.js": "01bdb437c748c71e3fe7a79d3dbbcc2d8667de6aac7b2825dc07504fb3984b49",
     "nethack-c/wasm/compile-defines.json": "da6efbc3c955b8f4a019ae063eda7222293d7b076725a5029edccd68a3af77c2"
   },
   "referenceHeaderSha256": {
-    ".cache/command-abi.c": "743b9f1fd4d90872966adca21671eb852105c6c2f5a85024fab14510019ce934",
     ".cache/emsdk/upstream/emscripten/cache/sysroot/include/alloca.h": "8768404d7cf4af5fb135b1a2ca91765bd2be311ac072e0ec8b68f5cb3e6e0f3e",
     ".cache/emsdk/upstream/emscripten/cache/sysroot/include/assert.h": "477f9fcf67e8eccb59dea935f0dc7abd40829f8d61a3e73e4151ff6a18ef25f9",
     ".cache/emsdk/upstream/emscripten/cache/sysroot/include/bits/alltypes.h": "3ff1707efd8cba950d5604298884372be259d614600fa2dfc21d8a66010cc60c",

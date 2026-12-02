@@ -1,3 +1,52 @@
+## Phase II asset packaging and shared ABI descriptors (2026-12-02)
+
+The ordinary JS host loads the same 157 asset paths, modes and byte sequences as
+the undo checkpoint `bbaeb6f`. The official Phase I checkpoint is
+`87baf07bb45d5d94efb018ffa5d25d59640a7229`. The prior commit scored
+28.9394/50 for Delta Efficiency with 2,335,932 added normalized bytes. The
+asset and ABI changes reduce the candidate to 134,560 added normalized bytes,
+inside the 262,144-byte allowance for 50/50. This measures the submitted
+source delta. Private judge correctness and readability remain separate.
+
+- **Bundled game resources.** `js/nethack/game-assets.json` is the exact
+  prepared Phase I bundle (SHA-256
+  `6efb6155a2861536bc335e3be7a80c2b00148725f0cd304789d2827bc8ad68ba`).
+  `game-asset-updates.json` holds readable line edits for the 14 text
+  resources changed by the Base bug fixes. Each hunk gives a one-based base
+  line and the literal removed and added lines. `game-assets.js` applies
+  those edits in memory and returns fresh mutable byte arrays on each load.
+  The ordinary recorder, incremental adapter and save/restore code use the
+  same loader. Terminal capability data and the game license retain their
+  original bytes. Input transport, shadow recording, terminal emulation and
+  snapshot serialization receive no changes from this packaging update.
+- **Data provenance and reproduction.** `scripts/export-standalone-game-assets.py`
+  emits the sealed bundle, text edits and active per-file manifest. The 14
+  edited resources come from the installed, patched Phase II C recorder,
+  with the prepared Phase I headers retained in `nhcore.lua` and `nhlib.lua`
+  as in the existing JS game. The sealed receipt identifies its original
+  builder. The exporter checks that builder and the source hashes. No C
+  build flags, upstream sources, host filesystem dependency or package
+  dependencies are introduced. Asset tests, telemetry and the runtime
+  metadata inventory now account for the base file and the text edits.
+- **Command and restore bindings.** `js/nethack/bindings/{cmd,restore}.js`
+  use their respective checked-in ABI JSON descriptors. This removes the
+  duplicate inline tables that made a two-command change replace a 154 KB
+  source line. The command descriptor includes the existing shop action
+  `ia_buy`; the duplicated, previously unused initializer and pointer
+  metadata omitted it. The command binding still uses the game's executable
+  initializer. Both private-record exporters now read the shared declarations
+  and remeasure private fields with the configured reference C toolchain.
+  Regeneration reproduced every private record and all executable descriptors.
+- **Verification.** Exporter check mode reproduced all outputs. The loaded
+  1,538,042 bytes, 157 modes and all file SHA-256s matched the prior shipping
+  revision. Independent game buffers, the two malformed-bundle checks,
+  startup, waiting and inventory passed. The Phase II session and undo tests
+  passed. An isolated copy of the shipping source passed 43 of 44 historical
+  Phase II C recipes with the worker timeout disabled. All 805,880 RNG calls,
+  11,405 cursors and 1,423 animation frames matched. 11,404 of 11,405
+  screens matched; seed 2200 retains its recorder-specific config path
+  difference. These tests do not establish a private judge score.
+
 ## Phase II interactive undo and redo (2026-12-01)
 
 The standalone JS adapter now retains the most recent 100 completed moves
