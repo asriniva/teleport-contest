@@ -53,6 +53,18 @@ export function enableDoLifecycle(environment, layouts) {
                 return forwards.get(key);
             }
         });
+    local.savelev = (file, ledger) => {
+        if (environment.captureDepartingLevel) {
+            const mode = ctypes.getField('struct nh_file', address(file), 'mode', 'int');
+            if ((mode & 6) === 6) environment.captureDepartingLevel(Number(ledger));
+        }
+        return resolve('savelev')(address(file), ledger);
+    };
+    local.delete_levelfile = ledger => {
+        const result = resolve('delete_levelfile')(ledger);
+        environment.livesnapLevels?.delete('level:' + Number(ledger));
+        return result;
+    };
     const kinds = Object.keys(abi.schemas),
         scalar = d => d.t ? {
             i8: 'signed char',

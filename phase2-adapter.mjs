@@ -3,8 +3,9 @@ import { phase2RecordingProfile } from './js/recording-profile.js';
 import { DEFAULT_RECORDING_EPOCH, shouldPersistGameFile } from './js/wasm-replay-support.js';
 import { CExit } from './js/nethack/functions.js';
 import { canonicalRng, decodeFrame } from './js/phase2-observation.js';
-import { exportLivesnap } from './js/nethack/livesnap-export.js';
+import { enableLevelCapture, exportLivesnap } from './js/nethack/livesnap-export.js';
 
+import { buildExtensionImports, createExtensionCatalogue } from './js/nethack/extensions.js';
 import { validateLivesnap, restoreLivesnap } from './js/nethack/livesnap-import.js';
 
 const stateKey = 'vfs:/teleport-standalone-state.json';
@@ -34,10 +35,40 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     const limit = config.historyLimit ?? 100;
     if (!Number.isInteger(limit) || limit < 1 || limit > 250) throw RangeError('Invalid history limit');
     const history = [];
-    const conductMarks = new Set();
+    const conductMarks = new Set(), startupGlyphMemo = {};
     let position = -1, timeline = '', branchStart = null;
     let opened, phase, keys = '', nextKey = 0, logStart = 0;
     let closed = false, cancelled = false, files;
+
+    // Native callers are synchronous. Restart only after an asynchronous module
+    // load or hook completes, then replay its recorded engine calls in order.
+    const suspension = {}, extensionCalls = [];
+    let preparedModules, extensionIndex = 0;
+    function suspend(promise) {
+        suspension.ready = promise;
+        throw suspension;
+    }
+
+    function attachExtensions(env) {
+        const catalogue = env.extensions = createExtensionCatalogue(config.jsModules);
+        env.prepareExtensions = () => {
+            if (catalogue.installed) return;
+            const selected = catalogue.enabledConfig();
+            if (!selected.length) return;
+            if (!preparedModules) suspend(buildExtensionImports(selected).then(modules => { preparedModules = modules; }));
+            catalogue.install(preparedModules, env);
+            preparedModules = undefined;
+        };
+        env.runExtensionBoundary = (key, execute, replay) => {
+            const index = extensionIndex++, entry = extensionCalls[index];
+            if (entry && entry.key === key && entry.offset === nextKey) return replay(structuredClone(entry.value));
+            extensionCalls.length = index;
+            const offset = nextKey;
+            suspend(Promise.resolve(execute()).then(value => {
+                extensionCalls.push({key, offset, value: structuredClone(value)});
+            }));
+        };
+    }
 
     function restore(positionToShow) {
         position = positionToShow;
@@ -73,6 +104,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     }
 
     function readKey(isCommand) {
+        opened.program.environment.startupGlyphMemo = undefined;
         if (nextKey === keys.length) {
             phase = isCommand ? 'command' : 'prompt';
             throw waiting;
@@ -96,6 +128,10 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         nextKey = logStart = 0;
         opened = launch(readKey, initialFiles);
         const env = opened.program.environment;
+        if (!checkpoint) env.startupGlyphMemo = startupGlyphMemo;
+        extensionIndex = 0;
+        attachExtensions(env);
+        enableLevelCapture(env);
         env.lineInputExhausted = waiting;
         env.onHistoryCommand = onHistoryCommand;
         files = undefined;
@@ -127,15 +163,27 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 // A waiting editor throws at its next read and preserves the loop.
                 const env = opened?.program.environment;
                 if (env?.resumeCountInput && /^[0-9]$/.test(keys.at(-1))) env.resumeCountInput();
+                else if (env?.resumeMoreInput) env.resumeMoreInput();
                 else if (env?.resumeLineInput) env.resumeLineInput();
                 status = restart();
             }
             if (status) throw Error('NetHack exited with status ' + status);
         } catch (error) {
+            if (error === suspension) return suspension.ready.then(() => {
+                opened = phase = undefined;
+                return advance();
+            }, error => {
+                if (error !== waiting) throw error;
+                return observationAtBoundary();
+            });
             if (error === navigation)
                 return restore(Math.max(0, Math.min(history.length - 1, position + navigation.delta)));
             if (error !== waiting && !(error instanceof CExit && error.status === 0)) throw error;
         }
+        return observationAtBoundary();
+    }
+
+    function observationAtBoundary() {
         if (cancelled && branchStart !== null) return restore(position);
         const { program } = opened;
         const { filesystem, ctypes } = program.environment;
@@ -175,7 +223,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             animationFrames: frames.filter(frame => frame.animation).map(decodeFrame) };
     }
 
-    const observation = advance();
+    const observation = await advance();
     return {
         observation,
         session: {
@@ -184,17 +232,23 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 if (typeof key !== 'string' || key.length !== 1) throw TypeError('Expected one key');
                 const undo = controlUndo(key);
                 if (undo) return restore(Math.max(0, position - undo));
-                if (phase === 'command' && position < history.length - 1) branchStart = keys.length;
+                if (phase === 'command' && position < history.length - 1) {
+                    branchStart = keys.length;
+                    while (extensionCalls.at(-1)?.offset > branchStart) extensionCalls.pop();
+                }
                 keys += key;
                 return advance();
             },
-            exportLivesnap() {
+            async exportLivesnap() {
                 if (closed || phase !== 'command') throw Error('Livesnap requires a command boundary');
-                if (!opened) {
+                while (!opened) {
                     try {
                         restart();
                     } catch (error) {
-                        if (error !== waiting) throw error;
+                        if (error === suspension) {
+                            await suspension.ready;
+                            opened = undefined;
+                        } else if (error !== waiting) throw error;
                     }
                 }
                 return exportLivesnap(opened.program, config, { inputSequence: Number(checkpoint?.game.manifest.checkpoint.inputSequence ?? 0) + keys.length,
@@ -210,6 +264,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 closed = true;
                 history.length = 0;
                 conductMarks.clear();
+                extensionCalls.length = 0;
                 opened = launch = initialFiles = storage = files = undefined;
                 timeline = keys = '';
             }

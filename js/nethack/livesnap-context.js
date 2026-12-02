@@ -5,6 +5,7 @@ export function readContext(env) {
     const G=gameGlobals(env);
     const c=G('svc').context, b=G('gb'), text=p=>env.memory.readString(Number(p.address??p));
     const coord=p=>[p.x,p.y], dig=c.digging, meal=c.victual, engr=c.engraving;
+    const activeLevel='level:'+env.resolve('ledger_no')(G('u','struct you').uz.address);
     const out={wizardCount:c.no_of_wizards,mysteriousForceCounter:c.mysteryforce,randomizedEscapeIntroducer:c.rndencode,
         warningLevel:c.warnlevel,nextAttributeCheckMove:String(c.next_attrib_check),nextClairvoyanceMove:String(c.seer_turn),
         lastSnickersneeMove:String(c.snickersnee_turn),lastStethoscopeMove:String(c.stethoscope_seq),makeObjectTrapWarningCount:G('gm').mkot_trap_warn_count,
@@ -29,13 +30,28 @@ export function readContext(env) {
     copyBools(out.takeoff,c.takeoff,{cancelledPuttingOn:'cancelled_don'});
     copyBools(out.meal,meal,{couldChoke:'canchoke',fullWarningGiven:'fullwarn',eating:'eating',resetAtTurnEnd:'doreset'});
     copyBools(out.tribute,c.tribute,{enabled:'enabled',bookStocked:'bookstock',deathNoticed:'Deathnotice'});
+    const iFlags=G('iflags','struct instance_flags');
+    if(iFlags.travelcc.x)out.rememberedTravelTarget=coord(iFlags.travelcc);
+    if(iFlags.defer_decor)out.deferredDecorPending=true;
+    if(G('go').oldcap)out.lastReportedBurden=enumKey('burden',G('go').oldcap);
     if(c.run)out.runMode=enumKey('commandRunMode',c.run);
     if(c.current_fruit)out.currentFruit='fruit:'+c.current_fruit;
     if(c.startingpet_mid)out.startingPet='monster:'+c.startingpet_mid;
     if(c.startingpet_typ>=0)out.startingPetSpecies=enumKey('monster',c.startingpet_typ);
     if(dig.level.dlevel>0)out.digging.level='level:'+env.resolve('ledger_no')(dig.level.address);
     for(const [key,field,node] of [['tin','object',c.tin.tin],['spellbook','object',c.spbook.book],['meal','object',meal.piece],['engraving','stylus',engr.stylus]])
-        if(node)out[key][field]={$ref:'#/entities/objects/object:'+node.o_id};
+        if(node){
+            let root=node;
+            while(root.where===2)root=root.v.v_ocontainer;
+            const scope=[1,4,6].includes(root.where)?activeLevel:'';
+            out[key][field]={$ref:scope+'#/entities/objects/object:'+node.o_id};
+        }
+    if(c.polearm.hitmon)out.polearm.lastTarget={$ref:activeLevel+'#/entities/monsters/monster:'+c.polearm.hitmon.m_id};
+    for(const [key,field] of [['objectTraits','obj'],['polymorphedTraits','polyd']]){
+        const traits=enums.migrationTrait.filter(row=>c.warntype[field]&BigInt(row.cValue));
+        if(traits.length)out.warningTarget[key]=traits.map(row=>row.key);
+    }
+    if(c.warntype.species)out.warningTarget.species=enumKey('monster',c.warntype.speciesidx);
     if(c.objsplit.parent_oid)out.splitObjects.parent='object:'+c.objsplit.parent_oid;
     if(c.objsplit.child_oid)out.splitObjects.child='object:'+c.objsplit.child_oid;
     if(c.novel.id)out.novel.object='object:'+c.novel.id;
@@ -101,6 +117,13 @@ export function writeContext(env, s, entities) {
     env.memory.writeString(engr.text.address,e.text);engr.nextc=e.text?engr.text.address+e.nextCharacterIndex:0;
     engr.stylus=resolve('objects',e.stylus);engr.type=['none','dust','engraving','burn','mark','blood','headstone'].indexOf(e.type);
     engr.actionct=e.actionCount;[engr.pos.x,engr.pos.y]=e.position;
+    for(const [key,field] of [['objectTraits','obj'],['polymorphedTraits','polyd']]){
+        c.warntype[field]=(s.warningTarget[key]??[]).reduce((mask,k)=>mask|BigInt(enums.migrationTrait.find(t=>t.key===k).cValue),0n);
+    }
+    if(s.warningTarget.species){
+        c.warntype.speciesidx=enums.monster.find(r=>r.key===s.warningTarget.species).cIndex;
+        c.warntype.species=env.requireGlobal('mons')+c.warntype.speciesidx*env.ctypes.size('struct permonst');
+    }else{c.warntype.species=0;c.warntype.speciesidx=-1;}
     c.polearm.hitmon=resolve('monsters',s.polearm.lastTarget);
     c.objsplit.parent_oid=id(s.splitObjects.parent);c.objsplit.child_oid=id(s.splitObjects.child);
     scalars(c.tribute,s.tribute,{enabled:'enabled',bookStocked:'bookstock',deathNoticed:'Deathnotice'});
@@ -118,6 +141,10 @@ export function writeContext(env, s, entities) {
     G('gn').noisetime=BigInt(s.lastMonsterCombatNoiseMove);G('gf').far_noise=Number(!!s.lastMonsterCombatNoiseWasFar);
     G('gw').wailmsg=BigInt(s.lastWarningWailMove);G('gf').followmsg=BigInt(s.lastShopkeeperFollowMessageMove);
     [b.bhitpos.x,b.bhitpos.y]=s.lastHitPosition??[0,0];G('gl').lastinvnr=s.inventoryLetterCursor??51;
+    const iFlags=G('iflags','struct instance_flags');
+    [iFlags.travelcc.x,iFlags.travelcc.y]=s.rememberedTravelTarget??[0,0];
+    iFlags.defer_decor=Number(!!s.deferredDecorPending);
+    G('go').oldcap=enums.burden.find(row=>row.key===(s.lastReportedBurden??'unencumbered')).cIndex;
     const call=(name,...args)=>env.resolve(name)(...args);
     call('cmdq_clear',1);
     for(const entry of s.repeatCommand??[]){

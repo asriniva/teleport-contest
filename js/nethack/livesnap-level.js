@@ -93,9 +93,68 @@ export const levelFlags={hasShop:'has_shop',hasVault:'has_vault',hasZoo:'has_zoo
 const rect=(c,prefix='')=>({lowX:c[prefix+'lx'],lowY:c[prefix+'ly'],highX:c[prefix+'hx'],highY:c[prefix+'hy']});
 const dest=c=>({area:rect(c),exclusionArea:rect(c,'n')});
 
+const exclusionTypes=['down stair','up stair','portal','branch','teleport','up teleport','down teleport','monster generation'];
+const engravingTypes=['none','dust','engraving','burn','mark','blood','headstone'];
+
+export function writeLevelFeatures(env,wire) {
+    const G=gameGlobals(env),V=createNativeRecordViews(env);
+    const make=(type,extra=0)=>V.record(type,env.memory.calloc(1,env.ctypes.size(type)+extra));
+    let head=0;
+    for(const row of (wire.exclusions??[]).toReversed()){
+        const p=make('struct exclusion_zone'),r=row.rectangle;
+        p.zonetype=exclusionTypes.indexOf(row.type);
+        if(p.zonetype<0)throw Error('Unknown exclusion '+row.type);
+        p.lx=r.lowX;p.ly=r.lowY;p.hx=r.highX;p.hy=r.highY;
+        p.next=head;head=p;
+    }
+    G('sve').exclusion_zones=head;
+    head=0;
+    for(const id of (wire.ordering.traps??[]).toReversed()){
+        const row=wire.entities.traps[id],p=make('struct trap');
+        [p.tx,p.ty]=row.position;p.ttyp=enumIndex('trap',row.type);
+        p.tseen=Number(!!row.seen);p.once=Number(!!row.triggeredOnce);p.madeby_u=Number(!!row.madeByHero);
+        if(row.destinationLevel){
+            const ledger=Number(row.destinationLevel.slice(6));
+            p.dst.dnum=env.resolve('ledger_to_dnum')(ledger);p.dst.dlevel=env.resolve('ledger_to_dlev')(ledger);
+        }
+        if(row.type==='teleportation trap')[p.launch.x,p.launch.y]=row.destinationPosition??[-1,-1];
+        if(row.type==='rolling boulder trap'){
+            [p.launch.x,p.launch.y]=row.launchPosition;
+            [p.vl.v_launch2.x,p.vl.v_launch2.y]=row.secondaryLaunchPosition;
+        }
+        if(row.adjacentPitMask)p.vl.v_conjoined=row.adjacentPitMask;
+        if(row.noteIndex)p.vl.v_tnote=row.noteIndex;
+        p.ntrap=head;head=p;
+    }
+    G('gf').ftrap=head;
+    head=0;
+    const encoder=new TextEncoder();
+    for(const id of (wire.ordering.engravings??[]).toReversed()){
+        const row=wire.entities.engravings[id];
+        const visible=[row.actualText,row.rememberedText,row.pristineText];
+        const recoverable=[row.recoverableText??visible[0],row.recoverableRememberedText??visible[1],visible[2]];
+        const size=Math.max(...recoverable.map(v=>encoder.encode(v).length))+1;
+        const p=make('struct engr',3*size),base=p.address+env.ctypes.size('struct engr');
+        p.engr_alloc=3*size;p.engr_szeach=size;
+        [p.engr_x,p.engr_y]=row.position;p.engr_time=BigInt(row.completionMove);p.engr_type=engravingTypes.indexOf(row.type);
+        p.guardobjects=Number(!!row.guardsObjects);p.nowipeout=Number(!!row.wipeproof);
+        p.eread=Number(!!row.read);p.erevealed=Number(!!row.revealed);
+        for(const [i,text] of recoverable.entries()){
+            if(!text.endsWith(visible[i]))throw Error('Invalid recoverable engraving text '+id);
+            const at=base+i*size;
+            env.memory.writeString(at,text);
+            p.engr_txt[i]=at+encoder.encode(text).length-encoder.encode(visible[i]).length;
+        }
+        p.nxt_engr=head;head=p;
+    }
+    env.transport.storePointer(env.requireGlobal('head_engr'),env.address(head));
+}
+
 export function readCurrentLevel(env, ruleset, identity) {
     const G=gameGlobals(env), V=createNativeRecordViews(env);
     const locations=G('svl'), level=locations.level, f=level.flags;
+    if(G('svn').n_regions || level.bonesinfo || level.damagelist)
+        throw Error('Unsupported Livesnap regions, cemetery or pending shop damage');
     const g=G('gd'), gd=G('svd'), r=G('svr').rooms;
     const flags={fountainCount:f.nfountains,sinkCount:f.nsinks,temperature:f.temperature,stasisUntilMove:String(f.stasis_until)};
     for(const [key,field] of Object.entries(levelFlags))if(f[field])flags[key]=true;
@@ -136,11 +195,10 @@ export function readCurrentLevel(env, ruleset, identity) {
         (entities.traps??={})[id]=trap;
         (ordering.traps??=[]).push(id);
     }
-    const engrTypes=['none','dust','engraving','burn','mark','blood','headstone'];
     const engrAddr=Number(env.memory.view.getBigUint64(env.requireGlobal('head_engr'),true));
     for(let p=V.record('struct engr',engrAddr);p;p=p.nxt_engr){
         const id='engraving:'+p.engr_x+':'+p.engr_y;
-        const row={id,position:[p.engr_x,p.engr_y],type:engrTypes[p.engr_type],completionMove:String(p.engr_time)};
+        const row={id,position:[p.engr_x,p.engr_y],type:engravingTypes[p.engr_type],completionMove:String(p.engr_time)};
         const base=p.address+env.ctypes.size('struct engr');
         for(const [i,key] of ['actualText','rememberedText','pristineText'].entries()){
             row[key]=env.memory.readString(p.engr_txt[i]);
@@ -162,7 +220,9 @@ export function readCurrentLevel(env, ruleset, identity) {
             ...p.up&&{up:true},...p.isladder&&{ladder:true},...p.u_traversed&&{traversedByHero:true}};
         (ordering.stairs??=[]).push(id);
     }
-    return {format:'nethack-livesnap-level-1',schemaVersion:1,ruleset,identity,levelId:identity.levelId,partId:identity.levelId,
+    const exclusions=[];
+    for(let p=G('sve').exclusion_zones;p;p=p.next)exclusions.push({type:exclusionTypes[p.zonetype],rectangle:rect(p)});
+    return {...exclusions.length&&{exclusions},format:'nethack-livesnap-level-1',schemaVersion:1,ruleset,identity,levelId:identity.levelId,partId:identity.levelId,
         lastActiveMove:String(G('svm').moves),regionAllocationCapacity:G('gm').max_regions,flags,
         arrival:{upDestination:dest(G('svu').updest),downDestination:dest(gd.dndest)},
         map:readMap(level,locations.lastseentyp),doors,rooms,roomOrder,entities,ordering,

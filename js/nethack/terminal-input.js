@@ -145,7 +145,22 @@ export function enableTerminalInput(environment, layouts, { readKey } = {}) {
         } else if (name === 'xwaitforspace') args[0] = text(args[0]);
         return args;
     };
-    const waitForSpace = characters => getline.xwaitforspace(text(characters), context);
+    function waitForSpace(characters) {
+        const allowed = text(characters);
+        try {
+            return getline.xwaitforspace(allowed, context);
+        } catch (error) {
+            if (error === environment.lineInputExhausted) {
+                // The caller's allowed-key string may live on its C stack.
+                const saved = allowed ? memory.readString(allowed) : null;
+                environment.resumeMoreInput = () => {
+                    environment.resumeMoreInput = undefined;
+                    return transport.scoped(() => waitForSpace(saved ?? 0));
+                };
+            }
+            throw error;
+        }
+    }
     waitForSpace.nativeDirect = true;
     waitForSpace.nativePrepared = true;
     environment.register('terminal-input', Object.fromEntries(names.map(name => [name, name ===

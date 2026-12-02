@@ -51,12 +51,21 @@ register(c.GLYPH_INVIS_OFF,{kind:'invisible monster'});
 register(c.GLYPH_UNEXPLORED_OFF,{kind:'unexplored'});
 register(c.GLYPH_NOTHING_OFF,{kind:'nothing'});
 
+const swallowSymbols=enums.mapSymbol.filter(row=>row.key.startsWith('swallow ')).sort((a,b)=>a.cIndex-b.cIndex);
+
 export function glyphRecord(number) {
+    const offset=number-c.GLYPH_SWALLOW_OFF;
+    if(offset>=0&&offset<enums.monster.length*8)return {kind:'swallow',species:enums.monster[offset>>3].key,symbol:swallowSymbols[offset&7].key};
     const record=glyphs.get(number===-1?c.GLYPH_UNEXPLORED_OFF:number);
     if(!record)throw Error('Unrepresentable remembered glyph '+number);
     return { ...record, ...record.detail && {detail:{...record.detail}} };
 }
 export function glyphNumber(record) {
+    if(record.kind==='swallow'){
+        const symbol=swallowSymbols.findIndex(row=>row.key===record.symbol),species=enums.monster.find(row=>row.key===record.species);
+        if(symbol<0||!species)throw Error('Unknown swallowed glyph');
+        return c.GLYPH_SWALLOW_OFF+species.cIndex*8+symbol;
+    }
     const value={...record};
     if(!value.pileTop)delete value.pileTop;
     if(!value.wallSet)delete value.wallSet;

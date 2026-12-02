@@ -18,14 +18,14 @@ function scalars(c, out, mapping, writing) {
         const mode = field[0];
         if (mode === '?' || mode === '$') field = field.slice(1);
         if (!(field in c)) throw Error('Missing NetHack hero field ' + field);
-        if (writing) c[field] = mode === '?' ? Number(!!out[key]) : BigIntOrNumber(c[field],out[key]);
+        if (writing) c[field] = mode === '?' ? Number(!!out[key]) : nativeNumber(c[field],out[key]);
         else if (mode === '?') { if (c[field]) out[key] = true; }
         else out[key] = mode === '$' ? String(c[field]) : Number(c[field]);
     }
 }
-function BigIntOrNumber(old, value) { return typeof old === 'bigint' ? BigInt(value) : Number(value); }
+function nativeNumber(old, value) { return typeof old === 'bigint' ? BigInt(value) : Number(value); }
 
-export function transferHero(environment, saved) {
+export function transferHero(environment, saved, entities) {
     const { ctypes, memory, requireGlobal } = environment;
     const views = createNativeRecordViews(environment);
     const global = (name,type) => views.record(type, requireGlobal(name));
@@ -176,6 +176,54 @@ export function transferHero(environment, saved) {
     const punishment=group('punishment',u,'feltMask:bc_felt');
     for(const [key,field] of [['ballUnderlyingGlyph','bglyph'],['chainUnderlyingGlyph','cglyph']]){
         if(writing)u[field]=glyphNumber(punishment[key]);else punishment[key]=glyphRecord(u[field]);
+    }
+    const ailments=['food poisoning','illness'];
+    if(writing)u.usick_type=(hero.sicknessKinds??[]).reduce((mask,key)=>mask|1<<ailments.indexOf(key),0);
+    else if(u.usick_type)hero.sicknessKinds=ailments.filter((_,i)=>u.usick_type&(1<<i));
+    if(writing) {
+        const entries=hero.achievements??[];
+        for(let i=0;i<u.uachieved.length;i++){
+            const row=entries[i];
+            u.uachieved[i]=row?enumIndex('achievement',row.achievement)*(row.gender==='female'?-1:1):0;
+        }
+    } else {
+        for(const signed of u.uachieved){
+            if(!signed)break;
+            const achievement=enumKey('achievement',Math.abs(signed)),row={achievement};
+            if(achievement.startsWith('attained rank '))row.gender=signed<0?'female':'male';
+            (hero.achievements??=[]).push(row);
+        }
+    }
+    const l=global('svl','struct instance_globals_saved_l').level;
+    function entityRef(target,key,node,pool) {
+        if(!writing&&node){
+            const id=pool==='monsters'?'monster:'+node.m_id:'object:'+node.o_id;
+            const part=pool==='monsters'||node.where===1?hero.level:'';
+            target[key]={$ref:part+'#/entities/'+pool+'/'+id};
+        }
+        if(!writing||!target[key])return 0;
+        const id=target[key].$ref.split('/').at(-1),resolved=entities?.[pool].get(id);
+        if(!resolved)throw Error('Missing hero reference '+id);
+        return resolved;
+    }
+    for(const [target,key,field] of [[hero.riding,'steed','usteed'],[hero.swallowing,'stuckTo','ustuck']]){
+        const node=entityRef(target,key,u[field],'monsters');
+        if(writing)u[field]=node;
+    }
+    const pieces={};
+    for(const [key,name] of [['ball','uball'],['chain','uchain']]){
+        const at=requireGlobal(name), ptr=Number(memory.view.getBigUint64(at,true));
+        const node=views.record('struct obj',ptr);
+        pieces[key]=node;
+        const installed=entityRef(punishment,key,node,'objects');
+        if(writing)environment.transport.storePointer(at,environment.address(installed));
+    }
+    if(!writing&&pieces.ball&&pieces.chain&&pieces.ball.where===1&&pieces.chain.where===1&&
+            pieces.ball.ox===pieces.chain.ox&&pieces.ball.oy===pieces.chain.oy){
+        const order=[];
+        for(let p=l.objects[pieces.ball.ox][pieces.ball.oy];p;p=p.v.v_nexthere)
+            if(p.o_id===pieces.ball.o_id||p.o_id===pieces.chain.o_id)order.unshift(p.o_id===pieces.ball.o_id?'ball':'chain');
+        punishment.displayOrder=order;
     }
     return hero;
 }

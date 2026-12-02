@@ -60,30 +60,92 @@ function index(labels, value) {
     return i;
 }
 function unsupported(name) { throw Error('Unsupported Livesnap ' + name); }
-function objectState(c, row, placement, writing) {
-    const def = writing ? enums.object.find(obj => obj.key === row.type) : enums.object.find(obj => obj.cIndex === c.otyp);
+const arrivalFlags={doNotBreak:1024,doNotScatter:2048,toSpecies:4096,leftovers:8192};
+const transitBits={bubbleMoving:16,endgameFree:32,endgameMigrating:64,obliterate:128,stillArriving:256};
+function levelAddress(env,dnum,dlevel){
+    const d=gameGlobals(env)('svd').dungeons[dnum],ledger=d.ledger_start+dlevel;
+    return {levelId:'level:'+ledger,ledger,depth:d.depth_start+dlevel-1,dungeon:env.memory.readString(d.dname.address)};
+}
+function nativeLevel(env,id){
+    const ledger=Number(id.slice(6));
+    return [env.resolve('ledger_to_dnum')(ledger),env.resolve('ledger_to_dlev')(ledger)];
+}
+function migrateObject(env,c,p,writing){
+    if(writing){
+        [c.ox,c.oy]=p.destination?nativeLevel(env,p.destination.levelId):[0,0];
+        [c.omigr_from_dnum,c.omigr_from_dlevel]=nativeLevel(env,p.migrationOrigin.levelId);
+        let bits=enumIndex('migrationArrival',p.arrival);
+        for(const [key,mask] of Object.entries(arrivalFlags))if(p[key])bits|=mask;
+        c.owornmask=BigInt(bits);
+        if(p.toSpecies)c.corpsenm=(p.migrationTraits??[]).reduce((mask,key)=>mask|enumIndex('migrationTrait',key),0);
+    }else{
+        const bits=Number(c.owornmask);
+        if(c.oy)p.destination=levelAddress(env,c.ox,c.oy);else p.destination=null;
+        p.migrationOrigin=levelAddress(env,c.omigr_from_dnum,c.omigr_from_dlevel);
+        p.arrival=enumKey('migrationArrival',bits&1023);
+        for(const [key,mask] of Object.entries(arrivalFlags))if(bits&mask)p[key]=true;
+        if(p.toSpecies)p.migrationTraits=enums.migrationTrait.filter(t=>c.corpsenm&t.cValue).map(t=>t.key);
+    }
+}
+function objectState(env, c, row, placement, writing) {
+    const ext=env.extensions?.installed, base=ext?.baseKey('object',row.type)??row.type;
+    const def = writing ? enums.object.find(obj => obj.key === base) : enums.object.find(obj => obj.cIndex === c.otyp);
     if (!def) unsupported('object type');
     if (writing) {
         c.otyp = def.cIndex;
+        c.corpsenm = -1;
         c.oclass = enumIndex('objectClass', def.class);
         c.where = index(where, placement.kind);
         c.o_id = numericId(row.id, 'object');
+        if (base !== row.type) ext.setEntityType('object',c.o_id,row.type);
         c.invlet = row.inventoryLetter.charCodeAt(0) || 0;
         c.how_lost = index(losses, row.lossReason);
-        c.oartifact = row.artifact ? enumIndex('artifact',row.artifact) : 0;
+        if (row.artifact?.startsWith('mod:')) ext.setEntityType('artifact',c.o_id,row.artifact);
+        else c.oartifact = row.artifact ? enumIndex('artifact',row.artifact) : 0;
         [c.ox,c.oy] = row.position ?? [0,0];
-        if (row.propertiesMask !== '0' || row.nameSource !== 'none' || Object.keys(row.extra).length) unsupported('object properties/name/extra');
+        if (row.propertiesMask !== '0' || row.extra.attachedMonster) unsupported('object properties/monster remnant');
+        const extra=row.extra;
+        if(extra.givenName || extra.associatedIdentity || extra.billingWeight){
+            c.oextra=env.memory.calloc(1,env.ctypes.size('struct oextra'));
+            if(extra.givenName)c.oextra.oname=env.resolve('dupstr')(env.services.literal(extra.givenName));
+            c.oextra.omid=extra.associatedIdentity ? numericId(extra.associatedIdentity,'monster') : extra.billingWeight??0;
+        }
     } else {
-        Object.assign(row,{id:objId(c), type:def.key, placement, inventoryLetter:c.invlet ? String.fromCharCode(c.invlet & 255) : '',
+        Object.assign(row,{id:objId(c), type:ext?.entityType('object',c.o_id)??def.key, placement, inventoryLetter:c.invlet ? String.fromCharCode(c.invlet & 255) : '',
             lossReason:label(losses,c.how_lost), nameSource:'none', propertiesMask:'0', condition:{}, extra:{}});
         if (placement.kind === 'floor' || placement.kind === 'buried') row.position = [c.ox,c.oy];
-        if (c.oartifact) row.artifact = enumKey('artifact',c.oartifact);
-        if (c.oextra) unsupported('object extra');
+        if (ext?.entityType('artifact',c.o_id)) row.artifact=ext.entityType('artifact',c.o_id);
+        else if (c.oartifact) row.artifact = enumKey('artifact',c.oartifact);
+        if (c.oextra?.omonst) unsupported('object monster remnant');
+        if(c.oextra?.oname){
+            row.extra.givenName=env.memory.readString(c.oextra.oname);
+            row.nameSource=row.artifact?'artifact':c.ghostly?'bones':'player';
+        }
+        if(c.oextra?.omid){
+            if(c.globby)row.extra.billingWeight=c.oextra.omid;
+            else row.extra.associatedIdentity='monster:'+c.oextra.omid;
+        }
     }
     transfer(c,row,objectBools,writing,'bool'); transfer(c,row,objInts,writing); transfer(c,row,objLongs,writing,'long');
     transfer(c,row.condition,conditionInts,writing);
     transfer(c,row.condition,{damageProof:'oerodeproof',locked:'olocked',broken:'obroken',hazardActive:'otrapped'},writing,'bool');
     const kind = def.stateKind;
+    const residual=(name,value)=>{ (row.unmodeledState??={})[name]=value; };
+    const maxSpe={'candelabrum':7,'stack variant':7,towel:7,'light origin':1,'magic lamp':1,venom:1,'scare monster scroll':1,'mail scroll':2,'special container':2};
+    const spe=c.spe>=0 && c.spe<=maxSpe[kind] ? c.spe : 0;
+    if(!writing && kind in maxSpe && spe!==c.spe)residual('spe',c.spe);
+    if(!writing){
+        if(c.bypass)residual('bypass',1);
+        if(c.usecount && kind!=='novel' && kind!=='spellbook study')residual('usecount',c.usecount);
+        if(!['large box','chest','ice box'].includes(def.key) && c.olocked){
+            delete row.condition.locked;residual('olocked',1);
+        }
+        for(const [meaning,field,name] of [['broken','obroken','broken'],['hazard','otrapped','hazardActive']]){
+            if(def.conditionSemantics[meaning]==='none' && c[field]){
+                delete row.condition[name];residual(field,1);
+            }
+        }
+    }
     if (kind === 'enchantment' || kind === 'charges') {
         if (writing) c.spe = row[kind] ?? 0; else if (c.spe) row[kind] = c.spe;
     } else if (['corpse','statue','figurine','egg'].includes(kind)) {
@@ -98,10 +160,50 @@ function objectState(c, row, placement, writing) {
             if (kind === 'statue' && c.spe & 4) row.historic = true;
         }
         if (!writing && kind === 'corpse' && c.recharged) row.condition.onIce = true;
+    } else if (kind === 'novel' || kind === 'spellbook study') {
+        if (writing) c.usecount=row.studyCount??0; else if(c.usecount)row.studyCount=c.usecount;
+        if (kind==='novel'){
+            if(writing)c.corpsenm=row.novelIndex??0;else if(c.corpsenm)row.novelIndex=c.corpsenm;
+        }
     } else if (kind === 'potion origin') {
         if (writing) c.corpsenm = Number(!!row.fromSink);
         else if (c.corpsenm === 1) row.fromSink = true;
+        else if(c.corpsenm!==0)residual('corpsenm',c.corpsenm);
+    } else if(kind==='tin'){
+        if(writing){
+            c.corpsenm=row.species ? enumIndex('monster',row.species) : -1;
+            c.spe=row.tinContents==='spinach' ? 1 : row.preparation ? -(enumIndex('tinPreparation',row.preparation)+1) : 0;
+        }else{
+            if(c.corpsenm>=0)row.species=enumKey('monster',c.corpsenm);
+            row.tinContents=c.spe===1?'spinach':row.species?'monster':'empty';
+            if(row.tinContents==='monster' && c.spe<0 && -c.spe<=enums.tinPreparation.length)
+                row.preparation=enumKey('tinPreparation',-c.spe-1);
+            else if(c.spe!==0 && c.spe!==1)residual('spe',c.spe);
+        }
+    } else if(kind==='fruit'){
+        if(writing)c.spe=numericId(row.fruit,'fruit');else row.fruit='fruit:'+c.spe;
+    } else if(kind==='candy wrapper'){
+        if(writing)c.spe=enumIndex('candyWrapper',row.wrapper);
+        else{const wrapper=enums.candyWrapper.find(e=>e.cIndex===c.spe);row.wrapper=(wrapper??enums.candyWrapper[0]).key;if(!wrapper)residual('spe',c.spe);}
+    } else if(kind==='leash'){
+        if(writing)c.corpsenm=row.leashedMonster?numericId(row.leashedMonster.$ref.split('/').at(-1),'monster'):0;
+        else if(c.corpsenm>0)row.leashedMonster={$ref:'#/entities/monsters/monster:'+c.corpsenm};
+    } else if(['towel','candelabrum','stack variant'].includes(kind)){
+        const key={towel:'wetness',candelabrum:'attachedCandles','stack variant':'stackVariant'}[kind];
+        if(writing)c.spe=row[key]??0;else if(spe)row[key]=spe;
+    } else if(['magic lamp','venom','light origin'].includes(kind)){
+        const key={'magic lamp':'djinniPresent',venom:'createdByHero','light origin':'transformedFromSpecialLight'}[kind];
+        const reverse=kind==='light origin';
+        if(writing)c.spe=Number(Boolean(row[key])!==reverse);else if(Boolean(spe)!==reverse)row[key]=true;
+    } else if(['special container','scare monster scroll','mail scroll'].includes(kind)){
+        const [key,values]={
+            'special container':['specialContents',['ordinary',"Schrodinger's cat",'royal coffers']],
+            'scare monster scroll':['pickupState',['untouched','picked up']],
+            'mail scroll':['provenance',['normal','bones or wish','written']]
+        }[kind];
+        if(writing)c.spe=index(values,row[key]??values[0]);else if(spe)row[key]=values[spe];
     } else if (kind !== 'none') unsupported('object state ' + kind);
+    else if(!writing && c.spe)residual('spe',c.spe);
     if (writing) {
         const residue = row.unmodeledState ?? {};
         for (const key of Object.keys(residue)) {
@@ -109,6 +211,11 @@ function objectState(c, row, placement, writing) {
             c[key] = residue[key];
         }
     }
+    if(placement.kind==='migrating'){
+        migrateObject(env,c,placement,writing);
+        if(!writing)row.wornMask='0';
+    }
+
 }
 function petState(c, row, writing, parent) {
     transfer(c,row,petInts,writing); transfer(c,row,petLongs,writing,'long');
@@ -116,49 +223,180 @@ function petState(c, row, writing, parent) {
         if (row.parentMonster !== parent) throw Error('Mismatched pet owner');
         c.parentmid = numericId(parent,'monster');
         [c.ogoal.x,c.ogoal.y] = row.previousGoal;
-        c.killed_by_u = Number(!!row.killedByHero);
+        c.killed_by_u = Number(!!row.heroTriedToKill);
     } else {
         row.parentMonster = parent;
         row.previousGoal = [c.ogoal.x,c.ogoal.y];
-        if (c.killed_by_u) row.killedByHero = true;
+        if (c.killed_by_u) row.heroTriedToKill = true;
     }
 }
-function monsterState(env, c, row, writing) {
+function monsterExtra(env,c,row,writing,allocate){
+    function ensure(){
+        if(!c.mextra){c.mextra=allocate('struct mextra');c.mextra.mcorpsenm=-1;}
+        return c.mextra;
+    }
+    const extra=row.extra;
+    if(writing&&extra.givenName)ensure().mgivenname=env.resolve('dupstr')(env.services.literal(extra.givenName));
+    if(!writing&&c.mextra?.mgivenname)extra.givenName=env.memory.readString(c.mextra.mgivenname);
+    function level(p,r,key){
+        if(writing){
+            const ledger=Number(r[key].slice(6));
+            p.dnum=env.resolve('ledger_to_dnum')(ledger);p.dlevel=env.resolve('ledger_to_dlev')(ledger);
+        }else r[key]='level:'+env.resolve('ledger_no')(p.address);
+    }
+    function enumField(p,r,key,field,group){
+        if(writing)p[field]=enumIndex(group,r[key]);else r[key]=enumKey(group,p[field]);
+    }
+    function coord(p,r,key){if(writing)[p.x,p.y]=r[key];else r[key]=[p.x,p.y];}
+    for(const [key,field] of [['shopkeeper','eshk'],['priest','epri'],['minion','emin'],['pet','edog'],['bones','ebones']]){
+        if(writing ? !extra[key] : !c.mextra?.[field])continue;
+        const r=writing?extra[key]:(extra[key]={}),mx=ensure();
+        if(writing)mx[field]=allocate('struct '+field);
+        const p=mx[field];
+        if(writing){
+            if(r.parentMonster!==row.id)throw Error('Invalid parent for '+key);
+            p.parentmid=c.m_id;
+        }else r.parentMonster=row.id;
+        if(key==='pet'){petState(p,r,writing,row.id);continue;}
+        if(key==='bones'){
+            enumField(p,r,'role','role','role');enumField(p,r,'race','race','race');enumField(p,r,'species','mnum','monster');
+            const align=r.oldAlignment??={};enumField(p.oldalign,align,'type','type','alignment');
+            transfer(p.oldalign,align,{record:'record',abuse:'abuse'},writing);
+            transfer(p,r,{experienceLevelAtDeath:'deathlevel',luck:'luck'},writing);
+            transfer(p,r,{female:'female',demigod:'demigod',crowned:'crowned'},writing,'bool');
+            continue;
+        }
+        if(key==='minion'){
+            enumField(p,r,'alignment','min_align','alignment');
+            transfer(p,r,{renegade:'renegade'},writing,'bool');continue;
+        }
+        if(key==='priest'){
+            enumField(p,r,'shrineAlignment','shralign','alignment');
+            if(writing)p.shroom=Number(r.shrineRoom.slice(5))+3;else r.shrineRoom='room:'+(p.shroom-3);
+            coord(p.shrpos,r,'shrinePosition');level(p.shrlevel,r,'shrineLevel');
+            transfer(p,r,{cheapskateCount:'cheapskate_count'},writing);
+            transfer(p,r,{lastIntoneMove:'intone_time',lastEnterMove:'enter_time',lastHostileMove:'hostile_time',lastPeacefulMove:'peaceful_time'},writing,'long');
+            continue;
+        }
+        enumField(p,r,'shopType','shoptype','roomType');
+        if(writing)p.shoproom=Number(r.shopRoom.slice(5))+3;else r.shopRoom='room:'+(p.shoproom-3);
+        coord(p.shk,r,'homePosition');coord(p.shd,r,'doorPosition');level(p.shoplevel,r,'shopLevel');
+        transfer(p,r,{robbed:'robbed',credit:'credit',debit:'debit',loan:'loan'},writing,'long');
+        transfer(p,r,{following:'following',surcharge:'surcharge',dismissKops:'dismiss_kops',sequenceWasPeaceful:'seq_peaceful'},writing,'bool');
+        transfer(p,r,{breakSequence:'break_seq',visitCount:'visitct'},writing);
+        for(const [name,f] of [['customerName','customer'],['shopkeeperName','shknam']]){
+            if(writing){
+                if(new TextEncoder().encode(r[name]).length>=p[f].length)throw Error('Shopkeeper name too long');
+                env.memory.writeString(p[f].address,r[name]);
+            }else r[name]=env.memory.readString(p[f].address);
+        }
+        const ptr=env.ctypes.locate('struct eshk',p.address,'bill_p').at;
+        const view=env.memory.view;
+        if(writing){
+            p.billct=r.bill?.length??0;
+            if(p.billct>p.bill.length)throw Error('Oversize shop bill');
+            view.setBigInt64(ptr,r.occupancyRecheckPending?-1000n:BigInt(p.bill.address),true);
+        }else if(view.getBigInt64(ptr,true)===-1000n)r.occupancyRecheckPending=true;
+        for(let i=0;i<p.billct;i++){
+            const b=p.bill[i],entry=writing?r.bill[i]:{};
+            if(writing)b.bo_id=numericId(entry.objectId,'object');else entry.objectId='object:'+b.bo_id;
+            transfer(b,entry,{usedUp:'useup'},writing,'bool');
+            transfer(b,entry,{unitPrice:'price',usedQuantity:'bquan'},writing,'long');
+            if(!writing)(r.bill??=[]).push(entry);
+        }
+    }
+    if(writing?extra.vaultGuard:c.mextra?.egd)unsupported('vault guard extra');
+    const a=row.appearance,kinds=['self','map feature','object','monster'],groups=[null,'mapSymbol','object','monster'];
+    const kind=writing?index(kinds,a.kind):c.m_ap_type&7;
+    if(writing){
+        c.m_ap_type=kind+(a.descriptionKnown?8:0);
+        c.mappearance=kind?enumIndex(groups[kind],a.value):0;
+    }else {
+        a.kind=label(kinds,kind);a.value=kind?enumKey(groups[kind],c.mappearance):null;
+        if(c.m_ap_type&8)a.descriptionKnown=true;
+    }
+    if(a.value==='altar'){
+        const mask={0:'unaligned',1:'chaotic',2:'neutral',4:'lawful'};
+        if(writing)ensure().mcorpsenm=Number(Object.keys(mask).find(k=>mask[k]===a.altarAlignment));
+        else a.altarAlignment=mask[c.mextra?.mcorpsenm??0];
+    }else if(a.value==='slime mold'){
+        if(writing)ensure().mcorpsenm=numericId(a.fruit,'fruit');else a.fruit='fruit:'+c.mextra.mcorpsenm;
+    }else if(kind===2&&['corpse','statue','figurine','egg','tin'].includes(a.value)){
+        if(writing){if(a.objectSpecies)ensure().mcorpsenm=enumIndex('monster',a.objectSpecies);}
+        else if(c.mextra&&c.mextra.mcorpsenm>=0)a.objectSpecies=enumKey('monster',c.mextra.mcorpsenm);
+    }
+}
+function monsterState(env, c, row, writing, chainKind='floor') {
     const views = createNativeRecordViews(env);
     function allocate(type) {
         return views.record(type, env.memory.calloc(1,env.ctypes.size(type)));
     }
     if (writing) {
         c.m_id = numericId(row.id,'monster');
-        c.mnum = enumIndex('monster',row.species);
+        const ext=env.extensions?.installed,base=ext?.baseKey('monster',row.species)??row.species;
+        if(base!==row.species)ext.setEntityType('monster',c.m_id,row.species);
+        c.mnum = enumIndex('monster',base);
         c.data = env.requireGlobal('mons') + c.mnum * env.ctypes.size('struct permonst');
         c.cham = row.originalShapechangerSpecies ? enumIndex('monster',row.originalShapechangerSpecies) : -1;
         c.mspeed = index(speeds,row.speed); c.permspeed = index(speeds,row.intrinsicSpeed);
         c.weapon_check = enumIndex('weaponCheck',row.weaponPreference);
-        if (row.placement !== 'floor' || row.appearance.kind !== 'self' || row.wormState.kind !== 'none' ||
-            Object.keys(row.transitState).length) unsupported('monster placement, appearance or transit');
-        [c.mx,c.my] = row.position; [c.mux,c.muy] = row.believedHeroPosition;
+        [c.mx,c.my] = row.position??[0,0]; [c.mux,c.muy] = row.believedHeroPosition;
         [c.mgoal.x,c.mgoal.y] = row.goal;
         row.track.forEach(([x,y],i) => { c.mtrack[i].x = x; c.mtrack[i].y = y; });
-        if (Object.keys(row.extra).some(k => k !== 'pet')) unsupported('monster extra');
-        if (row.extra.pet) {
-            c.mextra = allocate('struct mextra');
-            c.mextra.edog = allocate('struct edog');
-            petState(c.mextra.edog,row.extra.pet,true,row.id);
-        }
     } else {
-        if (c.m_ap_type || c.wormno || c.mstate) unsupported('monster appearance, worm or transit state');
-        Object.assign(row,{id:monId(c), species:enumKey('monster',c.mnum), placement:'floor', position:[c.mx,c.my],
+
+        Object.assign(row,{id:monId(c), species:env.extensions?.installed?.entityType('monster',c.m_id)??enumKey('monster',c.mnum), placement:chainKind, ...(c.mx || c.my ? {position:[c.mx,c.my]}:{}),
             believedHeroPosition:[c.mux,c.muy], goal:[c.mgoal.x,c.mgoal.y], track:Array.from({length:4},(_,i)=>[c.mtrack[i].x,c.mtrack[i].y]),
             speed:label(speeds,c.mspeed), intrinsicSpeed:label(speeds,c.permspeed), weaponPreference:enumKey('weaponCheck',c.weapon_check),
             appearance:{kind:'self',value:null}, wormState:{kind:'none'}, transitState:{}, statuses:{}, extra:{}});
         if (c.cham >= 0) row.originalShapechangerSpecies = enumKey('monster',c.cham);
-        if (c.mextra) {
-            if (['mgivenname','egd','epri','eshk','emin','ebones'].some(k => c.mextra[k])) unsupported('monster extra');
-            if (c.mextra.edog) { row.extra.pet = {}; petState(c.mextra.edog,row.extra.pet,false,row.id); }
+    }
+    let state=Number(c.mstate);
+    if(!writing && chainKind==='floor'){
+        if(state&8)row.placement='limbo';
+        else if(state&2)row.placement=c.mhp<=0?'deleted':'detached';
+        else if(state&1)row.placement='detached';
+    }
+    if(writing){
+        const bits={floor:0,following:0,detached:1,deleted:2,migrating:4,limbo:12};
+        state=bits[row.placement];
+        for(const [key,mask] of Object.entries(transitBits))if(row.transitState?.[key])state|=mask;
+        c.mstate=BigInt(row.unmodeledState?.mstate??state);
+        c.migflags=row.speciesLeftovers?8192n:0n;
+    }else{
+        for(const [key,mask] of Object.entries(transitBits))if(state&mask)row.transitState[key]=true;
+        if(state&0x70000200 || (state&1 && ['limbo','migrating'].includes(row.placement)))
+            row.unmodeledState={mstate:state};
+        if(c.migflags&8192n)row.speciesLeftovers=true;
+    }
+    if(['migrating','limbo'].includes(row.placement)){
+        if(writing){
+            [c.mux,c.muy]=nativeLevel(env,row.destinationLevel);
+            c.mtrack[0].x=enumIndex('migrationArrival',row.arrivalMode);
+            c.mtrack[0].y=Number(!!row.arrivingFromDeeperLevel)+2*Number(!!row.originWasWizardTower);
+            [c.mtrack[1].x,c.mtrack[1].y]=row.preferredPosition;
+            [c.mtrack[2].x,c.mtrack[2].y]=nativeLevel(env,row.originLevel.levelId);
+        }else{
+            row.destinationLevel=levelAddress(env,c.mux,c.muy).levelId;
+            row.arrivalMode=enumKey('migrationArrival',c.mtrack[0].x);
+            if(c.mtrack[0].y&1)row.arrivingFromDeeperLevel=true;
+            if(c.mtrack[0].y&2)row.originWasWizardTower=true;
+            row.preferredPosition=[c.mtrack[1].x,c.mtrack[1].y];
+            row.originLevel=levelAddress(env,c.mtrack[2].x,c.mtrack[2].y);
+            row.believedHeroPosition=[0,0];row.track=[];
         }
     }
+    if(writing ? row.wormState.kind!=='none' : c.wormno){
+        if(['migrating','following','limbo'].includes(row.placement)){
+            if(writing)c.wormno=row.wormState.segmentCount;else row.wormState={kind:'detached segments',segmentCount:c.wormno};
+        }else unsupported('level worm segments');
+    }
+    monsterExtra(env,c,row,writing,allocate);
     transfer(c,row,monInts,writing); transfer(c,row,monLongs,writing,'long'); transfer(c,row.statuses,monBools,writing,'bool');
+    if(writing && row.gearRecheckPending)c.misc_worn_check|=0x20000000n;
+    else if(!writing && c.misc_worn_check&0x20000000n){
+        row.gearRecheckPending=true;row.wornMask=String(c.misc_worn_check&~0x20000000n);
+    }
 }
 
 function chain(head, link) {
@@ -183,7 +421,7 @@ export function readEntities(env, levelId, {levelOnly=false}={}) {
             if (seenObjects.has(id)) throw Error('Duplicate native object ' + id);
             seenObjects.add(id);
             (entities.objects ??= {})[id] = row;
-            objectState(obj,row,placement,false);
+            objectState(env,obj,row,typeof placement==='function'?placement(obj):placement,false);
             if (obj.cobj) row.contents = objects(obj.cobj,{kind:'contained',container:equipmentRef(id)},entities);
         }
         return nodes.map(objId);
@@ -197,22 +435,62 @@ export function readEntities(env, levelId, {levelOnly=false}={}) {
     for (const [list, head, kind] of [['floorObjects',level.objlist,'floor'],['buriedObjects',level.buriedobjlist,'buried']]) {
         if (head) levelOrdering[list] = objects(head,{kind,level:levelId},levelEntities);
     }
-    const mons = chain(level.monlist,m=>m.nmon);
-    for (const mon of mons) {
-        const row = {};
-        monsterState(env,mon,row,false);
-        (levelEntities.monsters ??= {})[row.id] = row;
-        if (mon.minvent) row.inventory = objects(mon.minvent,{kind:'monster-inventory',monster:{$ref:'#/entities/monsters/'+row.id}},levelEntities);
-        if (mon.mw) row.wielded = equipmentRef(objId(mon.mw));
+    const lists=[[level.monlist,'floor','monsters',levelEntities,levelOrdering]];
+    if(!levelOnly){
+        lists.push([globals('gm').migrating_mons,'migrating','migratingMonsters',globalEntities,globalOrdering],
+            [globals('gm').mydogs,'following','followersInTransit',globalEntities,globalOrdering]);
+        if(globals('gm').migrating_objs)globalOrdering.migratingObjects=objects(globals('gm').migrating_objs,()=>({kind:'migrating'}),globalEntities);
     }
-    if (mons.length) levelOrdering.monsters = mons.map(monId);
+    for(const [head,placement,list,entities,ordering] of lists){
+        const mons=chain(head,m=>m.nmon);
+        for(const mon of mons){
+            const row={};
+            monsterState(env,mon,row,false,placement);
+            (entities.monsters??={})[row.id]=row;
+            if(mon.minvent)row.inventory=objects(mon.minvent,{kind:'monster-inventory',monster:{$ref:'#/entities/monsters/'+row.id}},entities);
+            if(mon.mw)row.wielded=equipmentRef(objId(mon.mw));
+        }
+        if(mons.length)ordering[list]=mons.map(monId);
+    }
+    const billed=new Map(),billEntities={};
+    for(const mon of Object.values(levelEntities.monsters??{}))
+        for(const entry of mon.extra.shopkeeper?.bill??[])if(entry.usedUp)billed.set(entry.objectId,mon.id);
+    const billObjects=objects(globals('gb').billobjs,obj=>{
+        const keeper=billed.get(objId(obj));
+        if(!keeper)throw Error('Missing shopkeeper for '+objId(obj));
+        return {kind:'shop-bill',shopkeeper:{$ref:levelId+'#/entities/monsters/'+keeper}};
+    },billEntities);
+    const billRecords=billEntities.objects??{};
+    if(billObjects.length&&!levelOnly){
+        Object.assign(globalEntities.objects??={},billRecords);
+        globalOrdering.billObjects=billObjects;
+    }
     for (let y=0;y<21;y++) for (let x=0;x<80;x++) {
         const head = level.objects[x][y];
         if (head) (levelOrdering.piles ??= []).push({at:[x,y],objects:chain(head,o=>o.v.v_nexthere).map(objId)});
     }
-    if (!levelOnly && (globals('gm').migrating_mons || globals('gm').migrating_objs || globals('gm').mydogs || globals('gb').billobjs))
-        unsupported('migrating or bill chains');
-    return {inventory,equipment,globalEntities,globalOrdering,levelEntities,levelOrdering};
+    return {inventory,equipment,globalEntities,globalOrdering,levelEntities,levelOrdering,billObjects,billRecords};
+
+}
+
+// Bill objects are globally named, but each level file owns its shopkeepers' batch.
+export function partitionBillObjects(global,levelId,active) {
+    const all=global.entities.objects??{},belongs=new Set(),batch=[];
+    function mark(id){
+        if(belongs.has(id))throw Error('Repeated billed object '+id);
+        belongs.add(id);
+        for(const child of all[id].contents??[])mark(child);
+    }
+    for(const id of global.ordering.billObjects??[]){
+        const obj=all[id];
+        const part=obj?.placement?.shopkeeper?.$ref.split('#')[0];
+        if(!part)throw Error('Missing bill owner for '+id);
+        if(part===levelId)batch.push(id);
+        if(active ? part!==levelId : part===levelId)mark(id);
+    }
+    const objects=Object.fromEntries(Object.entries(all).filter(([id])=>active!==belongs.has(id)));
+    return {...global,hero:active?global.hero:{inventory:[],equipment:{}},
+        entities:{...active&&global.entities,objects},ordering:{...active&&global.ordering,billObjects:batch}};
 }
 
 export function writeEntities(env, global, levelPart) {
@@ -223,7 +501,7 @@ export function writeEntities(env, global, levelPart) {
         for (const [id,row] of Object.entries(part.entities?.objects ?? {})) {
             if (row.id !== id || objects.has(id)) throw Error('Invalid object identity ' + id);
             const obj = make('struct obj');
-            objectState(obj,row,row.placement,true);
+            objectState(env,obj,row,row.placement,true);
             objects.set(id,obj); owner.set(id, part);
         }
         for (const [id,row] of Object.entries(part.entities?.monsters ?? {})) {
@@ -265,13 +543,25 @@ export function writeEntities(env, global, levelPart) {
         lookup(objects,row.id).cobj = objectChain(row.contents,'contained',part,objects.get(row.id),row.id);
     level.objlist = objectChain(levelPart.ordering.floorObjects,'floor',levelPart);
     level.buriedobjlist = objectChain(levelPart.ordering.buriedObjects,'buried',levelPart);
-    level.monlist = link(levelPart.ordering.monsters,monsters,'nmon',(mon,id) => {
-        const row = levelPart.entities.monsters[id];
-        if (!row) throw Error('Invalid level monster ' + id);
-        mon.minvent = objectChain(row.inventory,'monster-inventory',levelPart,mon,id);
-        if (row.wielded) mon.mw = lookup(objects,row.wielded.$ref.split('/').pop());
-        level.monsters[mon.mx][mon.my] = mon;
-    });
+    const gm=globals('gm');
+    function monChain(ids,part,placement){
+        return link(ids,monsters,'nmon',(mon,id)=>{
+            const row=part.entities.monsters?.[id];
+            if(!row || (placement && row.placement!==placement))throw Error('Invalid monster owner '+id);
+            mon.minvent=objectChain(row.inventory,'monster-inventory',part,mon,id);
+            if(row.wielded)mon.mw=lookup(objects,row.wielded.$ref.split('/').at(-1));
+            if(row.placement==='floor')level.monsters[mon.mx][mon.my]=mon;
+            if(part===levelPart){
+                if(row.placement==='deleted')globals('iflags','struct instance_flags').purge_monsters++;
+                globals('gp').pending_terrain_effects|=Number(mon.mstate)&0x70000000;
+            }
+        });
+    }
+    level.monlist=monChain(levelPart.ordering.monsters,levelPart);
+    gm.migrating_mons=monChain(global.ordering?.migratingMonsters,global,'migrating');
+    gm.mydogs=monChain(global.ordering?.followersInTransit,global,'following');
+    gm.migrating_objs=objectChain(global.ordering?.migratingObjects,'migrating',global);
+    globals('gb').billobjs=objectChain(global.ordering?.billObjects,'shop-bill',global);
     const piled = new Set();
     for (const {at:[x,y],objects:ids} of levelPart.ordering.piles ?? []) {
         let head = 0;
@@ -286,7 +576,7 @@ export function writeEntities(env, global, levelPart) {
         if (obj.where === 1 && !piled.has(id)) throw Error('Missing pile entry ' + id);
         if (!ordered.has(id) && obj.where !== 0 && obj.where !== 9) unsupported('unlinked object ' + id);
     }
-    if (monsters.size !== (levelPart.ordering.monsters ?? []).length) unsupported('global monster chains');
+    for(const id of monsters.keys())if(!ordered.has(id))throw Error('Unlinked monster '+id);
     for (const [slot,name] of Object.entries(equipmentSlots)) {
         const ref = global.hero.equipment[slot];
         const id = ref?.$ref?.split('/').pop();

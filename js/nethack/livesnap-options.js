@@ -1,3 +1,4 @@
+import { createNativeRecordViews } from './native/record-views.js';
 import { enumKey, enumIndex, enums, gameGlobals } from './livesnap-state.js';
 
 function booleans(record, output, writing, mapping) {
@@ -36,6 +37,32 @@ export function readOptions(env) {
     if(!i.status_updates)out.statusUpdates=false;
     if(i.altmeta)out.combineMetaEscape=true;
     if(f.pickup_types[0])out.pickupClasses=classes(f.pickup_types);
+    for(let rule=G('ga').apelist;rule;rule=rule.next)
+        (out.autopickupExceptions??=[]).push({pattern:env.memory.readString(rule.pattern),action:rule.grab?'always pick up':'never pick up'});
+    for(let rule=G('gp').plinemsg_types;rule;rule=rule.next)
+        (out.messageRules??=[]).push({pattern:env.memory.readString(rule.pattern),action:messageActions[Math.abs(rule.msgtype)]});
+    const overrides=(counter,writer)=>{
+        if(!env.resolve(counter)())return [];
+        return env.transport.scoped(()=>{
+            const at=env.transport.stackAlloc(env.ctypes.size('struct strbuf'));
+            env.resolve('strbuf_init')(at);
+            try {
+                env.resolve(writer)(at);
+                const str=env.ctypes.getField('struct strbuf',at,'str','char *');
+                return str?env.memory.readString(Number(str)).trimEnd().split('\n'):[];
+            } finally {env.resolve('strbuf_empty')(at);}
+        });
+    };
+    for(const line of overrides('count_bind_keys','get_changed_key_binds')){
+        const match=/^BIND=(.+?):(.+)$/.exec(line);
+        if(!match)throw Error('Unrepresentable command binding '+line);
+        (out.commandBindings??=[]).push({key:match[1],command:match[2]});
+    }
+    for(const line of overrides('count_autocompletions','all_options_autocomplete')){
+        const match=/^AUTOCOMPLETE=(!?)(.+)$/.exec(line);
+        if(!match)throw Error('Unrepresentable command autocomplete '+line);
+        (out.commandAutocompletions??=[]).push({command:match[2],...!match[1]&&{enabled:true}});
+    }
     return out;
 }
 
@@ -55,6 +82,8 @@ function optionBits(G,f,i,out,writing) {
     booleans(G('a11y','struct accessibility_data'),out,writing,{accessibleMessages:'accessiblemsg',announceMonsterSpots:'mon_notices',
         announceMonsterMovement:'mon_movement',announceMapChanges:'glyph_updates'});
 }
+
+const messageActions=['show','suppress repeats','hide','stop for acknowledgement'];
 
 export function writeOptions(env,saved) {
     const G=gameGlobals(env), f=G('flags','struct flag'), i=G('iflags','struct instance_flags');
@@ -83,4 +112,26 @@ export function writeOptions(env,saved) {
     i.prevmsg_window=({'single message':'s','combination':'c','full history':'f','reversed history':'r'}[saved.previousMessageDisplay??'single message']).charCodeAt(0);
     f.nopick_dropped=Number(!saved.pickupDropped);i.status_updates=Number(saved.statusUpdates!==false);
     if('altmeta' in i)i.altmeta=Number(!!saved.combineMetaEscape);
+    const call=(name,...args)=>env.resolve(name)(...args);
+    for(const {key,command} of (saved.commandBindings??[]).toReversed()){
+        const byte=call('txt2key',env.services.literal(key));
+        if(!byte||!call('bind_key',byte,env.services.literal(command),1))throw Error('Invalid command binding '+key);
+    }
+    for(const {command,enabled} of saved.commandAutocompletions??[])call('parseautocomplete',env.services.literal(command),Number(!!enabled));
+    const V=createNativeRecordViews(env);
+    for(const [name,owner,field,type,release] of [
+            ['autopickupExceptions',G('ga'),'apelist','struct autopickup_exception','free_autopickup_exceptions'],
+            ['messageRules',G('gp'),'plinemsg_types','struct plinemsg_type','msgtype_free']]){
+        if(owner[field])call(release);
+        for(const entry of (saved[name]??[]).toReversed()){
+            const node=V.record(type,env.memory.calloc(1,env.ctypes.size(type)));
+            const pattern=env.services.literal(entry.pattern);
+            node.regex=call('regex_init');
+            if(!call('regex_compile',pattern,env.address(node.regex)))throw Error('Invalid '+name+' expression');
+            node.pattern=call('dupstr',pattern);
+            if(name==='autopickupExceptions')node.grab=Number(entry.action==='always pick up');
+            else node.msgtype=messageActions.indexOf(entry.action);
+            node.next=owner[field];owner[field]=node;
+        }
+    }
 }

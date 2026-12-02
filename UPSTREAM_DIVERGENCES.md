@@ -1,3 +1,66 @@
+## Phase II multilevel Livesnap handoff
+
+The two worked Base segments match the supplied screen and RNG prefixes. A
+separate two-level game matched its uninterrupted counterpart through a fresh
+import, a return to the earlier floor and another turn. The complete Quendor
+example remains unfinished. These are local checks; the last confirmed public
+result remains the one recorded for `9e5a535`.
+
+- `js/nethack/do-lifecycle.js` captures a departing level immediately before
+  the normal engine writes its level file. `livesnap-{export,import,queues}.js`
+  retain the portable map, entities and ordering. Fresh import builds the
+  engine's ordinary lock and level files with its own save routine. Off-level
+  light, timer and shop bill batches are reunited with their owning level.
+  Core and display ISAAC states come from the record. The supplied Base and
+  Quendor records each produced a command boundary with zero observed draws.
+- `livesnap-{entities,hero,level,glyph}.js` reconnect the hero, inventory,
+  equipment, shop bills, native object and monster chains, and object and
+  monster variants declared by enabled modules. They preserve ordered traps,
+  engravings with recoverable text, exclusion zones, mounted or punished
+  heroes and remembered glyphs. Named monsters, disguises and priest, minion,
+  shopkeeper and bones data have explicit mappings. Synthetic cases verified
+  a migrating object and monster, a consumed bill object, a pending shopkeeper
+  occupancy check, a boulder trap, an engraving and an exclusion. Independent
+  engine checks exercised punishment, timers and lights.
+- `livesnap-{context,options,presentation}.js` restore command bindings,
+  completion choices, ordered message and pickup rules, live message recall
+  and additional status/map options. The importer derives sight under the
+  engine's restore flag and redraws the recorded map and overlays, preserving
+  hidden engraving facts. A binding, an autocomplete change and four ordered
+  regex rules round-tripped. Uncommon command context, custom display options,
+  region and worm state, suspended tutorials, vault guards, corpse-attached
+  monster remnants and full extension play remain unverified or unsupported.
+- `livesnap-validation.js` checks the existing kit schema, required capabilities,
+  module-extended type names, part identity and scoped references before engine
+  allocation. Tests accepted both provided records and rejected invalid
+  geometry, unknown fields, malformed ISAAC words, dangling entity references
+  and inconsistent required capabilities. The new validation uses the supplied
+  schema directly and introduces no dependency. These changes apply to the
+  standalone JS engine and its Phase II adapter. The pristine C submodule,
+  compiled recorder patches, build flags, terminal capability selection and
+  terminal emulation have no changes in this milestone.
+- The Phase II adapter attaches a fresh extension catalogue and level capture
+  hook to every engine, including reconstructed timelines. Asynchronous module
+  loading and extension operations suspend and restart at native boundaries.
+  Replay uses the saved operation results in execution order. Export after
+  history navigation can await the same reconstruction. The worked Base
+  continuations matched. Full Quendor extension operations are still under test.
+- Rebuilding a Base session previously regenerated the initial glyph names and
+  reconstructed the entire command caller after an unaccepted More key. The
+  adapter, native glyph binding, ported glyph cache and terminal input binding
+  now reuse the pre-input name table within that session and retain the native
+  More input loop. Each game gets separate glyph entries and pointers. In
+  seed 0002 the first 261 interactive observations matched an independent
+  uninterrupted run, including screen, cursor, RNG log and animation frames.
+  The long recipe still exceeds the 60-second limit; these changes have not
+  established a full Base timing fix.
+
+- `node scripts/test-phase2-livesnap.mjs` compares every Base screen cell,
+  cursor, ordered draw and animation frame against the example's reference
+  prefix. It exercises a two-level session, independently edited HP and RNG,
+  undo followed by a new branch, and malformed imports. The earlier single-level
+  checkpoint below records the previous scope.
+
 ## Phase II extension selection, installation and dungeon setup
 
 The standalone JS game reads installed extension manifests before character

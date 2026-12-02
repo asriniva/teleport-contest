@@ -1,7 +1,23 @@
 import { createNativeRecordViews } from './native/record-views.js';
 import { nativeStateFor } from './native/state-bridge.js';
-import { enums, gameGlobals } from './livesnap-state.js';
+import { enumKey, enumIndex, enums, gameGlobals } from './livesnap-state.js';
 import { glyphRecord, glyphNumber } from './livesnap-glyph.js';
+
+const messageKinds=['none','one item here','tower of flame','caught in explosion','enveloped in gas','object glows',
+    'object name only','okay do not die','back on ground','growl','hide under','monster removes item','not a specific message'];
+const displayFlags={useColor:['wc_color',true],useInverse:['wc_inverse',true],customColors:['customcolors',true],
+    customSymbols:['customsymbols',true],hitPointBar:['wc2_hitpointbar',false],persistentInventory:['perm_invent',false],
+    menuOverlay:['menu_overlay',true],useMenuColor:['use_menu_color',false],topScoresWindow:['toptenwin',false]};
+const mapFlags={highlightPets:['wc_hilite_pet',false],highlightObjectPiles:['hilite_pile',false],
+    useLocationMenus:['getloc_usemenu',false],skipSimilarTerrain:['getloc_moveskip',false]};
+const coordStyles={'n':'none','m':'map','c':'compass','f':'full compass','s':'screen'};
+const attrs=['none','bold','dim','italic','underline','blink',null,'inverse'];
+function optionFlags(i,wire,flags,writing){
+    for(const [key,[field,def]] of Object.entries(flags)){
+        if(writing)i[field]=Number(wire[key]??def);
+        else if(Boolean(i[field])!==def)wire[key]=Boolean(i[field]);
+    }
+}
 
 function tty(env) {
     const V=createNativeRecordViews(env), m=env.memory, addr=name=>env.requireGlobal(name);
@@ -32,6 +48,12 @@ export function readHistory(env) {
     if(pending)out.pendingMessage={text:pending,...move!=null&&{move}};
     const prev=env.memory.readString(G('gp').prevmsg.address);
     if(prev)out.repeatSuppressionMessage=prev;
+    const i=G('iflags','struct instance_flags');
+    if(i.last_msg)out.lastMessageKind=messageKinds[i.last_msg];
+    if(i.prev_decor)out.lastMentionedDecor=enumKey('terrain',i.prev_decor);
+    if(G('gl').last_hider)out.lastHidingMonster='monster:'+G('gl').last_hider;
+    if(G('gs').simple_options_help)out.simpleOptionsHelpEnabled=true;
+    if(G('gw').warn_obj_cnt)out.warningArtifactVisibleMonsterCount=G('gw').warn_obj_cnt;
     return out;
 }
 
@@ -50,12 +72,22 @@ export function readPresentation(env,history,screen) {
             [screen.cells.slice(0,Number(window.cury)+1).map(row=>row.map(cell=>cell.ch).join('').trimEnd()).join('\n')]:staged.slice();
         if(display.toplin===1)messageWindow.requiresAcknowledgement=true;
     }
-    const displayOptions={};
+    const displayOptions={},mapWindow={},i=G('iflags','struct instance_flags');
+    optionFlags(i,displayOptions,displayFlags,false);
+    optionFlags(i,mapWindow,mapFlags,false);
+    if(i.getpos_coords!==110)mapWindow.coordinateDisplay=coordStyles[String.fromCharCode(i.getpos_coords)];
+    if(i.getloc_filter)mapWindow.locationFilter=['none','view','area'][i.getloc_filter];
+    if(i.wc2_petattr!==7)mapWindow.petHighlightAttribute=attrs[i.wc2_petattr];
+    if(i.wc2_statuslines===3)displayOptions.statusLines='three';
+    if(i.hilite_delta)displayOptions.statusHighlightTurns=Number(i.hilite_delta);
+    const idx=G('gn').now_or_before_idx;
+    const storedTime=G('flags','struct flag').time?G('gb').blstats[idx][16].a.a_long:G('svm').moves;
     const names=G('gs').symset;
     if(names[0].name)displayOptions.primarySymbolSet=env.memory.readString(names[0].name);
     if(names[1].name)displayOptions.rogueSymbolSet=env.memory.readString(names[1].name);
     return {format:'nethack-livesnap-presentation-1',schemaVersion:1,partId:'presentation',
-        terminal:{columns:display.cols,rows:display.rows},messageWindow,drawnGlyphs,displayOptions};
+        terminal:{columns:display.cols,rows:display.rows},messageWindow,drawnGlyphs,displayOptions,
+        ...Object.keys(mapWindow).length&&{mapWindow},...storedTime!==G('svm').moves&&{statusTimeShown:String(storedTime)}};
 }
 
 export function writePresentation(env, presentation, global) {
@@ -88,14 +120,35 @@ export function writePresentation(env, presentation, global) {
     m.writeString(G('gp').prevmsg.address,h.repeatSuppressionMessage??'');
     owner.chronicle.splice(0,owner.chronicle.length,...(h.gameLog??[]).map(e=>({
         turn:BigInt(e.move),text:e.text,flags:e.attributes.reduce((bits,key)=>bits|BigInt(enums.gameLogAttribute.find(a=>a.key===key).cValue),0n)})));
+    const i=G('iflags','struct instance_flags');
+    i.last_msg=messageKinds.indexOf(h.lastMessageKind??'none');
+    i.prev_decor=enumIndex('terrain',h.lastMentionedDecor??'stone');
+    G('gl').last_hider=h.lastHidingMonster?Number(h.lastHidingMonster.slice(8)):0;
+    G('gs').simple_options_help=Number(!!h.simpleOptionsHelpEnabled);
+    G('gw').warn_obj_cnt=h.warningArtifactVisibleMonsterCount??0;
+    const d=presentation?.displayOptions??{},map=presentation?.mapWindow??{};
+    optionFlags(i,d,displayFlags,true);
+    optionFlags(i,map,mapFlags,true);
+    i.getpos_coords=Object.entries(coordStyles).find(([,key])=>key===(map.coordinateDisplay??'none'))[0].charCodeAt(0);
+    i.getloc_filter=['none','view','area'].indexOf(map.locationFilter??'none');
+    i.wc2_petattr=attrs.indexOf(map.petHighlightAttribute??'inverse');
+    i.wc2_statuslines=d.statusLines==='three'?3:2;
+    i.hilite_delta=BigInt(d.statusHighlightTurns??0);
     const call=(name,...args)=>env.resolve(name)(...args);
-    call('docrt');
-    if(presentation?.drawnGlyphs){
-        const overlay=new Map(presentation.drawnGlyphs.map(({x,y,glyph})=>[80*y+x,glyphNumber(glyph)]));
+    call('docrt_flags',1); // Refresh status without recomputing remembered glyphs.
+    {
+        const overlay=new Map((presentation?.drawnGlyphs??[]).map(({x,y,glyph})=>[80*y+x,glyphNumber(glyph)]));
         const locations=G('svl').level.locations;
         for(let y=0;y<21;y++)for(let x=1;x<80;x++)call('show_glyph',x,y,overlay.get(80*y+x)??locations[x][y].glyph);
     }
     call('flush_screen',1);
+    if(presentation?.statusTimeShown!=null){
+        const svm=G('svm'),gu=G('gu'),moves=svm.moves,update=gu.update_all;
+        try {
+            gu.update_all=1;svm.moves=BigInt(presentation.statusTimeShown);
+            call('timebot');
+        } finally {svm.moves=moves;gu.update_all=update;}
+    }
     const id=m.view.getInt32(env.requireGlobal('WIN_MESSAGE'),true);
     call('tty_clear_nhwindow',id);
     w.curx=w.cury=0n;

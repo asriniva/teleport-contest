@@ -1,12 +1,14 @@
 import { createNativeRecordViews } from './native/record-views.js';
 import { enumIndex, enums, gameGlobals, writeRng } from './livesnap-state.js';
-import { levelFlags, writeMap } from './livesnap-level.js';
+import { levelFlags, writeLevelFeatures, writeMap } from './livesnap-level.js';
 import { transferHero } from './livesnap-hero.js';
 import { writePresentation } from './livesnap-presentation.js';
 import { writeOptions } from './livesnap-options.js';
 import { writeContext } from './livesnap-context.js';
 import { transferWorld } from './livesnap-world.js';
-import { writeEntities } from './livesnap-entities.js';
+import { validateDocuments, validateReferences } from './livesnap-validation.js';
+import { installQueues, savedLevelQueues } from './livesnap-queues.js';
+import { partitionBillObjects, writeEntities } from './livesnap-entities.js';
 
 // Validate the portable envelope before allocating a game or opening a file.
 const own = (value, key) => Object.hasOwn(value, key);
@@ -94,7 +96,9 @@ export function validateLivesnap(record, config = record?.config) {
     requireValue(seen.has(manifest.currentLevel), 'missing current level');
     const presentation = part(manifest.presentation, 'presentation', 'nethack-livesnap-presentation-1');
     requireValue(Object.keys(parts).length === seen.size, 'unlisted parts');
-    return { config, global, levels, currentLevel: parts[manifest.currentLevel], presentation };
+    validateDocuments(manifest,global,levels,presentation);
+    validateReferences(manifest,parts);
+    return { config, enabledModules:[...enabledIds], global, levels, currentLevel: parts[manifest.currentLevel], presentation };
 }
 
 function initializeRuntime(env) {
@@ -147,7 +151,14 @@ function installPlayer(env, global) {
 function installLevel(env, global, wire, actors) {
     const G = gameGlobals(env), V = createNativeRecordViews(env);
     const level = G('svl').level, flags = level.flags;
+    requireValue(wire.specialState.kind==='none' && !wire.waterLevel,'unsupported special level state');
+    for(const kind of ['regions','worms','cemetery','shopDamage'])
+        requireValue(!Object.keys(wire.entities[kind]??{}).length,'unsupported '+kind+' state');
+    const capacity=wire.regionAllocationCapacity??0;
+    G('gm').max_regions=capacity;
+    G('gr').regions=capacity?env.memory.calloc(capacity,8):0;
     writeMap(level,G('svl').lastseentyp,wire.map);
+    writeLevelFeatures(env,wire);
     flags.nfountains = wire.flags.fountainCount; flags.nsinks = wire.flags.sinkCount;
     flags.temperature = wire.flags.temperature; flags.stasis_until = BigInt(wire.flags.stasisUntilMove);
     for (const [key,name] of Object.entries(levelFlags)) flags[name] = Number(!!wire.flags[key]);
@@ -230,15 +241,17 @@ function installScripts(env, global) {
 
 function installInactiveLevels(env,saved) {
     const G=gameGlobals(env),u=G('u','struct you'),V=createNativeRecordViews(env);
-    const inventory={entities:{},hero:{inventory:[],equipment:{}}};
     env.livesnapLevels=new Map();
+    env.livesnapQueues=new Map();
     for (const level of saved.levels) {
         if (level===saved.currentLevel) continue;
         const ledger=level.identity.ledger;
         u.uz.dnum=env.resolve('ledger_to_dnum')(ledger);
         u.uz.dlevel=env.resolve('ledger_to_dlev')(ledger);
         G('svm').moves=BigInt(level.lastActiveMove);
+        const inventory=partitionBillObjects(saved.global,level.levelId,false);
         const actors=writeEntities(env,inventory,level);
+        installQueues(env,saved.global,level,actors,false);
         installLevel(env,saved.global,level,actors);
         const file=env.resolve('create_levelfile')(ledger,0);
         requireValue(file,'cannot create inactive level file '+level.levelId);
@@ -249,6 +262,8 @@ function installInactiveLevels(env,saved) {
             env.resolve('savelev')(file,ledger);
         } finally { env.resolve('close_nhfile')(file); }
         env.livesnapLevels.set(level.levelId,structuredClone(level));
+        env.livesnapQueues.set(level.levelId,{...savedLevelQueues(saved.global,level.levelId),
+            billObjects:inventory.ordering.billObjects,billRecords:inventory.entities.objects});
     }
     G('svm').moves=BigInt(saved.global.time.moves);
 }
@@ -256,14 +271,31 @@ function installInactiveLevels(env,saved) {
 // Install independent parts before reconnecting pointers owned by them.
 export function installLivesnapCore(program, saved) {
     const env=program.environment, {global,currentLevel}=saved;
+    requireValue(!global.tutorial,'unsupported tutorial suspension');
     initializeRuntime(env);
+    env.livesnapGameId=global.identity.gameId;
+    const moduleState=global.extensions?.['ai.mazesofmenace.phase2.modules.v1'];
+    const ids=saved.enabledModules;
+    requireValue(Boolean(ids.length)===Boolean(moduleState),'enabled module state');
+    env.extensions?.selectFromMenu(ids);
+    if(ids.length){
+        env.prepareExtensions?.();
+        requireValue(env.extensions?.installed,'extension host unavailable');
+        env.extensions.restoreState(moduleState);
+    }
     installPlayer(env,global);
+    gameGlobals(env)('svh').hackpid=env.services.getpid();
+    env.resolve('getlock')();
+    env.resolve('set_savefile_name')(1);
     installScripts(env,global);
     transferWorld(env,global);
     installInactiveLevels(env,saved);
-    const actors=writeEntities(env,global,currentLevel);
+    const actors=writeEntities(env,partitionBillObjects(global,currentLevel.levelId,true),currentLevel);
+    installQueues(env,global,currentLevel,actors,true);
     installLevel(env,global,currentLevel,actors);
-    transferHero(env,global.hero);
+    transferHero(env,global.hero,actors);
+    const hero=gameGlobals(env)('u','struct you');
+    if(hero.usteed)gameGlobals(env)('svl').level.monsters[hero.ux][hero.uy]=0;
     const G=gameGlobals(env), state=G('program_state','struct sinfo');
     G('urealtime','struct u_realtime').realtime=BigInt(global.time.realTimeSeconds);
     G('gh').hero_seq=Number(global.identity.heroSequence);
@@ -272,7 +304,10 @@ export function installLivesnapCore(program, saved) {
     env.resolve('reset_glyphmap')(2);
     env.resolve('max_rank_sz')();
     env.resolve('vision_reset')();
-    env.resolve('vision_recalc')(0);
+    // Derive line of sight without revealing terrain, actors or engravings.
+    state.restoring=1;
+    try { env.resolve('vision_recalc')(0); } finally { state.restoring=0; }
+    writeMap(G('svl').level,G('svl').lastseentyp,currentLevel.map);
     state.something_worth_saving=1;
     state.beyond_savefile_load=1;
     state.in_moveloop=1;

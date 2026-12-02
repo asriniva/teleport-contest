@@ -5,6 +5,7 @@ import { readCurrentLevel } from './livesnap-level.js';
 import { readEntities } from './livesnap-entities.js';
 import { enums,enumKey,gameGlobals,readRng } from './livesnap-state.js';
 import { transferWorld } from './livesnap-world.js';
+import { readQueues } from './livesnap-queues.js';
 import { readContext } from './livesnap-context.js';
 import { readOptions } from './livesnap-options.js';
 import { readHistory,readPresentation } from './livesnap-presentation.js';
@@ -18,17 +19,21 @@ function collectLevel(env, levelOnly) {
     const identity={levelId,ledger,depth:Number(env.resolve('depth')(u.uz.address)),
         dungeon:env.memory.readString(G('svd').dungeons[u.uz.dnum].dname.address)};
     const level=readCurrentLevel(env,ruleset,identity), data=readEntities(env,levelId,{levelOnly});
+    const queues=readQueues(env,levelId,data,levelOnly);
     Object.assign(level.entities,data.levelEntities);
     Object.assign(level.ordering,data.levelOrdering);
-    return {level,data};
+    if(levelOnly)Object.assign(queues,{billObjects:data.billObjects,billRecords:data.billRecords});
+    return {level,data,queues};
 }
 
 export function enableLevelCapture(env) {
     env.livesnapLevels=new Map();
+    env.livesnapQueues=new Map();
     env.captureDepartingLevel=ledger=>{
         const id='level:'+ledger;
         try {
-            const {level}=collectLevel(env,true);
+            const {level,queues}=collectLevel(env,true);
+            env.livesnapQueues.set(id,queues);
             if(level.levelId!==id)throw Error('Departure ledger differs from active level');
             env.livesnapLevels.set(id,level);
         } catch(error) {
@@ -42,14 +47,14 @@ export function enableLevelCapture(env) {
 export function exportLivesnap(program,config,{inputSequence=0,screen}={}) {
     const env=program.environment,G=gameGlobals(env), f=G('flags','struct flag');
     const text=p=>env.memory.readString(p.address);
-    const {level,data}=collectLevel(env,false),levelId=level.levelId, world=transferWorld(env);
+    const {level,data,queues}=collectLevel(env,false),levelId=level.levelId, world=transferWorld(env);
     const parts=new Map(env.livesnapLevels);
     parts.set(levelId,level);
     for(const part of parts.values())if(part instanceof Error)throw part;
     const hero=transferHero(env),moves=String(G('svm').moves);
     if(data.inventory.length)hero.inventory=data.inventory;
     hero.equipment=data.equipment;
-    const gameId='game:'+config.seed, p=G('svp'),nextEntity=String(G('svc').context.ident);
+    const gameId=env.livesnapGameId??'game:'+config.seed, p=G('svp'),nextEntity=String(G('svc').context.ident);
     const born=env.memory.view.getBigInt64(env.requireGlobal('ubirthday'),true);
     const history=readHistory(env);
     const player={name:text(p.plname),characterCode:text(p.pl_character),fruitName:text(p.pl_fruit),
@@ -70,14 +75,34 @@ export function exportLivesnap(program,config,{inputSequence=0,screen}={}) {
             birthDatetime:new Date(Number(born)*1000).toISOString().replace('.000Z','Z')},
         identity:{gameId,nextEntity,nextLightSource:nextEntity,nextTimer:String(G('svt').timer_id),
             nextDungeonBranch:String(Object.keys(world.dungeon.branches).length),heroSequence:String(G('gh').hero_seq)}};
+    const batches=[queues,...[...parts.values()].filter(p=>p.levelId!==levelId)
+        .sort((a,b)=>a.identity.ledger-b.identity.ledger).map(p=>env.livesnapQueues?.get(p.levelId)).filter(Boolean)];
+    for(const batch of batches){
+        if(batch.billObjects?.length){
+            Object.assign(global.entities.objects??={},batch.billRecords);
+            (global.ordering.billObjects??=[]).push(...batch.billObjects);
+        }
+        if(batch.timerQueue.length){
+            Object.assign(global.entities.timers??={},batch.timers);
+            (global.scheduler.timerQueue??=[]).push(...batch.timerQueue);
+        }
+        if(batch.lights.length)(global.ordering.lightSources??=[]).push(...batch.lights);
+    }
     const presentation=readPresentation(env,history,screen);
     const manifest={format:'nethack-livesnap-manifest-1',schemaVersion:1,profile:'continuous',ruleset,gameId,
         generation:String(Number(inputSequence)+1),checkpoint:{kind:'top-level-command-boundary',moves,turnSequence:moves,inputSequence:String(inputSequence)},
         currentLevel:levelId,global:partRef('global','global'),presentation:partRef('presentation','presentation'),
         levels:[...parts.values()].sort((a,b)=>a.identity.ledger-b.identity.ledger).map(part=>({
             levelId:part.levelId,part:partRef(part.levelId,'level'),roomOrder:part.roomOrder}))};
+    const extensionState=env.extensions?.exportState();
+    if(extensionState)global.extensions['ai.mazesofmenace.phase2.modules.v1']=extensionState;
+    const requirements=new Set(Object.keys(global.extensions));
+    for(const part of parts.values())for(const key of Object.keys(part.extensions??{}))requirements.add(key);
+    if(requirements.size)manifest.requirements=[...requirements].sort();
     const launch={seed:config.seed,datetime:config.datetime,nethackrc:config.nethackrc,tzOffset:config.tzOffset??0};
     for(const name of ['unix_username','configfile_path'])if(config[name]!==undefined)launch[name]=config[name];
+    const modules=env.extensions?.enabledConfig();
+    if(modules?.length)launch.jsModules=modules;
     return {format:'mazes-phase2-session-3',config:launch,settings:{historyEnabled:env.undoOptions().enabled},
         game:{format:'nethack-livesnap-bundle-1',schemaVersion:1,manifest,parts:{global,...structuredClone(Object.fromEntries(parts)),presentation}}};
 }
