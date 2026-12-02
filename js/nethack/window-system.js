@@ -148,6 +148,7 @@ export function enableWindowSystem(environment, layouts, terminalOptions) {
         ttyGlobals = Object.keys(schema.globals),
         ttyAddresses = ttyGlobals.map(environment.bindGlobal);
     Object.assign(t, {
+        showExtensionMenu: () => environment.showExtensionMenu?.(),
         nativeOwner: owner,
         moduleKey: environment,
         nativeFixedProvider: true,

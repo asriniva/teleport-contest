@@ -1,3 +1,45 @@
+## Phase II extension selection, installation and dungeon setup
+
+The standalone JS game reads installed extension manifests before character
+creation. Its `mods` option and native startup selector choose which module
+trees to load. The enabled Sokoban replacement supplies its level list to
+the original dungeon initializer. The worked example's selector matches every
+cell, attribute and cursor position at boundary 12. Enter restores the original
+character prompt and cursor. Its build-banner text differs from the published
+example. Full Quendor play and portable continuation are still incomplete.
+
+- `js/nethack/extensions.js`, `options.js`, the role and tty startup paths,
+  and the native and ported version windows implement manifest validation,
+  selection and version display. The options parser accepts lists, defaults,
+  and conflicting branch errors, and reports the active ids for saveoptions.
+  The selector uses the existing PICK_ANY menu and preserves the NOMUX
+  shadow cells. The role prompt was tested with Quendor. The name-prompt and
+  physical tty repaint have not received equivalent coverage.
+- `extension-loader.js` resolves local imports from the provided module text
+  into in-memory ES module URLs. Its only new dependency is the readable JS
+  source from MIT-licensed es-module-lexer 1.7.0 in `js/vendor/es-module-lexer`;
+  its local copy normalizes line endings and trailing whitespace. No host
+  filesystem, compiler changes or Wasm loader are required. Cyclic graphs
+  and computed dynamic imports are refused. Module JavaScript is evaluated
+  in the host realm; this loader does not isolate untrusted code.
+- `extension-state.js` runs the enabled entry points, indexes their types
+  and level builders, records state and listeners in install order, and
+  validates saved identities on state replacement. `extension-dungeon.js`
+  temporarily supplies the replacement's ordered special levels through
+  the in-memory dungeon.lua while the unchanged dungeon initializer runs.
+  The kit's Quendor entry registered 31 initial state keys, six object types,
+  five monster types, one artifact, five builders and two notices. This
+  checkpoint does not connect every registered callback or content override
+  to a game operation. Dynamic native construction, in-game map descriptions
+  and the Mirror Box lever remain under development.
+- `scripts/test-phase2-extensions.mjs` exercises installed-order selection,
+  configuration errors, permitted and refused imports, real Quendor and a
+  second module entry, semantic state clone and replacement, version errors,
+  and callback return handling. A direct game run reached the same initial
+  Quendor map and displayed `Extensions: Quendor 5` in the version window.
+  Ordinary-game parity was previously measured at 43/44 Base replay recipes.
+  This checkpoint has no new public or private judge result.
+
 ## Phase II single-level Livesnap checkpoint
 
 The public runner passes both Base segments: the new-game export at input six

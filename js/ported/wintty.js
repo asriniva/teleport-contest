@@ -551,6 +551,7 @@ export function tty_askname() {
         tty_curs(C.BASE_WINDOW, C.int((BigInt(C.sizeof("const char[14]")))), C.int(C.long(((C.deref(C.ptrAdd(C.wins, C.BASE_WINDOW, "struct WinDesc *"), "struct WinDesc *")).cury - C.long(1)))));
         (ct = 0);
         while (Number(((c = C.callLocal(tty_nhgetch))) != 10)) {
+            if (c === 63 && !ct && C.showExtensionMenu?.()) continue;
             if (Number(c == C.EOF)) (c = 27);
             if (Number(c == 13)) break;
             if (Number(c == 27)) {

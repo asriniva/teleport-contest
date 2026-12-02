@@ -113,6 +113,10 @@ export function enableOptions(environment, layouts) {
     for (const row of S.callbacks) local['cb' + row.site] = (fn, ...args) => environment.functions.indirect(
         fn, [row.ret, ...row.types].map(code).join(''), ...args);
     const context = callOptions(local, L, 'environment');
+    context.parseExtensionOption = pointer => environment.extensions?.parseOption(
+        memory.readString(pointer), message => local.config_error_add(services.literal('%s'), services.literal(message)));
+    context.extensionOptionValue = () => environment.extensions?.choices.length ? environment.extensions.optionValue() : null;
+    context.extensionOptionWasSet = () => environment.extensions?.optionWasSet;
     const optionTable = context.staticAddress('allopt'),
         optionLayout = ctypes.record('struct allopt_t');
     const optionNameAt = optionTable + optionLayout.fields.name.offset;

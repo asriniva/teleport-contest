@@ -237,7 +237,8 @@ export function parseoptions(opts, tinitial, tfrom_file)
     while (Number(!!(Number((() => {const old = op;op = C.ptr((old - Number(1)));return op;})() >= opts)
         && C.__isspace(C.i32(C.u8(C.cell(op, "char").value)))))) (C.cell(op, "char").value = C.i8(0));
 
-    // The Phase II base game accepts an explicitly empty module selection.
+    if (tinitial && C.parseExtensionOption?.(opts)) return retval;
+    // The standalone base game accepts an explicitly empty module selection.
     if (tinitial && !C.strncmpi(opts, C.literal("mods:none"), 10)) return retval;
 
     if (Number(!(C.cell(opts, "char").value))) {
@@ -7178,6 +7179,10 @@ export function get_option_value(optname, cnfvalid)
 {
     optname = C.ptr(optname);
     cnfvalid = C.i8(cnfvalid);
+    if (C.extensionOptionValue && !C.strcmp(optname, C.literal("mods"))) {
+        const value = C.extensionOptionValue();
+        if (value) return C.literal(value);
+    }
 
     let bool_p;
     let i;
@@ -8241,6 +8246,8 @@ export function all_options_strbuf(sbuf)
     C.strbuf_init(sbuf);
     C.variadic(276, tmp, C.literal("# NetHack config, saved %s\n#\n"), C.yyyymmddhhmmss(C.i64(0)));
     C.strbuf_append(sbuf, tmp);
+    if (C.extensionOptionWasSet?.() && C.extensionOptionValue())
+        C.strbuf_append(sbuf, C.literal("OPTIONS=mods:" + C.extensionOptionValue() + "\n"));
     for ((i = 0); Number(((name = C.field((C.staticAddress("allopt") + Number(i) * C.sizes["struct allopt_t"]), "allopt_t", "name").value)) != 0); (() => {const old = i; i = C.i32((old + 1)); return old; })()) {
         if (Number(!(C.cell((C.staticAddress("opt_set_in_config") + Number(i) * 1), "signed char").value))) continue;
         switch (C.u32(C.field((C.staticAddress("allopt") + Number(i) * C.sizes["struct allopt_t"]), "allopt_t", "opttyp").value)) {
