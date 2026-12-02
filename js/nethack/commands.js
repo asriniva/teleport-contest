@@ -17,6 +17,12 @@ export function enableCommands(environment, layouts) {
             ...abi.records
         }
     }, environment.bitfields);
+    environment.register('history-commands', Object.fromEntries(['undo', 'redo'].map(action => [
+        'do' + action, () => {
+            environment.onHistoryCommand?.(action, 1);
+            return 0;
+        }
+    ])));
     const only = Object.keys(cmd).filter(n => typeof cmd[n] === 'function' && Object.hasOwn(publicFunctions
         .functions, n) && !environment.hasFunction(n));
     const group = enableAddressPort(environment, 'cmd', {

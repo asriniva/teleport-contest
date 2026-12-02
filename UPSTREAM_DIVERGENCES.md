@@ -1,3 +1,77 @@
+## Phase II interactive undo and redo (2026-12-01)
+
+The standalone JS adapter now retains the most recent 100 completed moves
+by default, or the launch's `historyLimit` (1–250). Failed and zero-turn
+commands count. Startup waits, intermediate prompts, and terminal states do
+not create history points. The compiled C reference remains the inherited
+patched recorder described below. This workspace change modifies JS source and
+its command-table ABI data. It introduces no new dependencies or C build flags.
+
+**Current validation.** Against the 44 Phase II C re-recordings, the
+whole-recording host passed **43/44** (previously 42/44). It matched 11,404
+of 11,405 screens, all 11,405 cursors, all 1,423 animations and all 805,880
+RNG calls. Seed 7 now passes. Seed 2200's boundary 158 differs only in the
+displayed config pathname. With HOME matching that recording, all 230 of
+its screens matched. The private leaderboard result for `9e5a535` predates
+this change.
+
+| JS location | Workspace change and behavior |
+|---|---|
+| `phase2-adapter.mjs` | Retain a cursor within a bounded list of raw recorder frames, turns, input offsets, options and persistent-file deltas. Undo/redo select a destination directly with empty RNG and animation arrays. Once play needs a live game there, reconstruct all engine owners from launch files, accepted input and branch marks. A divergent move truncates the redo tail. A cancelled extended-command prompt preserves it, or updates the tip's screen if no redo is pending. Terminal sessions stop accepting input. |
+| `js/c-runtime/vfs.js` | Notify an optional observer on inode or directory changes. The session reuses its serialized persistent-file delta across boundaries until a relevant change. Closing a restored game publishes that boundary's files. Speculative execution writes only into its private VFS. |
+| `js/nethack/options.js`, `js/ported/{options,options-data}.js` | Insert the default-on boolean undo entry after tutorial, backed by a per-game byte. Extend both table allocations and the config tracking array, adjusting subsequent option IDs. The ordinary rc parser and menu toggle the same byte. Control-key dispatch reads the actual option and keypad mode. |
+| `js/ported/cmd.js`, `js/nethack/{commands.js,command-abi.json,bindings/cmd.js,native/address/cmd.js}` | Add the two non-autocompleting commands at their reference table positions, enlarge match storage and dispatch navigation through the session. The retained count reader uses fresh temporary storage and the original count logic for subsequent digits. `js/nethack/program.js` registers that continuation only when the parser reaches an actual top-level count wait. |
+| `js/ported/getline.js`, `js/nethack/terminal-input.js` | Recognize submitted navigation in the actual extended-command editor, including positive counts when undo is enabled. Other text retains ordinary completion and error handling. Text or menu cancellation is reported separately. |
+| `js/nethack/insight.js`, `js/ported/insight.js` | Mark a provisional branch in the hero's signed `u.uconduct.reserved1` before its first key. Reconstruct marks on accepted branches and discard speculative marks on navigation or cancellation. The existing conduct and disclosure windows use the same field and the game's count/tense formatter. |
+
+**State ownership verified for this slice.** These locations distinguish the
+owners used by a continuing game from the compact history records.
+
+- `js/c-runtime/heap.js` allocates from the sorted free list, maintains live
+  allocation identities and advances the heap extent. Direct native typed
+  views read and write the same bytes. Stack marks in `memory.js` protect
+  replacement allocations at reused addresses. A live-engine probe exercised
+  heap growth, free/reallocation, zeroed bytes, alias reads and stack restore.
+- The native arena, record views and pointer caches are per-engine. Inventory
+  removal in `native/address/invent.js` and floor placement in
+  `native/address/mkobj.js` change the chains read by `native/spatial-state.js`.
+  Undoing a dropped dagger, then dropping and retrieving a different object,
+  matched an independent game's six observations and 38 RNG calls. Undoing
+  a kitten's death across a More prompt, then manipulating inventory, matched
+  an independent six observations and 56 calls. A reconstructed engine builds
+  new allocations, JS handles and caches together.
+- `native/rng.js` and `isaac64.js` advance separate core and display contexts.
+  Reconstruction reruns both streams; the per-key observation reports the
+  newly accepted key's gameplay calls. File descriptors, their positions and
+  Lua state are recreated along the same input path. Undo and redo of an
+  actual options-file rewrite were checked through close with shared storage.
+  Lua mutation and extension-specific state have no dedicated restore test.
+- Terminal selection and input transport follow the existing tty engine.
+  Reconstructed gameplay rebuilds message history, tty window state and the
+  recorder shadow. The retained encoded frame and cursor supply the immediate
+  restored screen; normal decoding and animation capture remain in the adapter.
+  The portable counterparts of the option and conduct are
+  `settings.historyEnabled` and `conduct.reserved1`. Livesnap export/import
+  and extension execution remain pending.
+
+**Checks and limits.** `scripts/test-phase2-undo.mjs` exercises counted
+controls, overflow, prompt moves, disabled undo, keypad modes, branch conduct,
+redo/no-op, cancellation and file publication. The Base example prefix and
+uninterrupted-input comparison in `scripts/test-phase2-session.mjs` still
+pass. Additional checks covered edited counts, help and extmenu cancellation,
+save/relaunch and end disclosure. The private implementation retains the input
+prefix and branch marks needed to rebuild the live game even as old undo
+destinations expire. It has no independently restorable full-heap checkpoint;
+the cost of subsequent play from a restored boundary grows with the prefix.
+No reference-relative performance credit has been established.
+
+Local redraw benchmark (`scripts/bench-phase2-undo.mjs`, Node 24.22.3,
+768 MiB heap). Limits 1/100/250 respectively measured capture p95
+9.69/13.34/8.69 ms, final undo key p95 0.13/0.17/0.12 ms, and whole counted
+undo p95 1.42/2.41/3.24 s. The repeated navigation workload includes typing
+the first digit from a previously restored destination. First divergent moves
+took 1.36/2.32/3.14 s, and peak RSS reached 994/937/970 MiB.
+
 ## Phase II interactive input boundary (2026-11-30)
 
 The root `phase2-adapter.mjs` now launches the standalone JS game, accepts

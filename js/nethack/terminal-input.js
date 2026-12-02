@@ -85,6 +85,17 @@ export function enableTerminalInput(environment, layouts, { readKey } = {}) {
     };
     const state = createGetlineState(),
         context = createGetlineEnvironment(local, layouts.getline, state);
+    state.historyCommand = action => environment.onHistoryCommand?.(action, 1);
+    state.submitHistoryLine = (buffer, includeBare) => {
+        if (!environment.onHistoryCommand) return false;
+        const match = /^(undo|redo)(?: (\d+))?$/i.exec(memory.readString(buffer));
+        if (!match) return false;
+        const count = match[2] === undefined ? 1 : Number(match[2]);
+        if (match[2] === undefined ? !includeBare : !count || !environment.undoOptions().enabled)
+            return false;
+        environment.onHistoryCommand(match[1].toLowerCase(), Math.min(count, Number.MAX_SAFE_INTEGER));
+        return true;
+    };
     // When a session parks at a read, the surrounding C stack unwinds.
     // Preserve the editor's two pointer arguments independently for that case.
     Object.defineProperty(state, 'driveEditor', { get: () => environment.lineInputExhausted && driveEditor });
@@ -101,7 +112,14 @@ export function enableTerminalInput(environment, layouts, { readKey } = {}) {
                     if (error === environment.lineInputExhausted) {
                         environment.resumeLineInput = () => {
                             environment.resumeLineInput = undefined;
-                            return transport.scoped(() => withCEnvironment(context, advance));
+                            return transport.scoped(() => withCEnvironment(context, () => {
+                                advance();
+                                // Navigation can finish at the retained editor, before rebuilding its caller.
+                                if (hook === getline.ext_cmd_getlin_hook) {
+                                    context.mungspaces(buffer);
+                                    state.submitHistoryLine(buffer, true);
+                                }
+                            }));
                         };
                     }
                     throw error;

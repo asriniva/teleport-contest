@@ -1,6 +1,6 @@
 import { prepareRecorderLaunch, recorderKey } from './js/standalone-recorder-adapter.js';
 import { phase2RecordingProfile } from './js/recording-profile.js';
-import { DEFAULT_RECORDING_EPOCH } from './js/wasm-replay-support.js';
+import { DEFAULT_RECORDING_EPOCH, shouldPersistGameFile } from './js/wasm-replay-support.js';
 import { CExit } from './js/nethack/functions.js';
 import { canonicalRng, decodeFrame } from './js/phase2-observation.js';
 
@@ -23,7 +23,46 @@ export async function createSession(config, { storage } = {}) {
     let launch = await prepareRecorderLaunch(config, phase2RecordingProfile(config), DEFAULT_RECORDING_EPOCH);
     let initialFiles = storage?.getItem(stateKey);
     const waiting = new Error('Waiting for a key');
+    const limit = config.historyLimit ?? 100;
+    if (!Number.isInteger(limit) || limit < 1 || limit > 250) throw RangeError('Invalid history limit');
+    const history = [];
+    const conductMarks = new Set();
+    let position = -1, timeline = '', branchStart = null;
     let opened, phase, keys = '', nextKey = 0, logStart = 0;
+    let closed = false, cancelled = false, files;
+
+    function restore(positionToShow) {
+        position = positionToShow;
+        const point = history[position];
+        keys = timeline.slice(0, point.end);
+        branchStart = null;
+        opened = undefined;
+        phase = 'command';
+        return { phase, turn: point.turn, screen: decodeFrame(point.frame), rng: [], animationFrames: [] };
+    }
+
+    const navigation = {};
+    function onHistoryCommand(action, count = 1) {
+        if (position < 0 || nextKey !== keys.length) return;
+        if (action === 'cancel') {
+            cancelled = true;
+            return;
+        }
+        navigation.delta = history[position].options.enabled ? (action === 'undo' ? -count : count) : 0;
+        throw navigation;
+    }
+
+    function controlUndo(key) {
+        if (position < 0) return 0;
+        const point = history[position];
+        const { enabled, numberPad, swapYZ } = point.options;
+        if (!enabled || key !== (swapYZ ? '\x19' : '\x1a')) return 0;
+        if (phase === 'command') return 1;
+        const prefix = keys.slice(point.end);
+        if (numberPad && prefix === 'n') return 1;
+        const match = (numberPad ? /^n([0-9]+)$/ : /^([0-9]+)$/).exec(prefix);
+        return match ? Number(match[1]) : 0;
+    }
 
     function readKey(isCommand) {
         if (nextKey === keys.length) {
@@ -35,6 +74,9 @@ export async function createSession(config, { storage } = {}) {
             const { filesystem } = opened.program.environment;
             logStart = rngLogSize(filesystem);
         }
+        // A provisional branch supersedes marks from the abandoned future.
+        const newBranch = branchStart !== null && nextKey >= branchStart;
+        if (newBranch ? nextKey === branchStart : conductMarks.has(nextKey)) opened.program.environment.undoConduct++;
         opened.program.terminal.frames.length = 0;
         return recorderKey(keys.charCodeAt(nextKey++));
     }
@@ -45,27 +87,40 @@ export async function createSession(config, { storage } = {}) {
         opened = undefined;
         nextKey = logStart = 0;
         opened = launch(readKey, initialFiles);
-        opened.program.environment.lineInputExhausted = waiting;
+        const env = opened.program.environment;
+        env.lineInputExhausted = waiting;
+        env.onHistoryCommand = onHistoryCommand;
+        files = undefined;
+        if (storage) env.filesystem.onChange = path => {
+            if (path === '/nethack' || (path.startsWith('/nethack/') && shouldPersistGameFile(path)))
+                files = undefined;
+        };
         return opened.program.run(['-u', opened.name], { programName: 'nethack' });
     }
 
     function advance() {
         const previousPhase = phase;
+        cancelled = false;
         phase = 'terminal';
         try {
             let status;
-            if (previousPhase === 'command') {
+            if (previousPhase === 'command' && opened) {
                 status = opened.program.resumeCommand();
             } else {
                 // A completed editor still needs to return to its original caller.
                 // A waiting editor throws at its next read and preserves the loop.
-                if (opened?.program.environment.resumeLineInput) opened.program.environment.resumeLineInput();
+                const env = opened?.program.environment;
+                if (env?.resumeCountInput && /^[0-9]$/.test(keys.at(-1))) env.resumeCountInput();
+                else if (env?.resumeLineInput) env.resumeLineInput();
                 status = restart();
             }
             if (status) throw Error('NetHack exited with status ' + status);
         } catch (error) {
+            if (error === navigation)
+                return restore(Math.max(0, Math.min(history.length - 1, position + navigation.delta)));
             if (error !== waiting && !(error instanceof CExit && error.status === 0)) throw error;
         }
+        if (cancelled && branchStart !== null) return restore(position);
         const { program } = opened;
         const { filesystem, ctypes } = program.environment;
         const size = rngLogSize(filesystem);
@@ -79,9 +134,27 @@ export async function createSession(config, { storage } = {}) {
             }
         }
         const frames = program.terminal.frames;
-        const screen = decodeFrame(frames.findLast(frame => !frame.animation));
+        const frame = frames.findLast(frame => !frame.animation);
+        const screen = decodeFrame(frame);
         const turn = Number(ctypes.getField('struct instance_globals_saved_m',
             program.environment.requireGlobal('svm'), 'moves', 'long'));
+        if (phase === 'command') {
+            if (branchStart !== null) {
+                for (const offset of conductMarks) if (offset >= branchStart) conductMarks.delete(offset);
+                conductMarks.add(branchStart);
+                history.length = position + 1;
+                branchStart = null;
+            }
+            timeline = keys;
+            if (storage && files === undefined) files = JSON.stringify(program.environment.captureFiles(opened.baseline));
+            const point = { end: keys.length, turn, frame, files, options: program.environment.undoOptions() };
+            if (cancelled && position >= 0) history[position] = point;
+            else {
+                history.push(point);
+                if (history.length > limit + 1) history.shift();
+                position = history.length - 1;
+            }
+        }
         return { phase, turn, screen, rng: canonicalRng(new TextDecoder().decode(bytes)),
             animationFrames: frames.filter(frame => frame.animation).map(decodeFrame) };
     }
@@ -91,8 +164,11 @@ export async function createSession(config, { storage } = {}) {
         observation,
         session: {
             step(key) {
-                if (!opened || phase === 'terminal') throw Error('NetHack session has ended');
+                if (closed || phase === 'terminal') throw Error('NetHack session has ended');
                 if (typeof key !== 'string' || key.length !== 1) throw TypeError('Expected one key');
+                const undo = controlUndo(key);
+                if (undo) return restore(Math.max(0, position - undo));
+                if (phase === 'command' && position < history.length - 1) branchStart = keys.length;
                 keys += key;
                 return advance();
             },
@@ -100,10 +176,17 @@ export async function createSession(config, { storage } = {}) {
                 throw new Error('Livesnap export is not implemented');
             },
             close() {
-                if (!opened) return;
-                if (storage) storage.setItem(stateKey, JSON.stringify(opened.program.environment.captureFiles(opened.baseline)));
-                opened = launch = initialFiles = storage = undefined;
-                keys = '';
+                if (closed) return;
+                if (storage) {
+                    const state = opened ? JSON.stringify(opened.program.environment.captureFiles(opened.baseline))
+                        : history[position].files;
+                    storage.setItem(stateKey, state);
+                }
+                closed = true;
+                history.length = 0;
+                conductMarks.clear();
+                opened = launch = initialFiles = storage = files = undefined;
+                timeline = keys = '';
             }
         }
     };
