@@ -1,3 +1,28 @@
+## Door messages when opening and closing Quendor's White House window
+
+The JS lock command and extension host now dispatch `door_message` just
+before printing a door line in `doopen_indir` and `doclose`. The payload
+carries the target square, level, command, action, and final native wording.
+The first nonempty string supplied by a listener goes through native
+`pline`. The bundled White House handler uses this event to distinguish
+opening the window from inside and outside, remember that the hero opened
+it, and update its description. The command still controls the door mask,
+turn cost, and RNG. The change lives in `js/ported/lock.js`,
+`js/nethack/lock.js`, and `js/nethack/extension-game.js`. Lock tools,
+magic, kicks, digging, monsters, and door-trap explosions still lack this
+event at their separate message sites.
+
+The public adapter generated the White House from the published Quendor
+save. With the hero placed on either side, actual open and close commands
+produced the entry, egress, already-open and already-closed lines. Livesnap
+confirmed the door and the module's remembered state after each command.
+An extended sequence also produced the resisted-close line and matched
+17 commands' RNG traces against an ordinary door on the same level.
+A fresh seed-2026 Base C recording matched all 13 observations while
+opening and closing an ordinary door, including screen, cursor, animation
+frames, and RNG. Quendor's text was checked against the bundled module;
+the Base C recorder does not load that module.
+
 ## Trap knowledge on previously examined containers
 
 Upstream `38064d0dc` distinguishes knowing a box is safe from knowing it

@@ -73,4 +73,34 @@ assert.deepEqual(pick.rng,[]);
 const declined = await useItem('skeleton key','ad.n',lockedEgg);
 assert.doesNotMatch(declined.messages,/neither the tools nor the expertise/);
 assert.equal(declined.turns,1);
-console.log('Quendor item commands, chat and lock-picking admission passed.');
+const arrival = await importLivesnap(fixture);
+let house;
+try {
+    let observation;
+    for (const key of '\x165\n') observation = await arrival.session.step(key);
+    while (observation.phase === 'prompt') observation = await arrival.session.step(' ');
+    house = await arrival.session.exportLivesnap();
+} finally { await arrival.session.close(); }
+
+for (const [x, direction, wording] of [[53, 'h', 'entry'], [51, 'l', 'egress']]) {
+    const save = structuredClone(house);
+    save.game.parts.global.hero.position = [x, 10];
+    const {session} = await importLivesnap(save);
+    try {
+        for (const [command, message, isOpen] of [
+            ['c', 'This window is already closed.', false],
+            ['o', 'With great effort, you open the window far enough to allow ' + wording + '.', true],
+            ['o', 'This window is already open.', true],
+            ['c', 'You close the window.', false],
+        ]) {
+            await session.step(command);
+            const observation = await session.step(direction);
+            assert.equal(observation.screen.cells[0].map(cell => cell.ch).join('').trimEnd(), message);
+            const after = await session.exportLivesnap();
+            const level = after.game.parts[after.game.manifest.currentLevel];
+            assert.equal(level.map.columns.doorState[10 * level.map.width + 52], isOpen ? 'open' : 'closed');
+            assert.equal(Object.values(after.game.parts.global.extensions)[0].moduleState.quendor.window_hero_opened, isOpen);
+        }
+    } finally { await session.close(); }
+}
+console.log('Quendor item commands, chat, lock-picking admission and White House window passed.');

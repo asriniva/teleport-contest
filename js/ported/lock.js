@@ -765,6 +765,11 @@ export function doopen()
     return doopen_indir(0, 0);
 }
 
+function doorMessage(x, y, command, action, message) {
+    const replacement = C.extensionDoorMessage?.(x, y, command, action, message);
+    C.pline("%s", replacement || message);
+}
+
 /* try to open a door in direction u.dx/u.dy */
 export function doopen_indir(x, y)
 {
@@ -839,31 +844,35 @@ export function doopen_indir(x, y)
             C.pline("%s like something lootable over there.",
                   C.Blind ? "Feels" : "Seems");
         else
-            C.You("%s no door there.", C.Blind ? "feel" : "see");
+            doorMessage(cc.x, cc.y, "open", "no_door", C.Blind ? "You feel no door there." : "You see no door there.");
         return res;
     }
 
     if (!(door.doormask & C.D_CLOSED)) {
-        let mesg;
+        let mesg, action;
         let locked = 0;
 
         switch (door.doormask) {
         case C.D_BROKEN:
             mesg = " is broken";
+            action = "is_broken";
             break;
         case C.D_NODOOR:
             mesg = "way has no door";
+            action = "is_doorway";
             break;
         case C.D_ISOPEN:
             mesg = " is already open";
+            action = "is_open";
             break;
         default:
             mesg = " is locked";
+            action = "is_locked";
             locked = 1;
             break;
         }
         C.set_msg_xy(cc.x, cc.y);
-        C.pline("This door%s.", mesg);
+        doorMessage(cc.x, cc.y, "open", action, `This door${mesg}.`);
         if (locked && C.flags.autounlock) {
             let unlocktool;
 
@@ -887,14 +896,14 @@ export function doopen_indir(x, y)
     }
 
     if (C.verysmall(C.gy.youmonst.data)) {
-        C.pline("You're too small to pull the door open.");
+        doorMessage(cc.x, cc.y, "open", "too_small", "You're too small to pull the door open.");
         return res;
     }
 
     /* door is known to be CLOSED */
     if (C.rnl(20, 904, "doopen_indir") < Math.trunc(C.int(C.ACURRSTR + C.ACURR(C.A_DEX) + C.ACURR(C.A_CON)) / 3)) {
         C.set_msg_xy(cc.x, cc.y);
-        C.pline_The("door opens.");
+        doorMessage(cc.x, cc.y, "open", "opened", "The door opens.");
         if (door.doormask & C.D_TRAPPED) {
             C.b_trapped("door", C.FINGER);
             door.doormask = C.D_NODOOR;
@@ -907,7 +916,7 @@ export function doopen_indir(x, y)
     } else {
         C.exercise(C.A_STR, 1);
         C.set_msg_xy(cc.x, cc.y);
-        C.pline_The("door resists!");
+        doorMessage(cc.x, cc.y, "open", "resisted", "The door resists!");
     }
 
     return C.ECMD_TIME;
@@ -1011,38 +1020,38 @@ export function doclose()
     }
 
     if (door.doormask == C.D_NODOOR) {
-        C.pline("This doorway has no door.");
+        doorMessage(x, y, "close", "is_doorway", "This doorway has no door.");
         return res;
     } else if (obstructed(x, y, 0)) {
         return res;
     } else if (door.doormask == C.D_BROKEN) {
-        C.pline("This door is broken.");
+        doorMessage(x, y, "close", "is_broken", "This door is broken.");
         return res;
     } else if (door.doormask & (C.D_CLOSED | C.D_LOCKED)) {
-        C.pline("This door is already closed.");
+        doorMessage(x, y, "close", "is_closed", "This door is already closed.");
         return res;
     }
 
     if (door.doormask == C.D_ISOPEN) {
         if (C.verysmall(C.gy.youmonst.data) && !C.u.usteed) {
-            C.pline("You're too small to push the door closed.");
+            doorMessage(x, y, "close", "too_small", "You're too small to push the door closed.");
             return res;
         }
         if (C.u.usteed
             || C.rn2(25, 1039, "doclose") < Math.trunc(C.int(C.ACURRSTR + C.ACURR(C.A_DEX) + C.ACURR(C.A_CON)) / 3)) {
-            C.pline_The("door closes.");
+            doorMessage(x, y, "close", "closed", "The door closes.");
             door.doormask = C.D_CLOSED;
             C.feel_newsym(x, y); /* the hero knows she closed it */
             C.block_point(x, y); /* vision:  no longer see there */
         } else {
             C.exercise(C.A_STR, 1);
-            C.pline_The("door resists!");
+            doorMessage(x, y, "close", "resisted", "The door resists!");
         }
     }
 
     return C.ECMD_TIME;
     }
-    C.You("%s no door there.", C.Blind ? "feel" : "see");
+    doorMessage(x, y, "close", "no_door", C.Blind ? "You feel no door there." : "You see no door there.");
     return res;
 }
 

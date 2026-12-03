@@ -275,6 +275,8 @@ export function extensionGame(env) {
     }
     const liveMonster = m => V.record('struct monst',env.address(m));
     env.extensionChat = ptr => installed()?.hasListeners('chat') && dispatch('chat',monster(liveMonster(ptr)))===true;
+    env.extensionDoorMessage = (x,y,command,action,message) => installed()?.hasListeners('door_message')
+        && dispatch('door_message',{x,y,level:hero().level,command,action,message});
     env.extensionPickLock = (tool,box,x,y) => {
         if(!installed()?.hasListeners('pick_lock')) return;
         const view=ptr=>object(V.record('struct obj',ptr));
