@@ -103,4 +103,25 @@ for (const [x, direction, wording] of [[53, 'h', 'entry'], [51, 'l', 'egress']])
         }
     } finally { await session.close(); }
 }
+for (const [type, initial, final, message] of [
+    ['skeleton key', 'closed', 'locked', 'You succeed in locking the window.'],
+    ['skeleton key', 'locked', 'closed', 'You succeed in unlocking the window.'],
+    ['credit card', 'closed', 'closed', "You can't lock a window with a credit card."],
+]) {
+    const save = structuredClone(house);
+    const global = save.game.parts.global, level = save.game.parts[save.game.manifest.currentLevel];
+    global.hero.position = [53, 10];
+    const window = level.map.width * 10 + 52;
+    level.map.columns.doorState[window] = initial;
+    Object.values(global.entities.objects).find(o => o.inventoryLetter === 'd').type = type;
+    const {session} = await importLivesnap(save);
+    try {
+        let observation;
+        for (const key of 'adh') observation = await session.step(key);
+        if (observation.phase === 'prompt') observation = await session.step('y');
+        assert.equal(observation.screen.cells[0].map(c => c.ch).join('').trimEnd(), message);
+        const after = await session.exportLivesnap();
+        assert.equal(after.game.parts[level.partId].map.columns.doorState[window], final);
+    } finally { await session.close(); }
+}
 console.log('Quendor item commands, chat, lock-picking admission and White House window passed.');

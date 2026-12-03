@@ -56,6 +56,16 @@ export function lock_action()
         return actions[3];
 }
 
+function lockAttemptMessage(action, format) {
+    const activity = lock_action();
+    if (C.gx.xlock.door && C.lockActionText) {
+        doorMessage(C.u.ux + C.u.dx, C.u.uy + C.u.dy, "lock", action,
+            "You " + format.replace("%s", C.lockActionText(activity)));
+    } else {
+        C.You(format, activity);
+    }
+}
+
 /* try to open/close a lock */
 export function picklock()
 {
@@ -70,19 +80,19 @@ export function picklock()
         }
         switch (C.gx.xlock.door.doormask) {
         case C.D_NODOOR:
-            C.pline("This doorway has no door.");
+            doorMessage(C.u.ux + C.u.dx, C.u.uy + C.u.dy, "lock", "is_doorway", "This doorway has no door.");
             return ((C.gx.xlock.usedtime = 0));
         case C.D_ISOPEN:
-            C.You("cannot lock an open door.");
+            doorMessage(C.u.ux + C.u.dx, C.u.uy + C.u.dy, "lock", "is_open", "You cannot lock an open door.");
             return ((C.gx.xlock.usedtime = 0));
         case C.D_BROKEN:
-            C.pline("This door is broken.");
+            doorMessage(C.u.ux + C.u.dx, C.u.uy + C.u.dy, "lock", "is_broken", "This door is broken.");
             return ((C.gx.xlock.usedtime = 0));
         }
     }
 
     if (C.gx.xlock.usedtime++ >= 50 || C.nohands(C.gy.youmonst.data)) {
-        C.You("give up your attempt at %s.", lock_action());
+        lockAttemptMessage("gave_up", "give up your attempt at %s.");
         C.exercise(C.A_DEX, 1); /* even if you don't succeed */
         return ((C.gx.xlock.usedtime = 0));
     }
@@ -117,17 +127,23 @@ export function picklock()
                 what = (C.gx.xlock.box.otyp == C.CHEST) ? "chest" : "box";
                 alreadyunlocked = !C.gx.xlock.box.olocked;
             }
-            C.You("succeed in disarming the trap.  The %s is still %slocked.",
-                what, alreadyunlocked ? "un" : "");
+            if (C.gx.xlock.door)
+                doorMessage(C.u.ux + C.u.dx, C.u.uy + C.u.dy, "lock", "disarmed",
+                    `You succeed in disarming the trap.  The door is still ${alreadyunlocked ? "un" : ""}locked.`);
+            else
+                C.You("succeed in disarming the trap.  The %s is still %slocked.",
+                    what, alreadyunlocked ? "un" : "");
             C.exercise(C.A_WIS, 1);
         } else {
-            C.You("stop %s.", lock_action());
+            lockAttemptMessage("stopped", "stop %s.");
             C.exercise(C.A_WIS, 0);
         }
         return ((C.gx.xlock.usedtime = 0));
     }
 
-    C.You("succeed in %s.", lock_action());
+    const locking = C.gx.xlock.door && !(C.gx.xlock.door.doormask & C.D_LOCKED);
+    const action = locking ? "locked" : C.gx.xlock.picktyp == C.SKELETON_KEY ? "unlocked" : "picked";
+    lockAttemptMessage(action, "succeed in %s.");
     if (C.gx.xlock.door) {
         if (C.gx.xlock.door.doormask & C.D_TRAPPED) {
             C.b_trapped("door", C.FINGER);
@@ -580,18 +596,18 @@ export function pick_lock(pick, rx, ry, container)
             if (C.is_drawbridge_wall(cc.x, cc.y) >= 0)
                 C.You("%s no lock on the drawbridge.", C.Blind ? "feel" : "see");
             else
-                C.You("%s no door there.", C.Blind ? "feel" : "see");
+                doorMessage(cc.x, cc.y, "lock", "no_door", C.Blind ? "You feel no door there." : "You see no door there.");
             return res;
         }
         switch (door.doormask) {
         case C.D_NODOOR:
-            C.pline("This doorway has no door.");
+            doorMessage(cc.x, cc.y, "lock", "is_doorway", "This doorway has no door.");
             return PICKLOCK_LEARNED_SOMETHING;
         case C.D_ISOPEN:
-            C.You("cannot lock an open door.");
+            doorMessage(cc.x, cc.y, "lock", "is_open", "You cannot lock an open door.");
             return PICKLOCK_LEARNED_SOMETHING;
         case C.D_BROKEN:
-            C.pline("This door is broken.");
+            doorMessage(cc.x, cc.y, "lock", "is_broken", "This door is broken.");
             return PICKLOCK_LEARNED_SOMETHING;
         default:
             if ((C.flags.autounlock & C.AUTOUNLOCK_UNTRAP) != 0
@@ -605,7 +621,7 @@ export function pick_lock(pick, rx, ry, container)
             }
             /* credit cards are only good for unlocking */
             if (picktyp == C.CREDIT_CARD && !(door.doormask & C.D_LOCKED)) {
-                C.You_cant("lock a door with a credit card.");
+                doorMessage(cc.x, cc.y, "lock", "card_refused", "You can't lock a door with a credit card.");
                 return PICKLOCK_LEARNED_SOMETHING;
             }
 

@@ -1,3 +1,26 @@
+## Locking and unlocking Quendor's White House window
+
+In `js/ported/lock.js`, `pick_lock` now sends its door-state and credit
+card refusal lines to the installed `door_message` listener. The native
+`picklock` occupation also sends its door completion, interruption, and
+Master Key disarm results. `js/nethack/lock.js` reads the existing
+occupation string for the message payload. The original prompt,
+admission, success roll, lock mutation and box messages keep their
+native paths.
+
+On the generated White House level, applying a skeleton key from outside
+now says “You succeed in locking the window.” Applying it to the locked
+window says “You succeed in unlocking the window.” The exported tile
+changed from closed to locked and back to closed. A credit card left the
+closed tile intact and the refusal named the window. The open-window
+refusal also used the authored wording. The key and card cases run in
+`scripts/test-phase2-item-hooks.mjs`. Two fresh seed-2026 Base C
+recordings of key and card use at an ordinary door matched all 26 and 20
+observations respectively, including screens, cursors, animations and
+ordered RNG. The Master Key trap-disarm and 50-turn give-up conditions
+have no end-to-end recording here. Magic, kicking, digging, monster door
+messages, and trap explosions remain separate call sites.
+
 ## Leash actions in inventory
 
 The standalone IACTIONS binding in `js/nethack/special-interactions.js`
@@ -138,9 +161,9 @@ The first nonempty string supplied by a listener goes through native
 opening the window from inside and outside, remember that the hero opened
 it, and update its description. The command still controls the door mask,
 turn cost, and RNG. The change lives in `js/ported/lock.js`,
-`js/nethack/lock.js`, and `js/nethack/extension-game.js`. Lock tools,
-magic, kicks, digging, monsters, and door-trap explosions still lack this
-event at their separate message sites.
+`js/nethack/lock.js`, and `js/nethack/extension-game.js`. At this milestone, lock tools, magic, kicks, digging, monsters, and
+door-trap explosions still lacked this event. Lock tool support is
+recorded above.
 
 The public adapter generated the White House from the published Quendor
 save. With the hero placed on either side, actual open and close commands
