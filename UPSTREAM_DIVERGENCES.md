@@ -1,3 +1,26 @@
+## Smaller Phase II asset updates
+
+The workspace exporter now records the number of sealed base lines to remove
+in each of the 14 changed resource files. The JS loader applies the edits
+in reverse line order and checks their bounds. This removes copied obsolete
+text from the tracked update file. The unchanged C source and the sealed
+Phase I bundle are still the inputs. The generator verifies every original
+asset against the receipt, and the manifest records the resulting SHA-256,
+byte count and mode for each of the 157 loaded files. The runtime's earlier
+per-hunk comparison against obsolete text has been replaced with a bounds
+check. Integrity verification uses the sealed generator and asset test.
+
+Changes are in `scripts/export-standalone-game-assets.py`,
+`js/nethack/game-assets.js`, `js/nethack/game-asset-updates.json` and
+`js/nethack/game-assets-manifest.json`. Sealed regeneration with `--check`
+and `scripts/test-standalone-game-assets.mjs` passed for every file. All
+1,538,042 loaded bytes and all modes match the preceding manifest. The
+2,052,442-byte sealed bundle retains its SHA-256. The tracked update JSON
+shrank from 38,791 to 25,231 bytes. The official per-file normalized delta
+against Phase I commit `87baf07` falls by 11,789 bytes across the update,
+loader and manifest. Public score impact is unmeasured.
+All four segments of the unscored official worked example passed.
+
 ## Nutrition of a partly eaten glob after time away
 
 The JS mkobj timer in js/ported/mkobj.js and its native address implementation

@@ -40,7 +40,7 @@ for row in manifest:
     if name in ('nhcore.lua', 'nhlib.lua'):
         after[0] = before[0]
     updates[name] = [
-        {'line': i + 1, 'remove': before[i:j], 'add': after[k:l]}
+        {'line': i + 1, 'remove': j - i, 'add': after[k:l]}
         for op, i, j, k, l in difflib.SequenceMatcher(None, before, after, autojunk=False).get_opcodes()
         if op != 'equal'
     ]
