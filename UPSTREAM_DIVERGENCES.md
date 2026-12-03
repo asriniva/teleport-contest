@@ -1,3 +1,17 @@
+## Alternate names in wizard wishes
+
+Upstream commits `8695c4959` and `910db2ea3` added six wish spellings.
+The spelling tables in `js/ported/objnam.js` and its native execution copy
+now include scroll and spellbook of identification, rings of constitution,
+strength and damage, and amulet of flight. The OBJNAM binding resolves
+object IDs from the existing object catalogue, including the five IDs
+absent from its naming ABI. Before the change, a wish for a scroll of
+identification entered random selection and changed subsequent RNG.
+
+A fresh seed-2026 recording wished for each alias and opened inventory.
+All 139 observations matched the pinned C recorder on screen, cursor,
+animation frames and ordered RNG. The judge has not scored this change.
+
 ## Wizard wish history across undo and portable saves
 
 The translated `zap.c` wish ring stores 20 C string pointers and a write

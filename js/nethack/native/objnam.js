@@ -3078,6 +3078,7 @@ const spellings = [
     {sp: "iron ball", ob: "HEAVY_IRON_BALL"},
     {sp: "lantern", ob: "BRASS_LANTERN"},
     {sp: "mattock", ob: "DWARVISH_MATTOCK"},
+    {sp: "amulet of flight", ob: "AMULET_OF_FLYING"},
     {sp: "amulet of poison resistance", ob: "AMULET_VERSUS_POISON"},
     {sp: "amulet of protection", ob: "AMULET_OF_GUARDING"},
     {sp: "amulet of telepathy", ob: "AMULET_OF_ESP"},
@@ -3088,6 +3089,8 @@ const spellings = [
     {sp: "silver shield", ob: "SHIELD_OF_REFLECTION"},
     {sp: "potion of sleep", ob: "POT_SLEEPING"},
     {sp: "scroll of recharging", ob: "SCR_CHARGING"},
+    {sp: "scroll of identification", ob: "SCR_IDENTIFY"},
+    {sp: "spellbook of identification", ob: "SPE_IDENTIFY"},
     {sp: "recharging", ob: "SCR_CHARGING"},
     {sp: "stone", ob: "ROCK"},
     {sp: "camera", ob: "EXPENSIVE_CAMERA"},
@@ -3109,6 +3112,9 @@ const spellings = [
     {sp: "grapple", ob: "GRAPPLING_HOOK"},
     {sp: "protection from shape shifters", ob: "RIN_PROTECTION_FROM_SHAPE_CHAN"},
     {sp: "accuracy", ob: "RIN_INCREASE_ACCURACY"},
+    {sp: "ring of constitution", ob: "RIN_GAIN_CONSTITUTION"},
+    {sp: "ring of strength", ob: "RIN_GAIN_STRENGTH"},
+    {sp: "ring of damage", ob: "RIN_INCREASE_DAMAGE"},
     /* if we ever add other sizes, move this to o_ranges[] with "bag" */
     {sp: "box", ob: "LARGE_BOX"},
     /* normally we wouldn't have to worry about unnecessary <space>, but
