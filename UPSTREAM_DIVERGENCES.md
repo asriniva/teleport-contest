@@ -19,9 +19,44 @@ equality with the judge's independently generated state.
 
 For revision `18e38ce`, the kit's code-delta tool reports 416,096 weighted
 bytes and 44.55/50 raw points, compared with 464,948 bytes and 43.33/50 at
-`b7adf2b`. The latest public result checked was for `5c7b5111`, with
-43.67/100 correctness and 25.14/100 composite. The newer revision has no
-published correctness result at this check.
+`b7adf2b`. The public judge subsequently scored `300a21a1` at
+49.52/100 correctness and 27.99/100 composite, up from 43.67 and 25.14
+at `5c7b5111`. Base passed 97/116, Livesnap 112/161, undo 24/64, and
+Quendor 3/60. The official delta efficiency for `300a21a1` was 43.16/50.
+The subsequent fixes and smaller command tables have no published result yet.
+
+On the current engine (`18e38ce`), a complete fresh C replay of all 44 Base
+recipes matched 11,405 observations in 56 segments, including screen cells,
+cursor, animation frames and ordered RNG. Of the 44, 41 matched using the
+production Linux string and three used the diagnostic device-name alignment
+described above. The four official worked segments also passed.
+
+
+## Reservoir dam controls, completion and waterfall recovery
+
+Verification on the generated seed-2026 Quendor Reservoir now covers the dam
+and its downstream route. These tests used the shipped module without edits.
+The hero started by the control panel. Actual movement and yes/no prompts
+pressed all six controls across separate branches: yellow powered the dam,
+blue/green opened the upper/lower gates, brown/purple closed them, and red
+cut power and closed both. Opening the upper gate at the initial water
+height produced the roaring waterfall and changed the gate cells to moat.
+
+For the route tests the hero and raft started on the Reservoir just above
+the falls at [51,12]. With the lower gate closed the hero paddled to the
+eastern docks and stepped onto [71,10], setting `reservoir_complete`. In a
+separate branch with both gates open, the hero paddled over the actual
+waterfall and rode the current to the southwest exit. A fresh Livesnap
+import at [5,17] and the uninterrupted engine produced identical screens,
+cursor positions, animations and RNG through the transfer to Quarry [40,1],
+the drift to [40,2] and disembarking at [40,3]. The Reservoir raft was
+cleared and the Quarry recovery state tracked the arriving raft. On the
+return leg native wizard teleport positioned the hero at the real Quarry
+ladder [40,16]. Ascending it, both fresh and uninterrupted engines reached
+Reservoir [17,18] with the gates open, waterfall restored and the raft still
+moored in Quarry. These prepared starts separate the dam and travel checks
+from obtaining the equipment and walking to the return ladder. No new engine
+change was required, and no new public score is attributed to these tests.
 
 ## Export after a counted undo
 
