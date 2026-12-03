@@ -1,3 +1,22 @@
+## Final cursor after a Phase II save
+
+The Phase II recorder's patched `win/tty/termcap.c` remembers the last
+raw-output coordinates when it resets raw mode. The translated routines
+in `js/ported/termcap.js` and `js/nethack/native/termcap.js` now retain
+those coordinates for the Phase II runtime and return them when both
+raw output and the tty display have closed. The old fallback returned
+column zero, row zero for both final saves in the seed-13 save/restore
+recipe. Both now return column zero, row one, as the recorder does.
+
+A fresh two-segment C recording with shared storage matched the JS public
+adapter at all 99 input and terminal boundaries, including every cell,
+cursor, animation frame and ordered RNG call. The other 43 local Base
+recipes had 40 full matches before this fix and three first differences
+on the version screen (the macOS recorder reports /dev/random, while the
+Phase II JS profile reports /dev/urandom). The official judge has not
+scored this fix. The historical Phase I cursor convention below refers
+to its earlier recorder.
+
 ## Taming food message
 
 The JS dog-eating routine in `js/ported/dogmove.js` and its execution copy
