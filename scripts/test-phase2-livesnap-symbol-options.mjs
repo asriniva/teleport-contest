@@ -56,8 +56,8 @@ const inactiveCopy=await importLivesnap(inactive);
 try{
     assert.deepEqual((await inactiveCopy.session.exportLivesnap()).game.parts.presentation.displayOptions.primaryCustomGlyphOverrides,pending);
 }finally{await inactiveCopy.session.close();}
-for(const rule of [{...pending[0],glyph:'g_unknown_symbol'},{...pending[0],codePoint:0xd800}]){
-    inactive.game.parts.presentation.displayOptions.primaryCustomGlyphOverrides=[rule];
+for(const rules of [[{...pending[0],glyph:'g_unknown_symbol'}],[{...pending[0],codePoint:0xd800}],[...pending,...pending]]){
+    inactive.game.parts.presentation.displayOptions.primaryCustomGlyphOverrides=rules;
     await assert.rejects(async()=>importLivesnap(inactive),/Invalid (custom glyph|Livesnap schema)/);
 }
 
