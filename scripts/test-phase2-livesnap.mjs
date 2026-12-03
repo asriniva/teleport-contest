@@ -161,3 +161,39 @@ try {
     } finally { await restored.session.close(); }
 } finally { await plane.session.close(); }
 console.log('Water-plane bubble steering and timed movement survive a fresh import.');
+
+// Save the kitten corpse created by normal play before reviving it with a wand.
+const kitten = await createSession(base.config);
+let corpseSave, corpseId;
+try {
+    await advance(kitten.session,' \x17wand of undead turning\nssssss#wizkill\n  m. \x1b');
+    corpseSave = await kitten.session.exportLivesnap();
+    const part = corpseSave.game.parts['level:1'];
+    const corpse = Object.values(part.entities.objects).find(o => o.extra.attachedMonster);
+    corpseId = corpse.id;
+    const traits = corpse.extra.attachedMonster;
+    assert.equal(traits.species,'kitten');
+    assert.equal(traits.extra.pet.parentMonster,traits.id);
+    assert(!part.ordering.monsters.includes(traits.id));
+    const revived = await importLivesnap(corpseSave);
+    try {
+        for (const key of 'zel') assert.deepEqual(await revived.session.step(key),await kitten.session.step(key));
+    } finally { await revived.session.close(); }
+} finally { await kitten.session.close(); }
+
+// Ghostly C restore clears the embedded m_id. Its pet owner remains the nested
+// record until revival assigns a fresh live identity and reconnects the pet.
+const traits = corpseSave.game.parts['level:1'].entities.objects[corpseId].extra.attachedMonster;
+traits.id = traits.extra.pet.parentMonster = 'monster:0';
+traits.extra.givenName = 'Snow';
+const bones = await importLivesnap(corpseSave);
+try {
+    const restored = (await bones.session.exportLivesnap()).game.parts['level:1'];
+    assert.deepEqual(restored.entities.objects[corpseId].extra.attachedMonster,traits);
+    await advance(bones.session,'zel');
+    const level = (await bones.session.exportLivesnap()).game.parts['level:1'];
+    const pet = Object.values(level.entities.monsters).find(mon => mon.extra.givenName === 'Snow');
+    assert.notEqual(pet.id,'monster:0');
+    assert.equal(pet.extra.pet.parentMonster,pet.id);
+} finally { await bones.session.close(); }
+console.log('Corpse revival and zero-ID bones pet traits survive fresh imports.');

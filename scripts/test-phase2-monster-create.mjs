@@ -47,6 +47,36 @@ try {
         'jade','amber','citrine','potion of sickness','apple','scroll of gold detection']);
     assert.equal(gear.find(o=>o.type==='gold piece').quantity,'45');
     assert.equal(gear.find(o=>o.type==='stiletto').enchantment,2);
+    for (const [type, response] of [
+        ['wand of striking', /The stranger /],
+        ['wand of fire', /the flames only lick at the hem of a black coat/],
+    ]) {
+        const branch = structuredClone(current);
+        const level = branch.game.parts[branch.game.manifest.currentLevel];
+        const global = branch.game.parts.global;
+        level.entities.monsters[pirate.id].position = [global.hero.position[0] + 1, global.hero.position[1]];
+        const wand = Object.values(global.entities.objects).find(o => o.inventoryLetter === 'd');
+        wand.type = type;
+        wand.charges = 5;
+        delete wand.enchantment;
+        const zap = await importLivesnap(branch);
+        try {
+            let seen = '', view;
+            for (const key of 'zdl') {
+                view = await zap.session.step(key);
+                seen += view.screen.cells[0].map(c => c.ch).join('') + '\n';
+            }
+            assert.match(seen, response);
+            for (let i=0; i<12 && view.phase === 'prompt'; i++) view = await zap.session.step(' ');
+            const after = await zap.session.exportLivesnap();
+            const target = after.game.parts[level.partId].entities.monsters[pirate.id];
+            assert.equal(target.hitPoints, pirate.hitPoints);
+            const potion = gear.find(o => o.type === 'potion of sickness');
+            assert.equal(after.game.parts[level.partId].entities.objects[potion.id]?.type, potion.type);
+            assert.equal(after.game.parts.global.entities.objects[wand.id].charges, 4);
+            assert.equal(Number(after.game.parts.global.time.moves), Number(global.time.moves) + 1);
+        } finally { await zap.session.close(); }
+    }
     let stolen;
     for(let i=0;i<16 && !stolen;i++) {
         observation=await session.step('.');

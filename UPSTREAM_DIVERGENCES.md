@@ -1,3 +1,45 @@
+## Leash actions in inventory
+
+The standalone IACTIONS binding in `js/nethack/special-interactions.js`
+looks up the leash's stored monster ID on the current level and uses
+`some_mon_nam` to describe the pet. The inventory action in
+`js/ported/iactions.js` uses the attach or detach text from upstream
+`dfd6e0739`. The older backend without this lookup retains its Phase I text.
+
+A fresh seed-2026 C recording opened the leash menu, attached it to a tame
+little dog, reopened the menu, removed it, and reopened it once more. All
+36 observations matched, including cells, cursor, animation and RNG.
+Invisible and personally named pets were not replayed separately.
+
+## The masked stranger dodges wand attacks
+
+The Phase II JS extension host now asks the installed monster attack
+listeners at the immediate-magic and traveling-ray sites in
+`js/ported/zap.js`. `js/nethack/zap.js` supplies the documented effect
+names. `js/nethack/extension-game.js` asks the module-owned target's
+listener first and asks the hero's listener for hero attacks it allows.
+A refused immediate effect returns before changing the target. A refused
+ray skips the hit roll and proceeds through the square, preserving the
+ray's remaining range and floor effects.
+
+The public adapter test in `scripts/test-phase2-monster-create.mjs`
+branches after the genuine pirate appears, positions him next to the
+hero, and zaps him with wands of striking and fire. Previously the
+striking wand angered him and the fire bolt hit him and destroyed his
+potion. Both now produce Quendor's dodge lines, preserve his HP and
+potion, and spend one charge and one turn. Other immediate spell and
+ray kinds, monster-fired rays, and steed redirection have no end-to-end
+recordings here. Blast, charm, fear, chain lightning, and monster wand
+effects have separate call sites outside this change.
+
+The same comparison exposed a Base message difference in the wand
+`miss` routine. It now uses `noit_mon_nam` for visible tame targets
+under the existing detection and verbosity checks, as in upstream
+`f11b65c68`. A fresh seed-2026 C recording matched all 27 observations
+for a wand of striking missing the hero's kitten, including “your kitten.”
+A second recording of a fire ray matched all 23 observations. Both
+comparisons checked the screen, cursor, animation frames, and RNG.
+
 ## Erinys level cap and hallucinated currency spelling
 
 The Erinys species adjustments in `js/ported/mon.js` and
@@ -13,6 +55,32 @@ the hallucinated currency formatter. Running the same routines in a fresh
 JS game returned identical levels, difficulties and all 180 currency names.
 The affected spelling appeared three times. This check exercised the
 routines directly, without a full combat or shop replay.
+
+## Embedded monster traits in corpses and statues
+
+`js/nethack/livesnap-entities.js` transfers the monster traits retained by
+`save_mtraits()` in an object's `extra.attachedMonster`. It uses the existing
+monster fields and extra-data conversion, including the pet owner cookie.
+Placement comes from the retained native monster state. Containment keeps
+the remnant outside the live level registry and its processing order.
+Fresh import leaves the species pointer, inventory, weapon and next-monster
+link null and the worm slot zero. `get_mtraits()` resolves the species when
+the game revives the monster. The nested record can have `monster:0` after
+ghostly bones restore. Live entity IDs still have to be positive.
+
+In a seed-2026 C recording, `#wizkill` killed the starting kitten. JS
+previously refused to export its corpse. After a fresh import at input 46,
+the wand resurrected the kitten and all ten continuation inputs matched
+pinned C (80 RNG calls, all cells and cursors). A separate recording used
+leather gloves and a wielded cockatrice corpse to turn the kitten into a
+statue. All ten inputs after its handoff matched C (16 RNG calls). Neither
+route produced animation frames. Direct inspection of both restored native
+remnants confirmed all four pointers and the worm slot were zero. An edited
+bones-style record with zero ID, a pet extra and a given name round-tripped
+and revived as a named kitten with a fresh ID and matching pet owner.
+`scripts/test-phase2-livesnap.mjs` covers the corpse and zero-ID cases.
+The kit examples contain no nested monster save for independent wire-field
+comparison. Normal generation of a zero-ID bones file was not exercised.
 
 ## Matching corpse genders in item lists
 

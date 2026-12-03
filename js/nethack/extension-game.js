@@ -293,11 +293,11 @@ export function extensionGame(env) {
         if (m.mhp > 0 && !offMap(target)) dispatch('monster_action',{...monster(m),phase:'after'});
         return result;
     };
-    state.extensionAttackMonster = (target,kind) => {
+    state.extensionAttackMonster = (target,kind,heroAttack=true) => {
         const m = liveMonster(target);
         if (installed()?.hasListeners('attack_monster') && monsterKey(m)
             && dispatch('attack_monster',{...monster(m),kind}) === false) return false;
-        if (installed()?.hasListeners('hero_attack_monster')) return dispatch('hero_attack_monster',{...monster(m),kind});
+        if (heroAttack && installed()?.hasListeners('hero_attack_monster')) return dispatch('hero_attack_monster',{...monster(m),kind});
     };
     state.extensionMonsterAttackHero = (target,slot) => {
         if (!installed()?.hasListeners('monster_attack_hero')) return;
