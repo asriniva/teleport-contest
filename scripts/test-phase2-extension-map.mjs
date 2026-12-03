@@ -113,6 +113,19 @@ assert.equal(delivered.placement.kind, 'contained');
 assert.equal(delivered.artifact, egg.artifact);
 assert.equal(delivered.condition.locked ?? false, false); // The pirate unlocks it himself.
 
+// Step on the central pad of a movable room on a board with native doors.
+const beforeSlide = structuredClone(maze);
+const mazeState = save => save.game.parts.global.extensions[moduleState].moduleState.quendor;
+const roomId = mazeState(beforeSlide).maze.rooms[0].id;
+const roomOrigin = mazeState(beforeSlide).maze_room_positions[roomId];
+beforeSlide.game.parts.global.hero.position = [roomOrigin.x+4,roomOrigin.y+1];
+beforeSlide.game.parts.global.hero.previousPosition = [...beforeSlide.game.parts.global.hero.position];
+const afterSlide = await command(beforeSlide,'j');
+const movedRoom = mazeState(afterSlide).maze_room_positions[roomId];
+assert.equal(mazeState(afterSlide).maze.shuffles,mazeState(beforeSlide).maze.shuffles+1);
+assert.deepEqual(afterSlide.game.parts.global.hero.position,[movedRoom.x+4,movedRoom.y+2]);
+assert.deepEqual(afterSlide.game.parts['level:69'].doors,beforeSlide.game.parts['level:69'].doors);
+
 // Move onto the authored coal chute and return to the already generated Quarry.
 maze.game.parts.global.hero.position = [3,12];
 maze.game.parts.global.hero.previousPosition = [3,12];

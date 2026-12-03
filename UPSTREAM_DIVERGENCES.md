@@ -52,6 +52,35 @@ production Linux string and three used the diagnostic device-name alignment
 described above. The four official worked segments also passed.
 
 
+## Move native door coordinates during Quendor room shuffles
+
+The first Twisty room shuffle on the generated seed-2026 board threw a
+TypeError while moving the native door list. `svd.doors` is a pointer to a
+contiguous array of `coord` records. In `js/nethack/extension-permute.js`,
+the permutation now visits those records using the native struct size and
+the active door count. The previous code indexed the pointer object itself.
+The permanent case in `scripts/test-phase2-extension-map.mjs` steps onto a
+generated room's center pad, verifies the room carries the hero and the lair's
+three stationary doors stay in place. No C or authored module changes.
+
+In an independent run the first shuffle produced all five weighted frames
+and carried the hero from room-4's center to [25,2]. Fresh post-shuffle
+continuation matched and undo restored the original room and starting
+position. From the generated thief's lair, actual commands found the secret
+closet door, traversed the maze and reached its terminal after five shuffles.
+The Troll Room set `maze_complete`; its coal chute landed both fresh and
+uninterrupted engines at Quarry [59,3]. The route used the native wizard
+mode's refusal of death during a warhorse fight. From the supplied Mirror Box
+checkpoint the actual rotation levers set mirrors to 3 and 1. Moving the box
+through slot 6 into the Guardians' bay set `mirror_complete`. A fresh
+slot-6 handoff reproduced the final actions, undo restored the uncompleted
+slot and redo restored slot 7 and completion. The full extension-map
+suite and all four official worked-example segments passed. Scores on
+unpublished cases remain unmeasured.
+A test-only permutation of the native lair door [72,10] and adjacent
+corridor [71,10] moved both the secret-door terrain and its list entry to
+[71,10] while preserving the other two coordinates and list order.
+
 ## Reservoir dam controls, completion and waterfall recovery
 
 Verification on the generated seed-2026 Quendor Reservoir now covers the dam
