@@ -1,5 +1,16 @@
 ## Active Phase II profile and validation
 
+The JS extension map adapter now reads terrain-specific flag bits and stair
+direction from the native level, validates coordinates, and refreshes dirty
+vision before answering `canSee`. A callback in the published Quendor save
+checked nine prepared terrain cells, both generated stairways, and invalid
+coordinates for both queries. The extension map suite passed. The hero adapter
+now uses the Astral dungeon number, Sanctum level, and native Wizard's Tower
+boundary for the zone used by the egg and mirror. A generated Sanctum and
+interior tower square previously reported ordinary terrain. Both now report
+their named zones, and two exterior squares on the same tower level remain
+ordinary. Those probes exercised the callback directly.
+
 The JS Livesnap option and presentation adapters now export native status
 highlight rules and enabled conditions and restore them over the destination
 rc settings, including empty selections and condition sort order. The pinned
