@@ -1,3 +1,22 @@
+## Terrain status and container generation after Livesnap import
+
+The presentation importer classifies the restored hero square before
+drawing an enabled terrain status. On seed 7, importing at input 56 lost
+the word `Floor` from the bottom line. Two imports and their 48 following
+inputs now match C. The Livesnap regression also checks the `Stairs` label.
+
+The MKOBJ binding marks its static table initialization for command retries.
+In seed 361 an import at input 136 followed by a level change at input 147
+previously crashed while filling a container. The object class totals agreed
+with the uninterrupted game, but the table selecting container contents had
+been rewound to zero. Two imports and 48 following inputs now match pinned C.
+
+A 16-recipe sweep including those cases checked 27 imported screens and
+540 following inputs against C and uninterrupted JS. For seed 2200 the
+diagnostic comparison used the local C recorder's /dev/random version
+string. Production retains the Linux /dev/urandom string. The ordinary
+Livesnap regression suite passed. These are local replay results.
+
 ## Interrupted food and book activities after disposal or handoff
 
 Both EAT implementations now clear the active tin pointer and its object ID

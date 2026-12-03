@@ -44,6 +44,7 @@ await restored.session.close();
 const changed = structuredClone(base);
 const global = changed.game.parts.global;
 global.hero.health.current = 6;
+global.gameplayFlags.terrainStatus = true;
 global.rng.core.results[global.rng.core.remaining-1] = '0000000000000003';
 const levelFacts = changed.game.parts['level:1'].entities;
 levelFacts.shopDamage = [
@@ -68,6 +69,7 @@ cloudLevel.regionAllocationCapacity = 10;
 delete global.history.pendingMessage;
 changed.game.parts.presentation.messageWindow = {currentMessages:['floor of a room']};
 const edited = await importLivesnap(changed);
+assert.match(edited.observation.screen.cells.at(-1).map(cell=>cell.ch).join(''), /Stairs/);
 const reexport = await edited.session.exportLivesnap();
 assert.deepEqual(reexport.game.parts['level:1'].entities.regions[cloud.id],cloud);
 assert.deepEqual(reexport.game.parts.presentation.messageWindow,{currentMessages:['floor of a room']});

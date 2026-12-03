@@ -141,6 +141,7 @@ export function writePresentation(env, presentation, global) {
     i.wc2_statuslines=d.statusLines==='three'?3:2;
     i.hilite_delta=BigInt(d.statusHighlightTurns??0);
     const call=(name,...args)=>env.resolve(name)(...args);
+    if(global.gameplayFlags.terrainStatus)call('classify_terrain');
     call('status_initialize',1); // Reassess fields after restoring options and polymorph.
     call('docrt_flags',1); // Refresh status without recomputing remembered glyphs.
     {
