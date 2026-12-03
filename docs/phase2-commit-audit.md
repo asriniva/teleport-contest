@@ -1128,7 +1128,7 @@ Source inspection, matching game data and matching replay observations provide d
 | 1118 | `5cc924981` | Revert "whitelist another shk check" | Revert | Reverses 50b702227. The recorder also compiles out the development shop readiness diagnostic. |
 | 1119 | `783599fd5` | more shk whitelisting | Review | src/mklev.c — makelevel(void) |
 | 1120 | `1f814b1d8` | more whitelist follow-up | Review | src/mklev.c — makelevel(void) |
-| 1121 | `38064d0dc` | Fix tknown handling for boxes known not to be trapped | Review | src/lock.c, src/trap.c — picklock(void), disarm_box(struct obj *box, boolean force, boolean confused), untrap_box(, untrap( |
+| 1121 | `38064d0dc` | Fix tknown handling for boxes known not to be trapped | Verified floor selection | Probed safe and trapped chests matched the patched C recorder at all 139 observations. The Master Key route was inspected only. |
 | 1122 | `9d18b45ff` | Fix duplicated trapped in "Contents" title | Verified container headings | bce9401. Four trapped and untrapped chest/box C recordings matched. |
 | 1123 | `9e94dac95` | Fix Tou-loca.lua error | Pinned asset bytes | Runtime manifest SHA-256 equals pinned C source for dat/Tou-loca.lua |
 | 1124 | `159d5a194` | Resolve #1707 bsd build issue | Build or alternate port | Affected paths: sys/unix/hints/bsd.501 |

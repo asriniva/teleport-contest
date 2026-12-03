@@ -1,3 +1,37 @@
+## Trap knowledge on previously examined containers
+
+Upstream `38064d0dc` distinguishes knowing a box is safe from knowing it
+contains a trap. The untrap routines in `js/ported/trap.js` and its native
+copy now skip known-safe boxes when counting and offering floor targets.
+A direct check reports the box is known safe. The disarm and lock-pick
+routines keep the known flag after clearing a trap or establishing that
+the box was safe. Previously the game offered to disarm a known-safe chest.
+
+Two fresh C recordings probed a dropped chest and used the untrap command.
+All 70 safe-chest and 69 trapped-chest observations matched, including
+cursor, animation and ordered RNG. These recordings did not exercise
+the Master Key lock-picking route or a mixed pile of containers.
+
+## Tree swarms, shrine placement, and T-shirt text
+
+Three JS routines now follow the Phase II C target at `8ac2e6ebd`.
+`js/ported/dokick.js` suppresses the buzzing warning once that tree has
+released its bees, retaining the original RNG draw and extinction check
+(`c1697c004`). In `js/ported/mkroom.js`, a shrine center in the wrong
+room or on terrain other than room floor, ice, or cloud now goes through
+the existing `somexyspace` search (`0f0e7c99b`). In `js/ported/read.js`,
+the Asidonhopo slogan completes the shirt table, changing which text an
+object ID selects by modulo (`1fa60f753`).
+
+A focused comparison with compiled excerpts from the pinned C matched
+640 tree-warning cases, 640 shrine placements, and shirt IDs 0–255. The
+tree and shrine cases used controlled draws and compared their order and
+bounds. A fresh seed-2026 C recording of wishing for and reading a shirt
+also matched all 14 public-adapter observations, including the displayed
+slogan, cursor, animation frames, and RNG. The tree and shrine checks
+exercised their routines directly. Full-game recordings of these two rare
+branches remain unverified.
+
 ## Inventory probing and monster-form level gains
 
 The inventory probe in `js/ported/zap.js` marks eggs as known, following

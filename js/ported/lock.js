@@ -113,7 +113,7 @@ export function picklock()
                 alreadyunlocked = !(C.gx.xlock.door.doormask & C.D_LOCKED);
             } else {
                 C.gx.xlock.box.otrapped = 0;
-                C.gx.xlock.box.tknown = 0;
+                C.gx.xlock.box.tknown = 1;
                 what = (C.gx.xlock.box.otyp == C.CHEST) ? "chest" : "box";
                 alreadyunlocked = !C.gx.xlock.box.olocked;
             }
