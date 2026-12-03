@@ -1,0 +1,62 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { createSession, importLivesnap } from '../phase2-adapter.mjs';
+
+const base=JSON.parse(await readFile(new URL('../phase2/example/base.livesnap.json',import.meta.url)));
+const rules=[{pattern:'spear|dagger',colorSpec:'red'},{pattern:'spear',colorSpec:'light blue&bold'}];
+const rc='\nOPTIONS=menu_objsyms:3,menu_headings:light green&underline\n'+
+    'MENUCOLOR="spear|dagger"=red\nMENUCOLOR="spear"=bright blue&bold\n';
+for(const enabled of [true,false]){
+    const original=await createSession({...base.config,nethackrc:base.config.nethackrc+rc+
+        (enabled?'':'OPTIONS=!menucolors\n')});
+    let copy;
+    try {
+        await original.session.step(' ');
+        const record=await original.session.exportLivesnap();
+        const display=record.game.parts.presentation.displayOptions;
+        assert.equal(display.menuHeadingColor,'light green');
+        assert.equal(display.menuObjectSymbols,'headers and entries');
+        assert.equal(display.menuHeadingAttribute,'underline');
+        assert.equal(!!display.useMenuColor,enabled);
+        assert.deepEqual(display.menuColorRules,rules);
+        record.config.nethackrc=base.config.nethackrc+'\nOPTIONS=!menu_headings\nMENUCOLOR="spear"=yellow\n';
+        copy=await importLivesnap(record);
+        assert.deepEqual((await copy.session.exportLivesnap()).game.parts.presentation.displayOptions,display);
+        const inventory=await original.session.step('i');
+        assert.deepEqual(await copy.session.step('i'),inventory);
+        const at=text=>{
+            for(const row of inventory.screen.cells){
+                const col=row.map(c=>c.ch).join('').indexOf(text);
+                if(col>=0)return row[col];
+            }
+            throw Error('Missing inventory text '+text);
+        };
+        assert.equal(at('spear').color,enabled?12:'default');
+        assert.equal(at('dagger').color,enabled?1:'default');
+        assert.equal(at('spear').attr,enabled?2:0);
+        assert.equal(at('Weapons').color,10);
+        assert.equal(at('Weapons').attr,4);
+        for(const key of '\x1bd?\x1b.O\x1b'){
+            const observed=await copy.session.step(key);
+            assert.deepEqual(observed,await original.session.step(key));
+            if(key==='?')assert.ok(observed.screen.cells.some(row=>
+                row.map(cell=>cell.ch).join('').includes("Weapons  (')')")));
+        }
+    } finally {
+        await original.session.close();
+        await copy?.session.close();
+    }
+}
+const plain=structuredClone(base);
+plain.config.nethackrc+=rc;
+const plainCopy=await importLivesnap(plain);
+try {
+    const restored=(await plainCopy.session.exportLivesnap()).game.parts.presentation.displayOptions;
+    assert.deepEqual(restored,base.game.parts.presentation.displayOptions);
+} finally {await plainCopy.session.close();}
+for(const rule of [{pattern:'[',colorSpec:'red'},{pattern:'spear',colorSpec:'no such color'}]){
+    const invalid=structuredClone(base);
+    invalid.game.parts.presentation.displayOptions.menuColorRules=[rule];
+    await assert.rejects(()=>importLivesnap(invalid),/Invalid menu/);
+}
+console.log('Restored inventory symbols, heading styles and overlapping active or disabled menu color rules.');

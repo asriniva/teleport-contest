@@ -226,16 +226,19 @@ const statusConfig={...base.config,nethackrc:base.config.nethackrc+
     '\nOPTIONS=statushilites:4,hilite_status:hitpoints/always/red\n'+
     'OPTIONS=hilite_status:hitpoints/<50%/yellow&bold\n'+
     'OPTIONS=hilite_status:condition/stone+slime/green&inverse\n'+
-    'OPTIONS=cond_barehanded,!cond_blind\n'};
+    'OPTIONS=cond_barehanded,!cond_blind\nWARNINGS=97 98 99 100 101 102\n'+
+    'OPTIONS=perminv_mode:in-use\nOPTIONS=!perm_invent\n'};
 const highlighted=await createSession(statusConfig);
 await advance(highlighted.session,' ');
 const statusRecord=await highlighted.session.exportLivesnap();
 const displayOptions=statusRecord.game.parts.presentation.displayOptions;
+assert.equal(displayOptions.persistentInventoryMode,'items in use');
+assert.deepEqual(displayOptions.warningCodePoints,[97,98,99,100,101,102]);
 assert.deepEqual(displayOptions.statusHighlightRules,[
     'hitpoints/always/red','hitpoints/<50%/yellow&bold','condition/Slime+Stone/green&inverse']);
 assert.deepEqual(displayOptions.statusConditions,['barehanded','conf','deaf','iron','fly','foodPois',
     'grab','hallucinat','lava','levitate','ride','slime','stone','strngl','stun','termIll']);
-statusRecord.config.nethackrc=base.config.nethackrc+
+statusRecord.config.nethackrc=base.config.nethackrc.replace('DECgraphics','IBMgraphics')+
     '\nOPTIONS=hilite_status:condition/blind/yellow\nOPTIONS=hilite_status:hitpoints/always/blue\n';
 const statusCopy=await importLivesnap(statusRecord);
 try {

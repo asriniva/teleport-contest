@@ -1,5 +1,21 @@
 ## Active Phase II profile and validation
 
+The JS Livesnap presentation adapter restores named primary and Rogue symbol
+sets before drawing the imported game. DECgraphics, IBMgraphics and default
+exchanges matched the uninterrupted screen immediately and through eight
+subsequent inputs. It also transfers the six warning recognition bytes and
+the inventory mode independently of the panel toggle. Three rc-selectable
+nondefault modes survived conflicting rc settings and seven subsequent keys.
+The two grid values are representable on the wire but unavailable through
+this recorder profile's rc parser. Grid rendering was not tested.
+
+The JS menu option adapter transfers heading color and attribute, the six
+object-symbol modes and ordered menu-color rules, including disabled rules.
+Tests cover conflicting rc settings, precedence, empty rules and invalid
+patterns. All 56 observations in eight inventory and drop chooser recordings
+matched pinned C. The full Livesnap suite passed. Per-glyph customization is
+separate from named symbol-set selection.
+
 The JS extension map adapter now reads terrain-specific flag bits and stair
 direction from the native level, validates coordinates, and refreshes dirty
 vision before answering `canSee`. A callback in the published Quendor save
