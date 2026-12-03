@@ -297,6 +297,17 @@ export function extensionGame(env) {
             && dispatch('attack_monster',{...monster(m),kind}) === false) return false;
         if (installed()?.hasListeners('hero_attack_monster')) return dispatch('hero_attack_monster',{...monster(m),kind});
     };
+    state.extensionMonsterAttackHero = (target,slot) => {
+        if (!installed()?.hasListeners('monster_attack_hero')) return;
+        const m=liveMonster(target);
+        if (!monsterKey(m)) return;
+        const allowed=dispatch('monster_attack_hero',{...monster(m),slot});
+        return m.mhp<=0 ? 'dead' : allowed;
+    };
+    state.extensionMonsterKilled = (target,how) => {
+        if (installed()?.hasListeners('monster_killed'))
+            dispatch('monster_killed',{...monster(liveMonster(target)),how});
+    };
     state.extensionMonsterLifesave = target => installed()?.hasListeners('monster_lifesave')
         && dispatch('monster_lifesave',monster(liveMonster(target)));
     function captureCommand() {

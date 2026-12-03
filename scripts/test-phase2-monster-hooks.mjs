@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {importLivesnap} from '../phase2-adapter.mjs';
 import {buildExtensionImports, createExtensionCatalogue} from '../js/nethack/extensions.js';
 import {restoreLivesnap, validateLivesnap} from '../js/nethack/livesnap-import.js';
-import {gameGlobals} from '../js/nethack/livesnap-state.js';
+import {gameGlobals, readRng} from '../js/nethack/livesnap-state.js';
 import {prepareRecorderLaunch} from '../js/standalone-recorder-adapter.js';
 import {phase2RecordingProfile} from '../js/recording-profile.js';
 import {DEFAULT_RECORDING_EPOCH} from '../js/wasm-replay-support.js';
@@ -121,6 +121,96 @@ for (const moduleTarget of [false,true]) {
 console.log('Verified Guardian melee, projectile and lifesave responses, native target admission and frozen monster turn order.');
 
 // Exercise the owning module's operations on the two Guardians in the supplied save.
+// The module grue has two real attacks; the remainder of its native attack table is AT_NONE.
+function setSpecies(env,g,key) {
+    const type=env.extensionTypes.find('monster','mod:quendor:'+key);
+    g.mnum=type.cIndex;
+    g.data=env.requireGlobal('mons')+type.cIndex*env.ctypes.size('struct permonst');
+}
+let baseline;
+for (const mode of ['native','allow','veto','remove']) {
+    const slots=[];
+    modules.set('quendor',{...quendor,install(api) {
+        if (mode!=='native') api.on('monster_attack_hero',async actor=>{
+            assert.equal(actor.type,'quendor:grue');
+            slots.push(actor.slot);
+            if (mode==='remove') return await api.monster.remove(actor.mid);
+            return mode==='allow';
+        });
+    }});
+    await exercise((env,g)=>{
+        setSpecies(env,g,'grue');
+        const u=gameGlobals(env)('u','struct you');
+        g.mpeaceful=0; g.msleeping=0; g.mcanmove=1; g.mfrozen=0;
+        u.ux=g.mx+1; u.uy=g.my; g.mux=u.ux; g.muy=u.uy;
+        u.uhp=u.uhpmax=200;
+        const result=env.resolve('mattacku')(Number(g));
+        return {result,hp:u.uhp,rng:readRng(env,config.seed)};
+    },result=>{
+        if (mode==='native') baseline=result;
+        else {
+            assert.deepEqual(slots,mode==='remove'?[1]:[1,2]);
+            if (mode==='remove') assert.equal(result.result,1);
+            if (mode==='allow') assert.deepEqual(result,baseline);
+            else assert.equal(result.hp,200);
+        }
+    });
+}
+for (const how of ['hero','other','direct','lifesaved']) {
+    const events=[];
+    modules.set('quendor',{...quendor,install(api) {
+        api.on('monster_lifesave',()=>how==='lifesaved');
+        api.on('monster_killed',actor=>{events.push(actor);actor.how='changed';return false;});
+        api.on('monster_killed',actor=>{events.push(actor);});
+    }});
+    await exercise((env,g)=>{
+        const mon=gameGlobals(env)('svl').level.monlist; // ordinary species also notify
+        if (how==='hero') env.resolve('xkilled')(Number(mon),0);
+        else if (how==='direct') env.resolve('mondead')(Number(mon));
+        else env.resolve('monkilled')(Number(mon),0,0);
+    },()=>{
+        if(how==='direct'||how==='lifesaved') assert.deepEqual(events,[]);
+        else {
+            assert.equal(events.length,2);
+            assert.equal(events[1].how,how);
+            assert.equal(events[1].mid,events[0].mid);
+        }
+    });
+}
+
+// Use the bundled listeners themselves. A lit grue flees instead of striking,
+// and Quendor restores the broken artifact at the dead canary's square.
+modules.set('quendor',quendor);
+await exercise((env,g)=>{
+    setSpecies(env,g,'grue');
+    const globals=gameGlobals(env),u=globals('u','struct you');
+    globals('svl').level.locations[g.mx][g.my].lit=1;
+    u.ux=g.mx+1; u.uy=g.my; g.mux=u.ux; g.muy=u.uy;
+    g.mpeaceful=0; g.msleeping=0; g.mcanmove=1; g.mfrozen=0;
+    u.uhp=u.uhpmax=200;
+    env.resolve('mattacku')(Number(g));
+    return u.uhp;
+},(hp,g,entries)=>{
+    assert.equal(hp,200);
+    assert.ok(g.mflee);
+    assert.deepEqual(entries.filter(e=>e.key==='event:monster_attack_hero').map(e=>e.value.result),[false,false]);
+});
+await exercise((env,g)=>{
+    setSpecies(env,g,'canary');
+    const api=env.extensions.installed.apis.get('quendor');
+    api.state.set('clockwork_form','canary');
+    api.state.set('clockwork_mid',g.m_id);
+    const x=g.mx,y=g.my;
+    env.resolve('monkilled')(Number(g),0,0);
+    const egg=api.objects_at(x,y).find(o=>o.artifact==='quendor:egg_artifact');
+    return {egg,home:api.state.get('egg_home')};
+},({egg,home})=>{
+    assert.ok(egg?.broken);
+    assert.equal(home,'floor');
+});
+
+console.log('Verified native attack slots, post-death observers, lit grue flight and canary recovery.');
+
 const levelId=record.game.manifest.currentLevel, g=record.game.parts[levelId].entities.monsters['monster:40'];
 g.statuses.peaceful=true;record.game.parts.global.hero.position=[63,6];
 const mod=record.config.jsModules[0];

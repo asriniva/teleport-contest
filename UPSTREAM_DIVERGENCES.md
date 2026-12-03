@@ -1,3 +1,24 @@
+## Monster attack slots and completed kills
+
+`js/ported/mhitu.js` and `js/nethack/native/mhitu.js` dispatch
+`monster_attack_hero` for non-empty attack slots on module monsters after
+native attack selection and its skip checks. Slots are one-based. A refusal
+skips that slot, and a listener that kills the attacker ends the attack.
+`js/ported/mon.js` and `js/nethack/native/monster-lifecycle.js` notify
+`monster_killed` for ordinary and module monsters at the end of the native
+hero-kill and other-kill routines. The host in `js/nethack/extension-game.js`
+sends each listener a semantic monster view and the corresponding kill cause.
+The native life-saving and direct-death paths retain their own behavior.
+
+`scripts/test-phase2-monster-hooks.mjs` checks the grue's two actual
+slots. Accepting both produced the same attack result, hero HP and RNG
+state as the no-listener control. Refusing both prevented damage. Removing
+the attacker from slot one returned the native death result immediately. The
+bundled handler makes a lit grue flee. A canary killed through the native
+other-kill routine produces Quendor's broken egg on the death square.
+Checks cover ordinary hero and other kills, independent listener payloads,
+and absence of a kill notification after life-saving or direct death.
+
 ## Wizard level teleport by prototype name
 
 The Phase II reference at `f08b2abe3` checks a wizard's input against the
@@ -354,8 +375,9 @@ Synthetic listeners checked target filtering, veto ordering and both
 frozen-turn phases. All four official worked segments matched their screens,
 RNG and checkpoints. The unscored replay does not establish the scored
 Quendor session time limit. Magic, applied weapons, thrown potions, monster-fired
-missiles and per-slot monster attacks on the hero remain separate hook
-sites. This check did not exercise the rest of the Quendor campaign.
+missiles and per-slot monster attacks on the hero were separate hook
+sites at that milestone. Later per-slot coverage is recorded above.
+This check did not exercise the rest of the Quendor campaign.
 
 ## Module monster migration and pirate escape
 

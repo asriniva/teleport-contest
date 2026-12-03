@@ -3221,6 +3221,7 @@ function monkilled(mdef,fltxt,how)
         if (rxt)
             C.pline("May %s %s in peace.", C.noit_mon_nam(mdef), rxt);
     }
+    C.nativeState?.extensionMonsterKilled?.(mdef,'other');
     return;
 }
 
@@ -3511,6 +3512,7 @@ function xkilled(mtmp,xkill_flags)
 
     /* malign was already adjusted for u.ualign.type and randomization */
     C.adjalign(mtmp.malign);
+    C.nativeState?.extensionMonsterKilled?.(mtmp,'hero');
 
 
 
