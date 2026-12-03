@@ -51,28 +51,28 @@ async function exercise(invoke,verify) {
             await pending;
             continue;
         }
-        verify(result,guardian,entries,initialHP);
+        verify(result,guardian,entries,initialHP,env);
         return;
     }
 }
 
-await exercise((env,g)=>env.resolve('hmon')(Number(g),0,1,10), (result,g,entries,initialHP)=>{
+await exercise((env,g)=>env.resolve('hmon')(Number(g),0,1,10), (result,g,entries,initialHP,env)=>{
     assert.equal(result,1);
     assert.equal(g.mhp,initialHP);
     assert.deepEqual(entries.map(e=>e.key),['event:attack_monster','event:hero_attack_monster']);
-    const {state,result:admitted,ops} = entries[1].value;
+    const {result:admitted,ops} = entries[1].value;
     assert.equal(admitted,false);
-    assert.equal(state.moduleState.quendor.guardian_bounce,true);
+    assert.equal(env.extensions.exportState().moduleState.quendor.guardian_bounce,true);
     assert.deepEqual(ops.filter(op=>op.name!=='stateWrite').map(op=>op.name),['rn2','pline']);
 });
 
-await exercise((env,g)=>env.resolve('do_attack')(Number(g)), (result,g,entries,initialHP)=>{
+await exercise((env,g)=>env.resolve('do_attack')(Number(g)), (result,g,entries,initialHP,env)=>{
     assert.equal(result,1);
     assert.equal(g.mhp,initialHP);
     assert.deepEqual(entries.map(e=>e.key),['event:attack_monster','event:hero_attack_monster']);
-    const {state,result:admitted,ops} = entries[1].value;
+    const {result:admitted,ops} = entries[1].value;
     assert.equal(admitted,false);
-    assert.equal(state.moduleState.quendor.guardian_flight,true);
+    assert.equal(env.extensions.exportState().moduleState.quendor.guardian_flight,true);
     assert.deepEqual(ops.filter(op=>op.name!=='stateWrite').map(op=>op.name),['rn2','pline','hurtle']);
 });
 

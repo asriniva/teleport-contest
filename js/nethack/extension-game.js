@@ -263,11 +263,10 @@ export function extensionGame(env) {
         if(!store?.hasListeners(event))return;
         const result = env.runExtensionBoundary('event:'+event,async()=>{
             journal=[];
-            try {const result=await store.dispatch(event,payload);return {ops:journal,state:store.exportState(),result};}
+            try {const result=await store.dispatch(event,payload);return {ops:journal,result};}
             finally {journal=undefined;}
         },entry=>{
             for(const {name,args} of entry.ops)ops[name](...args);
-            store.restoreState(entry.state);
             return entry.result;
         });
         if (event === 'level_leave') reflections.clear();

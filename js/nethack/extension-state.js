@@ -70,7 +70,9 @@ export function installExtensions(choices, namespaces, host, recordStateWrite) {
                     key = String(key);
                     const copy = cloneValue(value);
                     validate({ [key]: copy }, 4);
-                    states.get(id)[key] = copy;
+                    // Getters return private copies, so command checkpoints can
+                    // retain this module's previous state until it is replaced.
+                    states.set(id, { ...states.get(id), [key]: copy });
                     recordStateWrite?.(id,key,copy);
                 }
             },
@@ -98,9 +100,9 @@ export function installExtensions(choices, namespaces, host, recordStateWrite) {
             entities[group].set(String(id), key);
         },
         captureCommand() {
-            const saved = structuredClone(states), labels = structuredClone(entities);
+            const saved = new Map(states), labels = structuredClone(entities);
             return () => {
-                for (const [id, value] of saved) states.set(id, structuredClone(value));
+                for (const [id, value] of saved) states.set(id, value);
                 for (const group of Object.keys(labels)) entities[group] = new Map(labels[group]);
             };
         },

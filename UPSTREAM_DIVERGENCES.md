@@ -1,3 +1,30 @@
+## Retained extension state during undo and redo
+
+A Quendor redraw triggers both `cmd_before` and `end_turn`. Previously
+`js/nethack/extension-game.js` copied the entire module state after each
+callback as well as recording each `api.state.set`. Every retained command
+therefore kept further copies of unrelated saved properties. Callback replay
+now applies the existing ordered state writes and game operations directly.
+Portable Livesnap imports and exports still transfer complete module state.
+Level-builder replay retains its existing full state because it has its own
+recording path.
+
+In `js/nethack/extension-state.js`, a state write stores a deep JSON copy
+of the supplied value in a new per-module record. Private command snapshots
+can share those records, since loading or storing a module key never gives
+game code a mutable reference to a checkpoint. The module and monster-hook
+tests verify repeated restoration, independently mutable getter results and
+actual replayed Guardian state. The Base/Quendor undo suite, hook suites
+and all four official worked segments pass.
+
+With 100 retained moves and a valid 256 KiB unchanged property added to
+the supplied Quendor save, peak RSS fell from 718 to 604 MiB and growth
+from 167 to 80 MiB. Capture p95 was 45.26 ms before and 38.76 ms after.
+Both runs checked redo and subsequent forward play. The unmodified
+Quendor fixture showed timing variability (39.32 and 47.66 ms capture p95
+in separate runs). These local workloads do not establish a private
+reference-relative speed or score.
+
 ## Locking and unlocking Quendor's White House window
 
 In `js/ported/lock.js`, `pick_lock` now sends its door-state and credit
