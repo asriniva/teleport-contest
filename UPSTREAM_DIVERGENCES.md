@@ -1,3 +1,12 @@
+## Generated monster service list
+
+The MON state generator now emits the two Phase II service names separately
+from the inherited list. The generated module still presents the same sorted
+956 names and 129 native entry points. Its scored change relative to Phase I
+fell from 13,158 to 705 normalized bytes. The generator check, the three
+C-based monster terrain regressions, and the Quendor monster hook suite
+passed. This is a representation change in the JS generator and its output.
+
 ## Smaller Phase II asset updates
 
 The workspace exporter now records the number of sealed base lines to remove
