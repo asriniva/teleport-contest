@@ -19,8 +19,16 @@ let functions=0,operations=0,nativeValueAllocations=0,nativeRngCallers=0,cellOpe
 for(const[name,{schema}]of Object.entries(ports)){
  const old=parse(fs.readFileSync('js/ported/'+name+'.js','utf8'),{ecmaVersion:'latest',sourceType:'module'});
  const next=parse(fs.readFileSync('js/nethack/native/address/'+name+'.js','utf8'),{ecmaVersion:'latest',sourceType:'module'});
+ const factory=next.body.find(n=>n.type==='ExportNamedDeclaration').declaration;
+ const imports=next.body.filter(n=>n.type==='ImportDeclaration');
+ if(name==='cmd'){
+  assert.equal(imports.length,1);
+  assert.equal(imports[0].source.value,'../../../ported/cmd.js');
+  assert.deepEqual(imports[0].specifiers.map(s=>[s.imported.name,s.local.name]),[['extcmdlist','extcmdlist']]);
+  assert.equal(schema.data.extcmdlist.initializerExport,'extcmdlist');
+ }else assert.equal(imports.length,0);
  const windowBindings=new Map();
- for(const n of next.body[0].declaration.body.body)if(n.type==='VariableDeclaration')for(const d of n.declarations)if(/^NWC\d+$/.test(d.id.name)){
+ for(const n of factory.body.body)if(n.type==='VariableDeclaration')for(const d of n.declarations)if(/^NWC\d+$/.test(d.id.name)){
   assert.equal(name,'cmd');assert.equal(d.init.callee.object.name,'C');assert.equal(d.init.callee.property.name,'nativeWindowCall');
   assert.ok(d.init.arguments.every(a=>a.type==='Literal'&&typeof a.value==='string'));windowBindings.set(d.id.name,d.init.arguments);
  }
@@ -71,7 +79,7 @@ for(const[name,{schema}]of Object.entries(ports)){
   return node;
  }
  if(name==='display'){assert.throws(()=>invert(call(member(identifier('C'),'nativeLocalRecord'),[literal('struct monst')])),/Unexpected native display value allocation/);assert.throws(()=>invert(call(member(identifier('C'),'nativeLocalRecord'),[literal('struct glyphinfo'),literal(1)])),/Unexpected native display value allocation/);}
- const factory=next.body[0].declaration;assert.equal(factory.id.name,'createNativeAddressNamespace');
+ assert.equal(factory.id.name,'createNativeAddressNamespace');
  const actual=factory.body.body.filter((n,i,all)=>{
   if(i===all.length-1){assert.equal(n.type,'ReturnStatement');assert.equal(n.argument.callee.object.name,'C');assert.equal(n.argument.callee.property.name,'nativeAddressNamespaceReady');assert.equal(n.argument.arguments.length,2);assert.equal(n.argument.arguments[1].name,'C');assert.equal(n.argument.arguments[0].callee.object.name,'Object');assert.equal(n.argument.arguments[0].callee.property.name,'freeze');assert.equal(n.argument.arguments[0].arguments.length,1);const exported=n.argument.arguments[0].arguments[0];assert.equal(exported.type,'ObjectExpression');const names=old.body.filter(x=>x.type==='ExportNamedDeclaration').flatMap(x=>x.declaration.id?[x.declaration.id.name]:x.declaration.declarations.map(d=>d.id.name));assert.deepEqual(exported.properties.map(p=>{assert.equal(p.type,'Property');assert.equal(p.shorthand,true);assert.equal(p.computed,false);assert.equal(p.key.name,p.value.name);return p.key.name;}),names,'every original namespace export stays connected');return false;}
   if(n.type==='VariableDeclaration'&&n.declarations.every(d=>d.id.name==='NF'||/^(?:[RWA]|NWC|RC|WC)\d+$/.test(d.id.name))){
@@ -86,7 +94,8 @@ for(const[name,{schema}]of Object.entries(ports)){
   }
   return true;
  });
- const expected=old.body.filter(n=>n.type!=='ImportDeclaration').map(n=>n.type==='ExportNamedDeclaration'?n.declaration:n);
+ const expected=old.body.filter(n=>n.type!=='ImportDeclaration').map(n=>n.type==='ExportNamedDeclaration'?n.declaration:n)
+  .filter(n=>!(name==='cmd' && n.declarations?.[0]?.id.name==='extcmdlist'));
  assert.deepEqual(clean(invert(actual)),clean(expected),name+' source policy/RNG AST after inverse lowering');
  functions+=expected.filter(n=>n.type==='FunctionDeclaration').length;
 }

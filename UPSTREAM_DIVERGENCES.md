@@ -1,3 +1,29 @@
+## One command table initializer for both JS owners
+
+The ported and native-address command owners now call the same
+`extcmdlist(C)` initializer from `js/ported/cmd.js`. The three Phase II
+rows retain their positions in its readable table. Each owner performs one
+table initialization against its own game context, in the original order.
+`js/nethack/command-abi.json` declares the 174-row table and names that
+initializer export. The previous ABI repeated the entire expression as an
+unused string. No runtime code parses or evaluates the descriptor.
+`scripts/export-standalone-command-abi.py` emits the reference and refreshes
+the input hashes. `scripts/generate-native-address.mjs` imports that
+factory in `js/nethack/native/address/cmd.js`; the native inverse-policy
+test checks the import and export identity. C sources and defaults are
+unchanged.
+
+Both owners produced the identical 174 rows, including the sentinel,
+and the same 515 ordered literal/function-pointer lookups as the preceding
+revision. Zero-based command indices remain redo 63, undo 102 and altbuy
+170. Command ABI regeneration and the native CMD generator check passed,
+as did the targeted CMD inverse-policy comparison, all undo regressions
+and all four official worked-example segments. The complete inverse-policy
+suite still stops at unrelated dungeon source/native drift. The global
+runtime metadata inventory has unrelated stale hashes. The official Phase I
+normalized delta against `87baf07` drops by 48,107 bytes across the two
+runtime files. Public score impact is unmeasured.
+
 ## Calendar, elapsed time and shop purchases after handoff
 
 The JS Livesnap importer restores the calendar flags from the replay clock

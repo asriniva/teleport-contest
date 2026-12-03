@@ -6,6 +6,10 @@ root=Path(__file__).resolve().parents[1];ref=Path(os.environ['STANDALONE_REFEREN
 # The checked-in descriptors are shared by the runtime and this private-record probe.
 schema=json.loads((root/'js/nethack/command-abi.json').read_text())['schema'];schemas=schema['schema'];known=json.loads((root/'js/nethack/records.json').read_text())['records'];private={k:v for k,v in schemas.items()if v['ctype'].removeprefix('struct ').removeprefix('union ')not in known}
 flags=['--target=wasm64-unknown-emscripten','--sysroot='+str(ref/'.cache/emsdk/upstream/emscripten/cache/sysroot'),'-include',str(ref/'nethack-c/wasm/native-terminal.h'),'-I'+str(tree/'include'),'-I'+str(ref/'.cache/ncurses-wasm64-build/include'),*['-D'+d for d in json.loads((root/'nethack-c/wasm/compile-defines.json').read_text())]];clang=ref/'.cache/emsdk/upstream/bin/clang'
+# Both table owners execute the exported JS initializer directly.
+command_table = schema['data']['extcmdlist']
+command_table.pop('initializer', None)
+command_table['initializerExport'] = 'extcmdlist'
 probes=[]
 for i,(name,row)in enumerate(private.items()):
  t=row['ctype'];probes+=['const unsigned long probe_'+str(i)+'_size=sizeof('+t+');','const unsigned long probe_'+str(i)+'_align=_Alignof('+t+');']

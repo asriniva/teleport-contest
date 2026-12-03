@@ -76,7 +76,7 @@
     {
       "file": "js/nethack/command-abi.json",
       "group": "component_abis",
-      "sha256": "087d5f138d674823789d8c0dad2bb766ec95ed4c9bfe5690849b5755c584bfe3"
+      "sha256": "504c009f47f790f559b435d1538618366b6f45cf6668f28340504e9743e4e60f"
     },
     {
       "file": "js/nethack/configuration-abi.json",
