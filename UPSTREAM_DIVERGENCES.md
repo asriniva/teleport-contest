@@ -1,3 +1,19 @@
+## Erinys level cap and hallucinated currency spelling
+
+The Erinys species adjustments in `js/ported/mon.js` and
+`js/nethack/native/monster-lifecycle.js` now cap level at 49 as in
+upstream `c8b15fe85`. JS already adjusted level and difficulty with
+alignment abuse, but its old cap reached 50 at abuse 43. The inventory
+currency tables in `js/ported/invent.js` and its native execution copy
+use “Flainian Pobble Bead” as in `1b1beaa5b`.
+
+A temporary observer linked to the pinned C recorder evaluated the actual
+species adjustment routine at abuse values 0–100, then made 180 calls to
+the hallucinated currency formatter. Running the same routines in a fresh
+JS game returned identical levels, difficulties and all 180 currency names.
+The affected spelling appeared three times. This check exercised the
+routines directly, without a full combat or shop replay.
+
 ## Matching corpse genders in item lists
 
 The Phase II C reference (`ac3d71a82` and its follow-ups) uses inventory

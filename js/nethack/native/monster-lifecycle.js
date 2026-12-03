@@ -5685,7 +5685,7 @@ function adj_erinys(abuse)
     }
 
     /* also adjust level and difficulty */
-    (pm.mlevel = ((((((7) + (C.u.ualign.abuse))>>>0) < 50) ? (((7) + (C.u.ualign.abuse))>>>0) : 50)<<24>>24));
+    pm.mlevel = Math.min((7 + C.u.ualign.abuse) >>> 0, 49);
     (pm.difficulty = ((((((10) + (C.uint((C.u.ualign.abuse) / (3))))>>>0) < 25) ? (((10) + (C.uint((C.u.ualign.abuse) / (3))))>>>0) : 25)&255));
 }
 
