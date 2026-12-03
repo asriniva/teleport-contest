@@ -1,3 +1,28 @@
+## Active Phase II profile and validation
+
+The submitted JS adapter uses the Linux recording profile, reads the configured
+rc pathname (default `/home/rodney/.nethackrc`), and reports `/dev/urandom`
+in build information. Local C comparisons used the recorder built from pinned
+`f08b2abe3` with the kit's recorder patches. The pristine submodule and the
+compiled recorder source tree are separate. For the three Base recipes that
+display build information, the diagnostic JS comparison uses the macOS
+recorder's `/dev/random` string.
+
+A portable-state sweep across all 44 historical input recipes checked 90
+fresh imports and 1,915 following inputs against pinned C, including cursor,
+animation frames, and ordered RNG. All 90 records passed the kit's exported
+session schema checks. Exporting each again immediately after import reproduced
+every game field. The two-segment Friday-the-13th save/full-moon restore
+also matched C through all 99 observations with a handoff in each segment.
+These are sampled handoffs; own-export round trips alone cannot establish
+equality with the judge's independently generated state.
+
+For revision `18e38ce`, the kit's code-delta tool reports 416,096 weighted
+bytes and 44.55/50 raw points, compared with 464,948 bytes and 43.33/50 at
+`b7adf2b`. The latest public result checked was for `5c7b5111`, with
+43.67/100 correctness and 25.14/100 composite. The newer revision has no
+published correctness result at this check.
+
 ## Export after a counted undo
 
 The session adapter now advances the closest retained command to the chosen
