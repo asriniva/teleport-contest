@@ -1,3 +1,18 @@
+## Bounded rollback checkpoints
+
+`phase2-adapter.mjs` can resume ordinary Base inputs from up to four recent
+command checkpoints and four more spaced through history. At most four
+ordinary commands share a private capture. The public retention limit still
+applies to all moves. The adapter compares the restored prompt's screen,
+cursor, phase and random-call count when replaying to the next supplied key.
+Lua and mutations to files outside the RNG log invalidate cached checkpoints.
+Native C stack chunks and fixed lazy strings have their own restoration
+paths. The renderer skips string encoding while replaying discarded frames,
+and retains native terminal-buffer updates and stdio flushing. Session,
+history limits, keypad/count navigation, canceled commands, branched conduct,
+file publication and fresh multilevel Livesnap checks passed locally.
+No private undo-performance result for this revision is available yet.
+
 ## Official worked replay and scored baseline
 
 All four official worked segments passed locally with the kit's complete
@@ -13,6 +28,72 @@ overall (rank 8), with correctness 34.8978/100 and provisional maintainability
 extensions 4.6090/25. The delta component was 47.4233/50. The subsequent
 `e6c4faa` commit measured 44.4453/50 locally for delta. The worked example
 is unscored and does not establish private-judge accuracy.
+
+## World tour and help-file input
+
+The local Phase II adapter matched all 833 observations of seed0360 in
+41.49 seconds and all 230 of seed2200 in 32.41 seconds, including storage
+and close. Earlier runs of the same input took 192.86 and 67.50 seconds.
+These measurements compare full screens and cursors, animations, phase,
+turn and RNG to uninterrupted JS play. The Linux judge timing for this
+revision is unverified.
+
+- The JS GETPOS bridge and the native and ported targeting loops now resume
+  stair-symbol searches, space and return while selecting a map location.
+  The tty window bridge keeps the original information-only menu alive,
+  including an attempt to advance past the last page of the travel tip.
+  Final selections still return to their callers through replay.
+- The PAGER binding records the initialized bytes of its fixed-address C
+  strings for private command retries. Runtimes lacking this facility
+  still invalidate the retry. The native WINTTY binding marks file-pager
+  calls, so the adapter can use its existing bounded space read-ahead while
+  rendering read-only help. An open-help, page, Escape and next-command
+  sequence matched all 118 observations, the native response byte, descriptor
+  paths and positions at command boundaries, and saved virtual files.
+- The terminal input bridge and adapter accept LF and CR at an ordinary
+  message `--More--` using the same dismiss behavior as upstream. Return
+  leaves the response byte at zero. The bridge preserves a later tty wait's
+  response if the engine has already progressed to it. Explicit menu keys
+  retain their native handling. Both return inputs were exercised against
+  uninterrupted play across 41 observations and matched the stored files.
+  These changes leave the C reference checkout and executable untouched.
+
+## Long Knight replay and tty acknowledgments
+
+The 1,813-key seed 4500 Knight session completed locally in 36.93 seconds
+under a 768 MiB V8 heap limit, down from 157.17 seconds in the earlier
+space-only run. Peak process RSS was 1,009,216 KiB on macOS (985.6 MiB).
+This is a local worker measurement. The Linux judge limit is 60 seconds
+and 1 GiB process-tree RSS.
+
+- `js/nethack/terminal-input.js` records the native tty wait's accepted
+  characters and dismissal key. A rejected input rings the tty bell, appends
+  the actual key to the replay and leaves the same prompt visible. The
+  private lookahead in `phase2-adapter.mjs` can acknowledge the final page of
+  a text window with Enter or Escape after the engine has destroyed that
+  window. It preserves the original response and Escape's dismissal flag.
+  The native and ported WINTTY handlers and `window-system.js` identify the
+  final read and disqualify windows whose selection result is observed.
+  Intermediate pages, live menus and changed tty response state retain the
+  earlier recovery path. This changes input transport, with the native
+  window and frame-capture policies still producing the displays.
+- `js/c-runtime/native-stack.js` and `js/nethack/command-checkpoint.js`
+  retain the identities, bases, capacities and high-water marks of native
+  temporary-stack chunks when restoring a private command checkpoint.
+  Stack growth during a monster turn had forced a fresh replay at key
+  1,639. Restoration requires the same active marks, cursor and reservation
+  count. `scripts/test-native-stack.mjs` passed 10,037 checks, including
+  retained reservation pointers and repeatable heap allocation after growth.
+- All 1,814 observations of this session matched uninterrupted JS play in
+  phase, turn, every screen and cursor, animation frames and canonical RNG.
+  The saved virtual files matched byte for byte. The separately re-recorded
+  local C game matched all 113,437 RNG calls and 1,813 of 1,814 screens.
+  The only difference was the documented Unix seed device on #version screen
+  1,585 (Linux target `/dev/urandom`, local C build `/dev/random`).
+  An experimental virtual-file
+  checkpoint measured 44.10 seconds against 41.19 without it and was removed.
+  Filesystem changes and Lua calls still invalidate private command retries.
+  No C source or executable was changed.
 
 ## Phase II multi-select tty menus
 

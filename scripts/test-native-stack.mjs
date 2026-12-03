@@ -21,5 +21,24 @@ const mark=C.stackSave(),initialized=C.stackAlloc(4);C.storeInt(initialized,0x12
 for(const n of [-1,1.25,NaN,Infinity,Number.MAX_SAFE_INTEGER])throws(()=>C.stackAlloc(n),/allocation failed/);
 C.stackRestore(outer);eq(C.stackPosition(),initialPosition);throws(()=>reserve(),/Expired/);throws(()=>C.stackRestore({index:0}),/Invalid/);
 const smallMemory=new CMemory({initialBytes:64,maximumBytes:128}),small=createMemoryServices(smallMemory,{nativeStack:true}),sm=small.stackSave(),first=small.stackAlloc(16);eq(first>=16,true);throws(()=>small.stackAlloc(1024),/allocation failed/);small.stackRestore(sm);eq(small.stackAlloc(16),first);
+// A command retry restores the heap before using saved chunk addresses again.
+const owner = new CMemory({initialBytes:128, maximumBytes:4*1024*1024});
+const transport = createMemoryServices(owner,{nativeStack:true});
+const outerMark = transport.stackSave(), held = transport.stackAlloc.reserve(16);
+const heldAddress = held();
+transport.storeInt(heldAddress,42);
+const restoreChunks = transport.captureStackChunks(), heapEnd = owner.end;
+const allocationsBefore = new Map(owner.live), freeBefore = structuredClone(owner.available);
+const innerMark = transport.stackSave(), expanded = transport.stackAlloc(300000);
+eq(restoreChunks(),false);
+transport.stackRestore(innerMark);
+eq(restoreChunks(),true);
+owner.live = allocationsBefore;
+owner.available = freeBefore;
+owner.end = heapEnd;
+eq(held(),heldAddress);
+eq(transport.read('Int32',held()),42);
+eq(transport.stackAlloc(300000),expanded);
+transport.stackRestore(outerMark);
 const evidence={passed:true,checks,heapAllocationsFor10000Scopes:loopHeapAllocations,scope:'Reusable arena with nested/out-of-order/stale/foreign marks, 10000 temporary scopes, delayed parent reservations materialized in children, chunk rollover, memory growth, exception unwinding, retained uninitialized bytes, invalid sizes, constrained memory and lifetime expiry. Heap allocations for the loop asserted zero before later growth tests.'};
 fs.mkdirSync('.cache/native-stack',{recursive:true});fs.writeFileSync('.cache/native-stack/evidence.json',JSON.stringify(evidence,null,2));console.log(JSON.stringify(evidence));

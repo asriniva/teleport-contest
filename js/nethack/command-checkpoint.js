@@ -5,6 +5,9 @@ import { captureMapDescriptions } from './map-descriptions.js';
 
 export function captureCommand(program) {
     const env = program.environment, { memory, filesystem } = env;
+    const statics = memory.commandStatics ??= [];
+    memory.rememberCommandStatic ??= (at, size) => statics.push([at, memory.HEAPU8.slice(at, at + size)]);
+    const staticCount = statics.length;
     const restoreExtension = env.extensions?.captureCommand?.();
     const restoreDescriptions = restoreExtension && captureMapDescriptions(env);
     const conduct = env.undoConduct;
@@ -21,6 +24,7 @@ export function captureCommand(program) {
     const chronicle = owner.chronicle.slice();
     const { movement, turn } = program.commandState;
     const movementState = { ...movement, spotloc: { ...movement.spotloc } }, turnState = { ...turn };
+    const restoreStack = env.transport.captureStackChunks();
     const restoreStdio = program.stdio.commandCheckpoint();
     const descriptors = [...filesystem.descriptors].map(([fd, stream]) =>
         ({ fd, stream, position: stream.position, length: stream.node.bytes?.length }));
@@ -30,10 +34,15 @@ export function captureCommand(program) {
         if (arena.overflow !== overflow || filesystem.currentPath !== cwd
             || descriptors.length !== filesystem.descriptors.size
             || descriptors.some(({fd, stream}) => filesystem.descriptors.get(fd) !== stream)) return false;
+        if (!restoreStack()) return false;
         memory.HEAPU8.set(before);
         memory.HEAPU8.set(after, arena.base + arena.capacity);
         memory.HEAPU8.fill(0, end, memory.end);
         memory.end = end;
+        for (let i = staticCount; i < statics.length; i++) {
+            const [at, bytes] = statics[i];
+            memory.HEAPU8.set(bytes, at);
+        }
         env.undoConduct = conduct;
         restoreDescriptions?.();
         restoreExtension?.();

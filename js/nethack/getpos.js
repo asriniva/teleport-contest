@@ -132,7 +132,7 @@ export function enableGetpos(environment, layouts) {
             const description = typeof goal === 'string' ? goal : memory.readString(Number(goal));
             environment.resumePositionInput = key => {
                 environment.resumePositionInput = undefined;
-                if (/^[hjklbynuHJKLBYNU]$/.test(key))
+                if (/^[hjklbynuHJKLBYNU<> \n\r]$/.test(key))
                     call('getpos', 0, force, description, saved);
             };
         },

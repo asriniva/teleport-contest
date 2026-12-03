@@ -13,7 +13,6 @@ export function createNativeStack(memory,{chunkBytes=65536}={}){
   if(!chunk||bytes>chunk.capacity){
    // Only inactive chunks can be replaced. No live frame/reservation refers
    // beyond the current cursor.
-   memory.invalidateCommandRetry?.();
    if(chunk?.base)memory.free(chunk.base);
    chunk={base:0,capacity:Math.max(bytes,Math.min(chunkBytes,Math.max(16,memory.maximumBytes-16))),used:0};chunks[index]=chunk;
   }
@@ -21,7 +20,6 @@ export function createNativeStack(memory,{chunkBytes=65536}={}){
  }
  function materialize(chunk){
   if(!chunk.base){
-   memory.invalidateCommandRetry?.();
    let base=memory.malloc(chunk.capacity);
    if(!base&&chunk.used<chunk.capacity){base=memory.malloc(chunk.used);if(base)chunk.capacity=chunk.used;}
    if(!base)throw new RangeError('C stack allocation failed');chunk.base=base;
@@ -56,5 +54,22 @@ export function createNativeStack(memory,{chunkBytes=65536}={}){
   cursor=chunkMarks[index];offset=offsetMarks[index];
   tokens.length=chunkMarks.length=offsetMarks.length=reservationMarks.length=index;
  }
- return{stackSave,stackRestore,stackAlloc:alloc,stackPosition:()=>cursor+':'+offset+':'+reservations.length};
+ // Heap bytes and allocations are restored by the command checkpoint. Keep
+ // the original chunk objects too: a live reservation closes over its chunk.
+ function captureStackChunks() {
+  const saved = chunks.map(chunk => ({chunk, base:chunk.base, capacity:chunk.capacity, used:chunk.used}));
+  const depth = tokens.length, mark = tokens.at(-1), at = cursor, savedOffset = offset;
+  const count = reservations.length;
+  return () => {
+   if (tokens.length !== depth || tokens.at(-1) !== mark || cursor !== at
+       || offset !== savedOffset || reservations.length !== count) return false;
+   chunks.length = saved.length;
+   for (const [i, {chunk, base, capacity, used}] of saved.entries()) {
+    Object.assign(chunk, {base, capacity, used});
+    chunks[i] = chunk;
+   }
+   return true;
+  };
+ }
+ return{stackSave,stackRestore,stackAlloc:alloc,captureStackChunks,stackPosition:()=>cursor+':'+offset+':'+reservations.length};
 }

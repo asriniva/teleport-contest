@@ -149,10 +149,22 @@ export function enableWindowSystem(environment, layouts, terminalOptions) {
         ttyGlobals = Object.keys(schema.globals),
         ttyAddresses = ttyGlobals.map(environment.bindGlobal);
     Object.assign(t, {
+        finalTextPage(window, read) {
+            const previous = environment.finalTextPage;
+            environment.finalTextPage = {window};
+            try { return read(); }
+            finally { environment.finalTextPage = previous; }
+        },
+        finishTextPage(window, destroyed) {
+            const page = environment.pendingTextPage;
+            if (page?.window !== window) return;
+            page.destroyed = destroyed;
+            environment.pendingTextPage = undefined;
+        },
         readMenuChoice(win, cw, resp, gacc, read, resume) {
-            if (cw.how !== L.PICK_ANY || !environment.lineInputExhausted) return read();
-            const previous = environment.selectingMenuItems;
-            environment.selectingMenuItems = true;
+            if (cw.how === L.PICK_ONE || !environment.lineInputExhausted) return read();
+            const previous = environment.retainedMenuInput;
+            environment.retainedMenuInput = true;
             try { return read(); }
             catch (error) {
                 const input = environment.resumeMoreInput;
@@ -167,7 +179,7 @@ export function enableWindowSystem(environment, layouts, terminalOptions) {
                     };
                 }
                 throw error;
-            } finally { environment.selectingMenuItems = previous; }
+            } finally { environment.retainedMenuInput = previous; }
         },
         suspendNameInput(error, saved) {
             if (error === environment.lineInputExhausted) environment.resumeLineInput = () => {

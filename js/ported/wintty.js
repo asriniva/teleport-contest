@@ -1704,7 +1704,8 @@ export function process_text_window(window, cw) {
         }
         tty_curs(C.BASE_WINDOW, C.int((C.int((cw).offx) + 1)), (((Number((cw).type == C.NHW_TEXT))) ? C.int((C.int((C.ttyDisplay).rows) - 1)) : n));
         C.cl_end();
-        dmore(cw, C.quitchars);
+        if (C.finalTextPage) C.finalTextPage(window, () => dmore(cw, C.quitchars));
+        else dmore(cw, C.quitchars);
         if (Number(C.morc == 27)) ((cw).flags = C.int(C.int(((cw).flags | C.WIN_CANCELLED))));
     }
 }
@@ -1854,6 +1855,7 @@ export function tty_destroy_nhwindow(window) {
             return;
         C.panic(C.winpanicstr, window, C.literal("tty_destroy_nhwindow"), "ip");
     }
+    C.finishTextPage?.(window,true);
     if ((cw).active) tty_dismiss_nhwindow(window);
     if (Number((cw).type == C.NHW_MESSAGE)) ((C.iflags).window_inited = C.char(0));
     if (Number((cw).type == C.NHW_MAP)) C.term_clear_screen();
@@ -2453,6 +2455,7 @@ export function tty_select_menu(window, how, menu_list) {
     ((cw).how = C.short(how));
     (C.morc = C.char(0));
     tty_display_nhwindow(window, C.TRUE);
+    C.finishTextPage?.(window,false); // The cancellation result is observed.
     (cancelled = Number(!(Number(!((C.int(((cw).flags & C.WIN_CANCELLED))))))));
     tty_dismiss_nhwindow(window);
 /* does not destroy window data */
