@@ -12,6 +12,32 @@ All 70 safe-chest and 69 trapped-chest observations matched, including
 cursor, animation and ordered RNG. These recordings did not exercise
 the Master Key lock-picking route or a mixed pile of containers.
 
+## Catching projectiles and pet hunger on level return
+
+The guard in `js/ported/mthrowu.js` and `js/nethack/native/mthrowu.js`
+now matches upstream `cd493962b` in `u_catch_thrown_obj`.
+`js/nethack/mthrowu.js` and its projectile binding in
+`js/nethack/bindings/mthrowu.js` evaluate the `Unaware` macro with the
+existing `unconscious()` and `is_fainted()` predicates and the negative
+movement counter. A sleeping or fainted hero skips the catch attempt;
+an awake hero immobilized for a different reason still rolls. Four
+separate seeded native C runs called the actual catch helper on a dagger.
+C and JS each made zero catch draws asleep and fainted and one `rn2(83)`
+draw awake and immobilized. This is a helper-level comparison and does not
+exercise the entire projectile flight.
+
+`js/ported/restore.js` subtracts elapsed turns from a pet's hunger deadline
+before the existing monster catch-up on an ordinary level return, as in
+upstream `c63ee6ac7`. The
+native C fixture teleported away from the starting kitten, went downstairs,
+searched, and returned on turn 6. The elapsed time was four turns; the C
+kitten's deadline was 1000, where JS previously restored 1004. The corrected
+JS value matches C. All 28 input screens/cursors and all 5,189 canonical RNG
+calls matched the stock pinned recorder on that route. The observer build
+recorded the live C values from `getlev`; it was made under `/tmp` and is
+not part of the game. `scripts/test-phase2-hunger-and-catching.mjs` checks
+both regressions. Long absences and starvation were not separately replayed.
+
 ## Tree swarms, shrine placement, and T-shirt text
 
 Three JS routines now follow changes present both at upstream `8ac2e6ebd`

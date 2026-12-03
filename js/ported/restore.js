@@ -1059,6 +1059,9 @@ export function getlev(nhfp, pid, lev)
                                   : C.peace_minded(mtmp.data);
             C.set_malign(mtmp);
         } else if (elapsed > 0n) {
+            // restmon based the pet's hunger deadline on the current turn.
+            const pet = mtmp.mextra && C.EDOG(mtmp);
+            if (pet) pet.hungrytime -= elapsed;
             C.mon_catchup_elapsed_time(mtmp, elapsed);
         }
         /* update shape-changers in case protection against
