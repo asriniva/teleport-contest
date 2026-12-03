@@ -1,3 +1,19 @@
+## Wizard level teleport by prototype name
+
+The Phase II reference at `f08b2abe3` checks a wizard's input against the
+native special-level prototype list, then tries the current role's file-code
+prefix. The JS teleport command now resolves both forms before its existing
+menu, ordinary level-name and numeric paths. The native binding uses the
+existing case-insensitive `find_level` and the reference's bounded name
+buffer. A successful lookup installs the exact dungeon and level, retaining
+the reference's forced-destination behavior.
+
+Three fresh seed-2026 C recorder runs matched the JS public adapter at all
+89 boundaries, including the initial screens, cursors, animation frames
+and ordered RNG calls. With an Amulet, `water` reaches the Plane of Water.
+`LoCa` reaches the Valkyrie's quest location. The longer, unknown `locate`
+prompts again. No recorder or reference source was edited.
+
 ## Restoring retained commands in both directions
 
 `phase2-adapter.mjs` keeps private checkpoints for moves awaiting redo
