@@ -1,5 +1,17 @@
 ## Active Phase II profile and validation
 
+The JS extension host reconnects the current level's registered mirrors on
+Livesnap import and clears them on departure. The session adapter skips the
+duplicate reflection refresh when it re-enters a suspended input read. Hero
+and monster reflections now select a random species from the display stream
+under hallucination. Previously a restored mirror kept showing the hero
+after she walked away and neither actor reflection consumed a display draw.
+Tests using the published Mirror Box save matched four inputs and all three
+RNG streams across a hallucinating handoff. A separate callback compared
+both actor reflections with two explicit display draws. All four worked
+segments passed. These probes used a test listener to keep a mirror in
+place across turns. Overlapping occupied target squares were not tested.
+
 The JS symbol-option adapter uses NetHack's symbol-name table to transfer
 primary and Rogue overrides independently. It preserves a common boulder
 character and differing per-set boulder choices across fresh imports. Tests

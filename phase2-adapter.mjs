@@ -169,7 +169,14 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             && frame.cursor.every((v, i) => v === target.frame.cursor[i]) && rng === target.rng;
     }
 
+    function resumeCommand() {
+        // The suspended input read has already flushed the visible map.
+        opened.program.environment.resumingInputRead = true;
+        return opened.program.resumeCommand();
+    }
+
     function readKey(isCommand) {
+        opened.program.environment.resumingInputRead = false;
         opened.program.environment.startupGlyphMemo = undefined;
         if (checkedRead && nextKey === keys.length - 1) {
             const frame = opened.program.terminal.frames.at(-1);
@@ -241,11 +248,12 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         };
         if (checkpoint) {
             restoreLivesnap(opened.program, saved, checkpoint);
+            if(saved.enabledModules.length)env.restoreReflections();
             if (!keys.length) {
                 phase = 'command';
                 throw waiting;
             }
-            return opened.program.resumeCommand();
+            return resumeCommand();
         }
         return opened.program.run(['-u', opened.name], { programName: 'nethack' });
     }
@@ -275,7 +283,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                     retryExtensionIndex = extensionIndex;
                     rememberCommand(history[position]);
                 }
-                status = opened.program.resumeCommand();
+                status = resumeCommand();
             } else {
                 // A completed editor still needs to return to its original caller.
                 // A waiting editor throws at its next read and preserves the loop.
@@ -289,7 +297,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 } finally { insideEditor = false; }
                 if (rewindCommand()) {
                     checkedRead = lastRead;
-                    status = opened.program.resumeCommand();
+                    status = resumeCommand();
                 } else status = restart();
             }
             if (status) throw Error('NetHack exited with status ' + status);
@@ -433,7 +441,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                     const preview = allowPreview;
                     allowPreview = false;
                     try {
-                        opened.program.resumeCommand();
+                        resumeCommand();
                     } catch (error) {
                         if (error === suspension) await suspension.ready;
                         else if (error !== waiting) throw error;

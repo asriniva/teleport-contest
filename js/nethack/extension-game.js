@@ -2,7 +2,6 @@ import layouts from '../wasm/tu-layouts.json' with {type:'json'};
 import { extensionObjectActions } from './extension-objects.js';
 import { extensionTransfer, resolvePlace } from './extension-travel.js';
 import { extensionMap } from './extension-map.js';
-import { glyphNumber } from './livesnap-glyph.js';
 import { permuteRectangles } from './extension-permute.js';
 import { gameGlobals, enumKey, enumIndex } from './livesnap-state.js';
 import { nativeStateFor } from './native/state-bridge.js';
@@ -91,13 +90,29 @@ export function extensionGame(env) {
         return true;
     }
     const reflections = new Map();
+    env.restoreReflections = () => {
+        reflections.clear();
+        if(u.uz.dnum!==G('svd').dungeon_topology.d_sokoban_dnum)return;
+        for(const [id,definition] of installed().definitions){
+            const current=definition.levels[definition.levels.length-u.uz.dlevel];
+            if(!current?.reflectionState)continue;
+            for(const [sx,sy,x,y] of installed().apis.get(id).state.get(current.reflectionState)??[]){
+                const occupied=(u.ux===sx && u.uy===sy) || level.monsters[sx][sy] || level.objects[sx][sy];
+                reflections.set(y*80+x,[sx,sy,occupied?level.locations[x][y].glyph:call('glyph_at',x,y)]);
+            }
+        }
+    };
     function reflectedGlyph(sx,sy) {
         const m = level.monsters[sx][sy], o = level.objects[sx][sy];
-        if (u.ux === sx && u.uy === sy) return call('glyph_at',sx,sy);
-        if (m) {
-            const type = env.extensionTypes?.find('monster',m.mnum);
-            return glyphNumber({kind:'monster',species:enumKey('monster',type?.baseIndex ?? m.mnum),
-                gender:m.female?'female':'male',presentation:'normal'});
+        const self=u.ux===sx && u.uy===sy;
+        if (self || m) {
+            const flags=G('flags','struct flag'), polymorphed=u.umonnum!==u.umonster;
+            const female=self?(polymorphed?u.mfemale:flags.female):m.female;
+            let species;
+            if(env.extensionHeroSenses().hallucinating)species=env.services.rn2_on_display_rng(layouts.mon.NUMMONS);
+            else if(self)species=polymorphed||!flags.showrace?u.umonnum:G('gu').urace.mnum;
+            else species=env.extensionTypes?.find('monster',m.mnum)?.baseIndex ?? m.mnum;
+            return species+(female?layouts.mon.GLYPH_MON_FEM_OFF:layouts.mon.GLYPH_MON_MALE_OFF);
         }
         if (o) return env.objectGlyph(Number(o));
     }
@@ -110,6 +125,7 @@ export function extensionGame(env) {
         return reflectedGlyph(entry[0],entry[1]) ?? underlying;
     };
     env.refreshReflections = () => {
+        if(env.resumingInputRead)return;
         for (const [key,entry] of reflections) call('show_glyph',key%80,Math.floor(key/80),entry[2]);
     };
     function reflect(sx,sy,x,y) {
@@ -255,7 +271,10 @@ export function extensionGame(env) {
     Object.assign(ops,mapActions);
     function dispatch(event,payload) {
         const store=installed();
-        if(!store?.hasListeners(event))return;
+        if(!store?.hasListeners(event)){
+            if(event==='level_leave')reflections.clear();
+            return;
+        }
         const result = env.runExtensionBoundary('event:'+event,async()=>{
             journal=[];
             try {const result=await store.dispatch(event,payload);return {ops:journal,result};}

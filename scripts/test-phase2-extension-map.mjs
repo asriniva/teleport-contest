@@ -28,6 +28,31 @@ async function command(record, keys, messages = []) {
 // Enter through native wizard level teleport so both native generation and the
 // Quarry builder must work after importing the supplied checkpoint.
 const initial = JSON.parse(await readFile(fixture, 'utf8'));
+// Hold one reflection across a handoff; the regular Mirror Box listener
+// otherwise clears and registers its targets at the next end_turn.
+const mirrorSave=structuredClone(initial), mirrorModule=mirrorSave.config.jsModules[0];
+const mirrorFile=Object.keys(mirrorModule.files).find(path=>path.endsWith('/mirror.mjs'));
+mirrorModule.files[mirrorFile]=mirrorModule.files[mirrorFile].replace("api.on('end_turn', () => updateReflections(api));",`
+    api.on('end_turn',async()=>{
+        if(api.state.get('mirror_targets')?.length)return;
+        const {x,y}=api.hero(), target=[x,y,x-2,y];
+        await api.map.reflect(...target);
+        api.state.set('mirror_targets',[target]);
+    });`);
+mirrorSave.game.parts.global.hero.properties.hallucination.intrinsic='100';
+const reflecting=await importLivesnap(mirrorSave);
+try {
+    const atMirror=await reflecting.session.step('.');
+    const saved=await reflecting.session.exportLivesnap();
+    assert.equal(saved.game.parts.global.extensions[moduleState].moduleState.quendor.mirror_targets.length,1);
+    const copy=await importLivesnap(saved);
+    try {
+        assert.deepEqual(copy.observation.screen,atMirror.screen);
+        for(const key of 'i\x1bh.')assert.deepEqual(await copy.session.step(key),await reflecting.session.step(key));
+        assert.deepEqual((await copy.session.exportLivesnap()).game.parts.global.rng,
+            (await reflecting.session.exportLivesnap()).game.parts.global.rng);
+    } finally {await copy.session.close();}
+} finally {await reflecting.session.close();}
 let record = await command(initial, '\x168\n');
 assert.equal(record.game.manifest.currentLevel, quarry);
 assert.equal(record.game.parts[quarry].map.columns.terrain[seam], 'secret door');
