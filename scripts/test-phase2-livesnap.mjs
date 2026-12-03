@@ -45,9 +45,38 @@ const changed = structuredClone(base);
 const global = changed.game.parts.global;
 global.hero.health.current = 6;
 global.rng.core.results[global.rng.core.remaining-1] = '0000000000000003';
+const levelFacts = changed.game.parts['level:1'].entities;
+levelFacts.shopDamage = [
+    {createdMove:'1',repairCost:'500',position:[14,6],originalTerrain:{terrain:'door',doorState:'locked',doorTrapped:true}},
+    {createdMove:'1',repairCost:'7',position:[13,6],originalTerrain:{terrain:'room',terrainTransitionResidue:8}},
+];
+levelFacts.cemetery = [
+    {who:'Test-Wiz-Elf-Mal-Cha',deathReason:'killed by a fox',deathDatetime:'20260201000001',position:[7,5]},
+    {who:'Other-Mon-Hum-Fem-Law',deathReason:'killed by a gnome',deathDatetime:'20260101000000',position:[3,11],known:true},
+];
+const remembered = global.knowledge.levelOverview['level:1'].finalRestingPlaces = structuredClone(levelFacts.cemetery);
+remembered[0].known = true;
+// A distant gas cloud expires on the first turn. Its roster still reserves
+// five slots, and the answered targeting message has no pending history line.
+const cloud = {id:'region:1', kind:'gas cloud', rectangles:[{lowX:68,lowY:8,highX:69,highY:10}],
+    attachment:{kind:'none'}, displaySymbol:'poison cloud', damage:2, visible:true, blamedOnHero:true,
+    expirationMove:global.time.moves, monsterRosterCapacity:5};
+const cloudLevel = changed.game.parts['level:1'];
+cloudLevel.entities.regions = {[cloud.id]:cloud};
+cloudLevel.ordering.regions = [cloud.id];
+cloudLevel.regionAllocationCapacity = 10;
+delete global.history.pendingMessage;
+changed.game.parts.presentation.messageWindow = {currentMessages:['floor of a room']};
 const edited = await importLivesnap(changed);
+const reexport = await edited.session.exportLivesnap();
+assert.deepEqual(reexport.game.parts['level:1'].entities.regions[cloud.id],cloud);
+assert.deepEqual(reexport.game.parts.presentation.messageWindow,{currentMessages:['floor of a room']});
+assert.deepEqual(reexport.game.parts['level:1'].entities.shopDamage,levelFacts.shopDamage);
+assert.deepEqual(reexport.game.parts['level:1'].entities.cemetery,levelFacts.cemetery);
+assert.deepEqual(reexport.game.parts.global.knowledge.levelOverview['level:1'].finalRestingPlaces,remembered);
 assert.match(edited.observation.screen.cells.at(-1).map(cell=>cell.ch).join(''), /HP:6\(16\)/);
 assert.equal((await edited.session.step('l')).rng[0], 'rn2(5)=3');
+assert.equal((await edited.session.exportLivesnap()).game.parts['level:1'].entities.regions,undefined);
 assert.deepEqual((await edited.session.step('\x1a')).screen, edited.observation.screen);
 assert.equal((await edited.session.step('.')).turn, edited.observation.turn+1);
 await edited.session.close();

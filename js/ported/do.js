@@ -2064,6 +2064,7 @@ export function deferred_goto()
                 C.newsym(C.u.ux, C.u.uy);
             }
         }
+        C.finishExtensionTransfer?.();
         if (C.gd.dfr_post_msg && !C.on_level(C.addressOf(C.u, "uz"), oldlev))
             C.pline1(C.gd.dfr_post_msg);
     }

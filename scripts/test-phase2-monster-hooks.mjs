@@ -1,6 +1,7 @@
 // Exercise the native game entry points on the kit's saved Guardian level.
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+import {importLivesnap} from '../phase2-adapter.mjs';
 import {buildExtensionImports, createExtensionCatalogue} from '../js/nethack/extensions.js';
 import {restoreLivesnap, validateLivesnap} from '../js/nethack/livesnap-import.js';
 import {gameGlobals} from '../js/nethack/livesnap-state.js';
@@ -62,7 +63,7 @@ await exercise((env,g)=>env.resolve('hmon')(Number(g),0,1,10), (result,g,entries
     const {state,result:admitted,ops} = entries[1].value;
     assert.equal(admitted,false);
     assert.equal(state.moduleState.quendor.guardian_bounce,true);
-    assert.deepEqual(ops.map(op=>op.name),['rn2','pline']);
+    assert.deepEqual(ops.filter(op=>op.name!=='stateWrite').map(op=>op.name),['rn2','pline']);
 });
 
 await exercise((env,g)=>env.resolve('do_attack')(Number(g)), (result,g,entries,initialHP)=>{
@@ -72,7 +73,7 @@ await exercise((env,g)=>env.resolve('do_attack')(Number(g)), (result,g,entries,i
     const {state,result:admitted,ops} = entries[1].value;
     assert.equal(admitted,false);
     assert.equal(state.moduleState.quendor.guardian_flight,true);
-    assert.deepEqual(ops.map(op=>op.name),['rn2','pline','hurtle']);
+    assert.deepEqual(ops.filter(op=>op.name!=='stateWrite').map(op=>op.name),['rn2','pline','hurtle']);
 });
 
 await exercise((env,g)=>{
@@ -118,3 +119,44 @@ for (const moduleTarget of [false,true]) {
     });
 }
 console.log('Verified Guardian melee, projectile and lifesave responses, native target admission and frozen monster turn order.');
+
+// Exercise the owning module's operations on the two Guardians in the supplied save.
+const levelId=record.game.manifest.currentLevel, g=record.game.parts[levelId].entities.monsters['monster:40'];
+g.statuses.peaceful=true;record.game.parts.global.hero.position=[63,6];
+const mod=record.config.jsModules[0];
+mod.files[mod.entry]=mod.files[mod.entry].replace('export function install(api) {',`export function install(api) {
+api.on('hero_climb',async()=>{
+ const m=api.monster;
+ if(m.current(82)!==null || await m.name(82,'bat') || (await m.anger(82)))throw Error('Foreign monster admitted');
+ api.state.set('test_spotted',api.monsters().map(m=>m.mid));
+ api.state.set('test_pack',m.inventory(40).map(o=>o.oid));
+ const box=await api.createObject({id:'sack'},63,6);
+ const coin=await api.createObject({id:'gold piece',quantity:17},63,6);
+ if(!await m.take(40,box.oid) || !await m.take(40,coin.oid) || !await m.stow(40,coin.oid,box.oid))throw Error('Failed to take and stow');
+ if(await m.take(40,coin.oid) || await m.stow(40,box.oid,box.oid))throw Error('Invalid transfer accepted');
+ api.state.set('test_box',box.oid);
+ api.state.set('test_coin',coin.oid);
+ if(!await m.name(40,'a test Guardian') || !await m.anger(40) || await m.anger(40) || !await m.flee(40,12))throw Error('Guardian action refused');
+ if(!await m.remove(66,true) || m.current(66)!==null)throw Error('Second Guardian removal failed');
+ return false;
+});`);
+const {session}=await importLivesnap(record);
+try{
+ await session.step('<');
+ const out=await session.exportLivesnap(),level=out.game.parts[levelId],m=level.entities.monsters['monster:40'];
+ assert.equal(m.extra.givenName,'a test Guardian');assert.ok(!m.statuses.peaceful);assert.ok(m.fleeTurns>0);
+ assert.ok(!level.entities.monsters['monster:66']);
+ const moduleState=out.game.parts.global.extensions['ai.mazesofmenace.phase2.modules.v1'].moduleState.quendor;
+ assert.deepEqual(moduleState.test_pack,g.inventory.map(s=>Number(s.slice(7))));
+ const box=level.entities.objects['object:'+moduleState.test_box],coin=level.entities.objects['object:'+moduleState.test_coin];
+ assert.deepEqual(box.contents,[coin.id]); assert.equal(coin.quantity,'17');
+ assert.ok(m.inventory.includes(box.id));assert.ok(!m.inventory.includes(coin.id));
+ assert.deepEqual(moduleState.test_spotted,[84,82,66,40]);
+ const fresh=await importLivesnap(out);
+ try {
+     const again=(await fresh.session.exportLivesnap()).game.parts[levelId].entities;
+     assert.deepEqual(again.objects[box.id],box);
+     assert.deepEqual(again.objects[coin.id],coin);
+     assert.deepEqual(again.monsters[m.id].inventory,m.inventory);
+ } finally { await fresh.session.close(); }
+} finally { await session.close(); }

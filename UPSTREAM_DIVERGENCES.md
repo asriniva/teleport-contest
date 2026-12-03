@@ -1,3 +1,144 @@
+## Quendor hero and object travel
+
+The workspace JS extension host now exposes `api.transfer` and `api.sendObject`.
+`js/nethack/extension-travel.js` resolves branch and dungeon destinations,
+schedules native `schedule_goto`, and applies an optional landing after the
+arrival hook. A blocked destination uses native `enexto`. The small hook in
+`js/ported/do.js`, its native bound copy `js/nethack/native/do.js` and
+`js/nethack/do-lifecycle.js` runs before the native post-arrival message.
+`extension-game.js` journals the calls and retains pending placement during
+command retries. `extension-map.js` shares its existing float-state check.
+`extension-objects.js` extracts floor objects, including floor-container
+contents, updates their container weight, and adds them to the native
+migration chain with random arrival and breakage suppressed.
+
+On the generated Quendor boards, an abandoned egg left the Quarry on level
+exit, appeared in the global migration chain with the Quarry origin and Maze
+destination, survived an independent import and was delivered to the pirate,
+who opened it and stowed it in his sack. Stepping onto the Maze coal chute
+landed at `[59,3]` in the Quarry and printed the authored message. These
+cases run in `scripts/test-phase2-extension-map.mjs`. A separate blocked
+landing probe rejected a second transfer, printed no transfer text for an
+empty message and used a nearby open square. An edited Quarry checkpoint
+with the egg nested two sacks deep also delivered it to the Maze pirate's
+inventory. These checks exercise the kit module against the JS engine.
+An independent C comparison for module travel is unavailable here. The hero's
+native deferred destination survives portable saves. The kit wire fields do
+not identify an optional landing or post-arrival text when a free command
+leaves a transfer pending. Those details are only retained within the same
+session. Quendor schedules its end-turn transfers after timed commands.
+
+## Teleport placement and floating support
+
+The JS host uses native up-arrival placement to select a random teleport
+destination and uses `teleds` for landing. A temporary coordinate callback in
+the MKMAZE binding captures the selected square after native trap and monster
+handling. A fixed-position teleport also accepts a pool with active floating
+support. HACK movement and pool effects and DOTHROW hurtling check the same
+module raft state. The extension callback journal records module state writes
+in order with engine actions so a raft created during a callback already
+supports its subsequent landing during replay. Floor movement refuses boulders
+and the hero's punishment objects as specified.
+
+A single-square arrival test removed a pit and consumed the two expected
+`rn2(1)` draws before landing. The generated Quarry test creates support on
+a moat in a callback and lands there dry on replay. Normal swimming, forced
+flight across this raft and punishment-object refusal were not independently
+compared with C. The full Reservoir campaign remains unverified.
+
+## Retaining a Quendor redo branch
+
+`phase2-adapter.mjs` preserves the callback records of undone moves while
+a possible replacement command is being entered. Undo, redo and a cancelled
+extended command restore the original records. The first completed replacement
+move discards them. Previously the first key of a counted undo or `#redo`
+could discard the future's callback results, forcing native commands and
+module callbacks to reconstruct that future from the initial save.
+
+The adapter stores the callback position with its private command
+checkpoints. With modules configured, the four spaced checkpoints cover
+the configured history window. Four recent checkpoints remain available.
+A checkpoint just before the oldest retained move can help reconstruct
+that move. The player still sees exactly the configured retention limit.
+The set of serialized Livesnap fields is unchanged.
+
+`scripts/test-phase2-undo.mjs` plays two real Quendor lever actions after
+importing the kit's save with a three-move limit. It checks exact saved
+game parts after undo and redo, no-op navigation, cancellation, conduct
+after a different action, and empty history after the next import.
+A separate 25-move-window test compared the reached observations against
+the original forward boundaries through three counted navigation cycles.
+The old follow-up undo alone took 108.25 seconds. The entire new test
+including import took 7.68 seconds and peaked at 584 MiB RSS with a
+768 MiB V8 limit on this Mac. All four kit example segments passed.
+A separate synthetic 250-move Base benchmark measured 0.25 ms for the undo
+key, 4.43 seconds for the whole counted sequence at p95, and 1,023 MiB
+peak RSS in isolation. A concurrent run reached 1,065 MiB. The first
+time-consuming move after redraw warmup called Lua and invalidated private
+checkpoints, requiring cold replay. The preceding revision measured
+1,019 MiB in the same synthetic workload. The published 6/64 undo result
+is for revision `9ea4209`. Hidden workload coverage and reference-relative
+performance on the judge remain unmeasured.
+
+## Owned monster operations
+
+The workspace extension host enumerates living, spottable monsters in native
+list order and scopes management to each module's declared types. The native
+naming, alignment, fleeing, removal, floor drops, inventory extraction and
+container primitives supply the observable effects. Inventory queries walk
+the native top-level pack. Stowing checks the item, container prototype,
+ownership and worn slots before moving it. Taking a contained item updates
+its former container's weight.
+
+The Guardian fixture checks the four visible actors in order, ten pack items
+in order, refusal for an ordinary monster, rename, hostility and flight, and
+removal of the second Guardian. A module listener took a floor sack and 17 coins,
+stowed the stack and refused to take it from the monster's own pack.
+This directed regression does not verify the full authored thief campaign.
+
+## Portable gas clouds and targeting messages
+
+The JS level codec uses `js/nethack/livesnap-regions.js` to save and restore
+persistent gas clouds in native region-table order. It preserves ordered
+rectangles, attachments, messages, occupants, visibility, damage, ownership
+and the absolute expiry move. Import creates the region with NetHack's
+`create_region` and reconnects the gas-cloud callbacks without running an
+entry effect or drawing random numbers. The currently loaded level retains
+its allocated region and monster-roster capacities for `#stats`; departing
+levels record the compact capacities that native binary restoration uses.
+Previously a live cloud prevented both Livesnap export and import.
+
+The presentation codec records a visible tty message independently of the
+pending history string. Previously it lost an answered targeting description
+when NetHack kept it visible after clearing the pending history entry.
+
+Fresh C recordings of a blessed scroll of stinking cloud matched 44 inputs
+after resuming an active cloud through dissipation, and 11 more after a
+separate handoff away from the cloud followed by a return to its level.
+These checks compared every screen, cursor, animation and core RNG call.
+A cloud centered on the hero also matched the next four inputs through
+lethal damage. A separately edited save preserved a monster attachment,
+nonempty roster and entry/exit messages on re-export. The Base and multilevel
+Livesnap suite now tests the saved capacity, native expiry, and visible
+targeting message with an empty pending history. No independent C recording
+exercised an attached region.
+
+## Portable pending repairs and bones-level records
+
+The JS level exporter and importer retain the pending shop repair chain's order,
+move, cost, position and saved terrain flags. They also transfer level cemetery
+records in newest-first order. The world codec retains the separate overview
+copy of these records. When it is absent, export uses the corresponding
+level's cemetery as specified in the Livesnap field reference. Native level-file
+loading retains its own ordering semantics: C's `restdamage` prepends the
+saved repair entries when the hero revisits a level.
+
+The public adapter round-tripped two synthetic repairs (a trapped, locked door
+and room terrain with residue) and two death records with different level and
+overview knowledge. A separate departure and return preserved both cemetery
+sequences and reversed the repair chain on return as in native restore. These
+checks do not establish that a shopkeeper performs a repair on the same turn as C.
+
 ## Retrying interrupted extension prompts
 
 `phase2-adapter.mjs` retains a valid command checkpoint while an extension
@@ -116,6 +257,57 @@ RNG and checkpoints. The unscored replay does not establish the scored
 Quendor session time limit. Magic, applied weapons, thrown potions, monster-fired
 missiles and per-slot monster attacks on the hero remain separate hook
 sites. This check did not exercise the rest of the Quendor campaign.
+
+## Runtime module monster creation
+
+`js/nethack/extension-game.js` and `js/nethack/extension-objects.js`
+implement `api.monster.create` for an owned species. The host validates
+coordinates and inventory before recording the action. It probes the exact
+square with native `goodpos(GP_AVOID_MONPOS)`, calls `makemon` without
+default inventory or an appearance message, and applies requested peaceful
+or tame state. Native `tamedog` runs before inventory creation. A failed
+taming removes the monster. Inventory uses native `mksobj` and `mpickobj`
+in array order, applying the same explicit quantity, enchantment, blessing,
+and weight logic as runtime object creation.
+
+`scripts/test-phase2-monster-create.mjs` compares an occupied square with
+an idle callback and verifies identical RNG. It checks invalid gear even on
+that occupied square, and exercises native taming with Quendor's canary.
+Dropping the actual artifact egg on open terrain triggers the bundled
+pirate summoning handler. The native pirate carries the eleven specified
+items in order, including the +2 stiletto and 45 gold pieces. Exact native
+random draw sequences for successful pirate creation and taming have not
+been independently compared with a C recording.
+
+The same regression follows the pirate until he takes the egg, unlocks it,
+stows it in his own bag, and marks it as the prize. A fresh adapter import
+preserves the bag contents and prize identity. Before that theft, native
+monster pickup attempted to index the egg's module type outside its fixed
+object table. `js/nethack/native/mon-state.js` and `monmove-state.js` now
+size native table views from the actual allocation. The corresponding
+`scripts/native-mon-state-header.txt` and `native-monmove-state-header.txt`
+preserve the fix on regeneration.
+
+## Branch prize marking and pickup
+
+`js/nethack/extension-objects.js` and `extension-game.js` implement the
+replacement branch's `api.markPrize(oid)`. A successful call stores the live
+ID and type in the native Sokoban achievement record and marks the object
+non-mergeable. The ordinary inventory insertion awards the achievement and
+clears the mark. A missing object, a module without the branch, an existing
+mark, or a completed achievement leaves the game unchanged.
+`js/nethack/livesnap-context.js` handles module type identities in this
+record and `livesnap-entities.js` restores the prize's derived no-merge flag.
+`js/ported/insight.js` and `js/nethack/insight.js` use the replacement
+branch name in disclosure and its prize livelog entry.
+
+`scripts/test-phase2-prize.mjs` marks Quendor eggs on the floor and in
+inventory, exports and reimports them, and checks the next native pickup.
+The floor artifact logs “acquired the jeweled egg of Quendor” once with the
+achievement and spoiler flags. Marking a carried egg waits for re-entry.
+Conduct shows “You have completed Quendor.” Repeat pickup and marking after
+the achievement produce no additional prize log. The bundled thief's theft
+and marking are exercised by the monster-creation regression above.
 
 ## Nested special-level objects and monster inventory
 

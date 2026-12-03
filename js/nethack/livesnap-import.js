@@ -1,3 +1,4 @@
+import { writeRegions } from './livesnap-regions.js';
 import { transferCallbacks } from './livesnap-callbacks.js';
 import { installNativeTypes } from './extension-types.js';
 import { installMapDescriptions } from './map-descriptions.js';
@@ -155,11 +156,7 @@ function installLevel(env, global, wire, actors) {
     const G = gameGlobals(env), V = createNativeRecordViews(env);
     const level = G('svl').level, flags = level.flags;
     requireValue(wire.specialState.kind==='none' && !wire.waterLevel,'unsupported special level state');
-    for(const kind of ['regions','cemetery','shopDamage'])
-        requireValue(!Object.keys(wire.entities[kind]??{}).length,'unsupported '+kind+' state');
-    const capacity=wire.regionAllocationCapacity??0;
-    G('gm').max_regions=capacity;
-    G('gr').regions=capacity?env.memory.calloc(capacity,8):0;
+    writeRegions(env,wire);
     writeMap(level,G('svl').lastseentyp,wire.map);
     writeLevelFeatures(env,wire);
     flags.nfountains = wire.flags.fountainCount; flags.nsinks = wire.flags.sinkCount;

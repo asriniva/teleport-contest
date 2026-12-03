@@ -553,6 +553,8 @@ export function writeEntities(env, global, levelPart) {
             if (row.id !== id || objects.has(id)) throw Error('Invalid object identity ' + id);
             const obj = make('struct obj');
             objectState(env,obj,row,row.placement,true);
+            const prizes = global.commandContext?.achievementTracking;
+            if (id === prizes?.sokobanPrize || id === prizes?.minesPrize) obj.nomerge = 1;
             objects.set(id,obj); owner.set(id, part);
         }
         for (const [id,row] of Object.entries(part.entities?.monsters ?? {})) {

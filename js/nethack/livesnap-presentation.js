@@ -66,12 +66,12 @@ export function readPresentation(env,history,screen) {
         if(glyph!==map[x][y].glyph)drawnGlyphs.push({x,y,glyph:glyphRecord(glyph)});
     }
     const messageWindow={};
-    if(history.pendingMessage){
-        const staged=[history.pendingMessage.text];
-        messageWindow.stagedMessages=staged;
-        if(display.toplin)messageWindow.currentMessages=screen?.cells?
-            [screen.cells.slice(0,Number(window.cury)+1).map(row=>row.map(cell=>cell.ch).join('').trimEnd()).join('\n')]:staged.slice();
-        if(display.toplin===1)messageWindow.requiresAcknowledgement=true;
+    if(history.pendingMessage)messageWindow.stagedMessages=[history.pendingMessage.text];
+    if(display.toplin){
+        messageWindow.currentMessages=screen?.cells?
+            [screen.cells.slice(0,Number(window.cury)+1).map(row=>row.map(cell=>cell.ch).join('').trimEnd()).join('\n')]:
+            messageWindow.stagedMessages?.slice()??[];
+        if(display.toplin===1 && messageWindow.currentMessages.length)messageWindow.requiresAcknowledgement=true;
     }
     const displayOptions={},mapWindow={},i=G('iflags','struct instance_flags');
     optionFlags(i,displayOptions,displayFlags,false);

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createSession } from '../phase2-adapter.mjs';
+import { createSession, importLivesnap } from '../phase2-adapter.mjs';
 
 const { segments } = JSON.parse(readFileSync(new URL('../phase2/example/session.json', import.meta.url)));
 const config = segments[0].config;
@@ -84,3 +84,40 @@ for (const redo of [false, true]) {
     assert.equal(Object.hasOwn(saved.files, path), redo);
 }
 console.log('Verified that close publishes only the restored file state.');
+
+
+const quendor = JSON.parse(readFileSync(new URL('../phase2/example/quendor.livesnap.json', import.meta.url)));
+const imported = await importLivesnap(quendor,{...quendor.config,historyLimit:3});
+async function navigate(session, keys) {
+    let result;
+    for (const key of keys) result = await session.step(key);
+    return result;
+}
+try {
+    const game = imported.session;
+    restored(await game.step(ctrlZ),imported.observation);
+    const oldest = await game.step('h');
+    const lever = await navigate(game,'ly');
+    const leverSave = await game.exportLivesnap();
+    await game.step('h');
+    const last = await navigate(game,'ly');
+    const lastSave = await game.exportLivesnap();
+    restored(await navigate(game,'99'+ctrlZ),oldest);
+    restored(await navigate(game,'#redo\n'),lever);
+    assert.deepEqual((await game.exportLivesnap()).game.parts,leverSave.game.parts);
+    restored(await navigate(game,'#\x1b'),lever);
+    restored(await navigate(game,'#redo 99\n'),last);
+    assert.deepEqual((await game.exportLivesnap()).game.parts,lastSave.game.parts);
+    restored(await navigate(game,'2'+ctrlZ),lever);
+    const replacement = await game.step('.');
+    restored(await navigate(game,'#redo 99\n'),replacement);
+    const branched = await game.exportLivesnap();
+    assert.equal(branched.game.parts.global.hero.conduct.reserved1,leverSave.game.parts.global.hero.conduct.reserved1+1);
+    assert.equal(Object.hasOwn(branched.config,'historyLimit'),false);
+    const handoff = await importLivesnap(branched);
+    try {
+        restored(await handoff.session.step(ctrlZ),handoff.observation);
+        restored(await navigate(handoff.session,'#redo\n'),handoff.observation);
+    } finally { handoff.session.close(); }
+} finally { imported.session.close(); }
+console.log('Verified Quendor retained counts, redo and cancellation, restored game parts, branch conduct and empty imported history.');

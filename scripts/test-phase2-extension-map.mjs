@@ -76,3 +76,49 @@ try {
     await restored.close();
 }
 console.log('Quarry generation, seam discovery, hall mapping and the locked egg survive independent handoffs.');
+
+// The module creates floating support before teleporting in the same callback.
+const raft = structuredClone(record);
+const module = raft.config.jsModules[0];
+module.files[module.entry] = module.files[module.entry].replace('export function install(api) {', `export function install(api) {
+    api.on('hero_climb', async () => {
+        api.state.set('quarry_raft',[5,1]);
+        if (!await api.teleport(5,1)) throw Error('Raft landing refused');
+        return false;
+    });
+`);
+const landed = await command(raft,'<');
+assert.deepEqual(landed.game.parts.global.hero.position,[5,1]);
+assert.ok(!landed.game.parts.global.hero.inWater);
+
+// Mark the egg as abandoned, as if the hero had picked it up and dropped it.
+// The module's actual level_leave hook sends it, and its level_travel hook
+// retrieves it from the floor and puts it in the pirate's sack on arrival.
+const abandoned = structuredClone(record);
+abandoned.game.parts.global.extensions[moduleState].moduleState.quendor.egg_home = 'floor';
+const away = await command(abandoned, '\x167\n');
+const migrating = away.game.parts.global.entities.objects[egg.id];
+assert.equal(migrating.placement.destination.levelId, 'level:69');
+assert.equal(migrating.placement.migrationOrigin.levelId, quarry);
+assert.equal(migrating.placement.arrival, 'random location');
+assert.equal(migrating.placement.doNotBreak, true);
+assert.equal(migrating.condition.locked, true);
+assert.equal(away.game.parts.global.extensions[moduleState].moduleState.quendor.egg_home, 'sent');
+const maze = await command(away, '\x166\n');
+const pirate = maze.game.parts.global.extensions[moduleState].moduleState.quendor;
+assert.equal(pirate.thief_stage, 'lair');
+assert.equal(pirate.egg_home, 'thief-bag');
+const delivered = maze.game.parts['level:69'].entities.objects[egg.id];
+assert.equal(delivered.placement.kind, 'contained');
+assert.equal(delivered.artifact, egg.artifact);
+assert.equal(delivered.condition.locked ?? false, false); // The pirate unlocks it himself.
+
+// Move onto the authored coal chute and return to the already generated Quarry.
+maze.game.parts.global.hero.position = [3,12];
+maze.game.parts.global.hero.previousPosition = [3,12];
+const chuteMessages = [];
+const landedQuarry = await command(maze, 'h', chuteMessages);
+assert.equal(landedQuarry.game.manifest.currentLevel, quarry);
+assert.deepEqual(landedQuarry.game.parts.global.hero.position, [59,3]);
+assert.match(chuteMessages.join(' '), /slide down a long sooty coal chute/);
+console.log('The abandoned egg survives migration into the pirate’s sack and the coal chute lands at the Quarry exit.');

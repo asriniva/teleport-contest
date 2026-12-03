@@ -56,6 +56,7 @@ export function enableDoLifecycle(environment, layouts) {
             }
         });
     local.extensionClimb = () => dispatchPositionEvent(environment,'hero_climb');
+    local.finishExtensionTransfer = () => environment.finishExtensionTransfer?.();
     local.extensionLevelEvent = (name, value) => environment.extensions?.dispatch(name, value);
     local.savelev = (file, ledger) => {
         if (environment.captureDepartingLevel) {

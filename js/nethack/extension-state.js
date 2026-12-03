@@ -20,7 +20,7 @@ const admissions = new Set(['cmd_before','hero_step','hero_kick','hero_climb','p
 const handled = new Set(['chat','monster_lifesave']);
 const notifications = new Set(['hero_bump','pickup','monster_killed','level_leave','level_travel','end_turn']);
 
-export function installExtensions(choices, namespaces, host) {
+export function installExtensions(choices, namespaces, host, recordStateWrite) {
     const hooks = new Map(), definitions = new Map(), states = new Map(), notices = [];
     const types = { object: new Map(), monster: new Map(), artifact: new Map() };
     const entities = { object: new Map(), monster: new Map(), artifact: new Map() };
@@ -71,6 +71,7 @@ export function installExtensions(choices, namespaces, host) {
                     const copy = cloneValue(value);
                     validate({ [key]: copy }, 4);
                     states.get(id)[key] = copy;
+                    recordStateWrite?.(id,key,copy);
                 }
             },
             on(event, callback) {

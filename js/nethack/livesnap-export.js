@@ -20,7 +20,7 @@ function collectLevel(env, levelOnly) {
     const levelId='level:'+ledger;
     const identity={levelId,ledger,depth:Number(env.resolve('depth')(u.uz.address)),
         dungeon:env.memory.readString(G('svd').dungeons[u.uz.dnum].dname.address)};
-    const level=readCurrentLevel(env,ruleset,identity), data=readEntities(env,levelId,{levelOnly});
+    const level=readCurrentLevel(env,ruleset,identity,levelOnly), data=readEntities(env,levelId,{levelOnly});
     const descriptions=readMapDescriptions(env,levelId);
     if(descriptions)(level.extensions??={})[mapDescriptionExtension]=descriptions;
     const queues=readQueues(env,levelId,data,levelOnly);
@@ -55,6 +55,10 @@ export function exportLivesnap(program,config,{inputSequence=0,screen}={}) {
     const parts=new Map(env.livesnapLevels);
     parts.set(levelId,level);
     for(const part of parts.values())if(part instanceof Error)throw part;
+    for(const part of parts.values()){
+        const memory=world.knowledge.levelOverview[part.levelId];
+        if(memory && part.entities.cemetery)memory.finalRestingPlaces??=structuredClone(part.entities.cemetery);
+    }
     const hero=transferHero(env),moves=String(G('svm').moves);
     if(data.inventory.length)hero.inventory=data.inventory;
     hero.equipment=data.equipment;

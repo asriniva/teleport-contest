@@ -1,5 +1,6 @@
 import layouts from '../wasm/tu-layouts.json' with {type:'json'};
 import { extensionObjectActions } from './extension-objects.js';
+import { extensionTransfer } from './extension-travel.js';
 import { extensionMap } from './extension-map.js';
 import { glyphNumber } from './livesnap-glyph.js';
 import { permuteRectangles } from './extension-permute.js';
@@ -43,6 +44,10 @@ export function extensionGame(env) {
             x:m.mx,y:m.my,peaceful:!!m.mpeaceful,tame:!!m.mtame };
     }
     const monByID = id => chain(level.monlist,'nmon').find(m => m.m_id === id && m.mhp > 0);
+    function ownedMonster(owner,id) {
+        const m=monByID(id);
+        return m && monsterKey(m)?.startsWith('mod:'+owner+':') ? m : null;
+    }
     const objByID = id => chain(level.objlist,'nobj').find(obj => obj.o_id === id);
     function hero(oid) {
         const {dnum,dlevel} = u.uz, svd = G('svd'), topology = svd.dungeon_topology;
@@ -134,7 +139,10 @@ export function extensionGame(env) {
         }
         return lines;
     }
+    const {prepareMonster,...objectActions} = extensionObjectActions(env,G,V,object,monster,ownedMonster);
+    const {floatingAt,isLit,...mapActions}=extensionMap(env);
     const ops = {
+        stateWrite:(id,key,value)=>installed().apis.get(id).state.set(key,value),
         passage(lines) {
             const win = call('create_nhwindow', layouts.wintty.NHW_MENU);
             env.transport.scoped(() => {
@@ -147,12 +155,48 @@ export function extensionGame(env) {
             call('display_nhwindow', win, 0);
             call('destroy_nhwindow', win);
         },
-        ...extensionObjectActions(env,G,V,object),
+        transfer:extensionTransfer(env,floatingAt),
+        ...objectActions,
+        monsterName(owner,id,name) {
+            const m=ownedMonster(owner,id);
+            if(!m || typeof name!=='string' || !name) return false;
+            call('christen_monst',Number(m),env.services.literal(name));
+            call('newsym',m.mx,m.my);
+            return true;
+        },
+        monsterAnger(owner,id) {
+            const m=ownedMonster(owner,id);
+            if(!m || m.mtame || !m.mpeaceful) return false;
+            m.mpeaceful=0;
+            call('set_malign',Number(m));
+            return true;
+        },
+        monsterFlee(owner,id,turns) {
+            const m=ownedMonster(owner,id);
+            if(!m || !Number.isInteger(turns) || turns<1 || turns>127) return false;
+            call('monflee',Number(m),turns,1,0);
+            return true;
+        },
+        monsterRemove(owner,id,drop) {
+            const m=ownedMonster(owner,id);
+            if(!m) return false;
+            if(drop===true) call('relobj',Number(m),1,0);
+            call('mongone',Number(m));
+            return true;
+        },
         reflect,
         hurtle:(dx,dy,distance)=>call('hurtle',dx,dy,distance,0),
         teleport(x,y) {
+            if (!arguments.length) {
+                let destination;
+                env.selectTeleportSquare=(tx,ty)=>{destination=[tx,ty];return true;};
+                try {call('u_on_rndspot',1);} finally {delete env.selectTeleportSquare;}
+                if(!destination) return false;
+                call('teleds',...destination,0);
+                return true;
+            }
             if (!inMap(x,y)) throw TypeError('Invalid teleport destination');
-            if (level.monsters[x][y] || level.locations[x][y].typ < enumIndex('terrain','door')) return false;
+            if (level.monsters[x][y] || (level.locations[x][y].typ < enumIndex('terrain','door') && !env.extensionWaterSupport(x,y))) return false;
             call('teleds',x,y,0);
             return true;
         },
@@ -170,6 +214,8 @@ export function extensionGame(env) {
         moveObject(id,x,y) {
             const o = objByID(id);
             if(!o||!inMap(x,y)||level.locations[x][y].typ<enumIndex('terrain','door'))return false;
+            if(o.otyp===layouts.nhlobj.BOULDER || ['uball','uchain'].some(name=>
+                env.memory.view.getBigUint64(env.requireGlobal(name),true)===BigInt(Number(o))))return false;
             const {ox,oy}=o;
             call('obj_extract_self',Number(o));call('place_object',Number(o),x,y);
             call('newsym',ox,oy);call('newsym',x,y);
@@ -182,13 +228,13 @@ export function extensionGame(env) {
         journal.push({name,args:structuredClone(args)});
         return ops[name](...args);
     };
-    const {isLit,...mapActions}=extensionMap(env);
+    env.extensionWaterSupport=(x,y)=>floatingAt(x,y) && !!call('is_pool',x,y);
     const api = {
         hero, moves:()=>Number(G('svm').moves),objects_at:(x,y)=>inMap(x,y)?chain(level.objlist,'nobj').filter(o=>o.ox===x&&o.oy===y).reverse().map(object):[],
         monsterAt(x,y){const m=inMap(x,y)&&level.monsters[x][y];return m&&m.mhp>0?monster(m):null;},
-        monster:{current(id){const m=monByID(id);return m?{...monster(m),hp:m.mhp,max_hp:m.mhpmax}:null;}},
+        monsters:()=>chain(level.monlist,'nmon').filter(m=>m.mhp>0 && (call('canseemon',Number(m)) || call('sensemon',Number(m)))).map(monster),
         map:{ getmap, isLit, ...Object.fromEntries(Object.keys(mapActions).map(name=>[name,async (...args)=>effect(name)(...args)])), reflect:effect('reflect'), unreflect:effect('unreflect'), permuteRectangles:effect('permuteRectangles'), canSee:(x,y)=>inMap(x,y)&&!!(nativeStateFor(env).visibilityState.read(y,x)&2) },
-        ...Object.fromEntries(Object.keys(ops).map(key=>[key,effect(key)]))
+        ...Object.fromEntries(['reflect','unreflect','permuteRectangles','hurtle','teleport','rn2','displayRn2','yn','pline','step','shove','moveObject'].map(key=>[key,effect(key)]))
     };
     Object.assign(ops,mapActions);
     function dispatch(event,payload) {
@@ -228,7 +274,9 @@ export function extensionGame(env) {
         && dispatch('monster_lifesave',monster(liveMonster(target)));
     function captureCommand() {
         const saved = structuredClone(reflections), restore = installed()?.captureCommand();
+        const transfer = structuredClone(env.pendingExtensionTransfer);
         return () => {
+            env.pendingExtensionTransfer = structuredClone(transfer);
             reflections.clear();
             for (const [position, source] of saved) reflections.set(position, [...source]);
             restore?.();
@@ -253,9 +301,23 @@ export function extensionGame(env) {
         return how === 'apply' && ['large box','chest'].includes(spec.like) ? 'box' : false;
     };
     const apiFor = (owner, namespace=owner) => ({...api,
+        monster:{
+            create:async (...args)=>effect('createMonster')(prepareMonster(namespace,...args)),
+            current(id){const m=ownedMonster(namespace,id);return m?{...monster(m),hp:m.mhp,max_hp:m.mhpmax}:null;},
+            inventory(id){return chain(ownedMonster(namespace,id)?.minvent,'nobj').map(object);},
+            name:(id,text)=>effect('monsterName')(namespace,id,text),
+            anger:id=>effect('monsterAnger')(namespace,id),
+            flee:(id,turns)=>effect('monsterFlee')(namespace,id,turns),
+            take:(mid,oid)=>effect('monsterTake')(namespace,mid,oid),
+            stow:(mid,oid,box)=>effect('monsterStow')(namespace,mid,oid,box),
+            remove:(id,drop)=>effect('monsterRemove')(namespace,id,drop),
+        },
+        transfer:(...args)=>effect('transfer')(owner,...args),
+        sendObject:(...args)=>effect('sendObject')(owner,...args),
         passage: async text => effect('passage')(passageLines(text)),
         createObject:(...args)=>effect('createObject')(namespace,...args),
         consume:id=>effect('consume')(namespace,id),
+        markPrize:id=>effect('markPrize')(owner,id),
         setLock:(...args)=>effect('setLock')(namespace,...args)});
-    return {apiFor,dispatch,captureCommand};
+    return {apiFor,dispatch,captureCommand,recordStateWrite:(id,key,value)=>journal?.push({name:'stateWrite',args:[id,key,value]})};
 }
