@@ -4,6 +4,30 @@ import abi from './zap-abi.json' with { type: 'json' };
 import { callZap, initializeZap, zapState } from './bindings/zap.js';
 const owners = new WeakMap();
 
+export function captureWishHistory(env) {
+    const state = owners.get(env).state;
+    const ring = state.wish_history.table, cursor = state.wish_history_idx, pointers = ring.slice();
+    return () => {
+        ring.splice(0, ring.length, ...pointers);
+        state.wish_history_idx = cursor;
+    };
+}
+
+export function readWishHistory(env) {
+    const state = owners.get(env).state, ring = state.wish_history.table;
+    const cursor = state.wish_history_idx;
+    return ring.slice(cursor).concat(ring.slice(0, cursor)).filter(Boolean).map(p => env.memory.readString(p));
+}
+
+export function writeWishHistory(env, wishes) {
+    const state = owners.get(env).state, ring = state.wish_history.table;
+    for (let i = 0; i < ring.length; i++) {
+        if (ring[i]) env.memory.free(ring[i]);
+        ring[i] = i < wishes.length ? env.memory.cstring(wishes[i]) : 0;
+    }
+    state.wish_history_idx = wishes.length % ring.length;
+}
+
 export function enableZap(environment, layouts, {
     only = ['get_obj_location', 'get_mon_location']
 } = {}) {

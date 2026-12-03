@@ -1,3 +1,25 @@
+## Wizard wish history across undo and portable saves
+
+The translated `zap.c` wish ring stores 20 C string pointers and a write
+cursor in JavaScript. Private command restoration previously rewound the
+heap without rewinding those pointers. With redraw detours and undo inserted
+every fifth command of the seed-399 Hallucination Wizard replay, a repeated
+wish freed a live inventory object as though it were old wish text.
+Inventory traversal then failed at input 416.
+
+`js/nethack/zap.js` and `js/nethack/command-checkpoint.js` restore the
+pointer slots and cursor alongside their original heap bytes. For portable
+saves, `js/nethack/livesnap-presentation.js` exports chronological wish
+strings in `global.history.wishHistory`, omits an empty ring, and reinstalls
+the saved strings and next write position on import. The existing wish routine
+still controls wizard-only admission, prefix deduplication and eviction.
+
+`scripts/test-phase2-command-retry.mjs` imports 20 wishes, then checks
+case-insensitive prefix matching, eviction and restoration in both directions.
+The branched seed-399 replay matched uninterrupted play at all 532 observations.
+Its screens and RNG calls also matched the Phase II C recording. The four
+official worked segments passed. Private judge cases remain unverified.
+
 ## Final cursor after a Phase II save
 
 The Phase II recorder's patched `win/tty/termcap.c` remembers the last

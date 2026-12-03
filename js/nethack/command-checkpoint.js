@@ -1,6 +1,7 @@
 // One private command start. Portable saves and undo history have separate lifetimes.
 import { nativeStateFor } from './native/state-bridge.js';
 
+import { captureWishHistory } from './zap.js';
 import { captureMapDescriptions } from './map-descriptions.js';
 
 export function captureCommand(program) {
@@ -13,6 +14,7 @@ export function captureCommand(program) {
     const capitalizedNames = {...env.capitalizedMonsterNames};
     const restoreExtension = env.extensions?.captureCommand?.();
     const restoreDescriptions = restoreExtension && captureMapDescriptions(env);
+    const restoreWishes = captureWishHistory(env);
     const conduct = env.undoConduct;
     const arena = env.transport.commandLiteralArena();
     const overflow = arena.overflow, end = memory.end;
@@ -48,6 +50,7 @@ export function captureCommand(program) {
             memory.HEAPU8.set(bytes, at);
         }
         if (env.capitalizedMonsterNames) Object.assign(env.capitalizedMonsterNames, capitalizedNames);
+        restoreWishes();
         env.undoConduct = conduct;
         restoreDescriptions?.();
         restoreExtension?.();
