@@ -1,3 +1,13 @@
+## Deafness in monster and shopkeeper dialogue
+
+The JS minion greeting now says the demon signs to a deaf hero in demon
+form. The wield command and its hero-equipment binding check the hero's
+hearing and the shopkeeper's sound before choosing a spoken caution or
+visible apprehension. Six fresh C recordings matched all 315 observations
+for hearing and deaf demon encounters, Oracle consultations, and wielding
+unpaid goods. The Oracle's existing behavior already matched. The
+animal-sound shopkeeper condition was checked against source only.
+
 ## One command table initializer for both JS owners
 
 The ported and native-address command owners now call the same
