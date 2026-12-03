@@ -21,6 +21,25 @@ function numbers(raw, wire, fields, writing) {
     }
 }
 
+export function transferVitality(environment,vitals,progress,knowledge,writing) {
+    const views=createNativeRecordViews(environment), types=environment.extensionTypes?.groups;
+    for (const species of types ? [...enums.monster,...types.monster] : enums.monster) {
+        const vital = vitals[species.cIndex];
+        const entry = writing ? progress.monsterVitality[species.key] : (progress.monsterVitality[species.key]={});
+        numbers(vital,entry,{born:'born',died:'died'},writing);
+        flags(vital,entry,{seenClose:'seen_close',photographed:'photographed'},writing);
+        if (writing) {
+            const monster = views.record('struct permonst',environment.requireGlobal('mons')+species.cIndex*environment.ctypes.size('struct permonst'));
+            vital.mvflags = (monster.geno&16)|(entry.extinct?1:0)|(entry.genocided?18:0)|(knowledge.eggKnowledge?.[species.key]?8:0);
+        }
+        else {
+            if(vital.mvflags&1)entry.extinct=true;
+            if(vital.mvflags&2)entry.genocided=true;
+            if(vital.mvflags&8)knowledge.eggKnowledge[species.key]=true;
+        }
+    }
+}
+
 export function transferWorld(environment, saved) {
     const { ctypes, memory, requireGlobal } = environment;
     const views = createNativeRecordViews(environment);
@@ -122,21 +141,7 @@ export function transferWorld(environment, saved) {
         if(svd.disco[i]) knowledge.objectDiscoveries.push(enumKey('object',svd.disco[i]));
     }
 
-    for (const species of types ? [...enums.monster,...types.monster] : enums.monster) {
-        const vital = svm.mvitals[species.cIndex];
-        const entry = writing ? progress.monsterVitality[species.key] : (progress.monsterVitality[species.key]={});
-        numbers(vital,entry,{born:'born',died:'died'},writing);
-        flags(vital,entry,{seenClose:'seen_close',photographed:'photographed'},writing);
-        if (writing) {
-            const monster = row('struct permonst',requireGlobal('mons'),species.cIndex);
-            vital.mvflags = (monster.geno&16)|(entry.extinct?1:0)|(entry.genocided?18:0)|(knowledge.eggKnowledge?.[species.key]?8:0);
-        }
-        else {
-            if(vital.mvflags&1)entry.extinct=true;
-            if(vital.mvflags&2)entry.genocided=true;
-            if(vital.mvflags&8)knowledge.eggKnowledge[species.key]=true;
-        }
-    }
+    transferVitality(environment,svm.mvitals,progress,knowledge,writing);
     const artifactFlags={exists:'exists',found:'found',gift:'gift',wish:'wish',named:'named',
         viaDip:'viadip',levelDefined:'lvldef',bones:'bones',randomlyGenerated:'rndm'};
     const artBase=requireGlobal('artiexist'), artDiscovery=views.array('short',requireGlobal('artidisco'),enums.artifact.length+(types?.artifact.length??0));

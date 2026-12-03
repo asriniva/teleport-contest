@@ -1,3 +1,24 @@
+## Returning from the tutorial after a Livesnap handoff
+
+The JS Livesnap importer and exporter now transfer the original character
+held by C's tutorial suspension. The hero, spells, inventory chain, worn
+items, discovery order, monster vitality and move counter survive a handoff
+and feed the existing level-return code. The new livesnap-tutorial and
+livesnap-tutorial-warning modules handle the suspended state and the Lua
+tutorial's one-shot hunger event. The Lua ABI exposes lua_getupvalue to the
+host so it can restore whether that event has already run. The importer also
+clears the level designer's coordinate offsets as C does after generation.
+An imported hunger warning previously placed its food one square east.
+
+Fresh C recordings for a Valkyrie, Wizard and Knight matched through tutorial
+entry, import, return and regular inventory display (29 observations each).
+A longer C recording matched all 54 observations, including screen, cursor,
+animations and ordered RNG, with imports before the hunger event, after it,
+and after returning to regular play. The Wizard regression in
+scripts/test-phase2-livesnap.mjs checks equipment, spells, inventory and
+removal of the tutorial level. Unusual pre-tutorial character states and the
+private judge corpus have not been independently verified.
+
 ## Reusing a reconstructed undo boundary
 
 In `phase2-adapter.mjs`, when the nearest private checkpoint predates the

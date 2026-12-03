@@ -197,3 +197,22 @@ try {
     assert.equal(pet.extra.pet.parentMonster,pet.id);
 } finally { await bones.session.close(); }
 console.log('Corpse revival and zero-ID bones pet traits survive fresh imports.');
+
+// A tutorial handoff must also retain the character waiting on the original level.
+const tutorial = await createSession({seed:2026,datetime:'20260115120000',tzOffset:0,
+    nethackrc:'OPTIONS=name:Explorer,role:Wizard,race:elf,gender:female,align:chaotic\nOPTIONS=playmode:debug,tutorial,!autopickup\nOPTIONS=suppress_alert:3.4.3\nOPTIONS=symset:DECgraphics\n'});
+await advance(tutorial.session,' y       ...');
+const tutorialRecord=await tutorial.session.exportLivesnap();
+const suspended=tutorialRecord.game.parts.global.tutorial.suspension;
+assert.equal(suspended.hero.level,'level:1');
+assert.ok(suspended.hero.inventory.length && suspended.hero.equipment.primaryWeapon && suspended.hero.spells.length);
+for(const id of suspended.hero.inventory)assert.equal(tutorialRecord.game.parts.global.entities.objects[id].placement.kind,'free');
+const tutorialCopy=await importLivesnap(tutorialRecord);
+assert.deepEqual((await tutorialCopy.session.exportLivesnap()).game.parts.global.tutorial,tutorialRecord.game.parts.global.tutorial);
+for(const key of '#quit\ny    i\x1b...')assert.deepEqual(await tutorialCopy.session.step(key),await tutorial.session.step(key));
+const afterTutorial=await tutorialCopy.session.exportLivesnap();
+assert.deepEqual(afterTutorial.game.manifest.levels.map(level=>level.levelId),['level:1']);
+assert.deepEqual(afterTutorial.game.parts.global.hero.inventory,[...suspended.hero.inventory].reverse());
+assert.equal(afterTutorial.game.parts.global.tutorial?.suspension??null,null);
+await tutorialCopy.session.close();
+await tutorial.session.close();

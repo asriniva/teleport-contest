@@ -1,3 +1,5 @@
+import { transferTutorialWarning } from './livesnap-tutorial-warning.js';
+import { transferTutorialSuspension } from './livesnap-tutorial.js';
 import { writeBubbles } from './livesnap-bubbles.js';
 import { writeRegions } from './livesnap-regions.js';
 import { transferCallbacks } from './livesnap-callbacks.js';
@@ -224,6 +226,7 @@ function installScripts(env, global) {
     try {
         env.resolve('l_nhcore_init')();
         transferCallbacks(env,global.scriptState.data);
+        if(global.tutorial?.hungerWarningCompleted)transferTutorialWarning(env,true);
         if (global.scriptState.data.questTextLoaded)
             requireValue(env.resolve('load_questtext')(0),'quest text unavailable');
         const slots=gameGlobals(env)('gl').luathemes;
@@ -273,7 +276,7 @@ function installInactiveLevels(env,saved) {
 // Install independent parts before reconnecting pointers owned by them.
 export function installLivesnapCore(program, saved) {
     const env=program.environment, {global,currentLevel}=saved;
-    requireValue(!global.tutorial,'unsupported tutorial suspension');
+    requireValue(Boolean(global.tutorial?.suspension)===(currentLevel.identity.dungeon===global.dungeon.tutorialDungeon),'tutorial suspension and current dungeon');
     initializeRuntime(env);
     installMapDescriptions(env,saved.levels);
     env.livesnapGameId=global.identity.gameId;
@@ -298,10 +301,13 @@ export function installLivesnapCore(program, saved) {
     installQueues(env,global,currentLevel,actors,true);
     installLevel(env,global,currentLevel,actors);
     transferHero(env,global.hero,actors);
+    if(global.tutorial?.suspension)transferTutorialSuspension(env,global.tutorial.suspension,actors);
     const hero=gameGlobals(env)('u','struct you');
     if(hero.usteed)gameGlobals(env)('svl').level.monsters[hero.ux][hero.uy]=0;
     const G=gameGlobals(env), state=G('program_state','struct sinfo');
     G('urealtime','struct u_realtime').realtime=BigInt(global.time.realTimeSeconds);
+    // level_finalize_topology clears script coordinate offsets for regular play.
+    G('gx').xstart=G('gy').ystart=0;
     G('gh').hero_seq=Number(global.identity.heroSequence);
     G('svt').timer_id=Number(global.identity.nextTimer);
     env.resolve('set_uasmon')();

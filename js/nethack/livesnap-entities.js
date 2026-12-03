@@ -476,6 +476,7 @@ export function readEntities(env, levelId, {levelOnly=false}={}) {
         }
         return nodes.map(objId);
     }
+    if(!levelOnly && globals('gg').gmst_invent) objects(globals('gg').gmst_invent,{kind:'free'},globalEntities);
     const inventory = levelOnly ? [] : objects(globals('gi').invent,{kind:'hero-inventory'},globalEntities);
     for (const [slot,name] of levelOnly ? [] : Object.entries(equipmentSlots)) {
         const addr = env.transport.pointer(env.requireGlobal(name));
@@ -601,6 +602,8 @@ export function writeEntities(env, global, levelPart) {
             }
         });
     }
+    if(global.tutorial?.suspension && global.hero.level)
+        globals('gg').gmst_invent = objectChain(global.tutorial.suspension.hero.inventory,'free',global);
     globals('gi').invent = objectChain(global.hero.inventory,'hero-inventory',global);
     for (const part of [global,levelPart]) for (const row of Object.values(part.entities.objects ?? {}))
         lookup(objects,row.id).cobj = objectChain(row.contents,'contained',part,objects.get(row.id),row.id);

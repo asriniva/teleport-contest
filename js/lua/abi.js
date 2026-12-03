@@ -628,6 +628,13 @@ export function createLuaAbi(options = {}) {
                 if ((nativeValues ? Number(a) : decodeNumber(a)) !== 504 || address(b) !== 136)
                 throw new LuaError('Lua version/number size mismatch');
                 return 0;
+            case 'lua_getupvalue': {
+                const fn = state.value(index), slot = i32(b) - 1;
+                if (slot < 0 || slot >= (fn?.upvalues?.length ?? 0)) return 0;
+                const lua = fn.luaClosure;
+                state.push(lua ? fn.upvalues[slot].value : fn.upvalues[slot]);
+                return stringPointer(record, lua ? fn.prototype?.upvalues?.[slot]?.name ?? '(no name)' : '');
+            }
             case 'lua_tocfunction': {
                 const value = state.value(index);
                 if (!state.lua_iscfunction(index)) return 0;
