@@ -3135,6 +3135,7 @@ export function display_pickinv(lets, xtra_choice, query, allowxtra, want_reply,
         if (Number(!!(Number(C.field((sortedinvent.value + Number(0) * C.sizes["struct sortloot_item"]), "sortloot_item", "obj").value == inuse_fakeobj)
             && Number(!(C.field((sortedinvent.value + Number(1) * C.sizes["struct sortloot_item"]), "sortloot_item", "obj").value))))) (C.field((sortedinvent.value + Number(0) * C.sizes["struct sortloot_item"]), "sortloot_item", "obj").value = 0);
     }
+    const corpseName = C.corpseMenuNames?.(C.field(C.gi, "instance_globals_i", "invent").value);
     C.callback(25, (C.field(C.windowprocs, "window_procs", "win_start_menu").value), win, C.u64(menu_behavior));
     C.copy(any, C.field(C.cg, "const_globals", "zeroany").address, C.sizes["union any"]);
     if (wizid) {
@@ -3239,7 +3240,7 @@ export function display_pickinv(lets, xtra_choice, query, allowxtra, want_reply,
                     && (Number(!!(Number(C.i32(C.field((otmp), "obj", "otyp").value) != C.BOULDER)
                     || Number(C.i32(C.field(C.field(C.go, "instance_globals_o", "otg_otmp").value, "obj", "otyp").value) == C.BOULDER))))))) ? C.GLYPH_OBJ_PILETOP_OFF : C.GLYPH_OBJ_OFF))))))))))));
                 C.map_glyphinfo(C.i16(0), C.i16(0), tmpglyph, 0, tmpglyphinfo);
-                (formattedobj = C.doname(otmp));
+                (formattedobj = corpseName?.(otmp) ?? C.doname(otmp));
                 C.add_menu(win, tmpglyphinfo, any, ilet, C.i8((C.i32(wizid) ? C.i32(C.field((C.def_oc_syms + Number(C.i32(C.field(otmp, "obj", "oclass").value)) * C.sizes["struct class_sym"]), "class_sym", "sym").value) : 0)), 0, clr, formattedobj, 0);
             }
             /* doname() uses a static pool of obuf[] output buffers and
@@ -4067,6 +4068,7 @@ export function look_here(obj_cnt, lookhere_flags)
             && trap))) ? C.literal(" and ") : C.literal("")), (trap ? C.an(C.trapname(C.i32(C.field(trap, "trap", "ttyp").value), (C.i8(0)))) : C.literal("")));
     }
     (otmp = C.readPointerAt(((C.field(C.field(C.svl, "instance_globals_saved_l", "level").address, "dlevel_t", "objects").address + Number(C.field(C.u, "you", "ux").value) * (8 * 21)) + Number(C.field(C.u, "you", "uy").value) * 8)));
+    const corpseName = C.corpseMenuNames?.(otmp);
     (dfeature = dfeature_at(C.field(C.u, "you", "ux").value, C.field(C.u, "you", "uy").value, fbuf2));
     if (Number(!!(Number(!!(dfeature
         && Number(!(C.strcmp(dfeature, C.literal("pool of water"))))))
@@ -4183,11 +4185,11 @@ export function look_here(obj_cnt, lookhere_flags)
         for (; otmp; (otmp = C.field(C.field(otmp, "obj", "v").address, "vptrs", "v_nexthere").value)) {
             if (Number(!!(Number(C.i32(C.field(otmp, "obj", "otyp").value) == C.CORPSE) && C.i32(will_feel_cockatrice(otmp, (C.i8(0))))))) {
                 (felt_cockatrice = (C.i8(1)));
-                C.variadic(101, buf, C.literal("%s..."), C.doname(otmp));
+                C.variadic(101, buf, C.literal("%s..."), corpseName?.(otmp) ?? C.doname(otmp));
                 C.callback(56, (C.field(C.windowprocs, "window_procs", "win_putstr").value), tmpwin, 0, buf);
                 break;
             }
-            C.callback(57, (C.field(C.windowprocs, "window_procs", "win_putstr").value), tmpwin, 0, C.doname_with_price(otmp));
+            C.callback(57, (C.field(C.windowprocs, "window_procs", "win_putstr").value), tmpwin, 0, corpseName?.(otmp, true) ?? C.doname_with_price(otmp));
         }
         C.callback(58, (C.field(C.windowprocs, "window_procs", "win_display_nhwindow").value), tmpwin, (C.i8(1)));
         C.callback(59, (C.field(C.windowprocs, "window_procs", "win_destroy_nhwindow").value), tmpwin);

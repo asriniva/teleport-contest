@@ -1,3 +1,26 @@
+## Matching corpse genders in item lists
+
+The Phase II C reference (`ac3d71a82` and its follow-ups) uses inventory
+letters to distinguish two corpses of the same species that failed to stack
+because of their sex. Previously JS listed both as “a newt corpse”.
+`js/nethack/item-naming.js` and `js/nethack/address-ports.js` now determine
+which letters need gender labels for each list. The inventory, floor-look,
+pickup and object-name routines in `js/ported/` and their active native
+counterparts apply the same adjectives and preserve existing prices and articles.
+The comparison retains C's zero-initialized slots: a lone giant ant corpse
+(species index zero) can also receive a gender label. Letterless objects
+use the unmarked sentinel. This changes naming only.
+
+Four seed-2026 C recordings matched JS at 247 boundaries for all screen
+cells, cursors, animation frames and ordered game RNG calls. They cover a
+male and female newt alone and together, an unrelated goblin and towel,
+giant ants, dropping each newt, the floor list and the pickup menu.
+The old JS first differed at input 54 of the first recording.
+`scripts/test-phase2-session.mjs` also checks that dropping one corpse
+removes the gender label on the other. Shop prices on corpses and named
+unique monsters were inspected in the formatter but have no dedicated
+recording in this check.
+
 ## Failed pet displacement stops repeated movement
 
 Upstream `60a39eb52` cancels repeated movement when a pet refuses to swap.

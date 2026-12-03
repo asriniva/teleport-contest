@@ -3062,6 +3062,7 @@ function display_pickinv(lets,xtra_choice,query,allowxtra,want_reply,out_cnt)
            rid of it in order to produce "not using any items" */
         if(Number(!!(Number(R149(sortedinvent.value+Number(0)*C.sizes["struct sortloot_item"])==inuse_fakeobj)&&Number(!(R149(sortedinvent.value+Number(1)*C.sizes["struct sortloot_item"])))))) (W149(sortedinvent.value+Number(0)*C.sizes["struct sortloot_item"],0));
     }
+    const corpseName = C.corpseMenuNames?.(R57(C.gi));
     C.callback(25,(R186(C.windowprocs)),win,C.u64(menu_behavior));
     C.copy(any,A14(C.cg),C.sizes["union any"]);
     if(wizid) {
@@ -3139,7 +3140,7 @@ function display_pickinv(lets,xtra_choice,query,allowxtra,want_reply,out_cnt)
                 /* normal inventory item */
                 (tmpglyph=(((Number(C.i32(R89(otmp))==C.STATUE))?((((Number(!!(R143(A200(C.u)+Number(C.HALLUC)*C.sizes["struct prop"])&&Number(!((Number(!!(R143(A200(C.u)+Number(C.HALLUC_RES)*C.sizes["struct prop"])||R141(A200(C.u)+Number(C.HALLUC_RES)*C.sizes["struct prop"]))))))))))?(C.i32((((C.callback(26,(C.functionAddress("rn2_on_display_rng")),C.NUMMONS)))+(((Number(!(C.rn2_on_display_rng(2))))?C.GLYPH_MON_MALE_OFF:C.GLYPH_MON_FEM_OFF))))):(C.i32((R121(otmp)+(((Number((C.i32((C.i32(R92(otmp))&3)))==1))?(((Number(!!(Number(!!(Number(C.i32(R96(otmp))==1)&&(Number(((W64(C.go,R174(A84(C.readPointerAt(((A24(A70(C.svl))+Number(R87(otmp))*(8*21))+Number(R88(otmp))*8)))))))!=0))))&&(Number(!!(Number(C.i32(R89(otmp))!=C.BOULDER)||Number(C.i32(R89(R64(C.go)))==C.BOULDER)))))))?C.GLYPH_STATUE_FEM_PILETOP_OFF:C.GLYPH_STATUE_FEM_OFF)):(((Number(!!(Number(!!(Number(C.i32(R96(otmp))==1)&&(Number(((W64(C.go,R174(A84(C.readPointerAt(((A24(A70(C.svl))+Number(R87(otmp))*(8*21))+Number(R88(otmp))*8)))))))!=0))))&&(Number(!!(Number(C.i32(R89(otmp))!=C.BOULDER)||Number(C.i32(R89(R64(C.go)))==C.BOULDER)))))))?C.GLYPH_STATUE_MALE_PILETOP_OFF:C.GLYPH_STATUE_MALE_OFF))))))))):(((Number(!!(R143(A200(C.u)+Number(C.HALLUC)*C.sizes["struct prop"])&&Number(!((Number(!!(R143(A200(C.u)+Number(C.HALLUC_RES)*C.sizes["struct prop"])||R141(A200(C.u)+Number(C.HALLUC_RES)*C.sizes["struct prop"]))))))))))?(((Number(((W63(C.go,C.i32((C.callback(27,(C.functionAddress("rn2_on_display_rng")),C.i32((C.NUM_OBJECTS-C.FIRST_OBJECT)))+C.FIRST_OBJECT)))))==C.CORPSE))?(C.i32(((C.callback(28,(C.functionAddress("rn2_on_display_rng")),C.NUMMONS))+C.GLYPH_BODY_OFF))):(C.i32((R63(C.go)+C.GLYPH_OBJ_OFF))))):((Number(C.i32(R89(otmp))==C.CORPSE))?((C.i32((R121(otmp)+(((Number(!!(Number(!!(Number(C.i32(R96(otmp))==1)&&(Number(((W64(C.go,R174(A84(C.readPointerAt(((A24(A70(C.svl))+Number(R87(otmp))*(8*21))+Number(R88(otmp))*8)))))))!=0))))&&(Number(!!(Number(C.i32(R89(otmp))!=C.BOULDER)||Number(C.i32(R89(R64(C.go)))==C.BOULDER)))))))?C.GLYPH_BODY_PILETOP_OFF:C.GLYPH_BODY_OFF)))))):((Number(!!(Number(!(R104(otmp)))&&(Number(!!(Number(!!(Number(C.i32(R93(otmp))==C.POTION_CLASS)||(Number(!!(Number(C.i32(R89(otmp))>=C.FIRST_REAL_GEM)&&(Number(C.i32(R89(otmp))<=C.LAST_GLASS_GEM)))))))||(Number(!!(Number(C.i32(R89(otmp))>=C.FIRST_SPELL)&&(Number(C.i32(R89(otmp))<=C.LAST_SPELL)))))))))))?((C.i32((C.i32(R93(otmp))+(((Number(!!(Number(!!(Number(C.i32(R96(otmp))==1)&&(Number(((W64(C.go,R174(A84(C.readPointerAt(((A24(A70(C.svl))+Number(R87(otmp))*(8*21))+Number(R88(otmp))*8)))))))!=0))))&&(Number(!!(Number(C.i32(R89(otmp))!=C.BOULDER)||Number(C.i32(R89(R64(C.go)))==C.BOULDER)))))))?C.GLYPH_OBJ_PILETOP_OFF:C.GLYPH_OBJ_OFF)))))):((C.i32((C.i32(R89(otmp))+(((Number(!!(Number(!!(Number(C.i32(R96(otmp))==1)&&(Number(((W64(C.go,R174(A84(C.readPointerAt(((A24(A70(C.svl))+Number(R87(otmp))*(8*21))+Number(R88(otmp))*8)))))))!=0))))&&(Number(!!(Number(C.i32(R89(otmp))!=C.BOULDER)||Number(C.i32(R89(R64(C.go)))==C.BOULDER)))))))?C.GLYPH_OBJ_PILETOP_OFF:C.GLYPH_OBJ_OFF))))))))))));
                 C.map_glyphinfo(C.i16(0),C.i16(0),tmpglyph,0,tmpglyphinfo);
-                (formattedobj=C.doname(otmp));
+                (formattedobj=corpseName?.(otmp) ?? C.doname(otmp));
                 C.add_menu(win,tmpglyphinfo,any,ilet,C.i8((C.i32(wizid)?C.i32(R12(C.def_oc_syms+Number(C.i32(R93(otmp)))*C.sizes["struct class_sym"])):0)),0,clr,formattedobj,0);
             }
             /* doname() uses a static pool of obuf[] output buffers and
@@ -3880,6 +3881,7 @@ function look_here(obj_cnt,lookhere_flags)
         if(Number(!!(reg||trap))) C.variadic(86,C.literal("is %s%s%s here."),(reg?regbuf:C.literal("")),((Number(!!(reg&&trap)))?C.literal(" and "):C.literal("")),(trap?C.an(C.trapname(C.i32(R165(trap)),(C.i8(0)))):C.literal("")));
     }
     (otmp=C.readPointerAt(((A24(A70(C.svl))+Number(R195(C.u))*(8*21))+Number(R196(C.u))*8)));
+    const corpseName = C.corpseMenuNames?.(otmp);
     (dfeature=dfeature_at(R195(C.u),R196(C.u),fbuf2));
     if(Number(!!(Number(!!(dfeature&&Number(!(C.strcmp(dfeature,C.literal("pool of water"))))))&&C.i32((R204(C.u)))))) (dfeature=0);
     if((Number(!!((Number(!!(R143(A200(C.u)+Number(C.BLINDED)*C.sizes["struct prop"])||R141(A200(C.u)+Number(C.BLINDED)*C.sizes["struct prop"]))))&&Number(!(R142(A200(C.u)+Number(C.BLINDED)*C.sizes["struct prop"]))))))) {
@@ -3964,11 +3966,11 @@ function look_here(obj_cnt,lookhere_flags)
         for(;otmp;(otmp=R174(A84(otmp)))) {
             if(Number(!!(Number(C.i32(R89(otmp))==C.CORPSE)&&C.i32(will_feel_cockatrice(otmp,(C.i8(0))))))) {
                 (felt_cockatrice=(C.i8(1)));
-                C.variadic(101,buf,C.literal("%s..."),C.doname(otmp));
+                C.variadic(101,buf,C.literal("%s..."),corpseName?.(otmp) ?? C.doname(otmp));
                 C.callback(56,(R185(C.windowprocs)),tmpwin,0,buf);
                 break;
             }
-            C.callback(57,(R185(C.windowprocs)),tmpwin,0,C.doname_with_price(otmp));
+            C.callback(57,(R185(C.windowprocs)),tmpwin,0,corpseName?.(otmp, true) ?? C.doname_with_price(otmp));
         }
         C.callback(58,(R183(C.windowprocs)),tmpwin,(C.i8(1)));
         C.callback(59,(R184(C.windowprocs)),tmpwin);

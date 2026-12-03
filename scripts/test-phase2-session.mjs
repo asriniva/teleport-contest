@@ -73,3 +73,18 @@ try {
     const title = frame.screen.cells[0].map(cell => cell.ch).join('').trim();
     assert.equal(title,'Contents of a trapped unlocked chest containing 5 items:');
 } finally { await probe.session.close(); }
+
+const corpses = await createSession(config);
+try {
+    async function inventoryAfter(keys) {
+        let result;
+        for (const key of keys + 'i') result = await corpses.session.step(key);
+        const rows = result.screen.cells.map(row => row.map(cell => cell.ch).join('').trim());
+        await corpses.session.step('\x1b');
+        return rows.filter(row => / - .*corpse$/.test(row)).map(row => row.split(' - ').at(-1));
+    }
+    assert.deepEqual(await inventoryAfter(' \x17female newt corpse\n '),['a newt corpse']);
+    assert.deepEqual(await inventoryAfter('\x17male newt corpse\n '),['a female newt corpse','a male newt corpse']);
+    assert.deepEqual(await inventoryAfter('df'),['a newt corpse']);
+} finally { await corpses.session.close(); }
+console.log('Verified corpse labels appear and disappear with the matching inventory pair.');
