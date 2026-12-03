@@ -59,6 +59,8 @@ export function enableAddressPort(environment,name,{only,definition:providedDefi
     const local=binding.services,keys=binding.layout,resolve=binding.resolve;
     if(name==='sp_lev')local.extensionTypeIndex=(group,p)=>p&&environment.extensionTypes?.find(group,environment.memory.readString(p))?.cIndex;
     if(name==='display'){
+        local.extensionReflection = (x,y,glyph) => environment.extensionReflection?.(x,y,glyph) ?? glyph;
+        local.refreshReflections = () => environment.refreshReflections?.();
         local.extensionGlyphIndex=(group,index)=>environment.extensionTypes?.find(group,index)?.baseIndex ?? index;
         if(environment.extensionTableLengths.has(environment.requireGlobal('mons')))local.extensionMonsterColor=(x,y,glyphIndex)=>{
             const types=environment.extensionTypes;

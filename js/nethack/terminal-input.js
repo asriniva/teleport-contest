@@ -147,8 +147,14 @@ export function enableTerminalInput(environment, layouts, { readKey } = {}) {
     };
     function waitForSpace(characters) {
         const allowed = text(characters);
-        environment.waitingForSpace = !!context.iflags.cbreak
-            && ((allowed && memory.readString(allowed).includes(' ')) || context.ttyDisplay?.dismiss_more === 32);
+        const accepted = allowed ? memory.readString(allowed) : '';
+        const dismiss = context.ttyDisplay?.dismiss_more ?? 10;
+        environment.waitingForSpace = !environment.selectingMenuItems && !!context.iflags.cbreak
+            && (accepted.includes(' ') || dismiss === 32) && {
+                rejects: key => key > 0 && key !== 10 && key !== 13 && key !== 27 && key !== dismiss
+                    && !accepted.includes(String.fromCharCode(key)),
+                ring: () => context.tty_nhbell()
+            };
         try {
             return getline.xwaitforspace(allowed, context);
         } catch (error) {

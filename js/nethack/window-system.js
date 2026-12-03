@@ -149,6 +149,26 @@ export function enableWindowSystem(environment, layouts, terminalOptions) {
         ttyGlobals = Object.keys(schema.globals),
         ttyAddresses = ttyGlobals.map(environment.bindGlobal);
     Object.assign(t, {
+        readMenuChoice(win, cw, resp, gacc, read, resume) {
+            if (cw.how !== L.PICK_ANY || !environment.lineInputExhausted) return read();
+            const previous = environment.selectingMenuItems;
+            environment.selectingMenuItems = true;
+            try { return read(); }
+            catch (error) {
+                const input = environment.resumeMoreInput;
+                if (error === environment.lineInputExhausted && input) {
+                    // Window items stay live. Only the response arrays belong to the C stack.
+                    const keys = memory.HEAPU8.slice(resp, resp + 128);
+                    const groups = memory.HEAPU8.slice(gacc, gacc + 128);
+                    environment.resumeMoreInput = () => {
+                        environment.resumeMoreInput = undefined;
+                        return callWintty(t, L, 'process_menu_window', win, cw,
+                            () => resume(input, keys, groups));
+                    };
+                }
+                throw error;
+            } finally { environment.selectingMenuItems = previous; }
+        },
         suspendNameInput(error, saved) {
             if (error === environment.lineInputExhausted) environment.resumeLineInput = () => {
                 environment.resumeLineInput = undefined;

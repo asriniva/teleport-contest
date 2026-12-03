@@ -1,3 +1,68 @@
+## Official worked replay and scored baseline
+
+All four official worked segments passed locally with the kit's complete
+screen, cursor, animation, RNG and semantic checkpoint comparisons. This
+includes fresh and imported Quendor. All ten monster-species glyph lookups
+in the DISPLAY unit use the same prototype translation in its display-specific
+species reader. The actor's native type and independent monster vitality still
+use the module species.
+
+The December 3 02:10 UTC public results scored commit `9ea4209` at 21.2172
+overall (rank 8), with correctness 34.8978/100 and provisional maintainability
+60.7983/100. Base earned 20.5357/25, Livesnap 9.1164/25, undo 0.6366/25 and
+extensions 4.6090/25. The delta component was 47.4233/50. The subsequent
+`e6c4faa` commit measured 44.4453/50 locally for delta. The worked example
+is unscored and does not establish private-judge accuracy.
+
+## Phase II multi-select tty menus
+
+The standalone window bridge and the native and ported copies of
+`process_menu_window` resume the original multi-select loop at its input
+read. Selected entries, the current page, counts and group accelerators stay
+with the menu. The bridge copies the two C stack arrays before unwinding and
+recreates them on resume. `js/nethack/terminal-input.js` suspends speculative
+space input during these choices. Finishing the menu resumes its caller
+through the existing replay path. Other menu selection modes keep their
+previous input handling. These changes affect only the JavaScript port.
+
+All 123 observations of seed0006 matched uninterrupted play. Its eight
+startup filter choices each took 0–1 ms locally, down from roughly 0.6–1 s.
+A separate 49-observation sequence exercised invalid input, numeric counts,
+group operations, search, cancellation and continued character selection.
+An isolated copy also matched all 38 observations through seed0007's
+multi-page options menu. These comparisons include screen cells and cursor,
+phase, turn, RNG and animation frames. Public aggregate scoring was not
+measured for this isolated menu change.
+
+## Worked Quendor continuation and Unix seed-device profile
+
+The restored Quendor game matched all 85 screens (83–167 inclusive, with
+attributes, colors and cursors) and all 1,163 RNG calls through 30 keys and
+turn 29. The fresh game also matched screens 11–75 using the kit’s version
+banner allowance. These checks used the real module and engine; the public
+leaderboard and other extension levels were not measured here.
+
+- `extension-game.js` delegates hero hurtling and coordinate-directed
+  teleportation to the native movement functions. Its entity views resolve
+  the active numeric type from the installed content tables. This covers the
+  Guardians’ forced flight and resulting monster turns. Random-destination
+  teleportation and extension-defined water support remain incomplete.
+- `address-ports.js`, the native and ported display policies, and
+  `mthrowu.js` resolve live mirror sources on target draws and native
+  screen flushes. The host keeps the underlying target glyph and reuses the
+  object display macro. Command retries restore the transient entries and
+  level departure clears them. This fixed five spider cells in three frames
+  after the throw. Hallucinated reflections and importing a save with
+  existing reflection targets are unverified.
+- The Phase II recording profile selects Linux’s `/dev/urandom` as in
+  upstream `include/unixconf.h`. The existing profile retains macOS’s
+  `/dev/random`. The recorder, engine environment, level startup, Unix seed
+  policy and MDLIB table share that choice. Runtime #version now reports
+  the same device used by the seed lookup. A provided recording seed still
+  precedes the device lookup. The packaged game assets and C sources are
+  unchanged. Individual MDLIB/Unix C probe caches were absent locally;
+  the actual #version window, input sequence and RNG were tested.
+
 ## Phase II command retries and Quendor history
 
 The official worked runner passes segments 1–3, including 66 inputs in fresh

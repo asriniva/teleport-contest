@@ -19,7 +19,7 @@ export function extensionGame(env) {
     const call = (name,...args) => env.resolve(name)(...args);
     const objectClasses = env.requireGlobal('objects'), descriptors = env.requireGlobal('obj_descr');
     function object(o) {
-        const key = installed().entityType('object',o.o_id);
+        const key = env.extensionTypes?.find('object',o.otyp)?.key ?? installed().entityType('object',o.o_id);
         const type = key && installed().type('object',key);
         const cls = V.record('struct objclass',objectClasses + o.otyp * env.ctypes.size('struct objclass'));
         const desc = V.record('struct objdescr',descriptors + cls.oc_name_idx * env.ctypes.size('struct objdescr'));
@@ -27,11 +27,11 @@ export function extensionGame(env) {
         const symbol = V.record('struct class_sym',env.requireGlobal('def_oc_syms') + o.oclass * env.ctypes.size('struct class_sym'));
         return { oid:o.o_id, id:name, type:type?.id ?? name, quantity:Number(o.quan), class:String.fromCharCode(symbol.sym),
             material:type?.material ?? enumKey('material',cls.oc_material), called:text(o.oextra?.oname), eroded:o.oeroded,
-            artifact:installed().entityType('artifact',o.o_id)?.slice(4) ?? null, locked:!!o.olocked, broken:!!o.obroken };
+            artifact:(env.extensionTypes?.find('artifact',o.oartifact)?.key ?? installed().entityType('artifact',o.o_id))?.slice(4) ?? null, locked:!!o.olocked, broken:!!o.obroken };
     }
     function monster(m) {
         if (!m || m.mhp <= 0) return null;
-        const id = installed().entityType('monster',m.m_id);
+        const id = env.extensionTypes?.find('monster',m.mnum)?.key ?? installed().entityType('monster',m.m_id);
         const type = id && installed().type('monster',id);
         const name = type?.name ?? (type ? type.id.split(':')[1].replaceAll('_',' ') : text(m.data.pmnames[0]));
         return { mid:m.m_id,name,type:type?.id ?? name,called:text(m.mextra?.mgivenname),
@@ -86,20 +86,43 @@ export function extensionGame(env) {
         return true;
     }
     const reflections = new Map();
+    function reflectedGlyph(sx,sy) {
+        const m = level.monsters[sx][sy], o = level.objects[sx][sy];
+        if (u.ux === sx && u.uy === sy) return call('glyph_at',sx,sy);
+        if (m) {
+            const type = env.extensionTypes?.find('monster',m.mnum);
+            return glyphNumber({kind:'monster',species:enumKey('monster',type?.baseIndex ?? m.mnum),
+                gender:m.female?'female':'male',presentation:'normal'});
+        }
+        if (o) return env.extensionObjectGlyph(Number(o));
+    }
+    // Preserve the underlying glyph so an empty source restores the target
+    // without touching hero memory, vision or the remembered map.
+    env.extensionReflection = (x,y,underlying) => {
+        const entry = reflections.get(y*80+x);
+        if (!entry) return underlying;
+        entry[2] = underlying;
+        return reflectedGlyph(entry[0],entry[1]) ?? underlying;
+    };
+    env.refreshReflections = () => {
+        for (const [key,entry] of reflections) call('show_glyph',key%80,Math.floor(key/80),entry[2]);
+    };
     function reflect(sx,sy,x,y) {
         if (!inMap(sx,sy)||!inMap(x,y)) throw TypeError('Invalid reflection coordinates');
-        reflections.set(y*80+x,[sx,sy]);
-        const m = level.monsters[sx][sy], o = level.objects[sx][sy];
-        let glyph;
-        if (u.ux===sx && u.uy===sy) glyph = call('glyph_at',sx,sy);
-        else if (m) glyph = glyphNumber({kind:'monster',species:enumKey('monster',m.mnum),
-            gender:m.female?'female':'male',presentation:'normal'});
-        else if (o) glyph=call('obj_to_glyph',Number(o),0);
-        if (glyph!=null) call('show_glyph',x,y,glyph);
-        return glyph!=null;
+        const key = y*80+x, underlying = reflections.get(key)?.[2] ?? call('glyph_at',x,y);
+        reflections.set(key,[sx,sy,underlying]);
+        call('show_glyph',x,y,underlying);
+        return !!((sx===u.ux && sy===u.uy) || level.monsters[sx][sy] || level.objects[sx][sy]);
     }
     const ops = {
         reflect,
+        hurtle:(dx,dy,distance)=>call('hurtle',dx,dy,distance,0),
+        teleport(x,y) {
+            if (!inMap(x,y)) throw TypeError('Invalid teleport destination');
+            if (level.monsters[x][y] || level.locations[x][y].typ < enumIndex('terrain','door')) return false;
+            call('teleds',x,y,0);
+            return true;
+        },
         unreflect(x,y) {
             if (!inMap(x,y)) throw TypeError('Invalid reflection coordinates');
             reflections.delete(y*80+x);
@@ -136,7 +159,7 @@ export function extensionGame(env) {
     function dispatch(event,payload) {
         const store=installed();
         if(!store?.hasListeners(event))return;
-        return env.runExtensionBoundary('event:'+event,async()=>{
+        const result = env.runExtensionBoundary('event:'+event,async()=>{
             journal=[];
             try {const result=await store.dispatch(event,payload);return {ops:journal,state:store.exportState(),result};}
             finally {journal=undefined;}
@@ -145,12 +168,14 @@ export function extensionGame(env) {
             store.restoreState(entry.state);
             return entry.result;
         });
+        if (event === 'level_leave') reflections.clear();
+        return result;
     }
     function captureCommand() {
-        const saved = new Map(reflections), restore = installed()?.captureCommand();
+        const saved = structuredClone(reflections), restore = installed()?.captureCommand();
         return () => {
             reflections.clear();
-            for (const [position, source] of saved) reflections.set(position, source);
+            for (const [position, source] of saved) reflections.set(position, [...source]);
             restore?.();
         };
     }

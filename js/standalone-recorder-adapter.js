@@ -79,6 +79,7 @@ export async function prepareRecorderLaunch(input, profile, epoch) {
             directories: [profile.home, '/nethack/save'],
             runtime: {
                 extensionTypeCounts,
+                randomDevice: profile.randomDevice,
                 filesystem: { caseInsensitive: true },
                 now: () => epoch * 1000,
                 timeZone: profile.timeZone,

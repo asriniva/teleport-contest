@@ -1127,7 +1127,8 @@ function toggle_menu_attr(on, color, attr) {
     }
 }
 
-function process_menu_window(window, cw) {
+function process_menu_window(window, cw, resume) {
+    if (resume) return resume();
     window = C.argument(window, "winid");
     cw = C.argument(cw, "struct WinDesc *");
     let page_start;
@@ -1147,8 +1148,8 @@ function process_menu_window(window, cw) {
     let only_if_no_headers = C.char(Number((C.int(((C.iflags).menuobjsyms & 4))) != 0));
     let cp;
     let rp;
-    const resp = C.localArray("char[128]", 0);
-    const gacc = C.localArray("char[128]", 0);
+    let resp = C.localArray("char[128]", 0);
+    let gacc = C.localArray("char[128]", 0);
     let msave;
     let morestr;
     let really_morc;
@@ -1195,8 +1196,23 @@ function process_menu_window(window, cw) {
             break;
         }
     }
-/* loop until finished */
+    function readChoice(read) {
+        if (!C.readMenuChoice) return read();
+        return C.readMenuChoice(window, cw, resp, gacc, read, (input, keys, groups) => {
+            resp = C.localArray("char[128]", keys);
+            gacc = C.localArray("char[128]", groups);
+            return runMenu(input);
+        });
+    }
+    return runMenu();
+    function runMenu(continued) {
+    /* loop until finished */
     while (Number(!(finished))) {
+        if (continued) {
+            const read = continued;
+            continued = undefined;
+            readChoice(read);
+        } else {
         do {
             if ((C.program_state).done_hup) {
                 (C.morc = C.char(27));
@@ -1343,12 +1359,13 @@ function process_menu_window(window, cw) {
             else C.strcpy((cw).morestr, C.defmorestr);
             tty_curs(window, 1, page_lines);
             C.cl_end();
-            dmore(cw, resp);
+            readChoice(() => dmore(cw, resp));
         }
         else {
 /* just put the cursor back... */
             tty_curs(window, C.int((C.int(C.strlen((cw).morestr)) + 2)), page_lines);
-            C.xwaitforspace(resp);
+            readChoice(() => C.xwaitforspace(resp));
+        }
         }
         (really_morc = C.morc);
 /* (only used with MENU_EXPLICIT_CHOICE) */
@@ -1553,6 +1570,7 @@ function process_menu_window(window, cw) {
 /* while */
     ((cw).morestr = msave);
     C.free(C.castPointer(morestr, "void *"));
+    }
 }
 
 function process_text_window(window, cw) {

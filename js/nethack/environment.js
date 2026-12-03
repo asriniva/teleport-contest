@@ -532,6 +532,7 @@ export function createStandaloneEnvironment(options = {}) {
         return runtime;
     }
     const environment = {
+        randomDevice: options.randomDevice ?? '/dev/random',
         extensionTableLengths,
         ...base,
         services,
