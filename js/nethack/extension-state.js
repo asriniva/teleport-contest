@@ -60,7 +60,7 @@ export function installExtensions(choices, namespaces, host) {
             definitions.set(id, ns.definition);
         }
         states.set(id, { __host_enabled: true });
-        const api = Object.assign(Object.create(null), host, {
+        const api = Object.assign(Object.create(null), typeof host === 'function' ? host(id, namespace) : host, {
             state: {
                 get(key) {
                     const data = states.get(id);

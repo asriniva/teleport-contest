@@ -99,10 +99,15 @@ export function transferWorld(environment, saved) {
         // Rebuild the class starts which o_init computes at new-game time.
         const starts = global('svb').bases;
         let previousClass = -1;
-        for(const slot of objectSlots) {
+        const classCount=starts.length-2;
+        for(const slot of objectSlots.slice(classCount)) {
             const cls=row('struct objclass',objects,slot.cIndex).oc_class;
             if(cls!==previousClass) {starts[cls]=slot.cIndex;previousClass=cls;}
         }
+        starts[classCount]=starts[classCount+1]=objectSlots.length;
+        for(let cls=classCount-1;cls>=0;cls--)
+            if(!starts[cls])starts[cls]=starts[cls+1];
+        environment.resolve('init_oclass_probs')();
         // disco[] reserves one contiguous slice per class, even with empty slots.
         const bases = global('svb').bases;
         const used = new Map();

@@ -91,5 +91,26 @@ assert.deepEqual(exported.game.parts[levelId].extensions[namespace],landmarks);
 for(const [section, fields] of Object.entries({knowledge:['objectTypeKnowledge'],progress:['artifacts','monsterVitality'],staticOverlays:['objectDefinitions']}))
     for(const field of fields)
         assert.deepEqual(exported.game.parts.global[section][field],quendor.game.parts.global[section][field]);
+for (const key of '\x14HHHhhh. ,') await imported.session.step(key);
+const beforeRead = (await imported.session.exportLivesnap()).game.parts.global;
+const guide = Object.values(beforeRead.entities.objects).find(obj =>
+    obj.type === 'mod:quendor:visitor_guide' && beforeRead.hero.inventory.includes(obj.id));
+assert.ok(guide);
+await imported.session.step('r');
+let page = await imported.session.step(guide.inventoryLetter);
+const passage = [];
+while (page.phase === 'prompt' && passage.length < 12) {
+    passage.push(page.screen.cells.map(row => row.map(cell => cell.ch).join('')).join('\n'));
+    page = await imported.session.step(' ');
+}
+assert.equal(page.phase, 'command');
+assert.match(passage[0], /A VISITOR'S GUIDE TO THE COLOSSAL CAVE/);
+assert.match(passage.join('\n'), /THE MIRROR BOX/);
+const afterRead = (await imported.session.exportLivesnap()).game.parts.global;
+assert.equal(BigInt(afterRead.time.moves), BigInt(beforeRead.time.moves) + 1n);
+assert.equal(afterRead.hero.conduct.literate, beforeRead.hero.conduct.literate + 1);
+assert.equal(afterRead.entities.objects[guide.id].quantity, guide.quantity);
+assert.ok(afterRead.hero.inventory.includes(guide.id));
+assert.doesNotMatch(JSON.stringify(afterRead.history), /THE MIRROR BOX/);
 imported.session.close();
 console.log('Base reference, fresh two-level handoff, modified state, undo branch and invalid records passed.');

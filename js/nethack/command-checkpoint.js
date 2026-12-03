@@ -8,6 +8,7 @@ export function captureCommand(program) {
     const statics = memory.commandStatics ??= [];
     memory.rememberCommandStatic ??= (at, size) => statics.push([at, memory.HEAPU8.slice(at, at + size)]);
     const staticCount = statics.length;
+    const capitalizedNames = {...env.capitalizedMonsterNames};
     const restoreExtension = env.extensions?.captureCommand?.();
     const restoreDescriptions = restoreExtension && captureMapDescriptions(env);
     const conduct = env.undoConduct;
@@ -43,6 +44,7 @@ export function captureCommand(program) {
             const [at, bytes] = statics[i];
             memory.HEAPU8.set(bytes, at);
         }
+        if (env.capitalizedMonsterNames) Object.assign(env.capitalizedMonsterNames, capitalizedNames);
         env.undoConduct = conduct;
         restoreDescriptions?.();
         restoreExtension?.();

@@ -71,7 +71,7 @@ export function createExtensionCatalogue(modules = []) {
         choices,
         install(namespaces, environment) {
             if (environment.memory) game = extensionGame(environment);
-            installed = installExtensions(choices.filter(choice => enabled.has(choice.id)), namespaces, game?.api);
+            installed = installExtensions(choices.filter(choice => enabled.has(choice.id)), namespaces, game?.apiFor);
             return installed;
         },
         get installed() { return installed; },
@@ -132,4 +132,13 @@ export function showExtensionMenu(environment, role) {
     memory.view.setInt16(field('curx'), x, true);
     memory.view.setInt16(field('cury'), y, true);
     return true;
+}
+
+export function dispatchPositionEvent(environment, event, x, y) {
+    const catalogue = environment.extensions;
+    if (!catalogue?.installed?.hasListeners(event)) return;
+    const hero = catalogue.installed.apis.values().next().value.hero();
+    const at = {x: hero.x, y: hero.y};
+    return catalogue.dispatch(event, event === 'hero_climb'
+        ? {at, level: hero.level} : {from: at, to: {x, y}, level: hero.level});
 }

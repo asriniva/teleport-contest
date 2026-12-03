@@ -1292,6 +1292,7 @@ export function doup()
     }
 
     if (!stway || (stway && !stway.up)) {
+        if (C.extensionClimb?.() === false) return C.ECMD_TIME;
         C.You_cant("go up here.", C.varargs(85));
         return C.ECMD_OK;
     }

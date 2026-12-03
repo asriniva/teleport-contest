@@ -216,7 +216,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         env.filesystem.onChange = path => {
             if (path !== '/rng.log') invalidateRetry();
             // Binary saves can contain original allocation addresses.
-            if (alteredAllocationLayout && (path === '/nethack/save' || path.startsWith('/nethack/save/'))) rebuildSave = true;
+            if (alteredAllocationLayout && /^\/nethack\/(?:save(?:\/|$)|bon[^/]*$)/.test(path)) rebuildSave = true;
             if (path === '/nethack' || (path.startsWith('/nethack/') && shouldPersistGameFile(path)))
                 files = undefined;
         };

@@ -1,3 +1,4 @@
+import { dispatchPositionEvent } from './extensions.js';
 import { recordNativeRngCaller } from './native/rng-output.js';
 // One native HACK owner connects movement, travel, shared state and direct calls.
 import abi from './hack-abi.json' with { type: 'json' };
@@ -128,12 +129,7 @@ export function enableMovement(environment, layouts) {
     // Preserve the earlier provider's shared static buffer during original initialization.
     const prior = memory.readBytes(buffer, 5);
     environment.extensionHeroSenses = () => ({blind:!!getContext().Blind,hallucinating:!!getContext().Hallucination});
-    local.extensionMove = (event,x,y) => {
-        const catalogue = environment.extensions;
-        if (!catalogue?.installed?.hasListeners(event)) return;
-        const hero = catalogue.installed.apis.values().next().value.hero();
-        return catalogue.dispatch(event,{from:{x:hero.x,y:hero.y},to:{x,y},level:hero.level});
-    };
+    local.extensionMove = (event,x,y) => dispatchPositionEvent(environment,event,x,y);
     original.initializeHackData(getContext());
     memory.HEAPU8.set(prior, buffer);
     const names = abi.functions.filter(n => Object.hasOwn(publicFunctions.functions, n) && !environment

@@ -1,3 +1,6 @@
+import layouts from '../wasm/tu-layouts.json' with {type:'json'};
+import { extensionObjectActions } from './extension-objects.js';
+import { extensionMap } from './extension-map.js';
 import { glyphNumber } from './livesnap-glyph.js';
 import { permuteRectangles } from './extension-permute.js';
 import { gameGlobals, enumKey, enumIndex } from './livesnap-state.js';
@@ -29,9 +32,11 @@ export function extensionGame(env) {
             material:type?.material ?? enumKey('material',cls.oc_material), called:text(o.oextra?.oname), eroded:o.oeroded,
             artifact:(env.extensionTypes?.find('artifact',o.oartifact)?.key ?? installed().entityType('artifact',o.o_id))?.slice(4) ?? null, locked:!!o.olocked, broken:!!o.obroken };
     }
+    function monsterKey(m) {
+        return env.extensionTypes ? env.extensionTypes.find('monster',m.data.pmidx)?.key : installed().entityType('monster',m.m_id);
+    }
     function monster(m) {
-        if (!m || m.mhp <= 0) return null;
-        const id = env.extensionTypes?.find('monster',m.mnum)?.key ?? installed().entityType('monster',m.m_id);
+        const id = monsterKey(m);
         const type = id && installed().type('monster',id);
         const name = type?.name ?? (type ? type.id.split(':')[1].replaceAll('_',' ') : text(m.data.pmnames[0]));
         return { mid:m.m_id,name,type:type?.id ?? name,called:text(m.mextra?.mgivenname),
@@ -114,7 +119,35 @@ export function extensionGame(env) {
         call('show_glyph',x,y,underlying);
         return !!((sx===u.ux && sy===u.uy) || level.monsters[sx][sy] || level.objects[sx][sy]);
     }
+    function passageLines(text) {
+        if (typeof text !== 'string' || text.length > 65536 || /[^\x20-\x7e\n]/.test(text))
+            throw TypeError('A passage must be printable ASCII and newlines, at most 65536 bytes');
+        const lines = [];
+        for (let line of text.replace(/\n$/, '').split('\n')) {
+            while (line.length > 76) {
+                const space = line.lastIndexOf(' ', 76);
+                const end = space < 0 ? 76 : space;
+                lines.push(line.slice(0, end));
+                line = line.slice(space < 0 ? 76 : end + 1);
+            }
+            lines.push(line);
+        }
+        return lines;
+    }
     const ops = {
+        passage(lines) {
+            const win = call('create_nhwindow', layouts.wintty.NHW_MENU);
+            env.transport.scoped(() => {
+                const buffer = env.transport.stackAlloc(77);
+                for (const line of lines) {
+                    env.memory.writeString(buffer, line);
+                    call('putstr', win, 0, buffer);
+                }
+            });
+            call('display_nhwindow', win, 0);
+            call('destroy_nhwindow', win);
+        },
+        ...extensionObjectActions(env,G,V,object),
         reflect,
         hurtle:(dx,dy,distance)=>call('hurtle',dx,dy,distance,0),
         teleport(x,y) {
@@ -149,13 +182,15 @@ export function extensionGame(env) {
         journal.push({name,args:structuredClone(args)});
         return ops[name](...args);
     };
+    const {isLit,...mapActions}=extensionMap(env);
     const api = {
         hero, moves:()=>Number(G('svm').moves),objects_at:(x,y)=>inMap(x,y)?chain(level.objlist,'nobj').filter(o=>o.ox===x&&o.oy===y).reverse().map(object):[],
-        monsterAt:(x,y)=>inMap(x,y)?monster(level.monsters[x][y]):null,
+        monsterAt(x,y){const m=inMap(x,y)&&level.monsters[x][y];return m&&m.mhp>0?monster(m):null;},
         monster:{current(id){const m=monByID(id);return m?{...monster(m),hp:m.mhp,max_hp:m.mhpmax}:null;}},
-        map:{ getmap, reflect:effect('reflect'), unreflect:effect('unreflect'), permuteRectangles:effect('permuteRectangles'), canSee:(x,y)=>inMap(x,y)&&!!(nativeStateFor(env).visibilityState.read(y,x)&2) },
+        map:{ getmap, isLit, ...Object.fromEntries(Object.keys(mapActions).map(name=>[name,async (...args)=>effect(name)(...args)])), reflect:effect('reflect'), unreflect:effect('unreflect'), permuteRectangles:effect('permuteRectangles'), canSee:(x,y)=>inMap(x,y)&&!!(nativeStateFor(env).visibilityState.read(y,x)&2) },
         ...Object.fromEntries(Object.keys(ops).map(key=>[key,effect(key)]))
     };
+    Object.assign(ops,mapActions);
     function dispatch(event,payload) {
         const store=installed();
         if(!store?.hasListeners(event))return;
@@ -171,6 +206,26 @@ export function extensionGame(env) {
         if (event === 'level_leave') reflections.clear();
         return result;
     }
+    const liveMonster = m => V.record('struct monst',env.address(m));
+    const state = nativeStateFor(env);
+    state.extensionMonsterTurn = (target,run,offMap) => {
+        if (!installed()?.hasListeners('monster_action')) return run(target);
+        const m = liveMonster(target);
+        if (!monsterKey(m)) return run(target);
+        if (dispatch('monster_action',{...monster(m),phase:'before'}) === false) return 0;
+        if (m.mhp <= 0) return 1;
+        const result = run(target);
+        if (m.mhp > 0 && !offMap(target)) dispatch('monster_action',{...monster(m),phase:'after'});
+        return result;
+    };
+    state.extensionAttackMonster = (target,kind) => {
+        const m = liveMonster(target);
+        if (installed()?.hasListeners('attack_monster') && monsterKey(m)
+            && dispatch('attack_monster',{...monster(m),kind}) === false) return false;
+        if (installed()?.hasListeners('hero_attack_monster')) return dispatch('hero_attack_monster',{...monster(m),kind});
+    };
+    state.extensionMonsterLifesave = target => installed()?.hasListeners('monster_lifesave')
+        && dispatch('monster_lifesave',monster(liveMonster(target)));
     function captureCommand() {
         const saved = structuredClone(reflections), restore = installed()?.captureCommand();
         return () => {
@@ -179,5 +234,15 @@ export function extensionGame(env) {
             restore?.();
         };
     }
-    return {api,dispatch,captureCommand};
+    env.extensionReadObject = ptr => {
+        const obj = V.record('struct obj', ptr);
+        if (!env.extensionTypes?.find('object', obj.otyp)) return;
+        return dispatch('object_used', {...object(obj), how:'read'}) ?? false;
+    };
+    const apiFor = (owner, namespace=owner) => ({...api,
+        passage: async text => effect('passage')(passageLines(text)),
+        createObject:(...args)=>effect('createObject')(namespace,...args),
+        consume:id=>effect('consume')(namespace,id),
+        setLock:(...args)=>effect('setLock')(namespace,...args)});
+    return {apiFor,dispatch,captureCommand};
 }

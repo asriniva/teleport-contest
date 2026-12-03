@@ -1,4 +1,5 @@
 import { createNativeRecordViews } from './native/record-views.js';
+import { readSavedTerrain, writeSavedTerrain } from './livesnap-level.js';
 import { enums, enumIndex, enumKey, gameGlobals } from './livesnap-state.js';
 
 const losses = ['none', 'other', 'dropped', 'stolen', 'destroyed'];
@@ -146,7 +147,7 @@ function objectState(env, c, row, placement, writing) {
     if(!writing){
         if(c.bypass)residual('bypass',1);
         if(c.usecount && kind!=='novel' && kind!=='spellbook study')residual('usecount',c.usecount);
-        if(!['large box','chest','ice box'].includes(def.key) && c.olocked){
+        if(!['large box','chest','ice box'].includes(def.baseIndex == null ? def.key : enums.object[def.baseIndex].key) && c.olocked){
             delete row.condition.locked;residual('olocked',1);
         }
         for(const [meaning,field,name] of [['broken','obroken','broken'],['hazard','otrapped','hazardActive']]){
@@ -257,7 +258,7 @@ function monsterExtra(env,c,row,writing,allocate){
         if(writing)p[field]=enumIndex(group,r[key]);else r[key]=enumKey(group,p[field]);
     }
     function coord(p,r,key){if(writing)[p.x,p.y]=r[key];else r[key]=[p.x,p.y];}
-    for(const [key,field] of [['shopkeeper','eshk'],['priest','epri'],['minion','emin'],['pet','edog'],['bones','ebones']]){
+    for(const [key,field] of [['shopkeeper','eshk'],['priest','epri'],['minion','emin'],['pet','edog'],['bones','ebones'],['vaultGuard','egd']]){
         if(writing ? !extra[key] : !c.mextra?.[field])continue;
         const r=writing?extra[key]:(extra[key]={}),mx=ensure();
         if(writing)mx[field]=allocate('struct '+field);
@@ -267,6 +268,32 @@ function monsterExtra(env,c,row,writing,allocate){
             p.parentmid=c.m_id;
         }else r.parentMonster=row.id;
         if(key==='pet'){petState(p,r,writing,row.id);continue;}
+        if(key==='vaultGuard'){
+            transfer(p,r,{restoreCursor:'fcbeg',constructedLength:'fcend',warningCount:'warncnt',dropGoldDemandCount:'dropgoldcnt'},writing);
+            transfer(p,r,{released:'gddone'},writing,'bool');
+            transfer(p,r,{witnessFlags:'witness'},writing,'long');
+            level(p.gdlevel,r,'homeLevel');
+            if(writing){
+                p.vroom=Number(r.vaultRoom.slice(5));
+                [p.gdx,p.gdy]=r.goal;
+                [p.ogx,p.ogy]=r.previousPosition;
+            }else{
+                r.vaultRoom='room:'+p.vroom;
+                r.goal=[p.gdx,p.gdy];
+                r.previousPosition=[p.ogx,p.ogy];
+            }
+            if(p.fcbeg<0 || p.fcbeg>p.fcend || p.fcend>p.fakecorr.length ||
+                (writing && (r.fakeCorridor?.length??0)!==p.fcend))throw Error('Invalid Livesnap vault corridor extent');
+            for(let i=0;i<p.fcend;i++){
+                const cell=p.fakecorr[i];
+                if(writing){
+                    const entry=r.fakeCorridor[i];
+                    [cell.fx,cell.fy]=entry.position;
+                    [cell.ftyp,cell.flags]=writeSavedTerrain(entry.state);
+                }else (r.fakeCorridor??=[]).push({position:[cell.fx,cell.fy],state:readSavedTerrain(cell.ftyp,cell.flags)});
+            }
+            continue;
+        }
         if(key==='bones'){
             enumField(p,r,'role','role','role');enumField(p,r,'race','race','race');enumField(p,r,'species','mnum','monster');
             const align=r.oldAlignment??={};enumField(p.oldalign,align,'type','type','alignment');
@@ -314,7 +341,6 @@ function monsterExtra(env,c,row,writing,allocate){
             if(!writing)(r.bill??=[]).push(entry);
         }
     }
-    if(writing?extra.vaultGuard:c.mextra?.egd)unsupported('vault guard extra');
     const a=row.appearance,kinds=['self','map feature','object','monster'],groups=[null,'mapSymbol','object','monster'];
     const kind=writing?index(kinds,a.kind):c.m_ap_type&7;
     if(writing){

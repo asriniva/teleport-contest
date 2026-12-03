@@ -1,3 +1,136 @@
+## Binary bones, naming state and Quendor objects
+
+The JS adapter rebuilds binary bones files through the original allocation
+sequence when an internal replay changed addresses. These files contain
+native pointers just as save files do. All 1,953 observations and persistent
+files in the ten segments of seed 0030 matched uninterrupted JS in 36.8 s.
+The random-text binding and private command checkpoint also restore the lazy
+capitalized-monster-name cache. Inventory creation of the unique egg previously
+reused a stale address after rewind. Cold and rewound runs now show the same
+named item and export its identification and lock state.
+
+The JS extension host dispatches kick at the native target square and climb
+at the native failed-upstairs check. The supplied Guardian responds to a kick,
+and climbing the Quarry tree spends a turn and drops the unique locked egg.
+The host binds object actions to the module's namespace. Creation uses native
+allocation, artifact naming, identification and placement. Lock changes update
+native box fields and refresh the inventory or floor square. Consumption uses
+native removal and preserves the originating module's artifact for recreation.
+The object initialization and naming bindings recognize module types and the
+Livesnap codec follows the declared box prototype when exporting its lock.
+The Quendor map regression verifies the tree drop across a handoff. The object
+regression exercises duplicate refusal, floor consumption and inventory recreation.
+Nested-container weight changes and the full egg-to-canary sequence have not
+been verified in a campaign replay. These are workspace JS changes.
+
+## Ordinary Livesnap vault escort
+
+The JS monster codec in `js/nethack/livesnap-entities.js` now exports and
+restores an active vault guard's ownership, goals, unbiased room index, home
+level, warning and demand counters, release and witness flags, and ordered
+temporary corridor with its restoration cursor. `js/nethack/livesnap-level.js`
+shares the terrain and flag projection between that corridor and the level map.
+Previously a vault guard stopped an otherwise ordinary game from exporting.
+
+`scripts/test-phase2-vault-handoff.mjs` recreates seed 12 to input 276, when
+the guard demands the hero's hidden gold. A fresh engine restores this
+checkpoint and continues the interaction. All 31 remaining screens, cursors,
+animations and core RNG calls matched a newly recorded local Phase II C run
+through the guard's disappearance. The archived recording has a different
+final More prompt, so the default regression compares its first 30 keys.
+This exercises a one-cell saved corridor; longer saved corridors and
+nonzero witness flags have no independent recording in this check.
+
+## Monster turns, Guardian attacks and lifesaving
+
+This workspace connects the Phase II monster hooks to the existing JS game.
+`js/nethack/extension-game.js` builds the event's monster view from its
+current species and dispatches through the existing callback journal.
+`js/nethack/native/monster-movement.js` and `js/ported/monmove.js` bracket
+the native turn for module-owned monsters, including frozen monsters. A
+refused turn skips the AI and the after callback. An allowed turn emits
+the after callback only if the monster is still alive and on the map.
+
+`js/nethack/native/uhitm.js` and `js/ported/uhitm.js` check melee after
+the safe-pet handling and before confirmation. Thrown and kicked hits check
+at the start of `hmon`. A module-owned target gets `attack_monster` first.
+An allowed attack then reaches `hero_attack_monster` for any target.
+`js/nethack/native/monster-lifecycle.js` and `js/ported/mon.js` ask
+`monster_lifesave` only after the native amulet lookup finds none.
+Acceptance restores movement and full hit points with a maximum of at
+least ten, before native death accounting. The hooks draw no RNG themselves.
+
+`scripts/test-phase2-monster-hooks.mjs` calls the native entry points on
+the supplied Quendor save. The bundled Guardian handler refused melee and
+projectile damage, set its flight and bounce flags, performed its hurtle,
+and survived native death with restored movement and ten hit points.
+Synthetic listeners checked target filtering, veto ordering and both
+frozen-turn phases. All four official worked segments matched their screens,
+RNG and checkpoints. The unscored replay does not establish the scored
+Quendor session time limit. Magic, applied weapons, thrown potions, monster-fired
+missiles and per-slot monster attacks on the hero remain separate hook
+sites. This check did not exercise the rest of the Quendor campaign.
+
+## Reading module books and scrolls
+
+The JS host in `js/nethack/extension-game.js` dispatches the kit's
+`object_used` event for a native module-owned book or scroll being read.
+`js/nethack/read.js` binds the object pointer. The two call sites in
+`js/ported/read.js` run after literacy conduct for books and after wisdom
+exercise for scrolls. A handled book stays in inventory unless its handler
+returns `"used_up"`. The native scroll reader retains its normal consumption
+and identification order. An unhandled book or scroll prints the corresponding
+native fallback message and spends the turn.
+
+`api.passage` validates printable ASCII and newlines up to 65536 bytes,
+wraps at the kit's 76-column limit, and uses a native menu window with
+`putstr`, `display_nhwindow` and `destroy_nhwindow`. Paging uses ordinary
+TTY input and leaves passage text out of message history.
+
+The public-adapter regression in `scripts/test-phase2-livesnap.mjs` takes
+the Guide from its floor square in the published Quendor save and reads it.
+The three pages include the Guide heading and Mirror Box section. The
+original book remains in inventory, literacy increases by one, and one turn
+passes. A separate imported branch with a module Leaflet in inventory showed
+its welcome and final line on one page with the same conduct, time, and
+retention behavior. A fresh launch through the worked Quendor sequence also
+produced all three Guide pages. Test handlers returning `false` and
+`"used_up"` respectively retained the book with “Nothing happens.” and
+removed it from inventory. A synthetic module scroll based on the native
+scroll of identify was consumed for both handler returns, with the native
+strange-feeling line for an unhandled read. The bundled replay has no module
+scroll example.
+
+## Runtime map actions and random objects after Livesnap import
+
+The JS extension host exposes the five runtime map methods used by the
+Quarry and Reservoir in `js/nethack/extension-game.js` and
+`js/nethack/extension-map.js`. `isLit` reads cell and temporary lighting.
+`reveal` writes hero memory in native premap order, including boulders and
+traps, then repaints currently visible squares. `setStructure` checks
+native door obstructions and refuses occupied or raft-supported water.
+`setTerrain` changes the native terrain and runs liquid or floor effects.
+Both update native vision and repaint the square. `setDescription` edits
+the existing persistent description, using the native color-options parser
+in `js/nethack/map-descriptions.js` for aliases. Mutations run through the
+existing gameplay callback journal when a callback resumes.
+
+`js/nethack/livesnap-world.js` rebuilds the native object-class bounds and
+probability sums after installing saved object probabilities. This matches
+the ranges computed during new-game initialization and preserves the saved
+appearance order. Previously a real random object request during level
+generation after import could divide by zero.
+
+`scripts/test-phase2-extension-map.mjs` imports the supplied Quendor save,
+uses native level teleport to generate the Quarry, positions the hero for
+the authored seam, hall and golden-tree events, and checks the changed door,
+map memory, trap and unique locked egg after handoffs. The Base and multilevel
+Livesnap suite passed. A separate native Quarry probe checked temporary
+lighting, occupied and raft-supported structure refusals, empty moat/floor
+conversion, description alias equality and clearing, and trap mapping with
+zero RNG calls across those operations. Occupied liquid hazards, raft
+movement and the full Reservoir sequence were not verified by these checks.
+
 ## Bounded rollback checkpoints
 
 `phase2-adapter.mjs` can resume ordinary Base inputs from up to four recent

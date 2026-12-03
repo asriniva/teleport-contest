@@ -218,7 +218,7 @@ function obj_is_pname(obj) {
     obj = C.argument(obj, "struct obj *");
     if (Number(!!(Number(!((obj).oartifact)) || Number(!((Number(!!(((obj)).oextra && ((((obj)).oextra).oname))))))))) return (C.char(0));
     if (Number(!!(Number(!((C.program_state).gameover)) && Number(!((C.iflags).override_ID))))) {
-        if (not_fully_identified(obj)) return (C.char(0));
+        if (C.artifactNameKnowledge ? C.artifactNameKnowledge(obj,not_fully_identified) : not_fully_identified(obj)) return (C.char(0));
     }
     return (C.char(1));
 }
