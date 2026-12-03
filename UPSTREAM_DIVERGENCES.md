@@ -1,3 +1,16 @@
+## Export after a counted undo
+
+The session adapter now advances the closest retained command to the chosen
+undo point before exporting. During reconstruction it suppresses prompt
+prediction and checks the read type, screen, cursor and RNG count. If any
+of those differ, it rebuilds from the original session.
+
+On the official Quendor import plus 81 redraws, exporting one input beyond a
+retained checkpoint took 65–67 ms locally, down from 6,428 ms. All game parts
+and the input sequence matched. Redoing 18 moves, redoing one more, and
+branching with a wait reproduced the original observations. The undo suite
+passed. Private timeout rates remain unmeasured.
+
 ## Terrain status and container generation after Livesnap import
 
 The presentation importer classifies the restored hero square before
