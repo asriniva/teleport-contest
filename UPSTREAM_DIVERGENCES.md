@@ -1,3 +1,34 @@
+## Stop native movement after a hero-step listener relocates the hero
+
+In `js/ported/hack.js` and its native owner
+`js/nethack/native/hero-movement.js`, `domove_core` now records the hero's
+position before dispatching `hero_step`. A veto still cancels the move.
+When a listener accepts the step after moving the hero itself, native
+movement returns with the turn counted, following the published extension
+API contract. Previously a paddle east from [47,10] moved the Reservoir
+raft to [48,10] and then advanced the hero again into the moat. The hero's
+dagger rusted and the hero scrambled ashore at [49,9]. The authored module,
+C sources and the float-state representation are unchanged.
+
+`scripts/test-phase2-extension-map.mjs` now boards the raft from a prepared
+shoreline position on a genuinely generated Reservoir, saves while afloat,
+then compares complete observations after paddling and stepping ashore
+with a fresh Livesnap engine. The raft stays in the water at [48,10] and
+the hero reaches dry land at [48,9]. The rest of that test and all four
+official example segments also passed.
+
+A separate campaign-route check generated the Reservoir from the public
+Quendor checkpoint. Setup placed the generated hose and folded raft in
+inventory and positioned the hero at the compressed-air fixture. Ordinary
+`#dip` inflated the raft. The hero pushed it through both office-route doors,
+fought intervening monsters, launched at [40,13], boarded, paddled to [41,13]
+and stepped ashore at [41,12]. Across the afloat save, observations and RNG
+matched the uninterrupted continuation. Item acquisition, completing the dam
+puzzle, and the waterfall transfer were not part of this route. The old
+full HACK policy generator assertion also fails on unchanged HEAD; the
+three-line movement change was applied to both owners. Public score impact
+is unmeasured.
+
 ## Starting horse preference across Livesnap
 
 The JS Livesnap exporter writes the native horse preference as `pony` and

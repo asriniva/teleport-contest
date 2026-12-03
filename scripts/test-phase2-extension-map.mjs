@@ -122,3 +122,36 @@ assert.equal(landedQuarry.game.manifest.currentLevel, quarry);
 assert.deepEqual(landedQuarry.game.parts.global.hero.position, [59,3]);
 assert.match(chuteMessages.join(' '), /slide down a long sooty coal chute/);
 console.log('The abandoned egg survives migration into the pirate’s sack and the coal chute lands at the Quarry exit.');
+
+// Start at a generated Reservoir shore with the raft ready to board. Paddling
+// relocates the hero in hero_step, before the ordinary native movement finishes.
+const reservoir = await command(initial,'\x167\n');
+const riverHero = reservoir.game.parts.global.hero;
+riverHero.position = [46,10];
+riverHero.previousPosition = [46,10];
+const damState = save => save.game.parts.global.extensions[moduleState].moduleState.quendor;
+damState(reservoir).dam_raft = [47,10];
+const {session:crossing} = await importLivesnap(reservoir);
+let resumed;
+try {
+    const board = await crossing.step('l');
+    assert.match(board.screen.cells[0].map(c=>c.ch).join(''),/climb aboard/);
+    const aboard = await crossing.exportLivesnap();
+    assert.deepEqual(aboard.game.parts.global.hero.position,[47,10]);
+    ({session:resumed} = await importLivesnap(aboard));
+    for (const [key,position,message] of [
+        ['l',[48,10],/paddle smoothly/], ['k',[48,9],/step off the raft/]
+    ]) {
+        const observation = await crossing.step(key);
+        assert.deepEqual(await resumed.step(key),observation);
+        assert.equal(observation.phase,'command');
+        assert.match(observation.screen.cells[0].map(c=>c.ch).join(''),message);
+        const reached = await crossing.exportLivesnap();
+        assert.deepEqual(reached.game.parts.global.hero.position,position);
+        assert.deepEqual(damState(reached).dam_raft,[48,10]);
+    }
+} finally {
+    await resumed?.close();
+    await crossing.close();
+}
+console.log('Reservoir boarding, paddling and disembarking survive an afloat Livesnap handoff.');
