@@ -1,3 +1,17 @@
+## Inventory probing and monster-form level gains
+
+The inventory probe in `js/ported/zap.js` marks eggs as known, following
+upstream `49b203ed8`. After self-probing with a wand, the inventory names
+a cockatrice egg by species. The previous display said only “an egg”.
+The level-gain routine in `js/ported/exper.js` adds the rolled monster HP
+increment to the form's maximum, following `0eb53d9e7`. Previously it
+passed the old maximum to the HP setter, discarding the gain at full health.
+
+Two fresh seed-2026 C recordings matched the public adapter for all 42
+egg-probing and 44 red-dragon level-gain observations, including screens,
+cursors, animation frames and ordered RNG. The level gain raised the
+dragon from 102 to 110 HP. Other monster forms were not replayed.
+
 ## Alternate names in wizard wishes
 
 Upstream commits `8695c4959` and `910db2ea3` added six wish spellings.

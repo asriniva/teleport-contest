@@ -572,7 +572,7 @@ export function probe_objchain(otmp) {
             ((otmp).lknown = C.uint(1));
             if (Number(!((Number(!!(Number(((otmp)).otyp == C.LARGE_BOX) && Number(((otmp)).spe == 1))))))) ((otmp).cknown = C.uint(1));
         }
-        else if (Number((otmp).otyp == C.TIN)) ((otmp).known = C.uint(1));
+        else if (otmp.otyp == C.TIN || otmp.otyp == C.EGG) otmp.known = C.uint(1);
     }
 }
 
