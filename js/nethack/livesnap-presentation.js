@@ -5,6 +5,7 @@ import { readWishHistory, writeWishHistory } from './zap.js';
 import layouts from '../wasm/tu-layouts.json' with {type:'json'};
 import { optionLines } from './livesnap-options.js';
 import { transferMenuOptions } from './livesnap-menu-options.js';
+import { transferSymbolOptions } from './livesnap-symbol-options.js';
 import { glyphRecord, glyphNumber } from './livesnap-glyph.js';
 
 const messageKinds=['none','one item here','tower of flame','caught in explosion','enveloped in gas','object glows',
@@ -136,6 +137,7 @@ export function readPresentation(env,history,screen) {
     const names=G('gs').symset;
     if(names[0].name)displayOptions.primarySymbolSet=env.memory.readString(names[0].name);
     if(names[1].name)displayOptions.rogueSymbolSet=env.memory.readString(names[1].name);
+    transferSymbolOptions(env,displayOptions,false);
     return {format:'nethack-livesnap-presentation-1',schemaVersion:1,partId:'presentation',
         terminal:{columns:display.cols,rows:display.rows},messageWindow,drawnGlyphs,displayOptions,
         ...Object.keys(mapWindow).length&&{mapWindow},...storedTime!==G('svm').moves&&{statusTimeShown:String(storedTime)}};
@@ -206,7 +208,7 @@ export function writePresentation(env, presentation, global) {
         }
         symbolsChanged=true;
     }
-    if(symbolsChanged || G('gc').currentgraphics!==activeSet)call('assign_graphics',activeSet);
+    if(transferSymbolOptions(env,d,true) || symbolsChanged || G('gc').currentgraphics!==activeSet)call('assign_graphics',activeSet);
     if(global.gameplayFlags.terrainStatus)call('classify_terrain');
     call('status_initialize',1); // Reassess fields after restoring options and polymorph.
     call('docrt_flags',1); // Refresh status without recomputing remembered glyphs.

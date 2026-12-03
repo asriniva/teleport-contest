@@ -1,5 +1,13 @@
 ## Active Phase II profile and validation
 
+The JS symbol-option adapter uses NetHack's symbol-name table to transfer
+primary and Rogue overrides independently. It preserves a common boulder
+character and differing per-set boulder choices across fresh imports. Tests
+covered room, sink, altar and boulder overrides over conflicting startup
+options, with named DECgraphics and subsequent inventory and map observations.
+This check covers byte-valued symbols. Unicode and per-glyph RGB rules have
+a separate representation.
+
 The JS Livesnap presentation adapter restores named primary and Rogue symbol
 sets before drawing the imported game. DECgraphics, IBMgraphics and default
 exchanges matched the uninterrupted screen immediately and through eight
