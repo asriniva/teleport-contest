@@ -519,12 +519,12 @@ function tty_player_selection() {
  * Always called after init_nhwindows() and before
  * init_sound_disp_gamewindows().
  */
-function tty_askname() {
+function tty_askname(saved) {
     C.declareStatic("tty_askname.who_are_you", "const char[14]", C.literal("Who are you? "));
     let c;
-    let ct;
-    let tryct = 0;
-    if (Number(!!((C.iflags).wc2_selectsaved && Number(!((C.iflags).renameinprogress))))) switch (C.restore_menu(C.BASE_WINDOW)) {
+    let ct = saved?.length ?? 0;
+    let tryct = saved?.tries ?? 0;
+    if (!saved && Number(!!((C.iflags).wc2_selectsaved && Number(!((C.iflags).renameinprogress))))) switch (C.restore_menu(C.BASE_WINDOW)) {
         case (C.int((-1))):
             bail(C.literal("Until next time then..."));
 /* quit */
@@ -538,19 +538,28 @@ function tty_askname() {
 /* svp.plname[] has been set */
     }
 /* SELECTSAVED */
-    C.callLocal(tty_putstr, C.BASE_WINDOW, 0, C.literal(""));
+    if (!saved) C.callLocal(tty_putstr, C.BASE_WINDOW, 0, C.literal(""));
     do {
-        if (Number((tryct = C.int((tryct + 1))) > 1)) {
-            if (Number(tryct > 10)) bail(C.literal("Giving up after 10 tries.\n"));
-            tty_curs(C.BASE_WINDOW, 1, C.int(C.long(((C.deref(C.ptrAdd(C.wins, C.BASE_WINDOW, "struct WinDesc *"), "struct WinDesc *")).cury - C.long(1)))));
-            C.callLocal(tty_putstr, C.BASE_WINDOW, 0, C.literal("Enter a name for your character..."));
-/* erase previous prompt (in case of ESC after partial response) */
-            (tty_curs(C.BASE_WINDOW, 1, C.int((C.deref(C.ptrAdd(C.wins, C.BASE_WINDOW, "struct WinDesc *"), "struct WinDesc *")).cury)), C.cl_end());
+        if (!saved) {
+            if (Number((tryct = C.int((tryct + 1))) > 1)) {
+                if (Number(tryct > 10)) bail(C.literal("Giving up after 10 tries.\n"));
+                tty_curs(C.BASE_WINDOW, 1, C.int(C.long(((C.deref(C.ptrAdd(C.wins, C.BASE_WINDOW, "struct WinDesc *"), "struct WinDesc *")).cury - C.long(1)))));
+                C.callLocal(tty_putstr, C.BASE_WINDOW, 0, C.literal("Enter a name for your character..."));
+                /* erase previous prompt (in case of ESC after partial response) */
+                (tty_curs(C.BASE_WINDOW, 1, C.int((C.deref(C.ptrAdd(C.wins, C.BASE_WINDOW, "struct WinDesc *"), "struct WinDesc *")).cury)), C.cl_end());
+            }
+            C.callLocal(tty_putstr, C.BASE_WINDOW, 0, C.staticCell("tty_askname.who_are_you").value);
+            tty_curs(C.BASE_WINDOW, C.int((BigInt(C.sizeof("const char[14]")))), C.int(C.long(((C.deref(C.ptrAdd(C.wins, C.BASE_WINDOW, "struct WinDesc *"), "struct WinDesc *")).cury - C.long(1)))));
+            (ct = 0);
         }
-        C.callLocal(tty_putstr, C.BASE_WINDOW, 0, C.staticCell("tty_askname.who_are_you").value);
-        tty_curs(C.BASE_WINDOW, C.int((BigInt(C.sizeof("const char[14]")))), C.int(C.long(((C.deref(C.ptrAdd(C.wins, C.BASE_WINDOW, "struct WinDesc *"), "struct WinDesc *")).cury - C.long(1)))));
-        (ct = 0);
-        while (Number(((c = C.callLocal(tty_nhgetch))) != 10)) {
+        saved = null;
+        while (true) {
+            try { c = C.callLocal(tty_nhgetch); }
+            catch (error) {
+                if (C.suspendNameInput) C.suspendNameInput(error, {length:ct,tries:tryct});
+                throw error;
+            }
+            if (c === 10) break;
             if (c === 63 && !ct && C.showExtensionMenu?.()) continue;
             if (Number(c == C.EOF)) (c = 27);
             if (Number(c == 13)) break;

@@ -56,7 +56,7 @@ export function createPagerBridge(layout){
     copyAnything:(a,b)=>copy(a,b,layout.anySize),copyGlyphInfo:(a,b)=>copy(a,b,layout.glyphinfoSize),copyCommandQueue:(a,b)=>copy(a,b,layout.commandSize),
     cell:(type,...v)=>cell(type,0,v[0],v.length>0),
     staticBuffer:key=>services.staticAddress(Object.keys(meta.statics).indexOf(key)),
-    staticString(key,value){if(!state.statics.has(key)){const p=env.staticBuffer(key);const n=meta.statics[key];const bytes=new TextEncoder().encode(value);if(bytes.length+1!==n)throw new Error('PAGER static source data changed');services.heap().set(bytes,p);services.heap()[p+bytes.length]=0;state.statics.set(key,p);}return state.statics.get(key);},
+    staticString(key,value){if(!state.statics.has(key)){services.moduleKey.invalidateCommandRetry?.();const p=env.staticBuffer(key);const n=meta.statics[key];const bytes=new TextEncoder().encode(value);if(bytes.length+1!==n)throw new Error('PAGER static source data changed');services.heap().set(bytes,p);services.heap()[p+bytes.length]=0;state.statics.set(key,p);}return state.statics.get(key);},
     staticStrings(key,values){if(!state.statics.has(key))state.statics.set(key,values.map(v=>typeof v==='string'?env.literal(v):v));return state.statics.get(key);},
     functionAddress:n=>n?services.functionPointer(meta.callbacks.indexOf(n)):0,
     m_at:(x,y)=>record('monster',services.m_at(x,y)),max:Math.max,min:Math.min,nhUse:()=>{},
@@ -68,7 +68,7 @@ export function createPagerBridge(layout){
    });
    env.invisexplain=env.staticString('invisexplain','remembered, unseen, creature');env.altinvisexplain=env.staticString('altinvisexplain','unseen creature');
    env.what_is_a_location=services.publicAddress();
-   if(!state.initialized){const bytes=new TextEncoder().encode(pager.what_is_a_location);if(bytes.length!==29)throw new Error('PAGER public source data changed');services.heap().set(bytes,env.what_is_a_location);services.heap()[env.what_is_a_location+bytes.length]=0;state.initialized=true;}
+   if(!state.initialized){services.moduleKey.invalidateCommandRetry?.();const bytes=new TextEncoder().encode(pager.what_is_a_location);if(bytes.length!==29)throw new Error('PAGER public source data changed');services.heap().set(bytes,env.what_is_a_location);services.heap()[env.what_is_a_location+bytes.length]=0;state.initialized=true;}
    const narrow=(v,t)=>{const q=t.desugaredQualType??t.qualType;
     if(t.qualType==='coord'){const c=localRecord('coord',layout.coordSize);copy(c,v,layout.coordSize);return c;}
     if(q==='struct objclass')return record('objclass',v);

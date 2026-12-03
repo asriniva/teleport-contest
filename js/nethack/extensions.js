@@ -1,3 +1,4 @@
+import { extensionGame } from './extension-game.js';
 import { installExtensions } from './extension-state.js';
 export { buildExtensionImports } from './extension-loader.js';
 
@@ -45,7 +46,7 @@ export function createExtensionCatalogue(modules = []) {
     const choices = records.map(readManifest);
     const byId = new Map(choices.map(choice => [choice.id, choice]));
     if (byId.size !== choices.length) throw new TypeError('Duplicate extension id');
-    let enabled, installed, explicit = false;
+    let enabled, installed, game, explicit = false;
 
     function select(ids, report) {
         enabled = new Set();
@@ -69,10 +70,13 @@ export function createExtensionCatalogue(modules = []) {
     return {
         choices,
         install(namespaces, environment) {
-            installed = installExtensions(choices.filter(choice => enabled.has(choice.id)), namespaces, environment.extensionAPI);
+            if (environment.memory) game = extensionGame(environment);
+            installed = installExtensions(choices.filter(choice => enabled.has(choice.id)), namespaces, game?.api);
             return installed;
         },
         get installed() { return installed; },
+        dispatch: (event, payload) => game?.dispatch(event, payload),
+        captureCommand: () => game?.captureCommand(),
         exportState: () => installed?.exportState(),
         restoreState: saved => installed.restoreState(saved),
         isEnabled: id => enabled.has(id),

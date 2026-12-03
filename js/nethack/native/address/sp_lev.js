@@ -2960,11 +2960,12 @@ function get_table_monclass(L)
 
 function find_montype(L,s,mgender)
 {
+    const moduleType = C.extensionTypeIndex?.('monster', s);
     const stackFrame=C.stackSave();
     try {
     let i; let mgendAddress=C.stackAlloc(4); WC5(mgendAddress,C.NEUTRAL);
-    (i=C.name_to_monplus(s,0,mgendAddress));
-    if(Number(!!(Number(i>=C.LOW_PM)&&Number(i<C.NUMMONS)))) {
+    (i=moduleType ?? C.name_to_monplus(s,0,mgendAddress));
+    if(Number(!!(Number(i>=C.LOW_PM)&&(moduleType || Number(i<C.NUMMONS))))) {
         if(Number(!!((Number((C.u64((R308(C.mons+Number(i)*C.sizes["struct permonst"])&C.u64(65536n))))!=C.u64(0n)))||(Number((C.u64((R308(C.mons+Number(i)*C.sizes["struct permonst"])&C.u64(131072n))))!=C.u64(0n)))))) (WC5(mgendAddress,(Number((C.u64((R308(C.mons+Number(i)*C.sizes["struct permonst"])&C.u64(131072n))))!=C.u64(0n)))?C.FEMALE:C.MALE));
  else (WC5(mgendAddress,(Number(RC5(mgendAddress)==C.FEMALE))?C.FEMALE:((Number(RC5(mgendAddress)==C.MALE))?C.MALE:((C.i32(C.rng_log_enabled())?((C.nativeRngCaller("sp_lev.c",3156,"find_montype"),C.rn2(2))):C.rn2(2))))));
         if(mgender) (WC5(mgender,RC5(mgendAddress)));
@@ -3229,6 +3230,8 @@ function get_table_objclass(L)
 /* find object otyp by text s (optionally considering oclass) */
 function find_objtype(L,s,oclass)
 {
+    const moduleType = C.extensionTypeIndex?.('object', s);
+    if (moduleType) return moduleType;
     oclass=C.i8(oclass);
     if(Number(!!(s&&C.i32(RC0(s))))) {
         let i;

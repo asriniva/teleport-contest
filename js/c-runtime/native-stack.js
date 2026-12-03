@@ -13,6 +13,7 @@ export function createNativeStack(memory,{chunkBytes=65536}={}){
   if(!chunk||bytes>chunk.capacity){
    // Only inactive chunks can be replaced. No live frame/reservation refers
    // beyond the current cursor.
+   memory.invalidateCommandRetry?.();
    if(chunk?.base)memory.free(chunk.base);
    chunk={base:0,capacity:Math.max(bytes,Math.min(chunkBytes,Math.max(16,memory.maximumBytes-16))),used:0};chunks[index]=chunk;
   }
@@ -20,6 +21,7 @@ export function createNativeStack(memory,{chunkBytes=65536}={}){
  }
  function materialize(chunk){
   if(!chunk.base){
+   memory.invalidateCommandRetry?.();
    let base=memory.malloc(chunk.capacity);
    if(!base&&chunk.used<chunk.capacity){base=memory.malloc(chunk.used);if(base)chunk.capacity=chunk.used;}
    if(!base)throw new RangeError('C stack allocation failed');chunk.base=base;

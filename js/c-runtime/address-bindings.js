@@ -89,7 +89,9 @@ export function createAddressBindings({
         },
         copyRecord: (to, from, bytes) => environment.memory.memmove(environment.address(to),
             environment.address(from), Number(bytes)),
+        beginStatic: () => environment.memory.invalidateCommandRetry?.(),
         staticString: (at, text, bytes) => {
+            environment.memory.invalidateCommandRetry?.();
             const data = Uint8Array.from(text, c => c.charCodeAt(0));
             if (data.length >= bytes) throw new Error('Static string extent mismatch');
             environment.memory.memset(at, 0, bytes);

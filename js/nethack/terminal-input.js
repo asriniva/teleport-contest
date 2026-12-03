@@ -147,6 +147,8 @@ export function enableTerminalInput(environment, layouts, { readKey } = {}) {
     };
     function waitForSpace(characters) {
         const allowed = text(characters);
+        environment.waitingForSpace = !!context.iflags.cbreak
+            && ((allowed && memory.readString(allowed).includes(' ')) || context.ttyDisplay?.dismiss_more === 32);
         try {
             return getline.xwaitforspace(allowed, context);
         } catch (error) {
@@ -159,6 +161,8 @@ export function enableTerminalInput(environment, layouts, { readKey } = {}) {
                 };
             }
             throw error;
+        } finally {
+            environment.waitingForSpace = false;
         }
     }
     waitForSpace.nativeDirect = true;

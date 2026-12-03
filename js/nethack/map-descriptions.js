@@ -70,6 +70,16 @@ export function getMapDescription(env,x,y) {
     return s?.levels.get(currentLevel(s))?.get(y*80+x);
 }
 
+export function captureMapDescriptions(env) {
+    const saved = owners.get(env);
+    // Entries are replaced as whole records by change().
+    const levels = saved && [...saved.levels].map(([id, rows]) => [id, [...rows]]);
+    return () => {
+        if (saved) saved.levels = new Map(levels.map(([id, rows]) => [id, new Map(rows)]));
+        else owners.delete(env);
+    };
+}
+
 export function forgetMapDescriptions(env,levelId) {
     owners.get(env)?.levels.delete(levelId);
 }

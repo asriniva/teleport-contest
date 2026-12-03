@@ -2958,13 +2958,14 @@ export function get_table_monclass(L)
 
 export function find_montype(L, s, mgender)
 {
+    const moduleType = C.extensionTypeIndex?.('monster', s);
     const stackFrame = C.stackSave();
     try {
     let i;
     let mgendAddress = C.stackAlloc(4);
     C.cell(mgendAddress, "int").value = C.NEUTRAL;
-    (i = C.name_to_monplus(s, 0, mgendAddress));
-    if (Number(!!(Number(i >= C.LOW_PM) && Number(i < C.NUMMONS)))) {
+    (i = moduleType ?? C.name_to_monplus(s, 0, mgendAddress));
+    if (Number(!!(Number(i >= C.LOW_PM) && (moduleType || Number(i < C.NUMMONS))))) {
         if (Number(!!((Number((C.u64((C.field(((C.mons + Number(i) * C.sizes["struct permonst"])), "permonst", "mflags2").value & C.u64(65536n)))) != C.u64(0n)))
             || (Number((C.u64((C.field(((C.mons + Number(i) * C.sizes["struct permonst"])), "permonst", "mflags2").value & C.u64(131072n)))) != C.u64(0n)))))) (C.cell(mgendAddress, "int").value = ((Number((C.u64((C.field(((C.mons + Number(i) * C.sizes["struct permonst"])), "permonst", "mflags2").value & C.u64(131072n)))) != C.u64(0n))) ? C.FEMALE : C.MALE));
             else (C.cell(mgendAddress, "int").value = ((Number(C.cell(mgendAddress, "int").value == C.FEMALE)) ? C.FEMALE : ((Number(C.cell(mgendAddress, "int").value == C.MALE)) ? C.MALE : ((C.i32(C.rng_log_enabled()) ? ((C.rng_log_set_caller(C.literal("sp_lev.c"), 3156, (C.literal("find_montype"))), C.rn2(2))) : C.rn2(2))))));
@@ -3242,6 +3243,8 @@ export function get_table_objclass(L)
 /* find object otyp by text s (optionally considering oclass) */
 export function find_objtype(L, s, oclass)
 {
+    const moduleType = C.extensionTypeIndex?.('object', s);
+    if (moduleType) return moduleType;
     oclass = C.i8(oclass);
     if (Number(!!(s && C.i32(C.cell(s, "char").value)))) {
         let i;

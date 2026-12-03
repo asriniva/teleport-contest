@@ -52,6 +52,18 @@ assert.deepEqual((await edited.session.step('\x1a')).screen, edited.observation.
 assert.equal((await edited.session.step('.')).turn, edited.observation.turn+1);
 await edited.session.close();
 
+const scripted = structuredClone(base);
+const script = scripted.game.parts.global.scriptState.data;
+script.callbacks = {commandBefore:['tutorial command filter'], levelEnter:['tutorial enter'],
+    levelLeave:['tutorial leave'], endTurn:['tutorial turn']};
+script.tutorialTransitionAvailable = false;
+const resumedScript = await importLivesnap(scripted);
+assert.deepEqual(resumedScript.observation.rng, []);
+const savedScript = (await resumedScript.session.exportLivesnap()).game.parts.global;
+assert.deepEqual(savedScript.scriptState.data, script);
+assert.deepEqual(savedScript.rng, scripted.game.parts.global.rng);
+await resumedScript.session.close();
+
 for (const damage of [
     record => { record.game.parts.global.hero.position = [400,4]; },
     record => { record.game.parts.global.unexpected = true; },
@@ -76,5 +88,8 @@ for (const {position:[x,y]} of landmarks.descriptions.filter(row => row.glyph===
 assert.deepEqual(imported.observation.rng,[]);
 const exported = await imported.session.exportLivesnap();
 assert.deepEqual(exported.game.parts[levelId].extensions[namespace],landmarks);
+for(const [section, fields] of Object.entries({knowledge:['objectTypeKnowledge'],progress:['artifacts','monsterVitality'],staticOverlays:['objectDefinitions']}))
+    for(const field of fields)
+        assert.deepEqual(exported.game.parts.global[section][field],quendor.game.parts.global[section][field]);
 imported.session.close();
 console.log('Base reference, fresh two-level handoff, modified state, undo branch and invalid records passed.');

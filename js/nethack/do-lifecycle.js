@@ -54,6 +54,7 @@ export function enableDoLifecycle(environment, layouts) {
                 return forwards.get(key);
             }
         });
+    local.extensionLevelEvent = (name, value) => environment.extensions?.dispatch(name, value);
     local.savelev = (file, ledger) => {
         if (environment.captureDepartingLevel) {
             const mode = ctypes.getField('struct nh_file', address(file), 'mode', 'int');

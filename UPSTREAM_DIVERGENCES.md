@@ -1,3 +1,157 @@
+## Phase II command retries and Quendor history
+
+The official worked runner passes segments 1–3, including 66 inputs in fresh
+Quendor, its lever animation, and its semantic checkpoint at boundary 77. The
+native rectangle permutation sets the displaced hero's previous position to the
+arrival square, leaves unseen terrain memory where the hero last saw it, and
+rebuilds each moved exclusion as ordered horizontal runs. Earlier mismatches
+described below are historical for this checkpoint.
+
+The native and ported getpos loops retain directional cursor movement and the
+adapter restores the original caller on selection or cancellation. The seed
+0361 and 0367 targeting prefixes matched 180 and 191 uninterrupted observations
+respectively, including their cursor positions. Full-session runs matched 366
+and 324 observations respectively.
+
+The standalone adapter keeps a private command-start checkpoint to resume nested
+input. It copies the C heap and allocator, random streams, stdio handles,
+message history, movement and turn state. This checkpoint is private to the
+current session. Undo history and portable Livesnap use their existing formats.
+
+- `phase2-adapter.mjs`, `js/nethack/command-checkpoint.js` and the associated
+  C-runtime bindings restore those owners and verify the previous prompt screen,
+  cursor, phase and RNG count before accepting another key. Lazy native globals,
+  first-use static data, Lua calls, native stack growth and file changes outside
+  the RNG log invalidate a retry. A binary save rebuilds the accepted inputs
+  with the original allocator layout. This preserved the exact compressed file
+  and all 99 observations across both seed 0013 save-and-restore segments.
+- At a tty space acknowledgment without an available checkpoint, the adapter
+  can read ahead up to eight spaces. It retains each observation and its storage
+  image until the caller accepts it. A different key resumes the accepted input
+  sequence. Rendering, input delivery, animation and random draws still run in
+  the game. The seven Base example observations, 36 uninterrupted input
+  boundaries and the undo/navigation/storage checks passed locally.
+- Completed asynchronous extension hooks can reuse the command checkpoint.
+  The extension store restores module state, entity labels, reflected positions
+  and map descriptions before replaying the recorded operations. Incomplete
+  asynchronous hook input uses a fresh reconstruction.
+- `status.js`, the BOTL source/native pair and the INSIGHT binding use the
+  selected Sokoban replacement's display name in level and achievement text.
+  `livesnap-presentation.js` exports the game's initialized Lua version buffer
+  as semantic history and initializes it on continuous import. The pinned C
+  build obtains these version constants without an interpreter. All history
+  fields from the fresh worked Quendor export matched the supplied checkpoint.
+- Seed 0002 completed all 595 observations in a local adapter timing of 39.3 s.
+  That recording previously exceeded 60 s before observation 243. Correctness
+  and elapsed time on the private Linux judge remain unverified. Other long
+  recordings still exceed the budget in local measurements.
+
+## Phase II startup name entry and saved Lua callbacks
+
+- The standalone window bridge and both JavaScript copies of
+  `tty_askname` retain the current byte count and attempt number when character
+  input pauses. Subsequent name edits use the original tty routine and buffer.
+  On name acceptance, startup replays once to return the name to its caller.
+  Role selection, confirmation and later startup prompts can still replay.
+  On seed0002 each of the five name letters took 0–1 ms locally, down from
+  roughly 0.5 s. All 20 compared observations matched uninterrupted execution,
+  including deletion, cancellation, re-entry and the first movement command.
+- `js/nethack/livesnap-callbacks.js` and the JS Livesnap reader and writer
+  project the four supported tutorial handlers from the live Lua callback
+  tables, check the native count cache and preserve the two one-shot gates.
+  Import registers handlers through NetHack's Lua API. The earlier count-only
+  export and empty-only import are retired. Importing a suspended tutorial
+  still needs the separate saved-level and tutorial-state implementation.
+  Public import/export preserved all four handlers, the disabled gates and
+  all RNG words with zero import draws. Registration and removal were also
+  exercised directly, and the restored command filter rejected save. A real Lua `nh.rn2(20)` advanced core RNG only and
+  repeated identically after restoration. The reserved Lua stream follows the
+  Livesnap rule for a fresh ISAAC64 seeded from the eight little-endian seed
+  bytes. Neither the reference source nor its compiled executable changes.
+
+## Phase II module type catalogs
+
+The standalone JS game now creates Quendor's stone Guardians with native type
+386, level 48 and 201/231 hit points. The generated actors have IDs 40 and 66,
+and the module species has two births in its own vitality row. The fresh level
+probe matched its first 2,511 recorded RNG draws. Importing the supplied
+Quendor checkpoint and exporting it again matched every object definition,
+object knowledge row, artifact progress row and monster vitality row. No new
+public score was measured for the type-table change. The integrated worked
+example reached the Quendor checkpoint at boundary 77, where the exported
+previous hero X coordinate was 24 and the reference expected 32.
+
+- The workspace modifies `phase2-adapter.mjs`, `js/standalone-recorder-adapter.js`,
+  `js/nethack/environment.js` and `native/record-views.js` to size the native
+  catalogs from the selected declarations before launching. Each actor points
+  at its own row. The tables start module monsters at 383, objects at 481 and
+  artifacts at 34. Artifact bookkeeping and monster vitality have the same
+  added capacity. Base random selection and shuffle loops retain their original
+  bounds. An ordinary game allocates the original sizes.
+- `js/nethack/extension-types.js`, `game-startup.js` and `livesnap-import.js`
+  copy the native prototypes and install the names, weights, costs, material,
+  attack array, stats, flags, resistance and declared color. Native
+  `mstrength` computes Quendor's five difficulties as 10, 7, 18, 50 and 12.
+  Artifacts receive their declared underlying object, name and cost.
+  `artifact.js` extends the native artifact routines' catalog bound.
+- `address-ports.js` and the `sp_lev`, `display`, `mondata` and `objnam`
+  source/native pairs resolve declared names during explicit creation, retain
+  monster gender selection and map the displayed type to its prototype.
+  A canary created through native makemon had index 384 and mapped to its
+  prototype glyph 9 (c) in its declared orange, color 9.
+  `item-naming.js` extends unclassed object wishes and novel-like book naming.
+  Native probes resolved “stone Guardian” to 386, wished for a leaflet of
+  native type 484 and resolved artifact 34 to “The Jewel-Encrusted Egg.”
+- `livesnap-entities.js` and `livesnap-world.js` use the actual catalog
+  indexes and transfer module knowledge, mutable definitions, discoveries and
+  vitality through the portable semantic keys. This supersedes the historical
+  use of a prototype index plus per-entity module identity for actor storage.
+  `scripts/test-phase2-livesnap.mjs` compares these complete tables across
+  a public import and export, together with its Base and two-level checks.
+- The standalone changes leave the pristine reference checkout untouched.
+  Remaining gaps include complete module box/container handling across all
+  translated macro call sites, module-dependent bones restrictions, custom
+  killer strings and a full test of every artifact action, raw native save,
+  wizard command and display path. Ordinary gameplay with a module type outside
+  the exercised cases has not been shown equivalent. The display address kernel
+  passes its generator check. A clean 9ea4209 checkout already reports
+  generator drift in sp_lev. Only the two type lookup routines changed there.
+
+## Phase II extension-built levels and Mirror Box gameplay
+
+Configured JavaScript levels now build through the standalone engine’s existing
+special-level coder. With the native module-type changes under validation, a
+local replay of the worked example matched the five Mirror Box animation frames
+and the following command screen (screens 70–75, all cells and cursors), and
+matched the first 2,511 Quendor RNG calls. The six-screen result does not
+establish complete example, catalogue, or public-score parity.
+
+- `js/nethack/lua-sandbox.js` and `extension-build.js` resolve registered
+  level filenames and run the selected module’s own builder. Builder arguments
+  go to native Lua des operations, entity identity, map descriptions, and the
+  game RNG in invocation order. The host records these operations and module
+  state for synchronous reconstruction at subsequent input boundaries. The
+  exposed builder calls and rectangular selections cover the exercised
+  builder. Other selection methods and nested builder callbacks are incomplete.
+- `extension-game.js`, `extension-state.js` and `extensions.js` connect
+  registered hooks to live hero, floor object, monster and map views, native
+  messages, questions, RNG and movement. The command, DO, hero-movement and
+  turn-loop adapters and their native and ported policies dispatch command
+  admission, step, bump, departure, arrival and end-of-turn events. The
+  dungeon overview resolves configured branch and special-level display names.
+  Other documented combat and item events, actor actions, and persistent
+  reflected-glyph overlays remain incomplete.
+- `extension-permute.js` moves the supplied rectangles, tile memory, room
+  bounds, occupants and selected level features, then redraws the native map.
+  It renders the configured weighted animation using captured display glyphs
+  and landmarks. Split rooms and arrival regions are checked, but composite
+  worms, pits and drawbridges, exclusion splitting and attached actors need
+  further work. Variant rectangles and callbacks outside the worked sequence
+  have not been verified.
+- Ran the extension selection/import/state tests and a fresh-launch Quendor
+  replay through the actual command loop. Neither the pristine C checkout nor
+  the compiled reference executable changes in this milestone.
+
 ## Phase II level map descriptions
 
 The worked Quendor import now reproduces the supplied command-boundary screen

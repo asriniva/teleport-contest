@@ -145,6 +145,8 @@ export function enableItemNaming(environment, layouts, { legacy, views }) {
     Object.defineProperty(naming, 'nativeContext', {
         get: () => objnamState(naming).environments.get(layouts.objnam)?.environment
     });
+    naming.extensionObjectBase = idx => environment.extensionTypes?.find('object',idx)?.baseIndex;
+    naming.extensionObjectCount = () => environment.extensionTypes?.groups.object.length ?? 0;
     const namingFunctions = Object.keys(objnam).filter(name => typeof objnam[name] === 'function' && Object
         .hasOwn(publicFunctions.functions, name) && !environment.hasFunction(name));
     environment.register('japanese-item-names', Object.fromEntries(namingFunctions.map(name => {

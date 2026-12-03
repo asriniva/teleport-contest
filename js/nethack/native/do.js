@@ -1587,6 +1587,8 @@ function goto_level(newlevel, at_stairs, falling, portal)
         C.lua_settop(C.gl.luacore, 0);
     }
 
+    const departure = {dnum:C.u.uz.dnum, dlevel:C.u.uz.dlevel};
+    C.extensionLevelEvent?.('level_leave');
     /* tethered movement makes level change while trapped feasible */
     if (C.u.utrap && C.u.utraptype == C.TT_BURIEDBALL)
         C.buried_ball_to_punishment(); /* (before we save/leave old level) */
@@ -1986,6 +1988,9 @@ function goto_level(newlevel, at_stairs, falling, portal)
     }
 
     C.pickup(1);
+    if (!C.program_state.gameover)
+        C.extensionLevelEvent?.('level_travel', {from:departure,
+            to:{dnum:C.u.uz.dnum, dlevel:C.u.uz.dlevel, x:C.u.ux, y:C.u.uy}, new_level:!!new_});
     return;
 }
 

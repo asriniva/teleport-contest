@@ -28,7 +28,7 @@ try {
     await game.session.close();
 }
 
-const sequence = ' .i Fh23s#version\n  ';
+const sequence = ' .i Fh23s#version\n  \x14  hjHkj.l\x14hj\x1b.';
 const expected = [];
 const stop = new Error('End of test input');
 const launch = await prepareRecorderLaunch(config, phase2RecordingProfile(config), DEFAULT_RECORDING_EPOCH);

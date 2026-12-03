@@ -149,6 +149,12 @@ export function enableWindowSystem(environment, layouts, terminalOptions) {
         ttyGlobals = Object.keys(schema.globals),
         ttyAddresses = ttyGlobals.map(environment.bindGlobal);
     Object.assign(t, {
+        suspendNameInput(error, saved) {
+            if (error === environment.lineInputExhausted) environment.resumeLineInput = () => {
+                environment.resumeLineInput = undefined;
+                return environment.transport.scoped(() => callWintty(t, L, 'tty_askname', saved));
+            };
+        },
         mapDescriptionGlyph: (x,y,glyph) => descriptionDrawing(environment,x,y,glyph),
         showExtensionMenu: () => environment.showExtensionMenu?.(),
         nativeOwner: owner,
