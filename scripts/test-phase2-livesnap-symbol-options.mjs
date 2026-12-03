@@ -26,3 +26,51 @@ for(const split of [false,true]){
     }
 }
 console.log('Ordinary primary, rogue and boulder overrides survive conflicting startup symbols.');
+
+const glyphConfig={...base.config,nethackrc:base.config.nethackrc+
+    '\nOPTIONS=glyph:G_room/17-34-51\nOPTIONS=glyph:G_sink:U+2603/black\n'+
+    'OPTIONS=glyph:G_hwall_sokoban:U+1234/blue\n'};
+const glyphGame=await createSession(glyphConfig);
+let glyphCopy;
+try{
+    await glyphGame.session.step(' ');
+    const record=await glyphGame.session.exportLivesnap(),display=record.game.parts.presentation.displayOptions;
+    assert.deepEqual(display.primaryCustomGlyphOverrides,[
+        {symbolSet:'DECgraphics',glyph:'g_hwall_sokoban',codePoint:0x1234},
+        {symbolSet:'DECgraphics',glyph:'g_room',color:'#112233'},
+        {symbolSet:'DECgraphics',glyph:'g_sink',codePoint:0x2603,color:'black'}]);
+    record.config.nethackrc=base.config.nethackrc+'\nOPTIONS=glyph:G_sink:U+2666/green\n';
+    glyphCopy=await importLivesnap(record);
+    assert.deepEqual((await glyphCopy.session.exportLivesnap()).game.parts.presentation.displayOptions,display);
+    for(const key of ':i\x1b..')assert.deepEqual(await glyphCopy.session.step(key),await glyphGame.session.step(key));
+}finally{
+    await glyphGame.session.close();
+    await glyphCopy?.session.close();
+}
+console.log('Custom glyphs retain exact RGB, Unicode and named-set defaults.');
+
+const inactive=structuredClone(base);
+const pending=[{symbolSet:'plain',glyph:'g_sink',codePoint:0x2603,color:'#112233'}];
+inactive.game.parts.presentation.displayOptions.primaryCustomGlyphOverrides=pending;
+const inactiveCopy=await importLivesnap(inactive);
+try{
+    assert.deepEqual((await inactiveCopy.session.exportLivesnap()).game.parts.presentation.displayOptions.primaryCustomGlyphOverrides,pending);
+}finally{await inactiveCopy.session.close();}
+for(const rule of [{...pending[0],glyph:'g_unknown_symbol'},{...pending[0],codePoint:0xd800}]){
+    inactive.game.parts.presentation.displayOptions.primaryCustomGlyphOverrides=[rule];
+    await assert.rejects(async()=>importLivesnap(inactive),/Invalid (custom glyph|Livesnap schema)/);
+}
+
+const boulderSave=structuredClone(base);
+boulderSave.game.parts.presentation.drawnGlyphs.push({
+    x:14,y:11,glyph:{kind:'object',detail:{kind:'object',object:'boulder'}}});
+const reference=await importLivesnap(boulderSave);
+try{
+    const altered=structuredClone(boulderSave);
+    altered.config.nethackrc=altered.config.nethackrc.replace('OPTIONS=symset:DECgraphics','OPTIONS=boulder:0');
+    const transferred=await importLivesnap(altered);
+    try{
+        assert.equal(reference.observation.screen.cells[12][13].ch,'`');
+        assert.deepEqual(transferred.observation,reference.observation);
+    }finally{await transferred.session.close();}
+}finally{await reference.session.close();}

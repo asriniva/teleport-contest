@@ -1,5 +1,17 @@
 ## Active Phase II profile and validation
 
+The JS file loader records a named symbol set's native glyph definitions so
+the Livesnap symbol adapter exports only player changes. The adapter transfers
+Unicode and color independently, including exact RGB and black. Saved inactive
+groups apply on first selection. Later switches discard active customizations
+as pinned C does. Command checkpoints retain the pending groups. Rebuilding a
+set also clears stale auxiliary symbols, fixing a destination boulder character
+that remained `0` instead of reverting to the default grave accent.
+Four native recordings (28 observations) and fresh-import continuations
+exercised ordinary symbols, DECgraphics and Enhanced1. A native probe
+confirmed the 44 built-in DECgraphics colors and switch behavior. Invalid
+glyph names and duplicate entries are covered by the focused suite.
+
 The JS extension host reconnects the current level's registered mirrors on
 Livesnap import and clears them on departure. The session adapter skips the
 duplicate reflection refresh when it re-enters a suspended input read. Hero

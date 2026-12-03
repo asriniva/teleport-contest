@@ -5,7 +5,7 @@ import { readWishHistory, writeWishHistory } from './zap.js';
 import layouts from '../wasm/tu-layouts.json' with {type:'json'};
 import { optionLines } from './livesnap-options.js';
 import { transferMenuOptions } from './livesnap-menu-options.js';
-import { transferSymbolOptions } from './livesnap-symbol-options.js';
+import { prepareSymbolSet, transferSymbolOptions } from './livesnap-symbol-options.js';
 import { glyphRecord, glyphNumber } from './livesnap-glyph.js';
 
 const messageKinds=['none','one item here','tower of flame','caught in explosion','enveloped in gas','object glows',
@@ -198,8 +198,7 @@ export function writePresentation(env, presentation, global) {
     const activeSet=Number(!!(rogue.dnum || rogue.dlevel) && uz.dnum===rogue.dnum && uz.dlevel===rogue.dlevel);
     let symbolsChanged=false;
     for(const [slot,name] of [d.primarySymbolSet,d.rogueSymbolSet].entries()){
-        const current=G('gs').symset[slot].name;
-        if((current?m.readString(current):null)===(name??null))continue;
+        if(!prepareSymbolSet(env,slot,name))continue;
         if(name){
             if(!call('load_symset',env.services.literal(name),slot))throw Error('Unknown symbol set '+name);
         }else{
