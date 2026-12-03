@@ -63,3 +63,13 @@ try {
     await continued.session.close();
 }
 console.log('Matched 7 Base example observations and ' + expected.length + ' uninterrupted input boundaries.');
+
+// The first probe identifies the trap before the native contents menu opens.
+const probe = await createSession(config);
+try {
+    let frame;
+    for (const key of ' \x17blessed trapped unlocked chest\n  \x17wand of probing\n  i\x1bde zf> ')
+        frame = await probe.session.step(key);
+    const title = frame.screen.cells[0].map(cell => cell.ch).join('').trim();
+    assert.equal(title,'Contents of a trapped unlocked chest containing 5 items:');
+} finally { await probe.session.close(); }

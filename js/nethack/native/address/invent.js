@@ -4873,15 +4873,11 @@ function cinv_doname(obj)
 {
     obj=C.ptr(obj);
     let result=C.doname(obj);
-    /*
-     * If obj->tknown ever gets implemented, doname() will handle this.
-     * Assumes that probing reveals the trap prior to calling us.  Since
-     * we lack that flag, hero forgets about it as soon as we're done....
-     */
     /* 'result' is an obuf[] but might point into the middle (&buf[PREFIX])
        rather than the beginning and we don't have access to that;
        assume that there is at least QBUFSZ available when reusing it */
-    if(Number(!!(C.i32(R114(obj))&&Number(C.u64((C.strlen(result)+BigInt((1*9))))<=C.u64(128))))) {
+    // doname already includes the trap adjective for an identified box.
+    if (R114(obj) && !C.boxTrapNamed(obj) && C.strlen(result) + 9n <= 128n) {
         /* obj->lknown has been set before calling us so either "locked" or
            "unlocked" should always be present (for a trapped container) */
         let p=C.strstri(result,C.literal(" locked")); let q=C.strstri(result,C.literal(" unlocked"));

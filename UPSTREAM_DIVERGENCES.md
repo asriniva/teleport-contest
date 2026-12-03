@@ -1,3 +1,35 @@
+## Taming food message
+
+The JS dog-eating routine in `js/ported/dogmove.js` and its execution copy
+in `js/nethack/native/dogmove.js` use the definite article when a visible
+monster devours taming food. The dogmove binding in `js/nethack/dogmove.js`
+uses the existing monster-name formatter with the article and suppression
+flags from upstream commit `f11b65c68`. This produces “The little dog
+devours the tripe ration.” Ordinary pet eating retains its original naming
+call. The change is limited to the dogmove portion of the upstream commit.
+
+A targeted C recording previously differed at input 41 (“Your little dog”).
+After the change all 43 observations matched for terminal screen, animation
+frames and RNG. The targeted recording used an unnamed dog.
+
+## Contents title for a probed chest or large box
+
+`js/ported/invent.js` and its native bound copy in
+`js/nethack/native/address/invent.js` follow the pinned C fix `9d18b45ff`.
+`cinv_doname` now skips the extra trap adjective when `doname` has already
+named the trap. `js/nethack/bindings/invent.js` reads the object's `dknown`
+and `tknown` flags and its type using the existing native object layouts.
+The change affects the contents title. The recorder build and data are
+unchanged.
+
+On seed 2026, zapping a wand of probing down at a dropped trapped chest
+previously showed “trapped trapped unlocked chest” on input 63. Four fresh
+pinned-C recordings covered trapped/untrapped unlocked chests and
+trapped/untrapped locked large boxes. All 276 input screens and cursors
+and all 11,337 RNG calls matched with the fix. The public adapter test
+`scripts/test-phase2-session.mjs` exercises the trapped-chest title.
+The judge has not scored this change.
+
 ## Monster attack slots and completed kills
 
 `js/ported/mhitu.js` and `js/nethack/native/mhitu.js` dispatch
