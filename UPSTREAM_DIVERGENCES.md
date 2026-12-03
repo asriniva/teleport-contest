@@ -1,3 +1,19 @@
+## Interrupted food and book activities after disposal or handoff
+
+Both EAT implementations now clear the active tin pointer and its object ID
+when food_disappears receives that tin. A linked pinned C shop experiment
+verified the case where obfree transfers the tin to the shop's used-up
+bill. Other tins left the active one intact. Two ordinary C recordings
+covering tin consumption and disposal matched all 108 observations.
+
+The Livesnap command-context importer now restores the native ID alongside
+the pointer for the active meal, tin and spellbook. Previously a subsequent
+native save and restore selected unrelated floor items. Starting each real
+activity, exporting, importing and then saving and restoring preserved the
+original inventory items (51, 52 and 52) and their timing. The Livesnap suite
+passed. The billed-tin case was verified through the shop disposal routine
+rather than an end-to-end player recording.
+
 ## Stop native movement after a hero-step listener relocates the hero
 
 In `js/ported/hack.js` and its native owner
