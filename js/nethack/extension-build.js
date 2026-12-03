@@ -25,22 +25,36 @@ export function buildExtensionLevel(env, L, filename, installed, moduleId, level
                 throw Error(filename + ': ' + env.memory.readString(Number(call('lua_tolstring')(L,-1,0))));
         } finally { call('lua_settop')(L,top); }
     }
+    const closeInventory = [];
     function apply(op) {
+        if (op.name === 'endContents') return closeInventory.pop()?.();
         if (op.name === 'rn2') return env.services.rn2(op.bound);
         if (op.name === 'map_description') {
             const { x, y, ...rest } = op.spec;
             setMapDescription(env,{x:x + G('gx').xstart, y:y + G('gy').ystart, ...rest});
             return;
         }
-        executeLua(op.source);
-        if (op.name === 'object' || op.name === 'monster') {
-            const dungeon = G('svl').level;
-            const entity = op.name === 'object' ? dungeon.objlist : dungeon.monlist;
-            if (!entity) return null;
-            const id = op.name === 'object' ? entity.o_id : entity.m_id;
-            if (op.type) installed.setEntityType(op.name, id, op.type);
-            return op.name === 'object' ? {oid:id} : {mid:id};
+        if (op.name !== 'object' && op.name !== 'monster') return executeLua(op.source);
+        let created, close;
+        env.builderEntity = (kind,ptr) => {
+            if (kind === op.name && ptr) created = ptr;
+        };
+        env.deferBuilderClose = release => {
+            if (!op.hasContents) return false;
+            close = release;
+            return true;
+        };
+        try {
+            executeLua(op.source);
+        } finally {
+            delete env.builderEntity;
+            delete env.deferBuilderClose;
         }
+        if (op.hasContents) closeInventory.push(close);
+        if (!created) return null;
+        const view = env.builderEntityView(op.name, created);
+        if (op.type) installed.setEntityType(op.name, view.oid ?? view.mid, op.type);
+        return view;
     }
     async function execute() {
         const ops = [];
@@ -54,7 +68,19 @@ export function buildExtensionLevel(env, L, filename, installed, moduleId, level
                 if (!base) throw Error(filename + ': unknown ' + type);
                 values[0] = {...values[0],id:env.extensionTypes ? type : base};
             }
-            return record({name,source:args(name,values),type});
+            const field = name === 'object' ? 'contents' : name === 'monster' ? 'inventory' : undefined;
+            const callback = field && values[0]?.[field];
+            if (typeof callback !== 'function') return record({name,source:args(name,values),type});
+            values[0] = {...values[0],[field]:true};
+            const entity = record({name,source:args(name,values),type,hasContents:true});
+            return (async () => {
+                try {
+                    if (entity) await callback(entity);
+                    return entity;
+                } finally {
+                    record({name:'endContents'});
+                }
+            })();
         }]));
         const api = Object.assign(Object.create(installed.apis.get(moduleId)), {
             des, selection:{area:(...bounds)=>({[selection]:bounds})},

@@ -1,3 +1,23 @@
+## Retrying interrupted extension prompts
+
+`phase2-adapter.mjs` retains a valid command checkpoint while an extension
+callback awaits terminal input. The next input resumes with the existing
+callback journal. In `js/nethack/bindings/mkmaze.js` and
+`js/nethack/bindings/cmd.js`, the workspace records initial bytes of the
+maze tables and command-local statics through `js/c-runtime/address-bindings.js`.
+Rewinding a command that first touched a table restores those initial values.
+This preserves wall-shape calculation after an interrupted level animation and
+allows a position prompt to keep its checkpoint on first use.
+
+The imported 30-key Quendor segment matched every reference frame and all
+1,163 RNG draws. With a 768 MiB V8 limit it took 9.74 seconds and peaked at
+646 MiB process RSS on this Mac. Before this change a concurrent run took
+about 170 seconds. After the first lever pull the exported game parts also
+matched a cold reconstruction byte for byte. The complete four-segment
+worked example passed in 44.15 seconds, and the undo regression suite passed.
+These local measurements cover the supplied case. Hidden sessions and worker
+time on Linux remain unmeasured.
+
 ## Binary bones, naming state and Quendor objects
 
 The JS adapter rebuilds binary bones files through the original allocation
@@ -23,6 +43,32 @@ regression exercises duplicate refusal, floor consumption and inventory recreati
 Nested-container weight changes and the full egg-to-canary sequence have not
 been verified in a campaign replay. These are workspace JS changes.
 
+## Ordinary Livesnap status, long worms and random corpses
+
+After import, `livesnap-presentation.js` asks NetHack to reassess its status
+fields once the saved options and polymorph state are in place. Previously
+the saved time and experience settings were correct but both fields could
+disappear from the terminal. Seed 6 now matches the C import screen and
+nine subsequent input boundaries with time and experience enabled.
+
+The JS Livesnap entity codec and `worm.js` read and write the native worm's
+ordered tail-to-head segments, 1-based identity, monster reference and
+next-growth deadline. Import rebuilds the native tail occupancy through
+`place_wsegs`. `livesnap-import.js` accepts those level records; previously
+a generated long worm with a tail prevented export and import.
+`livesnap-world.js` restores the no-corpse bit from each native species
+template and sets it for genocided species, as the new-game and genocide
+paths do. Previously an imported game could accept a normally disallowed
+random corpse, changing subsequent object generation and RNG.
+
+`scripts/test-phase2-ordinary-handoffs.mjs` checks seed 360 with a two-node
+worm at the castle and the transition to the Valley of the Dead. All eight
+continuation screens, cursors, animations and core RNG sequences matched
+C. The transition alone used 14,741 core draws; before the corpse fix its
+first mismatch was draw 1,072. These checks include zero growth time and
+an ordinary body segment. They do not cover off-map worm combat or restored
+polymorph status display.
+
 ## Ordinary Livesnap vault escort
 
 The JS monster codec in `js/nethack/livesnap-entities.js` now exports and
@@ -32,7 +78,7 @@ temporary corridor with its restoration cursor. `js/nethack/livesnap-level.js`
 shares the terrain and flag projection between that corridor and the level map.
 Previously a vault guard stopped an otherwise ordinary game from exporting.
 
-`scripts/test-phase2-vault-handoff.mjs` recreates seed 12 to input 276, when
+`scripts/test-phase2-ordinary-handoffs.mjs` recreates seed 12 to input 276, when
 the guard demands the hero's hidden gold. A fresh engine restores this
 checkpoint and continues the interaction. All 31 remaining screens, cursors,
 animations and core RNG calls matched a newly recorded local Phase II C run
@@ -70,6 +116,72 @@ RNG and checkpoints. The unscored replay does not establish the scored
 Quendor session time limit. Magic, applied weapons, thrown potions, monster-fired
 missiles and per-slot monster attacks on the hero remain separate hook
 sites. This check did not exercise the rest of the Quendor campaign.
+
+## Nested special-level objects and monster inventory
+
+`js/nethack/extension-build.js` runs authored async `contents` and
+`inventory` callbacks during level generation and records their individual
+native operations in the existing level journal. The SP_LEV hooks in
+`js/ported/sp_lev.js` and `js/nethack/native/address/sp_lev.js`, bound
+through `js/nethack/address-ports.js`, retain the native container stack or
+monster inventory owner until the callback finishes. The normal native close
+pops the container or equips the monster. Object and monster calls now return
+the semantic view of the entity that was actually created, including for
+objects placed in a container or carried by a monster. These views reuse the
+runtime mapping in `js/nethack/extension-game.js`.
+
+`scripts/test-phase2-builder.mjs` travels from the published save to the
+White House and Twisty Maze through the public adapter. The mailbox contains
+the Leaflet, the sack contains garlic and food, and the rock troll carries
+its axe. Inspection on the generated trophy case also set Quendor's own
+state to that case's native object ID in a separate imported branch.
+Callbacks on level regions and other selection constructors are outside
+the verified builder surface.
+
+## Looting and breaking module boxes
+
+`js/nethack/extension-game.js` identifies module types declared like
+a chest or large box. The pickup source and its native copy in
+`js/ported/pickup.js` and `js/nethack/native/address/pickup.js` include
+those types in container selection, with callbacks bound by
+`js/nethack/address-ports.js`. Using or inspecting a surviving container
+notifies listeners at the native return. Tipping an empty box notifies after
+the empty message, and a completed tip notifies for the surviving box.
+Free and deleted objects are excluded. The lock and kick bindings in
+`js/nethack/` recognize the same boxes. In `js/ported/lock.js` the
+non-destructive lock break notifies after the native lock state is updated.
+
+Public-adapter branches from the published Quendor save exercised a module
+trophy case in inventory and on the floor. Applying and inspecting the
+carried case, inspecting it with `#loot` on the floor, and tipping the
+empty case each reported its real object ID to an observer. Kicking a
+locked artifact egg weighted to stay in place produced the native lock-break
+message, then Quendor's two egg lines, and the observer saw its broken flag.
+The ordinary Livesnap regression passed with these changes.
+
+## Applying, dipping and invoking extension items
+
+`js/nethack/extension-game.js` shares the module object view and callback
+dispatch between reading and three additional actions. `js/nethack/apply.js`,
+`potion.js` and `artifact.js` bind those actions to the command sources in
+`js/ported/` and the native apply and artifact execution copies in
+`js/nethack/native/`. Apply notifies listeners after retouch, including for
+ordinary objects. An unhandled module box opens through the native container
+reader and other unhandled module types print the ordinary refusal. Dip
+notifies for module objects after the equipment accessibility check. Invoke
+suggests module types declared invokable and dispatches after retouch. A
+handler can spend a turn or spend a turn and consume the selected object.
+
+The regression in `scripts/test-phase2-item-hooks.mjs` sends keystrokes
+through the adapter on separate branches of the worked Quendor save
+with authored item types installed in inventory. Applying a native
+mirror set the beacon to the hero position and continued to the direction
+prompt. Applying or invoking a broken artifact egg each printed “The broken
+clockwork will not stir.” and spent one turn. Dipping the folded raft at a
+fountain without a hose printed Quendor's valve message and spent a turn.
+Dipping it on an ordinary room square continued to the native no-potion
+message and spent zero turns. Full dam inflation and the egg's flight have
+not been replay-verified.
 
 ## Reading module books and scrolls
 
@@ -411,7 +523,9 @@ establish complete example, catalogue, or public-score parity.
   game RNG in invocation order. The host records these operations and module
   state for synchronous reconstruction at subsequent input boundaries. The
   exposed builder calls and rectangular selections cover the exercised
-  builder. Other selection methods and nested builder callbacks are incomplete.
+  builder. At this milestone other selection methods and nested builder
+  callbacks were incomplete. Later object and monster callback coverage is
+  recorded under “Nested special-level objects and monster inventory.”
 - `extension-game.js`, `extension-state.js` and `extensions.js` connect
   registered hooks to live hero, floor object, monster and map views, native
   messages, questions, RNG and movement. The command, DO, hero-movement and

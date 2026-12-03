@@ -126,7 +126,10 @@ export function transferWorld(environment, saved) {
         const entry = writing ? progress.monsterVitality[species.key] : (progress.monsterVitality[species.key]={});
         numbers(vital,entry,{born:'born',died:'died'},writing);
         flags(vital,entry,{seenClose:'seen_close',photographed:'photographed'},writing);
-        if (writing) vital.mvflags = (vital.mvflags&16)|(entry.extinct?1:0)|(entry.genocided?2:0)|(knowledge.eggKnowledge?.[species.key]?8:0);
+        if (writing) {
+            const monster = row('struct permonst',requireGlobal('mons'),species.cIndex);
+            vital.mvflags = (monster.geno&16)|(entry.extinct?1:0)|(entry.genocided?18:0)|(knowledge.eggKnowledge?.[species.key]?8:0);
+        }
         else {
             if(vital.mvflags&1)entry.extinct=true;
             if(vital.mvflags&2)entry.genocided=true;

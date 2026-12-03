@@ -55,6 +55,8 @@ export function upgradeArtifact(environment, layouts, legacy) {
         writable: true,
         configurable: true
     });
+    local.useExtensionObject = obj => environment.extensionUseObject?.(address(obj), 'invoke');
+    local.extensionInvokable = index => environment.extensionInvokable?.(index);
     const schemas = Object.values(abi.schemas),
         locate = (kind, p, index) => {
             const row = schemas[kind],

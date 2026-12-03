@@ -1,4 +1,4 @@
-import { C } from '../c-runtime/context.js';
+import { C, withCEnvironment } from '../c-runtime/context.js';
 /* NetHack 5.0	sp_lev.c	$NHDT-Date: 1737610109 2025/01/22 21:28:29 $  $NHDT-Branch: NetHack-3.7 $:$NHDT-Revision: 1.373 $ */
 /*      Copyright (c) 1989 by Jean-Christophe Collet */
 /* NetHack may be freely redistributed.  See license for details. */
@@ -2047,6 +2047,7 @@ export function create_monster(m, croom)
         if (C.i32((C.i32(C.field(m, "monster", "has_invent").value) & 1))) {
             (C.cell(C.invent_carrying_monster, "struct monst *").value = mtmp);
         }
+        C.builderEntity?.('monster',mtmp);
     }
     } finally {C.stackRestore(stackFrame); }
 }
@@ -3177,6 +3178,7 @@ export function lspo_monster(L)
         C.nhl_pcall_handle(L, 0, 0, C.literal("lspo_monster"), C.i32(C.NHLpa_panic));
         spo_end_moninvent();
     } else C.lua_settop(L, C.i32((C.i32((-(1))) - 1)));
+    C.deferBuilderClose?.(withCEnvironment.bind(null, C, spo_end_moninvent));
     do {
         if (C.field(C.field(tmpmons, "monster", "name").address, "str_or_len", "str").value) C.free((C.field(C.field(tmpmons, "monster", "name").address, "str_or_len", "str").value));
     } while (0);
@@ -3476,7 +3478,10 @@ export function lspo_object(L)
         C.nhl_push_obj(L, otmp);
         C.nhl_pcall_handle(L, 1, 0, C.literal("lspo_object"), C.i32(C.NHLpa_panic));
     } else C.lua_settop(L, C.i32((C.i32((-(1))) - 1)));
-    if (Number((C.i32((C.i32(C.field(tmpobj, "object", "containment").value) & 2))) != 0)) spo_pop_container();
+    C.builderEntity?.('object',otmp);
+    if (Number((C.i32((C.i32(C.field(tmpobj, "object", "containment").value) & 2))) != 0)) {
+        if (!C.deferBuilderClose?.(withCEnvironment.bind(null, C, spo_pop_container))) spo_pop_container();
+    }
     do {
         if (C.field(C.field(tmpobj, "object", "name").address, "str_or_len", "str").value) C.free((C.field(C.field(tmpobj, "object", "name").address, "str_or_len", "str").value));
     } while (0);

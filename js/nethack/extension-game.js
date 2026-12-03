@@ -234,10 +234,23 @@ export function extensionGame(env) {
             restore?.();
         };
     }
-    env.extensionReadObject = ptr => {
-        const obj = V.record('struct obj', ptr);
-        if (!env.extensionTypes?.find('object', obj.otyp)) return;
-        return dispatch('object_used', {...object(obj), how:'read'}) ?? false;
+    const moduleObject = index => {
+        const key = env.extensionTypes?.find('object', index)?.key;
+        return key && installed().type('object', key);
+    };
+    env.extensionBox = index => ['large box','chest'].includes(moduleObject(index)?.like);
+    env.builderEntityView = (kind,ptr) => kind === 'object'
+        ? object(V.record('struct obj',ptr)) : monster(V.record('struct monst',ptr));
+    env.extensionInvokable = index => !!moduleObject(index)?.invokable;
+    env.extensionUseObject = (ptr, how) => {
+        if (!installed()?.hasListeners('object_used') && !env.extensionTypes?.groups.object.length) return;
+        const obj = V.record('struct obj', ptr), spec = moduleObject(obj.otyp);
+        if (how === 'loot' && (obj.where === 0 || obj.where === 9)) return; // OBJ_FREE / OBJ_DELETED
+        if (how !== 'apply' && (!spec || (how === 'invoke' && !spec.invokable))) return;
+        const result = dispatch('object_used', {...object(obj), how});
+        if (result === true || result === 'used_up') return result;
+        if (!spec) return;
+        return how === 'apply' && ['large box','chest'].includes(spec.like) ? 'box' : false;
     };
     const apiFor = (owner, namespace=owner) => ({...api,
         passage: async text => effect('passage')(passageLines(text)),

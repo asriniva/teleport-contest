@@ -285,7 +285,6 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 return advance();
             }, error => {
                 if (error !== waiting) throw error;
-                retry = undefined;
                 return observationAtBoundary();
             });
             if (error === navigation)

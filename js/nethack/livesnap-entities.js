@@ -424,7 +424,12 @@ function monsterState(env, c, row, writing, chainKind='floor') {
     if(writing ? row.wormState.kind!=='none' : c.wormno){
         if(['migrating','following','limbo'].includes(row.placement)){
             if(writing)c.wormno=row.wormState.segmentCount;else row.wormState={kind:'detached segments',segmentCount:c.wormno};
-        }else unsupported('level worm segments');
+        }else if(writing){
+            if(row.wormState.kind!=='level worm')throw Error('Invalid Livesnap level worm');
+            const slot=numericId(row.wormState.wormId,'worm');
+            c.wormno=slot;
+            if(c.wormno!==slot)throw Error('Invalid Livesnap worm number');
+        }else row.wormState={kind:'level worm',wormId:'worm:'+c.wormno};
     }
     monsterExtra(env,c,row,writing,allocate);
     transfer(c,row,monInts,writing); transfer(c,row,monLongs,writing,'long'); transfer(c,row.statuses,monBools,writing,'bool');
@@ -482,11 +487,22 @@ export function readEntities(env, levelId, {levelOnly=false}={}) {
             const row={};
             monsterState(env,mon,row,false,placement);
             (entities.monsters??={})[row.id]=row;
+            if(row.wormState.kind==='level worm'){
+                const id=row.wormState.wormId,slot=mon.wormno;
+                const worm=env.withWormSegments(w=>{
+                    const segments=[];
+                    for(let p=w.wtails[slot];p;p=p.nseg)segments.push([p.wx,p.wy]);
+                    return {id,monster:{$ref:'#/entities/monsters/'+row.id},segments,nextGrowthMove:String(w.wgrowtime[slot])};
+                });
+                (entities.worms??={})[id]=worm;
+            }
             if(mon.minvent)row.inventory=objects(mon.minvent,{kind:'monster-inventory',monster:{$ref:'#/entities/monsters/'+row.id}},entities);
             if(mon.mw)row.wielded=equipmentRef(objId(mon.mw));
         }
         if(mons.length)ordering[list]=mons.map(monId);
     }
+    if(levelEntities.worms)
+        levelOrdering.worms=Object.keys(levelEntities.worms).sort((a,b)=>numericId(a,'worm')-numericId(b,'worm'));
     const billed=new Map(),billEntities={};
     for(const mon of Object.values(levelEntities.monsters??{}))
         for(const entry of mon.extra.shopkeeper?.bill??[])if(entry.usedUp)billed.set(entry.objectId,mon.id);
@@ -593,6 +609,27 @@ export function writeEntities(env, global, levelPart) {
         });
     }
     level.monlist=monChain(levelPart.ordering.monsters,levelPart);
+    const worms=levelPart.entities.worms??{},wormIds=levelPart.ordering.worms??[];
+    const tailed=Object.values(levelPart.entities.monsters??{}).filter(m=>m.wormState.kind==='level worm');
+    if(wormIds.length!==tailed.length || wormIds.length!==Object.keys(worms).length)
+        throw Error('Invalid Livesnap worm ownership');
+    for(const id of wormIds){
+        const row=worms[id],slot=numericId(id,'worm'),mon=lookup(monsters,row.monster.$ref.split('/').at(-1));
+        if(row.id!==id || mon.wormno!==slot)throw Error('Invalid Livesnap worm reference');
+        env.withWormSegments(w=>{
+            if(w.wtails[slot])throw Error('Duplicate Livesnap worm slot');
+            let last;
+            for(const [x,y] of row.segments){
+                const p=w.newseg();
+                p.nseg=0;p.wx=x;p.wy=y;
+                if(last)last.nseg=p;else w.wtails[slot]=p;
+                last=p;
+            }
+            w.wheads[slot]=last;
+            w.wgrowtime[slot]=BigInt(row.nextGrowthMove);
+        });
+        env.resolve('place_wsegs')(Number(mon),0);
+    }
     gm.migrating_mons=monChain(global.ordering?.migratingMonsters,global,'migrating');
     gm.mydogs=monChain(global.ordering?.followersInTransit,global,'following');
     gm.migrating_objs=objectChain(global.ordering?.migratingObjects,'migrating',global);

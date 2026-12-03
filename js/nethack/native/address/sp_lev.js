@@ -2131,6 +2131,7 @@ function create_monster(m,croom)
         if(C.i32((C.i32(R238(m))&1))) {
             (C.cell(C.invent_carrying_monster,"struct monst *").value=mtmp);
         }
+        C.builderEntity?.('monster',mtmp);
     }
     } finally {C.stackRestore(stackFrame); }
 }
@@ -3164,6 +3165,7 @@ function lspo_monster(L)
         C.nhl_pcall_handle(L,0,0,C.literal("lspo_monster"),C.i32(C.NHLpa_panic));
         spo_end_moninvent();
     } else C.lua_settop(L,C.i32((C.i32((-(1)))-1)));
+    C.deferBuilderClose?.(spo_end_moninvent);
     do {
         if(R362(A214(tmpmons))) C.free((R362(A214(tmpmons))));
     } while(0);
@@ -3439,7 +3441,10 @@ function lspo_object(L)
         C.nhl_push_obj(L,otmp);
         C.nhl_pcall_handle(L,1,0,C.literal("lspo_object"),C.i32(C.NHLpa_panic));
     } else C.lua_settop(L,C.i32((C.i32((-(1)))-1)));
-    if(Number((C.i32((C.i32(R289(tmpobj))&2)))!=0)) spo_pop_container();
+    C.builderEntity?.('object',otmp);
+    if(Number((C.i32((C.i32(R289(tmpobj))&2)))!=0)) {
+        if (!C.deferBuilderClose?.(spo_pop_container)) spo_pop_container();
+    }
     do {
         if(R362(A281(tmpobj))) C.free((R362(A281(tmpobj))));
     } while(0);
