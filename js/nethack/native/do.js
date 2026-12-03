@@ -2175,6 +2175,7 @@ function revive_corpse(corpse)
                     C.pline("%s disappears%s!", C.The(cname), effect, C.varargs(115));
                 }
             }
+            C.queueMonsterTerrain(mtmp);
             break;
 
         case C.OBJ_MINVENT: /* probably a nymph's */

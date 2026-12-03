@@ -1,3 +1,4 @@
+import { MON_OFF_MAP_BITS } from '../../ported/monster-terrain.js';
 import abi from '../mon-abi.json' with {type:'json'};
 import {createNativeMonsterLifecycle} from './monster-lifecycle.js';
 import {createNativeByteValues} from './byte-values.js';

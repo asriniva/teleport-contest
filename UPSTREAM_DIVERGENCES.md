@@ -1,3 +1,40 @@
+## Deferred monster drowning and burning
+
+The JS port now follows pinned NetHack `f08b2abe3` when a living monster
+polymorphs or a floor corpse revives on hazardous terrain. The earlier JS
+translation omitted the pending flags and the check before monster movement.
+`js/ported/monster-terrain.js` uses the live monster's movement and breathing
+traits and the map cell. It records the native flags and invokes the existing
+`minliquid` once in the next monster phase, after setting `mon_moving`.
+This preserves the interval in which the new form exists before it can drown
+or burn. No RNG is drawn to schedule an effect. The normal monster and corpse
+paths, turn loop and native bindings are in `js/{ported,nethack}`.
+Both C callers discard the scheduler's return value; JS implements its
+observable effects only.
+
+Placement now preserves pending flags, off-map checks use the pinned mask,
+and migration, wizard disposal of a migrant, arrival and guard parking clear
+the flags. Normal binary level restore reconstructs the aggregate from the
+roster. Livesnap already records the monster's pending bits. Import now
+rebuilds the aggregate for each installed roster so an inactive level cannot
+leave work pending on the active one. These changes affect the JS runtime and
+its native JS policy mirrors. The compiled C recorder and its defaults are
+unchanged.
+
+`scripts/test-phase2-monster-terrain.mjs` compares three seed-2026 fresh
+Livesnap handoffs to the pinned C recorder. A temporary C wizard setup
+polymorphed a bat into a kitten over a pool or lava, or revived a kitten's
+floor corpse in a pool. At turn 1 C recorded HP 7, 7 and 8 respectively and
+pending bits `0x30000000` on both the monster and the game. On the next wait
+the monster died and C cleared the aggregate in each case. Across the three
+handoffs the full TTY screens, cursors and all 7, 6 and 23 RNG draws matched.
+The ordinary two-level/Plane of Water and corpse-traits Livesnap suite also
+passed. Fountain, mounted hero, guard parking and migrating monster scenarios
+were checked against C source only. The MON state generator check passes.
+The separate monster-lifecycle, steed and dog source regeneration checks also
+fail on unchanged HEAD; their affected native policy hunks were kept in sync
+by hand. Public score impact is unmeasured.
+
 ## Returning from the tutorial after a Livesnap handoff
 
 The JS Livesnap importer and exporter now transfer the original character

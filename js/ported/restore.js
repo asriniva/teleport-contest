@@ -1027,6 +1027,7 @@ export function getlev(nhfp, pid, lev)
         for (y = 0; y < C.ROWNO; y++)
             C.svl.level.monsters[x][y] = 0;
     for (mtmp = C.fmon; mtmp; mtmp = mtmp.nmon) {
+        C.restoreMonsterTerrain(mtmp);
         if (mtmp.isshk)
             C.set_residency(mtmp, 0);
         if (ghostly) mtmp.movement = 0;

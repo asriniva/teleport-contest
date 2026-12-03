@@ -1,0 +1,59 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { importLivesnap } from '../phase2-adapter.mjs';
+import { decodeFrame } from '../js/phase2-observation.js';
+import { phase2RecordingProfile } from '../js/recording-profile.js';
+import { prepareRecorderLaunch, recorderKey } from '../js/standalone-recorder-adapter.js';
+import { exportLivesnap } from '../js/nethack/livesnap-export.js';
+import { enumIndex, gameGlobals } from '../js/nethack/livesnap-state.js';
+
+const {config} = JSON.parse(readFileSync(new URL('../phase2/example/base.livesnap.json',import.meta.url)));
+// The pinned C recorder does not consume the Phase II module option.
+config.nethackrc = config.nethackrc.replace(',mods:none','');
+const launch = await prepareRecorderLaunch(config,phase2RecordingProfile(config),1768478400);
+
+// Each hash covers the complete screen with cursor and ordered RNG after one wait.
+// Reference: pinned C wizwhere prepares the monster on a free command at (8,5).
+for (const [terrain,revive,expected] of [
+    ['pool',false,'d14086b2240ec1a32c2c748f47a2c541f5f9b98ddc36677c983ff7ee4c0d5bcb'],
+    ['lava pool',false,'0f280372d3bc21fdf150f1d8215382923637b0942ee02ff057e42dfa14ad2877'],
+    ['pool',true,'1b4cfcc2b07dc26bff8c26c93645aeb0aafded39bed32c3d2fd0064e877162a0']
+]) {
+    const halted = new Error('First command prompt');
+    let keys = 0, setup = false;
+    const {program,name} = launch(() => {
+        if (!keys++ || setup) return recorderKey(32);
+        throw halted;
+    });
+    assert.throws(() => program.run(['-u',name],{programName:'nethack'}),err => err === halted);
+    setup = true; // Acknowledge the normal revival message.
+    const env = program.environment, G = gameGlobals(env);
+    const species = key => env.requireGlobal('mons')
+        + enumIndex('monster',key)*env.ctypes.record('struct permonst').size;
+    const setTerrain = () => env.resolve('set_levltyp')(8,5,enumIndex('terrain',terrain));
+    if (revive) {
+        setTerrain();
+        const body = env.resolve('mkcorpstat')(enumIndex('object','corpse'),0,species('kitten'),8,5,0);
+        env.resolve('revive_corpse')(body);
+    } else {
+        const bat = env.resolve('makemon')(species('bat'),8,5,0x20000); // MM_NOMSG
+        setTerrain();
+        env.resolve('newcham')(bat,species('kitten'),0);
+    }
+    const monster = G('svl').level.monlist, id = 'monster:'+monster.m_id;
+    assert.equal(monster.mhp,revive ? 8 : 7);
+    assert.equal(monster.mstate,0x30000000n);
+    assert.equal(G('gp').pending_terrain_effects,0x30000000);
+    const frame = program.terminal.frames.filter(f => !f.animation).at(-1);
+    const checkpoint = exportLivesnap(program,config,{screen:decodeFrame(frame),inputSequence:1});
+    const {session,observation} = await importLivesnap(checkpoint);
+    assert.deepEqual(observation.rng,[]);
+    const result = await session.step('.');
+    const actual = createHash('sha256').update(JSON.stringify([result.screen,result.rng])).digest('hex');
+    assert.equal(actual,expected);
+    const final = await session.exportLivesnap();
+    assert.ok(!Object.hasOwn(final.game.parts['level:1'].entities.monsters,id));
+    await session.close();
+}
+console.log('Deferred drowning, burning, and floor revival after Livesnap import match pinned C.');

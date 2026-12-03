@@ -623,6 +623,8 @@ export function writeEntities(env, global, levelPart) {
             }
         });
     }
+    // Rebuild the aggregate for this roster, including after staging inactive levels.
+    globals('gp').pending_terrain_effects=0;
     level.monlist=monChain(levelPart.ordering.monsters,levelPart);
     const worms=levelPart.entities.worms??{},wormIds=levelPart.ordering.worms??[];
     const tailed=Object.values(levelPart.entities.monsters??{}).filter(m=>m.wormState.kind==='level worm');

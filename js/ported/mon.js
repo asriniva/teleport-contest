@@ -5135,6 +5135,8 @@ export function newcham(mtmp, mdat, ncflags)
     if (!(C.long((C.long(mtmp.misc_worn_check) & C.long(C.W_ARMG)))))
         C.mselftouch(mtmp, "No longer petrify-resistant, ",
                    !C.svc.context.mon_moving);
+    if (C.DEADMONSTER(mtmp)) return 1;
+    C.queueMonsterTerrain(mtmp);
     check_gear_next_turn(mtmp);
 
     /* This ought to re-test can_carry() on each item in the inventory
