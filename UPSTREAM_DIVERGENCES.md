@@ -14,7 +14,8 @@ the Master Key lock-picking route or a mixed pile of containers.
 
 ## Tree swarms, shrine placement, and T-shirt text
 
-Three JS routines now follow the Phase II C target at `8ac2e6ebd`.
+Three JS routines now follow changes present both at upstream `8ac2e6ebd`
+and in the curated checkpoint `f08b2abe3`.
 `js/ported/dokick.js` suppresses the buzzing warning once that tree has
 released its bees, retaining the original RNG draw and extinction check
 (`c1697c004`). In `js/ported/mkroom.js`, a shrine center in the wrong
