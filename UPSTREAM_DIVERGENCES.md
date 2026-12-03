@@ -1,5 +1,14 @@
 ## Active Phase II profile and validation
 
+The JS Livesnap option and presentation adapters now export native status
+highlight rules and enabled conditions and restore them over the destination
+rc settings, including empty selections and condition sort order. The pinned
+C formatter agreed on the sampled HP thresholds, colors, condition masks and
+duration. All 11 fresh observations matched C, all nine continuation inputs
+matched uninterrupted play, and the Livesnap suite passed. These checks cover
+status configuration. Other presentation settings, including symbol overrides
+and menu colors, still have transfer gaps.
+
 The submitted JS adapter uses the Linux recording profile, reads the configured
 rc pathname (default `/home/rodney/.nethackrc`), and reports `/dev/urandom`
 in build information. Local C comparisons used the recorder built from pinned

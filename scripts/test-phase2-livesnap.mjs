@@ -220,3 +220,29 @@ assert.deepEqual(afterTutorial.game.parts.global.hero.inventory,[...suspended.he
 assert.equal(afterTutorial.game.parts.global.tutorial?.suspension??null,null);
 await tutorialCopy.session.close();
 await tutorial.session.close();
+
+// Use the canonical strings and condition order emitted by pinned NetHack.
+const statusConfig={...base.config,nethackrc:base.config.nethackrc+
+    '\nOPTIONS=statushilites:4,hilite_status:hitpoints/always/red\n'+
+    'OPTIONS=hilite_status:hitpoints/<50%/yellow&bold\n'+
+    'OPTIONS=hilite_status:condition/stone+slime/green&inverse\n'+
+    'OPTIONS=cond_barehanded,!cond_blind\n'};
+const highlighted=await createSession(statusConfig);
+await advance(highlighted.session,' ');
+const statusRecord=await highlighted.session.exportLivesnap();
+const displayOptions=statusRecord.game.parts.presentation.displayOptions;
+assert.deepEqual(displayOptions.statusHighlightRules,[
+    'hitpoints/always/red','hitpoints/<50%/yellow&bold','condition/Slime+Stone/green&inverse']);
+assert.deepEqual(displayOptions.statusConditions,['barehanded','conf','deaf','iron','fly','foodPois',
+    'grab','hallucinat','lava','levitate','ride','slime','stone','strngl','stun','termIll']);
+statusRecord.config.nethackrc=base.config.nethackrc+
+    '\nOPTIONS=hilite_status:condition/blind/yellow\nOPTIONS=hilite_status:hitpoints/always/blue\n';
+const statusCopy=await importLivesnap(statusRecord);
+try {
+    assert.deepEqual((await statusCopy.session.exportLivesnap()).game.parts.presentation.displayOptions,displayOptions);
+    for(const key of 'w-  .i\x1b..')
+        assert.deepEqual(await statusCopy.session.step(key),await highlighted.session.step(key));
+} finally {
+    await highlighted.session.close();
+    await statusCopy.session.close();
+}
