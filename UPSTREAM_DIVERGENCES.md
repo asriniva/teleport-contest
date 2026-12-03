@@ -1,3 +1,19 @@
+## Starting horse preference across Livesnap
+
+The JS Livesnap exporter writes the native horse preference as `pony` and
+the importer maps that value back to the native option. The previous exporter
+omitted it and the importer rejected it. The existing role-based selection
+of the actual starting pet remains in effect. A Knight with `pettype:horse`
+and a Wizard with `pettype:quadruped` each matched 46 C observations,
+including the full options menu showing `pettype [horse]` after import. Both
+records re-exported `pony`. The Livesnap regression also checks that the
+preference survives returning from the tutorial.
+
+An additional ordinary handoff sweep used 18 public recipes and 32 fresh
+import points. All 634 following inputs matched uninterrupted JS and pinned C
+screens, cursor, animations and ordered RNG. The tests reached a maximum of
+24 inputs per handoff and ended earlier where the recipe ended.
+
 ## Object glyphs on maps, in flight and in reflections
 
 The two display implementations now reuse one calculation when an object
