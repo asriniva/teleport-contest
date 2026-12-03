@@ -67,6 +67,51 @@ try {
         assert.deepEqual(again.game.parts.global.commandContext.achievementTracking,global.commandContext.achievementTracking);
         assert.deepEqual(again.game.parts[level.partId].entities.objects[bag.id].contents,bag.contents);
     } finally {await recovered.session.close();}
+    let migration;
+    for(let i=0;i<16 && !migration;i++) {
+        await session.step('m'); // A nearby hostile monster requires a forced wait.
+        observation=await session.step('.');
+        for(let q=0;q<12 && observation.phase==='prompt';q++) observation=await session.step(' ');
+        const save=await session.exportLivesnap();
+        if(save.game.parts.global.entities.monsters?.[pirate.id]?.placement === 'migrating') migration=save;
+    }
+    assert.ok(migration);
+    const traveler=migration.game.parts.global.entities.monsters[pirate.id];
+    assert.equal(traveler.originLevel.levelId,fixture.game.manifest.currentLevel);
+    assert.equal(traveler.destinationLevel,'level:69');
+    assert.equal(traveler.arrivalMode,'exact coordinates');
+    assert.deepEqual(traveler.preferredPosition,[75,12]);
+    const fresh=await importLivesnap(migration);
+    try {
+        for(const key of '\x166\n') observation=await fresh.session.step(key);
+        for(let q=0;q<12 && observation.phase==='prompt';q++) observation=await fresh.session.step(' ');
+        const save=await fresh.session.exportLivesnap();
+        const lair=save.game.parts[save.game.manifest.currentLevel];
+        assert.equal(lair.levelId,traveler.destinationLevel);
+        assert.deepEqual(lair.entities.monsters[pirate.id].position,[75,12]);
+        assert.deepEqual(lair.entities.objects[bag.id].contents,migration.game.parts.global.entities.objects[bag.id].contents);
+    } finally {await fresh.session.close();}
+    const mid=Number(pirate.id.slice('monster:'.length));
+    const baseline=structuredClone(migration);
+    register(baseline,'');
+    const control=await importLivesnap(baseline);
+    let expected;
+    try {expected=await control.session.step('<');} finally {await control.session.close();}
+    register(migration,`
+        if(await api.monster.transfer(${mid},'white-house',80,12))throw Error('Accepted off-map arrival');
+        if(!await api.monster.transfer(${mid},'dungeon:4:5',10,10))throw Error('Failed redirection to current level');
+        if(!await api.monster.transfer(${mid},'white-house',48,10))throw Error('Failed branch redirection');`);
+    const reroute=await importLivesnap(migration);
+    try {
+        const redirected=await reroute.session.step('<');
+        assert.deepEqual(redirected.rng,expected.rng);
+        assert.equal(redirected.turn,expected.turn);
+        const global=(await reroute.session.exportLivesnap()).game.parts.global;
+        assert.deepEqual(global.entities.monsters[pirate.id],
+            {...traveler,destinationLevel:'level:68',preferredPosition:[48,10]});
+        assert.deepEqual(global.ordering.migratingMonsters,migration.game.parts.global.ordering.migratingMonsters);
+        assert.deepEqual(global.entities.objects[bag.id].contents,migration.game.parts.global.entities.objects[bag.id].contents);
+    } finally {await reroute.session.close();}
 } finally {await session.close();}
 
 const pet=structuredClone(fixture);
@@ -81,4 +126,4 @@ try {
         .find(mon=>mon.species==='mod:quendor:canary');
     assert.ok(canary);
 } finally {await bird.session.close();}
-console.log('Monster placement, bundled thief gear, and native taming passed.');
+console.log('Monster placement, thief pursuit, prize migration and native taming passed.');

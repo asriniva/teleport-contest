@@ -46,9 +46,10 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     const pendingSpaces = [];
     const recentCommands = new Map(), spacedCommands = new Map();
     let commandSequence = 0, commandsSinceCapture = 0;
-    const spacedInterval = config.jsModules?.length ? Math.ceil(limit / 3) : 4;
+    const spacedInterval = config.jsModules?.length ? Math.ceil(limit / 3) : Math.ceil(limit / 12);
     function invalidateRetry() {
         retry = undefined;
+        if (opened?.program.environment.luaLookupUndo) opened.program.environment.luaLookupUndo.length = 0;
         recentCommands.clear();
         spacedCommands.clear();
         commandSequence = 0;
@@ -116,6 +117,12 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         retry = checkedRead = undefined;
         let restored;
         const candidates = new Map([...spacedCommands,...recentCommands]);
+        for (const [prior,captured] of candidates) {
+            if (prior.end > point.end && !captured.restore.keepForRedo()) {
+                recentCommands.delete(prior);
+                spacedCommands.delete(prior);
+            }
+        }
         for (const [prior,restoreCommand] of [...candidates].sort(([a],[b]) => b.end-a.end)) {
             if (opened && prior.end <= point.end && restoreCommand.restore()) {
                 extensionIndex = restoreCommand.extensionIndex;
@@ -129,8 +136,6 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 break;
             }
         }
-        for (const cache of [recentCommands, spacedCommands])
-            for (const prior of cache.keys()) if (!restored || prior.end > nextKey) cache.delete(prior);
         if (!restored) opened = undefined;
         phase = 'command';
         return { phase, turn: point.turn, screen: decodeFrame(point.frame), rng: [], animationFrames: [] };
@@ -341,6 +346,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             if (branchStart !== null) {
                 for (const offset of conductMarks) if (offset >= branchStart) conductMarks.delete(offset);
                 conductMarks.add(branchStart);
+                for (const cache of [recentCommands, spacedCommands])
+                    for (const prior of cache.keys()) if (prior.end > branchStart) cache.delete(prior);
                 history.length = position + 1;
                 branchStart = null;
                 redoCalls = undefined;

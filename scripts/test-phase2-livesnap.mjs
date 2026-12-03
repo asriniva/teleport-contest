@@ -143,3 +143,21 @@ assert.ok(afterRead.hero.inventory.includes(guide.id));
 assert.doesNotMatch(JSON.stringify(afterRead.history), /THE MIRROR BOX/);
 imported.session.close();
 console.log('Base reference, fresh two-level handoff, modified state, undo branch and invalid records passed.');
+
+// Enter the Plane of Water via the wizard menu. The kitten swap steers the
+// hero's current bubble; both engines must then move the same bubble chain.
+const plane = await createSession(base.config);
+try {
+    await advance(plane.session, ' \x16?\n  K' + ' '.repeat(6) + 'nothing\n');
+    const water = await plane.session.exportLivesnap();
+    const part = record => record.game.parts[record.game.manifest.currentLevel];
+    const bubbles = part(water).waterLevel;
+    assert.equal(bubbles.kind,'water bubbles');
+    assert(bubbles.bubbles[bubbles.heroSteeringBubble]);
+    const restored = await importLivesnap(water);
+    try {
+        assert.deepEqual(part(await restored.session.exportLivesnap()).waterLevel,bubbles);
+        for (const key of 'nm.m.') assert.deepEqual(await restored.session.step(key),await plane.session.step(key));
+    } finally { await restored.session.close(); }
+} finally { await plane.session.close(); }
+console.log('Water-plane bubble steering and timed movement survive a fresh import.');

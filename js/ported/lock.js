@@ -508,6 +508,7 @@ export function pick_lock(pick, rx, ry, container)
                     /* note: for !autounlock, apply already did touch check */
                     return PICKLOCK_DID_SOMETHING;
                 }
+                if (C.extensionPickLock?.(pick,otmp,cc.x,cc.y) === false) return PICKLOCK_DID_NOTHING;
                 switch (picktyp) {
                 case C.CREDIT_CARD:
                     ch = C.int(C.ACURR(C.A_DEX) + 20 * C.Role_if(C.PM_ROGUE));
@@ -620,6 +621,7 @@ export function pick_lock(pick, rx, ry, container)
             if (autounlock && !C.touch_artifact(pick, C.gy.youmonst))
                 return PICKLOCK_DID_SOMETHING;
 
+            if (C.extensionPickLock?.(C.samePtr(pick,dummypick) ? 0 : pick,0,cc.x,cc.y) === false) return PICKLOCK_DID_NOTHING;
             switch (picktyp) {
             case C.CREDIT_CARD:
                 ch = C.int(2 * C.ACURR(C.A_DEX) + 20 * C.Role_if(C.PM_ROGUE));

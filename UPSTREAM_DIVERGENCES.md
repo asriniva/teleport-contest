@@ -1,3 +1,86 @@
+## Restoring retained commands in both directions
+
+`phase2-adapter.mjs` keeps private checkpoints for moves awaiting redo
+until a replacement move completes. Base checkpoints are spaced across
+the retained move window. `js/nethack/command-checkpoint.js`,
+`js/c-runtime/stdio.js` and `js/c-runtime/vfs.js` preserve the exact RNG
+log prefix and buffered standard output and error when a checkpoint moves
+ahead of the history cursor. This also preserves later output after
+rewinding, writing a different suffix and redoing. Ordinary forward play
+keeps the original length-only I/O checkpoints.
+
+`js/nethack/lua.js` and `js/lua/abi.js` can reverse a Lua type inspection
+or a plain table lookup which only pushed an existing managed value or nil.
+For a newly interned short key, the lookup must fit the existing string
+directory and Lua stack and use the standalone logical string allocator.
+Rollback restores the stack height and releases the new string through
+Lua's heap, including its allocation accounting. Lookups that can invoke
+a metatable, resize storage or execute Lua invalidate checkpoints as before.
+The journal is limited to 1,024 reversible operations. The first ordinary
+turn's lookup of the optional Lua turn callback previously discarded all
+checkpoints even when the callback was absent.
+
+`scripts/test-phase2-command-retry.mjs` verifies three independent Lua
+rollbacks, exact allocator usage, metatable fallback and restored RNG log
+and stderr bytes after a different write. The undo suite and all four
+official worked segments passed. An independent 56-observation C recording
+matched after 17 undo/redo cycles and separately after 16 different-decision
+branches, including repeated commands, force, counts and cancelled prompts.
+All 1,814 Knight observations and final storage matched uninterrupted JS.
+An isolated 768 MiB V8 run took 25.85 seconds and peaked at 943 MiB RSS.
+
+The local 250-move Base benchmark measured 10.13 ms capture p95, 1.75 ms
+for the undo key, 23.17 ms counted undo p95 and 18.57 ms for the first
+replacement move, with 573 MiB peak RSS and 79 MiB growth. The previous
+isolated result was 4.43 seconds for counted undo and 1,023 MiB peak.
+The public 15/64 undo result (1.10625/25 points) covers `5c7b511`.
+The judge's private inputs and reference-relative timing remain unverified.
+
+## Guardian chat and lock-picking admission
+
+The public judge last scored `5c7b511` at 43.6665/100 correctness and
+25.1446/100 composite. Base passed 88/116, Livesnap 81/161, undo 15/64,
+and extensions 2/60. These are historical results for that revision.
+
+The JS SOUNDS binding and its source and native sound routines invoke
+the module chat handler after native refusals, immediately before the
+ordinary monster noise. A handled chat spends one turn. The LOCK binding
+and source invoke lock-picking admission after confirmation and native tool
+checks, before the first attempt against a box or door. Refusal starts no
+occupation. Both hooks use the extension host's existing views and journal.
+
+The public adapter check positions a Guardian next to the hero in the supplied
+Quendor save. Typing `#chat` and a direction displays the module's silence
+line and advances one turn. Applying a skeleton key to the locked artifact
+egg and confirming shows Quendor's refusal without consuming time or RNG.
+Declining the prompt bypasses the handler. Door and autounlock paths still
+lack an independent C replay comparison.
+
+## Plane of Water and Plane of Air Livesnap handoffs
+
+`js/nethack/livesnap-bubbles.js`, called by `livesnap-level.js` and
+`livesnap-import.js`, now exports and installs the movement bounds, ordered
+bubble or cloud shapes, positions and velocities. The active Water plane
+also carries the ID of the bubble the hero can steer. Import builds the
+native forward/backward chain without moving its occupants or drawing RNG.
+Inactive levels omit the steering ID. `livesnap-world.js` initializes the
+maze binding with a read-only exclusion query before installing the shared
+plane traversal bit. Previously the first bubble movement after import
+could reinitialize that bit and traverse in the wrong direction. Saves
+from older JS builds which omit the plane's shapes cannot supply them.
+
+Two seed-2026 recordings from the patched native C recorder entered Water
+and Air via the wizard teleport menu. After separate fresh imports, all ten
+following input boundaries matched C on each plane, including RNG calls,
+terminal cells, cursor and animation frames. Water had 15 bubbles and Air
+had 66 clouds. A second Water handoff matched five inputs starting with a
+kitten swap that steered the hero's bubble (`rn2(2)=0`). A third checkpoint,
+on Air with Water saved inactive, matched all 16 inputs through the return
+trip and subsequent timed turns. `scripts/test-phase2-livesnap.mjs` also
+compares a fresh public import with uninterrupted play on the kitten route.
+The C recorder supplies screens and RNG rather than a portable snapshot to
+compare field by field. The public score for these changes is unmeasured.
+
 ## Quendor hero and object travel
 
 The workspace JS extension host now exposes `api.transfer` and `api.sendObject`.
@@ -257,6 +340,28 @@ RNG and checkpoints. The unscored replay does not establish the scored
 Quendor session time limit. Magic, applied weapons, thrown potions, monster-fired
 missiles and per-slot monster attacks on the hero remain separate hook
 sites. This check did not exercise the rest of the Quendor campaign.
+
+## Module monster migration and pirate escape
+
+`api.monster.transfer(mid, levelId, x, y)` in
+`js/nethack/extension-game.js` uses native `migrate_to_level` with the
+exact-coordinate arrival mode for a live monster owned by the caller.
+An owned monster already in the migration queue stays in place in the
+queue. Only its destination, arrival mode and preferred coordinates change.
+Off-map coordinates and unavailable actors return false. Hero and monster
+transfer share branch and dungeon-place resolution in
+`js/nethack/extension-travel.js`.
+
+`scripts/test-phase2-monster-create.mjs` follows Quendor's own pirate
+through theft and escape. When his flight timer expires, the same pirate
+and egg-filled bag leave the Guardian level on the native migration queue.
+Importing that save and following him to the Twisty Maze places him at
+his workbench, [75,12], with the same bag contents. A separate imported
+branch redirects him first toward the current dungeon level and then toward
+the White House. The regression compares his remaining record, migration
+ordering and bag contents before and after redirection. The redirecting
+command produces the same turn and RNG trace as an independent branch
+running the same command with an idle handler.
 
 ## Runtime module monster creation
 

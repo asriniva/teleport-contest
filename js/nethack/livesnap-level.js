@@ -1,3 +1,4 @@
+import { readBubbles } from './livesnap-bubbles.js';
 import { readRegions } from './livesnap-regions.js';
 import { enumIndex, enumKey, gameGlobals } from './livesnap-state.js';
 import { glyphRecord, glyphNumber } from './livesnap-glyph.js';
@@ -284,7 +285,8 @@ export function readCurrentLevel(env, ruleset, identity, inactive = false) {
     }
     const exclusions=[];
     for(let p=G('sve').exclusion_zones;p;p=p.next)exclusions.push({type:exclusionTypes[p.zonetype],rectangle:rect(p)});
-    return {...exclusions.length&&{exclusions},format:'nethack-livesnap-level-1',schemaVersion:1,ruleset,identity,levelId:identity.levelId,partId:identity.levelId,
+    const waterLevel = readBubbles(env,inactive);
+    return {...waterLevel&&{waterLevel},...exclusions.length&&{exclusions},format:'nethack-livesnap-level-1',schemaVersion:1,ruleset,identity,levelId:identity.levelId,partId:identity.levelId,
         lastActiveMove:String(G('svm').moves),regionAllocationCapacity:inactive?G('svn').n_regions:G('gm').max_regions,flags,
         arrival:{upDestination:dest(G('svu').updest),downDestination:dest(gd.dndest)},
         map:readMap(level,locations.lastseentyp),doors,rooms,roomOrder,entities,ordering,

@@ -8,19 +8,20 @@ async function useItem(type, keys, configure) {
     const save = structuredClone(fixture);
     const global = save.game.parts.global, level = save.game.parts[save.game.manifest.currentLevel];
     const item = Object.values(global.entities.objects).find(obj => obj.inventoryLetter === 'd');
-    item.type = type;
+    if (type) item.type = type;
     configure?.(item, global, level);
     const {session} = await importLivesnap(save);
     try {
         let observation;
-        const messages = [];
+        const messages = [], rng = [];
         for (const key of keys) {
             observation = await session.step(key);
+            rng.push(...observation.rng);
             messages.push(observation.screen.cells[0].map(cell => cell.ch).join('').trim());
         }
         assert.equal(observation.phase, 'command');
         const after = (await session.exportLivesnap()).game.parts.global;
-        return {messages:messages.join('\n'), turns:Number(after.time.moves) - Number(global.time.moves),
+        return {rng,messages:messages.join('\n'), turns:Number(after.time.moves) - Number(global.time.moves),
             state:Object.values(after.extensions)[0].moduleState.quendor, position:global.hero.position};
     } finally {
         await session.close();
@@ -47,4 +48,29 @@ const mirror = await useItem('mirror', 'ad.');
 assert.match(mirror.messages, /In what direction\?/);
 assert.deepEqual([mirror.state.beacon.x, mirror.state.beacon.y], mirror.position);
 assert.equal(mirror.turns, 1);
-console.log('Quendor item command hooks passed.');
+const chat = await useItem(null, '#chat\nl', (_,global,level) => {
+    const guardian = Object.values(level.entities.monsters).find(mon => mon.species === 'mod:quendor:stone_guardian');
+    guardian.position = [global.hero.position[0]+1,global.hero.position[1]];
+});
+assert.match(chat.messages,/The stone Guardian maintains a stony silence/);
+assert.equal(chat.turns,1);
+
+function lockedEgg(_,global,level) {
+    const egg = Object.values(level.entities.objects).find(obj => obj.type === 'mod:quendor:visitor_guide');
+    global.hero.position = egg.position;
+    delete egg.novelIndex;
+    egg.type = 'mod:quendor:jeweled_egg';
+    egg.artifact = 'mod:quendor:egg_artifact';
+    egg.nameSource = 'artifact';
+    egg.condition.locked = true;
+    global.progress.artifacts[egg.artifact] = {exists:true,found:true};
+}
+const pick = await useItem('skeleton key','ad.y',lockedEgg);
+assert.match(pick.messages,/unlock it\?/);
+assert.match(pick.messages,/You have neither the tools nor the expertise/);
+assert.equal(pick.turns,0);
+assert.deepEqual(pick.rng,[]);
+const declined = await useItem('skeleton key','ad.n',lockedEgg);
+assert.doesNotMatch(declined.messages,/neither the tools nor the expertise/);
+assert.equal(declined.turns,1);
+console.log('Quendor item commands, chat and lock-picking admission passed.');

@@ -1,0 +1,60 @@
+// Verify the Lua and file state restored alongside a private command checkpoint.
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {captureCommand} from '../js/nethack/command-checkpoint.js';
+import {restoreLivesnap,validateLivesnap} from '../js/nethack/livesnap-import.js';
+import {gameGlobals} from '../js/nethack/livesnap-state.js';
+import {phase2RecordingProfile} from '../js/recording-profile.js';
+import {prepareRecorderLaunch} from '../js/standalone-recorder-adapter.js';
+import {DEFAULT_RECORDING_EPOCH} from '../js/wasm-replay-support.js';
+
+const record = JSON.parse(await readFile(new URL('../phase2/example/base.livesnap.json',import.meta.url)));
+const launch = await prepareRecorderLaunch(record.config,phase2RecordingProfile(record.config),DEFAULT_RECORDING_EPOCH);
+const {program} = launch(()=>32);
+restoreLivesnap(program,validateLivesnap(record),record);
+const env = program.environment, L = Number(gameGlobals(env)('gl').luacore);
+const lua = (name,...args) => env.resolve('lua_'+name)(L,...args);
+let invalidations = 0;
+env.invalidateCommandRetry = () => { invalidations++; if (env.luaLookupUndo) env.luaLookupUndo.length=0; };
+const size = () => [lua('gettop'),lua('gc',3,0),lua('gc',4,0)];
+const initial = size(), core = env.services.literal('nhcore'), key = env.services.literal('missing_lookup_key');
+const before = captureCommand(program);
+for (let i=0;i<3;i++) {
+    invalidations=0;
+    lua('getglobal',core);
+    assert.equal(lua('type',-1),5);
+    lua('getfield',-1,key);
+    assert.equal(lua('type',-1),0);
+    assert.equal(invalidations,0);
+    assert.ok(before());
+    assert.deepEqual(size(),initial);
+}
+lua('createtable',0,0);
+lua('createtable',0,0);
+lua('setmetatable',-2);
+captureCommand(program);
+invalidations=0;
+lua('getfield',-1,key);
+assert.equal(invalidations,1);
+
+const fs=env.filesystem, fd=fs.open('/rng.log','a+');
+const append=text=>{fs.write(fd,new TextEncoder().encode(text));program.stdio.hostError(text);};
+const contents=()=>[fs.readFile('/rng.log'),program.stdio.captured(2)];
+append('A');
+const first=contents(), restoreFirst=captureCommand(program);
+append('B');
+const second=contents(), restoreSecond=captureCommand(program);
+restoreSecond.keepForRedo();
+assert.ok(restoreFirst());
+assert.deepEqual(contents(),first);
+append('X');
+assert.ok(restoreSecond());
+assert.deepEqual(contents(),second);
+const marker = new TextEncoder().encode('X');
+fs.write(fd,marker,0,marker.length,0);
+assert.ok(restoreSecond());
+assert.deepEqual(contents(),second);
+append('C');
+assert.ok(contents().every(bytes=>new TextDecoder().decode(bytes).endsWith('ABC')));
+fs.close(fd);
+console.log('Verified Lua stack and allocation rollback, metatable fallback, and exact RNG and stdio restoration in both directions.');

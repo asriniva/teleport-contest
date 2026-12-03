@@ -287,6 +287,8 @@ export function transferWorld(environment, saved) {
     const inv=global('svi').inv_pos;
     if(writing)[inv.x,inv.y]=dungeon.invocationPosition??[0,0];
     else if(inv.x||inv.y)dungeon.invocationPosition=[inv.x,inv.y];
+    // Initialize mkmaze's file statics before installing the saved traversal bit.
+    if(writing)environment.resolve('is_exclusion_zone')(0,-1,-1);
     const bubble=requireGlobal('mkmaze.up');
     if(writing)memory.HEAPU8[bubble]=Number(dungeon.planeBubbleTraversal==='forward');
     else dungeon.planeBubbleTraversal=memory.HEAPU8[bubble]?'forward':'reverse';

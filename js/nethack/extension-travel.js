@@ -9,15 +9,21 @@ export function resolveBranchLevel(env, owner, id) {
     return {dnum: topology.d_sokoban_dnum, dlevel: definition.levels.length - index};
 }
 
+export function resolvePlace(env, owner, id) {
+    const place = typeof id === 'string' && /^dungeon:(\d+):(\d+)$/.exec(id);
+    const dest = place ? {dnum: Number(place[1]), dlevel: Number(place[2])} : resolveBranchLevel(env, owner, id);
+    const G=gameGlobals(env);
+    if (dest.dnum >= G('svn').n_dgns || dest.dlevel < 1 || dest.dlevel > G('svd').dungeons[dest.dnum].num_dunlevs)
+        throw TypeError('Unknown dungeon place ' + id);
+    return dest;
+}
+
 export function extensionTransfer(env, floatingAt) {
     const G = gameGlobals(env), views = createNativeRecordViews(env);
     const hero = G('u', 'struct you'), level = G('svl').level;
     const call = (name, ...args) => env.resolve(name)(...args);
     function transfer(owner, id, message, at) {
-        const place = typeof id === 'string' && /^dungeon:(\d+):(\d+)$/.exec(id);
-        const dest = place ? {dnum: Number(place[1]), dlevel: Number(place[2])} : resolveBranchLevel(env, owner, id);
-        if (dest.dnum >= G('svn').n_dgns || dest.dlevel < 1 || dest.dlevel > G('svd').dungeons[dest.dnum].num_dunlevs)
-            throw TypeError('Unknown dungeon place ' + id);
+        const dest = resolvePlace(env,owner,id);
         if (dest.dnum === hero.uz.dnum && dest.dlevel === hero.uz.dlevel)
             throw TypeError('Cannot transfer to current level');
         if (typeof message !== 'string') throw TypeError('Invalid transfer message');

@@ -1,6 +1,6 @@
 import layouts from '../wasm/tu-layouts.json' with {type:'json'};
 import { extensionObjectActions } from './extension-objects.js';
-import { extensionTransfer } from './extension-travel.js';
+import { extensionTransfer, resolvePlace } from './extension-travel.js';
 import { extensionMap } from './extension-map.js';
 import { glyphNumber } from './livesnap-glyph.js';
 import { permuteRectangles } from './extension-permute.js';
@@ -156,6 +156,27 @@ export function extensionGame(env) {
             call('destroy_nhwindow', win);
         },
         transfer:extensionTransfer(env,floatingAt),
+        monsterTransfer(owner,namespace,id,levelId,x,y) {
+            if (!inMap(x,y)) return false;
+            const current=ownedMonster(namespace,id);
+            const mon=current ?? chain(G('gm').migrating_mons,'nmon').find(m=>
+                m.m_id===id && monsterKey(m)?.startsWith('mod:'+namespace+':'));
+            if (!mon) return false;
+            const dest=resolvePlace(env,owner,levelId), exact=layouts.dog.MIGR_EXACT_XY;
+            if (current) {
+                const ledger=G('svd').dungeons[dest.dnum].ledger_start+dest.dlevel;
+                env.transport.scoped(()=>{
+                    const cc=V.record('struct nhcoord',env.transport.stackAlloc(env.ctypes.size('struct nhcoord')));
+                    cc.x=x; cc.y=y;
+                    call('migrate_to_level',Number(mon),ledger,exact,Number(cc));
+                });
+            } else {
+                mon.mux=dest.dnum; mon.muy=dest.dlevel;
+                mon.mtrack[0].x=exact;
+                mon.mtrack[1].x=x; mon.mtrack[1].y=y;
+            }
+            return true;
+        },
         ...objectActions,
         monsterName(owner,id,name) {
             const m=ownedMonster(owner,id);
@@ -253,6 +274,12 @@ export function extensionGame(env) {
         return result;
     }
     const liveMonster = m => V.record('struct monst',env.address(m));
+    env.extensionChat = ptr => installed()?.hasListeners('chat') && dispatch('chat',monster(liveMonster(ptr)))===true;
+    env.extensionPickLock = (tool,box,x,y) => {
+        if(!installed()?.hasListeners('pick_lock')) return;
+        const view=ptr=>object(V.record('struct obj',ptr));
+        return dispatch('pick_lock',{tool:tool?view(tool):null,target:box?'box':'door',x,y,...box&&{object:view(box)}});
+    };
     const state = nativeStateFor(env);
     state.extensionMonsterTurn = (target,run,offMap) => {
         if (!installed()?.hasListeners('monster_action')) return run(target);
@@ -302,6 +329,7 @@ export function extensionGame(env) {
     };
     const apiFor = (owner, namespace=owner) => ({...api,
         monster:{
+            transfer:async (...args)=>effect('monsterTransfer')(owner,namespace,...args),
             create:async (...args)=>effect('createMonster')(prepareMonster(namespace,...args)),
             current(id){const m=ownedMonster(namespace,id);return m?{...monster(m),hp:m.mhp,max_hp:m.mhpmax}:null;},
             inventory(id){return chain(ownedMonster(namespace,id)?.minvent,'nobj').map(object);},

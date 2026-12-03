@@ -1,3 +1,4 @@
+import { writeBubbles } from './livesnap-bubbles.js';
 import { writeRegions } from './livesnap-regions.js';
 import { transferCallbacks } from './livesnap-callbacks.js';
 import { installNativeTypes } from './extension-types.js';
@@ -155,7 +156,8 @@ function installPlayer(env, global) {
 function installLevel(env, global, wire, actors) {
     const G = gameGlobals(env), V = createNativeRecordViews(env);
     const level = G('svl').level, flags = level.flags;
-    requireValue(wire.specialState.kind==='none' && !wire.waterLevel,'unsupported special level state');
+    requireValue(wire.specialState.kind==='none','unsupported special level state');
+    writeBubbles(env,wire);
     writeRegions(env,wire);
     writeMap(level,G('svl').lastseentyp,wire.map);
     writeLevelFeatures(env,wire);
