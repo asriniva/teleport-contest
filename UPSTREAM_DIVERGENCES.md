@@ -1,3 +1,26 @@
+## Failed pet displacement stops repeated movement
+
+Upstream `60a39eb52` cancels repeated movement when a pet refuses to swap.
+The translated movement routine in `js/ported/hack.js` and its execution
+copy in `js/nethack/native/hero-movement.js` now call the existing
+`nomul(0)` after restoring the hero's position on a failed swap.
+
+In a fresh C game, attempting ten southwest moves with a pit under the hero
+stopped after the little dog refused once. Before the change JS repeated
+the message and consumed extra RNG. All 31 observations matched after the
+change. On safe ground the ordinary swap succeeded, with all 24 observations
+matching C. Both comparisons checked cells, cursors, animations and RNG.
+
+**Local Base coverage.** The sweep of all 44 historical input recipes had
+40 exact matches on the production adapter initially. The remaining save
+recipe passed all 99 observations after the cursor fix. For the three
+recipes which display the build's random-device pathname, repeating the
+comparison with only the diagnostic JS profile's device set to the macOS C
+recorder's /dev/random produced exact matches (267, 230 and 1,814
+observations). The production profile keeps /dev/urandom. These checks
+used explicit equivalent config and login paths and a fixed timezone.
+They cover the public inputs; the judge's 116 Base cases are a larger set.
+
 ## Door messages when opening and closing Quendor's White House window
 
 The JS lock command and extension host now dispatch `door_message` just

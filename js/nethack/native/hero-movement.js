@@ -2877,6 +2877,7 @@ function domove_core()
                 /* could skip this since we're about to call u_on_newpos() */
                 if (C.u.usteed)
                     C.u.usteed.mx = ((C.u.ux)<<16>>16), C.u.usteed.my = ((C.u.uy)<<16>>16);
+                nomul(0);
             }
         }
     }  /* mtmp != NULL */

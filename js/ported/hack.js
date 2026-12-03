@@ -2932,6 +2932,7 @@ export function domove_core()
                 /* could skip this since we're about to call u_on_newpos() */
                 if (C.u.usteed)
                     C.u.usteed.mx = C.short(C.u.ux), C.u.usteed.my = C.short(C.u.uy);
+                C.callLocal(nomul, 0);
             }
         }
     }  /* mtmp != NULL */

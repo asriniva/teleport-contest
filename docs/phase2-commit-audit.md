@@ -1135,7 +1135,7 @@ Source inspection, matching game data and matching replay observations provide d
 | 1125 | `820d8d9aa` | some follow-up | Review | sys/unix/Makefile.src, sys/unix/Makefile.utl — SYSOBJ ?= $(TARGETPFX)ioctl.o $(TARGETPFX)unixmain.o $(TARGETPFX)unixtty.o \, SRCDIR = $(NHSROOT)/src |
 | 1126 | `34e91f177` | idlecheckpoint and dead monsters on fmon | Review | src/save.c — savemonchn(NHFILE *nhfp, struct monst *mtmp) |
 | 1127 | `0a070a888` | Change the monk quest locate level | Pinned asset bytes | Runtime manifest SHA-256 equals pinned C source for dat/Mon-loca.lua |
-| 1128 | `60a39eb52` | Fix travel using up turns trying to displace a pet | Source gap | js/ported/hack.js domove_core lacks the reference nomul(0) at the end of blocked pet displacement. Targeted travel replay pending. |
+| 1128 | `60a39eb52` | Fix travel using up turns trying to displace a pet | Verified failed and successful swaps | Counted movement toward a dog with a pit under the hero now stops immediately. All 31 refusal and 24 ordinary-swap observations matched C. |
 | 1129 | `cd2f74932` | Add tutorial text for dropping multiple items | Pinned asset bytes | Runtime manifest SHA-256 equals pinned C source for dat/tut-1.lua |
 | 1130 | `b0c09c878` | savelev_core() | Review | include/hack.h, src/save.c — struct xlock_s {, savelev_core(NHFILE *nhfp, xint8 lev) |
 | 1131 | `3255d16c7` | Merge branch 'NetHack-5.0' into keni-gitset7 | Integration | No combined-diff paths. Constituent commits are listed separately. |
