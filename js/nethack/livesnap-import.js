@@ -138,6 +138,8 @@ function installPlayer(env, global) {
     flags.initgend = enumIndex('gender',p.initialGender); flags.female = enumIndex('gender',p.gender);
     flags.initalign = enums.alignment.find(a=>a.key === p.alignment).cIndex;
     flags.pantheon = enumIndex('pantheon',global.gameplayFlags.selectedPantheon);
+    flags.moonphase = env.resolve('phase_of_the_moon')();
+    flags.friday13 = env.resolve('friday_13th')();
     const ident = G('svp');
     setString(env,ident.plname,p.name);
     setString(env,ident.pl_fruit,p.fruitName);
@@ -305,7 +307,9 @@ export function installLivesnapCore(program, saved) {
     const hero=gameGlobals(env)('u','struct you');
     if(hero.usteed)gameGlobals(env)('svl').level.monsters[hero.ux][hero.uy]=0;
     const G=gameGlobals(env), state=G('program_state','struct sinfo');
-    G('urealtime','struct u_realtime').realtime=BigInt(global.time.realTimeSeconds);
+    const clock=G('urealtime','struct u_realtime');
+    clock.realtime=BigInt(global.time.realTimeSeconds);
+    clock.start_timing=env.resolve('getnow')();
     // level_finalize_topology clears script coordinate offsets for regular play.
     G('gx').xstart=G('gy').ystart=0;
     G('gh').hero_seq=Number(global.identity.heroSequence);

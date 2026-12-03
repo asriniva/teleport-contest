@@ -1,3 +1,18 @@
+## Calendar, elapsed time and shop purchases after handoff
+
+The JS Livesnap importer restores the calendar flags from the replay clock
+and starts the real-time counter at the import instant, keeping accumulated
+seconds and existing luck. The attributes screen previously showed a new
+moon on seed 104 and an extra 11,243 days on seed 13. The shop binding now
+marks its first static initialization so replaying a shop prompt retains a
+valid honorific table. Before this fix, acknowledging a shield price after
+restoring seed 2 at input 340 crashed at input 345.
+
+Across nine public recipes, 29 import points and the next 24 inputs at each
+matched uninterrupted JS and fresh C reference screens, cursors, animations
+and ordered RNG. The sample covers 696 post-import observations. The score
+on private handoffs is pending.
+
 ## Generated monster service list
 
 The MON state generator now emits the two Phase II service names separately
