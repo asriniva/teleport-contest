@@ -104,7 +104,7 @@ export function extensionGame(env) {
             return glyphNumber({kind:'monster',species:enumKey('monster',type?.baseIndex ?? m.mnum),
                 gender:m.female?'female':'male',presentation:'normal'});
         }
-        if (o) return env.extensionObjectGlyph(Number(o));
+        if (o) return env.objectGlyph(Number(o));
     }
     // Preserve the underlying glyph so an empty source restores the target
     // without touching hero memory, vision or the remembered map.

@@ -70,6 +70,7 @@ export function enableAddressPort(environment,name,{only,definition:providedDefi
         local.deferBuilderClose = close => environment.deferBuilderClose?.(close);
     }
     if(name==='display'){
+        local.objectGlyph = obj => environment.objectGlyph(obj);
         local.extensionReflection = (x,y,glyph) => environment.extensionReflection?.(x,y,glyph) ?? glyph;
         local.refreshReflections = () => environment.refreshReflections?.();
         local.extensionGlyphIndex=(group,index)=>environment.extensionTypes?.find(group,index)?.baseIndex ?? index;

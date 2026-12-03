@@ -1,3 +1,21 @@
+## Object glyphs on maps, in flight and in reflections
+
+The two display implementations now reuse one calculation when an object
+becomes identified on the map. For an extension object the display,
+projectile and reflection paths use the shared object glyph service, which
+maps its extended type to the declared base glyph. Ordinary objects and the
+isolated display binding use the inherited calculation. The runtime changes
+are in the display, MTHROWU, address-port and extension game modules.
+
+Against the previous revision, all 408 map cases matched in glyph, observation
+bit, both header temporaries and display RNG, including unknown potions,
+gems, corpse and statue piles, hallucination and a real Quendor object.
+Disabling the service reproduced the 192 ordinary cases. A fresh C ruby
+and potion pile replay matched all 41 observations. All four official
+example segments and the focused display generator check passed. The
+complete historical C display fixture was unavailable in this checkout.
+The normalized diff decreased by 9,678 bytes across the six runtime files.
+
 ## Deafness in monster and shopkeeper dialogue
 
 The JS minion greeting now says the demon signs to a deaf hero in demon
