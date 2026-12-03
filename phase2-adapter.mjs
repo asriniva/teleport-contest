@@ -42,7 +42,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     let closed = false, cancelled = false, files;
     let retry, retryOffset, retryExtensionIndex, lastRead, checkedRead;
     let alteredAllocationLayout = false, rebuildSave = false;
-    const retryFromLaunch = {};
+    const retryFromLaunch = {}, reachedRestoredCommand = {};
     const pendingSpaces = [];
     const recentCommands = new Map(), spacedCommands = new Map();
     let commandSequence = 0, commandsSinceCapture = 0;
@@ -131,7 +131,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 const env = opened.program.environment;
                 env.resumeMoreInput = env.resumeCountInput = env.resumeLineInput = env.resumePositionInput = undefined;
                 files = prior.files;
-                checkedRead = { command: true, frame: point.frame, rng: point.rng };
+                checkedRead = { command: true, frame: point.frame, rng: point.rng, park: prior.end < point.end };
                 restored = true;
                 break;
             }
@@ -171,8 +171,10 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             const matches = checkedRead.command === isCommand && frame.screen === checkedRead.frame.screen
                 && frame.cursor.every((v, i) => v === checkedRead.frame.cursor[i])
                 && opened.program.environment.state('rnd').rng_call_count === checkedRead.rng;
+            const park = checkedRead.park;
             checkedRead = undefined;
             if (!matches) throw retryFromLaunch;
+            if (park) throw reachedRestoredCommand;
         }
         if (nextKey === keys.length && !isCommand && !config.jsModules?.length && !insideEditor
             && allowPreview && (!retry || opened.program.environment.filePagerDepth)
@@ -289,6 +291,13 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             }
             if (status) throw Error('NetHack exited with status ' + status);
         } catch (error) {
+            if (error === reachedRestoredCommand) {
+                // The restored boundary now has an unwound command stack.
+                // Capture it before the next key can enter a prompt or hook.
+                retry = undefined;
+                phase = 'command';
+                return advance();
+            }
             if (error === retryFromLaunch) {
                 discardPending();
                 return advance();

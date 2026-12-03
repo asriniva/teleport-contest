@@ -1,3 +1,25 @@
+## Reusing a reconstructed undo boundary
+
+In `phase2-adapter.mjs`, when the nearest private checkpoint predates the
+requested undo point, the first new key can require replaying several
+commands to reach that point. Previously an asynchronous extension hook
+could force the same prefix to run again. The adapter now unwinds at the
+target command prompt once the screen, cursor and RNG counter match the
+original. The ordinary checkpoint code captures that position before the
+new key runs and can reuse it for later navigation. The undo observation
+still contains the reached screen with empty RNG and animation arrays.
+
+In a 250-move history test on the imported Quendor example, 41 moves
+separated the private checkpoint and the undo destination. Typing a counted
+redo after undo took 2.15 seconds the first time and 2.14 seconds on the
+next cycle. After the change those times were 1.16 seconds and 8 ms.
+The first traversal is still necessary. The public Base and Quendor undo
+checks passed. A 56-observation C recording matched across 17 navigation
+cycles and 16 replacement branches. All 532 Hallucination Wizard
+observations also matched uninterrupted play after six rollback branches,
+with the screens and RNG verified against C. Timing is local; private
+judge workloads have not been measured.
+
 ## Retained extension state during undo and redo
 
 A Quendor redraw triggers both `cmd_before` and `end_turn`. Previously
