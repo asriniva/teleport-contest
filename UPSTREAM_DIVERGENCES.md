@@ -1,5 +1,13 @@
 ## Active Phase II profile and validation
 
+The standalone VFS exposes a file-byte copy to the game storage adapter.
+While native UNIX restore temporarily sets the save file's mode to zero,
+session storage can still capture it at the welcome prompt. Previously
+capture failed with `EACCES` and prevented restore. A real two-level save
+resumed via the public session API. A separate mode-zero probe captured
+the exact bytes and verified game reads still raised `EACCES` before and
+after capture. The storage payload continues to carry file contents.
+
 The JS file loader records a named symbol set's native glyph definitions so
 the Livesnap symbol adapter exports only player changes. The adapter transfers
 Unicode and color independently, including exact RGB and black. Saved inactive
