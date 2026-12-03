@@ -1,3 +1,14 @@
+## Nutrition of a partly eaten glob after time away
+
+The JS mkobj timer in js/ported/mkobj.js and its native address implementation
+now use the pinned C whole-percent calculation and rounded reduction when a
+glob shrinks while its level is inactive. A seed-2026 C recording and JS
+matched all 62 observations when the hero wished for a partly eaten gray
+ooze glob, dropped it, spent 114 turns away and returned. In the C level file
+and JS Livesnap, weight fell from 320 to 316 and nutrition from 160 to 157.
+Previously JS retained 160 nutrition. This recording covered a glob on the
+floor. Ice and nested containers have no dedicated replay here.
+
 ## Deferred monster drowning and burning
 
 The JS port now follows pinned NetHack `f08b2abe3` when a living monster
