@@ -107,6 +107,7 @@ for (const [type, keys, initial, final, message] of [
     ['skeleton key', 'adh', 'closed', 'locked', 'You succeed in locking the window.'],
     ['skeleton key', 'adh', 'locked', 'closed', 'You succeed in unlocking the window.'],
     ['credit card', 'adh', 'closed', 'closed', "You can't lock a window with a credit card."],
+    ['wand of digging', 'zdh', 'closed', 'doorway', 'The window is razed!'],
     ['wand of locking', 'zdh', 'closed', 'locked', 'The window locks!'],
     ['wand of opening', 'zdh', 'locked', 'closed', 'The window unlocks!'],
     ['wand of striking', 'zdh', 'closed', 'broken', 'The window crashes open!  The door crashes open!'],

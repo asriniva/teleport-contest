@@ -512,7 +512,7 @@ export function dig()
         C.feel_newsym(dpx, dpy);
         if (digtxt && !C.svc.context.digging.quiet) {
             if (brokeDoor && 'digDoorMessage' in C)
-                digtxt = C.digDoorMessage(dpx, dpy, digtxt) || digtxt;
+                digtxt = C.digDoorMessage(dpx, dpy, 'dig', 'broken', digtxt) || digtxt;
             C.pline1(digtxt); /* after newsym */
         }
         if (dmgtxt)
@@ -1659,8 +1659,11 @@ export function zap_dig()
             }
             if (room.typ == C.SDOOR)
                 room.typ = C.DOOR; /* doormask set below */
-            else if (C.cansee(zx, zy))
-                C.pline_The("door is razed!");
+            else if (C.cansee(zx, zy)) {
+                const message = "The door is razed!";
+                const replacement = 'digDoorMessage' in C && C.digDoorMessage(zx, zy, 'magic', 'razed', message);
+                C.pline("%s", replacement || message);
+            }
             watch_dig(0, zx, zy, 1);
             room.doormask = C.D_NODOOR;
             C.recalc_block_point(zx, zy); /* vision */
