@@ -1,5 +1,5 @@
 import { createNativeRecordViews } from './native/record-views.js';
-import { typeIndex, typeKey } from './livesnap-entities.js';
+import { transferAppearance, typeIndex, typeKey } from './livesnap-entities.js';
 import { glyphRecord, glyphNumber } from './livesnap-glyph.js';
 import { enums, enumKey, enumIndex } from './livesnap-state.js';
 
@@ -166,16 +166,9 @@ export function transferHero(environment, saved, entities, suspended) {
     if(suspended) {
         if(!writing) pol.appearance={kind:'self',value:null};
     }
-    else if(writing){
-        const a=pol.appearance;
-        const type=['self','map feature','object','monster'].indexOf(a.kind);
-        monster.m_ap_type=type|(a.descriptionKnown?8:0);
-        monster.mappearance=type===0?0:enumIndex(['','mapSymbol','object','monster'][type],a.value);
-    } else {
-        const type=monster.m_ap_type&7;
-        pol.appearance={kind:['self','map feature','object','monster'][type],
-            value:type===0?null:enumKey(['','mapSymbol','object','monster'][type],monster.mappearance)};
-        if(monster.m_ap_type&8)pol.appearance.descriptionKnown=true;
+    else {
+        if(!writing)pol.appearance={};
+        transferAppearance(environment,monster,pol.appearance,writing);
     }
     const punishment=group('punishment',u,'feltMask:bc_felt');
     for(const [key,field] of [['ballUnderlyingGlyph','bglyph'],['chainUnderlyingGlyph','cglyph']]){

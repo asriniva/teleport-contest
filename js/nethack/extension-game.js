@@ -110,8 +110,10 @@ export function extensionGame(env) {
             const female=self?(polymorphed?u.mfemale:flags.female):m.female;
             let species;
             if(env.extensionHeroSenses().hallucinating)species=env.services.rn2_on_display_rng(layouts.mon.NUMMONS);
-            else if(self)species=polymorphed||!flags.showrace?u.umonnum:G('gu').urace.mnum;
-            else species=env.extensionTypes?.find('monster',m.mnum)?.baseIndex ?? m.mnum;
+            else {
+                species=self?(polymorphed||!flags.showrace?u.umonnum:G('gu').urace.mnum):m.mnum;
+                if(species>=layouts.mon.NUMMONS)species=env.extensionTypes?.find('monster',species)?.baseIndex ?? species;
+            }
             return species+(female?layouts.mon.GLYPH_MON_FEM_OFF:layouts.mon.GLYPH_MON_MALE_OFF);
         }
         if (o) return env.objectGlyph(Number(o));

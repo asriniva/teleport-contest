@@ -190,8 +190,25 @@ assert.equal(grue.game.parts.global.hero.polymorph.currentSpecies, 'mod:quendor:
 const resumedGrue = await importLivesnap(grue);
 try {
     assert.deepEqual(resumedGrue.observation, {...form, rng:[], animationFrames:[]});
+    const [x,y]=grue.game.parts.global.hero.position;
+    const redraw=await resumedGrue.session.step('\x12');
+    assert.deepEqual(redraw,await imported.session.step('\x12'));
+    assert.equal(redraw.screen.cells[y+1][x-1].ch,'g');
     assert.deepEqual(await resumedGrue.session.step('.'), await imported.session.step('.'));
 } finally { await resumedGrue.session.close(); }
+for (const appearance of [
+    {kind:'map feature',value:'altar',altarAlignment:'lawful'},
+    {kind:'object',value:'corpse',objectSpecies:'mod:quendor:grue'},
+    {kind:'object',value:'mod:quendor:jeweled_egg'},
+    {kind:'monster',value:'mod:quendor:grue'}
+]) {
+    grue.game.parts.global.hero.polymorph.appearance=appearance;
+    const disguised=await importLivesnap(grue);
+    try {
+        const restored=await disguised.session.exportLivesnap();
+        assert.deepEqual(restored.game.parts.global.hero.polymorph.appearance,appearance);
+    } finally { await disguised.session.close(); }
+}
 imported.session.close();
 console.log('Base reference, fresh two-level handoff, modified state, undo branch and invalid records passed.');
 
