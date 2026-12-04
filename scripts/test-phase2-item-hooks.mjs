@@ -44,6 +44,13 @@ const dip = await useItem('mod:quendor:folded_raft', '#dip\nd', (_, global, leve
 assert.match(dip.messages, /There is no way to attach the valve to the fountain\./);
 assert.equal(dip.turns, 1);
 
+const blindRead = await useItem('mod:quendor:visitor_guide','rd',(_,global) => {
+    global.hero.properties.blindness.intrinsic = '100';
+});
+assert.match(blindRead.messages, /Being blind, you cannot read the words\./);
+assert.equal(blindRead.turns, 0);
+assert.deepEqual(blindRead.rng, []);
+
 const mirror = await useItem('mirror', 'ad.');
 assert.match(mirror.messages, /In what direction\?/);
 assert.deepEqual([mirror.state.beacon.x, mirror.state.beacon.y], mirror.position);
