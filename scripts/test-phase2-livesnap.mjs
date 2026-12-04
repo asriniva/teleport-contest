@@ -68,6 +68,8 @@ global.hero.health.current = 6;
 global.gameplayFlags.terrainStatus = true;
 global.rng.core.results[global.rng.core.remaining-1] = '0000000000000003';
 const levelFacts = changed.game.parts['level:1'].entities;
+const untracked = Object.values(levelFacts.monsters)[0];
+delete untracked.track;
 levelFacts.shopDamage = [
     {createdMove:'1',repairCost:'500',position:[14,6],originalTerrain:{terrain:'door',doorState:'locked',doorTrapped:true}},
     {createdMove:'1',repairCost:'7',position:[13,6],originalTerrain:{terrain:'room',terrainTransitionResidue:8}},
@@ -92,6 +94,7 @@ changed.game.parts.presentation.messageWindow = {currentMessages:['floor of a ro
 const edited = await importLivesnap(changed);
 assert.match(edited.observation.screen.cells.at(-1).map(cell=>cell.ch).join(''), /Stairs/);
 const reexport = await edited.session.exportLivesnap();
+assert.deepEqual(reexport.game.parts['level:1'].entities.monsters[untracked.id].track, [[0,0],[0,0],[0,0],[0,0]]);
 assert.deepEqual(reexport.game.parts['level:1'].entities.regions[cloud.id],cloud);
 assert.deepEqual(reexport.game.parts.presentation.messageWindow,{currentMessages:['floor of a room']});
 assert.deepEqual(reexport.game.parts['level:1'].entities.shopDamage,levelFacts.shopDamage);

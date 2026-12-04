@@ -387,7 +387,7 @@ function monsterState(env, c, row, writing, chainKind='floor') {
         c.weapon_check = enumIndex('weaponCheck',row.weaponPreference);
         [c.mx,c.my] = row.position??[0,0]; [c.mux,c.muy] = row.believedHeroPosition;
         [c.mgoal.x,c.mgoal.y] = row.goal;
-        row.track.forEach(([x,y],i) => { c.mtrack[i].x = x; c.mtrack[i].y = y; });
+        row.track?.forEach(([x,y],i) => { c.mtrack[i].x = x; c.mtrack[i].y = y; });
     } else {
 
         Object.assign(row,{id:monId(c), species:typeKey(env,'monster',c.mnum), placement:remnant?'floor':chainKind, ...(c.mx || c.my ? {position:[c.mx,c.my]}:{}),

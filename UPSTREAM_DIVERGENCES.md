@@ -5,6 +5,20 @@ from 49.5166 and 27.9949 at `300a21a1`. Passing cases were Base 98/116,
 Livesnap 102/161, Undo 21/64 and Quendor 4/60. The newer local fixes await
 a judge result.
 
+The monster importer in `js/nethack/livesnap-entities.js` accepts an omitted
+`track` as the schema default empty list. The allocated movement history
+starts at zero, and migrants still restore their separately encoded travel
+coordinates. Previously the reader threw on the missing property. Removing
+33 explicit defaults from a valid 24-level seed-0360 save, including two
+empty tracks, preserved the initial observation and the next three inputs.
+The Livesnap regression also checks all four coordinates after importing a
+floor monster with an omitted track.
+
+At `39c861d` all 44 historical Base recipes matched freshly recorded pinned C
+across 56 segments and 11,405 observations (screens, cursor, animation and
+gameplay RNG). Three build-information replays used the Darwin diagnostic
+path. The four-segment public worked example passed.
+
 The exporter in `js/nethack/livesnap-export.js` sorts manifest directory
 entries by level ID using JavaScript string order, as required by FIELDS
 section 2. Previously it sorted by numeric ledger, placing level:9 before
