@@ -5,6 +5,21 @@ from 49.5166 and 27.9949 at `300a21a1`. Passing cases were Base 98/116,
 Livesnap 102/161, Undo 21/64 and Quendor 4/60. The newer local fixes await
 a judge result.
 
+In `js/nethack/extension-permute.js`, the Quendor map operation now
+rejects moves that disconnect a worm, break a rolling-boulder path, pull
+apart linked pits, or separate a drawbridge and its gate. Validation runs
+before any animation or game changes. Accepted moves translate the worm's
+stored segments and both rolling-boulder endpoints. Previously only the
+worm head and the first launch point moved in those records. Explicitly
+invalid animation weights or steps now raise the kit's type error.
+
+`scripts/test-phase2-permutation-structures.mjs` adds each structure to a
+copy of the public Quendor fixture and checks both a refused move (identical
+export including RNG, no extra frames) and a successful move (translated
+records). The real Mirror Box final move still wins and survives undo and
+redo. The Quarry and Reservoir handoffs pass. The structure cases check the
+public API contract; a separate reference extension host was unavailable.
+
 **Named glyphs on object piles and engulfing monsters.** The workspace updates the GLYPHS catalogue in `js/ported/glyphs.js` and `js/nethack/native/glyphs.js`, the translated range in `js/nethack/glyph-header-functions.js`, and the live monster attack lookup in `js/nethack/glyphs.js`. All 17 generic piletop object types now have distinct `G_piletop_generic_*` names, including the final venom type. Swallow names are generated only for species with an engulf attack, and the class lookup stops at the last monster class. Previously the customization menu omitted a configured piletop weapon, the catalogue included 2,968 swallow names for species without an engulf attack, and JS accepted `S_nothing` as a monster class. Against the existing native Phase II recorder, all 6,610 glyph numbers/names matched, including case-insensitive reverse lookups. A diagnostic around the pinned C parser checked acceptance of all 196 entries in its symbol table. All 31 observations of the seeded `#wizcustom` episode matched in cells, cursor, RNG and animation frames. Five controls exercised the uncached JS path. `scripts/test-phase2-livesnap-symbol-options.mjs` verifies distinct ordinary/piletop weapon and piletop venom preferences after fresh import and rejection of an unsupported swallow name. This covers the Base TTY catalogue. Alternate build-time prefill settings, dynamic module glyphs and non-TTY backends were not compared.
 
 Using all 6,610 names accepted by C, the local 640 MiB heap benchmark

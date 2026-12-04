@@ -1,0 +1,79 @@
+import {permuteRectangles} from '../js/nethack/extension-permute.js';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {buildExtensionImports, createExtensionCatalogue} from '../js/nethack/extensions.js';
+import {restoreLivesnap, validateLivesnap} from '../js/nethack/livesnap-import.js';
+import {exportLivesnap} from '../js/nethack/livesnap-export.js';
+import {prepareRecorderLaunch} from '../js/standalone-recorder-adapter.js';
+import {phase2RecordingProfile} from '../js/recording-profile.js';
+import {DEFAULT_RECORDING_EPOCH} from '../js/wasm-replay-support.js';
+
+const fixture = JSON.parse(readFileSync(new URL('../phase2/example/quendor.livesnap.json',import.meta.url)));
+const {config} = fixture;
+const modules = await buildExtensionImports(config.jsModules);
+const content = modules.get('quendor').content;
+const counts = Object.fromEntries(['object','monster','artifact'].map(k=>[k,content[k+'s'].length]));
+const launch = await prepareRecorderLaunch(config,phase2RecordingProfile(config),DEFAULT_RECORDING_EPOCH);
+const rect = (x,width) => ({x,y:5,width,height:1});
+
+for (const [kind,reason] of [['boulder','split_trap'],['pits','split_pit'],['worm','split_worm'],['bridge','split_drawbridge']]) {
+    const save = structuredClone(fixture);
+    const level = save.game.parts['level:72'];
+    function add(x,type,fields) {
+        const id = 'trap:'+x+':5';
+        (level.ordering.traps ??= []).push(id);
+        (level.entities.traps ??= {})[id] = {id,type,position:[x,5],...fields};
+    }
+    if (kind === 'boulder') add(20,'rolling boulder trap',{launchPosition:[19,5],secondaryLaunchPosition:[21,5]});
+    else if (kind === 'pits') {
+        add(20,'pit',{adjacentPitMask:16});
+        add(21,'spiked pit',{adjacentPitMask:1});
+    }
+    if (kind === 'worm') {
+        const mon = level.entities.monsters['monster:76'];
+        mon.species = 'long worm';
+        mon.position = [21,5];
+        mon.wormState = {kind:'level worm',wormId:'worm:1'};
+        level.ordering.worms = ['worm:1'];
+        level.entities.worms = {'worm:1':{id:'worm:1',monster:{$ref:'#/entities/monsters/'+mon.id},
+            segments:[[19,5],[20,5],[21,5]],nextGrowthMove:'30'}};
+    }
+    if (kind === 'bridge') {
+        const cols = level.map.columns;
+        cols.terrain[5*80+20] = 'drawbridge up';
+        cols.terrain[5*80+21] = 'drawbridge wall';
+        (cols.drawbridgeDirection ??= Array(80*21).fill(null))[5*80+20] = 'east';
+    }
+    const {program} = launch(()=>32,undefined,false,counts);
+    const env = program.environment;
+    env.extensions = createExtensionCatalogue(config.jsModules);
+    env.prepareExtensions = () => env.extensions.install(modules,env);
+    restoreLivesnap(program,validateLivesnap(save),save);
+    const before = exportLivesnap(program,config);
+    const frames = program.terminal.frames.length;
+    if (kind === 'boulder')
+        for (const options of [{animationWeights:null},{animationWeights:0},{animationWeights:Array(1)},
+                               {animationStep:null},{animationStep:1,animationWeights:[1]}])
+            assert.throws(()=>permuteRectangles(env,[rect(19,3),rect(36,3)],[2,1],options),TypeError);
+    assert.deepEqual(permuteRectangles(env,[rect(21,1),rect(38,1)],[2,1]),
+        {ok:false,reason});
+    assert.equal(program.terminal.frames.length, frames);
+    assert.deepEqual(exportLivesnap(program,config), before);
+    assert.deepEqual(permuteRectangles(env,[rect(19,3),rect(36,3)],[2,1]), {ok:true});
+    const moved = exportLivesnap(program,config).game.parts['level:72'];
+    const traps = moved.entities.traps;
+    if (kind === 'boulder') {
+        assert.deepEqual(traps['trap:37:5'].launchPosition,[36,5]);
+        assert.deepEqual(traps['trap:37:5'].secondaryLaunchPosition,[38,5]);
+    } else if (kind === 'pits') {
+        assert.equal(traps['trap:37:5'].adjacentPitMask,16);
+        assert.equal(traps['trap:38:5'].adjacentPitMask,1);
+    } else if (kind === 'worm') {
+        assert.deepEqual(moved.entities.worms['worm:1'].segments,[[36,5],[37,5],[38,5]]);
+        assert.deepEqual(moved.entities.monsters['monster:76'].position,[38,5]);
+    } else {
+        assert.equal(moved.map.columns.terrain[5*80+37],'drawbridge up');
+        assert.equal(moved.map.columns.terrain[5*80+38],'drawbridge wall');
+    }
+}
+console.log('Rectangle permutations preserve boulder paths, linked pits, worm segments and drawbridges.');
