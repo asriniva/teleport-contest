@@ -5,6 +5,15 @@ from 49.5166 and 27.9949 at `300a21a1`. Passing cases were Base 98/116,
 Livesnap 102/161, Undo 21/64 and Quendor 4/60. The newer local fixes await
 a judge result.
 
+The exporter in `js/nethack/livesnap-export.js` sorts manifest directory
+entries by level ID using JavaScript string order, as required by FIELDS
+section 2. Previously it sorted by numeric ledger, placing level:9 before
+level:11. Two seed-0360 saves from inputs 457 and 745 re-exported all 24
+entries in the specified order. Their 64 timer references, ten lights and
+empty bill batches were identical to the prior exports. The separate batch
+sort still uses numeric ledgers. The judge also sorts manifest entries when
+comparing records, so the private score effect is unknown.
+
 In `js/nethack/extension-permute.js`, the Quendor map operation now
 rejects moves that disconnect a worm, break a rolling-boulder path, pull
 apart linked pits, or separate a drawbridge and its gate. Validation runs
