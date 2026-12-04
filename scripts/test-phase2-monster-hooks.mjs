@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {importLivesnap} from '../phase2-adapter.mjs';
 import {buildExtensionImports, createExtensionCatalogue} from '../js/nethack/extensions.js';
 import {restoreLivesnap, validateLivesnap} from '../js/nethack/livesnap-import.js';
-import {gameGlobals, readRng} from '../js/nethack/livesnap-state.js';
+import {enumIndex, gameGlobals, readRng} from '../js/nethack/livesnap-state.js';
 import {prepareRecorderLaunch} from '../js/standalone-recorder-adapter.js';
 import {phase2RecordingProfile} from '../js/recording-profile.js';
 import {DEFAULT_RECORDING_EPOCH} from '../js/wasm-replay-support.js';
@@ -181,6 +181,32 @@ for (const how of ['hero','other','direct','lifesaved']) {
 // Use the bundled listeners themselves. A lit grue flees instead of striking,
 // and Quendor restores the broken artifact at the dead canary's square.
 modules.set('quendor',quendor);
+for (const item of ['glaive','potion of acid']) {
+    for (const stage of ['watching','house']) {
+        await exercise((env,g)=>{
+            setSpecies(env,g,'dread_pirate');
+            const u=gameGlobals(env)('u','struct you');
+            const obj=env.resolve('mksobj')(enumIndex('object',item),0,0);
+            if (item==='glaive') {
+                env.resolve('setuwep')(obj);
+                u.uhitinc=100;
+            } else {
+                u.acurr.a[3]=25;
+                env.resolve('rn2')(2); // Select a successful Dexterity roll in the saved stream.
+            }
+            env.extensions.installed.apis.get('quendor').state.set('thief_stage',stage);
+            const consumed=env.resolve('thitmonst')(Number(g),obj);
+            return {consumed,conduct:u.uconduct.weaphit};
+        },({consumed,conduct},g,entries,hp)=>{
+            assert.deepEqual(entries.map(e=>e.key),['event:attack_monster']);
+            const dodged=stage==='watching';
+            assert.equal(entries[0].value.result===false,dodged);
+            assert.equal(g.mhp===hp,dodged);
+            assert.equal(consumed,Number(!dodged && item==='potion of acid'));
+            assert.equal(conduct,BigInt(!dodged && item==='glaive'));
+        });
+    }
+}
 await exercise((env,g)=>{
     setSpecies(env,g,'grue');
     const globals=gameGlobals(env),u=globals('u','struct you');
