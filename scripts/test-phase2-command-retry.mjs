@@ -79,3 +79,18 @@ assert.deepEqual(history(),wishes);
 assert.ok(afterWish());
 assert.deepEqual(history(),[...wishes.slice(1),'blessed leash']);
 console.log('Verified imported wizard wish history, prefix deduplication, ring eviction, undo and redo.');
+
+// Pinned getdir reduces each queued horizontal displacement to a unit step.
+const globals=gameGlobals(env), hero=globals('u','struct you');
+for (const [x,y] of [[4,0],[-3,6],[0,-8]]) {
+    env.resolve('cmdq_add_dir')(0,x,y,0);
+    assert.equal(env.resolve('getdir')(0),1);
+    assert.deepEqual([hero.dx,hero.dy],[Math.sign(x),Math.sign(y)]);
+}
+const flags=globals('iflags','struct instance_flags');
+for (const button of [1,2]) {
+    flags.getdir_click=0;
+    env.resolve('click_to_cmd')(hero.ux+1,hero.uy,button);
+    assert.equal(flags.getdir_click,button);
+    env.resolve('cmdq_clear')(0);
+}

@@ -1195,7 +1195,7 @@ Source inspection, matching game data and matching replay observations provide d
 | 1185 | `7bcc5159b` | windows startup symset adjustment | Outside tty gameplay | Changed paths: sys/windows/windmain.c |
 | 1186 | `62b176e71` | follow-up: instead of assuming 0, use H_UNK enum | Outside tty gameplay | Changed paths: sys/windows/windmain.c |
 | 1187 | `ed39b9673` | windows: ROGUESET | Outside tty gameplay | Changed paths: sys/windows/windmain.c |
-| 1188 | `6d0aae607` | Fix #therecmdmenu directional inputs and when used with mouse | Review | src/cmd.c — getdir(const char *s), dotherecmdmenu(void), click_to_cmd(coordxy x, coordxy y, int mod) |
+| 1188 | `6d0aae607` | Fix #therecmdmenu directional inputs and when used with mouse | Verified queued direction and button | Three non-unit directions and both mouse buttons matched a pinned C command probe. Fifty keyboard observations through #therecmdmenu matched pinned C. |
 | 1189 | `a5e250e69` | More header cleanup: src | Metadata or comments | Changed target lines are exclusively comment/header lines in src/drawing.c, src/glyphs.c, src/mplayer.c, src/symbols.c, src/utf8map.c, src/write.c |
 | 1190 | `e4aeb30e2` | More headers: include | Metadata or comments | Changed target lines are exclusively comment/header lines in include/isaac64.h, include/mac68kconf.h, include/mcastu.h, include/nhregex.h, include/optlist.h, include/sfprocs.h, include/warnings.h, include/wincurs.h |
 | 1191 | `c3c28e96b` | Please re-run nhgitset.pl. New version is 9. | Outside tty gameplay | Changed paths: DEVEL/VERSION, DEVEL/hooksdir/nhsub |

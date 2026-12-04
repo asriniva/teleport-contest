@@ -5,6 +5,17 @@ from 49.5166 and 27.9949 at `300a21a1`. Passing cases were Base 98/116,
 Livesnap 102/161, Undo 21/64 and Quendor 4/60. The newer local fixes await
 a judge result.
 
+The CMD translation and its production owner in `js/nethack/native/address/cmd.js`
+reduce queued horizontal direction components to their signs in `getdir`.
+Previously a legal Livesnap repeat of a kick with direction (4,0) failed to
+kick. All three tested non-unit vectors now produce the full observation of
+the corresponding unit-vector kick after import. On bound mouse input,
+`click_to_cmd` records the actual button and `dotherecmdmenu` enables both
+buttons only when requesting a new direction. A pinned C diagnostic and
+the JS command regression returned the same three directions and button
+values. A keyboard-only #therecmdmenu recording matched all 50 observations.
+The button check calls the native input handler directly.
+
 In `js/ported/botl-data.js`, the status field table places version after
 weapon, armor and terrain as in pinned C. The previous interactive menu
 labeled four shortcuts incorrectly. The BOTL binding, status integration and
