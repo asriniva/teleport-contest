@@ -7,6 +7,23 @@ import publicFunctions from './public-functions.json' with { type: 'json' };
 import * as pline from '../ported/pline.js';
 import { createPlineEnvironment } from './bindings/pline.js';
 
+// Keep the native printer in charge of sensory prefixes and suppressed lines.
+export function withDoorMessage(env, x, y, command, action, print) {
+    if (!env.extensions?.installed?.hasListeners('door_message')) return print();
+    const messages = env.startModule('messages').environment;
+    const previous = messages.doorMessage;
+    messages.doorMessage = (format, args) => {
+        messages.doorMessage = undefined;
+        const message = messages.formatMessage(format, args);
+        return env.extensionDoorMessage(x, y, command, action, message) || message;
+    };
+    try {
+        return print();
+    } finally {
+        messages.doorMessage = previous;
+    }
+}
+
 export function enableMessages(environment, layouts) {
     const { services, memory, ctypes, functions, transport } = environment, L = layouts.pline;
     const owner = nativeStateFor(environment),
@@ -176,6 +193,7 @@ export function enableMessages(environment, layouts) {
         },
         context = createPlineEnvironment(local, L, state);
     owner.plineState = state;
+    context.doorMessage = undefined;
     context.chronicle = owner.chronicle = [];
     context.messageText = value => typeof value === 'string' ? value.split('\0', 1)[0] : memory.readString(
         address(value));
