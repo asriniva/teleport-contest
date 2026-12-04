@@ -133,3 +133,17 @@ try {
         await binding.session.step(' ');
     }
 } finally { await binding.session.close(); }
+
+// spot_monsters announces the actual pet while sober. After a hallucinating
+// hero notices another tame kitten, the article follows the apparent monster.
+const spotting = await createSession({...config, nethackrc:config.nethackrc+'OPTIONS=spot_monsters\n'});
+try {
+    for (const [input, message] of [
+        ['  ', 'You see your kitten.'],
+        ['\x17potion of hallucination\nqe \x07tame kitten\nm.m.', 'You see a Luggage.']
+    ]) {
+        let seen;
+        for (const key of input) seen = await spotting.session.step(key);
+        assert.equal(seen.screen.cells[0].map(c=>c.ch).join('').trim(),message);
+    }
+} finally { await spotting.session.close(); }
