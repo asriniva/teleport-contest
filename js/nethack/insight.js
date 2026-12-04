@@ -31,8 +31,17 @@ export function enableInsight(environment, layouts) {
             return forwards.get(key);
         }
     });
-    local.prizeBranchName = () => [...(environment.extensions?.installed?.definitions.values() ?? [])]
-        .find(branch => branch.nativeRole === 'sokoban')?.displayName;
+    local.branchDisclosure = dnum => {
+        const installed = environment.extensions?.installed;
+        for (const [id, branch] of installed?.definitions ?? []) {
+            if (branch.nativeRole !== 'sokoban') continue;
+            if (dnum !== undefined && dnum !== nativeStateFor(environment).nativeRecords
+                .record('struct instance_globals_saved_d', environment.requireGlobal('svd')).dungeon_topology.d_sokoban_dnum)
+                return;
+            return {name:branch.displayName.replace(/^The /, 'the '), rules:branch.rulesName,
+                conducts:(branch.conducts ?? []).filter(({state}) => installed.apis.get(id).state.get(state) !== true)};
+        }
+    };
     local.modulePrizeName = index => environment.extensionTypes?.find('object',index)?.name;
     const storage = abi.storageSizes.map((n, i) => environment.allocateGlobal('insight.' + ['vanqorders',
         'sizebuf', 'piousbuf', 'punctclasses'

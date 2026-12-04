@@ -1153,7 +1153,7 @@ Source inspection, matching game data and matching replay observations provide d
 | 1143 | `6044cb382` | Replace generic spellbook tile | Build or alternate port | Affected paths: doc/fixes5-0-1.txt, win/share/objects.txt |
 | 1144 | `d7a8ab705` | Fix: lava_effects() protects one in-use item. | Verified lava inventory protection | The JS inventory sweep preserves up to four in-use object IDs. In a controlled seed-2026 fall, C and JS returned all four items with their in-use flags restored. |
 | 1145 | `54cb4ecc1` | fixes doc | Outside tty gameplay | Changed paths: doc/fixes5-0-1.txt |
-| 1146 | `58473225f` | Fix: magic trap hands steedintrap() a freed trap. | Review | src/trap.c — trapeffect_magic_trap( |
+| 1146 | `58473225f` | Fix: magic trap hands steedintrap() a freed trap. | Ported and dispatch-tested | Both TRAP owners refetch on the original square. Four controlled outcomes tested. Mounted ice-melt replay remains open. |
 | 1147 | `5c58d1da8` | fixes doc | Outside tty gameplay | Changed paths: doc/fixes5-0-1.txt |
 | 1148 | `7b2e7e8b4` | Generalize the function | Verified lava inventory protection | The JS inventory sweep preserves up to four in-use object IDs. In a controlled seed-2026 fall, C and JS returned all four items with their in-use flags restored. |
 | 1149 | `b1daec115` | Fix: newcham() continues on a petrified monster. | Verified fatal reversion | A doppelganger holding a cockatrice corpse in stone golem form petrifies on reversion. Three C controls matched HP, map glyph, next display draw and gameplay RNG. |

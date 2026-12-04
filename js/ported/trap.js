@@ -2721,7 +2721,9 @@ export function trapeffect_magic_trap(mtmp, trap, trflags)
         }
         else
         {
+            const tx = C.read(C.field(trap, "trap", "tx"), "i16"), ty = C.read(C.field(trap, "trap", "ty"), "i16");
             C.callLocal(domagictrap);
+            trap = C.read(C.field(C.global("u"), "you", "ux"), "i16") === tx && C.read(C.field(C.global("u"), "you", "uy"), "i16") === ty ? C.callLocal(t_at, tx, ty) : 0;
         }
         C.callLocal(steedintrap, trap, C.cast({"pointer":"struct obj"}, 0));
     }

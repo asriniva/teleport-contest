@@ -5029,7 +5029,9 @@ function trapeffect_magic_trap(mtmp, trap, trflags)
         }
         else
         {
+            const tx = R54(trap), ty = R55(trap);
             domagictrap();
+            trap = R12(G12()) === tx && R13(G12()) === ty ? t_at(tx,ty) : 0;
         }
         steedintrap(trap,K2(0));
     }

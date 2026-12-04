@@ -64,8 +64,8 @@ export function enableAddressPort(environment,name,{only,definition:providedDefi
     if(name==='muse') local.moduleAttack = (target,kind) => environment.extensionModuleAttack?.(target,kind);
     if(name==='mkmaze') local.selectTeleportSquare = (x,y) => environment.selectTeleportSquare?.(x,y);
     if(name==='invent' || name==='pickup') local.corpseMenuNames = head => environment.corpseMenuNames(head);
+    if(name==='pickup' || name==='mkobj') local.extensionBox = index => environment.extensionBox?.(index);
     if(name==='pickup') {
-        local.extensionBox = index => environment.extensionBox?.(index);
         local.notifyContainer = (ptr,how) => environment.extensionUseObject?.(ptr,how);
     }
     if(name==='sp_lev') {

@@ -305,7 +305,12 @@ api.on('hero_climb',async()=>{
  api.state.set('test_pack',m.inventory(40).map(o=>o.oid));
  const box=await api.createObject({id:'sack'},63,6);
  const coin=await api.createObject({id:'gold piece',quantity:17},63,6);
- if(!await m.take(40,box.oid) || !await m.take(40,coin.oid) || !await m.stow(40,coin.oid,box.oid))throw Error('Failed to take and stow');
+ if(!await m.take(40,box.oid) || !await m.take(40,coin.oid))throw Error('Failed to take sack and gold');
+ for(const id of ['quendor:folded_raft','quendor:jeweled_egg','bag of tricks']){
+     const item=await api.createObject({id},63,6);
+     if(!await m.take(40,item.oid) || await m.stow(40,coin.oid,item.oid))throw Error('Invalid container '+id);
+ }
+ if(!await m.stow(40,coin.oid,box.oid))throw Error('Failed to stow gold in sack');
  if(await m.take(40,coin.oid) || await m.stow(40,box.oid,box.oid))throw Error('Invalid transfer accepted');
  api.state.set('test_box',box.oid);
  api.state.set('test_coin',coin.oid);

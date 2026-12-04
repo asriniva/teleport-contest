@@ -593,6 +593,7 @@ function display_monster(x,y,mon,sightflags,worm_tail)
                 }            case (C.M_AP_MONSTER):
 {
                     let mndx=(((Number(!!(C.display_read_prop_intrinsic(C.display_address_you_uprops(C.u)+Number(C.HALLUC)*C.sizes["struct prop"])&&Number(!((Number(!!(C.display_read_prop_intrinsic(C.display_address_you_uprops(C.u)+Number(C.HALLUC_RES)*C.sizes["struct prop"])||C.display_read_prop_extrinsic(C.display_address_you_uprops(C.u)+Number(C.HALLUC_RES)*C.sizes["struct prop"])))))))))?(C.rn2_on_display_rng(C.NUMMONS)):C.i32(C.display_read_monst_mappearance(mon))));
+                    if (mndx >= C.NUMMONS) mndx = C.extensionGlyphIndex('monster', mndx);
                     show_glyph(x,y,(C.i32(((mndx)+(((Number((mgendercode)==C.MALE))?C.GLYPH_MON_MALE_OFF:C.GLYPH_MON_FEM_OFF))))));
                     break;
                 }            /* case M_AP_MONSTER */

@@ -1834,7 +1834,7 @@ export function weight(obj)
     }
     if (Number(!!((Number(!!(Number(C.i32(C.field((obj), "obj", "otyp").value) >= C.LARGE_BOX)
         && Number(C.i32(C.field((obj), "obj", "otyp").value) <= C.BAG_OF_TRICKS))))
-        || Number(C.i32(C.field(obj, "obj", "otyp").value) == C.STATUE)))) {
+        || Number(C.i32(C.field(obj, "obj", "otyp").value) == C.STATUE))) || C.extensionBox?.(C.field(obj, "obj", "otyp").value)) {
         let contents;
         let cwt;
         if (Number(!!(Number(C.i32(C.field(obj, "obj", "otyp").value) == C.STATUE)

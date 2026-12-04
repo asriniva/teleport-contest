@@ -5,11 +5,13 @@ import {importLivesnap} from '../phase2-adapter.mjs';
 const fixture = JSON.parse(await readFile(new URL('../phase2/example/quendor.livesnap.json',import.meta.url)));
 async function exercisePrize(artifact) {
     const save = structuredClone(fixture), mod = save.config.jsModules[0];
+    if (!artifact) save.game.parts.global.hero.conduct.sokobanCheats = 4;
     const spec = {id:'quendor:jeweled_egg'};
     if (artifact) spec.artifact = 'quendor:egg_artifact';
     mod.files[mod.entry] = mod.files[mod.entry].replace('export function install(api) {',
         `export function install(api) {
         api.on('hero_climb', async ({at}) => {
+            if (${!artifact}) api.state.set('xyzzy_used', true);
             if (api.state.get('test_marked_oid')) {
                 if (api.markPrize(api.hero().inventory[0].oid)) throw Error('Marked second prize');
             } else {
@@ -23,6 +25,9 @@ async function exercisePrize(artifact) {
     let {session} = await importLivesnap(save);
     const global = async () => (await session.exportLivesnap()).game.parts.global;
     try {
+        let attributes = await session.step('\x18');
+        assert.match(attributes.screen.cells.map(r=>r.map(c=>c.ch).join('')).join('\n'), /You are in Quendor, on level 9\./);
+        while (attributes.phase === 'prompt') attributes = await session.step(' ');
         await session.step('<');
         const handoff = await session.exportLivesnap();
         const tracking = handoff.game.parts.global.commandContext.achievementTracking;
@@ -57,7 +62,16 @@ async function exercisePrize(artifact) {
             pages.push(page.screen.cells.map(row=>row.map(cell=>cell.ch).join('')).join('\n'));
             page=await session.step(' ');
         }
-        assert.match(pages.join('\n'),/You have completed Quendor\./);
+        const text = pages.join('\n');
+        assert.match(text,/You have completed Quendor\./);
+        assert.match(text,/You have entered Quendor\./);
+        if (artifact) {
+            assert.match(text,/You haven't violated any Quendor rules\./);
+            assert.match(text,/You have been xyzzyless/);
+        } else {
+            assert.match(text,/You have violated the Quendor rules 4 times\./);
+            assert.doesNotMatch(text,/xyzzyless/);
+        }
     } finally {
         await session.close();
     }

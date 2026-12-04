@@ -1793,7 +1793,7 @@ function weight(obj)
            general initialization is benignly redundant for globs] */
         return C.i32(R79(obj));
     }
-    if(Number(!!((Number(!!(Number(C.i32(R78(obj))>=C.LARGE_BOX)&&Number(C.i32(R78(obj))<=C.BAG_OF_TRICKS))))||Number(C.i32(R78(obj))==C.STATUE)))) {
+    if(Number(!!((Number(!!(Number(C.i32(R78(obj))>=C.LARGE_BOX)&&Number(C.i32(R78(obj))<=C.BAG_OF_TRICKS))))||Number(C.i32(R78(obj))==C.STATUE))) || C.extensionBox?.(R78(obj))) {
         let contents;
         let cwt;
         if(Number(!!(Number(C.i32(R78(obj))==C.STATUE)&&(Number(!!(Number((R111(obj))>=C.LOW_PM)&&Number((R111(obj))<C.NUMMONS))))))) {
