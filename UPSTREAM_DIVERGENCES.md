@@ -15,6 +15,17 @@ was 539 MiB. A separate cold export after 1,733 inputs took 8.99 seconds.
 The kit measured 442,190 weighted delta bytes and 43.87355/50 raw delta
 points at `3f6f21c`, compared with 43.90755 at `ff46ea9`.
 
+### Identifying the disguised Wizard with a stethoscope
+
+In `js/ported/apply.js` and `js/nethack/native/apply.js`, the stethoscope
+suppresses the disguise when asking for the monster's true name. A diagnostic
+wizard command in pinned C and JS called the game's clonewiz routine. Previously
+JS identified the guardian naga disguise as another guardian naga on input 36.
+All 41 observations now match C, including identification as the Wizard of
+Yendor. An ordinary small mimic matched all 44 observations without the
+diagnostic command. Importing a pre-probe Livesnap matched the final seven
+inputs and cleared the clone's disguise.
+
 ### Fatal unseen explosions
 
 In `js/ported/explode.js`, a fatal monster blast uses the generic cause of
