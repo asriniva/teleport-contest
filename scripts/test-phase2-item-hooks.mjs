@@ -107,6 +107,9 @@ for (const [type, keys, initial, final, message] of [
     ['skeleton key', 'adh', 'closed', 'locked', 'You succeed in locking the window.'],
     ['skeleton key', 'adh', 'locked', 'closed', 'You succeed in unlocking the window.'],
     ['credit card', 'adh', 'closed', 'closed', "You can't lock a window with a credit card."],
+    ['wand of opening', 'zdh', 'secret', 'closed', 'A window appears in the wall!'],
+    ['wand of locking', 'zdh', 'pit', 'doorway', 'A cloud of dust springs up in the window frame, but quickly dissipates.'],
+    ['wand of striking', 'zdh', 'trapped', 'doorway', 'KABOOM!!  You see a window explode.  The door crashes open!'],
     ['wand of digging', 'zdh', 'closed', 'doorway', 'The window is razed!'],
     ['wand of locking', 'zdh', 'closed', 'locked', 'The window locks!'],
     ['wand of opening', 'zdh', 'locked', 'closed', 'The window unlocks!'],
@@ -117,7 +120,20 @@ for (const [type, keys, initial, final, message] of [
     const global = save.game.parts.global, level = save.game.parts[save.game.manifest.currentLevel];
     global.hero.position = [53, 10];
     const window = level.map.width * 10 + 52;
-    level.map.columns.doorState[window] = initial;
+    const columns = level.map.columns;
+    columns.doorState[window] = initial;
+    if (initial === 'secret') {
+        columns.terrain[window] = 'secret door';
+        columns.doorState[window] = 'closed';
+    } else if (initial === 'trapped') {
+        columns.doorState[window] = 'closed';
+        columns.doorTrapped = Array(level.map.width * level.map.height).fill(false);
+        columns.doorTrapped[window] = true;
+    } else if (initial === 'pit') {
+        columns.doorState[window] = 'doorway';
+        level.entities.traps = {'trap:52:10': {id:'trap:52:10', type:'pit', position:[52,10]}};
+        level.ordering.traps = ['trap:52:10'];
+    }
     if (type) {
         const item = Object.values(global.entities.objects).find(o => o.inventoryLetter === 'd');
         item.type = type;
@@ -131,8 +147,10 @@ for (const [type, keys, initial, final, message] of [
             assert.equal(observation.screen.cells[0].map(c => c.ch).join('').trimEnd(), 'Whammm!!');
             for (const key of keys) observation = await session.step(key);
         }
-        if (observation.phase === 'prompt') observation = await session.step('y');
-        assert.equal(observation.screen.cells[0].map(c => c.ch).join('').trimEnd(), message);
+        const top = () => observation.screen.cells[0].map(c => c.ch).join('').trimEnd();
+        if (observation.phase === 'prompt' && !top().endsWith('--More--')) observation = await session.step('y');
+        assert.equal(top().replace(/--More--$/, ''), message);
+        while (observation.phase === 'prompt' && top().endsWith('--More--')) observation = await session.step(' ');
         const after = await session.exportLivesnap();
         assert.equal(after.game.parts[level.partId].map.columns.doorState[window], final);
     } finally { await session.close(); }

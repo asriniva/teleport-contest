@@ -1125,6 +1125,7 @@ export function doorlock(otmp, x, y)
 {
     y = C.coordxy(y);
     x = C.coordxy(x);
+    const printDoor = (action, print) => 'magicDoorMessage' in C ? C.magicDoorMessage(x, y, action, print) : print();
     let door = C.levl[x][y];
     let res = 1;
     let loudness = 0;
@@ -1143,7 +1144,7 @@ export function doorlock(otmp, x, y)
             door.doormask = C.D_CLOSED | (door.doormask & C.D_TRAPPED);
             C.newsym(x, y);
             if (C.cansee(x, y))
-                C.pline("A door appears in the wall!");
+                printDoor("revealed", () => C.pline("A door appears in the wall!"));
             if (otmp.otyp == C.WAN_OPENING || otmp.otyp == C.SPE_KNOCK)
                 return 1;
             break; /* striking: continue door handling below */
@@ -1186,8 +1187,7 @@ export function doorlock(otmp, x, y)
         /* & trap doors, but is it ever OK for anything else? */
         if (C.t_at(x, y)) {
             /* maketrap() clears doormask, so it should be NODOOR */
-            C.pline("%s springs up in the doorway, but %s.", dustcloud,
-                  quickly_dissipates);
+            printDoor("dissipated", () => C.pline("%s springs up in the doorway, but %s.", dustcloud, quickly_dissipates));
             return 0;
         }
 
@@ -1243,12 +1243,11 @@ export function doorlock(otmp, x, y)
                     if (C.flags.verbose) {
                         // C.Soundeffect(se_kaboom_door_explodes, 75);
                         if ((sawit || seeit) && !C.Unaware) {
-                            C.pline("KABOOM!!  You see a door explode.");
+                            printDoor("exploded", () => C.pline("KABOOM!!  You see a door explode."));
                         } else if (!C.Deaf) {
                             // C.Soundeffect(se_explosion, 75);
-                            C.You_hear("a %s explosion.",
-                                     (C.distu(x, y) > 7 * 7) ? "distant"
-                                                           : "nearby");
+                            printDoor("exploded", () => C.You_hear("a %s explosion.",
+                                (C.distu(x, y) > 7 * 7) ? "distant" : "nearby"));
                         }
                     }
                 }
@@ -1261,10 +1260,10 @@ export function doorlock(otmp, x, y)
             C.newsym(x, y);
             if (C.flags.verbose) {
                 if ((sawit || seeit) && !C.Unaware) {
-                    doorMessage(x, y, "magic", "crashed_open", "The door crashes open!");
+                    printDoor("crashed_open", () => C.pline_The("door crashes open!"));
                 } else if (!C.Deaf) {
                     // C.Soundeffect(se_crashing_sound, 100);
-                    C.You_hear("a crashing sound.");
+                    printDoor("crashed_open", () => C.You_hear("a crashing sound."));
                 }
             }
             /* force vision recalc before printing more messages */
@@ -1280,7 +1279,7 @@ export function doorlock(otmp, x, y)
     }
     if (msg && C.cansee(x, y)) {
         const opening = otmp.otyp == C.WAN_OPENING || otmp.otyp == C.SPE_KNOCK;
-        doorMessage(x, y, "magic", opening ? "unlocked" : "locked", msg);
+        printDoor(opening ? "unlocked" : "locked", () => C.pline1(msg));
     }
     if (loudness > 0) {
         /* door was destroyed */
