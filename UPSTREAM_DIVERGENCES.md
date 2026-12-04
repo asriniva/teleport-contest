@@ -1,5 +1,12 @@
 ## Active Phase II profile and validation
 
+Twenty-nine fresh Livesnap handoffs sampled later command boundaries across
+eight historical games (seeds 0004, 0007, 0012, 0014, 0360, 0361, 0367 and
+0399). The initial frames matched. All 696 subsequent inputs matched the
+uninterrupted JS observations, and the uninterrupted screens, cursor, animations
+and RNG matched pinned C. Immediate re-export of each restored game reproduced
+every field in its game parts. The saves were produced by JS.
+
 The full historical Base replay sweep matched fresh pinned Phase II C across
 44 recipes, 56 segments and 11,405 observations during this fix pass. The
 comparison checked screen cells, colors, cursor, animation frames and recorded
