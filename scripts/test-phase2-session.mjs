@@ -10,7 +10,7 @@ import { canonicalRng, decodeFrame } from '../js/phase2-observation.js';
 
 const example = JSON.parse(readFileSync(new URL('../phase2/example/session.json', import.meta.url)));
 const { config, keys } = example.segments[0];
-const game = await createSession(config);
+const game = await createSession({...config,nethackrc:config.nethackrc+'\nOPTIONS=map_mode:ascii8x8\nOPTIONS=map_mode:ascii6x8\n'});
 let observation = game.observation;
 let draws = 0;
 try {

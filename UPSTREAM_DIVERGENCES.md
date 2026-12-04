@@ -1,5 +1,10 @@
 ## Active Phase II profile and validation
 
+The JS option table permits repeated `map_mode` settings as in upstream
+commit `4c4867d58`. Previously the tty startup displayed a configuration
+error. Two valid declarations in separate rc lines now match pinned C through
+all seven observations, including opening, inventory and movement RNG.
+
 The ported SAVE and RESTORE routines now keep an inactive level's old move
 number when copying a level file and use it to restore the stasis deadline.
 For bones the saved offset uses the receiving game's move number. The save
