@@ -7688,7 +7688,7 @@ export function chest_trap(obj, bodypart, disarm)
     disarm = C.cast("i8", disarm);
     var otmp = obj;
     var otmp2;
-    var buf = C.local(80);
+    var buf = C.local(256);
     var msg;
     var cc = C.local(4);
     if (C.truth(C.api(1752, obj, C.field(cc, "nhcoord", "x"), C.field(cc, "nhcoord", "y"), 0)))
@@ -7763,7 +7763,7 @@ export function chest_trap(obj, bodypart, disarm)
                                         && C.truth(C.cast("i32", C.api(1780, C.read(C.field(C.global("u"), "you", "ux"), "i16"), C.read(C.field(C.global("u"), "you", "uy"), "i16"))))))
                                         && C.truth(Number(C.cast("i32", C.read(C.api(1781, ox, oy, C.constant("SHOPBASE")), "i8")) === C.cast("i32", C.read(C.field(C.global("u"), "you", "ushops"), "i8")))))))));
                                     C.api(1783, C.literal("%s!"), C.api(1782, obj, C.literal("explode")));
-                                    C.api(1785, buf, C.literal("exploding %s"), C.api(1784, obj));
+                                    C.api(1677, C.literal("chest_trap"), 6387, buf, 256n, C.literal("exploding %s"), C.api(1784, obj), 0, 0, 0);
                                     if (C.truth(costly))
                                         (loss = C.cast("i64", C.binary("i64", "+", C.cast("i64", loss), C.api(1786, obj, ox, oy, C.cast("i8", C.bit(C.field(shkp, "monst", "mpeaceful"), 1, 1)), (C.cast("i8", 1))))));
                                     C.api(1787, obj);

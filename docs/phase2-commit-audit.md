@@ -1164,7 +1164,7 @@ Source inspection, matching game data and matching replay observations provide d
 | 1154 | `6afb8d45f` | fixes doc | Outside tty gameplay | Changed paths: doc/fixes5-0-1.txt |
 | 1155 | `9603bb75b` | Fix: long key names overflow the unlock prompt. | Fixed and tested | Automatic box and door prompts use the bounded name formatter. Two box recordings matched all 272 C observations. The JS door check exercised unnamed and named skeleton keys. |
 | 1156 | `58dae7835` | fixes doc | Outside tty gameplay | Changed paths: doc/fixes5-0-1.txt |
-| 1157 | `27d655cac` | Fix: named box overflows chest_trap() buffer. | Review | src/trap.c — chest_trap( |
+| 1157 | `27d655cac` | Fix: named box overflows chest_trap() buffer. | Fixed and tested | Both JS implementations use bounded formatting for the exploding container. Named-box survival and death recordings matched all 126 C observations. |
 | 1158 | `0de07fb65` | fixes doc | Outside tty gameplay | Changed paths: doc/fixes5-0-1.txt |
 | 1159 | `930dec428` | Fix: aobjnam() can add the verb past its buffer. | Fixed and tested | Both JS implementations bound the name and format the verb in a fresh buffer. A weapon-enchantment recording matched pinned C across 42 observations. |
 | 1160 | `bdfc5ef1f` | Merge branch 'NetHack-5.0' of https://rodney.nethack.org:20040/git/NHsource into NetHack-5.0 | Merge requiring review | Merged changes include dat/Tou-loca.lua, dat/Tou-strt.lua, dat/quest.lua, include/hacklib.h, src/dungeon.c, src/hacklib.c, src/lock.c, src/mon.c, src/objnam.c, src/trap.c — if percent(10) then, des.monster("guide", 66, 04), des.monster("kraken", 37, 09), des.monster({"rock troll", peaceful=1, name="Detritus", male=1}), the kami of %H before you return again.]], |

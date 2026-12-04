@@ -9406,7 +9406,7 @@ function chest_trap(obj, bodypart, disarm)
     disarm = K1(disarm);
     var otmp = obj;
     var otmp2;
-    var buf = C.local(80);
+    var buf = C.local(256);
     var msg;
     var cc = C.local(4);
     if (C.truth(A1752(obj,F11(cc),F9(cc),0)))
@@ -9477,7 +9477,7 @@ function chest_trap(obj, bodypart, disarm)
                                     (costly = K1(K1(Number(C.truth(K3(A1777(ox,oy))) && C.truth(Number(((shkp = K0(A1779(L4(A1778(ox,oy,14)))))) !== K0(0)))))));
                                     (insider = K1(K1(Number(C.truth(Number(C.truth(K3(R85(G12()))) && C.truth(K3(A1780(R12(G12()),R13(G12())))))) && C.truth(Number(K3(L4(A1781(ox,oy,14))) === K3(R85(G12()))))))));
                                     A1783(C.literal("%s!"),A1782(obj,C.literal("explode")));
-                                    A1785(buf,C.literal("exploding %s"),A1784(obj));
+                                    T313()(C.literal("chest_trap"),6387,buf,256n,C.literal("exploding %s"),A1784(obj));
                                     if (C.truth(costly))
                                     (loss = K9(B18(K9(loss),A1786(obj,ox,oy,K1(R100(shkp)),K1(1)))));
                                     A1787(obj);
