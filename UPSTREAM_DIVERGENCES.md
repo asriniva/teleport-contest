@@ -1,5 +1,22 @@
 ## Active Phase II profile and validation
 
+The JS extension host now carries a module-designated floor or buried stash
+into the endgame. The do and dog lifecycle hooks retain the container and its
+contents on the migration chain, clear their timers and preserve IDs and order.
+An inactive level supplies its saved object tree. The end lifecycle includes
+the stash in native identification, possession disclosure, gold, valuables and
+artifact scoring. Previously the White House case disappeared on Earth entry.
+
+The regression designated the generated case through `#loot`, checked active
+and inactive departures, timer removal, and a fresh Livesnap. A separate run
+reached Astral through all five planes with a fresh import between planes.
+Escaping with 1,000 stashed gold and Orcrist gave 6,200 points and displayed
+both containers, including with an empty hero inventory. These checks use the
+published module contract. Independent extension-capable C ending comparison,
+ascension scoring and nested quantum cats remain unverified. The historical
+Phase I quit stdout mismatch reproduced identically before and after this
+change. Its end-helper receipt checks the earlier source hash.
+
 The JS option table permits repeated `map_mode` settings as in upstream
 commit `4c4867d58`. Previously the tty startup displayed a configuration
 error. Two valid declarations in separate rc lines now match pinned C through
