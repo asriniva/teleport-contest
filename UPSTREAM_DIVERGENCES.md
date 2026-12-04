@@ -5,6 +5,21 @@ from 49.5166 and 27.9949 at `300a21a1`. Passing cases were Base 98/116,
 Livesnap 102/161, Undo 21/64 and Quendor 4/60. The newer local fixes await
 a judge result.
 
+At `ec62ac4`, the 44 historical Base recipes (56 segments, 11,405
+observations) matched freshly recorded pinned C screens, cursor, animation
+frames and gameplay RNG. Three build-information replays used the Darwin
+diagnostic path described below. The worked example passed all four
+segments. The focused engraving, special-level object, ball/region, undo and
+extension checks passed. Base, late dungeon and Quendor games each retained
+the expected full save and screen through ten consecutive undos and redos.
+The local diff scorer measured 456,081 weighted bytes, or 43.5356/50.
+
+All 29 sampled historical Base exports under the eight seeds below passed
+the kit's Draft 2020-12 bundle schema. Immediate re-export of the public
+Base save was exactly equal. Quendor differed only by spelling out three
+schema defaults on its current level (empty doors, rooms and room order).
+These comparisons do not establish private Livesnap or Quendor coverage.
+
 In `js/ported/restore.js`, level reload now registers resident shopkeepers
 before placing floor objects. The subsequent monster loop still sees the
 floor contents when it checks for hiding places. Previously a hero who
