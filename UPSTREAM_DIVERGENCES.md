@@ -15,6 +15,17 @@ was 539 MiB. A separate cold export after 1,733 inputs took 8.99 seconds.
 The kit measured 442,190 weighted delta bytes and 43.87355/50 raw delta
 points at `3f6f21c`, compared with 43.90755 at `ff46ea9`.
 
+### Fatal unseen explosions
+
+In `js/ported/explode.js`, a fatal monster blast uses the generic cause of
+death when the hero could not see the explosion and the description remains
+“explosion.” Previously the tombstone disclosed the gas spore. A seed-2026
+wizard killed two gas spores. Removing the blindfold before the fatal blast
+preserved the monster's name. Both 70-observation recipes matched pinned C
+through the tombstone, including animations and RNG. The blind tombstone is
+covered in `scripts/test-phase2-session.mjs`. A polymorphed hero's own blast
+was outside these recordings.
+
 ### Monster notices while hallucinating
 
 `js/ported/hack.js` and its production owner `js/nethack/native/hero-movement.js` now use “your” for a spotted tame monster only while the hero is sober. This ports upstream `228576628` at `notice_mon`; the previous article identified a hallucinated monster as a pet. With `spot_monsters`, seed 2026, a wished potion of hallucination and a newly created tame kitten, C said “You see a titanothere.” while the former JS text used “your” on input 69. All 84 observations match pinned C after the change, including screens, cursors, animation frames and reported gameplay RNG. A second 52-observation recording yielded “You see your kitten.” while sober and “You see a Luggage.” after hallucination. `scripts/test-phase2-session.mjs` checks both notices from that recording. Named pets were outside these scenarios.

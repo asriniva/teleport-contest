@@ -147,3 +147,14 @@ try {
         assert.equal(seen.screen.cells[0].map(c=>c.ch).join('').trim(),message);
     }
 } finally { await spotting.session.close(); }
+
+const blast = await createSession({...config, nethackrc:config.nethackrc.replace('role:Valkyrie','role:Wizard')
+    +'OPTIONS=pettype:none,!tips\n'});
+try {
+    let death;
+    for (const key of ' \x17blindfold\n\x07sleeping gas spore\nPnFkFk\x07sleeping gas spore\nFn  ynnnnnn')
+        death = await blast.session.step(key);
+    const rows = death.screen.cells.map(row => row.map(cell=>cell.ch).join(''));
+    assert.ok(rows.some(row => row.includes('|   killed by an   |')));
+    assert.ok(rows.some(row => row.includes('|    explosion     |')));
+} finally { await blast.session.close(); }
