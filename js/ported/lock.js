@@ -782,7 +782,7 @@ export function doopen()
 }
 
 function doorMessage(x, y, command, action, message) {
-    const replacement = C.extensionDoorMessage?.(x, y, command, action, message);
+    const replacement = 'extensionDoorMessage' in C && C.extensionDoorMessage(x, y, command, action, message);
     C.pline("%s", replacement || message);
 }
 
@@ -1260,7 +1260,7 @@ export function doorlock(otmp, x, y)
             C.newsym(x, y);
             if (C.flags.verbose) {
                 if ((sawit || seeit) && !C.Unaware) {
-                    C.pline_The("door crashes open!");
+                    doorMessage(x, y, "magic", "crashed_open", "The door crashes open!");
                 } else if (!C.Deaf) {
                     // C.Soundeffect(se_crashing_sound, 100);
                     C.You_hear("a crashing sound.");
@@ -1277,8 +1277,10 @@ export function doorlock(otmp, x, y)
         C.impossible("magic (%d) attempted on door.", otmp.otyp);
         break;
     }
-    if (msg && C.cansee(x, y))
-        C.pline1(msg);
+    if (msg && C.cansee(x, y)) {
+        const opening = otmp.otyp == C.WAN_OPENING || otmp.otyp == C.SPE_KNOCK;
+        doorMessage(x, y, "magic", opening ? "unlocked" : "locked", msg);
+    }
     if (loudness > 0) {
         /* door was destroyed */
         C.wake_nearto(x, y, loudness);

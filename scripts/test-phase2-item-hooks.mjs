@@ -103,21 +103,33 @@ for (const [x, direction, wording] of [[53, 'h', 'entry'], [51, 'l', 'egress']])
         }
     } finally { await session.close(); }
 }
-for (const [type, initial, final, message] of [
-    ['skeleton key', 'closed', 'locked', 'You succeed in locking the window.'],
-    ['skeleton key', 'locked', 'closed', 'You succeed in unlocking the window.'],
-    ['credit card', 'closed', 'closed', "You can't lock a window with a credit card."],
+for (const [type, keys, initial, final, message] of [
+    ['skeleton key', 'adh', 'closed', 'locked', 'You succeed in locking the window.'],
+    ['skeleton key', 'adh', 'locked', 'closed', 'You succeed in unlocking the window.'],
+    ['credit card', 'adh', 'closed', 'closed', "You can't lock a window with a credit card."],
+    ['wand of locking', 'zdh', 'closed', 'locked', 'The window locks!'],
+    ['wand of opening', 'zdh', 'locked', 'closed', 'The window unlocks!'],
+    ['wand of striking', 'zdh', 'closed', 'broken', 'The window crashes open!  The door crashes open!'],
+    [null, '\x04h', 'closed', 'broken', 'As you kick the window, it crashes open!'],
 ]) {
     const save = structuredClone(house);
     const global = save.game.parts.global, level = save.game.parts[save.game.manifest.currentLevel];
     global.hero.position = [53, 10];
     const window = level.map.width * 10 + 52;
     level.map.columns.doorState[window] = initial;
-    Object.values(global.entities.objects).find(o => o.inventoryLetter === 'd').type = type;
+    if (type) {
+        const item = Object.values(global.entities.objects).find(o => o.inventoryLetter === 'd');
+        item.type = type;
+        if (keys === 'zdh') item.charges = 3;
+    }
     const {session} = await importLivesnap(save);
     try {
         let observation;
-        for (const key of 'adh') observation = await session.step(key);
+        for (const key of keys) observation = await session.step(key);
+        if (!type) {
+            assert.equal(observation.screen.cells[0].map(c => c.ch).join('').trimEnd(), 'Whammm!!');
+            for (const key of keys) observation = await session.step(key);
+        }
         if (observation.phase === 'prompt') observation = await session.step('y');
         assert.equal(observation.screen.cells[0].map(c => c.ch).join('').trimEnd(), message);
         const after = await session.exportLivesnap();
