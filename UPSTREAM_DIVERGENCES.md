@@ -13,8 +13,22 @@ unused Quendor module alone increased a 122-input pager/redraw replay from
 observation digest. A separate session matched every observation and both
 portable saves through undo, redo, branching and import, with and without
 the available module. The seed-4500 run with the disabled module matched all
-1,814 pinned C observations in 27.8 seconds using the Darwin diagnostic path.
+1,814 pinned C observations in both runs using the Darwin diagnostic path.
+The previous adapter took 377.9 seconds and peaked at 1,179 MiB. The revised
+adapter took 27.8 seconds and peaked at 949 MiB.
 Timings are local and hidden timeout coverage is unknown.
+
+The VAULT and STEED routines in the port and their production owners now
+place the pending-terrain reset in guard parking, matching the compiled C
+recorder. The VAULT binding uses the monster state offset already measured
+in the MHITM layout. Parking sets the guard bit before placement, and
+corridor removal clears it before deleting the guard. An ordinary placement
+clears the off-map bits in both C and JS. A focused JS diagnostic preserved
+an unrelated arrival bit through parking and pending terrain through direct
+placement. A portable save carrying the explicit parked bit restored guard
+46 at (0,0), and cleanup cleared only that bit before deletion. The test
+used a constructed guard and observed the call to delete it. A full vault
+escort and guard detection have not been replayed against C.
 
 ### Sex of statues, figurines and corpses from Lua levels
 
