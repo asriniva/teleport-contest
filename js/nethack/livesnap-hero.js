@@ -1,4 +1,5 @@
 import { createNativeRecordViews } from './native/record-views.js';
+import { typeIndex, typeKey } from './livesnap-entities.js';
 import { glyphRecord, glyphNumber } from './livesnap-glyph.js';
 import { enums, enumKey, enumIndex } from './livesnap-state.js';
 
@@ -53,8 +54,8 @@ export function transferHero(environment, saved, entities, suspended) {
         } else out[key]=values[c[field]];
     }
     function species(c,field,out,key,optional=false) {
-        if(writing)c[field]=out[key] ? enumIndex('monster',out[key]) : -1;
-        else if(!optional || c[field]>=0)out[key]=enumKey('monster',c[field]);
+        if(writing)c[field]=out[key] ? typeIndex(environment,'monster',out[key]) : -1;
+        else if(!optional || c[field]>=0)out[key]=typeKey(environment,'monster',c[field]);
     }
     function level(c,key) {
         if (writing) {

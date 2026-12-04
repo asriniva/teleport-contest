@@ -182,6 +182,16 @@ assert.equal(afterRead.hero.conduct.literate, beforeRead.hero.conduct.literate +
 assert.equal(afterRead.entities.objects[guide.id].quantity, guide.quantity);
 assert.ok(afterRead.hero.inventory.includes(guide.id));
 assert.doesNotMatch(JSON.stringify(afterRead.history), /THE MIRROR BOX/);
+let form = await advance(imported.session, '#polyself\ngrue\n');
+for (let i=0; i<8 && form.phase==='prompt'; i++) form = await imported.session.step(' ');
+assert.equal(form.phase, 'command');
+const grue = await imported.session.exportLivesnap();
+assert.equal(grue.game.parts.global.hero.polymorph.currentSpecies, 'mod:quendor:grue');
+const resumedGrue = await importLivesnap(grue);
+try {
+    assert.deepEqual(resumedGrue.observation, {...form, rng:[], animationFrames:[]});
+    assert.deepEqual(await resumedGrue.session.step('.'), await imported.session.step('.'));
+} finally { await resumedGrue.session.close(); }
 imported.session.close();
 console.log('Base reference, fresh two-level handoff, modified state, undo branch and invalid records passed.');
 

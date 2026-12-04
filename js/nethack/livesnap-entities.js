@@ -88,10 +88,10 @@ function migrateObject(env,c,p,writing){
         if(p.toSpecies)p.migrationTraits=enums.migrationTrait.filter(t=>c.corpsenm&t.cValue).map(t=>t.key);
     }
 }
-function typeIndex(env,group,key){
+export function typeIndex(env,group,key){
     return env.extensionTypes?.find(group,key)?.cIndex ?? enumIndex(group,key);
 }
-function typeKey(env,group,index){
+export function typeKey(env,group,index){
     return env.extensionTypes?.find(group,index)?.key ?? enumKey(group,index);
 }
 
