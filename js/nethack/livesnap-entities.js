@@ -558,6 +558,10 @@ export function readEntities(env, levelId, {levelOnly=false}={}) {
         Object.assign(globalEntities.objects??={},billRecords);
         globalOrdering.billObjects=billObjects;
     }
+    for (const obj of Object.values(globalEntities.objects??{})) {
+        const ref=obj.leashedMonster;
+        if (ref && levelEntities.monsters?.[ref.$ref.split('/').at(-1)]) ref.$ref=levelId+ref.$ref;
+    }
     for (let y=0;y<21;y++) for (let x=0;x<80;x++) {
         const head = level.objects[x][y];
         if (head) (levelOrdering.piles ??= []).push({at:[x,y],objects:chain(head,o=>o.v.v_nexthere).map(objId)});

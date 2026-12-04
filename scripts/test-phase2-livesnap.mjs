@@ -40,6 +40,21 @@ for (const key of '.\x161\n.') {
 await original.session.close();
 await restored.session.close();
 
+const withLeash=structuredClone(base);
+Object.assign(withLeash.game.parts.global.entities.objects['object:51'], {type:'leash',weight:12});
+const walking=await importLivesnap(withLeash);
+try {
+    await advance(walking.session,'adh');
+    const attached=await walking.session.exportLivesnap();
+    assert.equal(attached.game.parts.global.entities.objects['object:51'].leashedMonster.$ref,
+        'level:1#/entities/monsters/monster:46');
+    const resumed=await importLivesnap(attached);
+    try {
+        for (const key of 'adj') assert.deepEqual(await resumed.session.step(key),await walking.session.step(key));
+        assert.equal((await resumed.session.exportLivesnap()).game.parts.global.entities.objects['object:51'].leashedMonster,undefined);
+    } finally { await resumed.session.close(); }
+} finally { await walking.session.close(); }
+
 // Saving while away from a frozen level must preserve its absolute deadline.
 const frozen=structuredClone(base);
 frozen.game.parts['level:1'].flags.stasisUntilMove='100';

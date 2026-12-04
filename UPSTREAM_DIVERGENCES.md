@@ -5,6 +5,14 @@ from 49.5166 and 27.9949 at `300a21a1`. Passing cases were Base 98/116,
 Livesnap 102/161, Undo 21/64 and Quendor 4/60. The newer local fixes await
 a judge result.
 
+The Livesnap exporter in `js/nethack/livesnap-entities.js` writes a carried
+leash's target into its owning level's scope. Previously a leash attached to
+a floor pet pointed at the global monster table, and the next import failed
+with an unresolved reference. The regression starts with the public Base
+kitten, attaches the leash using the apply command, then saves and imports.
+Detaching it after import matches the uninterrupted game on each of three
+keys, and the exported leash has no target afterward.
+
 The monster importer in `js/nethack/livesnap-entities.js` accepts an omitted
 `track` as the schema default empty list. The allocated movement history
 starts at zero, and migrants still restore their separately encoded travel
