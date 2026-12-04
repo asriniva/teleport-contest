@@ -88,7 +88,12 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     // load or hook completes, then replay its recorded engine calls in order.
     const suspension = {};
     let extensionCalls = [], redoCalls;
-    let preparedModules, extensionIndex = 0;
+    let preparedModules, pendingModuleRestore, extensionIndex = 0;
+    const kinds = ['monster','object','artifact'];
+    const identities = saved?.global.extensions?.['ai.mazesofmenace.phase2.modules.v1'];
+    let savedTableSizes;
+    if (saved?.enabledModules.length && kinds.every(kind => Array.isArray(identities?.[kind + 'Types'])))
+        savedTableSizes = Object.fromEntries(kinds.map(kind => [kind, identities[kind + 'Types'].length]));
     function suspend(promise) {
         suspension.ready = promise;
         throw suspension;
@@ -100,7 +105,13 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             if (catalogue.installed) return;
             const selected = catalogue.enabledConfig();
             if (!selected.length) return;
-            if (!preparedModules) suspend(buildExtensionImports(selected).then(modules => { preparedModules = modules; }));
+            if (!preparedModules) {
+                const importing = savedTableSizes ? opened : undefined;
+                suspend(buildExtensionImports(selected).then(modules => {
+                    preparedModules = modules;
+                    if (!closed) pendingModuleRestore = importing;
+                }));
+            }
             catalogue.install(preparedModules, env);
             preparedModules = undefined;
         };
@@ -233,6 +244,16 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         return recorderKey(keys.charCodeAt(nextKey++));
     }
 
+    function enterCheckpoint(resumeModuleLoad = false) {
+        restoreLivesnap(opened.program, saved, checkpoint, resumeModuleLoad);
+        if (saved.enabledModules.length) opened.program.environment.restoreReflections();
+        if (!keys.length) {
+            phase = 'command';
+            throw waiting;
+        }
+        return resumeCommand();
+    }
+
     function restart() {
         // Reconstruct all owners, including JS closures and open files, from the
         // original storage image. Only close publishes the accepted run's files.
@@ -245,10 +266,27 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         alteredAllocationLayout = rebuildSave = false;
         const typeCounts = { monster: 0, object: 0, artifact: 0 };
         for (const module of preparedModules?.values() ?? []) {
-            for (const kind of Object.keys(typeCounts))
+            for (const kind of kinds)
                 typeCounts[kind] += module.content?.[kind + 's']?.length ?? 0;
         }
-        opened = launch(readKey, initialFiles, false, typeCounts);
+        if (pendingModuleRestore) {
+            const candidate = pendingModuleRestore;
+            pendingModuleRestore = undefined;
+            if (kinds.every(kind => typeCounts[kind] === savedTableSizes[kind])) {
+                opened = candidate;
+                return enterCheckpoint(true);
+            }
+        }
+        const reserve = !preparedModules && savedTableSizes;
+        try {
+            opened = launch(readKey, initialFiles, false, reserve || typeCounts);
+        } catch (error) {
+            // If the saved reservation fails, obtain sizes from the actual
+            // module declarations through the normal two-launch restore.
+            if (!reserve) throw error;
+            savedTableSizes = undefined;
+            opened = launch(readKey, initialFiles, false, typeCounts);
+        }
         const env = opened.program.environment;
         if (!checkpoint) env.startupGlyphMemo = startupGlyphMemo;
         extensionIndex = 0;
@@ -267,15 +305,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             if (path === '/nethack' || (path.startsWith('/nethack/') && shouldPersistGameFile(path)))
                 files = undefined;
         };
-        if (checkpoint) {
-            restoreLivesnap(opened.program, saved, checkpoint);
-            if(saved.enabledModules.length)env.restoreReflections();
-            if (!keys.length) {
-                phase = 'command';
-                throw waiting;
-            }
-            return resumeCommand();
-        }
+        if (checkpoint) return enterCheckpoint();
         return opened.program.run(['-u', opened.name], { programName: 'nethack' });
     }
 
@@ -528,7 +558,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 conductMarks.clear();
                 extensionCalls.length = 0;
                 redoCalls = redoEditor = editorFrames = undefined;
-                opened = launch = initialFiles = storage = files = retry = lastRead = checkedRead = undefined;
+                opened = pendingModuleRestore = launch = initialFiles = storage = files = retry = lastRead = checkedRead = undefined;
                 timeline = keys = '';
             }
         }

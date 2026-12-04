@@ -148,9 +148,19 @@ for (const damage of [
 // An imported landmark changes the native map display at its square while
 // preserving the underlying memory glyph. Exercise the normal public adapter.
 const quendor = await load('quendor.livesnap.json');
-const imported = await importLivesnap(quendor);
 const levelId = quendor.game.manifest.currentLevel;
 const namespace = 'ai.mazesofmenace.phase2.map-descriptions.v1';
+{
+    const badMap = structuredClone(quendor), module = badMap.config.jsModules[0];
+    module.files[module.entry] = "throw Error('Module evaluated before map validation');";
+    badMap.game.parts[levelId].extensions[namespace].descriptions[0].glyph = 'S_no_such_symbol';
+    await assert.rejects(importLivesnap(badMap), /Unknown map symbol/);
+    const oversized = structuredClone(quendor);
+    const types = oversized.game.parts.global.extensions['ai.mazesofmenace.phase2.modules.v1'];
+    types.artifactTypes = Array(94).fill(types.artifactTypes[0]);
+    await assert.rejects(importLivesnap(oversized), /Invalid saved extension identities: artifactTypes/);
+}
+const imported = await importLivesnap(quendor);
 const landmarks = quendor.game.parts[levelId].extensions[namespace];
 const [heroX,heroY]=quendor.game.parts.global.hero.position;
 for (const {position:[x,y]} of landmarks.descriptions.filter(row => row.glyph==='^'))
