@@ -16,6 +16,12 @@ the available module. The seed-4500 run with the disabled module matched all
 1,814 pinned C observations in 27.8 seconds using the Darwin diagnostic path.
 Timings are local and hidden timeout coverage is unknown.
 
+### Sex of statues, figurines and corpses from Lua levels
+
+The special-level `des.object` parser in `js/ported/sp_lev.js` and its production owner `js/nethack/native/address/sp_lev.js` distinguishes a species' neutral, male and female names. An explicitly neutral name resets the field, while absent flags preserve the randomly generated result. Named and explicit sex flags combine with the historic flag, including on figurines, as in pinned C. Previously generated fox statues and orc-shaman figurines lost their rolled sex, and “dwarf king” and “dwarf queen” both became unmarked dwarf rulers.
+
+Two controlled Lua levels and the published `minetn-5.lua` asset were loaded through the real wizard `#wizloaddes` command. Thirty declarations covered random species, neutral and gender-specific species names, explicit and conflicting flags, historic objects and monster-class selection. A second level gave the hero a figurine displayed as “a figurine of a dwarf queen”; applying it and using farlook confirmed the resulting dwarf queen. The actual Mine Town asset produced the same historic male gnome-ruler statue flags as C. All 159 key-boundary screens and cursors matched the pinned recorder across the three runs, as did 13,342 reported gameplay RNG draws. `scripts/test-phase2-level-object-gender.mjs` preserves the 21-case core as a focused regression. The tests exercised monster creation from the figurine; statue animation was not independently replayed.
+
 The ported TRAP routine and its native JS owner now classify a rolling-boulder
 trap as harmless to monsters inside Sokoban. Previously the movement search
 excluded a known trap square in both branches. With the seed-2026 kitten and
