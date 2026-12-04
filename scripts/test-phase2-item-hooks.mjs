@@ -136,4 +136,41 @@ for (const [type, keys, initial, final, message] of [
         assert.equal(after.game.parts[level.partId].map.columns.doorState[window], final);
     } finally { await session.close(); }
 }
+// A single native blast line is shared with ordinary traps. Check that it
+// identifies this window only for the command and square that triggered it.
+for (const [x, keys, tool] of [
+    [52, 'oh'], [52, 'adhy', 'skeleton key'], [52, '\x04h\x04h'], [52, 'ad h', 'pick-axe'], [44, 'oh'],
+]) {
+    const save = structuredClone(house);
+    const global = save.game.parts.global, level = save.game.parts[save.game.manifest.currentLevel];
+    global.hero.position = [x + 1, 10];
+    const i = level.map.width * 10 + x;
+    level.map.columns.doorTrapped ??= Array(level.map.width * level.map.height).fill(false);
+    level.map.columns.doorTrapped[i] = true;
+    if (tool) {
+        const item = Object.values(global.entities.objects).find(o => o.inventoryLetter === 'd');
+        item.type = tool;
+        if (tool === 'pick-axe') item.enchantment = 20;
+    }
+    const {session} = await importLivesnap(save);
+    try {
+        const lines = [];
+        let observation;
+        for (const key of keys) {
+            observation = await session.step(key);
+            lines.push(observation.screen.cells[0].map(c => c.ch).join(''));
+        }
+        while (observation.phase === 'prompt') {
+            assert.match(lines.at(-1), /--More--/);
+            observation = await session.step(' ');
+            lines.push(observation.screen.cells[0].map(c => c.ch).join(''));
+        }
+        if (tool === 'pick-axe')
+            assert.ok(lines.some(line => line.includes('You break through the window with your pick-axe.')));
+        const target = x === 52 ? 'window' : 'door';
+        assert.ok(lines.some(line => line.includes(`KABOOM!!  The ${target} was booby-trapped!`)));
+        const after = await session.exportLivesnap();
+        assert.equal(after.game.parts[level.partId].map.columns.doorState[i], 'doorway');
+    } finally { await session.close(); }
+}
 console.log('Quendor item commands, chat, lock-picking admission and White House window passed.');

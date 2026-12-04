@@ -9797,7 +9797,11 @@ function b_trapped(item, bodypart)
     var lvl = K3(A1872());
     var dmg = ((C.truth(K3(A1873())) ? ((A1874(C.literal("trap.c"),6697,C.literal("b_trapped")),A1875(B0(5,C.truth(Number(lvl < 5)) ? lvl : B0(2,B11(lvl,2)))))) : A1876(B0(5,C.truth(Number(lvl < 5)) ? lvl : B0(2,B11(lvl,2))))));
     ;
-    A1878(C.literal("KABOOM!!  %s was booby-trapped!"),A1877(item));
+    const replacement = 'doorTrapMessage' in C && C.doorTrapMessage();
+    if (replacement)
+        A1878(C.literal("%s"),C.literal(replacement));
+    else
+        A1878(C.literal("KABOOM!!  %s was booby-trapped!"),A1877(item));
     A1879(K1(0));
     A1880(C.truth(((Number(C.truth(R25(C.offset(F26(G12()),56,24))) || C.truth(R27(C.offset(F26(G12()),56,24))))))) ? (B11(B0(dmg,1),2)) : dmg,C.literal("explosion"),K1(0));
     A1881(0,K1(0));

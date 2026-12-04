@@ -330,6 +330,7 @@ export function createNativeTrapState(environment, schema, layout, owner, pointe
         };
     }
     const env = Object.assign({}, bytes, {
+        doorTrapMessage: () => environment.doorTrapMessage?.(),
         nativeField,
         nativeTarget,
         nativeResult: t => v => result(t, v),

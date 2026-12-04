@@ -4,6 +4,7 @@
 /* NetHack may be freely redistributed.  See license for details. */
 
 import { C } from '../c-runtime/context.js';
+import { triggerDoorTrap } from './door-trap.js';
 
 /* occupation callbacks */
 
@@ -146,7 +147,7 @@ export function picklock()
     lockAttemptMessage(action, "succeed in %s.");
     if (C.gx.xlock.door) {
         if (C.gx.xlock.door.doormask & C.D_TRAPPED) {
-            C.b_trapped("door", C.FINGER);
+            triggerDoorTrap(C, C.u.ux + C.u.dx, C.u.uy + C.u.dy, "lock", C.FINGER);
             C.gx.xlock.door.doormask = C.D_NODOOR;
             C.unblock_point(C.u.ux + C.u.dx, C.u.uy + C.u.dy);
             if (C.loadChar(C.in_rooms(C.u.ux + C.u.dx, C.u.uy + C.u.dy, C.SHOPBASE)))
@@ -921,7 +922,7 @@ export function doopen_indir(x, y)
         C.set_msg_xy(cc.x, cc.y);
         doorMessage(cc.x, cc.y, "open", "opened", "The door opens.");
         if (door.doormask & C.D_TRAPPED) {
-            C.b_trapped("door", C.FINGER);
+            triggerDoorTrap(C, cc.x, cc.y, "open", C.FINGER);
             door.doormask = C.D_NODOOR;
             if (C.loadChar(C.in_rooms(cc.x, cc.y, C.SHOPBASE)))
                 C.add_damage(cc.x, cc.y, C.SHOP_DOOR_COST);

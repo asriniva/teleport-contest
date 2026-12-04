@@ -3,6 +3,7 @@
 /* NetHack may be freely redistributed.  See license for details. */
 
 import { C } from '../c-runtime/context.js';
+import { triggerDoorTrap } from './door-trap.js';
 
 // Original is_bigfoot and martial C.TU macros expand at each source expression.
 
@@ -977,7 +978,7 @@ export function kick_door(x, y, avrg_attrib)
                 kickDoorMessage(x, y, "kicked", "You kick the door.");
             C.exercise(C.A_STR, 0);
             C.gm.maploc.doormask = C.D_NODOOR;
-            C.b_trapped("door", C.FOOT);
+            triggerDoorTrap(C, x, y, "kick", C.FOOT);
         } else if (C.ACURR(C.A_STR) > 18 && !C.rn2(5, 940, 'kick_door') && !shopdoor) {
             // Soundeffect(se_kick_door_it_shatters, 50); (inactive sound macro; no argument evaluation)
             kickDoorMessage(x, y, "shattered", "As you kick the door, it shatters to pieces!");
@@ -1026,7 +1027,7 @@ export function kick_nondoor(x, y, avrg_attrib)
             C.exercise(C.A_DEX, 1);
             if (C.gm.maploc.doormask & C.D_TRAPPED) {
                 C.gm.maploc.doormask = C.D_NODOOR;
-                C.b_trapped("door", C.FOOT);
+                triggerDoorTrap(C, x, y, "kick", C.FOOT);
             } else if (C.gm.maploc.doormask != C.D_NODOOR
                        && !(C.gm.maploc.doormask & C.D_LOCKED))
                 C.gm.maploc.doormask = C.D_ISOPEN;
