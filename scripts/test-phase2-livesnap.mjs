@@ -40,6 +40,27 @@ for (const key of '.\x161\n.') {
 await original.session.close();
 await restored.session.close();
 
+// Saving while away from a frozen level must preserve its absolute deadline.
+const frozen=structuredClone(base);
+frozen.game.parts['level:1'].flags.stasisUntilMove='100';
+const files=new Map(), storage={getItem:key=>files.get(key),setItem:(key,value)=>files.set(key,value)};
+const away=await importLivesnap(frozen,frozen.config,{storage});
+try {
+    await advance(away.session,'\x162\n.....');
+    assert.equal((await away.session.exportLivesnap()).game.manifest.currentLevel,'level:2');
+    assert.equal((await advance(away.session,'Sy')).phase,'terminal');
+} finally {await away.session.close();}
+const resumed=await createSession(frozen.config,{storage});
+try {
+    let obs=resumed.observation;
+    for(let i=0;i<10 && obs.phase==='prompt';i++)obs=await resumed.session.step(' ');
+    assert.equal(obs.phase,'command');
+    await advance(resumed.session,'\x161\n');
+    const returned=await resumed.session.exportLivesnap();
+    assert.equal(returned.game.manifest.currentLevel,'level:1');
+    assert.equal(returned.game.parts['level:1'].flags.stasisUntilMove,'100');
+} finally {await resumed.session.close();}
+
 // Change facts the engine must consume independently of the original inputs.
 const changed = structuredClone(base);
 const global = changed.game.parts.global;

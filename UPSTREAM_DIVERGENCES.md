@@ -1,5 +1,15 @@
 ## Active Phase II profile and validation
 
+The ported SAVE and RESTORE routines now keep an inactive level's old move
+number when copying a level file and use it to restore the stasis deadline.
+For bones the saved offset uses the receiving game's move number. The save
+adapter provides the inactive timestamp and a signed-long serializer reference.
+Before the fix, five turns spent away changed a move-100 deadline to 105.
+It now stays 100 across ordinary travel and across a full native save,
+fresh session restore and return journey. The full Livesnap suite passed.
+Seven historical Base recipes, including save/restore, world travel and
+multiple deaths, matched pinned C across all 4,295 observations.
+
 The standalone VFS exposes a file-byte copy to the game storage adapter.
 While native UNIX restore temporarily sets the save file's mode to zero,
 session storage can still capture it at the welcome prompt. Previously
