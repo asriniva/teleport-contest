@@ -6,7 +6,9 @@ show the tool symbol on their respective rows. Previously both showed a
 dash. All 46 observations in the loot recording and 45 in the tip recording
 matched pinned C, including RNG and cursor position. A separate C diagnostic
 confirmed the stasis fix described below through a cross-process save/restore
-and five turns away from the frozen level.
+and five turns away from the frozen level. A separate bones test used the same
+23,570-byte C bones file in both engines. It retained 99 turns of stasis.
+Both games accepted the depth-4 bones on turn 6 and restored a deadline of 105.
 
 The JS projectile hit routine now calls NetHack's dishonorable-attack check
 after the attack roll, including on a miss. The apply routines use the shared
