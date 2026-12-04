@@ -40,8 +40,9 @@ floor contents when it checks for hiding places. Previously a hero who
 declined Kipawa's offer for their dagger, visited another floor, and
 returned saw their own dagger listed for five zorkmids. Pinned C kept its
 no-charge flag. On seed 7, all 45 screens and RNG observations now match C,
-and a portable export retains the flag. This check covers ordinary level
-reload; shop readiness during level creation is a separate open audit item.
+and a portable export retains the flag. After saving and quitting on another floor, both C and JS
+cleared the flag on return. Shop readiness during level creation is a
+separate open audit item.
 
 Custom-glyph Livesnap import now skips the native linked-list search when
 a validated, distinct glyph has no entry in the selected base symbol set.
