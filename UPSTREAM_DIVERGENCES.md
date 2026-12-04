@@ -1,9 +1,12 @@
 ## Active Phase II profile and validation
 
-The published private.36 evaluation of `388d80a3` scored 48.3575/100 correctness and 27.6831 composite, down
+The private.36 judge scored `39c861d6` at 48.1765/100 correctness and 27.3773 composite. Base passed 99/116, Livesnap 103/161, Undo 22/64 and Quendor 3/60. Overall correctness fell from 48.3575 at `388d80a3`. Later changes await a judge result.
+
+The JS observation adapter in `js/phase2-observation.js` now allocates blank cells after decoding the recorder stream, avoiding objects that would be immediately overwritten. Every returned position still has its own cell object. On macOS ARM64 Node 25.6.0 the old and new decoders agreed on all 23 boundary and animation frames in a clock replay. In alternating runs of 1,000 decodes the old implementation took 78–86 ms and the new one 23–28 ms. These measurements cover decoding alone. Judge time and score effects remain unverified.
+
+The earlier private.36 evaluation of `388d80a3` scored 48.3575/100 correctness and 27.6831 composite, down
 from 49.5166 and 27.9949 at `300a21a1`. Passing cases were Base 98/116,
-Livesnap 102/161, Undo 21/64 and Quendor 4/60. The newer local fixes await
-a judge result.
+Livesnap 102/161, Undo 21/64 and Quendor 4/60.
 
 A Base replay sweep begun at `7b9cb2b` matched all 44 historical recipes,
 56 segments and 11,405 observations against the pinned C recorder, including
