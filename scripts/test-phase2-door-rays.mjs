@@ -79,3 +79,41 @@ for (const [wand, state, action, text, variant] of [
     } finally { await session.close(); }
 }
 console.log('White House ray, probing and sensory door messages passed.');
+
+for (const [species, state, action, message] of [
+    ['acid blob', 'closed', 'oozed', 'The acid blob oozes under the door.'],
+    ['soldier', 'locked', 'unlocked', 'The soldier unlocks and opens a door.'],
+    ['hill giant', 'closed', 'opened', 'The hill giant opens a door.'],
+    ['hill giant', 'locked', 'crashed_open', 'The hill giant smashes down a door.'],
+    ['hill giant', 'trapped', 'exploded', 'KABOOM!!  You see a door explode.'],
+]) {
+    const save = structuredClone(house), global = save.game.parts.global;
+    const level = save.game.parts[save.game.manifest.currentLevel], square = 10 * level.map.width + 52;
+    const monster = Object.values(level.entities.monsters).find(m => m.species === (species === 'acid blob' ? 'lizard' : species));
+    monster.species = species;
+    global.hero.position = [51,10];
+    monster.position = [53,10];
+    monster.believedHeroPosition = [51,10];
+    delete monster.statuses.sleeping;
+    delete monster.statuses.peaceful;
+    monster.movement = 12;
+    level.map.columns.doorState[square] = state === 'trapped' ? 'closed' : state;
+    if (state === 'trapped') {
+        level.map.columns.doorTrapped ??= Array(level.map.width * level.map.height).fill(false);
+        level.map.columns.doorTrapped[square] = true;
+    }
+    if (species === 'soldier') {
+        const key = level.entities.objects[monster.inventory.at(-1)];
+        key.type = 'skeleton key';
+        delete key.enchantment;
+    }
+    const {session} = await importLivesnap(save);
+    try {
+        const view = await session.step('.');
+        assert.ok(view.screen.cells[0].map(c => c.ch).join('').includes(message.replace('door', 'window')));
+        const after = await session.exportLivesnap();
+        const log = Object.values(after.game.parts.global.extensions)[0].moduleState.quendor.door_ray_test;
+        assert.deepEqual(log.filter(([x,y]) => x === 52 && y === 10), [[52,10,'monster',action,message]]);
+    } finally { await session.close(); }
+}
+console.log('White House monster door messages passed.');
