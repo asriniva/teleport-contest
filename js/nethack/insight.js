@@ -1,3 +1,4 @@
+import { replacementBranchName } from './extension-dungeon.js';
 // Original INSIGHT information/disclosure policies, one native private state.
 import abi from './insight-abi.json' with { type: 'json' };
 import * as source from '../ported/insight.js';
@@ -31,13 +32,11 @@ export function enableInsight(environment, layouts) {
             return forwards.get(key);
         }
     });
-    local.branchDisclosure = dnum => {
+    local.branchDisplayName = dnum => replacementBranchName(environment, dnum);
+    local.branchDisclosure = () => {
         const installed = environment.extensions?.installed;
         for (const [id, branch] of installed?.definitions ?? []) {
             if (branch.nativeRole !== 'sokoban') continue;
-            if (dnum !== undefined && dnum !== nativeStateFor(environment).nativeRecords
-                .record('struct instance_globals_saved_d', environment.requireGlobal('svd')).dungeon_topology.d_sokoban_dnum)
-                return;
             return {name:branch.displayName.replace(/^The /, 'the '), rules:branch.rulesName,
                 conducts:(branch.conducts ?? []).filter(({state}) => installed.apis.get(id).state.get(state) !== true)};
         }

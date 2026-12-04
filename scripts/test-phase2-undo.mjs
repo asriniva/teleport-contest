@@ -25,10 +25,14 @@ const { session, first } = await start({ historyLimit: 2 });
 try {
     restored(session.step(ctrlZ), first);
     const wait = session.step('.');
+    const waitSave = await session.exportLivesnap();
+    const originalName = waitSave.game.parts.global.player.name;
+    waitSave.game.parts.global.player.name = 'changed by caller';
     assert.equal(session.step('F').phase, 'prompt');
     const fight = session.step('h');
     assert.equal(fight.phase, 'command');
     restored(session.step(ctrlZ), wait);
+    assert.equal((await session.exportLivesnap()).game.parts.global.player.name, originalName);
     restored(play(session, '#redo\n'), fight);
     restored(play(session, '99' + ctrlZ), first);
     restored(play(session, '#redo 99\n'), fight);

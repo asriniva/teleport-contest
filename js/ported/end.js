@@ -1328,7 +1328,7 @@ export function really_done(how)
                     (C.u.uz.dlevel < 0) ? "passed away" : ends[how]);
         } else {
             /* more conventional demise */
-            let where = C.svd.dungeons[C.u.uz.dnum].dname;
+            let where = C.branchDisplayName?.(C.u.uz.dnum) ?? C.svd.dungeons[C.u.uz.dnum].dname;
 
             if (C.Is_astralevel(C.u.uz))
                 where = "The Astral Plane";

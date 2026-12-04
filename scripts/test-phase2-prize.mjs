@@ -79,3 +79,35 @@ async function exercisePrize(artifact) {
 await exercisePrize(true);
 await exercisePrize(false);
 console.log('Module branch prize, handoff, pickup, conduct and repeat pickup passed.');
+
+// A known branch staircase lowers the article. The death and score printers
+// use the destination's name verbatim, as they do for native dungeon names.
+const namedBranch = structuredClone(fixture), module = namedBranch.config.jsModules[0];
+module.files[module.entry] = module.files[module.entry].replace("displayName: 'Quendor'", "displayName: 'The Quiet Vault'");
+const stairSave = structuredClone(namedBranch);
+stairSave.game.parts.global.hero.position = [5,10];
+const stairs = await importLivesnap(stairSave);
+try {
+    let page = await stairs.session.step('>');
+    while (page.phase === 'prompt') page = await stairs.session.step(' ');
+    page = await stairs.session.step(':');
+    assert.match(page.screen.cells[0].map(c=>c.ch).join(''), /branch staircase up to the Quiet Vault here/);
+} finally { await stairs.session.close(); }
+
+namedBranch.config.nethackrc = namedBranch.config.nethackrc.replace('playmode:debug','playmode:normal');
+namedBranch.game.parts.global.gameplayFlags.debugMode = false;
+namedBranch.game.parts.global.hero.properties.petrification.intrinsic = '1';
+const dying = await importLivesnap(namedBranch);
+try {
+    let page = await dying.session.step('h'), pages = [];
+    for (let i = 0; i < 20; i++) {
+        const text = page.screen.cells.map(r=>r.map(c=>c.ch).join('')).join('\n');
+        pages.push(text);
+        if (page.phase === 'terminal') break;
+        page = await dying.session.step(/\[ynq?\]/.test(text) ? 'n' : ' ');
+    }
+    assert.equal(page.phase,'terminal');
+    assert.match(pages.join('\n'), /You turned to stone in The Quiet Vault on dungeon level 9/);
+    assert.match(pages.at(-1), /died in The Quiet Vault on\s+level 9/);
+} finally { await dying.session.close(); }
+console.log('Replacement branch names passed stair lookup, death and score display.');

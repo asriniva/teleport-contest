@@ -1,3 +1,16 @@
+import { nativeStateFor } from './native/state-bridge.js';
+
+export function replacementBranchName(environment, dnum) {
+    const definitions = environment.extensions?.installed?.definitions;
+    for (const branch of definitions?.values() ?? []) {
+        if (branch.nativeRole !== 'sokoban') continue;
+        if (dnum !== undefined && dnum !== nativeStateFor(environment).nativeRecords
+            .record('struct instance_globals_saved_d', environment.requireGlobal('svd')).dungeon_topology.d_sokoban_dnum)
+            return;
+        return branch.displayName;
+    }
+}
+
 // Give the upstream dungeon initializer the selected branch's actual level list.
 export function initializeExtensionDungeon(environment, views) {
     const definitions = environment.extensions?.installed?.definitions;

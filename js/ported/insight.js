@@ -567,7 +567,7 @@ export function background_enlightenment(unused_mode, final)
     } else {
         const dgnbuf = C.stackAlloc(C.QBUFSZ);
 
-        C.Strcpy(dgnbuf, C.branchDisclosure?.(C.u.uz.dnum)?.name ?? C.svd.dungeons[C.u.uz.dnum].dname);
+        C.Strcpy(dgnbuf, C.branchDisplayName?.(C.u.uz.dnum) ?? C.svd.dungeons[C.u.uz.dnum].dname);
         if (!C.strncmpi(dgnbuf, "The ", 4))
             C.storeChar(dgnbuf, C.lowc(C.loadChar(dgnbuf)));
         C.Sprintf(tmpbuf, "level %d",

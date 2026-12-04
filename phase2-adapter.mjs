@@ -38,6 +38,11 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     const limit = config.historyLimit ?? 100;
     if (!Number.isInteger(limit) || limit < 1 || limit > 250) throw RangeError('Invalid history limit');
     const history = [];
+    // A history point's portable record is immutable. Keep at most 8 Mi UTF-16
+    // code units so repeated exports after a level crossing can skip reconstruction.
+    const exportedPoints = new Map();
+    const exportBudget = 8 * 1024 * 1024;
+    let exportSize = 0;
     const conductMarks = new Set(), startupGlyphMemo = {};
     let position = -1, timeline = '', branchStart = null;
     let opened, phase, keys = '', nextKey = 0;
@@ -462,6 +467,9 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             },
             async exportLivesnap() {
                 if (closed || phase !== 'command') throw Error('Livesnap requires a command boundary');
+                const point = history[position], token = point.exportToken ??= Symbol();
+                const previous = exportedPoints.get(token);
+                if (previous) return JSON.parse(previous);
                 if (parked) {
                     parked = false;
                     opened = undefined;
@@ -491,8 +499,19 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                         } else if (error !== waiting) throw error;
                     }
                 }
-                return exportLivesnap(opened.program, config, { inputSequence: Number(checkpoint?.game.manifest.checkpoint.inputSequence ?? 0) + keys.length,
-                    screen: decodeFrame(history[position].frame) });
+                const record = exportLivesnap(opened.program, config, { inputSequence: Number(checkpoint?.game.manifest.checkpoint.inputSequence ?? 0) + keys.length,
+                    screen: decodeFrame(point.frame) });
+                const serialized = JSON.stringify(record);
+                if (serialized.length <= exportBudget) {
+                    for (const [prior, text] of exportedPoints) {
+                        if (exportSize + serialized.length <= exportBudget) break;
+                        exportedPoints.delete(prior);
+                        exportSize -= text.length;
+                    }
+                    exportedPoints.set(token, serialized);
+                    exportSize += serialized.length;
+                }
+                return record;
             },
             close() {
                 if (closed) return;
@@ -505,6 +524,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 invalidateRetry();
                 pendingSpaces.length = 0;
                 history.length = 0;
+                exportedPoints.clear();
                 conductMarks.clear();
                 extensionCalls.length = 0;
                 redoCalls = redoEditor = editorFrames = undefined;

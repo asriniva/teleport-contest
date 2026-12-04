@@ -459,7 +459,9 @@ export function map_object(obj, show)
     let x = C.display_read_obj_ox(obj);
     let y = C.display_read_obj_oy(obj);
     function glyphForObject() {
-        if (C.display_read_obj_otyp(obj) >= C.NUM_OBJECTS && C.objectGlyph) return C.objectGlyph(obj);
+        const otyp = C.display_read_obj_otyp(obj);
+        if (C.objectGlyph && (otyp >= C.NUM_OBJECTS ||
+            ((otyp === C.CORPSE || otyp === C.STATUE) && C.display_read_obj_corpsenm(obj) >= C.NUMMONS))) return C.objectGlyph(obj);
         let glyph = (((Number(C.i32(C.display_read_obj_otyp(obj)) == C.STATUE)) ? ((((Number(!!(C.display_read_prop_intrinsic(C.display_address_you_uprops(C.u) + Number(C.HALLUC) * C.sizes["struct prop"])
         && Number(!((Number(!!(C.display_read_prop_intrinsic(C.display_address_you_uprops(C.u) + Number(C.HALLUC_RES) * C.sizes["struct prop"])
         || C.display_read_prop_extrinsic(C.display_address_you_uprops(C.u) + Number(C.HALLUC_RES) * C.sizes["struct prop"])))))))))) ? (C.i32((((C.rn2_on_display_rng(C.NUMMONS))) + (((Number(!(C.rn2_on_display_rng(2)))) ? C.GLYPH_MON_MALE_OFF : C.GLYPH_MON_FEM_OFF))))) : (C.i32((C.display_read_obj_corpsenm(obj) + (((Number((C.i32((C.i32(C.display_read_obj_spe(obj)) & 3))) == 1)) ? (((Number(!!(Number(!!(Number(C.i32(C.display_read_obj_where(obj)) == 1)

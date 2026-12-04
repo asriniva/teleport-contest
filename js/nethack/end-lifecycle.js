@@ -1,3 +1,4 @@
+import { replacementBranchName } from './extension-dungeon.js';
 import { endStashAddresses } from './extension-stash.js';
 import { recordNativeRngCaller } from './native/rng-output.js';
 // Original END lifecycle on the existing killer owner and shared native state.
@@ -70,6 +71,7 @@ export function enableEndLifecycle(environment, layouts) {
             withCEnvironment(context, source[name], transport.int(sig))));
     };
     Object.assign(local, {
+        branchDisplayName: dnum => replacementBranchName(environment, dnum),
         extensionContainerBase: obj => environment.extensionTypes?.find('object',obj.otyp)?.baseIndex ?? obj.otyp,
         endStashAddresses: () => endStashAddresses(environment),
         moduleKey: environment,
