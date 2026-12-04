@@ -1,5 +1,14 @@
 ## Active Phase II profile and validation
 
+The ported TRAP routine and its native JS owner now classify a rolling-boulder
+trap as harmless to monsters inside Sokoban. Previously the movement search
+excluded a known trap square in both branches. With the seed-2026 kitten and
+a trap at (4,4), pinned C and JS both excluded the square in the main dungeon
+and included it in Sokoban. The diagnostic selected the branch on the same
+map to isolate the movement decision. The monster-terrain regression exercises
+both the trap classifier and the neighboring-square search. A complete pet
+escort through a generated Sokoban level remains unverified.
+
 The DOTHROW routines and the shared DISPLAY tether helper now follow the
 pinned throw-and-return behavior of a wielded aklys. The helper records which
 flight positions were visible, using the sign of the saved row in the private

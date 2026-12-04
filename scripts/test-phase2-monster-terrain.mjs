@@ -6,6 +6,7 @@ import { decodeFrame } from '../js/phase2-observation.js';
 import { phase2RecordingProfile } from '../js/recording-profile.js';
 import { prepareRecorderLaunch, recorderKey } from '../js/standalone-recorder-adapter.js';
 import { exportLivesnap } from '../js/nethack/livesnap-export.js';
+import { createNativeRecordViews } from '../js/nethack/native/record-views.js';
 import { enumIndex, gameGlobals } from '../js/nethack/livesnap-state.js';
 
 const {config} = JSON.parse(readFileSync(new URL('../phase2/example/base.livesnap.json',import.meta.url)));
@@ -57,3 +58,27 @@ for (const [terrain,revive,expected] of [
     await session.close();
 }
 console.log('Deferred drowning, burning, and floor revival after Livesnap import match pinned C.');
+
+// The same kitten knows about the same trap in both branches. The movement
+// search admits its square only when the branch is Sokoban.
+{
+    const firstCommand = new Error('First command');
+    let inputs = 0;
+    const {program,name} = launch(() => {
+        if (!inputs++) return recorderKey(32);
+        throw firstCommand;
+    });
+    assert.throws(() => program.run(['-u',name],{programName:'nethack'}), e => e === firstCommand);
+    const env=program.environment, G=gameGlobals(env), pet=G('svl').level.monlist;
+    const trap=env.resolve('maketrap')(4,4,7); // ROLLING_BOULDER_TRAP
+    pet.mtrapseen |= 1n << 6n;
+    const at=env.memory.calloc(1,env.ctypes.size('struct mfndposdata'));
+    const moves=createNativeRecordViews(env).record('struct mfndposdata',at);
+    const level=G('u','struct you').uz;
+    for (const [branch,expected] of [[level.dnum,false],[G('svd').dungeon_topology.d_sokoban_dnum,true]]) {
+        level.dnum=branch;
+        assert.equal(Boolean(env.resolve('m_harmless_trap')(pet.address,trap)),expected);
+        const count=env.resolve('mfndpos')(pet.address,at,0n);
+        assert.equal(Array.from({length:count},(_,i)=>moves.poss[i]).some(p=>p.x===4 && p.y===4),expected);
+    }
+}
