@@ -69,8 +69,8 @@ export function enableAddressPort(environment,name,{only,definition:providedDefi
         local.builderEntity = (kind,ptr) => environment.builderEntity?.(kind,ptr);
         local.deferBuilderClose = close => environment.deferBuilderClose?.(close);
     }
+    if(name==='display' || name==='pickup')local.objectGlyph = obj => environment.objectGlyph(obj);
     if(name==='display'){
-        local.objectGlyph = obj => environment.objectGlyph(obj);
         local.extensionReflection = (x,y,glyph) => environment.extensionReflection?.(x,y,glyph) ?? glyph;
         local.refreshReflections = () => environment.refreshReflections?.();
         local.extensionGlyphIndex=(group,index)=>environment.extensionTypes?.find(group,index)?.baseIndex ?? index;

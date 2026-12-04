@@ -60,3 +60,15 @@ for(const rule of [{pattern:'[',colorSpec:'red'},{pattern:'spear',colorSpec:'no 
     await assert.rejects(()=>importLivesnap(invalid),/Invalid menu/);
 }
 console.log('Restored inventory symbols, heading styles and overlapping active or disabled menu color rules.');
+
+const floorBags=await createSession({...base.config,nethackrc:base.config.nethackrc+'\nOPTIONS=menu_objsyms:entries\n'});
+try {
+    for(const key of ' \x17empty sack\n\x17empty oilskin sack\ndedf')await floorBags.session.step(key);
+    for(const chooser of ['loot','tip']){
+        let result;
+        for(const key of '#'+chooser+'\n')result=await floorBags.session.step(key);
+        const rows=result.screen.cells.map(row=>row.map(cell=>cell.ch).join('').trim());
+        assert.ok(rows.includes('a ( a bag') && rows.includes('b ( a bag'));
+        await floorBags.session.step('\x1b');
+    }
+} finally {await floorBags.session.close();}

@@ -1,5 +1,13 @@
 ## Active Phase II profile and validation
 
+The JS pickup routines now pass the floor object's native glyph information
+to the loot and tip menus. With `menu_objsyms:entries`, two wished-for bags
+show the tool symbol on their respective rows. Previously both showed a
+dash. All 46 observations in the loot recording and 45 in the tip recording
+matched pinned C, including RNG and cursor position. A separate C diagnostic
+confirmed the stasis fix described below through a cross-process save/restore
+and five turns away from the frozen level.
+
 The JS projectile hit routine now calls NetHack's dishonorable-attack check
 after the attack roll, including on a miss. The apply routines use the shared
 check for lance and grappling-hook strikes and keep the direct check on a pull
