@@ -88,3 +88,17 @@ try {
     assert.deepEqual(await inventoryAfter('df'),['a newt corpse']);
 } finally { await corpses.session.close(); }
 console.log('Verified corpse labels appear and disappear with the matching inventory pair.');
+
+const knight=await createSession({...config,nethackrc:config.nethackrc.replace('role:Valkyrie','role:Knight')
+    .replace('align:neutral','align:lawful')+'\nOPTIONS=pettype:none,!tips\n'});
+try {
+    for(const key of ' \x17dagger\n\x07sleeping grid bug\n')await knight.session.step(key);
+    const alignment=async()=>(await knight.session.exportLivesnap()).game.parts.global.hero.alignment.record;
+    const before=await alignment();
+    await knight.session.step('t');
+    await knight.session.step('i');
+    const attack=await knight.session.step('y');
+    assert.equal(attack.screen.cells[0].map(cell=>cell.ch).join('').trim(),
+        'You caitiff!  The dagger misses the grid bug.');
+    assert.equal(await alignment(),before-1);
+} finally {await knight.session.close();}

@@ -1,5 +1,15 @@
 ## Active Phase II profile and validation
 
+The JS projectile hit routine now calls NetHack's dishonorable-attack check
+after the attack roll, including on a miss. The apply routines use the shared
+check for lance and grappling-hook strikes and keep the direct check on a pull
+without a strike. A lawful Knight throwing a dagger at a sleeping grid bug
+previously missed the message and alignment loss. Five recordings matched
+pinned C across 178 observations, including a Samurai hit, an awake target
+and a lance kill. The session regression verified the one-point alignment
+loss. The DOTHROW generator check passed. The APPLY generator has pre-existing
+whitespace drift and the isolated DOTHROW harness lacks its cached fixture.
+
 The JS extension host now carries a module-designated floor or buried stash
 into the endgame. The do and dog lifecycle hooks retain the container and its
 contents on the migration chain, clear their timers and preserve IDs and order.
