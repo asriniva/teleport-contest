@@ -5,6 +5,17 @@ from 49.5166 and 27.9949 at `300a21a1`. Passing cases were Base 98/116,
 Livesnap 102/161, Undo 21/64 and Quendor 4/60. The newer local fixes await
 a judge result.
 
+In `js/ported/botl-data.js`, the status field table places version after
+weapon, armor and terrain as in pinned C. The previous interactive menu
+labeled four shortcuts incorrectly. The BOTL binding, status integration and
+command checkpoint now also restore the highlight menu's list head, row
+counter and buffer addresses on a retry. Previously, confirming a color
+could throw while rebuilding the menu, or leave the new rule's text blank.
+Four seed-2026 recordings opened each field and canceled (52 observations).
+Four more applied a red rule, reviewed it and returned to play (60
+observations). JS matched the C screens, cursors, animation and gameplay
+RNG. The Livesnap regression also checks the exported weapon rule.
+
 **Shapeshifter explosion descriptions and fatal attribution.** The workspace updates `js/ported/explode.js` and the live species/formatting bindings in `js/nethack/explode.js`. Before a monster dies, the explosion remembers its current form if its original species is a shapeshifter. If death restores the original species, the killer description includes both species. Messages about being caught or resisting name the exploding form; the native hallucination name draws still run. Before this change an exploding flaming sphere reverted to a chameleon and the JS hero and kitten saw “the chameleon's explosion.” The visible fatal record was also “chameleon's explosion.” The current C recorder gives “the flaming sphere's explosion” in combat, “explosion of a chameleon morphed into a flaming sphere” for a visible fatal blast, and “explosion” for the blind fatal control. `scripts/test-phase2-shapeshifter-explosions.mjs` matches the two complete caught-in frames and all 62 ordered RNG calls for each of four native scenarios (ordinary sphere and polymorphed chameleon, both sober and hallucinating). Two more native comparisons check the killer format and text immediately before death handling. The isolated C diagnostic enters the original explosion through a wizard command and records the killer at native death entry; the JavaScript regression uses the same setup. Tombstone layout, nested explosions and other species were not compared.
 
 The lava routine in `js/ported/trap.js` and its native JS runtime counterpart

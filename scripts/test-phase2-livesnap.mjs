@@ -306,3 +306,14 @@ try {
     await highlighted.session.close();
     await statusCopy.session.close();
 }
+
+const highlightMenu=await createSession(base.config);
+try {
+    const chosen=await advance(highlightMenu.session,' O n bab\n');
+    assert.match(chosen.screen.cells[0].map(cell=>cell.ch).join(''),/Added hilite weapon\/always\/red&normal/);
+    const listed=await highlightMenu.session.step('\x1b');
+    assert.ok(listed.screen.cells.some(row=>row.map(cell=>cell.ch).join('').includes('a - weapon/always/red&normal')));
+    await advance(highlightMenu.session,'\x1b\x1b\x1b');
+    const saved=await highlightMenu.session.exportLivesnap();
+    assert.deepEqual(saved.game.parts.presentation.displayOptions.statusHighlightRules,['weapon/always/red&normal']);
+} finally { await highlightMenu.session.close(); }
