@@ -50,6 +50,8 @@ pinned C announced “Vera is resurrected!” All 52 observations matched
 with a diagnostic command setting up the ghost, corpse and scalpel before
 a normal wand zap. A fresh pre-zap Livesnap also reproduced the revival,
 including Vera's name, bones data, revived and confused flags, and inventory.
+The Livesnap regression also covers a named ghost with a renamed kitten corpse.
+The isolated historical ZAP harness lacks its generated support fixture.
 
 The existing vault guard hearing check in `gd_move` was independently
 verified at squared distances 100 and 101. With the gold dropped and the

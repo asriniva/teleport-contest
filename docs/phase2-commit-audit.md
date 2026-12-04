@@ -107,7 +107,7 @@ Source inspection, matching game data and matching replay observations provide d
 | 97 | `745c7fb8d` | some windows fixes | outside-recording-path | Windows portable config search. Session config supplies Unix-style configfile_path/nethackrc through recording profile. |
 | 98 | `2337a2bae` | Windows follow-up | outside-recording-path | Changed port-specific configuration, display implementation, or host build, outside the selected JS Unix tty profile. |
 | 99 | `610bd839e` | update the code for portable Windows configuration | outside-recording-path | Windows portable config search. Session config supplies Unix-style configfile_path/nethackrc through recording profile. |
-| 100 | `f10fe4750` | dat/history sync with Guidebook | needs-targeted-comparison | In-game history text resource changed. Need compare the history pager against packaged DLB text, not the man page. |
+| 100 | `f10fe4750` | dat/history sync with Guidebook | Verified in tty pager | Help → Concise history of NetHack displayed the corrected “began over eleven years ago” line. All 31 observations matched pinned C. |
 | 101 | `430c84aef` | catch up fixes5-0-1.txt | outside-recording-path | Change confined to documentation/repository. The JS session does not run this host tool or render these external documents. |
 | 102 | `16986710d` | follow-up grammar | outside-recording-path | Change confined to documentation/repository. The JS session does not run this host tool or render these external documents. |
 | 103 | `a583201f1` | check malloc() return in bmp2iff_host.c | outside-recording-path | Change confined to other platform/transport. The JS session does not run this host tool or render these external documents. |

@@ -219,6 +219,24 @@ try {
     assert.notEqual(pet.id,'monster:0');
     assert.equal(pet.extra.pet.parentMonster,pet.id);
 } finally { await bones.session.close(); }
+// A renamed corpse must retain its returning ghost's name and bones information.
+const ghostLevel = corpseSave.game.parts['level:1'];
+const ghost = Object.values(ghostLevel.entities.monsters).find(mon => mon.species === 'jackal');
+ghost.species = 'ghost';
+ghost.extra = {givenName:'Vera', bones:{parentMonster:ghost.id, role:'valkyrie', race:'human',
+    species:'valkyrie', oldAlignment:{type:'neutral',record:9,abuse:0}, experienceLevelAtDeath:7,
+    luck:3, female:true, crowned:true}};
+Object.assign(ghostLevel.entities.objects[corpseId].extra, {givenName:'Mistaken', associatedIdentity:ghost.id});
+const reunited = await importLivesnap(corpseSave);
+try {
+    const message = await advance(reunited.session,'zel');
+    assert.match(message.screen.cells[0].map(cell=>cell.ch).join(''), /Vera is resurrected!/);
+    const {monsters} = (await reunited.session.exportLivesnap()).game.parts['level:1'].entities;
+    const pet = Object.values(monsters).find(mon=>mon.extra.givenName === 'Vera');
+    assert.equal(pet.species,'kitten');
+    assert.deepEqual(pet.extra.bones,{...ghost.extra.bones,parentMonster:pet.id});
+    assert(!monsters[ghost.id]);
+} finally { await reunited.session.close(); }
 console.log('Corpse revival and zero-ID bones pet traits survive fresh imports.');
 
 // A tutorial handoff must also retain the character waiting on the original level.
