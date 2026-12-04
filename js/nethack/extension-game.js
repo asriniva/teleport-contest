@@ -289,6 +289,10 @@ export function extensionGame(env) {
         return result;
     }
     const liveMonster = m => V.record('struct monst',env.address(m));
+    env.extensionPickup = (ptr,count) => {
+        if (installed()?.hasListeners('pickup'))
+            dispatch('pickup',{...object(V.record('struct obj',ptr)),quantity:Number(count)});
+    };
     env.extensionChat = ptr => installed()?.hasListeners('chat') && dispatch('chat',monster(liveMonster(ptr)))===true;
     env.extensionDoorMessage = (x,y,command,action,message) => installed()?.hasListeners('door_message')
         && dispatch('door_message',{x,y,level:hero().level,command,action,message});

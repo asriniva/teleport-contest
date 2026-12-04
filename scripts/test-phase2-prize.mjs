@@ -10,6 +10,7 @@ async function exercisePrize(artifact) {
     if (artifact) spec.artifact = 'quendor:egg_artifact';
     mod.files[mod.entry] = mod.files[mod.entry].replace('export function install(api) {',
         `export function install(api) {
+        api.on('pickup', item => api.state.set('test_picked_up', item));
         api.on('hero_climb', async ({at}) => {
             if (${!artifact}) api.state.set('xyzzy_used', true);
             if (api.state.get('test_marked_oid')) {
@@ -43,6 +44,10 @@ async function exercisePrize(artifact) {
         }
         await session.step(',');
         const after = await global();
+        const picked = Object.values(after.extensions)[0].moduleState.quendor.test_picked_up;
+        assert.equal(picked.oid, Number(tracking.sokobanPrize.split(':')[1]));
+        assert.equal(picked.quantity, 1);
+        assert.equal(picked.artifact, artifact ? 'quendor:egg_artifact' : null);
         assert.ok(!after.commandContext.achievementTracking.sokobanPrize);
         const log = h => h.history.gameLog.filter(row=>row.text==='acquired the jeweled egg of Quendor');
         assert.equal(log(after).length,1);

@@ -1812,6 +1812,7 @@ export function pickup_object(obj, count, telekinesis)
     if (Number(!!(C.global("uwep").value
         && Number(C.global("uwep").value == obj)))) (C.field(C.gm, "instance_globals_m", "mrg_to_wielded").value = (C.i8(1)));
     pickup_prinv(obj, count.value, C.literal("lifting"));
+    C.notifyPickup?.(obj, count.value);
     if (C.field(obj, "obj", "ghostly").value) C.fix_ghostly_obj(obj);
     (C.field(C.gm, "instance_globals_m", "mrg_to_wielded").value = (C.i8(0)));
     return 1;

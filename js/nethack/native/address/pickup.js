@@ -1769,6 +1769,7 @@ function pickup_object(obj,count,telekinesis)
     (obj=pick_obj(obj));
     if(Number(!!(C.global("uwep").value&&Number(C.global("uwep").value==obj)))) (W95(C.gm,C.i8(1)));
     pickup_prinv(obj,count.value,C.literal("lifting"));
+    C.notifyPickup?.(obj, count.value);
     if(R164(obj)) C.fix_ghostly_obj(obj);
     (W95(C.gm,C.i8(0)));
     return 1;
