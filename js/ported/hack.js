@@ -1033,7 +1033,7 @@ export function test_move(ux, uy, dx, dy, mode)
                 } else if (Number(Boolean(C.Passes_walls && !C.callLocal(may_passwall, x, y)
                            && C.In_sokoban(C.u.uz)))) {
                     /* soko restriction stays even after puzzle is solved */
-                    C.pline_The("Sokoban walls resist your ability.");
+                    C.pline_The((C.branchAdjective?.() ?? "Sokoban") + " walls resist your ability.");
                 } else if (C.flags.mention_walls) {
                     let buf = C.localArray("char", [256]);
                     let glyph = C.int(C.back_to_glyph(x, y));

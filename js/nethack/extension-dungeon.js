@@ -11,6 +11,11 @@ export function replacementBranchName(environment, dnum) {
     }
 }
 
+// Both callers embed the adjective in a printf format; keep a literal percent.
+export function branchAdjectiveForFormat(environment) {
+    return (replacementBranchName(environment) ?? 'Sokoban').replace(/^The /, '').replaceAll('%', '%%');
+}
+
 // Give the upstream dungeon initializer the selected branch's actual level list.
 export function initializeExtensionDungeon(environment, views) {
     const definitions = environment.extensions?.installed?.definitions;

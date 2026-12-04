@@ -8628,7 +8628,7 @@ export function maybe_finish_sokoban()
              */
             /* log the completion event regardless of whether or not
                any normal in-game feedback has just been given */
-            C.api(1983, C.binary("i64", "|", 4096n, 16384n), C.literal("completed %d%s Sokoban level"), sokonum, C.api(1982, sokonum));
+            C.api(1983, C.binary("i64", "|", 4096n, 16384n), C.literal("completed %d%s " + (C.branchAdjective?.() ?? "Sokoban") + " level"), sokonum, C.api(1982, sokonum));
         }
     }
 }

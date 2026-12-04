@@ -193,3 +193,22 @@ try {
     await crossing.close();
 }
 console.log('Reservoir boarding, paddling and disembarking survive an afloat Livesnap handoff.');
+
+// A Sokoban-rules floor uses the branch adjective for both wall refusal and
+// the game log. Fill the last pit on the actual second branch level.
+const puzzle = structuredClone(record), puzzleLevel = puzzle.game.parts[quarry];
+const puzzleModule = puzzle.config.jsModules[0];
+puzzleModule.files[puzzleModule.entry] = puzzleModule.files[puzzleModule.entry]
+    .replace("displayName: 'Quendor'", "displayName: 'The 100% Vault'")
+    .replace('export function install(api) {', `export function install(api) {
+        api.on('hero_climb', async () => { await api.createObject({id:'boulder'},59,3); return false; });`);
+puzzle.game.parts.global.hero.position = [60,3];
+puzzle.game.parts.global.hero.properties['pass through walls'].intrinsic = '67108864';
+puzzleLevel.flags.sokobanRules = true;
+puzzleLevel.entities.traps = {'trap:58:3': {id:'trap:58:3',position:[58,3],type:'pit',seen:true}};
+puzzleLevel.ordering.traps = ['trap:58:3'];
+const wallMessages = [];
+const stoppedAtWall = await command(puzzle, 'l', wallMessages);
+assert.ok(wallMessages.includes('The 100% Vault walls resist your ability.'));
+const solved = await command(stoppedAtWall, '<h');
+assert.ok(solved.game.parts.global.history.gameLog.some(entry => entry.text === 'completed 2nd 100% Vault level'));
