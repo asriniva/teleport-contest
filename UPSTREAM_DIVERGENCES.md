@@ -5,6 +5,19 @@ from 49.5166 and 27.9949 at `300a21a1`. Passing cases were Base 98/116,
 Livesnap 102/161, Undo 21/64 and Quendor 4/60. The newer local fixes await
 a judge result.
 
+Custom-glyph Livesnap import now skips the native linked-list search when
+a validated, distinct glyph has no entry in the selected base symbol set.
+The change spans `livesnap-custom-glyphs.js`, the ported and production
+GLYPHS routines, and the UTF8MAP wrapper and port. The COLORATT binding
+reuses live views of palette rows during RGB matching. On macOS Node 24
+with a 640 MiB heap limit, a 9,561-rule Unicode and color save imported in
+4.36 seconds versus 93.96 seconds. Complete save, redraw and counted-undo
+hashes matched the old implementation. A 19,122-rule primary and Rogue
+save imported in 5.65 seconds and peaked at 699 MiB through undo/export.
+Symbol and menu suites passed. Linux timing and standalone C palette
+comparison remain unverified: Docker was offline and the local C fixture
+receipt was missing.
+
 In `phase2-adapter.mjs`, a session with an available module and
 `mods:none` now uses Base checkpoint spacing and message preview after
 startup. Installed modules keep their extension handling. Previously an

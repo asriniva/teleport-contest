@@ -514,7 +514,8 @@ export function add_custom_nhcolor_entry(customization_name, glyphidx, nhcolor, 
         gdc.details = 0;
         gdc.details_end = 0;
     }
-    details = find_matching_customization(customization_name,
+    if (C.glyphCache?.restoringBase?.has(glyphidx) !== false)
+        details = find_matching_customization(customization_name,
                                           C.custom_nhcolor, which_set);
     if (details) {
         while (details) {
