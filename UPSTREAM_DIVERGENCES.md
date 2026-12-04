@@ -1,5 +1,20 @@
 ## Active Phase II profile and validation
 
+The full historical Base replay sweep matched fresh pinned Phase II C across
+44 recipes, 56 segments and 11,405 observations during this fix pass. The
+comparison checked screen cells, colors, cursor, animation frames and recorded
+RNG. On seeds 0106, 2200 and 4500 a test-only loader selected the random-device
+path printed by the Darwin C build. The other 41 used the production JS
+profile directly. The public worked example also passed all four segments.
+These results cover the available historical fixtures. The latest published
+private evaluation still uses `300a21a1` and reports 49.5166/100 correctness.
+
+At 250 retained moves, local p95 capture took 14.84 ms, the undo key took
+1.90 ms, and counted undo including prefix entry took 22.62 ms. Peak RSS
+was 539 MiB. A separate cold export after 1,733 inputs took 8.99 seconds.
+The kit measured 442,190 weighted delta bytes and 43.87355/50 raw delta
+points at `3f6f21c`, compared with 43.90755 at `ff46ea9`.
+
 ### Shop payment-menu glyphs under hallucination
 
 `js/ported/shk.js` and its production owner `js/nethack/native/address/shk.js` now map the object glyph for each bill entry at `menu_pick_pay_items`, matching upstream `41708a7ba`. `js/nethack/address-ports.js` supplies SHK with the existing object-glyph routine, the configured glyph-info size, and the native map-glyph entry. Previously both shop rows passed an empty glyph; the tty menu text matched C, but dismissing the menu under hallucination produced different map symbols and colors because the display RNG had skipped two entries.
