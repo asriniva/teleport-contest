@@ -212,7 +212,9 @@ export function done_in_by(mtmp, how)
         }
     }
 
-    C.Strcpy(C.svk.killer.name, buf);
+    const killer = C.monsterKiller?.(mtmp.data);
+    if (killer) C.svk.killer.format = C.KILLED_BY_AN;
+    C.Strcpy(C.svk.killer.name, killer ?? buf);
 
     /* might need to fix up multi_reason if 'mtmp' caused the reason */
     if (C.gm.multi_reason

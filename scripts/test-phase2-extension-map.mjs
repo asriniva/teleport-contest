@@ -212,3 +212,23 @@ const stoppedAtWall = await command(puzzle, 'l', wallMessages);
 assert.ok(wallMessages.includes('The 100% Vault walls resist your ability.'));
 const solved = await command(stoppedAtWall, '<h');
 assert.ok(solved.game.parts.global.history.gameLog.some(entry => entry.text === 'completed 2nd 100% Vault level'));
+
+// The Reservoir's invisible grue declares its own death notice, even when named.
+const fatalEncounter = structuredClone(reservoir);
+const victim = fatalEncounter.game.parts.global, chamber = fatalEncounter.game.parts[fatalEncounter.game.manifest.currentLevel];
+const grue = Object.values(chamber.entities.monsters).find(actor => actor.species === 'mod:quendor:grue');
+fatalEncounter.config.nethackrc = fatalEncounter.config.nethackrc.replace('playmode:debug','playmode:normal');
+victim.gameplayFlags.debugMode = false;
+victim.hero.position = [grue.position[0] - 1, grue.position[1]];
+victim.hero.health.current = 1;
+grue.extra.givenName = 'Nightshade';
+const ending = await importLivesnap(fatalEncounter);
+try {
+    let page = await ending.session.step('.');
+    for (let i = 0; i < 30 && page.phase !== 'terminal'; i++) {
+        const top = page.screen.cells[0].map(cell => cell.ch).join('');
+        page = await ending.session.step(page.phase === 'command' ? '.' : /\[ynq\]/.test(top) ? 'n' : ' ');
+    }
+    assert.equal(page.phase, 'terminal');
+    assert.match(page.screen.cells.map(row => row.map(cell => cell.ch).join('')).join('\n'), /Killed by a grue\./);
+} finally { await ending.session.close(); }

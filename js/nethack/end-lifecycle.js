@@ -71,6 +71,12 @@ export function enableEndLifecycle(environment, layouts) {
             withCEnvironment(context, source[name], transport.int(sig))));
     };
     Object.assign(local, {
+        monsterKiller: species => {
+            if (!environment.extensionTypes) return;
+            const index = ctypes.getField('struct permonst', address(species), 'pmidx', 'int');
+            const type = environment.extensionTypes.find('monster', index);
+            return type && environment.extensions.installed.type('monster', type.key).killer;
+        },
         branchDisplayName: dnum => replacementBranchName(environment, dnum),
         extensionContainerBase: obj => environment.extensionTypes?.find('object',obj.otyp)?.baseIndex ?? obj.otyp,
         endStashAddresses: () => endStashAddresses(environment),
