@@ -15,6 +15,24 @@ was 539 MiB. A separate cold export after 1,733 inputs took 8.99 seconds.
 The kit measured 442,190 weighted delta bytes and 43.87355/50 raw delta
 points at `3f6f21c`, compared with 43.90755 at `ff46ea9`.
 
+### Bones ghost identity on revival
+
+The `revive` and wand routines in `js/ported/zap.js` preserve the ghost's
+name and copy its monster extras before removing it. The ZAP binding in
+`js/nethack/zap.js` reads the monster's given name. A named ghost takes
+precedence over a nickname on the corpse, and the revival message uses the
+resulting name. Previously JS announced “The fighter is resurrected!” where
+pinned C announced “Vera is resurrected!” All 52 observations matched
+with a diagnostic command setting up the ghost, corpse and scalpel before
+a normal wand zap. A fresh pre-zap Livesnap also reproduced the revival,
+including Vera's name, bones data, revived and confused flags, and inventory.
+
+The existing vault guard hearing check in `gd_move` was independently
+verified at squared distances 100 and 101. With the gold dropped and the
+hero outside the vault, pinned C and JS spoke at 100, stayed silent at 101,
+and stayed silent at 100 when the hero was deaf. The diagnostic controlled
+placement in a seed-12 vault encounter. No gameplay change was necessary.
+
 ### Identifying the disguised Wizard with a stethoscope
 
 In `js/ported/apply.js` and `js/nethack/native/apply.js`, the stethoscope
