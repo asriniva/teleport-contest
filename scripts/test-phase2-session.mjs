@@ -158,3 +158,28 @@ try {
     assert.ok(rows.some(row => row.includes('|   killed by an   |')));
     assert.ok(rows.some(row => row.includes('|    explosion     |')));
 } finally { await blast.session.close(); }
+
+// Restart from the ordinary game file before taking a portable snapshot.
+{
+    let file;
+    const storage = { getItem: () => file, setItem: (_, value) => { file = value; } };
+    const started = await createSession(config, { storage });
+    await started.session.step(' ');
+    const player = (await started.session.exportLivesnap()).game.parts.global.player;
+    for (const key of 'Sy   ')
+        if ((await started.session.step(key)).phase === 'terminal') break;
+    await started.session.close();
+
+    const resumed = await createSession(config, { storage });
+    try {
+        let obs = resumed.observation;
+        for (let i = 0; i < 10 && obs.phase === 'prompt'; ++i) {
+            const prompt = obs.screen.cells[0].map(cell => cell.ch).join('');
+            obs = await resumed.session.step(/keep the save/i.test(prompt) ? 'n' : ' ');
+        }
+        assert.equal(obs.phase, 'command');
+        assert.deepEqual((await resumed.session.exportLivesnap()).game.parts.global.player, player);
+    } finally {
+        await resumed.session.close();
+    }
+}

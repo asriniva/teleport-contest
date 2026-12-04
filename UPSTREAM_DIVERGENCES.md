@@ -5,6 +5,20 @@ from 49.5166 and 27.9949 at `300a21a1`. Passing cases were Base 98/116,
 Livesnap 102/161, Undo 21/64 and Quendor 4/60. The newer local fixes await
 a judge result.
 
+Ordinary native save-file recovery in `js/ported/restore.js` now reads the
+composite player-name record into a temporary buffer and copies just the
+bounded name into the player record. Previously each restart erased the
+adjacent character code, turning a Valkyrie's portable `characterCode` into
+an empty string. When a previous JS version has already saved an empty
+code, the restore owner in `js/nethack/restore-lifecycle.js` supplies the
+role name using the hero's original gender while polymorphed, matching the
+pinned C selection. A fresh Valkyrie retained all player fields after
+restart. Two older saves produced by the previous JS recovered Priest and
+Priestess. The polymorphed branch was checked by source inspection only.
+The historical Friday-the-13th save/full-moon restore replay matched all
+99 pinned C observations. The public session regression now checks the
+exported player record after a native restart.
+
 At `ec62ac4`, the 44 historical Base recipes (56 segments, 11,405
 observations) matched freshly recorded pinned C screens, cursor, animation
 frames and gameplay RNG. Three build-information replays used the Darwin

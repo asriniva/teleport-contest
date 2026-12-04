@@ -618,6 +618,8 @@ export function restgamestate(nhfp)
     C.restore_oracles(nhfp);
     C.Sfi_char(nhfp, C.svp.pl_character,
              "gamestate-pl_character", C.sizeof(C.svp.pl_character));
+    if (!C.loadChar(C.svp.pl_character))
+        C.Sprintf(C.svp.pl_character, "%.*s", C.sizeof(C.svp.pl_character) - 1, C.restoredRoleName());
     C.Sfi_char(nhfp, C.svp.pl_fruit, "gamestate-pl_fruit", C.sizeof(C.svp.pl_fruit));
     freefruitchn(C.gf.ffruit); /* clean up fruit(s) made by initoptions() */
     C.gf.ffruit = loadfruitchn(nhfp);
@@ -690,11 +692,16 @@ export function dorecover(nhfp)
 {
     let ltmp = 0;
     let rtmp;
+    const plname = C.stackAlloc(C.PL_NSIZ_PLUS);
+    const readPlayerName = () => {
+        C.callLocal(get_plname_from_file, nhfp, plname, 1);
+        C.Sprintf(C.svp.plname, "%.*s", C.sizeof(C.svp.plname) - 1, plname);
+    };
 
     /* suppress map display if some part of the code tries to update that */
     C.program_state.restoring = C.REST_GSTATE;
 
-    C.callLocal(get_plname_from_file, nhfp, C.svp.plname, 1);
+    readPlayerName();
     /*
      * The position in the save file is now here:
      *
@@ -754,7 +761,7 @@ export function dorecover(nhfp)
 
     C.rewind_nhfile(nhfp);        /* return to beginning of file */
     C.validate(nhfp, 0, 0);
-    C.callLocal(get_plname_from_file, nhfp, C.svp.plname, 1);
+    readPlayerName();
 
     /* not 0 nor REST_GSTATE nor REST_LEVELS */
     C.program_state.restoring = C.REST_CURRENT_LEVEL;
