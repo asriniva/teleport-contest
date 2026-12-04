@@ -472,6 +472,11 @@ export function explode(x, y, type, dam, olet, expltype)
                     continue;
                 }
 
+                let evader = 0;
+                if ('moduleAttack' in C) {
+                    mtmp = C.m_at(xx, yy) || (C.u_at(xx, yy) && C.u.usteed);
+                    if (mtmp && C.moduleAttack(mtmp, 'magic:blast') === false) evader = mtmp;
+                }
                 /* Affect the floor unless the player caused the explosion
                  * from inside their engulfer. */
                 if (!(C.u.uswallow && !C.svc.context.mon_moving))
@@ -482,7 +487,7 @@ export function explode(x, y, type, dam, olet, expltype)
                 mtmp = C.m_at(xx, yy);
                 if (!mtmp && C.u_at(xx, yy))
                     mtmp = C.u.usteed;
-                if (!mtmp)
+                if (!mtmp || (evader && C.samePtr(mtmp, evader)))
                     continue;
                 if (do_hallu) {
                     let tryct = 0;

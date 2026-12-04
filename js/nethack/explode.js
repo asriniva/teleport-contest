@@ -79,6 +79,7 @@ export function enableExplode(environment, layouts) {
     if (abi.expressions.sound !== '' || L.config_SOUND !== 0) throw new Error(
         'Review configured EXPLODE sound macro');
     const base = Object.create(null);
+    base.moduleAttack = (target,kind) => environment.extensionModuleAttack?.(target,kind);
     for (const key of ['se_blast', 'se_chain_shatters', 'se_stone_breaking', 'se_stone_crumbling']) base[
         key] = undefined;
     for (const [n, prototype] of Object.entries(abi.dependencies)) {

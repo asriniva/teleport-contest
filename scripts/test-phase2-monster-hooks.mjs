@@ -1,6 +1,7 @@
 // Exercise the native game entry points on the kit's saved Guardian level.
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+import layouts from '../js/wasm/tu-layouts.json' with {type:'json'};
 import {importLivesnap} from '../phase2-adapter.mjs';
 import {buildExtensionImports, createExtensionCatalogue} from '../js/nethack/extensions.js';
 import {restoreLivesnap, validateLivesnap} from '../js/nethack/livesnap-import.js';
@@ -180,6 +181,62 @@ for (const how of ['hero','other','direct','lifesaved']) {
 
 // Use the bundled listeners themselves. A lit grue flees instead of striking,
 // and Quendor restores the broken artifact at the dead canary's square.
+const pirateAttacks=[];
+modules.set('quendor',{...quendor,install(api){
+    api.on('attack_monster',attack=>{
+        if (attack.type==='quendor:dread_pirate') pirateAttacks.push(attack.kind);
+        return true;
+    });
+    quendor.install(api);
+}});
+for (const effect of ['missile','last square','wand','charm','fear','blast','lightning','taming scroll','scare scroll']) {
+    pirateAttacks.length=0;
+    await exercise((env,g)=>{
+        setSpecies(env,g,'dread_pirate');
+        const G=gameGlobals(env),u=G('u','struct you'),level=G('svl').level;
+        g.mpeaceful=0; g.msleeping=1;
+        u.ux=g.mx+1; u.uy=g.my;
+        env.resolve('vision_recalc')(0);
+        G('gb').bhitpos.x=g.mx; G('gb').bhitpos.y=g.my;
+        const object=type=>env.resolve('mksobj')(enumIndex('object',type),0,0);
+        switch(effect){
+        case 'missile':
+        case 'last square':
+            return env.resolve('ohitmon')(Number(g),object('arrow'),effect==='missile'?2:0,1);
+        case 'wand':
+            if (!env.hasFunction('mbhitm')) env.exposeAddressPort('muse',['mbhitm']);
+            return env.resolve('mbhitm')(Number(g),object('wand of striking'));
+        case 'charm':
+        case 'taming scroll':
+            return env.enableRead(layouts).call('maybe_tame',Number(g),
+                object(effect==='charm'?'spellbook of charm monster':'scroll of taming'));
+        case 'fear':
+        case 'scare scroll':
+            return env.transport.scoped(()=>{
+                const ptr=env.transport.stackAlloc(8);
+                env.memory.view.setBigUint64(ptr,BigInt(object(effect==='fear'?'spellbook of cause fear':'scroll of scare monster')),true);
+                return env.enableRead(layouts).call('seffect_scare_monster',ptr);
+            });
+        case 'blast':
+            level.locations[g.mx][g.my].typ=enumIndex('terrain','pool');
+            env.resolve('explode')(g.mx,g.my,layouts.explode.AD_COLD-1,6,layouts.explode.WAND_CLASS,layouts.explode.EXPL_FROSTY);
+            return level.locations[g.mx][g.my].typ;
+        case 'lightning':
+            return env.enableSpell(layouts).call('cast_chain_lightning');
+        }
+    },(result,g,entries,hp)=>{
+        if (effect.endsWith('scroll')) {assert.deepEqual(pirateAttacks,[]);return;}
+        const missile=effect==='missile'||effect==='last square';
+        assert.deepEqual(pirateAttacks,[missile?'projectile':'magic:'+effect]);
+        assert.ok(entries.some(e=>e.key==='event:attack_monster' && e.value.result===false));
+        assert.equal(g.mhp,hp);
+        if (missile) assert.equal(result,Number(effect==='last square'));
+        if (effect==='blast') assert.equal(result,enumIndex('terrain','ice'));
+        if (effect==='wand'||effect==='lightning') assert.equal(g.msleeping,1);
+        if (effect==='fear') assert.equal(g.mflee,0);
+        if (effect==='charm') assert.equal(g.mtame,0);
+    });
+}
 modules.set('quendor',quendor);
 for (const item of ['glaive','potion of acid']) {
     for (const stage of ['watching','house']) {
