@@ -342,6 +342,7 @@ export function extensionGame(env) {
         const key = env.extensionTypes?.find('object', index)?.key;
         return key && installed().type('object', key);
     };
+    state.extensionObjectType = env.extensionObjectType = moduleObject;
     env.extensionBox = index => ['large box','chest'].includes(moduleObject(index)?.like);
     env.builderEntityView = (kind,ptr) => kind === 'object'
         ? object(V.record('struct obj',ptr)) : monster(V.record('struct monst',ptr));

@@ -128,6 +128,45 @@ function setSpecies(env,g,key) {
     g.mnum=type.cIndex;
     g.data=env.requireGlobal('mons')+type.cIndex*env.ctypes.size('struct permonst');
 }
+// The native nymph and shopkeeper carry exceptions bypass the usual weight limit.
+{
+    const {env} = start(), level = gameGlobals(env)('svl').level;
+    const run = (name,...args) => env.resolve(name)(...args);
+    function monster(name,x) {
+        const spec = env.requireGlobal('mons') + enumIndex('monster',name)*env.ctypes.size('struct permonst');
+        const flags = layouts.makemon.NO_MINVENT | layouts.makemon.MM_NOMSG |
+            (name === 'shopkeeper' ? layouts.makemon.MM_ESHK : 0);
+        const pointer = run('makemon',spec,x,10,flags);
+        let m = level.monlist;
+        while (m && Number(m) !== Number(pointer)) m = m.nmon;
+        assert.ok(m);
+        m.isshk = Number(name === 'shopkeeper');
+        m.mpeaceful = m.isshk;
+        return m;
+    }
+    const nymph = monster('wood nymph',40), shop = monster('shopkeeper',42), cube = monster('gelatinous cube',44);
+    const fixed = ['trophy_case','mailbox'].map(key=>run('mksobj',
+        env.extensionTypes.find('object','mod:quendor:'+key).cIndex,0,0));
+    const box = run('mksobj',enumIndex('object','large box'),0,0);
+    for (const m of [nymph,shop]) {
+        for (const obj of fixed) assert.equal(run('can_carry',Number(m),obj),0);
+        assert.equal(run('can_carry',Number(m),box),1);
+    }
+    const pile = () => level.objects[cube.mx][cube.my];
+    assert.ok(!pile());
+    for (const obj of fixed) run('place_object',obj,cube.mx,cube.my);
+    const before = readRng(env,config.seed);
+    assert.equal(run('meatobj',Number(cube)),0);
+    assert.deepEqual(readRng(env,config.seed),before);
+    const dagger = run('mksobj',enumIndex('object','dagger'),0,0);
+    const ration = run('mksobj',enumIndex('object','food ration'),0,0);
+    for (const obj of [dagger,ration]) run('place_object',obj,cube.mx,cube.my);
+    assert.equal(run('meatobj',Number(cube)),1);
+    assert.equal(Number(cube.minvent),Number(dagger));
+    assert.equal(Number(pile()),Number(fixed[1]));
+    assert.equal(Number(pile().v.v_nexthere),Number(fixed[0]));
+    assert.ok(!pile().v.v_nexthere.v.v_nexthere);
+}
 let baseline;
 for (const mode of ['native','allow','veto','remove']) {
     const slots=[];
