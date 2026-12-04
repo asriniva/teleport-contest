@@ -20,7 +20,7 @@ api.on('hero_climb', async ({at})=>{
 const {session}=await importLivesnap(saved);
 try {
     const observation = await session.step('<');
-    assert.match(observation.screen.cells[0].map(cell => cell.ch).join(''), /the Jewel-Encrusted Egg/);
+    assert.match(observation.screen.cells[0].map(cell => cell.ch).join(''), /the unlocked Jewel-Encrusted Egg\./);
     const result = await session.exportLivesnap();
     const egg = Object.values(result.game.parts.global.entities.objects)
         .find(row => row.artifact === 'mod:quendor:egg_artifact');
