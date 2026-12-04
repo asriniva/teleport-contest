@@ -31,6 +31,12 @@ The previous adapter took 377.9 seconds and peaked at 1,179 MiB. The revised
 adapter took 27.8 seconds and peaked at 949 MiB.
 Timings are local and hidden timeout coverage is unknown.
 
+### Ball-and-chain movement across a region boundary
+
+`js/ported/ball.js` now calls the shared `in_out_region` routine before moving the hero onto the chain when the ball pulls them back, onto a thrown ball's pit/water destination, or onto the square behind a thrown ball. `js/nethack/ball.js` connects the existing region owner. This ports `7a23470c3`. Previously a punished hero who threw the ball into poison gas reached the correct coordinates but bypassed the cloud's damage. The first mismatch in the normal-landing replay was input 95.
+
+Three real seed-2026 games used cursed scrolls of punishment and Lua-authored gas regions: (1) throw onto open floor, (2) throw into a pit, and (3) walk until the chain above a pit jerks the hero back. All 320 screens/cursors and all 8,683 reported gameplay RNG draws matched pinned C. At the three fresh Livesnap handoffs the region contained the hero, and all 24 subsequent inputs matched C's screens, animation frames and RNG, including the next damaging gas tick. `scripts/test-phase2-ball-regions.mjs` passed for all three routes. Water and a region with a custom callback denying entry were not separately tested.
+
 The two ENGRAVE routines in `js/ported/engrave.js` and
 `js/nethack/native/engrave.js` now remember the visible disappearance
 message on the current engraving command and refresh the hero's square once
@@ -49,8 +55,9 @@ clears the off-map bits in both C and JS. A focused JS diagnostic preserved
 an unrelated arrival bit through parking and pending terrain through direct
 placement. A portable save carrying the explicit parked bit restored guard
 46 at (0,0), and cleanup cleared only that bit before deletion. The test
-used a constructed guard and observed the call to delete it. A full vault
-escort and guard detection have not been replayed against C.
+used a constructed guard and observed the call to delete it. The historical
+seed-0012 vault escort matched all 308 C observations on the new code. Its
+coverage of guard detection and each state transition is unknown.
 
 ### Sex of statues, figurines and corpses from Lua levels
 
