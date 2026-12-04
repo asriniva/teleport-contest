@@ -1117,17 +1117,17 @@ Source inspection, matching game data and matching replay observations provide d
 | 1107 | `0eb53d9e7` | Fix: polymorphed max HP not raised by level gain. | Verified polymorph level gain | 4ce8cf4. All 44 observations matched C when a full-health red dragon gained a level. |
 | 1108 | `355638f79` | fixes doc | Outside tty gameplay | Changed paths: doc/fixes5-0-1.txt |
 | 1109 | `4c42c928c` | Make #wizlevelteleport accept special level proto name | Verified named destinations | 969d9ef. Three C recordings covered prototype, role-prefixed and invalid names. |
-| 1110 | `38f26bd28` | Avoid potentially uninitialized local variable | Review | src/teleport.c — level_tele(void) |
+| 1110 | `38f26bd28` | Avoid potentially uninitialized local variable | Already present in JS | The named-prototype branch in js/ported/teleport.js initializes newlev from the current depth before forcing the destination. Entry 1109 covers the named-destination replay. |
 | 1111 | `96e217c3f` | idlecheckpoint update | Review | include/extern.h, include/hack.h, src/do.c, src/save.c — extern void heal_legs(int);, struct sinfo {, currentlevel_rewrite(void), savelev_core(NHFILE *nhfp, xint8 lev) |
 | 1112 | `40586e0e6` | don't use shape-shifter's name in game explosions | Verified combat and fatal descriptions | Four sighted comparisons matched C frames and all 62 RNG calls each. Sighted and blind fatal controls matched the native death-entry text. |
 | 1113 | `adc688807` | follow-up bit | Source inspected | Follow-up makes the pointer to the form name const. The preceding commit covers the visible behavior. |
 | 1114 | `f68e7bc86` | Add meat theme room | Pinned asset bytes | Runtime manifest SHA-256 equals pinned C source for dat/themerms.lua |
-| 1115 | `7c67addbf` | whitelist an shk check during makelevel | Review | include/decl.h, src/decl.c, src/shk.c, src/sp_lev.c — struct instance_globals_w {, static const struct instance_globals_w g_init_w = {, shop_keeper(char rmno), create_object(object *o, struct mkroom *croom) |
+| 1115 | `7c67addbf` | whitelist an shk check during makelevel | Recorder diagnostic only | In the prepared recorder src/shk.c, contest patch 007 places the only read of whitelist_shk inside #if 0. The final src/mklev.c and src/sp_lev.c also comment out the writes. The shopkeeper lookup itself is covered separately at entry 298. |
 | 1116 | `131ade09e` | Meat themeroom adjustment | Pinned asset bytes | Runtime manifest SHA-256 equals pinned C source for dat/themerms.lua |
 | 1117 | `50b702227` | whitelist another shk check | Reverted | Reverted by 5cc924981. |
 | 1118 | `5cc924981` | Revert "whitelist another shk check" | Revert | Reverses 50b702227. The recorder also compiles out the development shop readiness diagnostic. |
-| 1119 | `783599fd5` | more shk whitelisting | Review | src/mklev.c — makelevel(void) |
-| 1120 | `1f814b1d8` | more whitelist follow-up | Review | src/mklev.c — makelevel(void) |
+| 1119 | `783599fd5` | more shk whitelisting | Recorder diagnostic only | In the prepared recorder src/shk.c, contest patch 007 places the only read of whitelist_shk inside #if 0. The final src/mklev.c and src/sp_lev.c also comment out the writes. The shopkeeper lookup itself is covered separately at entry 298. |
+| 1120 | `1f814b1d8` | more whitelist follow-up | Recorder diagnostic only | In the prepared recorder src/shk.c, contest patch 007 places the only read of whitelist_shk inside #if 0. The final src/mklev.c and src/sp_lev.c also comment out the writes. The shopkeeper lookup itself is covered separately at entry 298. |
 | 1121 | `38064d0dc` | Fix tknown handling for boxes known not to be trapped | Verified floor selection | Probed safe and trapped chests matched the patched C recorder at all 139 observations. The Master Key route was inspected only. |
 | 1122 | `9d18b45ff` | Fix duplicated trapped in "Contents" title | Verified container headings | bce9401. Four trapped and untrapped chest/box C recordings matched. |
 | 1123 | `9e94dac95` | Fix Tou-loca.lua error | Pinned asset bytes | Runtime manifest SHA-256 equals pinned C source for dat/Tou-loca.lua |
