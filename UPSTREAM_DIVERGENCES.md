@@ -5,6 +5,15 @@ from 49.5166 and 27.9949 at `300a21a1`. Passing cases were Base 98/116,
 Livesnap 102/161, Undo 21/64 and Quendor 4/60. The newer local fixes await
 a judge result.
 
+A Base replay sweep begun at `7b9cb2b` matched all 44 historical recipes,
+56 segments and 11,405 observations against the pinned C recorder, including
+cursor, animation and gameplay RNG. The adapter was held at its published
+version. Engine sources advanced through the direction and petrification
+fixes during the sweep, so this run spans revisions. Three build-report
+recipes selected the Darwin device diagnostic. At `048f379`, the four public
+worked-example segments passed on macOS ARM64 Node 25.6.0 with a 768 MiB
+heap and the published adapter. Linux judge timing remains unverified.
+
 **Shape reversion stops after petrification.** The workspace adds the pinned `DEADMONSTER(mon)` return immediately after `newcham` in `normal_shape` in `js/ported/mon.js` and `js/nethack/native/monster-lifecycle.js`. The existing guard inside `newcham` already covers that half of upstream b1daec115. Previously the caller redrew the square after a wielded cockatrice corpse petrified the reverting monster. With hallucination active this changed the statue's displayed glyph from C's 246 to JS's 661 and advanced the display RNG (next draw 923210 instead of 481317). `scripts/test-phase2-shapeshifter-petrification.mjs` matches a pinned C wizard diagnostic calling the normal `rescham` entry on a stone golem reverting to a doppelganger. It verifies HP, actual map glyph, next display draw and complete gameplay RNG ordering for barehanded sober and hallucinating heroes' views and for a gloved surviving monster. The ungloved monster dies and the gloved one keeps 35 HP. The test uses controlled equipment and form; other shapechanger species and off-level restoration were not compared.
 
 The CMD translation and its production owner in `js/nethack/native/address/cmd.js`
