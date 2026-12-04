@@ -1380,7 +1380,7 @@ function see_monsters()
     if(C.display_read_you_ustuck(C.u)) (W93(C.display_read_you_ustuck(C.u),C.u32(1)));
     /* loop through level.monsters (aka fmon) */
     for((mon=C.display_read_dlevel_t_monlist(C.display_address_instance_globals_saved_l_level(C.svl)));mon;(mon=C.display_read_monst_nmon(mon))) {
-        if((Number(C.display_read_monst_mhp(mon)<1))) continue;
+        if(C.display_read_monst_mhp(mon)<1||(!C.display_read_monst_mx(mon)&&C.isVaultGuard(mon))) continue;
         if(Number((C.i64((C.display_read_monst_mstate(mon)&C.i64(256))))!=C.i64(0))) continue;
         newsym(C.display_read_monst_mx(mon),C.display_read_monst_my(mon));
         if(R92(mon)) C.see_wsegs(mon);
