@@ -1,14 +1,18 @@
 import { nativeStateFor } from './native/state-bridge.js';
 
-export function replacementBranchName(environment, dnum) {
+export function replacementBranch(environment, dnum) {
     const definitions = environment.extensions?.installed?.definitions;
     for (const branch of definitions?.values() ?? []) {
         if (branch.nativeRole !== 'sokoban') continue;
         if (dnum !== undefined && dnum !== nativeStateFor(environment).nativeRecords
             .record('struct instance_globals_saved_d', environment.requireGlobal('svd')).dungeon_topology.d_sokoban_dnum)
             return;
-        return branch.displayName;
+        return branch;
     }
+}
+
+export function replacementBranchName(environment, dnum) {
+    return replacementBranch(environment, dnum)?.displayName;
 }
 
 // Both callers embed the adjective in a printf format; keep a literal percent.

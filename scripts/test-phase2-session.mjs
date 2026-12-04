@@ -28,6 +28,19 @@ try {
     await game.session.close();
 }
 
+const configfile_path = '/nethack/custom.rc';
+const badOptions = await createSession({...config, configfile_path,
+    nethackrc:config.nethackrc.trimEnd()+'\nOPTIONS=unknown_alpha,unknown_beta\n'});
+try {
+    const row = config.nethackrc.trimEnd().split('\n').length + 1;
+    const rows = badOptions.observation.screen.cells.map(cells=>cells.map(c=>c.ch).join('').trimEnd());
+    assert.deepEqual(rows.slice(0,6), ['', 'OPTIONS=unknown_alpha,unknown_beta',
+        ` * Line ${row}: Unknown option 'unknown_beta'.`, ` * Line ${row}: Unknown option 'unknown_alpha'.`,
+        '', `2 errors in ${configfile_path}.`]);
+    assert.deepEqual((await badOptions.session.step('x')).screen,badOptions.observation.screen);
+    assert.deepEqual((await badOptions.session.step('\n')).screen,example.reference.screens[0]);
+} finally { await badOptions.session.close(); }
+
 const sequence = ' .i Fh23s#version\n  \x14  hjHkj.l\x14hj\x1b.Oef \x1b.';
 const expected = [];
 const stop = new Error('End of test input');
