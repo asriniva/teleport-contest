@@ -205,7 +205,7 @@ export function explode(x, y, type, dam, olet, expltype)
     let starting = 1;
     let visible, any_shield;
     let uhurt = 0; /* 0=unhurt, 1=items damaged, 2=you and items damaged */
-    let str =  0;
+    let str = 0, formExplosion = 0;
     let mtmp, mdef = 0;
     let adtyp;
     let explmask = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]; /* 0=normal explosion, 1=do shieldeff, 2=do nothing */
@@ -296,9 +296,18 @@ export function explode(x, y, type, dam, olet, expltype)
         /* when explode() is called recursively, svk.killer.name might change
            so retain a copy of the current value for this explosion */
         str = C.strcpy(killr_buf, C.svk.killer.name);
+        if ('strstr' in C) {
+            const an = C.strstr(str, "morphed into an ");
+            const a = !an && C.strstr(str, "morphed into a ");
+            if (an || a) {
+                formExplosion = C.stackAlloc(C.BUFSZ);
+                C.Sprintf(formExplosion, "%s explosion", C.s_suffix(an ? an + 16 : a + 15));
+            }
+        }
         do_hallu = (C.Hallucination
                     && (C.strstri(str, "'s explosion")
-                        || C.strstri(str, "s' explosion")));
+                        || C.strstri(str, "s' explosion")
+                        || ('strstr' in C && (C.strstr(str, "explosion of an ") || C.strstr(str, "explosion of a ")))));
     }
     if (type == C.PHYS_EXPL_TYPE) {
         /* currently only gas spores */
@@ -507,7 +516,7 @@ export function explode(x, y, type, dam, olet, expltype)
                 } else if (C.cansee(xx, yy)) {
                     if (mtmp.m_ap_type)
                         C.seemimic(mtmp);
-                    C.pline("%s is caught in the %s!", C.Monnam(mtmp), str);
+                    C.pline("%s is caught in the %s!", C.Monnam(mtmp), formExplosion || str);
                 }
 
                 itemdmg = C.destroy_items(mtmp,  adtyp, dam);
@@ -536,7 +545,7 @@ export function explode(x, y, type, dam, olet, expltype)
                     if (C.resist(mtmp, olet, 0, C.FALSE)) {
                         /* inside_engulfer: <xx,yy> == <u.ux,u.uy> */
                         if (C.cansee(xx, yy) || inside_engulfer)
-                            C.pline("%s resists the %s!", C.Monnam(mtmp), str);
+                            C.pline("%s resists the %s!", C.Monnam(mtmp), formExplosion || str);
                         mdam = Math.trunc(C.int(dam + 1) / 2);
                     }
                     /* if grabber is reaching into hero's spot and
@@ -601,7 +610,7 @@ export function explode(x, y, type, dam, olet, expltype)
                 } while (C.loadChar(hallu_buf) != C.lowc(C.loadChar(hallu_buf)));
                 str = hallu_buf;
             }
-            C.You("are caught in the %s!", str);
+            C.You("are caught in the %s!", formExplosion || str);
             C.iflags.last_msg = C.PLNMSG_CAUGHT_IN_EXPLOSION;
         }
         /* do property damage first, in case we end up leaving bones */
@@ -1036,6 +1045,7 @@ export function mon_explodes(mon, mattk)
         return;
     }
 
+    const recentForm = 'explodingForm' in C && C.explodingForm(mon);
     /* Kill it now so it won't appear to be caught in its own explosion.
      * Must check to see if already dead - which happens if this is called
      * from an AT_BOOM attack upon death. */
@@ -1045,8 +1055,12 @@ export function mon_explodes(mon, mattk)
 
     /* This might end up killing you, too; you never know...
      * also, it is used in explode() messages */
-    C.Sprintf(C.svk.killer.name, "%s explosion",
-            C.s_suffix(C.pmname(mon.data, C.Mgender(mon))));
+    if (recentForm && C.isShapeshifter(mon.data)) {
+        C.Sprintf(C.svk.killer.name, "explosion of %s morphed into %s",
+                C.an(C.pmname(mon.data, C.Mgender(mon))), C.an(C.pmname(recentForm, C.Mgender(mon))));
+    } else {
+        C.Sprintf(C.svk.killer.name, "%s explosion", C.s_suffix(C.pmname(mon.data, C.Mgender(mon))));
+    }
     C.svk.killer.format = C.KILLED_BY_AN;
 
     explode(mon.mx, mon.my, type, dmg, C.MON_EXPLODE,

@@ -1119,8 +1119,8 @@ Source inspection, matching game data and matching replay observations provide d
 | 1109 | `4c42c928c` | Make #wizlevelteleport accept special level proto name | Verified named destinations | 969d9ef. Three C recordings covered prototype, role-prefixed and invalid names. |
 | 1110 | `38f26bd28` | Avoid potentially uninitialized local variable | Review | src/teleport.c — level_tele(void) |
 | 1111 | `96e217c3f` | idlecheckpoint update | Review | include/extern.h, include/hack.h, src/do.c, src/save.c — extern void heal_legs(int);, struct sinfo {, currentlevel_rewrite(void), savelev_core(NHFILE *nhfp, xint8 lev) |
-| 1112 | `40586e0e6` | don't use shape-shifter's name in game explosions | Review | src/explode.c — explode(, mon_explodes( |
-| 1113 | `adc688807` | follow-up bit | Review | src/explode.c — explode( |
+| 1112 | `40586e0e6` | don't use shape-shifter's name in game explosions | Verified combat and fatal descriptions | Four sighted comparisons matched C frames and all 62 RNG calls each. Sighted and blind fatal controls matched the native death-entry text. |
+| 1113 | `adc688807` | follow-up bit | Source inspected | Follow-up makes the pointer to the form name const. The preceding commit covers the visible behavior. |
 | 1114 | `f68e7bc86` | Add meat theme room | Pinned asset bytes | Runtime manifest SHA-256 equals pinned C source for dat/themerms.lua |
 | 1115 | `7c67addbf` | whitelist an shk check during makelevel | Review | include/decl.h, src/decl.c, src/shk.c, src/sp_lev.c — struct instance_globals_w {, static const struct instance_globals_w g_init_w = {, shop_keeper(char rmno), create_object(object *o, struct mkroom *croom) |
 | 1116 | `131ade09e` | Meat themeroom adjustment | Pinned asset bytes | Runtime manifest SHA-256 equals pinned C source for dat/themerms.lua |
