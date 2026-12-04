@@ -14,6 +14,14 @@ empty tracks, preserved the initial observation and the next three inputs.
 The Livesnap regression also checks all four coordinates after importing a
 floor monster with an omitted track.
 
+In `js/nethack/livesnap-export.js`, rebuilding the level directory from an
+inactive level with an omitted empty room order now writes the required
+manifest array. Previously the property disappeared when the save was
+serialized. Ten of the 24 seed-0360 directory entries reproduced this
+defect. Re-export after loading the explicit and default-elided versions
+produced identical manifests and identical full saves after expanding
+the equivalent empty room and door fields.
+
 At `39c861d` all 44 historical Base recipes matched freshly recorded pinned C
 across 56 segments and 11,405 observations (screens, cursor, animation and
 gameplay RNG). Three build-information replays used the Darwin diagnostic
