@@ -82,3 +82,24 @@ console.log('Deferred drowning, burning, and floor revival after Livesnap import
         assert.equal(Array.from({length:count},(_,i)=>moves.poss[i]).some(p=>p.x===4 && p.y===4),expected);
     }
 }
+
+// A nested action can still own several inventory items on entry to lava.
+{
+    const boundary = new Error('First command');
+    let enteringLava = false, reads = 0;
+    const {program,name} = launch(() => {
+        if (!reads++) return recorderKey(32);
+        if (!enteringLava) throw boundary;
+        assert.ok(reads < 80, 'wizard survival prompts did not finish');
+        return recorderKey(reads % 2 ? 110 : 32); // Decline death and acknowledge messages.
+    });
+    assert.throws(() => program.run(['-u',name],{programName:'nethack'}), err => err === boundary);
+    const env=program.environment, G=gameGlobals(env), hero=G('u','struct you');
+    for (let obj=G('gi').invent;obj;obj=obj.nobj) obj.in_use=1;
+    env.resolve('set_levltyp')(hero.ux,hero.uy,enumIndex('terrain','lava pool'));
+    enteringLava=true;
+    assert.equal(env.resolve('lava_effects')(),1);
+    const protectedIds=[];
+    for (let obj=G('gi').invent;obj;obj=obj.nobj) if (obj.in_use) protectedIds.push(obj.o_id);
+    assert.deepEqual(protectedIds,[47,49,50,51]); // Observed from the pinned seed-2026 C inventory.
+}

@@ -1151,11 +1151,11 @@ Source inspection, matching game data and matching replay observations provide d
 | 1141 | `f8b50f656` | Replace generic potion tile | Build or alternate port | Affected paths: doc/fixes5-0-1.txt, win/share/objects.txt |
 | 1142 | `d458084c2` | Fix: the new Tourist quest levels and text. | Pinned asset bytes | Runtime manifest SHA-256 equals pinned C source for dat/Tou-loca.lua, dat/Tou-strt.lua, dat/quest.lua |
 | 1143 | `6044cb382` | Replace generic spellbook tile | Build or alternate port | Affected paths: doc/fixes5-0-1.txt, win/share/objects.txt |
-| 1144 | `d7a8ab705` | Fix: lava_effects() protects one in-use item. | Review | src/trap.c — staticfn boolean emergency_disrobe(boolean *);, static const char lava_killer[] = "molten lava";, lava_effects(void) |
+| 1144 | `d7a8ab705` | Fix: lava_effects() protects one in-use item. | Verified lava inventory protection | The JS inventory sweep preserves up to four in-use object IDs. In a controlled seed-2026 fall, C and JS returned all four items with their in-use flags restored. |
 | 1145 | `54cb4ecc1` | fixes doc | Outside tty gameplay | Changed paths: doc/fixes5-0-1.txt |
 | 1146 | `58473225f` | Fix: magic trap hands steedintrap() a freed trap. | Review | src/trap.c — trapeffect_magic_trap( |
 | 1147 | `5c58d1da8` | fixes doc | Outside tty gameplay | Changed paths: doc/fixes5-0-1.txt |
-| 1148 | `7b2e7e8b4` | Generalize the function | Review | include/hacklib.h, src/hacklib.c, src/trap.c — extern boolean online2(coordxy, coordxy, coordxy, coordxy);, + boolean is_in_usignarr (unsigned, unsigned *, int), online2(coordxy x0, coordxy y0, coordxy x1, coordxy y1), staticfn boolean emergency_disrobe(boolean *);, static const char lava_killer[] = "molten lava"; |
+| 1148 | `7b2e7e8b4` | Generalize the function | Verified lava inventory protection | The JS inventory sweep preserves up to four in-use object IDs. In a controlled seed-2026 fall, C and JS returned all four items with their in-use flags restored. |
 | 1149 | `b1daec115` | Fix: newcham() continues on a petrified monster. | Review | src/mon.c — normal_shape(struct monst *mon), newcham( |
 | 1150 | `4791f5b82` | fixes doc | Outside tty gameplay | Changed paths: doc/fixes5-0-1.txt |
 | 1151 | `9552270a4` | Fix: check dungeon limits before filling arrays. | Review | src/dungeon.c — init_dungeon_levels(, init_dungeon_branches( |
