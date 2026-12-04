@@ -28,6 +28,15 @@ async function command(record, keys, messages = []) {
 // Enter through native wizard level teleport so both native generation and the
 // Quarry builder must work after importing the supplied checkpoint.
 const initial = JSON.parse(await readFile(fixture, 'utf8'));
+const bumpTravel = structuredClone(initial), bumpModule = bumpTravel.config.jsModules[0];
+bumpModule.files[bumpModule.entry] = bumpModule.files[bumpModule.entry].replace('export function install(api) {',
+    "export function install(api) { api.on('hero_bump', () => api.transfer('dungeon:0:1', ''));");
+const stayed = await command(initial,'k'), traveled = await command(bumpTravel,'k');
+assert.equal(stayed.game.manifest.currentLevel, initial.game.manifest.currentLevel);
+assert.equal(stayed.game.parts.global.time.moves, initial.game.parts.global.time.moves);
+assert.equal(traveled.game.manifest.currentLevel, 'level:1');
+assert.equal(BigInt(traveled.game.parts.global.time.moves), BigInt(initial.game.parts.global.time.moves) + 1n);
+
 // Hold one reflection across a handoff; the regular Mirror Box listener
 // otherwise clears and registers its targets at the next end_turn.
 const mirrorSave=structuredClone(initial), mirrorModule=mirrorSave.config.jsModules[0];

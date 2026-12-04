@@ -2788,11 +2788,11 @@ function domove_core()
         }
 
         if (!test_move(C.u.ux, C.u.uy, x - C.u.ux, y - C.u.uy, C.DO_MOVE)) {
-            if (!C.svc.context.door_opened) {
+            const transferred = C.extensionMove?.('hero_bump', x, y);
+            if (!C.svc.context.door_opened && !transferred) {
                 C.svc.context.move = ((0)<<24>>24);
                 nomul(0);
             }
-            C.extensionMove?.('hero_bump', x, y);
             return;
         }
 

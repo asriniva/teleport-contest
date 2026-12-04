@@ -2843,11 +2843,11 @@ export function domove_core()
         }
 
         if (!C.callLocal(test_move, C.u.ux, C.u.uy, x - C.u.ux, y - C.u.uy, C.DO_MOVE)) {
-            if (!C.svc.context.door_opened) {
+            const transferred = C.extensionMove?.('hero_bump', x, y);
+            if (!C.svc.context.door_opened && !transferred) {
                 C.svc.context.move = C.char(0);
                 C.callLocal(nomul, 0);
             }
-            C.extensionMove?.('hero_bump', x, y);
             return;
         }
 

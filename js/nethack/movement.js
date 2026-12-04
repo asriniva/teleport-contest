@@ -132,7 +132,11 @@ export function enableMovement(environment, layouts) {
     environment.extensionHeroSenses = () => ({blind:!!getContext().Blind,hallucinating:!!getContext().Hallucination});
     local.branchAdjective = () => branchAdjectiveForFormat(environment);
     local.extensionWaterSupport = (x,y) => environment.extensionWaterSupport?.(x,y);
-    local.extensionMove = (event,x,y) => dispatchPositionEvent(environment,event,x,y);
+    local.extensionMove = (event,x,y) => {
+        const pending = environment.pendingExtensionTransfer;
+        const answer = dispatchPositionEvent(environment,event,x,y);
+        return event === 'hero_bump' ? environment.pendingExtensionTransfer !== pending : answer;
+    };
     original.initializeHackData(getContext());
     memory.HEAPU8.set(prior, buffer);
     const names = abi.functions.filter(n => Object.hasOwn(publicFunctions.functions, n) && !environment
