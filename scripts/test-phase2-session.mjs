@@ -102,3 +102,17 @@ try {
         'You caitiff!  The dagger misses the grid bug.');
     assert.equal(await alignment(),before-1);
 } finally {await knight.session.close();}
+
+// Seed 7 lands inside the level 2 shop. The two bill entries each consume
+// display RNG under hallucination, visible on the redraw after dismissing p.
+const shop = await createSession({...config, seed:7});
+try {
+    let frame;
+    for (const key of ' \x162\n     \x175000 gold pieces\n\x17potion of hallucination\n, l,  qep')
+        frame = await shop.session.step(key);
+    assert.match(frame.screen.cells[0].map(cell=>cell.ch).join(''), /Pay for which items/);
+    frame = await shop.session.step('\x1b');
+    assert.deepEqual(frame.screen.cells[13].slice(2,5), [
+        {ch:'(', color:15, attr:0}, {ch:')', color:3, attr:0}, {ch:')', color:6, attr:0}
+    ]);
+} finally { await shop.session.close(); }

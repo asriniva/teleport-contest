@@ -1,5 +1,11 @@
 ## Active Phase II profile and validation
 
+### Shop payment-menu glyphs under hallucination
+
+`js/ported/shk.js` and its production owner `js/nethack/native/address/shk.js` now map the object glyph for each bill entry at `menu_pick_pay_items`, matching upstream `41708a7ba`. `js/nethack/address-ports.js` supplies SHK with the existing object-glyph routine, the configured glyph-info size, and the native map-glyph entry. Previously both shop rows passed an empty glyph; the tty menu text matched C, but dismissing the menu under hallucination produced different map symbols and colors because the display RNG had skipped two entries.
+
+A native recorder run on seed 7 teleported to the real level 2 shop, took its apple and skeleton key, quaffed a potion of hallucination, opened the pay menu, canceled, and waited five turns. Before the fix the first discrepancy was screen 62, immediately after Escape. All 68 observations now match the pinned Phase II C recording for cells, colors, cursor, animation frames and reported gameplay RNG. The sober control matched all 66 observations. `scripts/test-phase2-session.mjs` includes the first divergent cells and passes. The modified production handler’s syntax tree matches its regenerated source. Full SHK regeneration has unrelated pre-existing layout differences; this edit preserves existing layout outside the handler. Graphical windowports were not exercised.
+
 The JS pickup routines now pass the floor object's native glyph information
 to the loot and tip menus. With `menu_objsyms:entries`, two wished-for bags
 show the tool symbol on their respective rows. Previously both showed a
