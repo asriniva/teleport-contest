@@ -1951,6 +1951,7 @@ function handler_rebind_keys_add(keyfirst)
     NWC6(R163(C.windowprocs),win);
     if(Number(npick>0)) {
         let cmdstr=C.stackAlloc((1*256));
+        C.cell(cmdstr, "char").value = 0;
         (i=R17(A120(C.cell(picksAddress,"struct mi *").value)));
         C.free(C.cell(picksAddress,"struct mi *").value);
         bindit: {

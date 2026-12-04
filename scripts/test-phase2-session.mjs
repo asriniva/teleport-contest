@@ -116,3 +116,20 @@ try {
         {ch:'(', color:15, attr:0}, {ch:')', color:3, attr:0}, {ch:')', color:6, attr:0}
     ]);
 } finally { await shop.session.close(); }
+
+// Successive menu choices reuse the command-name buffer. Pinned C prints
+// a successful bind each time, including the final unbind.
+const binding = await createSession(config);
+try {
+    for (const key of [...keys, ...'#optionsfull\n>>>>>>u\n']) await binding.session.step(key);
+    for (const [choice, oldName, newName] of [
+        ['f','movesouthwest','apply'], ['g','apply','attributes'], ['a','attributes','nothing']
+    ]) {
+        await binding.session.step('a');
+        await binding.session.step('b');
+        const changed = await binding.session.step(choice);
+        assert.equal(changed.screen.cells[0].map(c=>c.ch).join('').trim(),
+            `Changed key 'b' from "${oldName}" to "${newName}".--More--`);
+        await binding.session.step(' ');
+    }
+} finally { await binding.session.close(); }

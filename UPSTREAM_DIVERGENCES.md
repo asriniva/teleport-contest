@@ -15,6 +15,10 @@ was 539 MiB. A separate cold export after 1,733 inputs took 8.99 seconds.
 The kit measured 442,190 weighted delta bytes and 43.87355/50 raw delta
 points at `3f6f21c`, compared with 43.90755 at `ff46ea9`.
 
+### Rebinding a command in the options menu
+
+Following upstream `c3ce34143`, `handler_rebind_keys_add` in `js/ported/cmd.js` and the production owner `js/nethack/native/address/cmd.js` initialize the command-name buffer to an empty C string before building a binding. Reused stack contents previously caused the first selection to report `Key binding failed?!` on input 30. Pinned C and JS now match all 40 observations for setting `b` from `movesouthwest` to `apply`, changing it to `attributes`, then choosing `nothing` to unbind it, including colors, cursor, animation frames and reported gameplay RNG. The recipe uses seed 2026, the example’s initial keys, and the real `#optionsfull` key-bindings menu. `scripts/test-phase2-session.mjs` checks all three confirmation messages. Parameterized command prompts were outside this test.
+
 ### Shop payment-menu glyphs under hallucination
 
 `js/ported/shk.js` and its production owner `js/nethack/native/address/shk.js` now map the object glyph for each bill entry at `menu_pick_pay_items`, matching upstream `41708a7ba`. `js/nethack/address-ports.js` supplies SHK with the existing object-glyph routine, the configured glyph-info size, and the native map-glyph entry. Previously both shop rows passed an empty glyph; the tty menu text matched C, but dismissing the menu under hallucination produced different map symbols and colors because the display RNG had skipped two entries.
