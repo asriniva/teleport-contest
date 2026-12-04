@@ -5,6 +5,8 @@ from 49.5166 and 27.9949 at `300a21a1`. Passing cases were Base 98/116,
 Livesnap 102/161, Undo 21/64 and Quendor 4/60. The newer local fixes await
 a judge result.
 
+**Shape reversion stops after petrification.** The workspace adds the pinned `DEADMONSTER(mon)` return immediately after `newcham` in `normal_shape` in `js/ported/mon.js` and `js/nethack/native/monster-lifecycle.js`. The existing guard inside `newcham` already covers that half of upstream b1daec115. Previously the caller redrew the square after a wielded cockatrice corpse petrified the reverting monster. With hallucination active this changed the statue's displayed glyph from C's 246 to JS's 661 and advanced the display RNG (next draw 923210 instead of 481317). `scripts/test-phase2-shapeshifter-petrification.mjs` matches a pinned C wizard diagnostic calling the normal `rescham` entry on a stone golem reverting to a doppelganger. It verifies HP, actual map glyph, next display draw and complete gameplay RNG ordering for barehanded sober and hallucinating heroes' views and for a gloved surviving monster. The ungloved monster dies and the gloved one keeps 35 HP. The test uses controlled equipment and form; other shapechanger species and off-level restoration were not compared.
+
 The CMD translation and its production owner in `js/nethack/native/address/cmd.js`
 reduce queued horizontal direction components to their signs in `getdir`.
 Previously a legal Livesnap repeat of a kick with direction (4,0) failed to

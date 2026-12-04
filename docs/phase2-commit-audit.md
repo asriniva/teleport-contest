@@ -1156,7 +1156,7 @@ Source inspection, matching game data and matching replay observations provide d
 | 1146 | `58473225f` | Fix: magic trap hands steedintrap() a freed trap. | Review | src/trap.c — trapeffect_magic_trap( |
 | 1147 | `5c58d1da8` | fixes doc | Outside tty gameplay | Changed paths: doc/fixes5-0-1.txt |
 | 1148 | `7b2e7e8b4` | Generalize the function | Verified lava inventory protection | The JS inventory sweep preserves up to four in-use object IDs. In a controlled seed-2026 fall, C and JS returned all four items with their in-use flags restored. |
-| 1149 | `b1daec115` | Fix: newcham() continues on a petrified monster. | Review | src/mon.c — normal_shape(struct monst *mon), newcham( |
+| 1149 | `b1daec115` | Fix: newcham() continues on a petrified monster. | Verified fatal reversion | A doppelganger holding a cockatrice corpse in stone golem form petrifies on reversion. Three C controls matched HP, map glyph, next display draw and gameplay RNG. |
 | 1150 | `4791f5b82` | fixes doc | Outside tty gameplay | Changed paths: doc/fixes5-0-1.txt |
 | 1151 | `9552270a4` | Fix: check dungeon limits before filling arrays. | Review | src/dungeon.c — init_dungeon_levels(, init_dungeon_branches( |
 | 1152 | `86bad4edd` | fixes doc | Outside tty gameplay | Changed paths: doc/fixes5-0-1.txt |
