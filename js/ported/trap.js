@@ -8137,11 +8137,7 @@ export function b_trapped(item, bodypart)
     var lvl = C.cast("i32", C.api(1872));
     var dmg = ((C.truth(C.cast("i32", C.api(1873))) ? ((C.api(1874, C.literal("trap.c"), 6697, (C.literal("b_trapped"))), C.api(1875, C.binary("i32", "+", 5, ((C.truth(Number(lvl < 5)) ? lvl : C.binary("i32", "+", 2, C.binary("i32", "/", lvl, 2)))))))) : C.api(1876, C.binary("i32", "+", 5, ((C.truth(Number(lvl < 5)) ? lvl : C.binary("i32", "+", 2, C.binary("i32", "/", lvl, 2))))))));
     ;
-    const replacement = 'doorTrapMessage' in C && C.doorTrapMessage();
-    if (replacement)
-        C.api(1878, C.literal("%s"), C.literal(replacement));
-    else
-        C.api(1878, C.literal("KABOOM!!  %s was booby-trapped!"), C.api(1877, item));
+    C.api(1878, C.literal("KABOOM!!  %s was booby-trapped!"), C.api(1877, item));
     C.api(1879, (C.cast("i8", 0)));
     C.api(1880, ((C.truth(((Number(C.truth(C.read(C.field(C.offset(C.field(C.global("u"), "you", "uprops"), C.constant("HALF_PHDAM"), 24), "prop", "intrinsic"), "i64"))
         || C.truth(C.read(C.field(C.offset(C.field(C.global("u"), "you", "uprops"), C.constant("HALF_PHDAM"), 24), "prop", "extrinsic"), "i64")))))) ? (C.binary("i32", "/", (C.binary("i32", "+", dmg, 1)), 2)) : dmg)), C.literal("explosion"), C.cast("i8", 0));

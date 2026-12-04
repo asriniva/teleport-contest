@@ -1,4 +1,4 @@
-import { withDoorMessage } from './messages.js';
+import { withDoorMessage } from '../ported/door-trap.js';
 // Shared original ZAP factory, initially exposing actual location queries.
 import { nativeStateFor } from './native/state-bridge.js';
 import { nativeObjectAppraisalFor } from './native/object-appraisal-graph.js';

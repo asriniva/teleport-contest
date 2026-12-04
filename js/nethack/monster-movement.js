@@ -1,4 +1,4 @@
-import { withDoorMessage } from './messages.js';
+import { withDoorMessage } from '../ported/door-trap.js';
 import { recordNativeRngCaller } from './native/rng-output.js';
 import { createNativeMonmoveEntries } from './native/monmove-entries.js';
 import { nativeMonmoveMembers } from './native/monmove-state.js';

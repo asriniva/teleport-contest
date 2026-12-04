@@ -1,4 +1,4 @@
-import { withDoorMessage } from './messages.js';
+import { withDoorMessage } from '../ported/door-trap.js';
 import { recordNativeRngCaller } from './native/rng-output.js';
 import { nativeStateFor } from './native/state-bridge.js';
 // Original LOCK policies on one native context and live GX occupation state.
