@@ -56,4 +56,31 @@ for(const request of ['node:fs','../escape.mjs','./absent.mjs']){
     const invalid={...simple,files:{...simple.files,'start.mjs':`import ${JSON.stringify(request)};`}};
     await assert.rejects(buildExtensionImports([invalid]),/relative|leaves module tree|missing import/);
 }
-console.log('Extension manifest, selection, imports, installation, hook order and portable state checks passed.');
+
+// Repeated loads run the same dependency order but own their module variables.
+const tree = {id:'scope',entry:'index.mjs',files:{
+    'index.mjs':"import { mark as first } from './a.mjs'; import { mark as second } from './b.mjs'; " +
+        "import { trace } from './common.mjs'; export const order = trace; export function next() { return first() + second(); }",
+    'a.mjs':"import { trace } from './common.mjs'; trace.push('a'); let n=0; export function mark(){return ++n;}",
+    'b.mjs':"import { trace } from './common.mjs'; trace.push('b'); export function mark(){return 10;}",
+    'common.mjs':"export const trace=[];"
+}};
+const open = async record => (await buildExtensionImports([record])).get(record.id);
+const native = await open(tree), fresh = await open(structuredClone(tree)), another = await open(tree);
+for (const mod of [native,fresh,another]) {
+    assert.deepEqual(mod.order,['a','b']);
+    assert.equal(mod.next(),11);
+    assert.equal(Reflect.set(mod,'next',null),false);
+}
+assert.notEqual(native.next,fresh.next);
+assert.notEqual(fresh.order,another.order);
+assert.equal(fresh.next(),12);
+assert.equal(another.next(),12);
+
+// A destructuring write to an exported function must update live imports.
+const changing = {id:'scope',entry:'index.mjs',files:{
+    'index.mjs':"import { value, change } from './lib.mjs'; export function run(){ const a=value();change();return [a,value()]; }",
+    'lib.mjs':"export function value(){return 1;} export function change(){[value]=[()=>2];}"
+}};
+for(let i=0;i<2;i++) assert.deepEqual((await open(changing)).run(),[1,2]);
+console.log('Extension selection, fresh module scopes, live imports, hook order and portable state checks passed.');
