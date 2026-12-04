@@ -1,5 +1,26 @@
 ## Active Phase II profile and validation
 
+The DOTHROW routines and the shared DISPLAY tether helper now follow the
+pinned throw-and-return behavior of a wielded aklys. The helper records which
+flight positions were visible, using the sign of the saved row in the private
+temporary glyph record. A command retry therefore restores the path along
+with native memory. Previously the blind hero saw extra animation frames
+and could lose the weapon after its tether slipped. The return messages,
+landing, inventory and displayed path matched pinned C in 14 aklys recordings
+(631 observations and 76 animation frames). A failed catch now returns the
+weapon to its original inventory slot and clears automatic quivering. Two Mjollnir controls matched 145 observations.
+The regression checks Livesnap continuation across a message prompt and
+undo followed by replay. The two generated kernel functions matched their
+production syntax trees. Stolen weapons and a swallowed hero remain untested.
+The isolated translation-unit fixture was unavailable.
+
+After the recovery fixes, all 44 historical Base recipes again matched their
+fresh C recordings across 11,405 observations. The longest, seed 4500, took
+27.04 seconds and peaked at 890 MiB in a separate local run with a 768 MiB
+V8 heap. Its 1,814 observations used the Darwin diagnostic path noted below.
+The public worked example and the session, Livesnap, undo, command-retry,
+Quendor map and endgame stash suites passed.
+
 The JS native insurance checkpoint now writes the mounted and stuck monster
 IDs before saving the hero and clears the transient IDs afterward. The DO
 and SAVE bindings obtain the missing program-state fields from the measured
