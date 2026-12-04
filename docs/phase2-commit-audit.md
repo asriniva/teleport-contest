@@ -1101,7 +1101,7 @@ Source inspection, matching game data and matching replay observations provide d
 | 1091 | `bb68cab27` | checkpoint to change computers - changing Date format to drop explicit time_t | Outside tty gameplay | Changed paths: DEVEL/hooksdir/NHsubst, DEVEL/hooksdir/nhsub |
 | 1092 | `2f3698057` | stranded jellyfish on Medusa's Island revisited | Pinned asset bytes | Runtime manifest SHA-256 equals pinned C source for dat/medusa-1.lua |
 | 1093 | `8898570da` | adjust nhdat targets in GNUmakefile | Outside tty gameplay | Changed paths: sys/windows/GNUmakefile |
-| 1094 | `a9614ee8d` | Fix parking dead vault guards | Review | src/steed.c — place_monster(struct monst *mon, coordxy x, coordxy y) |
+| 1094 | `a9614ee8d` | Fix parking dead vault guards | Implemented; source inspected | Both JS place_monster implementations allow a dead guard at destination (0,0) regardless of its former column, as in pinned C. No further source change was needed. |
 | 1095 | `cb453720b` | remove 5.3 Lua file from Cross-compiling doc | Outside tty gameplay | Changed paths: Cross-compiling |
 | 1096 | `5867a2009` | build fix bits for OpenVMS | Review | include/extern.h, src/cfgfiles.c — extern boolean config_unmatched_ignored(void);, void, rcfile_interface_options(void), rcfile_only_this_option(enum opt heeded_option), rcfile_only_this_statement(int statementid) |
 | 1097 | `8027548d2` | follow-up OpenVMS | Outside tty gameplay | Changed paths: sys/vms/Makefile_top.vms |
@@ -1162,7 +1162,7 @@ Source inspection, matching game data and matching replay observations provide d
 | 1152 | `86bad4edd` | fixes doc | Outside tty gameplay | Changed paths: doc/fixes5-0-1.txt |
 | 1153 | `6a1b3dcb8` | Fix: tty framecolor is read before it is set. | Needs targeted comparison | JS tty startup lacks the explicit framecolor initialization. Check first use and terminal output for the active tty profile. |
 | 1154 | `6afb8d45f` | fixes doc | Outside tty gameplay | Changed paths: doc/fixes5-0-1.txt |
-| 1155 | `9603bb75b` | Fix: long key names overflow the unlock prompt. | Review | src/lock.c — pick_lock( |
+| 1155 | `9603bb75b` | Fix: long key names overflow the unlock prompt. | Fixed and tested | Automatic box and door prompts use the bounded name formatter. Two box recordings matched all 272 C observations. The JS door check exercised unnamed and named skeleton keys. |
 | 1156 | `58dae7835` | fixes doc | Outside tty gameplay | Changed paths: doc/fixes5-0-1.txt |
 | 1157 | `27d655cac` | Fix: named box overflows chest_trap() buffer. | Review | src/trap.c — chest_trap( |
 | 1158 | `0de07fb65` | fixes doc | Outside tty gameplay | Changed paths: doc/fixes5-0-1.txt |
