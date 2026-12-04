@@ -5,6 +5,15 @@ from 49.5166 and 27.9949 at `300a21a1`. Passing cases were Base 98/116,
 Livesnap 102/161, Undo 21/64 and Quendor 4/60. The newer local fixes await
 a judge result.
 
+In `js/ported/restore.js`, level reload now registers resident shopkeepers
+before placing floor objects. The subsequent monster loop still sees the
+floor contents when it checks for hiding places. Previously a hero who
+declined Kipawa's offer for their dagger, visited another floor, and
+returned saw their own dagger listed for five zorkmids. Pinned C kept its
+no-charge flag. On seed 7, all 45 screens and RNG observations now match C,
+and a portable export retains the flag. This check covers ordinary level
+reload; shop readiness during level creation is a separate open audit item.
+
 Custom-glyph Livesnap import now skips the native linked-list search when
 a validated, distinct glyph has no entry in the selected base symbol set.
 The change spans `livesnap-custom-glyphs.js`, the ported and production

@@ -1014,7 +1014,6 @@ export function getlev(nhfp, pid, lev)
     C.dealloc_trap(trap);
 
     C.fobj = restobjchn(nhfp, 0);
-    find_lev_obj();
 /* !SFCTOOL */
     /* restobjchn()'s `frozen' argument probably ought to be a callback
        routine so that we can check for objects being buried under ice */
@@ -1026,10 +1025,13 @@ export function getlev(nhfp, pid, lev)
     for (x = 0; x < C.COLNO; x++)
         for (y = 0; y < C.ROWNO; y++)
             C.svl.level.monsters[x][y] = 0;
-    for (mtmp = C.fmon; mtmp; mtmp = mtmp.nmon) {
-        C.restoreMonsterTerrain(mtmp);
+    /* Floor placement checks shop ownership. */
+    for (mtmp = C.fmon; mtmp; mtmp = mtmp.nmon)
         if (mtmp.isshk)
             C.set_residency(mtmp, 0);
+    find_lev_obj();
+    for (mtmp = C.fmon; mtmp; mtmp = mtmp.nmon) {
+        C.restoreMonsterTerrain(mtmp);
         if (ghostly) mtmp.movement = 0;
         if (mtmp.m_id == C.u.usteed_mid) {
             /* steed is kept on fmon list but off the map */
