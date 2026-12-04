@@ -5,6 +5,14 @@ from 49.5166 and 27.9949 at `300a21a1`. Passing cases were Base 98/116,
 Livesnap 102/161, Undo 21/64 and Quendor 4/60. The newer local fixes await
 a judge result.
 
+**Named glyphs on object piles and engulfing monsters.** The workspace updates the GLYPHS catalogue in `js/ported/glyphs.js` and `js/nethack/native/glyphs.js`, the translated range in `js/nethack/glyph-header-functions.js`, and the live monster attack lookup in `js/nethack/glyphs.js`. All 17 generic piletop object types now have distinct `G_piletop_generic_*` names, including the final venom type. Swallow names are generated only for species with an engulf attack, and the class lookup stops at the last monster class. Previously the customization menu omitted a configured piletop weapon, the catalogue included 2,968 swallow names for species without an engulf attack, and JS accepted `S_nothing` as a monster class. Against the existing native Phase II recorder, all 6,610 glyph numbers/names matched, including case-insensitive reverse lookups. A diagnostic around the pinned C parser checked acceptance of all 196 entries in its symbol table. All 31 observations of the seeded `#wizcustom` episode matched in cells, cursor, RNG and animation frames. Five controls exercised the uncached JS path. `scripts/test-phase2-livesnap-symbol-options.mjs` verifies distinct ordinary/piletop weapon and piletop venom preferences after fresh import and rejection of an unsupported swallow name. This covers the Base TTY catalogue. Alternate build-time prefill settings, dynamic module glyphs and non-TTY backends were not compared.
+
+Using all 6,610 names accepted by C, the local 640 MiB heap benchmark
+imported in 3.45 seconds and completed counted undo and export in 124 ms.
+All 6,610 rules survived export. The earlier 9,561-rule measurement below
+used the previous JS catalogue, including names that C rejects. It measures
+that historical implementation and overstates the number of valid rules.
+
 Ordinary native save-file recovery in `js/ported/restore.js` now reads the
 composite player-name record into a temporary buffer and copies just the
 bounded name into the player record. Previously each restart erased the

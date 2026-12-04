@@ -29,14 +29,19 @@ console.log('Ordinary primary, rogue and boulder overrides survive conflicting s
 
 const glyphConfig={...base.config,nethackrc:base.config.nethackrc+
     '\nOPTIONS=glyph:G_room/17-34-51\nOPTIONS=glyph:G_sink:U+2603/black\n'+
-    'OPTIONS=glyph:G_hwall_sokoban:U+1234/blue\n'};
+    'OPTIONS=glyph:G_hwall_sokoban:U+1234/blue\n'+
+    'OPTIONS=glyph:G_generic_weapon:U+2602\nOPTIONS=glyph:G_piletop_generic_weapon:U+2603\n'+
+    'OPTIONS=glyph:G_piletop_generic_venom:U+2604\n'};
 const glyphGame=await createSession(glyphConfig);
 let glyphCopy;
 try{
     await glyphGame.session.step(' ');
     const record=await glyphGame.session.exportLivesnap(),display=record.game.parts.presentation.displayOptions;
     assert.deepEqual(display.primaryCustomGlyphOverrides,[
+        {symbolSet:'DECgraphics',glyph:'g_generic_weapon',codePoint:0x2602},
         {symbolSet:'DECgraphics',glyph:'g_hwall_sokoban',codePoint:0x1234},
+        {symbolSet:'DECgraphics',glyph:'g_piletop_generic_venom',codePoint:0x2604},
+        {symbolSet:'DECgraphics',glyph:'g_piletop_generic_weapon',codePoint:0x2603},
         {symbolSet:'DECgraphics',glyph:'g_room',color:'#112233'},
         {symbolSet:'DECgraphics',glyph:'g_sink',codePoint:0x2603,color:'black'}]);
     record.config.nethackrc=base.config.nethackrc+'\nOPTIONS=glyph:G_sink:U+2666/green\n';
@@ -56,7 +61,7 @@ const inactiveCopy=await importLivesnap(inactive);
 try{
     assert.deepEqual((await inactiveCopy.session.exportLivesnap()).game.parts.presentation.displayOptions.primaryCustomGlyphOverrides,pending);
 }finally{await inactiveCopy.session.close();}
-for(const rules of [[{...pending[0],glyph:'g_unknown_symbol'}],[{...pending[0],codePoint:0xd800}],[...pending,...pending]]){
+for(const rules of [[{...pending[0],glyph:'g_unknown_symbol'}],[{...pending[0],glyph:'g_swallow_giant_ant_top_left'}],[{...pending[0],codePoint:0xd800}],[...pending,...pending]]){
     inactive.game.parts.presentation.displayOptions.primaryCustomGlyphOverrides=rules;
     await assert.rejects(async()=>importLivesnap(inactive),/Invalid (custom glyph|Livesnap schema)/);
 }
