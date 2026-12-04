@@ -1,5 +1,21 @@
 ## Active Phase II profile and validation
 
+The published private.36 evaluation of `388d80a3` scored 48.3575/100 correctness and 27.6831 composite, down
+from 49.5166 and 27.9949 at `300a21a1`. Passing cases were Base 98/116,
+Livesnap 102/161, Undo 21/64 and Quendor 4/60. The newer local fixes await
+a judge result.
+
+In `phase2-adapter.mjs`, a session with an available module and
+`mods:none` now uses Base checkpoint spacing and message preview after
+startup. Installed modules keep their extension handling. Previously an
+unused Quendor module alone increased a 122-input pager/redraw replay from
+3.4 to 20.6 seconds. With the change it took 4.3 seconds with the same
+observation digest. A separate session matched every observation and both
+portable saves through undo, redo, branching and import, with and without
+the available module. The seed-4500 run with the disabled module matched all
+1,814 pinned C observations in 27.8 seconds using the Darwin diagnostic path.
+Timings are local and hidden timeout coverage is unknown.
+
 The ported TRAP routine and its native JS owner now classify a rolling-boulder
 trap as harmless to monsters inside Sokoban. Previously the movement search
 excluded a known trap square in both branches. With the seed-2026 kitten and
@@ -60,8 +76,8 @@ comparison checked screen cells, colors, cursor, animation frames and recorded
 RNG. On seeds 0106, 2200 and 4500 a test-only loader selected the random-device
 path printed by the Darwin C build. The other 41 used the production JS
 profile directly. The public worked example also passed all four segments.
-These results cover the available historical fixtures. The latest published
-private evaluation still uses `300a21a1` and reports 49.5166/100 correctness.
+These results cover the available historical fixtures. The earlier published
+private evaluation of `300a21a1` reported 49.5166/100 correctness.
 
 At 250 retained moves, local p95 capture took 14.84 ms, the undo key took
 1.90 ms, and counted undo including prefix entry took 22.62 ms. Peak RSS
