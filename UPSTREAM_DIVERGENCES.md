@@ -1,5 +1,22 @@
 ## Active Phase II profile and validation
 
+The JS native insurance checkpoint now writes the mounted and stuck monster
+IDs before saving the hero and clears the transient IDs afterward. The DO
+and SAVE bindings obtain the missing program-state fields from the measured
+sinfo layout. The new-game and recovery routines write the first checkpoint
+after the game is ready. DO skips self-recovery and recursive entry and
+balances the checkpoint counter when level-file creation fails.
+
+Previously recovering a mounted knight lost the mount. Two consecutive
+cycles through the pinned C recover utility and the JS game now preserve it.
+A separate recovery retained stuck monster 48. Each of the three entry guards
+suppressed a write until cleared, and a forced file-creation failure allowed
+a successful retry. The POSIX tty rename from Alice to Betty already saved
+under Betty and matched all 18 C screen and RNG observations. The file prefix
+and compression follow the port's existing profile. Public session storage
+omits temporary insurance files. The isolated DO/SAVE/RESTORE harnesses lack
+the generated `support.c` fixture.
+
 Twenty-nine fresh Livesnap handoffs sampled later command boundaries across
 eight historical games (seeds 0004, 0007, 0012, 0014, 0360, 0361, 0367 and
 0399). The initial frames matched. All 696 subsequent inputs matched the

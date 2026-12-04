@@ -725,7 +725,6 @@ export function dorecover(nhfp)
     C.init_oclass_probs(); /* recompute go.oclass_prob_totals[] */
 
     restlevelstate();
-    C.savestateinlock();
     rtmp = C.callLocal(restlevelfile, C.ledger_no(C.addressOf(C.u, "uz")));
     if (rtmp < 2)
         return rtmp; /* dorecover called recursively */
@@ -794,6 +793,7 @@ export function dorecover(nhfp)
 
     C.run_timers(); /* expire all timers that have gone off while away */
     C.program_state.restoring = 0; /* affects bot() so clear before docrt() */
+    C.save_currentstate();
 
     if (C.ge.early_raw_messages && !C.program_state.beyond_savefile_load) {
         /*
