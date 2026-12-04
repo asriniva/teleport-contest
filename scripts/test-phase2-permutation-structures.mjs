@@ -1,4 +1,7 @@
 import {permuteRectangles} from '../js/nethack/extension-permute.js';
+import {gameGlobals, enumIndex} from '../js/nethack/livesnap-state.js';
+import {decodeFrame} from '../js/phase2-observation.js';
+import {setMapDescription} from '../js/nethack/map-descriptions.js';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {buildExtensionImports, createExtensionCatalogue} from '../js/nethack/extensions.js';
@@ -65,6 +68,31 @@ for (const [kind,reason] of [['boulder','split_trap'],['pits','split_pit'],['wor
     if (kind === 'boulder') {
         assert.deepEqual(traps['trap:37:5'].launchPosition,[36,5]);
         assert.deepEqual(traps['trap:37:5'].secondaryLaunchPosition,[38,5]);
+        const tiles=gameGlobals(env)('svl').level.locations;
+        for(const [x,terrain] of [[10,'vertical wall'],[14,'stone']]){
+            const tile=tiles[x][5];
+            tile.typ=enumIndex('terrain',terrain);
+            tile.glyph=env.resolve('back_to_glyph')(x,5);
+            env.resolve('show_glyph')(x,5,tile.glyph);
+        }
+        for(const x of [11,12]){
+            const tile=tiles[x][5];
+            tile.typ=enumIndex('terrain','room');
+            tile.glyph=x===11?tiles[10][5].glyph:env.resolve('back_to_glyph')(x,5);
+            setMapDescription(env,{x,y:5,text:'Marked floor',glyph:'!'},{replace:true});
+            env.resolve('show_glyph')(x,5,tile.glyph);
+        }
+        program.terminal.frames.length=0;
+        assert.deepEqual(permuteRectangles(env,[rect(10,1),rect(14,1)],[2,1]),{ok:true});
+        const slide=program.terminal.frames.filter(f=>f.animation);
+        assert.equal(slide.length,4);
+        for(const [i,frame] of slide.entries()){
+            const row=decodeFrame(frame).cells[6];
+            assert.equal(row[9].ch,' ');
+            assert.equal(row[10+i].ch,'│');
+            if(i>=1)assert.equal(row[10].ch,'│');
+            if(i>=2)assert.equal(row[11].ch,'!');
+        }
     } else if (kind === 'pits') {
         assert.equal(traps['trap:37:5'].adjacentPitMask,16);
         assert.equal(traps['trap:38:5'].adjacentPitMask,1);
