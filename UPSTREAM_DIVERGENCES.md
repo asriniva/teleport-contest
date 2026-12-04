@@ -18,6 +18,15 @@ The previous adapter took 377.9 seconds and peaked at 1,179 MiB. The revised
 adapter took 27.8 seconds and peaked at 949 MiB.
 Timings are local and hidden timeout coverage is unknown.
 
+The two ENGRAVE routines in `js/ported/engrave.js` and
+`js/nethack/native/engrave.js` now remember the visible disappearance
+message on the current engraving command and refresh the hero's square once
+the old engraving moves or is deleted. Previously an invisible hero on bare
+floor saw a stale marker for six input boundaries after using a wand of
+teleportation. The teleportation and cancellation replays matched all 153
+pinned C screens, cursors, animation frames and gameplay RNG observations.
+The regression covers both wands. The ice and blindness cases remain untested.
+
 The VAULT and STEED routines in the port and their production owners now
 place the pending-terrain reset in guard parking, matching the compiled C
 recorder. The VAULT binding uses the monster state offset already measured
