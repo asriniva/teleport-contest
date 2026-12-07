@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {captureCommand} from '../js/nethack/command-checkpoint.js';
 import {restoreLivesnap,validateLivesnap} from '../js/nethack/livesnap-import.js';
 import {readHistory} from '../js/nethack/livesnap-presentation.js';
-import {gameGlobals} from '../js/nethack/livesnap-state.js';
+import {enumIndex,gameGlobals} from '../js/nethack/livesnap-state.js';
 import {phase2RecordingProfile} from '../js/recording-profile.js';
 import {prepareRecorderLaunch} from '../js/standalone-recorder-adapter.js';
 import {DEFAULT_RECORDING_EPOCH} from '../js/wasm-replay-support.js';
@@ -94,3 +94,22 @@ for (const button of [1,2]) {
     assert.equal(flags.getdir_click,button);
     env.resolve('cmdq_clear')(0);
 }
+
+
+const freeSlot = env.resolve('get_wormno')();
+const beforeWorm = captureCommand(program);
+const species = env.requireGlobal('mons') + enumIndex('monster','long worm') * env.ctypes.size('struct permonst');
+const worm = env.resolve('makemon')(species,0,0,0);
+assert.ok(worm);
+env.resolve('worm_move')(worm);
+const segments = env.resolve('count_wsegs')(worm);
+const growth = program.commandState.worms.growtimeValues[freeSlot];
+assert.ok(growth > 0n);
+const afterWorm = captureCommand(program);
+assert.ok(beforeWorm());
+assert.equal(env.resolve('get_wormno')(),freeSlot);
+assert.equal(program.commandState.worms.growtimeValues[freeSlot],0n);
+assert.ok(afterWorm());
+assert.equal(env.resolve('count_wsegs')(worm),segments);
+assert.equal(program.commandState.worms.growtimeValues[freeSlot],growth);
+env.resolve('see_wsegs')(worm);
