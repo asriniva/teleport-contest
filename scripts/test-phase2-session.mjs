@@ -41,6 +41,15 @@ try {
     assert.deepEqual((await badOptions.session.step('\n')).screen,example.reference.screens[0]);
 } finally { await badOptions.session.close(); }
 
+const sectionGame = await createSession({...config, nethackrc:config.nethackrc +
+    '\nCHOOSE=plain,decor\n[plain]\nOPTIONS=!mention_decor\n[decor]\nOPTIONS=mention_decor\n'});
+try {
+    const first = await sectionGame.session.step(' ');
+    assert.deepEqual(first.rng.slice(-2), ['rn2(2)=1','rn2(2)=0']);
+    const saved = await sectionGame.session.exportLivesnap();
+    assert.equal(saved.game.parts.global.gameplayFlags.mentionDecor ?? false, false);
+} finally { await sectionGame.session.close(); }
+
 const sequence = ' .i Fh23s#version\n  \x14  hjHkj.l\x14hj\x1b.Oef \x1b.';
 const expected = [];
 const stop = new Error('End of test input');

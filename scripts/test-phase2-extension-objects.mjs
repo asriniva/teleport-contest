@@ -39,11 +39,12 @@ for (const identified of [true, false]) {
     const {session: wishing} = await importLivesnap(wish);
     try {
         let page;
-        for (const key of '\x17The Jewel-Encrusted Egg\n') page = await wishing.step(key);
+        for (const key of '\x17locked The Jewel-Encrusted Egg\n') page = await wishing.step(key);
         const message = page.screen.cells[0].map(cell => cell.ch).join('');
-        assert.match(message, identified ? /the unlocked Jewel-Encrusted Egg\./ : /a jeweled egg named the Jewel-Encrusted Egg\./);
+        assert.match(message, identified ? /the locked Jewel-Encrusted Egg\./ : /a jeweled egg named the Jewel-Encrusted Egg\./);
         const checkpoint = await wishing.exportLivesnap();
         const egg = Object.values(checkpoint.game.parts.global.entities.objects).find(obj => obj.artifact === 'mod:quendor:egg_artifact');
+        assert.equal(egg.condition.locked, true);
         assert.equal(!!egg.knownBuc, false);
         assert.equal(!!egg.knownErosionProof, identified);
         assert.equal(!!egg.knownContents, identified);
