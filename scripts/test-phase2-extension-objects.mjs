@@ -31,3 +31,22 @@ try {
 } finally {
     session.close();
 }
+
+// Wizard wishes take the native naming route, independently of api.createObject.
+for (const identified of [true, false]) {
+    const wish = structuredClone(saved), module = wish.config.jsModules[0];
+    if (!identified) module.files[module.entry] = module.files[module.entry].replace('identified: true', 'identified: false');
+    const {session: wishing} = await importLivesnap(wish);
+    try {
+        let page;
+        for (const key of '\x17The Jewel-Encrusted Egg\n') page = await wishing.step(key);
+        const message = page.screen.cells[0].map(cell => cell.ch).join('');
+        assert.match(message, identified ? /the unlocked Jewel-Encrusted Egg\./ : /a jeweled egg named the Jewel-Encrusted Egg\./);
+        const checkpoint = await wishing.exportLivesnap();
+        const egg = Object.values(checkpoint.game.parts.global.entities.objects).find(obj => obj.artifact === 'mod:quendor:egg_artifact');
+        assert.equal(!!egg.knownBuc, false);
+        assert.equal(!!egg.knownErosionProof, identified);
+        assert.equal(!!egg.knownContents, identified);
+        assert.equal(!!egg.knownLock, identified);
+    } finally { await wishing.close(); }
+}

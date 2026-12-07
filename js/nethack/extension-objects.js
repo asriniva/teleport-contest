@@ -133,12 +133,6 @@ export function extensionObjectActions(env, G, views, objectView, monsterView, o
             obj=asObject(call('oname',Number(obj),name,layouts.artifact.ONAME_LEVEL_DEF|layouts.artifact.ONAME_KNOW_ARTI));
             obj.dknown=obj.known=obj.rknown=1;
             call('discover_artifact',artifact.cIndex);
-            if (definition.identified) {
-                const bknown=obj.bknown;
-                call('fully_identify_obj',Number(obj));
-                obj.bknown=bknown;
-                if (['large box','chest'].includes(enums.object[type.baseIndex]?.key)) obj.cknown=obj.lknown=1;
-            }
         }
         configureObject(obj,spec);
         if (onFloor) {
