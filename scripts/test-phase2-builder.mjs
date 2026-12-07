@@ -30,3 +30,13 @@ const troll = Object.values(maze.monsters).find(monster => monster.species === '
 assert.ok(troll);
 assert.deepEqual(troll.inventory.map(id => maze.objects[id].type), ['axe']);
 console.log('Quendor container contents and monster inventory passed.');
+
+// The module checks native species names while looking for its Guardians.
+const cave = structuredClone(fixture);
+const monsters = cave.game.parts[cave.game.manifest.currentLevel].entities.monsters;
+Object.values(monsters).find(mon => mon.species === 'cave spider').position = [65, 7];
+delete cave.game.parts.global.extensions['ai.mazesofmenace.phase2.modules.v1'].moduleState.quendor.guardian_mids;
+const {session} = await importLivesnap(cave);
+try {
+    assert.equal((await session.step('.')).phase, 'command');
+} finally { await session.close(); }
