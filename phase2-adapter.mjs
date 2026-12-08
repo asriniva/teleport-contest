@@ -96,7 +96,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         }
     }
     let extensionCalls = [], redoCalls;
-    let preparedModules, pendingModuleRestore, extensionIndex = 0;
+    let knownSelection, preparedModules, pendingModuleRestore, extensionIndex = 0;
     const kinds = ['monster','object','artifact'];
     const identities = saved?.global.extensions?.['ai.mazesofmenace.phase2.modules.v1'];
     let savedTableSizes;
@@ -113,6 +113,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             const selected = catalogue.enabledConfig();
             if (!selected.length) return;
             if (!preparedModules) {
+                knownSelection = { prefix: keys.slice(0, nextKey), selected };
                 const importing = savedTableSizes ? opened : undefined;
                 suspend(buildExtensionImports(selected).then(modules => {
                     preparedModules = modules;
@@ -281,6 +282,10 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             checkedRead = { command: true, frame: point.frame, rng: point.rng, park: true, optional: true };
         nextKey = 0;
         alteredAllocationLayout = rebuildSave = false;
+        // The same startup inputs select the same modules. Load fresh scopes
+        // before allocating the game so its native tables have the right sizes.
+        if (!preparedModules && knownSelection && keys.startsWith(knownSelection.prefix))
+            suspend(buildExtensionImports(knownSelection.selected).then(modules => { preparedModules = modules; }));
         const typeCounts = { monster: 0, object: 0, artifact: 0 };
         for (const module of preparedModules?.values() ?? []) {
             for (const kind of kinds)
@@ -578,7 +583,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 conductMarks.clear();
                 extensionCalls.length = 0;
                 redoCalls = redoEditor = editorFrames = undefined;
-                opened = pendingModuleRestore = launch = initialFiles = storage = files = retry = lastRead = checkedRead = undefined;
+                opened = knownSelection = preparedModules = pendingModuleRestore = launch = initialFiles = storage = files = retry = lastRead = checkedRead = undefined;
                 timeline = keys = '';
             }
         }
