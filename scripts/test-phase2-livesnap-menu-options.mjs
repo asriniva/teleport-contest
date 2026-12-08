@@ -72,3 +72,29 @@ try {
         await floorBags.session.step('\x1b');
     }
 } finally {await floorBags.session.close();}
+
+
+for(const [paranoia,field,hint] of [
+    ['none','autoSelectHintWithoutConfirmationCount','ignored unless some other choices'],
+    ['autoall','autoSelectHintWithConfirmationCount','if no other choices are picked'],
+]){
+    const config={...base.config,nethackrc:base.config.nethackrc+
+        '\nOPTIONS=menustyle:full,!cmdassist,paranoid_confirmation:'+paranoia+'\n'};
+    const {session}=await createSession(config);
+    let copy;
+    try {
+        await session.step(' ');
+        for(let i=0;i<3;i++){
+            const menu=await session.step('D');
+            assert.equal(menu.screen.cells.some(row=>row.map(cell=>cell.ch).join('').includes(hint)),i===0);
+            await session.step('\x1b');
+        }
+        const saved=await session.exportLivesnap();
+        assert.equal(saved.game.parts.global.history[field],3);
+        copy=(await importLivesnap(saved)).session;
+        assert.deepEqual(await copy.step('D'),await session.step('D'));
+        await copy.step('\x1b');
+        assert.equal((await copy.exportLivesnap()).game.parts.global.history[field],4);
+    } finally {await session.close();await copy?.close();}
+}
+console.log('Verified both multiple-drop Auto-select hint counters across a live handoff.');

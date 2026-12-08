@@ -101,6 +101,9 @@ export function readHistory(env) {
     if(i.prev_decor)out.lastMentionedDecor=enumKey('terrain',i.prev_decor);
     if(G('gl').last_hider)out.lastHidingMonster='monster:'+G('gl').last_hider;
     if(G('gs').simple_options_help)out.simpleOptionsHelpEnabled=true;
+    const hints=G('ga');
+    if(hints.A_first_hint)out.autoSelectHintWithoutConfirmationCount=hints.A_first_hint;
+    if(hints.A_second_hint)out.autoSelectHintWithConfirmationCount=hints.A_second_hint;
     if(G('gw').warn_obj_cnt)out.warningArtifactVisibleMonsterCount=G('gw').warn_obj_cnt;
     return out;
 }
@@ -148,6 +151,9 @@ export function writePresentation(env, presentation, global) {
     const G=gameGlobals(env), owner=nativeStateFor(env), m=env.memory;
     const {window:w,display,pointer}=tty(env), h=global.history;
     writeWishHistory(env,h.wishHistory??[]);
+    const hints=G('ga');
+    hints.A_first_hint=h.autoSelectHintWithoutConfirmationCount??0;
+    hints.A_second_hint=h.autoSelectHintWithConfirmationCount??0;
     env.lastCannibalismCheckMove.value=BigInt(h.lastCannibalismCheckMove??0);
     const cap=Number(w.rows), ring=h.messages??[];
     if(ring.length>cap)throw Error('Message history exceeds tty capacity');
