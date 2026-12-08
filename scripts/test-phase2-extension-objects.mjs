@@ -64,23 +64,27 @@ nestedModule.files[nestedModule.entry] = nestedModule.files[nestedModule.entry].
     api.on('hero_climb', async () => {
         trace(++climbs);
         trace('before teleport');
+        const invalid = await api.teleport(0, 0).catch(error => error.name);
+        const message = await api.pline('Collecting the gold.').then(value => typeof value);
+        const angered = await api.monster.anger(0).then(value => value);
+        api.state.set('types', [invalid, message, angered, typeof api.rn2(1),
+            typeof api.map.isLit(34,9), api.markPrize(0)]);
         await api.createObject({id:'gold piece', quantity:3}, 34, 9);
         await api.teleport(34, 9);
-        const rock = await api.createObject({id:'rock'}, 35, 9);
-        api.state.set('rock', rock.oid);
+        await api.createObject({id:'rock'}, 35, 9).then(rock => api.state.set('rock', rock.oid));
         trace('after teleport');
         return false;
     });
     api.on('pickup', async () => {
         trace(++pickups);
         trace('before question');
-        trace(await api.yn('Keep the gold?'));
+        await api.yn('Keep the gold?').then(trace);
         trace(await api.yn('Confirm?'));
     });`);
 const {session: collecting, observation: initial} = await importLivesnap(nested);
 try {
     const top = page => page.screen.cells[0].map(cell => cell.ch).join('').trimEnd();
-    assert.match(top(await collecting.step('<')), /3 gold pieces\.--More--/);
+    assert.equal(top(await collecting.step('<')), 'Collecting the gold.  $ - 3 gold pieces.--More--');
     assert.equal(top(await collecting.step(' ')), 'Keep the gold? [yn] (n)');
     assert.equal(top(await collecting.step('x')), 'Keep the gold? [yn] (n)');
     assert.equal(top(await collecting.step('y')), 'Confirm? [yn] (n)');
@@ -89,6 +93,7 @@ try {
     const {game} = await collecting.exportLivesnap();
     const {global} = game.parts;
     const state = Object.values(global.extensions)[0].moduleState.quendor;
+    assert.deepEqual(state.types, ['TypeError', 'undefined', false, 'number', 'boolean', false]);
     assert.deepEqual(state.trace, [1, 'before teleport', 1, 'before question', 'y', 'n', 'after teleport']);
     assert.deepEqual(global.hero.position, [34, 9]);
     const level = game.parts[game.manifest.currentLevel];
