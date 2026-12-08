@@ -122,6 +122,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             catalogue.install(preparedModules, env);
             preparedModules = undefined;
         };
+        env.isExtensionSuspension = error => error === waiting || error instanceof ExtensionWait;
         env.runExtensionBoundary = (key, execute, replay) => {
             const index = extensionIndex++;
             let entry = extensionCalls[index];
@@ -134,7 +135,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             }
             // Reserve the parent slot first. A native effect can call another
             // listener and suspend before this listener has completed.
-            suspend(Promise.resolve(execute()).then(value => { entry.value = structuredClone(value); }));
+            suspend(Promise.resolve(execute(entry)).then(value => { entry.value = structuredClone(value); }));
         };
     }
 

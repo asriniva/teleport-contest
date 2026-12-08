@@ -59,8 +59,10 @@ nested.game.parts.global.gameplayFlags.pickup = true;
 const nestedModule = nested.config.jsModules[0];
 nestedModule.files[nestedModule.entry] = nestedModule.files[nestedModule.entry].replace(
     'export function install(api) {', `export function install(api) {
+    let climbs = 0, pickups = 0;
     const trace = mark => api.state.set('trace', [...(api.state.get('trace') ?? []), mark]);
     api.on('hero_climb', async () => {
+        trace(++climbs);
         trace('before teleport');
         await api.createObject({id:'gold piece', quantity:3}, 34, 9);
         await api.teleport(34, 9);
@@ -70,20 +72,24 @@ nestedModule.files[nestedModule.entry] = nestedModule.files[nestedModule.entry].
         return false;
     });
     api.on('pickup', async () => {
+        trace(++pickups);
         trace('before question');
         trace(await api.yn('Keep the gold?'));
+        trace(await api.yn('Confirm?'));
     });`);
 const {session: collecting, observation: initial} = await importLivesnap(nested);
 try {
     const top = page => page.screen.cells[0].map(cell => cell.ch).join('').trimEnd();
     assert.match(top(await collecting.step('<')), /3 gold pieces\.--More--/);
     assert.equal(top(await collecting.step(' ')), 'Keep the gold? [yn] (n)');
-    const completed = await collecting.step('y');
+    assert.equal(top(await collecting.step('x')), 'Keep the gold? [yn] (n)');
+    assert.equal(top(await collecting.step('y')), 'Confirm? [yn] (n)');
+    const completed = await collecting.step('n');
     assert.equal(completed.phase, 'command');
     const {game} = await collecting.exportLivesnap();
     const {global} = game.parts;
     const state = Object.values(global.extensions)[0].moduleState.quendor;
-    assert.deepEqual(state.trace, ['before teleport', 'before question', 'y', 'after teleport']);
+    assert.deepEqual(state.trace, [1, 'before teleport', 1, 'before question', 'y', 'n', 'after teleport']);
     assert.deepEqual(global.hero.position, [34, 9]);
     const level = game.parts[game.manifest.currentLevel];
     const rock = level.entities.objects['object:' + state.rock];

@@ -274,12 +274,29 @@ export function extensionGame(env) {
             return true;
         }
     };
-    const journals = [];
+    const journals = [], suspended = new WeakMap();
+    function replayEffects(journal) {
+        // Nested listeners record and replay their own effects.
+        const index = journals.push(null) - 1;
+        try {
+            let result;
+            for (const {name,args} of journal) result = ops[name](...args);
+            return result;
+        } finally { journals.splice(index,1); }
+    }
     const effect = name => (...args) => {
         const journal = journals.at(-1);
         if(!journal)throw Error('Extension action outside gameplay callback: '+name);
-        journal.push({name,args:structuredClone(args)});
-        return ops[name](...args);
+        journal.ops.push({name,args:structuredClone(args)});
+        try { return ops[name](...args); }
+        catch (error) {
+            if (!env.isExtensionSuspension?.(error)) throw error;
+            // Keep the JS caller waiting while the adapter rewinds native state.
+            journals.splice(journals.indexOf(journal),1);
+            journal.effect = Promise.withResolvers();
+            journal.boundary.reject(error);
+            return journal.effect.promise;
+        }
     };
     env.extensionWaterSupport=(x,y)=>floatingAt(x,y) && !!call('is_pool',x,y);
     const api = {
@@ -296,18 +313,28 @@ export function extensionGame(env) {
             if(event==='level_leave')reflections.clear();
             return;
         }
-        const result = env.runExtensionBoundary('event:'+event,async()=>{
-            const journal = [];
-            journals.push(journal);
-            try {const result=await store.dispatch(event,payload);return {ops:journal,result};}
-            finally { journals.splice(journals.indexOf(journal),1); }
+        const result = env.runExtensionBoundary('event:'+event,entry=>{
+            let journal = suspended.get(entry);
+            if (journal) {
+                const value = replayEffects(journal.ops);
+                journal.boundary = Promise.withResolvers();
+                journals.push(journal);
+                journal.effect.resolve(value);
+            } else {
+                journal = {ops:[], boundary:Promise.withResolvers()};
+                if (entry) suspended.set(entry,journal);
+                journals.push(journal);
+                store.dispatch(event,payload).then(result => {
+                    journal.boundary.resolve({ops:journal.ops,result});
+                }, error => journal.boundary.reject(error)).finally(() => {
+                    journals.splice(journals.indexOf(journal),1);
+                    suspended.delete(entry);
+                });
+            }
+            return journal.boundary.promise;
         },entry=>{
-            // Child effects are already in their own record.
-            const index = journals.push(null) - 1;
-            try {
-                for(const {name,args} of entry.ops)ops[name](...args);
-                return entry.result;
-            } finally { journals.splice(index,1); }
+            replayEffects(entry.ops);
+            return entry.result;
         });
         if (event === 'level_leave') reflections.clear();
         return result;
@@ -405,5 +432,5 @@ export function extensionGame(env) {
         consume:id=>effect('consume')(namespace,id),
         markPrize:id=>effect('markPrize')(owner,id),
         setLock:(...args)=>effect('setLock')(namespace,...args)});
-    return {apiFor,dispatch,captureCommand,recordStateWrite:(id,key,value)=>journals.at(-1)?.push({name:'stateWrite',args:[id,key,value]})};
+    return {apiFor,dispatch,captureCommand,recordStateWrite:(id,key,value)=>journals.at(-1)?.ops.push({name:'stateWrite',args:[id,key,value]})};
 }
