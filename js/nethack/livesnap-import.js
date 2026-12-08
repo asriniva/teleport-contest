@@ -118,7 +118,8 @@ function initializeRuntime(env) {
         env.resolve('early_init')(1,argv);
         env.resolve('rng_log_init')();
         env.resolve('choose_windows')(services.literal('tty'));
-        env.resolve('initoptions')();
+        env.restoringConfig = true;
+        try { env.resolve('initoptions')(); } finally { delete env.restoringConfig; }
         env.resolve('tty_init_nhwindows')(argc,argv);
     });
     env.resolve('vision_init')();

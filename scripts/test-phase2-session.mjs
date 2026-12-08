@@ -2,7 +2,7 @@
 // uninterrupted execution. Keep the reference trace outside the shipping adapter.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createSession } from '../phase2-adapter.mjs';
+import { createSession, importLivesnap } from '../phase2-adapter.mjs';
 import { prepareRecorderLaunch, recorderKey } from '../js/standalone-recorder-adapter.js';
 import { phase2RecordingProfile } from '../js/recording-profile.js';
 import { DEFAULT_RECORDING_EPOCH } from '../js/wasm-replay-support.js';
@@ -39,6 +39,16 @@ try {
         '', `2 errors in ${configfile_path}.`]);
     assert.deepEqual((await badOptions.session.step('x')).screen,badOptions.observation.screen);
     assert.deepEqual((await badOptions.session.step('\n')).screen,example.reference.screens[0]);
+    const ready = await badOptions.session.step(' ');
+    const record = await badOptions.session.exportLivesnap();
+    const resumed = await importLivesnap(record);
+    try {
+        assert.equal(resumed.observation.phase, 'command');
+        assert.deepEqual(resumed.observation.screen, ready.screen);
+        assert.deepEqual(await resumed.session.exportLivesnap(), record);
+        for (const key of 'i\x1b#adjust\naZ')
+            assert.deepEqual(await resumed.session.step(key), await badOptions.session.step(key));
+    } finally { await resumed.session.close(); }
 } finally { await badOptions.session.close(); }
 
 const sectionGame = await createSession({...config, nethackrc:config.nethackrc +
