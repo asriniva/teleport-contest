@@ -39,6 +39,8 @@ export function captureCommand(program) {
     const restoreExtension = env.extensions?.captureCommand?.();
     const restoreDescriptions = restoreExtension && captureMapDescriptions(env);
     const restoreWishes = captureWishHistory(env);
+    const projectiles = env.enableMthrowu().context, siege = env.enableMonsterLifecycle().siegeMessageMove;
+    const weaponMove = projectiles.do_not_annoy, siegeMove = siege.value;
     const cannibalismMove = env.lastCannibalismCheckMove.value;
     const mealHunger = env.savedMealHunger;
     const restoreHiliteMenu = env.captureHiliteMenu();
@@ -94,6 +96,8 @@ export function captureCommand(program) {
         }
         if (env.capitalizedMonsterNames) Object.assign(env.capitalizedMonsterNames, capitalizedNames);
         restoreWishes();
+        projectiles.do_not_annoy = weaponMove;
+        siege.value = siegeMove;
         env.lastCannibalismCheckMove.value = cannibalismMove;
         env.savedMealHunger = mealHunger;
         restoreHiliteMenu();

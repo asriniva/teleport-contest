@@ -87,6 +87,9 @@ export function readHistory(env) {
     }))};
     const wishes=readWishHistory(env);
     if(wishes.length)out.wishHistory=wishes;
+    const weaponMove=env.enableMthrowu().context.do_not_annoy, siegeMove=env.enableMonsterLifecycle().siegeMessageMove.value;
+    if(weaponMove)out.returningWeaponMessageCooldownMove=String(weaponMove);
+    if(siegeMove)out.elementalSiegeMessageCooldownMove=String(siegeMove);
     if(env.lastCannibalismCheckMove.value)out.lastCannibalismCheckMove=String(env.lastCannibalismCheckMove.value);
     if(env.memory.HEAPU8[G('gl').lua_ver.address])out.versionInformationInitialized=true;
     if(env.memory.HEAPU8[env.requireGlobal('pager.whatDoesIntroShown')])out.whatDoesIntroShown=true;
@@ -153,6 +156,8 @@ export function writePresentation(env, presentation, global) {
     const G=gameGlobals(env), owner=nativeStateFor(env), m=env.memory;
     const {window:w,display,pointer}=tty(env), h=global.history;
     writeWishHistory(env,h.wishHistory??[]);
+    env.enableMthrowu().context.do_not_annoy=BigInt(h.returningWeaponMessageCooldownMove??0);
+    env.enableMonsterLifecycle().siegeMessageMove.value=BigInt(h.elementalSiegeMessageCooldownMove??0);
     m.HEAPU8[env.requireGlobal('pager.whatDoesIntroShown')]=Number(h.whatDoesIntroShown ?? false);
     env.enableUhitm().context.cleave_clockwise=Number(h.nextCleaverSweepDirection==='clockwise');
     const hints=G('ga');
