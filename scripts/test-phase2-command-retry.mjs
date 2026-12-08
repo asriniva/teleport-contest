@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {captureCommand} from '../js/nethack/command-checkpoint.js';
+import {captureMapDescriptions, getMapDescription, setMapDescription} from '../js/nethack/map-descriptions.js';
 import {restoreLivesnap,validateLivesnap} from '../js/nethack/livesnap-import.js';
 import {readHistory} from '../js/nethack/livesnap-presentation.js';
 import {enumIndex,gameGlobals} from '../js/nethack/livesnap-state.js';
@@ -14,6 +15,16 @@ const launch = await prepareRecorderLaunch(record.config,phase2RecordingProfile(
 const {program} = launch(()=>32);
 restoreLivesnap(program,validateLivesnap(record),record);
 const env = program.environment, L = Number(gameGlobals(env)('gl').luacore);
+const unmarked = captureMapDescriptions(env);
+setMapDescription(env,{x:2,y:3,text:'First landmark'});
+const marked = captureMapDescriptions(env);
+unmarked();
+assert.equal(getMapDescription(env,2,3),undefined);
+setMapDescription(env,{x:2,y:3,text:'Alternate landmark'});
+marked();
+assert.equal(getMapDescription(env,2,3).text,'First landmark');
+unmarked();
+assert.equal(getMapDescription(env,2,3),undefined);
 const lua = (name,...args) => env.resolve('lua_'+name)(L,...args);
 let invalidations = 0;
 env.invalidateCommandRetry = () => { invalidations++; if (env.luaLookupUndo) env.luaLookupUndo.length=0; };
