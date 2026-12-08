@@ -1,6 +1,7 @@
 import cmdAbi from './command-abi.json' with { type: 'json' };
 import { enumKey, enums, gameGlobals } from './livesnap-state.js';
 import { typeIndex, typeKey } from './livesnap-entities.js';
+import { hungerCategories } from './livesnap-hero.js';
 
 export function readContext(env) {
     const G=gameGlobals(env);
@@ -40,6 +41,7 @@ export function readContext(env) {
         if(selection.lev)out.monsterAlignmentCacheSpecialLevel='level:'+env.resolve('ledger_no')(selection.lev.dlevel.address);
     }
     if(G('go').oldcap)out.lastReportedBurden=enumKey('burden',G('go').oldcap);
+    if(env.savedMealHunger!==null)out.savedMealHungerCategory=hungerCategories[env.savedMealHunger];
     if(c.run)out.runMode=enumKey('commandRunMode',c.run);
     if(c.current_fruit)out.currentFruit='fruit:'+c.current_fruit;
     if(c.startingpet_mid)out.startingPet='monster:'+c.startingpet_mid;
@@ -93,6 +95,7 @@ export function writeContext(env, s, entities) {
         node[field]=typeof node[field]==='bigint'?BigInt(wire[key]??0):Number(wire[key]??0);
     }};
     const id=value=>value?Number(value.split(':').at(-1)):0;
+    env.savedMealHunger=s.savedMealHungerCategory==null?null:hungerCategories.indexOf(s.savedMealHungerCategory);
     const selection=env.start('monster-selection').environment;
     const cachedMove=BigInt(s.monsterAlignmentCacheMove??0);
     selection.oldmoves=cachedMove===G('svm').moves?cachedMove:0n;

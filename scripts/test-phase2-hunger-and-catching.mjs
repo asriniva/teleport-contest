@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { importLivesnap } from '../phase2-adapter.mjs';
 import { enumIndex, gameGlobals } from '../js/nethack/livesnap-state.js';
 import { phase2RecordingProfile } from '../js/recording-profile.js';
 import { prepareRecorderLaunch, recorderKey } from '../js/standalone-recorder-adapter.js';
 import { DEFAULT_RECORDING_EPOCH } from '../js/wasm-replay-support.js';
 
-const {config} = JSON.parse(readFileSync(new URL('../phase2/example/base.livesnap.json',import.meta.url)));
+const base = JSON.parse(readFileSync(new URL('../phase2/example/base.livesnap.json',import.meta.url)));
+const {config} = base;
 const launch = await prepareRecorderLaunch(config,phase2RecordingProfile(config),DEFAULT_RECORDING_EPOCH);
 // Leave the starting kitten on its level, search downstairs, and return. Native
 // C restores its hunger at turn 1000. The stale value before catch-up is 1004.
@@ -38,3 +40,19 @@ for (const [multi,sleep,hunger,expected] of [[-3,1n,1,0],[-3,0n,5,0],[-3,0n,1,1]
     assert.equal(rolls() - before,expected);
 }
 console.log('Pet hunger after a level return and four projectile catch states match C.');
+
+for (const category of ['satiated',null]) {
+    const save = structuredClone(base);
+    save.game.parts.global.hero.hunger = {nutrition:99,category:'hungry'};
+    save.game.parts.global.commandContext.savedMealHungerCategory = category;
+    const {session} = await importLivesnap(save);
+    try {
+        const stored = async () => (await session.exportLivesnap()).game.parts.global.commandContext.savedMealHungerCategory ?? null;
+        assert.equal(await stored(),category);
+        const wait = await session.step('.');
+        assert.equal(wait.screen.cells[0].map(cell=>cell.ch).join('').trimEnd(),category ? 'You feel hungry.' : '');
+        assert.equal(await stored(),null);
+        await session.step('\x1a');
+        assert.equal(await stored(),category);
+    } finally { await session.close(); }
+}

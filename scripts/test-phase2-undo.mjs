@@ -154,3 +154,47 @@ try {
     assert.deepEqual(branchedBite, firstBite);
 } finally { corpseGame.session.close(); }
 console.log('Verified the first RNG draw after branching through a redraw and eating a corpse.');
+
+// The first new turn rolls a change while Unchanging still has one turn left.
+for (const kind of ['polymorph', 'lycanthropy']) {
+    const record = JSON.parse(readFileSync(new URL('../phase2/example/base.livesnap.json', import.meta.url)));
+    const {hero, rng} = record.game.parts.global;
+    rng.core.results[214] = '0000000000000000'; // The shape-change roll in this fixture.
+    hero.properties.unchanging.intrinsic = '2';
+    hero.properties['polymorph control'].intrinsic = '268435456';
+    if (kind === 'lycanthropy') hero.lycanthropeSpecies = 'werewolf (animal form)';
+    else hero.properties.polymorph.intrinsic = '268435456';
+    const live = (await importLivesnap(record)).session;
+    let copy;
+    try {
+        const field = save => save.game.parts.global.history.pendingDelayedShapeChange;
+        assert.equal(field(await live.exportLivesnap()), undefined);
+        const deferred = await live.step('.');
+        assert.ok(deferred.rng.includes(kind === 'lycanthropy' ? 'rn2(80)=0' : 'rn2(100)=0'));
+        const saved = await live.exportLivesnap();
+        assert.equal(field(saved), kind);
+        copy = (await importLivesnap(saved)).session;
+        const step = async key => {
+            const view = await live.step(key);
+            assert.deepEqual(await copy.step(key), view);
+            return view;
+        };
+        let view = await step('.');
+        const line = v => v.screen.cells[0].map(c => c.ch).join('');
+        assert.match(line(view), kind === 'lycanthropy' ? /change into a wolf/ : /Become what kind of monster/);
+        for (const key of kind === 'lycanthropy' ? 'y' : 'fox\n') view = await step(key);
+        assert.match(line(view), /You turn into a (fox|werewolf)!/);
+        while (view.phase === 'prompt') {
+            assert.match(line(view), /--More--/);
+            view = await step(' ');
+        }
+        assert.equal(field(await live.exportLivesnap()), undefined);
+        restored(await live.step(ctrlZ), deferred);
+        assert.equal(field(await live.exportLivesnap()), kind);
+        restored(await navigate(live, '#redo\n'), view);
+        assert.equal(field(await live.exportLivesnap()), undefined);
+    } finally {
+        live.close();
+        copy?.close();
+    }
+}

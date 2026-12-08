@@ -201,7 +201,17 @@ export function enableEating(environment, layouts, hungerTable) {
     local.livelog_printf = (category, format, ...args) => resolve('livelog_printf')(transport.long(category),
         text(format), ...formatArgs(format, args));
     // One original factory/cache per runtime; initialization fills the same shared table.
-    environment.lastCannibalismCheckMove = eatContext(local, L).staticCell('maybe_cannibal.ate_brains', 'BigInt64');
+    const { staticCell } = eatContext(local, L);
+    environment.lastCannibalismCheckMove = staticCell('maybe_cannibal.ate_brains', 'BigInt64');
+    const mealCategory = staticCell('newuhs.save_hs', 'Uint32');
+    const mealPending = staticCell('newuhs.saved_hs', 'Int8');
+    Object.defineProperty(environment, 'savedMealHunger', {
+        get: () => mealPending.value ? mealCategory.value : null,
+        set(category) {
+            mealPending.value = Number(category !== null);
+            mealCategory.value = category ?? 0;
+        }
+    });
     const names = Object.keys(source).filter(name => typeof source[name] === 'function' && Object.hasOwn(
         publicFunctions.functions, name) && !environment.hasFunction(name));
     const parameters = Object.fromEntries(Object.keys(source).filter(name => typeof source[name] ===
