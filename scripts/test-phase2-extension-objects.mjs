@@ -51,3 +51,55 @@ for (const identified of [true, false]) {
         assert.equal(!!egg.knownLock, identified);
     } finally { await wishing.close(); }
 }
+
+// Teleporting inside a listener can invoke a second listener when the hero lands.
+const nested = JSON.parse(fs.readFileSync('phase2/example/quendor.livesnap.json'));
+nested.config.nethackrc = nested.config.nethackrc.replace('!autopickup', 'autopickup');
+nested.game.parts.global.gameplayFlags.pickup = true;
+const nestedModule = nested.config.jsModules[0];
+nestedModule.files[nestedModule.entry] = nestedModule.files[nestedModule.entry].replace(
+    'export function install(api) {', `export function install(api) {
+    const trace = mark => api.state.set('trace', [...(api.state.get('trace') ?? []), mark]);
+    api.on('hero_climb', async () => {
+        trace('before teleport');
+        await api.createObject({id:'gold piece', quantity:3}, 34, 9);
+        await api.teleport(34, 9);
+        const rock = await api.createObject({id:'rock'}, 35, 9);
+        api.state.set('rock', rock.oid);
+        trace('after teleport');
+        return false;
+    });
+    api.on('pickup', async () => {
+        trace('before question');
+        trace(await api.yn('Keep the gold?'));
+    });`);
+const {session: collecting, observation: initial} = await importLivesnap(nested);
+try {
+    const top = page => page.screen.cells[0].map(cell => cell.ch).join('').trimEnd();
+    assert.match(top(await collecting.step('<')), /3 gold pieces\.--More--/);
+    assert.equal(top(await collecting.step(' ')), 'Keep the gold? [yn] (n)');
+    const completed = await collecting.step('y');
+    assert.equal(completed.phase, 'command');
+    const {game} = await collecting.exportLivesnap();
+    const {global} = game.parts;
+    const state = Object.values(global.extensions)[0].moduleState.quendor;
+    assert.deepEqual(state.trace, ['before teleport', 'before question', 'y', 'after teleport']);
+    assert.deepEqual(global.hero.position, [34, 9]);
+    const level = game.parts[game.manifest.currentLevel];
+    const rock = level.entities.objects['object:' + state.rock];
+    assert.equal(rock.type, 'rock');
+    assert.deepEqual(rock.position, [35, 9]);
+    const gold = Object.values(global.entities.objects).filter(obj => obj.type === 'gold piece');
+    assert.deepEqual(gold.map(obj => [obj.quantity, obj.placement.kind]), [['3', 'hero-inventory']]);
+    assert.deepEqual((await collecting.step('\x1a')).screen, initial.screen);
+    const undone = (await collecting.exportLivesnap()).game.parts.global;
+    assert.deepEqual(undone.hero.position, [32, 9]);
+    assert.equal(Object.values(undone.extensions)[0].moduleState.quendor.trace, undefined);
+    let redone;
+    for (const key of '#redo\n') redone = await collecting.step(key);
+    assert.deepEqual(redone.screen, completed.screen);
+    assert.deepEqual((await collecting.exportLivesnap()).game.parts.global, global);
+    assert.equal((await collecting.step('.')).phase, 'command');
+    const continued = (await collecting.exportLivesnap()).game.parts.global;
+    assert.deepEqual(Object.values(continued.extensions)[0].moduleState.quendor.trace, state.trace);
+} finally { await collecting.close(); }

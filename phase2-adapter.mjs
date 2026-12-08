@@ -86,7 +86,14 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
 
     // Native callers are synchronous. Restart only after an asynchronous module
     // load or hook completes, then replay its recorded engine calls in order.
-    const suspension = {};
+    class ExtensionWait {
+        constructor(ready) {
+            this.ready = ready.catch(error => {
+                if (error instanceof ExtensionWait) return error.ready;
+                throw error;
+            });
+        }
+    }
     let extensionCalls = [], redoCalls;
     let preparedModules, pendingModuleRestore, extensionIndex = 0;
     const kinds = ['monster','object','artifact'];
@@ -95,8 +102,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     if (saved?.enabledModules.length && kinds.every(kind => Array.isArray(identities?.[kind + 'Types'])))
         savedTableSizes = Object.fromEntries(kinds.map(kind => [kind, identities[kind + 'Types'].length]));
     function suspend(promise) {
-        suspension.ready = promise;
-        throw suspension;
+        throw new ExtensionWait(promise);
     }
 
     function attachExtensions(env) {
@@ -116,13 +122,18 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             preparedModules = undefined;
         };
         env.runExtensionBoundary = (key, execute, replay) => {
-            const index = extensionIndex++, entry = extensionCalls[index];
-            if (entry && entry.key === key && entry.offset === nextKey) return replay(structuredClone(entry.value));
-            extensionCalls.length = index;
-            const offset = nextKey;
-            suspend(Promise.resolve(execute()).then(value => {
-                extensionCalls.push({key, offset, value: structuredClone(value)});
-            }));
+            const index = extensionIndex++;
+            let entry = extensionCalls[index];
+            if (!entry || entry.key !== key || entry.offset !== nextKey) {
+                extensionCalls.length = index;
+                entry = {key, offset: nextKey};
+                extensionCalls.push(entry);
+            } else if (Object.hasOwn(entry, 'value')) {
+                return replay(structuredClone(entry.value));
+            }
+            // Reserve the parent slot first. A native effect can call another
+            // listener and suspend before this listener has completed.
+            suspend(Promise.resolve(execute()).then(value => { entry.value = structuredClone(value); }));
         };
     }
 
@@ -364,7 +375,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 discardPending();
                 return advance();
             }
-            if (error === suspension) return suspension.ready.then(() => {
+            if (error instanceof ExtensionWait) return error.ready.then(() => {
                 if (rewindCommand()) return advance(true);
                 opened = phase = undefined;
                 return advance();
@@ -513,7 +524,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                     try {
                         resumeCommand();
                     } catch (error) {
-                        if (error === suspension) await suspension.ready;
+                        if (error instanceof ExtensionWait) await error.ready;
                         else if (error !== waiting) throw error;
                     } finally { allowPreview = preview; }
                     if (nextKey !== keys.length || !target || !lastRead
@@ -523,8 +534,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                     try {
                         restart();
                     } catch (error) {
-                        if (error === suspension) {
-                            await suspension.ready;
+                        if (error instanceof ExtensionWait) {
+                            await error.ready;
                             opened = undefined;
                         } else if (error !== waiting) throw error;
                     }
