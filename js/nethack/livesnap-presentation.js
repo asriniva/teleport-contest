@@ -87,6 +87,7 @@ export function readHistory(env) {
     }))};
     const wishes=readWishHistory(env);
     if(wishes.length)out.wishHistory=wishes;
+    if(env.lastCannibalismCheckMove.value)out.lastCannibalismCheckMove=String(env.lastCannibalismCheckMove.value);
     if(env.memory.HEAPU8[G('gl').lua_ver.address])out.versionInformationInitialized=true;
     if(indices[0]===cursor)out.oldestAtNextWrite=true;
     const offset=(cursor-Number(w.maxcol)+capacity)%capacity;
@@ -147,6 +148,7 @@ export function writePresentation(env, presentation, global) {
     const G=gameGlobals(env), owner=nativeStateFor(env), m=env.memory;
     const {window:w,display,pointer}=tty(env), h=global.history;
     writeWishHistory(env,h.wishHistory??[]);
+    env.lastCannibalismCheckMove.value=BigInt(h.lastCannibalismCheckMove??0);
     const cap=Number(w.rows), ring=h.messages??[];
     if(ring.length>cap)throw Error('Message history exceeds tty capacity');
     const storage=owner.toplHistory;

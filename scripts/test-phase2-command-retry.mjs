@@ -5,6 +5,7 @@ import {captureCommand} from '../js/nethack/command-checkpoint.js';
 import {captureMapDescriptions, getMapDescription, setMapDescription} from '../js/nethack/map-descriptions.js';
 import {restoreLivesnap,validateLivesnap} from '../js/nethack/livesnap-import.js';
 import {readHistory} from '../js/nethack/livesnap-presentation.js';
+import {eatContext} from '../js/nethack/bindings/eat.js';
 import {enumIndex,gameGlobals} from '../js/nethack/livesnap-state.js';
 import {phase2RecordingProfile} from '../js/recording-profile.js';
 import {prepareRecorderLaunch} from '../js/standalone-recorder-adapter.js';
@@ -15,6 +16,16 @@ const launch = await prepareRecorderLaunch(record.config,phase2RecordingProfile(
 const {program} = launch(()=>32);
 restoreLivesnap(program,validateLivesnap(record),record);
 const env = program.environment, L = Number(gameGlobals(env)('gl').luacore);
+const beforeEating = captureCommand(program);
+const eating = eatContext(env.start('hero-hunger').environment);
+const checkHuman = () => eating.nativeNamespace.maybe_cannibal(enumIndex('monster','human'),0);
+assert.equal(checkHuman(),1);
+assert.equal(checkHuman(),0);
+assert.equal(readHistory(env).lastCannibalismCheckMove,record.game.parts.global.time.moves);
+assert.ok(beforeEating());
+assert.equal(readHistory(env).lastCannibalismCheckMove,undefined);
+assert.equal(checkHuman(),1);
+assert.ok(beforeEating());
 const unmarked = captureMapDescriptions(env);
 setMapDescription(env,{x:2,y:3,text:'First landmark'});
 const marked = captureMapDescriptions(env);
@@ -73,9 +84,12 @@ console.log('Verified Lua stack and allocation rollback, metatable fallback, and
 
 const wishes = Array.from({length:20}, (_,i) => 'test wish ' + (10+i));
 record.game.parts.global.history.wishHistory = wishes;
+record.game.parts.global.history.lastCannibalismCheckMove = record.game.parts.global.time.moves;
 const wished = launch(()=>32).program;
 restoreLivesnap(wished,validateLivesnap(record),record);
 const wizard = wished.environment;
+assert.equal(readHistory(wizard).lastCannibalismCheckMove,record.game.parts.global.time.moves);
+assert.equal(eatContext(wizard.start('hero-hunger').environment).nativeNamespace.maybe_cannibal(enumIndex('monster','human'),0),0);
 const addWish = text => wizard.resolve('wish_history_add')(wizard.services.literal(text));
 const history = () => readHistory(wizard).wishHistory;
 assert.deepEqual(history(),wishes);

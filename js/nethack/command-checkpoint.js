@@ -38,6 +38,7 @@ export function captureCommand(program) {
     const restoreExtension = env.extensions?.captureCommand?.();
     const restoreDescriptions = restoreExtension && captureMapDescriptions(env);
     const restoreWishes = captureWishHistory(env);
+    const cannibalismMove = env.lastCannibalismCheckMove.value;
     const restoreHiliteMenu = env.captureHiliteMenu();
     const conduct = env.undoConduct;
     const glyphPreferences=env.customGlyphPreferences;
@@ -82,6 +83,7 @@ export function captureCommand(program) {
         }
         if (env.capitalizedMonsterNames) Object.assign(env.capitalizedMonsterNames, capitalizedNames);
         restoreWishes();
+        env.lastCannibalismCheckMove.value = cannibalismMove;
         restoreHiliteMenu();
         env.undoConduct = conduct;
         env.customGlyphPreferences=glyphPreferences;
