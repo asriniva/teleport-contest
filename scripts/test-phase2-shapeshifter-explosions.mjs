@@ -3,6 +3,7 @@ import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {restoreLivesnap,validateLivesnap} from '../js/nethack/livesnap-import.js';
 import {readHistory} from '../js/nethack/livesnap-presentation.js';
+import {importLivesnap} from '../phase2-adapter.mjs';
 import {captureCommand} from '../js/nethack/command-checkpoint.js';
 import {exportLivesnap} from '../js/nethack/livesnap-export.js';
 import {canonicalRng,decodeFrame} from '../js/phase2-observation.js';
@@ -12,7 +13,8 @@ import {enumIndex,gameGlobals} from '../js/nethack/livesnap-state.js';
 import {createNativeRecordViews} from '../js/nethack/native/record-views.js';
 import layouts from '../js/wasm/tu-layouts.json' with {type:'json'};
 
-const {config}=JSON.parse(readFileSync(new URL('../phase2/example/base.livesnap.json',import.meta.url)));
+const base=JSON.parse(readFileSync(new URL('../phase2/example/base.livesnap.json',import.meta.url)));
+const config={...base.config};
 config.nethackrc=config.nethackrc.replace(',mods:none','');
 const launch=await prepareRecorderLaunch(config,phase2RecordingProfile(config),1768478400);
 const normal='5a2103edd764eaa510c6cbcf0335089207c60255bf5bb42751180beec2439fd0';
@@ -112,3 +114,37 @@ console.log('Shapeshifter and ordinary explosions match pinned C messages, RNG a
     }
 }
 console.log('Verified corpse destruction after digestion, ordinary death, private undo and portable handoff.');
+
+// Place a target in each adjacent square swept by a normal eastward attack.
+{
+    const {program}=launch(()=>32);
+    restoreLivesnap(program,validateLivesnap(base),base);
+    const env=program.environment,G=gameGlobals(env),u=G('u','struct you'),V=createNativeRecordViews(env);
+    u.uhitinc=100;
+    env.resolve('setnotworn')(Number(G('gu').uarms));
+    const axe=env.resolve('mksobj')(enumIndex('object','battle-axe'),0,0);
+    env.resolve('artifact_exists')(axe,env.services.literal('Cleaver'),1,0);
+    env.resolve('setuwep')(env.resolve('addinv')(axe));
+    for(const [dy,kind] of [[-1,'newt'],[0,'jackal'],[1,'goblin']]){
+        const species=env.requireGlobal('mons')+enumIndex('monster',kind)*env.ctypes.size('struct permonst');
+        const target=env.resolve('makemon')(species,u.ux+1,u.uy+dy,0);
+        assert.ok(target);
+        Object.assign(V.record('struct monst',target),{mpeaceful:0,mcanmove:0,mfrozen:110,mhp:200,mhpmax:200});
+    }
+    const {session}=await importLivesnap(exportLivesnap(program,config));
+    const row=o=>o.screen.cells[0].map(cell=>cell.ch).join('');
+    let copy;
+    try {
+        const first=await session.step('l');
+        assert.match(row(first),/hit the goblin!.*hit the jackal!.*hit the newt!/);
+        const save=await session.exportLivesnap();
+        assert.equal(save.game.parts.global.history.nextCleaverSweepDirection,'clockwise');
+        copy=(await importLivesnap(save)).session;
+        const next=await session.step('l');
+        assert.match(row(next),/hit the newt!.*hit the jackal!.*hit the goblin!/);
+        assert.deepEqual(await copy.step('l'),next);
+        assert.deepEqual(await copy.step(' '),await session.step(' '));
+        assert.equal((await copy.exportLivesnap()).game.parts.global.history.nextCleaverSweepDirection,undefined);
+    } finally {session.close();copy?.close();}
+}
+console.log('Verified the next Cleaver swing hits the same three targets in order after handoff.');

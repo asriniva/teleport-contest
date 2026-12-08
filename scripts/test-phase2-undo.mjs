@@ -198,3 +198,27 @@ for (const kind of ['polymorph', 'lycanthropy']) {
         copy?.close();
     }
 }
+
+// PAGER's first explanation has an extra physical acknowledgement.
+const helpRecord = JSON.parse(readFileSync(new URL('../phase2/example/base.livesnap.json', import.meta.url)));
+const help = await importLivesnap(helpRecord);
+let helpCopy;
+try {
+    const game = help.session, top = view => view.screen.cells[0].map(cell => cell.ch).join('').trimEnd();
+    assert.equal((await game.exportLivesnap()).game.parts.global.history.whatDoesIntroShown, undefined);
+    const intro = await game.step('&');
+    assert.match(top(intro), /Ask about '&' or '\?' to get more info\.--More--/);
+    assert.equal(top(await game.step(' ')), 'What command?');
+    const answer = await game.step('h');
+    assert.match(top(answer), /move west/);
+    const seen = await game.exportLivesnap();
+    assert.equal(seen.game.parts.global.history.whatDoesIntroShown, true);
+    helpCopy = (await importLivesnap(seen)).session;
+    const second = await game.step('&');
+    assert.equal(top(second), 'What command?');
+    assert.deepEqual(await helpCopy.step('&'), second);
+    assert.deepEqual(await helpCopy.step('h'), await game.step('h'));
+    restored(await navigate(game, '2' + ctrlZ), help.observation);
+    assert.equal((await game.exportLivesnap()).game.parts.global.history.whatDoesIntroShown, undefined);
+    assert.deepEqual(await game.step('&'), intro);
+} finally { help.session.close(); helpCopy?.close(); }

@@ -35,6 +35,8 @@ export function readContext(env) {
     const iFlags=G('iflags','struct instance_flags');
     if(iFlags.travelcc.x)out.rememberedTravelTarget=coord(iFlags.travelcc);
     if(iFlags.defer_decor)out.deferredDecorPending=true;
+    if(G('gd').did_nothing_flag)out.unsafeWaitWarningCount=G('gd').did_nothing_flag;
+    if(G('ga').already_found_flag)out.unsafeSearchWarningCount=G('ga').already_found_flag;
     const selection=env.start('monster-selection').environment;
     if(selection.oldmoves && selection.oldmoves===G('svm').moves){
         out.monsterAlignmentCacheMove=String(selection.oldmoves);
@@ -95,6 +97,8 @@ export function writeContext(env, s, entities) {
         node[field]=typeof node[field]==='bigint'?BigInt(wire[key]??0):Number(wire[key]??0);
     }};
     const id=value=>value?Number(value.split(':').at(-1)):0;
+    G('gd').did_nothing_flag=s.unsafeWaitWarningCount??0;
+    G('ga').already_found_flag=s.unsafeSearchWarningCount??0;
     env.savedMealHunger=s.savedMealHungerCategory==null?null:hungerCategories.indexOf(s.savedMealHungerCategory);
     const selection=env.start('monster-selection').environment;
     const cachedMove=BigInt(s.monsterAlignmentCacheMove??0);

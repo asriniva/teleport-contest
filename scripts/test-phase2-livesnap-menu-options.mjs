@@ -98,3 +98,25 @@ for(const [paranoia,field,hint] of [
     } finally {await session.close();await copy?.close();}
 }
 console.log('Verified both multiple-drop Auto-select hint counters across a live handoff.');
+
+const unsafe=structuredClone(base);
+Object.assign(unsafe.game.parts.global.gameplayFlags,{commandAssistance:false,safeWait:true});
+unsafe.game.parts['level:1'].entities.monsters['monster:14'].position=[5,5];
+const {session}=await importLivesnap(unsafe);
+let resumed;
+try {
+    for(const key of '.s'){
+        const first=await session.step(key);
+        assert.match(first.screen.cells[0].map(cell=>cell.ch).join(''),/prefix to force/);
+    }
+    const saved=await session.exportLivesnap(), context=saved.game.parts.global.commandContext;
+    assert.deepEqual([context.unsafeWaitWarningCount,context.unsafeSearchWarningCount],[1,1]);
+    resumed=(await importLivesnap(saved)).session;
+    for(const key of '.s'){
+        const repeat=await session.step(key);
+        assert.doesNotMatch(repeat.screen.cells[0].map(cell=>cell.ch).join(''),/prefix to force/);
+        assert.deepEqual(await resumed.step(key),repeat);
+    }
+    const after=(await resumed.exportLivesnap()).game.parts.global.commandContext;
+    assert.deepEqual([after.unsafeWaitWarningCount,after.unsafeSearchWarningCount],[2,2]);
+} finally {await session.close();await resumed?.close();}
