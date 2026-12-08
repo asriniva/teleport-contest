@@ -75,3 +75,9 @@ await compare('seed0360-wizard-world-tour', 160, 168, record => {
     const mon = entities.monsters[worm.monster.$ref.split('/').at(-1)];
     assert.equal(mon.wormState.wormId, worm.id);
 });
+
+await compare('seed0360-wizard-world-tour', 278, 291, record => {
+    const {commandContext,time}=record.game.parts.global;
+    assert.equal(commandContext.monsterAlignmentCacheMove,time.moves);
+    assert.equal(commandContext.monsterAlignmentCacheSpecialLevel,'level:69');
+});

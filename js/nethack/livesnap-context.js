@@ -34,6 +34,11 @@ export function readContext(env) {
     const iFlags=G('iflags','struct instance_flags');
     if(iFlags.travelcc.x)out.rememberedTravelTarget=coord(iFlags.travelcc);
     if(iFlags.defer_decor)out.deferredDecorPending=true;
+    const selection=env.start('monster-selection').environment;
+    if(selection.oldmoves && selection.oldmoves===G('svm').moves){
+        out.monsterAlignmentCacheMove=String(selection.oldmoves);
+        if(selection.lev)out.monsterAlignmentCacheSpecialLevel='level:'+env.resolve('ledger_no')(selection.lev.dlevel.address);
+    }
     if(G('go').oldcap)out.lastReportedBurden=enumKey('burden',G('go').oldcap);
     if(c.run)out.runMode=enumKey('commandRunMode',c.run);
     if(c.current_fruit)out.currentFruit='fruit:'+c.current_fruit;
@@ -88,6 +93,17 @@ export function writeContext(env, s, entities) {
         node[field]=typeof node[field]==='bigint'?BigInt(wire[key]??0):Number(wire[key]??0);
     }};
     const id=value=>value?Number(value.split(':').at(-1)):0;
+    const selection=env.start('monster-selection').environment;
+    const cachedMove=BigInt(s.monsterAlignmentCacheMove??0);
+    selection.oldmoves=cachedMove===G('svm').moves?cachedMove:0n;
+    selection.lev=0;
+    if(selection.oldmoves && s.monsterAlignmentCacheSpecialLevel){
+        const ledger=id(s.monsterAlignmentCacheSpecialLevel);
+        let level=G('svs').sp_levchn;
+        while(level && env.resolve('ledger_no')(level.dlevel.address)!==ledger)level=level.next;
+        if(!level)throw Error('Missing special level for monster alignment cache');
+        selection.lev=level;
+    }
     const resolve=(group,ref)=>{
         if(!ref)return 0;
         const key=ref.$ref.split('/').at(-1),node=entities?.[group]?.get(key);
