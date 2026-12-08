@@ -52,6 +52,35 @@ for (let i=0;i<3;i++) {
     assert.ok(before());
     assert.deepEqual(size(),initial);
 }
+// Inspect the stack and collector byte count without these diagnostic ABI
+// calls themselves clearing the private lookup journal.
+function inspectSize() {
+    const invalidate = env.invalidateCommandRetry;
+    env.invalidateCommandRetry = () => {};
+    try { return size(); } finally { env.invalidateCommandRetry = invalidate; }
+}
+lua('getglobal',core);
+const middle = captureCommand(program);
+lua('getfield',-1,key);
+const futureSize = inspectSize(), future = captureCommand(program);
+assert.ok(future.keepForRedo());
+for (let i=0;i<2;i++) {
+    assert.ok(before());
+    assert.deepEqual(inspectSize(),initial);
+    assert.ok(future());
+    assert.deepEqual(inspectSize(),futureSize);
+    assert.equal(lua('type',-2),5);
+    assert.equal(lua('type',-1),0);
+    assert.ok(middle());
+    assert.ok(future());
+}
+assert.ok(before());
+lua('getglobal',env.services.literal('different_missing_key'));
+const branchSize = inspectSize();
+assert.equal(future(),false);
+assert.equal(lua('type',-1),0);
+assert.deepEqual(inspectSize(),branchSize);
+assert.ok(before());
 lua('createtable',0,0);
 lua('createtable',0,0);
 lua('setmetatable',-2);

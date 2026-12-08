@@ -34,6 +34,7 @@ export function captureCommand(program) {
     const staticCount = statics.length;
     const luaReads = env.luaLookupUndo ??= [];
     const readCount = luaReads.length, lastRead = luaReads.at(-1);
+    let retainedReads;
     const capitalizedNames = {...env.capitalizedMonsterNames};
     const restoreExtension = env.extensions?.captureCommand?.();
     const restoreDescriptions = restoreExtension && captureMapDescriptions(env);
@@ -71,8 +72,17 @@ export function captureCommand(program) {
         if (arena.overflow !== overflow || filesystem.currentPath !== cwd
             || descriptors.length !== filesystem.descriptors.size
             || descriptors.some(({fd, stream}) => filesystem.descriptors.get(fd) !== stream)) return false;
-        if (luaReads[readCount - 1] !== lastRead || !restoreStack()) return false;
+        // A retained future can extend the same lookup prefix. A divergent
+        // stack or an unretained checkpoint still requires normal replay.
+        if (luaReads[readCount - 1] !== lastRead && (!retainedReads || luaReads.length >= readCount
+            || luaReads.at(-1) !== retainedReads[luaReads.length - 1])) return false;
+        if (!restoreStack()) return false;
         while (luaReads.length > readCount) luaReads.pop()();
+        while (luaReads.length < readCount) {
+            const lookup = retainedReads[luaReads.length];
+            lookup.redo();
+            luaReads.push(lookup);
+        }
         restoreHeapRange(memory, 0, before);
         restoreHeapRange(memory, arena.base + arena.capacity, after);
         memory.HEAPU8.fill(0, end, memory.end);
@@ -127,6 +137,8 @@ export function captureCommand(program) {
     restore.keepForRedo = () => {
         if (descriptors.some(({stream, length, rngBytes}) => stream.node.name === 'rng.log'
             && !rngBytes && stream.node.bytes.length < length) || !restoreStdio.keepForRedo()) return false;
+        if (readCount && !retainedReads && luaReads[readCount - 1] === lastRead)
+            retainedReads = luaReads.slice(0, readCount);
         for (const entry of descriptors) {
             if (entry.stream.node.name === 'rng.log') entry.rngBytes ??= entry.stream.node.bytes.slice(0, entry.length);
         }

@@ -229,7 +229,10 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             const { park, optional } = checkedRead;
             checkedRead = undefined;
             if (!matches && !optional) throw retryFromLaunch;
-            if (matches && park) throw reachedRestoredCommand;
+            if (matches && park) {
+                drainRngLog(opened.program.environment.filesystem);
+                throw reachedRestoredCommand;
+            }
         }
         if (nextKey === keys.length && !isCommand && !usesExtensions() && !insideEditor
             && allowPreview && (!retry || opened.program.environment.filePagerDepth)
@@ -338,8 +341,11 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         try {
             let status;
             if (resumingHook || (previousPhase === 'command' && opened)) {
+                const point = history[position];
+                const beginsCount = point?.options.enabled && nextKey === point.end && keys.length === nextKey + 1
+                    && (point.options.numberPad ? keys[nextKey] === 'n' : /^[0-9]$/.test(keys[nextKey]));
                 if (!resumingHook && canCaptureCommand()
-                    && (!retry || usesExtensions() || ++commandsSinceCapture >= 4)) {
+                    && (!retry || usesExtensions() || ++commandsSinceCapture >= 4 || beginsCount)) {
                     commandsSinceCapture = 0;
                     retry = captureCommand(opened.program);
                     alteredAllocationLayout = true;
