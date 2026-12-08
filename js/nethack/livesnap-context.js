@@ -37,6 +37,8 @@ export function readContext(env) {
     if(iFlags.defer_decor)out.deferredDecorPending=true;
     if(G('gd').did_nothing_flag)out.unsafeWaitWarningCount=G('gd').did_nothing_flag;
     if(G('ga').already_found_flag)out.unsafeSearchWarningCount=G('ga').already_found_flag;
+    const pickMove=env.ctypes.load('long',env.requireGlobal('shk.pick_pick.pickmovetime'));
+    if(pickMove)out.lastShopkeeperPickComplaintMove=String(pickMove);
     const selection=env.start('monster-selection').environment;
     if(selection.oldmoves && selection.oldmoves===G('svm').moves){
         out.monsterAlignmentCacheMove=String(selection.oldmoves);
@@ -49,7 +51,19 @@ export function readContext(env) {
     if(c.startingpet_mid)out.startingPet='monster:'+c.startingpet_mid;
     if(c.startingpet_typ>=0)out.startingPetSpecies=typeKey(env,'monster',c.startingpet_typ);
     if(dig.level.dlevel>0)out.digging.level='level:'+env.resolve('ledger_no')(dig.level.address);
-    for(const [key,field,node] of [['tin','object',c.tin.tin],['spellbook','object',c.spbook.book],['meal','object',meal.piece],['engraving','stylus',engr.stylus]])
+    const lock=G('gx').xlock;
+    if(lock.box||lock.door||lock.usedtime){
+        const method=lock.picktyp<=1?{kind:'forcing',force:lock.picktyp?'blade':'blunt'}:
+            {kind:'picking',tool:typeKey(env,'object',lock.picktyp)};
+        out.lockAttempt={usedTurns:lock.usedtime,successChance:lock.chance,method};
+        if(lock.magic_key)out.lockAttempt.magicKey=true;
+        if(lock.door){
+            const tiles=G('svl').level.locations,base=tiles[0][0].address;
+            const offset=lock.door.address-base,stride=tiles[1][0].address-base;
+            out.lockAttempt.door=[Math.floor(offset/stride),offset%stride/env.ctypes.size('struct rm')];
+        }
+    }
+    for(const [key,field,node] of [['tin','object',c.tin.tin],['spellbook','object',c.spbook.book],['meal','object',meal.piece],['engraving','stylus',engr.stylus],['lockAttempt','box',lock.box]])
         if(node){
             let root=node;
             while(root.where===2)root=root.v.v_ocontainer;
@@ -99,6 +113,12 @@ export function writeContext(env, s, entities) {
     const id=value=>value?Number(value.split(':').at(-1)):0;
     G('gd').did_nothing_flag=s.unsafeWaitWarningCount??0;
     G('ga').already_found_flag=s.unsafeSearchWarningCount??0;
+    if(BigInt(s.lastShopkeeperPickComplaintMove??0)){
+        // SHK initializes its statics on first use. A room lookup does no gameplay work.
+        const hero=G('u','struct you');
+        env.resolve('inside_shop')(hero.ux,hero.uy);
+        env.ctypes.store('long',env.requireGlobal('shk.pick_pick.pickmovetime'),BigInt(s.lastShopkeeperPickComplaintMove));
+    }
     env.savedMealHunger=s.savedMealHungerCategory==null?null:hungerCategories.indexOf(s.savedMealHungerCategory);
     const selection=env.start('monster-selection').environment;
     const cachedMove=BigInt(s.monsterAlignmentCacheMove??0);
@@ -117,6 +137,17 @@ export function writeContext(env, s, entities) {
         if(!node)throw Error('Missing '+key+' while installing command context');
         return node;
     };
+    const lock=G('gx').xlock,attempt=s.lockAttempt;
+    const legacy=attempt&&!attempt.box&&!attempt.door?attempt.target:null;
+    const box=attempt?.box??(legacy?.kind==='box'?legacy.object:null);
+    const door=attempt?.door??(legacy?.kind==='door'?legacy.position:null);
+    lock.box=resolve('objects',box);
+    lock.door=door?G('svl').level.locations[door[0]][door[1]]:0;
+    lock.usedtime=attempt?.usedTurns??0;
+    lock.chance=attempt?.successChance??0;
+    lock.magic_key=Number(!!attempt?.magicKey);
+    lock.picktyp=attempt?.method.kind==='picking'?typeIndex(env,'object',attempt.method.tool):
+        Number(attempt?.method.force==='blade');
     scalars(c,s,{wizardCount:'no_of_wizards',mysteriousForceCounter:'mysteryforce',randomizedEscapeIntroducer:'rndencode',
         warningLevel:'warnlevel',nextAttributeCheckMove:'next_attrib_check',nextClairvoyanceMove:'seer_turn',
         lastSnickersneeMove:'snickersnee_turn',lastStethoscopeMove:'stethoscope_seq',tipsShown:'tips',travel:'travel',firstTravelStep:'travel1',
