@@ -13,9 +13,10 @@ const stateKey = 'vfs:/teleport-standalone-state.json';
 
 function drainRngLog(filesystem) {
     const node = filesystem.root.children.get('rng.log');
-    if (!node?.bytes.length) return;
+    if (!node) return;
     const bytes = node.bytes;
-    node.bytes = bytes.subarray(0, 0);
+    if (bytes.length) node.bytes = bytes.subarray(0, 0);
+    // A restored command can leave the descriptor past the end of an empty log.
     for (const stream of filesystem.descriptors.values()) {
         if (stream.node === node) stream.position = 0;
     }

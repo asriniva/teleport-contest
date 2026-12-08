@@ -125,3 +125,22 @@ try {
     } finally { handoff.session.close(); }
 } finally { imported.session.close(); }
 console.log('Verified Quendor retained counts, redo and cancellation, restored game parts, branch conduct and empty imported history.');
+
+const corpseGame = await createSession({
+    seed: 4600, datetime: '20260115120000', tzOffset: 300, unix_username: 'player',
+    configfile_path: '/home/player/.nethackrc',
+    nethackrc: 'OPTIONS=name:Zora,role:Valkyrie,race:human,gender:female,align:neutral\n'
+        + 'OPTIONS=!tutorial,!legacy,pettype:none,playmode:debug\n',
+});
+try {
+    const game = corpseGame.session;
+    const before = play(game, ' \x1b\x17blessed human corpse\n');
+    const firstBite = play(game, 'ee');
+    assert.equal(firstBite.rng[0], 'rn2(20)=13');
+    assert.equal(firstBite.rng.length, 127);
+    play(game, ' yy   ');
+    restored(play(game, '#undo 3\n'), before);
+    const branchedBite = play(game, '\x12ee');
+    assert.deepEqual(branchedBite, firstBite);
+} finally { corpseGame.session.close(); }
+console.log('Verified the first RNG draw after branching through a redraw and eating a corpse.');
