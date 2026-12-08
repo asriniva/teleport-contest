@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
+import {restoreLivesnap,validateLivesnap} from '../js/nethack/livesnap-import.js';
+import {readHistory} from '../js/nethack/livesnap-presentation.js';
+import {captureCommand} from '../js/nethack/command-checkpoint.js';
+import {exportLivesnap} from '../js/nethack/livesnap-export.js';
 import {canonicalRng,decodeFrame} from '../js/phase2-observation.js';
 import {phase2RecordingProfile} from '../js/recording-profile.js';
 import {prepareRecorderLaunch,recorderKey} from '../js/standalone-recorder-adapter.js';
@@ -66,3 +70,45 @@ for(const [shifter,hallu,expected] of [
     }
 }
 console.log('Shapeshifter and ordinary explosions match pinned C messages, RNG and fatal attribution.');
+
+// MON retains the corpse-destruction flag after a monster kills another monster.
+{
+    let started=false;
+    const boundary=new Error('first command');
+    const {program,name}=launch(()=>{
+        if(started)throw boundary;
+        started=true;
+        return recorderKey(32);
+    });
+    assert.throws(()=>program.run(['-u',name],{programName:'nethack'}),e=>e===boundary);
+    const env=program.environment,G=gameGlobals(env),u=G('u','struct you');
+    const species=env.requireGlobal('mons')+enumIndex('monster','newt')*env.ctypes.size('struct permonst');
+    const kill=how=>{
+        const newt=env.resolve('makemon')(species,u.ux,u.uy,layouts.makemon.MM_NOMSG|layouts.makemon.MM_ADJACENTOK);
+        assert.ok(newt);
+        env.resolve('monkilled')(newt,0,how);
+        env.resolve('dmonsfree')();
+    };
+    kill(layouts.mon.AD_DGST);
+    const save=exportLivesnap(program,config);
+    assert.equal(save.game.parts.global.commandContext.lastMonsterCorpseDestroyed,true);
+    const restore=captureCommand(program);
+    kill(layouts.monst.AD_PHYS);
+    const ordinary=exportLivesnap(program,config);
+    assert.equal(ordinary.game.parts.global.commandContext.lastMonsterCorpseDestroyed,undefined);
+    assert.ok(restore());
+    assert.equal(G('gd').disintegested,1);
+    for(const [snapshot,verb] of [[save,'reconstitutes'],[ordinary,'transforms']]){
+        const loaded=launch(()=>32).program;
+        restoreLivesnap(loaded,validateLivesnap(snapshot),snapshot);
+        const env=loaded.environment,u=gameGlobals(env)('u','struct you');
+        const species=env.requireGlobal('mons')+enumIndex('monster','vampire bat')*env.ctypes.size('struct permonst');
+        const bat=env.resolve('makemon')(species,u.ux,u.uy,layouts.makemon.MM_NOMSG|layouts.makemon.MM_ADJACENTOK);
+        assert.ok(bat);
+        createNativeRecordViews(env).record('struct monst',bat).cham=enumIndex('monster','vampire');
+        env.resolve('mondead')(bat);
+        assert.equal(readHistory(env).pendingMessage.text,
+            'The seemingly dead vampire bat suddenly '+verb+' and rises as a vampire!');
+    }
+}
+console.log('Verified corpse destruction after digestion, ordinary death, private undo and portable handoff.');

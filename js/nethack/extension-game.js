@@ -90,6 +90,8 @@ export function extensionGame(env) {
         return true;
     }
     const reflections = new Map();
+    const actorAt = (x,y) => (u.ux===x && u.uy===y) || level.monsters[x][y];
+    const occupied = (x,y) => actorAt(x,y) || level.objects[x][y];
     env.restoreReflections = () => {
         reflections.clear();
         if(u.uz.dnum!==G('svd').dungeon_topology.d_sokoban_dnum)return;
@@ -97,8 +99,12 @@ export function extensionGame(env) {
             const current=definition.levels[definition.levels.length-u.uz.dlevel];
             if(!current?.reflectionState)continue;
             for(const [sx,sy,x,y] of installed().apis.get(id).state.get(current.reflectionState)??[]){
-                const occupied=(u.ux===sx && u.uy===sy) || level.monsters[sx][sy] || level.objects[sx][sy];
-                reflections.set(y*80+x,[sx,sy,occupied?level.locations[x][y].glyph:call('glyph_at',x,y)]);
+                let underlying = call('glyph_at',x,y);
+                if (occupied(sx,sy)) {
+                    underlying = actorAt(x,y) && !env.extensionHeroSenses().hallucinating
+                        ? undefined : level.locations[x][y].glyph;
+                }
+                reflections.set(y*80+x,[sx,sy,underlying]);
             }
         }
     };
@@ -126,16 +132,28 @@ export function extensionGame(env) {
         entry[2] = underlying;
         return reflectedGlyph(entry[0],entry[1]) ?? underlying;
     };
+    function drawReflection(x,y,entry) {
+        const [sx,sy,underlying] = entry;
+        // A save carries the visible reflection. If it disappears before a
+        // native redraw supplies its backing glyph, ask DISPLAY for the square.
+        if (underlying === undefined && !occupied(sx,sy)) {
+            call('newsym',x,y);
+        } else {
+            call('show_glyph',x,y,underlying ?? level.locations[x][y].glyph);
+            entry[2] = underlying;
+        }
+    }
     env.refreshReflections = () => {
         if(env.resumingInputRead)return;
-        for (const [key,entry] of reflections) call('show_glyph',key%80,Math.floor(key/80),entry[2]);
+        for (const [key,entry] of reflections) drawReflection(key%80,Math.floor(key/80),entry);
     };
     function reflect(sx,sy,x,y) {
         if (!inMap(sx,sy)||!inMap(x,y)) throw TypeError('Invalid reflection coordinates');
-        const key = y*80+x, underlying = reflections.get(key)?.[2] ?? call('glyph_at',x,y);
-        reflections.set(key,[sx,sy,underlying]);
-        call('show_glyph',x,y,underlying);
-        return !!((sx===u.ux && sy===u.uy) || level.monsters[sx][sy] || level.objects[sx][sy]);
+        const key = y*80+x, previous = reflections.get(key);
+        const entry = [sx,sy,previous ? previous[2] : call('glyph_at',x,y)];
+        reflections.set(key,entry);
+        drawReflection(x,y,entry);
+        return !!occupied(sx,sy);
     }
     function passageLines(text) {
         if (typeof text !== 'string' || text.length > 65536 || /[^\x20-\x7e\n]/.test(text))

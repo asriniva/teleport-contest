@@ -62,6 +62,48 @@ try {
             (await reflecting.session.exportLivesnap()).game.parts.global.rng);
     } finally {await copy.session.close();}
 } finally {await reflecting.session.close();}
+// Removing the reflected object reveals both actors beneath its images.
+const actors = structuredClone(initial), actorModule = actors.config.jsModules[0];
+const source = Object.keys(actorModule.files).find(path => path.endsWith('/mirror.mjs'));
+actorModule.files[source] = actorModule.files[source].replace(
+    "api.on('end_turn', () => updateReflections(api));", '');
+actorModule.files[actorModule.entry] = actorModule.files[actorModule.entry].replace(
+    'export function install(api) {', `export function install(api) {
+    api.on('hero_climb', async () => {
+        const id = api.state.get('mirror_coin');
+        if (id) {
+            await api.consume(id);
+            await api.yn('What do you see?');
+        } else {
+            const coin = await api.createObject({id:'gold piece'}, 34, 9);
+            api.state.set('mirror_coin', coin.oid);
+            const targets = [[34,9,31,9], [34,9,32,9]];
+            for (const target of targets) await api.map.reflect(...target);
+            api.state.set('mirror_targets', targets);
+        }
+        return false;
+    });`);
+const zombie = Object.values(actors.game.parts[actors.game.manifest.currentLevel].entities.monsters)
+    .find(mon => mon.species === 'gnome zombie');
+zombie.position = [31,9];
+zombie.frozenTurns = 24;
+zombie.statuses.canMove = false;
+const live = await importLivesnap(actors);
+try {
+    await live.session.step('\x12');
+    const image = await live.session.step('<');
+    const glyphs = observation => observation.screen.cells[10].slice(30,32).map(cell => cell.ch).join('');
+    assert.equal(glyphs(image), '$$');
+    const handoff = await importLivesnap(await live.session.exportLivesnap());
+    try {
+        for (const key of '<y.') {
+            const expected = await live.session.step(key);
+            assert.equal(glyphs(expected), 'Z@');
+            assert.deepEqual(await handoff.session.step(key), expected);
+        }
+        assert.deepEqual((await handoff.session.exportLivesnap()).game.parts, (await live.session.exportLivesnap()).game.parts);
+    } finally { await handoff.session.close(); }
+} finally { await live.session.close(); }
 let record = await command(initial, '\x168\n');
 assert.equal(record.game.manifest.currentLevel, quarry);
 assert.equal(record.game.parts[quarry].map.columns.terrain[seam], 'secret door');

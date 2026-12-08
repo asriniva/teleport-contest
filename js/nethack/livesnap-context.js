@@ -58,6 +58,7 @@ export function readContext(env) {
     if(c.novel.id)out.novel.object='object:'+c.novel.id;
     if(c.novel.count)out.novel.passageIndices=Array.from(c.novel.pasg).slice(0,c.novel.count);
     if(b.bldrpush_oid)out.lastPushedBoulder='object:'+b.bldrpush_oid;
+    if(G('gd').disintegested)out.lastMonsterCorpseDestroyed=true;
     if(G('gf').far_noise)out.lastMonsterCombatNoiseWasFar=true;
     if(c.achieveo.minetn_reached)out.achievementTracking.minetownReached=true;
     for(const [k,id,type] of [['mines','mines_prize_oid','mines_prize_otyp'],['sokoban','soko_prize_oid','soko_prize_otyp'],['castle','castle_prize_old','castle_prize_otyp']]){
@@ -146,6 +147,7 @@ export function writeContext(env, s, entities) {
     b.bldrpush_oid=id(s.lastPushedBoulder);b.bldrpushtime=BigInt(s.lastBoulderPushMessageMove);
     G('gn').noisetime=BigInt(s.lastMonsterCombatNoiseMove);G('gf').far_noise=Number(!!s.lastMonsterCombatNoiseWasFar);
     G('gw').wailmsg=BigInt(s.lastWarningWailMove);G('gf').followmsg=BigInt(s.lastShopkeeperFollowMessageMove);
+    G('gd').disintegested=Number(!!s.lastMonsterCorpseDestroyed);
     [b.bhitpos.x,b.bhitpos.y]=s.lastHitPosition??[0,0];G('gl').lastinvnr=s.inventoryLetterCursor??51;
     const iFlags=G('iflags','struct instance_flags');
     [iFlags.travelcc.x,iFlags.travelcc.y]=s.rememberedTravelTarget??[0,0];
