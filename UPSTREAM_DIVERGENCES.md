@@ -1,8 +1,10 @@
 ## Active Phase II profile and validation
 
-The current goal is 25/25 for both Base and Extension on the same registered revision in the official private judge.
+The current goal is 100/100 correctness on one registered revision in the official private judge: 25/25 each for Base, Livesnap, Undo and Extension. This expands the previous goal of full Base and Extension parity.
 
 On December 8 the private judge scored `387aa1b` at 66.7138/100 correctness. Base earned 24.4537/25 (108/125 fully passing), Extension 20.7962/25 (30/62), Livesnap 17.5625/25 (126/161) and Undo 3.9014/25 (25/64). On the previous scored revision `ca642e8`, the same categories earned 24.0205, 12.5180, 17.5625 and 1.9000 points. The public results identify neither individual failing cases nor their causes.
+
+**Rebound keypad prefixes during undo.** `phase2-adapter.mjs` now recognizes a raw counted undo at a prompt only while the game's command-count reader is active. With `number_pad:1` and `BIND=v:count,n:fight`, Ctrl-Z after `n` now reaches the fight prefix and prints its movement-command diagnostic. Previously the adapter undid a move. The kit requires literal `n` for a keypad undo count, so Ctrl-Z after `v2` still reaches the game. `scripts/test-phase2-undo.mjs` covers both bindings. All 11 screens and 2,477 RNG draws of an independent pinned Linux C recording match with these bindings. Private score impact is unknown.
 
 **December 8 local verification.** The pushed gameplay revision `6ad250a` matched all 112 comparison recordings on Linux Node 25.6.0 against the pinned Linux C recorder: 19,076 screens with cursors, 1,332,647 RNG draws and 1,486 animation frames. Three additional two-session save/restore controls for interrupted eating, interrupted trap setting and an armed trap matched another 167 screens and 8,059 draws. Fresh handoffs at three Base and nine Quendor command boundaries in the public continuations reproduced the next observations (up to four keys per boundary). All four public worked-example segments, eleven local Extension suites, the undo suite and the Livesnap suite passed during this change. The kit measured 512,616 weighted delta bytes and 42.2821/50 delta efficiency for `6ad250a`, against 512,194 and 42.2908 for the scored revision.
 

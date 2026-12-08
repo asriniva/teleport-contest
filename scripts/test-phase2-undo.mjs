@@ -63,6 +63,16 @@ for (const [setting, count, undo] of [['number_pad:1', 'n2', ctrlZ], ['number_pa
         restored(play(game.session, count + undo), game.first);
     } finally { game.session.close(); }
 }
+const rebound = await start({ nethackrc: config.nethackrc + '\nOPTIONS=number_pad:1\nBIND=v:count,n:fight\n' });
+try {
+    const before = play(rebound.session, '.');
+    const fight = play(rebound.session, 'n' + ctrlZ);
+    assert.equal(fight.turn, before.turn);
+    assert.match(fight.screen.cells[0].map(cell => cell.ch).join(''), /The 'n' prefix should be followed by a movement command/);
+    const count = play(rebound.session, 'v2' + ctrlZ);
+    assert.match(count.screen.cells[0].map(cell => cell.ch).join(''), /Suspend command not available/);
+    restored(rebound.session.step(ctrlZ), fight);
+} finally { rebound.session.close(); }
 const disabled = await start({ nethackrc: config.nethackrc + '\nOPTIONS=!undo\n' });
 try {
     const suspended = disabled.session.step(ctrlZ);
