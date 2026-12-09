@@ -91,6 +91,23 @@ try {
 }
 
 
+// A state-only arrival can resume after goto_level and still apply its landing square.
+const silent = structuredClone(delayed), travel = silent.config.jsModules[0];
+travel.files[travel.entry] = travel.files[travel.entry].replace("'dungeon:0:1', 'Across the threshold ☾.', [13,7]", "'white-house', '', [53,10]");
+const {session: crossing} = await importLivesnap(silent);
+try {
+    await crossing.step('\x12');
+    const pending = await crossing.exportLivesnap();
+    await crossing.step('s');
+    const arrived = await crossing.exportLivesnap();
+    assert.deepEqual(arrived.game.parts.global.hero.position, [53,10]);
+    assert.equal(arrived.game.parts.global.extensions['org.nethack.pending-hero-transfer'], undefined);
+    await crossing.step('\x1a');
+    assert.deepEqual(await crossing.exportLivesnap(), pending);
+    for (const key of '#redo\n') await crossing.step(key);
+    assert.deepEqual(await crossing.exportLivesnap(), arrived);
+} finally { await crossing.close(); }
+
 // The Quendor notices sit between NetHack's license and support information.
 const notices = await importLivesnap(JSON.parse(fs.readFileSync('phase2/example/quendor.livesnap.json')));
 try {

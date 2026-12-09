@@ -108,9 +108,10 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     let savedTableSizes;
     if (saved?.enabledModules.length && kinds.every(kind => Array.isArray(identities?.[kind + 'Types'])))
         savedTableSizes = Object.fromEntries(kinds.map(kind => [kind, identities[kind + 'Types'].length]));
-    function suspend(promise, canFinishTurn) {
+    function suspend(promise, canFinishTurn, canResumeArrival) {
         const wait = new ExtensionWait(promise);
         wait.canFinishTurn = canFinishTurn;
+        wait.canResumeArrival = canResumeArrival;
         throw wait;
     }
 
@@ -190,10 +191,11 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             // listener and suspend before this listener has completed.
             // A flat listener that completed in this native game already applied
             // these effects. A resumed prompt or nested listener requires replay.
-            const canFinishTurn = first && key === 'event:end_turn' && (() =>
-                opened?.program.environment === env && extensionIndex === index + 1
-                && entry.value?.ops.every(op => !op.failed && resumableEndTurnActions.has(op.name)));
-            suspend(Promise.resolve(execute(entry, callbackHistory)).then(value => { entry.value = structuredClone(value); }), canFinishTurn);
+            const canResume = allowed => () => first && opened?.program.environment === env
+                && extensionIndex === index + 1 && entry.value?.ops.every(op => !op.failed && allowed(op.name));
+            suspend(Promise.resolve(execute(entry, callbackHistory)).then(value => { entry.value = structuredClone(value); }),
+                key === 'event:end_turn' && canResume(name => resumableEndTurnActions.has(name)),
+                key === 'event:level_travel' && canResume(name => name === 'stateWrite'));
         };
     }
 
