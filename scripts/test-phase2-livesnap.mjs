@@ -237,7 +237,7 @@ levelFacts.shopDamage = [
     {createdMove:'1',repairCost:'7',position:[13,6],originalTerrain:{terrain:'room',terrainTransitionResidue:8}},
 ];
 levelFacts.cemetery = [
-    {who:'Test-Wiz-Elf-Mal-Cha',deathReason:'killed by a fox',deathDatetime:'20260201000001',position:[7,5]},
+    {who:'Renée-Wiz-Elf-Mal-Cha',deathReason:'killed by a fox called Snow ☾',deathDatetime:'20260201000001',position:[7,5]},
     {who:'Other-Mon-Hum-Fem-Law',deathReason:'killed by a gnome',deathDatetime:'20260101000000',position:[3,11],known:true},
 ];
 const remembered = global.knowledge.levelOverview['level:1'].finalRestingPlaces = structuredClone(levelFacts.cemetery);

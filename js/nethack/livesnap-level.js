@@ -1,6 +1,6 @@
 import { readBubbles } from './livesnap-bubbles.js';
 import { readRegions } from './livesnap-regions.js';
-import { enumIndex, enumKey, gameGlobals } from './livesnap-state.js';
+import { decodeNativeText, encodeNativeText, enumIndex, enumKey, gameGlobals } from './livesnap-state.js';
 import { glyphRecord, glyphNumber } from './livesnap-glyph.js';
 import { createNativeRecordViews } from './native/record-views.js';
 
@@ -121,7 +121,7 @@ const engravingTypes=['none','dust','engraving','burn','mark','blood','headstone
 export function readCemetery(env,head){
     const entries=[];
     for(let p=head;p;p=p.next){
-        entries.push({who:env.memory.readString(p.who.address),deathReason:env.memory.readString(p.how.address),
+        entries.push({who:decodeNativeText(env.memory.readString(p.who.address)),deathReason:decodeNativeText(env.memory.readString(p.how.address)),
             deathDatetime:env.memory.readString(p.when.address),position:[p.frpx,p.frpy],...(p.bonesknown&&{known:true})});
     }
     return entries;
@@ -133,8 +133,9 @@ export function writeCemetery(env,entries){
     for(const row of (entries??[]).toReversed()){
         const p=views.record('struct cemetery',env.memory.calloc(1,env.ctypes.size('struct cemetery')));
         for(const [field,value] of [[p.who,row.who],[p.how,row.deathReason],[p.when,row.deathDatetime]]){
-            if(new TextEncoder().encode(value).length>=field.length)throw Error('Livesnap cemetery text exceeds its native field');
-            env.memory.writeString(field.address,value);
+            const bytes=encodeNativeText(value);
+            if(bytes.length>=field.length)throw Error('Livesnap cemetery text exceeds its native field');
+            env.memory.writeString(field.address,bytes);
         }
         [p.frpx,p.frpy]=row.position;
         p.bonesknown=Number(!!row.known);p.next=head;head=p;
