@@ -4,6 +4,9 @@ import { createSession, importLivesnap } from '../phase2-adapter.mjs';
 const saved=JSON.parse(fs.readFileSync('phase2/example/quendor.livesnap.json'));
 for(const [from,to,error] of [
     ["like: 'large box'","like: 'heavy iron ball'",/Invalid object prototype heavy iron ball/],
+    ["like: 'large box'","like: 'sack'",/Only a box/],
+    ["fixed: 'It is securely anchored.'","fixed: ''",/Invalid fixed object message/],
+    ["name: 'The Jewel-Encrusted Egg', cost","cost",/Invalid extension name/],
     ["name: 'jeweled egg'","name: 'HEALING'",/Invalid extension name HEALING/],
     ["name: 'grue'","name: 'PRIEST'",/Invalid extension name PRIEST/],
     ["killer: 'grue'","killer: 'bad:name'",/Invalid monster killer name/],

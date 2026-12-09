@@ -71,7 +71,7 @@ export function installNativeTypes(env) {
         for(const identity of identities){
             const {key}=identity;
             const spec=installed.type(group,key), cIndex=first+groups[group].length;
-            const name=spec.name??spec.id.split(':')[1].replaceAll('_',' ');
+            const name=group==='artifact' ? spec.name : spec.name??spec.id.split(':')[1].replaceAll('_',' ');
             if(!validName(name)||names[group].has(name.toLowerCase())||nativeNames.has(name.toLowerCase()))throw Error('Invalid extension name '+name);
             const ptr=env.services.literal(name);
             const prototype=group!=='artifact' && ((group==='monster' && nativeNames.get(spec.like.toLowerCase()))
@@ -93,6 +93,10 @@ export function installNativeTypes(env) {
                 G('svm').mvitals[cIndex].mvflags=mon.geno&16;
             }else if(group==='object'){
                 if((prototype.class==='spellbook'&&prototype.key!=='novel')||['coin','iron ball','chain','venom'].includes(prototype.class))throw Error('Invalid object prototype '+spec.like);
+                if(spec.holds === false && !['large box','chest'].includes(prototype.key))
+                    throw Error('Only a box can declare holds: false');
+                if(spec.fixed !== undefined && (typeof spec.fixed !== 'string' || !spec.fixed.length ||
+                    spec.fixed.length > 80 || /[^ -~]/.test(spec.fixed))) throw Error('Invalid fixed object message');
                 const obj=record('objects','struct objclass',cIndex);
                 env.memory.memcpy(obj.address,record('objects','struct objclass',prototype.cIndex).address,env.ctypes.size('struct objclass'));
                 Object.assign(obj,{oc_name_idx:cIndex,oc_descr_idx:cIndex,oc_uname:0,oc_name_known:1,oc_encountered:1,oc_prob:0,oc_unique:0});
@@ -103,7 +107,7 @@ export function installNativeTypes(env) {
                 Object.assign(record('obj_descr','struct objdescr',cIndex),{oc_name:ptr,oc_descr:0});
             }else{
                 const object=groups.object.find(row=>row.key==='mod:'+spec.object);
-                if(!object)throw Error('Unknown artifact object '+spec.object);
+                if(!object || spec.object.split(':')[0] !== spec.id.split(':')[0])throw Error('Unknown artifact object '+spec.object);
                 const cls=record('objects','struct objclass',object.cIndex);
                 Object.assign(record('artilist','struct artifact',cIndex),{otyp:object.cIndex,name:ptr,spfx:3n,alignment:-128,
                     role:-1,race:-1,cost:BigInt(number(spec.cost??cls.oc_cost,0,100000))});
