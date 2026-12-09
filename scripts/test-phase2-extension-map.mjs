@@ -28,6 +28,28 @@ async function command(record, keys, messages = []) {
 // Enter through native wizard level teleport so both native generation and the
 // Quarry builder must work after importing the supplied checkpoint.
 const initial = JSON.parse(await readFile(fixture, 'utf8'));
+const landmark = structuredClone(initial), landmarkModule = landmark.config.jsModules[0];
+landmarkModule.files[landmarkModule.entry] = landmarkModule.files[landmarkModule.entry].replace(
+    'export function install(api) {', `export function install(api) {
+    api.on('hero_climb', async () => {
+        const plaque = {x:34, y:9, text:'a brass plaque', glyph:'!', color:'yellow'};
+        await api.des.map_description(plaque);
+        try { await api.des.map_description({...plaque, text:'replacement'}); }
+        catch (error) { if (error instanceof TypeError) return false; throw error; }
+        throw Error('Accepted a duplicate map description');
+    });`);
+const plaques = await importLivesnap(landmark);
+try {
+    const view = await plaques.session.step('<');
+    assert.deepEqual(view.screen.cells[10][33], {ch:'!', color:11, attr:0});
+    const saved = await plaques.session.exportLivesnap();
+    const rows = saved.game.parts[saved.game.manifest.currentLevel].extensions['ai.mazesofmenace.phase2.map-descriptions.v1'].descriptions;
+    assert.equal(rows.find(row => row.position[0] === 34 && row.position[1] === 9).text, 'a brass plaque');
+    assert.deepEqual((await plaques.session.step('\x1a')).screen, plaques.observation.screen);
+    for (const key of '#redo\n') await plaques.session.step(key);
+    assert.deepEqual(await plaques.session.exportLivesnap(), saved);
+} finally { await plaques.session.close(); }
+
 const bumpTravel = structuredClone(initial), bumpModule = bumpTravel.config.jsModules[0];
 bumpModule.files[bumpModule.entry] = bumpModule.files[bumpModule.entry].replace('export function install(api) {',
     "export function install(api) { api.on('hero_bump', () => api.transfer('dungeon:0:1', ''));");
