@@ -165,7 +165,7 @@ export function transferWorld(environment, saved) {
         if (writing) {
             storeText(raw.name,entry?.name??'');
             raw.format=formats.indexOf(entry?.format??formats[0]);
-        } else return {name:text(raw.name),format:formats[raw.format]};
+        } else return {name:decodeNativeText(text(raw.name)),format:formats[raw.format]};
     }
     if (writing) transferKiller(killer,progress.immediateKiller);
     else if (killer.name[0]) progress.immediateKiller=transferKiller(killer);

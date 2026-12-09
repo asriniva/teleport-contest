@@ -252,6 +252,8 @@ try {
 // Change facts the engine must consume independently of the original inputs.
 const changed = structuredClone(base);
 const global = changed.game.parts.global;
+global.progress.immediateKiller = {format:'killed by an',name:'fox called 雪'};
+global.progress.delayedKillers = [{property:'petrification',format:'killed by',name:'cockatrice called Pêche ☾'}];
 global.hero.health.current = 6;
 global.gameplayFlags.terrainStatus = true;
 for (const key of ['wand of light','spellbook of blank paper'])
@@ -284,6 +286,8 @@ changed.game.parts.presentation.messageWindow = {currentMessages:['│        th
 const edited = await importLivesnap(changed);
 assert.match(edited.observation.screen.cells.at(-1).map(cell=>cell.ch).join(''), /Stairs/);
 const reexport = await edited.session.exportLivesnap();
+assert.deepEqual(reexport.game.parts.global.progress.immediateKiller,global.progress.immediateKiller);
+assert.deepEqual(reexport.game.parts.global.progress.delayedKillers,global.progress.delayedKillers);
 for (const key of ['wand of light','spellbook of blank paper'])
     assert.equal(reexport.game.parts.global.staticOverlays.objectDefinitions[key].directionBehavior,
         base.game.parts.global.staticOverlays.objectDefinitions[key].directionBehavior);
