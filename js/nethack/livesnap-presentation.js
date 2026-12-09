@@ -235,9 +235,10 @@ export function writePresentation(env, presentation, global) {
     if(transferSymbolOptions(env,d,true) || symbolsChanged || G('gc').currentgraphics!==activeSet)call('assign_graphics',activeSet);
     if(global.gameplayFlags.terrainStatus)call('classify_terrain');
     call('status_initialize',1); // Reassess fields after restoring options and polymorph.
-    call('docrt_flags',1); // Refresh status without recomputing remembered glyphs.
-    {
-        const overlay=new Map((presentation?.drawnGlyphs??[]).map(({x,y,glyph})=>[80*y+x,glyphNumber(glyph)]));
+    const drawn = presentation?.drawnGlyphs;
+    call('docrt_flags', drawn == null ? 0 : 1);
+    if (drawn != null) {
+        const overlay=new Map(drawn.map(({x,y,glyph})=>[80*y+x,glyphNumber(glyph)]));
         const locations=G('svl').level.locations;
         for(let y=0;y<21;y++)for(let x=1;x<80;x++)call('show_glyph',x,y,overlay.get(80*y+x)??locations[x][y].glyph);
     }

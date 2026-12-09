@@ -29,6 +29,23 @@ const draws = observations.flatMap(obs => obs.rng);
 assert.deepEqual(draws, example.reference.rng.slice(0, draws.length));
 await fromBase.session.close();
 
+// A missing glyph list requests a redraw. An empty one requests remembered terrain.
+for (const drawn of [undefined, null, []]) {
+    const record = structuredClone(base), presentation = record.game.parts.presentation;
+    if (drawn === undefined) delete presentation.drawnGlyphs;
+    else presentation.drawnGlyphs = drawn;
+    if (drawn === null) record.game.parts.global.hero.properties.hallucination.intrinsic = '100';
+    const {observation, session} = await importLivesnap(record);
+    try {
+        const [x,y] = record.game.parts.global.hero.position;
+        assert.equal(observation.screen.cells[y+1][x-1].ch, drawn == null ? '@' : '<');
+        assert.deepEqual(observation.rng, []);
+        const {parts, manifest} = (await session.exportLivesnap()).game;
+        assert.deepEqual(parts.global.rng,record.game.parts.global.rng);
+        assert.deepEqual(parts[manifest.currentLevel].map,record.game.parts[manifest.currentLevel].map);
+    } finally { await session.close(); }
+}
+
 // The tty receives one byte per key. The portable event stores the decoded wish.
 {
     const {session} = await importLivesnap(base);

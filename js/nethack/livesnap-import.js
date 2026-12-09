@@ -353,6 +353,12 @@ export function restoreLivesnap(program,saved,record,resumeModuleLoad=false) {
     writeContext(env,saved.global.commandContext,actors);
     env.memory.HEAPU8[env.requireGlobal('options.undo')]=Number(record.settings.historyEnabled);
     writePresentation(env,saved.presentation,saved.global);
+    if (saved.presentation?.drawnGlyphs == null) {
+        // A full redraw can remember hallucinated objects and advance display RNG.
+        const levelState = gameGlobals(env)('svl');
+        writeMap(levelState.level,levelState.lastseentyp,saved.currentLevel.map);
+        writeRng(env,saved.global.rng);
+    }
     env.resolve('nomux_capture_write_input_boundary')();
     return program.terminal.frames.at(-1);
 }
