@@ -35,6 +35,8 @@ export function createSession(config, context) {
 async function openSession(config, { storage } = {}, checkpoint, saved) {
     let launch = await prepareRecorderLaunch(config, phase2RecordingProfile(config), DEFAULT_RECORDING_EPOCH);
     let initialFiles = storage?.getItem(stateKey);
+    const historicalCommand = Symbol();
+    let rebuildingScope = false;
     const waiting = new Error('Waiting for a key');
     const limit = config.historyLimit ?? 100;
     if (!Number.isInteger(limit) || limit < 1 || limit > 250) throw RangeError('Invalid history limit');
@@ -95,7 +97,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             });
         }
     }
-    let extensionCalls = [], redoCalls;
+    let extensionCalls = [], redoCalls, redoScope;
     let moduleScope = {}, knownSelection, preparedModules, pendingModuleRestore, extensionIndex = 0;
     const kinds = ['monster','object','artifact'];
     const identities = saved?.global.extensions?.['ai.mazesofmenace.phase2.modules.v1'];
@@ -138,6 +140,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             // A branch abandoned callbacks which may have changed ordinary JS
             // closures. Rebuild that scope by playing the accepted prefix once.
             if ((moduleScope.entries[index] || Object.hasOwn(entry,'value')) && moduleScope.entries[index] !== entry) {
+                rebuildingScope = true;
                 moduleScope = {};
                 extensionCalls = [];
                 invalidateRetry();
@@ -161,8 +164,15 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         position = positionToShow;
         const point = history[position];
         if (redoCalls) {
+            if (moduleScope !== redoScope) {
+                // A provisional command rebuilt its own callbacks. Recover the
+                // original closures with their journal and native state.
+                invalidateRetry();
+                opened = undefined;
+                moduleScope = redoScope;
+            }
             extensionCalls = redoCalls;
-            redoCalls = undefined;
+            redoCalls = redoScope = undefined;
         }
         keys = timeline.slice(0, point.end);
         branchStart = null;
@@ -229,13 +239,36 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             && frame.cursor.every((v, i) => v === target.frame.cursor[i]) && rng === target.rng;
     }
 
-    function resumeCommand() {
+    function runHistoricalCommands(run) {
+        for (;;) {
+            try { return run(); }
+            catch (error) {
+                if (error !== historicalCommand) throw error;
+                // The input read has unwound. A listener in this command can
+                // now suspend and rewind without repeating the earlier moves.
+                retry = captureCommand(opened.program);
+                alteredAllocationLayout = true;
+                retryOffset = nextKey;
+                retryExtensionIndex = extensionIndex;
+                run = resumeNativeCommand;
+            }
+        }
+    }
+
+    function resumeCommand() { return runHistoricalCommands(resumeNativeCommand); }
+    function resumeNativeCommand() {
         // The suspended input read has already flushed the visible map.
         opened.program.environment.resumingInputRead = true;
         return opened.program.resumeCommand();
     }
 
     function readKey(isCommand) {
+        const env = opened.program.environment;
+        if (rebuildingScope && isCommand && nextKey < keys.length && env.lastScopeCheckpoint !== nextKey) {
+            env.lastScopeCheckpoint = nextKey;
+            throw historicalCommand;
+        }
+        if (nextKey === keys.length) rebuildingScope = false;
         opened.program.environment.resumingInputRead = false;
         opened.program.environment.startupGlyphMemo = undefined;
         if (checkedRead && nextKey === keys.length - 1) {
@@ -285,7 +318,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         return resumeCommand();
     }
 
-    function restart() {
+    function restart() { return runHistoricalCommands(restartNative); }
+    function restartNative() {
         // Reconstruct native state and open files from the original storage image.
         opened = retry = checkedRead = undefined;
         invalidateRetry();
@@ -460,7 +494,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                     for (const prior of cache.keys()) if (prior.end > branchStart) cache.delete(prior);
                 history.length = position + 1;
                 branchStart = null;
-                redoCalls = undefined;
+                redoCalls = redoScope = undefined;
             }
             timeline = keys;
             if (storage && files === undefined) files = JSON.stringify(program.environment.captureFiles(opened.baseline));
@@ -516,6 +550,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                     branchStart = keys.length;
                     if (extensionCalls.length) {
                         redoCalls = extensionCalls;
+                        redoScope = moduleScope;
                         extensionCalls = extensionCalls.filter(call => call.offset <= branchStart);
                     }
                 }
@@ -558,13 +593,17 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                     if (nextKey !== keys.length || !target || !lastRead
                         || !matchesBoundary(target, lastRead.command, lastRead.frame, lastRead.rng)) opened = undefined;
                 }
-                while (!opened) {
+                let replayAgain = false;
+                while (!opened || replayAgain) {
                     try {
-                        restart();
+                        const run = replayAgain ? resumeCommand : restart;
+                        replayAgain = false;
+                        run();
                     } catch (error) {
                         if (error instanceof ExtensionWait) {
                             await error.ready;
-                            opened = undefined;
+                            replayAgain = rebuildingScope && rewindCommand();
+                            if (!replayAgain) opened = undefined;
                         } else if (error !== waiting) throw error;
                     }
                 }
@@ -596,7 +635,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 exportedPoints.clear();
                 conductMarks.clear();
                 extensionCalls.length = 0;
-                redoCalls = redoEditor = editorFrames = undefined;
+                redoScope = redoCalls = redoEditor = editorFrames = undefined;
                 moduleScope = opened = knownSelection = preparedModules = pendingModuleRestore = launch = initialFiles = storage = files = retry = lastRead = checkedRead = undefined;
                 timeline = keys = '';
             }
