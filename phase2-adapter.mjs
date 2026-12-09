@@ -201,7 +201,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         }
         parked = !restored && !!opened && redoEditor?.point === point;
         if (!restored && !parked) opened = undefined;
-        editorFrames = !restored && position < history.length - 1 ? [] : undefined;
+        editorFrames = position < history.length - 1 ? [] : undefined;
         phase = 'command';
         return { phase, turn: point.turn, screen: decodeFrame(point.frame), rng: [], animationFrames: [] };
     }
