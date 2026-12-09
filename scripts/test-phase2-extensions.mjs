@@ -39,15 +39,22 @@ for (const levels of [null, [], {'../oracle'() {}}, {oracle: 1}]) {
 const state = catalog.exportState();
 {
     const floor = {id:'first', completionState:'solved', build() {}};
-    function installFloors(first, second) {
-        const definition = {nativeRole:'sokoban', direction:'up', levels:[
-            {...floor, ...first}, {...floor, id:'second', ...second}
+    function installFloors(first, second, conducts) {
+        const definition = {id:'test', displayName:'Test', nativeRole:'sokoban', direction:'up', conducts, levels:[
+            {...floor, ...first}, {...floor, id:'second', completionState:'second_solved', ...second}
         ]};
         return createExtensionCatalogue([simple]).install(new Map([['simple',
             {...namespaces.get('simple'), definition}]]), {});
     }
     for (const completionState of [undefined, null, '!', 12])
         assert.throws(() => installFloors({completionState}, {}), /completionState/);
+    assert.throws(() => installFloors({}, {completionState:'solved'}), /completionState/);
+    const conduct = {state:'used_raft', text:'raftless'};
+    installFloors({}, {}, [conduct]);
+    assert.throws(() => installFloors({}, {}, [conduct, conduct]), /conduct state/);
+    assert.throws(() => installFloors({}, {}, [{...conduct, state:'solved'}]), /completionState/);
+    assert.throws(() => installFloors({}, {}, [{...conduct, text:''}]), /conduct text/);
+    assert.throws(() => installFloors({}, {}, Array(5).fill(conduct)), /conducts/);
     for (const id of ['oracle','rogue','medusa','medusa-1','soko3-2','minetn-7'])
         assert.throws(() => installFloors({id}, {}), /invalid level/);
     installFloors({id:'medusa-5'}, {id:'quarry-1'});

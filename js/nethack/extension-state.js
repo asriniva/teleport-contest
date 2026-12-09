@@ -65,14 +65,28 @@ export function installExtensions(choices, namespaces, host, recordStateWrite, o
             if (nativeRole !== 'sokoban' || direction !== 'up' || !Array.isArray(levels) || levels.length < 1 || levels.length > 5)
                 throw new TypeError(id + ': invalid Sokoban definition');
             const ids = new Set();
+            const progressKeys = new Set();
+            function registerProgressKey(key, field) {
+                if (typeof key !== 'string' || !segments.test(key) || progressKeys.has(key))
+                    throw TypeError(id + ': invalid or duplicate ' + field);
+                progressKeys.add(key);
+            }
+            if (ns.definition.conducts !== undefined) {
+                const conducts = ns.definition.conducts;
+                if (!Array.isArray(conducts) || conducts.length > 4) throw TypeError(id + ': invalid conducts');
+                for (const conduct of conducts) {
+                    registerProgressKey(conduct?.state, 'conduct state');
+                    if (typeof conduct.text !== 'string' || !/^[ -~]{1,60}$/.test(conduct.text))
+                        throw TypeError(id + ': invalid conduct text');
+                }
+            }
             const stateKeys = {floatState:new Set(), reflectionState:new Set(), stashState:new Set()};
             for (const level of levels) {
                 if (typeof level.id !== 'string' || !/^[a-z][a-z0-9-]{1,31}$/.test(level.id)
                     || ids.has(level.id) || nativeLevels.has(level.id) || typeof level.build !== 'function')
                     throw new TypeError(id + ': invalid level ' + level.id);
                 ids.add(level.id);
-                if (typeof level.completionState !== 'string' || !segments.test(level.completionState))
-                    throw TypeError(id + ': invalid completionState for ' + level.id);
+                registerProgressKey(level.completionState, 'completionState');
                 for (const [field, used] of Object.entries(stateKeys)) {
                     const key = level[field];
                     if (key === undefined) continue;
