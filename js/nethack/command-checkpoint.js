@@ -8,13 +8,20 @@ import { captureMapDescriptions } from './map-descriptions.js';
 // words and let adjacent checkpoints share unchanged 16 KiB pages.
 function captureHeapRange(memory, start, end, previous) {
     const words = new Uint32Array(memory.buffer, start, (end - start) / 4);
+    const bytes = typeof Buffer === 'undefined' ? undefined : Buffer.from(memory.buffer, start, end - start);
     const pages = [];
     for (let at = 0; at < words.length; at += 4096) {
         const length = Math.min(4096, words.length - at);
         const page = previous?.[pages.length];
         let matched = 0;
-        if (page?.length === length)
-            while (matched < length && page[matched] === words[at + matched]) matched++;
+        if (page?.length === length) {
+            if (bytes) {
+                const saved = Buffer.from(page.buffer, page.byteOffset, page.byteLength);
+                if (bytes.compare(saved, 0, saved.length, at * 4, (at + length) * 4) === 0) matched = length;
+            } else {
+                while (matched < length && page[matched] === words[at + matched]) matched++;
+            }
+        }
         pages.push(matched === length ? page : words.slice(at, at + length));
     }
     return pages;
