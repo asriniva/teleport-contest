@@ -1,3 +1,4 @@
+import { callbackPlayback } from './extension-callback-history.js';
 import { extensionGame } from './extension-game.js';
 import { installExtensions } from './extension-state.js';
 export { buildExtensionImports } from './extension-loader.js';
@@ -42,15 +43,33 @@ function readManifest(record) {
 
 // An installed module may retain either the API or an individual method.
 // Route both to the native game currently replaying this session.
-function routeMethods(api, current) {
+function routeMethods(api, current, scope, id, root = true) {
     return Object.fromEntries(Object.entries(api).map(([name,value]) => [name,
-        typeof value === 'function' ? (...args) => current()[name](...args)
-            : routeMethods(value, () => current()[name])]));
+        typeof value === 'function' ? (...args) => {
+            const hero = root && name === 'hero' && !args.length;
+            if (scope.playback) {
+                if (!hero) scope.playback.unsupported();
+                return scope.playback.consume(id, 'hero', '');
+            }
+            if (!hero) scope.history?.discard();
+            const result = current()[name](...args);
+            if (hero) scope.history?.note(id, 'hero', '', result);
+            return result;
+        } : routeMethods(value, () => current()[name], scope, id, false)]));
 }
 
 function installSessionScope(scope, selected, namespaces) {
-    const apiFor = id => routeMethods(scope.hosts.get(id), () => scope.hosts.get(id));
-    return installExtensions(selected,namespaces,apiFor,(...args) => scope.recordStateWrite(...args));
+    const apiFor = id => routeMethods(scope.hosts.get(id), () => scope.hosts.get(id), scope, id);
+    return installExtensions(selected,namespaces,apiFor,(...args) => scope.recordStateWrite?.(...args),
+        (id, method, key, value) => {
+            if (!scope.installed) return;
+            if (method === 'on') {
+                scope.dynamicRegistration = true;
+                if (scope.playback) scope.playback.unsupported();
+                scope.history?.discard();
+            } else if (scope.playback) scope.playback.consume(id, method, key, value);
+            else scope.history?.note(id, method, key, value);
+        });
 }
 
 export function createExtensionCatalogue(modules = []) {
@@ -100,6 +119,31 @@ export function createExtensionCatalogue(modules = []) {
             }
             return installed;
         },
+        async reconstruct(scope, namespaces, entries, initial) {
+            const fresh = {selection: scope.selection, entries, namespaces, hosts: scope.hosts,
+                playback: callbackPlayback(), history: scope.history};
+            const selected = choices.filter(choice => enabled.has(choice.id));
+            const store = fresh.installed = installSessionScope(fresh, selected, namespaces);
+            fresh.playback.finish();
+            fresh.reset = store.captureCommand();
+            if (initial) store.restoreState(initial);
+            for (const entry of entries) {
+                fresh.playback.start(entry);
+                const result = await store.dispatch(entry.key.slice(6), entry.callback.payload);
+                fresh.playback.finish();
+                if (result !== entry.value.result) fresh.playback.unsupported();
+            }
+            if (JSON.stringify(store.exportState()) !== JSON.stringify(installed.exportState()))
+                fresh.playback.unsupported();
+            fresh.playback = undefined;
+            fresh.recordStateWrite = game.recordStateWrite;
+            // Native checkpoints still own these map identities, including
+            // entity labels. Both callback installations must see their restores.
+            installed.shareCommandState(store);
+            installed = store;
+            return fresh;
+        },
+        useScope(scope) { installed = scope.installed; },
         get installed() { return installed; },
         dispatch: (event, payload) => game?.dispatch(event, payload),
         captureCommand: () => game?.captureCommand(),

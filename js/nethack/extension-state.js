@@ -20,10 +20,11 @@ const admissions = new Set(['cmd_before','hero_step','hero_kick','hero_climb','p
 const handled = new Set(['chat','monster_lifesave']);
 const notifications = new Set(['hero_bump','pickup','monster_killed','level_leave','level_travel','end_turn']);
 
-export function installExtensions(choices, namespaces, host, recordStateWrite) {
-    const hooks = new Map(), definitions = new Map(), states = new Map(), notices = [];
+export function installExtensions(choices, namespaces, host, recordStateWrite, observeState) {
+    const hooks = new Map(), definitions = new Map(), notices = [];
+    let states = new Map();
     const types = { object: new Map(), monster: new Map(), artifact: new Map() };
-    const entities = { object: new Map(), monster: new Map(), artifact: new Map() };
+    let entities = { object: new Map(), monster: new Map(), artifact: new Map() };
     const apis = new Map();
     const modules = [], objectTypes = [], monsterTypes = [], artifactTypes = [];
     const owners = new Set(), segments = /^[a-z][a-z0-9_]{1,31}$/;
@@ -64,7 +65,9 @@ export function installExtensions(choices, namespaces, host, recordStateWrite) {
             state: {
                 get(key) {
                     const data = states.get(id);
-                    return Object.hasOwn(data, key) ? cloneValue(data[key]) : undefined;
+                    const value = Object.hasOwn(data, key) ? cloneValue(data[key]) : undefined;
+                    observeState?.(id, 'get', key, value);
+                    return value;
                 },
                 set(key, value) {
                     key = String(key);
@@ -73,10 +76,12 @@ export function installExtensions(choices, namespaces, host, recordStateWrite) {
                     // Getters return private copies, so command checkpoints can
                     // retain this module's previous state until it is replaced.
                     states.set(id, { ...states.get(id), [key]: copy });
+                    observeState?.(id, 'set', key, copy);
                     recordStateWrite?.(id,key,copy);
                 }
             },
             on(event, callback) {
+                observeState?.(id, 'on', event);
                 if (typeof callback !== 'function' || !(admissions.has(event) || notifications.has(event)
                     || handled.has(event) || event === 'door_message' || event === 'object_used'))
                     throw new TypeError(id + ': invalid event registration ' + event);
@@ -100,6 +105,8 @@ export function installExtensions(choices, namespaces, host, recordStateWrite) {
     const identities = { modules, objectTypes, monsterTypes, artifactTypes };
     return {
         definitions, notices, apis, identities,
+        shareCommandState(target) { target.useCommandState(states, entities); },
+        useCommandState(maps, labels) { states = maps; entities = labels; },
         hasListeners: event => hooks.has(event),
         type(group, key) { return types[group]?.get(key); },
         baseKey(group, key) { return types[group]?.get(key)?.like; },

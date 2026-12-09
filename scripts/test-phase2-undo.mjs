@@ -221,7 +221,12 @@ try {
 const handledHelp = structuredClone(quendor);
 const helpMod = handledHelp.config.jsModules[0];
 helpMod.files[helpMod.entry] = helpMod.files[helpMod.entry].replace('export function install(api) {',
-    "export function install(api) { api.on('cmd_before', name => name === '?' ? 'handled' : undefined);");
+    `export function install(api) {
+        let seen = 0;
+        api.on('cmd_before', name => {
+            api.state.set('commandCount', ++seen);
+            if (name === '?') return 'handled';
+        });`);
 const helpGame = await importLivesnap(handledHelp);
 try {
     const handled = await navigate(helpGame.session, '#?\n');
@@ -229,6 +234,15 @@ try {
     assert.equal(handled.turn, helpGame.observation.turn + 1);
     restored(await helpGame.session.step(ctrlZ), helpGame.observation);
     restored(await navigate(helpGame.session, '#redo\n'), handled);
+    const commandCount = async () => (await helpGame.session.exportLivesnap()).game.parts.global.extensions
+        ['ai.mazesofmenace.phase2.modules.v1'].moduleState[helpMod.id].commandCount;
+    const before = await commandCount();
+    await helpGame.session.step('\x12');
+    assert.equal(await commandCount(), before + 1);
+    restored(await helpGame.session.step(ctrlZ), handled);
+    restored(await navigate(helpGame.session, '#\x1b'), handled);
+    await helpGame.session.step('\x12');
+    assert.equal(await commandCount(), before + 1);
 } finally { await helpGame.session.close(); }
 console.log('Verified Quendor retained counts, redo and cancellation, restored game parts, branch conduct and empty imported history.');
 

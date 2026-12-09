@@ -6,6 +6,7 @@ import { CExit } from './js/nethack/functions.js';
 import { canonicalRng, decodeFrame } from './js/phase2-observation.js';
 import { enableLevelCapture, exportLivesnap } from './js/nethack/livesnap-export.js';
 
+import { createCallbackHistory } from './js/nethack/extension-callback-history.js';
 import { buildExtensionImports, createExtensionCatalogue } from './js/nethack/extensions.js';
 import { validateLivesnap, restoreLivesnap } from './js/nethack/livesnap-import.js';
 
@@ -100,6 +101,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     }
     let extensionCalls = [], redoCalls, redoScope, redoRuntime;
     let moduleScope = {}, knownSelection, preparedModules, pendingModuleRestore, extensionIndex = 0;
+    const callbackHistory = createCallbackHistory();
     const kinds = ['monster','object','artifact'];
     const identities = saved?.global.extensions?.['ai.mazesofmenace.phase2.modules.v1'];
     let savedTableSizes;
@@ -126,7 +128,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 }));
             }
             const selection = selected.map(module => module.id).join(' ');
-            if (moduleScope.selection !== selection) moduleScope = {selection, entries:[]};
+            if (moduleScope.selection !== selection) moduleScope = {selection, entries:[], history:callbackHistory};
             moduleScope.namespaces = preparedModules;
             catalogue.install(preparedModules, env, moduleScope);
             preparedModules = undefined;
@@ -140,21 +142,38 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 entry = {key, offset: nextKey};
                 extensionCalls.push(entry);
             }
-            // A branch abandoned callbacks which may have changed ordinary JS
-            // closures. Rebuild that scope by playing the accepted prefix once.
+            // The abandoned future may have changed private JS variables.
+            // Reconstruct them from the inputs to each accepted callback.
             if ((moduleScope.entries[index] || Object.hasOwn(entry,'value')) && moduleScope.entries[index] !== entry) {
-                if (moduleScope === redoScope && (recentCommands.size || spacedCommands.size)) {
-                    // This input may still cancel or redo. Keep the original
-                    // runtime and its checkpoints together until it commits.
-                    redoRuntime = { opened, recentCommands, spacedCommands };
-                    opened = undefined;
-                    recentCommands = new Map();
-                    spacedCommands = new Map();
+                function restartScope() {
+                    if (moduleScope === redoScope && (recentCommands.size || spacedCommands.size)) {
+                        // This input may still cancel or redo. Keep the original
+                        // runtime and its checkpoints together until it commits.
+                        redoRuntime = { opened, recentCommands, spacedCommands };
+                        opened = undefined;
+                        recentCommands = new Map();
+                        spacedCommands = new Map();
+                    }
+                    rebuildingScope = true;
+                    moduleScope = {};
+                    extensionCalls = [];
+                    invalidateRetry();
                 }
-                rebuildingScope = true;
-                moduleScope = {};
-                extensionCalls = [];
-                invalidateRetry();
+                // A shared runtime can rewind the pending command on the same
+                // native checkpoint after its callback table has been replaced.
+                const prefix = extensionCalls.slice(0, index);
+                if (moduleScope === redoScope && !moduleScope.dynamicRegistration && retry && opened?.program.environment === env
+                    && retryOffset === history[position].end && knownSelection && prefix.length === index
+                    && prefix.every((call, i) => call === moduleScope.entries[i] && call.callback
+                        && call.value?.ops.every(op => op.name === 'stateWrite'))) {
+                    const original = moduleScope;
+                    suspend(buildExtensionImports(knownSelection.selected).then(namespaces =>
+                        catalogue.reconstruct(original, namespaces, prefix, identities)).then(fresh => {
+                        redoRuntime = { shared: catalogue, opened };
+                        moduleScope = fresh;
+                    }, restartScope));
+                }
+                restartScope();
                 suspend(Promise.resolve());
             }
             moduleScope.entries[index] = entry;
@@ -179,11 +198,15 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             if (moduleScope !== redoScope) {
                 // A provisional command rebuilt its own callbacks. Recover the
                 // original closures with their journal and native state.
-                invalidateRetry();
-                opened = redoRuntime?.opened;
-                if (opened) {
-                    ({ recentCommands, spacedCommands } = redoRuntime);
-                    alteredAllocationLayout = true;
+                if (redoRuntime?.shared && opened === redoRuntime.opened) {
+                    redoRuntime.shared.useScope(redoScope);
+                } else {
+                    invalidateRetry();
+                    opened = redoRuntime?.shared ? undefined : redoRuntime?.opened;
+                    if (opened) {
+                        ({ recentCommands, spacedCommands } = redoRuntime);
+                        alteredAllocationLayout = true;
+                    }
                 }
                 moduleScope = redoScope;
             }

@@ -1,0 +1,70 @@
+// Native checkpoints restore the engine and api.state. A module can also have
+// private JS variables. Record the inputs of flat, state-only event handlers so
+// a fresh installation can reconstruct those variables without running NetHack.
+export function createCallbackHistory() {
+    let bytes = 0, active, lastHero;
+    const limit = 4 * 1024 * 1024;
+    function charge(size) {
+        bytes += size;
+        if (bytes <= limit) return true;
+        discard();
+        return false;
+    }
+    function discard() {
+        if (active) delete active.callback;
+        active = undefined;
+    }
+    return {
+        begin(entry, event, payload) {
+            if (active) { discard(); return; }
+            if (event !== 'cmd_before' && event !== 'end_turn') return;
+            if (charge(96 + (typeof payload === 'string' ? payload.length * 2 : 0))) {
+                entry.callback = {payload: structuredClone(payload), calls: []};
+                active = entry;
+            }
+        },
+        end(entry) { if (active === entry) active = undefined; },
+        discard,
+        note(id, method, key, value) {
+            if (!active) return;
+            if (typeof key !== 'string') { discard(); return; }
+            let text;
+            if (method === 'hero') {
+                // A JSON replay must preserve every own property and number.
+                let safe = true;
+                text = JSON.stringify(value, (name, field) => {
+                    if (field === undefined || typeof field === 'number'
+                        && (!Number.isFinite(field) || Object.is(field, -0))) safe = false;
+                    return field;
+                });
+                if (!safe) { discard(); return; }
+            } else text = JSON.stringify(value);
+            const shared = method === 'hero' && text === lastHero;
+            if (!charge(64 + 2 * (key.length + (shared ? 0 : text?.length ?? 0)))) return;
+            if (method === 'hero') {
+                if (shared) text = lastHero;
+                else lastHero = text;
+            }
+            active.callback.calls.push({id, method, key, text});
+        }
+    };
+}
+
+export function callbackPlayback() {
+    let calls = [], index = 0, invalid = false;
+    const unsupported = () => {
+        invalid = true;
+        throw Error('Callback requires native replay');
+    };
+    return {
+        unsupported,
+        start(entry) { calls = entry.callback.calls; index = 0; },
+        consume(id, method, key, value) {
+            const call = calls?.[index++];
+            if (!call || call.id !== id || call.method !== method || call.key !== key) unsupported();
+            if (method === 'hero') return JSON.parse(call.text);
+            if (JSON.stringify(value) !== call.text) unsupported();
+        },
+        finish() { if (invalid || index !== calls.length) unsupported(); }
+    };
+}

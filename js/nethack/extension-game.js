@@ -277,6 +277,7 @@ export function extensionGame(env, scope = {}) {
         }
     };
     const journals = scope.journals ??= [], suspended = scope.suspended ??= new WeakMap();
+    const history = scope.history;
     function replayEffects(journal) {
         // Nested listeners record and replay their own effects.
         const index = journals.push(null) - 1;
@@ -339,11 +340,13 @@ export function extensionGame(env, scope = {}) {
                 journal = {ops:[], boundary:Promise.withResolvers()};
                 if (entry) suspended.set(entry,journal);
                 journals.push(journal);
+                history?.begin(entry, event, payload);
                 store.dispatch(event,payload).then(result => {
                     journal.boundary.resolve({ops:journal.ops,result});
                 }, error => journal.boundary.reject(error)).finally(() => {
                     journals.splice(journals.indexOf(journal),1);
                     suspended.delete(entry);
+                    history?.end(entry);
                 });
             }
             return journal.boundary.promise;
