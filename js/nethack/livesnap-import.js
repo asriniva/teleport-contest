@@ -323,6 +323,7 @@ export function installLivesnapCore(program, saved, resumeModuleLoad = false) {
     }
     if(global.tutorial?.suspension)transferTutorialSuspension(env,global.tutorial.suspension,actors);
     const hero=gameGlobals(env)('u','struct you');
+    env.resolve('adj_erinys')(hero.ualign.abuse);
     if(hero.usteed)gameGlobals(env)('svl').level.monsters[hero.ux][hero.uy]=0;
     const state=G('program_state','struct sinfo');
     G('iflags','struct instance_flags').tux_penalty=Number(Boolean(

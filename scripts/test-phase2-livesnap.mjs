@@ -25,6 +25,15 @@ for (const [configured, portable] of [['Hero🌙', 'Hero🌙'], ['N'.repeat(28)+
         } finally { await fresh.session.close(); }
     } finally { await running.session.close(); }
 }
+const abused = structuredClone(base);
+abused.game.parts.global.hero.alignment.abuse = 2;
+const erinysGame = await importLivesnap(abused);
+try {
+    await advance(erinysGame.session, '\x07erinys\n');
+    const saved = await erinysGame.session.exportLivesnap();
+    const monsters = saved.game.parts[saved.game.manifest.currentLevel].entities.monsters;
+    assert.equal(Object.values(monsters).find(mon => mon.species === 'erinys').level, 8);
+} finally { await erinysGame.session.close(); }
 const original = await createSession(base.config);
 const fromBase = await importLivesnap(base);
 const observations = [original.observation];
