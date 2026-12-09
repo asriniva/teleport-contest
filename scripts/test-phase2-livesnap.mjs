@@ -110,6 +110,8 @@ const changed = structuredClone(base);
 const global = changed.game.parts.global;
 global.hero.health.current = 6;
 global.gameplayFlags.terrainStatus = true;
+for (const key of ['wand of light','spellbook of blank paper'])
+    global.staticOverlays.objectDefinitions[key].directionBehavior='none';
 global.rng.core.results[global.rng.core.remaining-1] = '0000000000000003';
 const levelFacts = changed.game.parts['level:1'].entities;
 const untracked = Object.values(levelFacts.monsters)[0];
@@ -138,6 +140,9 @@ changed.game.parts.presentation.messageWindow = {currentMessages:['floor of a ro
 const edited = await importLivesnap(changed);
 assert.match(edited.observation.screen.cells.at(-1).map(cell=>cell.ch).join(''), /Stairs/);
 const reexport = await edited.session.exportLivesnap();
+for (const key of ['wand of light','spellbook of blank paper'])
+    assert.equal(reexport.game.parts.global.staticOverlays.objectDefinitions[key].directionBehavior,
+        base.game.parts.global.staticOverlays.objectDefinitions[key].directionBehavior);
 assert.deepEqual(reexport.game.parts['level:1'].entities.monsters[untracked.id].track, [[0,0],[0,0],[0,0],[0,0]]);
 assert.deepEqual(reexport.game.parts['level:1'].entities.regions[cloud.id],cloud);
 assert.deepEqual(reexport.game.parts.presentation.messageWindow,{currentMessages:['floor of a room']});
@@ -169,6 +174,8 @@ for (const damage of [
     record => { record.game.parts.global.rng.core.memory[7] = 'g'.repeat(16); },
     record => { record.game.parts.global.hero.equipment.primaryWeapon.$ref = '#/entities/objects/object:99999'; },
     record => { record.game.manifest.requirements = ['missing']; },
+    record => { record.game.parts.global.staticOverlays.objectDefinitions['wand of light'].directionBehavior='piercing'; },
+    record => { record.game.parts.global.staticOverlays.objectDefinitions['food ration'].directionBehavior='whacking'; },
 ]) {
     const invalid = structuredClone(base);
     damage(invalid);
