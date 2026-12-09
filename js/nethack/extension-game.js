@@ -1,6 +1,7 @@
 import layouts from '../wasm/tu-layouts.json' with {type:'json'};
 import { extensionObjectActions } from './extension-objects.js';
 import { extensionTransfer, resolvePlace } from './extension-travel.js';
+import { runtimeTrap } from './extension-build.js';
 import { extensionMap } from './extension-map.js';
 import { permuteRectangles } from './extension-permute.js';
 import { gameGlobals, enumKey, enumIndex } from './livesnap-state.js';
@@ -173,6 +174,7 @@ export function extensionGame(env, scope = {}) {
     const {prepareMonster,...objectActions} = extensionObjectActions(env,G,V,object,monster,ownedMonster);
     const {floatingAt,isLit,getmap,canSee,...mapActions}=extensionMap(env);
     const ops = {
+        trap:(...args)=>runtimeTrap(env,G,...args),
         stateWrite:(id,key,value)=>installed().apis.get(id).state.set(key,value),
         passage(lines) {
             const win = call('create_nhwindow', layouts.wintty.NHW_MENU);
@@ -313,6 +315,7 @@ export function extensionGame(env, scope = {}) {
         hero, moves:()=>Number(G('svm').moves),objects_at:(x,y)=>inMap(x,y)?chain(level.objlist,'nobj').filter(o=>o.ox===x&&o.oy===y).reverse().map(object):[],
         monsterAt(x,y){const m=inMap(x,y)&&level.monsters[x][y];return m&&m.mhp>0?monster(m):null;},
         monsters:()=>chain(level.monlist,'nmon').filter(m=>m.mhp>0 && (call('canseemon',Number(m)) || call('sensemon',Number(m)))).map(monster),
+        des:{trap:asyncEffect('trap')},
         map:{ getmap, isLit, canSee, permuteRectangles:effect('permuteRectangles'),
             ...Object.fromEntries([...Object.keys(mapActions),'reflect','unreflect'].map(name=>[name,asyncEffect(name)])) },
         ...Object.fromEntries(['reflect','unreflect','permuteRectangles','rn2','displayRn2'].map(name=>[name,effect(name)])),

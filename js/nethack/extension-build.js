@@ -15,16 +15,44 @@ function luaArgument(value) {
     return '{' + Object.entries(value).map(([key,v]) => '[' + luaArgument(key) + ']=' + luaArgument(v)).join(',') + '}';
 }
 
-export function buildExtensionLevel(env, L, filename, installed, moduleId, level) {
-    const G = gameGlobals(env), call = name => env.resolve(name);
-    const literal = env.services.literal, args = (op,values) => 'des.' + op + '(' + values.map(luaArgument).join(',') + ')';
-    function executeLua(source) {
-        const top = call('lua_gettop')(L);
+function executeLua(env,L,source,label) {
+    const call = name => env.resolve(name), top = call('lua_gettop')(L);
+    try {
+        if (call('luaL_loadstring')(L,env.services.literal(source)) || call('lua_pcallk')(L,0,0,0,0n,0))
+            throw Error(label + ': ' + env.memory.readString(Number(call('lua_tolstring')(L,-1,0))));
+    } finally { call('lua_settop')(L,top); }
+}
+
+export function runtimeTrap(env,G,...args) {
+    const call = (name,...args) => env.resolve(name)(...args);
+    const L = Number(G('gl').luacore);
+    if (!L) throw Error('No runtime Lua state for des.trap');
+    const gx = G('gx'), gy = G('gy'), gc = G('gc');
+    const saved = [Number(gc.coder),gx.xstart,gx.xsize,gy.ystart,gy.ysize];
+    const [spec,x,y] = args;
+    const pos = Array.isArray(x) ? x : spec?.coord ?? (spec && typeof spec === 'object' ? [spec.x,spec.y] : [x,y]);
+    const before = new Map();
+    for (let t=G('gf').ftrap; t; t=t.ntrap) before.set(Number(t),[t.ttyp,t.tseen]);
+    env.transport.scoped(() => {
+        const size = env.ctypes.size('struct sp_coder'), coder = env.transport.stackAlloc(size);
+        env.services.memset(coder,0,size);
         try {
-            if (call('luaL_loadstring')(L,literal(source)) || call('lua_pcallk')(L,0,0,0,0n,0))
-                throw Error(filename + ': ' + env.memory.readString(Number(call('lua_tolstring')(L,-1,0))));
-        } finally { call('lua_settop')(L,top); }
+            [gc.coder,gx.xstart,gx.xsize,gy.ystart,gy.ysize] = [coder,0,80,0,21];
+            executeLua(env,L,'des.trap('+args.map(luaArgument).join(',')+')','des.trap');
+        } finally {
+            [gc.coder,gx.xstart,gx.xsize,gy.ystart,gy.ysize] = saved;
+        }
+    });
+    for (let t=G('gf').ftrap; t; t=t.ntrap) {
+        const previous = before.get(Number(t));
+        if (!previous || t.ttyp!==previous[0] || t.tseen!==previous[1] || (t.tx===pos[0] && t.ty===pos[1]))
+            call('newsym',t.tx,t.ty);
     }
+}
+
+export function buildExtensionLevel(env, L, filename, installed, moduleId, level) {
+    const G = gameGlobals(env);
+    const args = (op,values) => 'des.' + op + '(' + values.map(luaArgument).join(',') + ')';
     const closeInventory = [];
     function apply(op) {
         if (op.name === 'endContents') return closeInventory.pop()?.();
@@ -34,7 +62,7 @@ export function buildExtensionLevel(env, L, filename, installed, moduleId, level
             setMapDescription(env,{x:x + G('gx').xstart, y:y + G('gy').ystart, ...rest});
             return;
         }
-        if (op.name !== 'object' && op.name !== 'monster') return executeLua(op.source);
+        if (op.name !== 'object' && op.name !== 'monster') return executeLua(env,L,op.source,filename);
         let created, close;
         env.builderEntity = (kind,ptr) => {
             if (kind === op.name && ptr) created = ptr;
@@ -45,7 +73,7 @@ export function buildExtensionLevel(env, L, filename, installed, moduleId, level
             return true;
         };
         try {
-            executeLua(op.source);
+            executeLua(env,L,op.source,filename);
         } finally {
             delete env.builderEntity;
             delete env.deferBuilderClose;

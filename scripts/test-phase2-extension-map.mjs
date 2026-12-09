@@ -108,6 +108,29 @@ let record = await command(initial, '\x168\n');
 assert.equal(record.game.manifest.currentLevel, quarry);
 assert.equal(record.game.parts[quarry].map.columns.terrain[seam], 'secret door');
 
+// A hall boulder has filled the first hole. The stock end-turn listener sees
+// the newly closed hall door and resets the puzzle while the hero is outside.
+{
+    const plugged = structuredClone(record), board = plugged.game.parts[quarry];
+    const puzzle = plugged.game.parts.global.extensions[moduleState].moduleState.quendor;
+    const [{x,y}] = puzzle.hall_holes, hole = 'trap:'+x+':'+y, block = 'object:'+puzzle.hall_boulders[0];
+    delete board.entities.traps[hole];
+    board.ordering.traps = board.ordering.traps.filter(id => id !== hole);
+    delete board.entities.objects[block];
+    board.ordering.floorObjects = board.ordering.floorObjects.filter(id => id !== block);
+    for (const pile of board.ordering.piles) pile.objects = pile.objects.filter(id => id !== block);
+    board.ordering.piles = board.ordering.piles.filter(pile => pile.objects.length);
+    puzzle.hall_filled = [{x,y}];
+    puzzle.hall_door_closed = false;
+    const reset = await command(plugged,'.'), restored = reset.game.parts[quarry];
+    assert.deepEqual(restored.entities.traps[hole],record.game.parts[quarry].entities.traps[hole]);
+    assert.deepEqual(restored.flags,board.flags);
+    const resetPuzzle = reset.game.parts.global.extensions[moduleState].moduleState.quendor;
+    assert.deepEqual(resetPuzzle.hall_filled,[]);
+    assert.deepEqual(resetPuzzle.hall_boulders.map(id => restored.entities.objects['object:'+id].position),
+        puzzle.hall_starts.map(({x,y}) => [x,y]));
+}
+
 // Position the hero next to the seam and inside the hall. The normal turn
 // boundary runs Quendor's listeners; each call starts a fresh engine.
 function place(x, y) {
