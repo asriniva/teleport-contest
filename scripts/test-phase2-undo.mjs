@@ -75,6 +75,18 @@ try {
 } finally { rebound.session.close(); }
 // A saved key layout can differ from the rc file after an in-game option change.
 const baseRecord = JSON.parse(readFileSync(new URL('../phase2/example/base.livesnap.json', import.meta.url)));
+for (const redo of [false, true]) {
+    const record = structuredClone(baseRecord);
+    record.game.parts.global.gameplayFlags.messageRules = [{pattern:'anything to zap', action:'hide'}];
+    const { session } = await importLivesnap(record);
+    try {
+        // Remove the rule through the full options menu, then rewind that move.
+        play(session, '..s.#optionsfull\n       b\nra\nx' + ctrlZ);
+        if (redo) play(session, '#redo\n');
+        const row = session.step('z').screen.cells[0].map(cell => cell.ch).join('');
+        assert.equal(row.includes('anything to zap'), redo);
+    } finally { session.close(); }
+}
 for (const [rc, layout, keys] of [
     ['number_pad:1', 'numeric keypad', '4n1' + ctrlZ],
     ['number_pad:2', 'numeric keypad with pc compatibility', '2n1' + ctrlZ],

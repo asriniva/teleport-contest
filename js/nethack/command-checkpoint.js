@@ -44,6 +44,7 @@ export function captureCommand(program) {
     const cannibalismMove = env.lastCannibalismCheckMove.value;
     const mealHunger = env.savedMealHunger;
     const bindingChanges = env.commandBindingChanges?.size ? [...env.commandBindingChanges] : undefined;
+    const restoreRegexHandles = env.captureRegexHandles();
     const restoreHiliteMenu = env.captureHiliteMenu();
     const conduct = env.undoConduct;
     const glyphPreferences=env.customGlyphPreferences;
@@ -105,6 +106,7 @@ export function captureCommand(program) {
         env.lastCannibalismCheckMove.value = cannibalismMove;
         env.savedMealHunger = mealHunger;
         env.commandBindingChanges = bindingChanges && new Map(bindingChanges);
+        restoreRegexHandles();
         restoreHiliteMenu();
         env.undoConduct = conduct;
         env.customGlyphPreferences=glyphPreferences;

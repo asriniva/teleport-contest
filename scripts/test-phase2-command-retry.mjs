@@ -5,6 +5,7 @@ import {captureCommand} from '../js/nethack/command-checkpoint.js';
 import {captureMapDescriptions, getMapDescription, setMapDescription} from '../js/nethack/map-descriptions.js';
 import {restoreLivesnap,validateLivesnap} from '../js/nethack/livesnap-import.js';
 import {readHistory} from '../js/nethack/livesnap-presentation.js';
+import {writeOptions} from '../js/nethack/livesnap-options.js';
 import {readContext} from '../js/nethack/livesnap-context.js';
 import {eatContext} from '../js/nethack/bindings/eat.js';
 import {enumIndex,gameGlobals} from '../js/nethack/livesnap-state.js';
@@ -201,3 +202,22 @@ assert.deepEqual([...heap.live.keys()],replacementOrder);
 assert.ok(branch());
 assert.equal(heap.live.get(addr),originalBlock);
 assert.ok(original());
+
+// A restored rule must match its own expression even if another rule reused its address.
+const setRule = (pattern, action) => writeOptions(env, {...record.game.parts.global.gameplayFlags,
+    messageRules: [{pattern, action}]});
+const matching = () => ['You walk.', 'The door opens.'].map(message =>
+    env.resolve('msgtype_type')(env.services.literal(message), 0));
+setRule('^You', 'hide');
+const hiding = captureCommand(program);
+setRule('^The', 'stop for acknowledgement');
+const stopping = captureCommand(program);
+assert.deepEqual(matching(), [0, 3]);
+assert.ok(hiding());
+assert.deepEqual(matching(), [2, 0]);
+setRule('door', 'suppress repeats');
+assert.deepEqual(matching(), [0, 1]);
+assert.ok(stopping());
+assert.deepEqual(matching(), [0, 3]);
+assert.ok(hiding());
+assert.deepEqual(matching(), [2, 0]);
