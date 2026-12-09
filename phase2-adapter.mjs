@@ -55,7 +55,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     const retryFromLaunch = {}, reachedRestoredCommand = {};
     const pendingSpaces = [];
     const recentCommands = new Map(), spacedCommands = new Map();
-    let commandSequence = 0, commandsSinceCapture = 0;
+    let commandsSinceCapture = 0;
     // Before the first command the player may still select a module.
     const usesExtensions = () => opened.program.environment.extensions.installed
         || (position < 0 && config.jsModules?.length);
@@ -64,18 +64,19 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         if (opened?.program.environment.luaLookupUndo) opened.program.environment.luaLookupUndo.length = 0;
         recentCommands.clear();
         spacedCommands.clear();
-        commandSequence = 0;
     }
     function rememberCommand(point) {
         if (!point || point.end !== nextKey) return;
         const captured = { restore: retry, extensionIndex };
         recentCommands.set(point, captured);
         if (recentCommands.size > 4) recentCommands.delete(recentCommands.keys().next().value);
-        const spacedInterval = Math.ceil(limit / (usesExtensions() ? 3 : 12));
-        if (commandSequence++ % spacedInterval === 0) {
-            spacedCommands.set(point, captured);
-            if (spacedCommands.size > 4) spacedCommands.delete(spacedCommands.keys().next().value);
-        }
+        // Counts and prompts change how often we capture. Keep the older
+        // checkpoints spread across the retained moves regardless of that rate.
+        const cutoff = history[position - Math.ceil(limit / 3)];
+        for (const prior of spacedCommands.keys())
+            if (!cutoff || prior.end > cutoff.end) return;
+        spacedCommands.set(point, captured);
+        if (spacedCommands.size > 4) spacedCommands.delete(spacedCommands.keys().next().value);
     }
     let pendingPhase, insideEditor = false, allowPreview = true;
     function discardPending() {
