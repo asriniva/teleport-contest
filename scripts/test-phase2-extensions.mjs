@@ -37,6 +37,23 @@ for (const levels of [null, [], {'../oracle'() {}}, {oracle: 1}]) {
     assert.throws(() => createExtensionCatalogue([simple]).install(invalid, {}), /level/);
 }
 const state = catalog.exportState();
+{
+    const floor = {id:'first', completionState:'solved', build() {}};
+    function installFloors(first, second) {
+        const definition = {nativeRole:'sokoban', direction:'up', levels:[
+            {...floor, ...first}, {...floor, id:'second', ...second}
+        ]};
+        return createExtensionCatalogue([simple]).install(new Map([['simple',
+            {...namespaces.get('simple'), definition}]]), {});
+    }
+    for (const completionState of [undefined, null, '!', 12])
+        assert.throws(() => installFloors({completionState}, {}), /completionState/);
+    for (const field of ['floatState','reflectionState','stashState']) {
+        assert.throws(() => installFloors({[field]:'A'}, {}), new RegExp(field));
+        assert.throws(() => installFloors({[field]:'shared'}, {[field]:'shared'}), new RegExp(field));
+        installFloors({[field]:'first_key'}, {[field]:'second_key'});
+    }
+}
 assert.deepEqual(state.modules.map(m=>m.id),['quendor','simple']);
 assert.deepEqual([state.objectTypes.length,state.monsterTypes.length,state.artifactTypes.length],[6,5,1]);
 assert.equal(state.moduleState.quendor.schema_version,5);

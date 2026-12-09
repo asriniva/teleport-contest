@@ -53,10 +53,20 @@ export function installExtensions(choices, namespaces, host, recordStateWrite, o
             if (nativeRole !== 'sokoban' || direction !== 'up' || !Array.isArray(levels) || levels.length < 1 || levels.length > 5)
                 throw new TypeError(id + ': invalid Sokoban definition');
             const ids = new Set();
+            const stateKeys = {floatState:new Set(), reflectionState:new Set(), stashState:new Set()};
             for (const level of levels) {
                 if (!/^[a-z][a-z0-9-]{1,31}$/.test(level.id) || ids.has(level.id) || typeof level.build !== 'function')
                     throw new TypeError(id + ': invalid level ' + level.id);
                 ids.add(level.id);
+                if (typeof level.completionState !== 'string' || !segments.test(level.completionState))
+                    throw TypeError(id + ': invalid completionState for ' + level.id);
+                for (const [field, used] of Object.entries(stateKeys)) {
+                    const key = level[field];
+                    if (key === undefined) continue;
+                    if (typeof key !== 'string' || !segments.test(key) || used.has(key))
+                        throw TypeError(id + ': invalid or duplicate ' + field + ' for ' + level.id);
+                    used.add(key);
+                }
             }
             definitions.set(id, ns.definition);
             for (const level of levels) builders.set(level.id + '.lua', {moduleId:id, level});
