@@ -52,10 +52,11 @@ export function enableCommands(environment, layouts) {
     group.services.noteDefaultBinding = (key, command) => (environment.alternateCommandBindings ??= new Map()).set(key, command);
     group.services.noteCommandBinding = (key, previous, command) => {
         const changes = environment.commandBindingChanges ??= new Map();
-        const original = changes.get(key) ?? (previous
-            ? Number(ctypes.getField('Cmd_bind', previous, 'cmd', 'struct ext_func_tab *')) : 0);
+        const prior = changes.get(key), layout = environment.commandBindingLayout(key);
+        const active = previous ? Number(ctypes.getField('Cmd_bind', previous, 'cmd', 'struct ext_func_tab *')) : 0;
+        const original = prior && (layout === prior.layout || active === prior.command) ? prior.original : active;
         if (original === command) changes.delete(key);
-        else changes.set(key, original);
+        else changes.set(key, {original, command, layout});
     };
     nativeStateFor(environment).repeatCommands = group.services.repeatCommands;
     environment.repeatCommandEntries = () => group.services.repeatCommands.entries;

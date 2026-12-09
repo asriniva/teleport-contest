@@ -116,6 +116,25 @@ for (const [rc, layout, keys] of [
         finally { restored.session.close(); }
     } finally { session.close(); }
 }
+{
+    const record = structuredClone(baseRecord);
+    const flags = record.game.parts.global.gameplayFlags;
+    flags.directionKeyLayout = 'numeric keypad';
+    flags.commandBindings = [{key:'h', command:'inventory'}];
+    const { session } = await importLivesnap(record);
+    try {
+        play(session, 'Oba\x1bObd\x1b');
+        session.step(ctrlZ);
+        const hidden = await session.exportLivesnap();
+        assert.ok(!hidden.game.parts.global.gameplayFlags.commandBindings?.some(b => b.key === 'h'));
+        play(session, '#redo\n');
+        const active = await session.exportLivesnap();
+        assert.deepEqual(active.game.parts.global.gameplayFlags.commandBindings, flags.commandBindings);
+        const resumed = await importLivesnap(active);
+        try { assert.deepEqual(resumed.session.step('h'), session.step('h')); }
+        finally { resumed.session.close(); }
+    } finally { session.close(); }
+}
 for (const menu of ['', 'OPTIONS=extmenu']) {
     const rc = config.nethackrc + '\n' + menu + '\n';
     const control = await start({ nethackrc: rc });

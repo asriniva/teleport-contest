@@ -69,17 +69,21 @@ export function readOptions(env) {
             if(pointer(at+fields.cmd.offset))active.set(view.getUint8(at+fields.key.offset),at);
         const tracked=new Map(env.commandBindingChanges);
         for(const [byte,original] of env.alternateCommandBindings??[])
-            if(!active.has(byte) && !tracked.has(byte))tracked.set(byte,original);
-        for(const [byte,original] of [...tracked].sort(([a],[b])=>a-b)){
+            if(!active.has(byte) && !tracked.has(byte))tracked.set(byte,{original});
+        for(const [byte,change] of [...tracked].sort(([a],[b])=>a-b)){
             const at=active.get(byte), cmd=at && pointer(at+fields.cmd.offset);
             let command='nothing';
             if(cmd){
-                if(cmd===original || !view.getUint8(at+fields.userbind.offset)
-                    || view.getUint8(cmd+commandFields.key.offset)!==byte)continue;
+                const explicit=view.getUint8(at+fields.userbind.offset);
+                // Restoring a covered key clears its native userbind flag.
+                if(cmd===change.original || (explicit ? view.getUint8(cmd+commandFields.key.offset)!==byte
+                    : cmd!==change.command || env.commandBindingLayout(byte)!==change.layout))continue;
                 command=env.memory.readString(pointer(cmd+commandFields.ef_txt.offset));
                 const param=pointer(at+fields.param.offset);
+                if(!param && (view.getUint32(cmd+commandFields.flags.offset,true)&16384))
+                    throw Error('Unrepresentable command binding: '+command+' has lost its parameter');
                 if(param)command+='('+env.memory.readString(param)+')';
-            } else if(!original)continue;
+            } else if(!change.original)continue;
             const key=env.memory.readString(Number(env.resolve('key2txt')(byte,buf)));
             if(!out.commandBindings?.some(binding=>binding.key===key))
                 (out.commandBindings??=[]).push({key,command});

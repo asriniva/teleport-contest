@@ -146,6 +146,16 @@ export function enableOptions(environment, layouts) {
         nativeViews = createNativeRecordViews(environment),
         gp = nativeViews.record('struct instance_globals_p', environment.requireGlobal('gp'));
     const cmd = nativeViews.record('struct instance_globals_c', environment.requireGlobal('gc')).Cmd;
+    // Identify only the layout switches which affect this key in reset_commands.
+    environment.commandBindingLayout = key => {
+        const ascii = key & 127;
+        if (cmd.num_pad) {
+            if (key === 176 && cmd.pcHack_compat) return 'pc meta-0';
+            if (cmd.phone_layout && '123789'.includes(String.fromCharCode(ascii))) return 'phone digit';
+            return 'keypad';
+        }
+        return cmd.swap_yz && [25, 26].includes(ascii & 31) ? 'vi swapped y/z' : 'vi';
+    };
     environment.undoOptions = () => ({
         enabled: Boolean(memory.HEAPU8[undo]),
         numberPad: Boolean(cmd.num_pad),

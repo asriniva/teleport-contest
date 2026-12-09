@@ -56,6 +56,7 @@ const keypad={...flags,directionKeyLayout:'numeric keypad',commandBindings:[bind
 writeOptions(env,keypad);
 assert.ok(options().commandBindings.some(b=>b.key==='4'&&b.command==='nothing'));
 assert.ok(old());
+bind(122,'inventory');
 const swapped={...flags,directionKeyLayout:'vi with y-z swap',commandBindings:[binding('z','zap')]};
 writeOptions(env,swapped);
 const withZap=captureCommand(program);
@@ -64,4 +65,9 @@ assert.ok(old());
 assert.deepEqual(options().commandBindings,[alternate]);
 assert.ok(withZap());
 assert.deepEqual(options().commandBindings,[swapped.commandBindings[0],alternate]);
+assert.ok(old());
+writeOptions(env,{...keypad,commandBindings:[binding('h','toggle(time)')]});
+writeOptions(env,flags);
+writeOptions(env,{...keypad,commandBindings:[]});
+assert.throws(options,/toggle has lost its parameter/);
 console.log('Livesnap command overrides, menu and special keys, unbinding, checkpoints and validation passed.');
