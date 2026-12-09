@@ -2654,6 +2654,8 @@ function parseautocomplete(autocomplete,condition)
         (autocomplete=C.trimspaces(autocomplete));
         (condition=C.i8(Number(!(condition))));
     }
+    /* History commands are always entered in full. */
+    if (!C.strcmp(autocomplete, C.literal("undo")) || !C.strcmp(autocomplete, C.literal("redo"))) return;
     /* find and modify the extended command */
     for((efp=C.extcmdlist);R60(efp);((efp=C.ptr((efp+Number(C.sizes["struct ext_func_tab"]))))-Number(C.sizes["struct ext_func_tab"]))) {
         if(Number(!(C.strcmp(autocomplete,R60(efp))))) {

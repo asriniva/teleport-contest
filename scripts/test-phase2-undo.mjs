@@ -94,6 +94,15 @@ for (const [rc, layout, keys] of [
             assert.deepEqual(await restored.session.step(key), await control.session.step(key));
     } finally { await restored.session.close(); await control.session.close(); }
 }
+for (const menu of ['', 'OPTIONS=extmenu']) {
+    const rc = config.nethackrc + '\n' + menu + '\n';
+    const control = await start({ nethackrc: rc });
+    const configured = await start({ nethackrc: rc + 'AUTOCOMPLETE=undo,redo\n' });
+    try {
+        for (const key of '.#und\x1b\x1b#red')
+            assert.deepEqual(configured.session.step(key), control.session.step(key));
+    } finally { configured.session.close(); control.session.close(); }
+}
 const disabled = await start({ nethackrc: config.nethackrc + '\nOPTIONS=!undo\n' });
 try {
     const suspended = disabled.session.step(ctrlZ);
