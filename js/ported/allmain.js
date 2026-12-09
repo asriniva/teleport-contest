@@ -575,7 +575,7 @@ export function resumeCommand(C)
     continueMoveloop(C);
 }
 
-function continueMoveloop(C)
+export function continueMoveloop(C)
 {
     const turn = () => moveloop_core(C);
     for (;;) {

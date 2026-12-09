@@ -105,8 +105,10 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     let savedTableSizes;
     if (saved?.enabledModules.length && kinds.every(kind => Array.isArray(identities?.[kind + 'Types'])))
         savedTableSizes = Object.fromEntries(kinds.map(kind => [kind, identities[kind + 'Types'].length]));
-    function suspend(promise) {
-        throw new ExtensionWait(promise);
+    function suspend(promise, endTurnEntry) {
+        const wait = new ExtensionWait(promise);
+        wait.endTurnEntry = endTurnEntry;
+        throw wait;
     }
 
     function attachExtensions(env) {
@@ -161,7 +163,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             }
             // Reserve the parent slot first. A native effect can call another
             // listener and suspend before this listener has completed.
-            suspend(Promise.resolve(execute(entry)).then(value => { entry.value = structuredClone(value); }));
+            suspend(Promise.resolve(execute(entry)).then(value => { entry.value = structuredClone(value); }),
+                key === 'event:end_turn' ? entry : undefined);
         };
     }
 
@@ -401,13 +404,14 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         return true;
     }
 
-    function advance(resumingHook = false) {
+    function advance(resumingHook = false, finishTurn) {
         const previousPhase = phase;
-        cancelled = false;
+        if (!finishTurn) cancelled = false;
         phase = 'terminal';
         try {
             let status;
-            if (resumingHook || (previousPhase === 'command' && opened)) {
+            if (finishTurn) status = runHistoricalCommands(finishTurn);
+            else if (resumingHook || (previousPhase === 'command' && opened)) {
                 const point = history[position];
                 const beginsCount = point?.options.enabled && nextKey === point.end && keys.length === nextKey + 1
                     && (point.options.numberPad ? keys[nextKey] === 'n' : /^[0-9]$/.test(keys[nextKey]));
@@ -451,6 +455,9 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 return advance();
             }
             if (error instanceof ExtensionWait) return error.ready.then(() => {
+                // Module state writes are already applied. Native effects require replay.
+                if (error.finishTurn && error.endTurnEntry.value?.ops.every(op => op.name === 'stateWrite'))
+                    return advance(false, error.finishTurn);
                 if (rewindCommand()) return advance(true);
                 opened = phase = undefined;
                 return advance();
