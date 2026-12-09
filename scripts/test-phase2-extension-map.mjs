@@ -215,6 +215,18 @@ const landed = await command(raft,'<');
 assert.deepEqual(landed.game.parts.global.hero.position,[5,1]);
 assert.ok(!landed.game.parts.global.hero.inWater);
 
+// A saved raft coordinate in stone cannot bypass a blocked transfer landing.
+const blocked = structuredClone(initial), blockedMod = blocked.config.jsModules[0];
+blockedMod.files[blockedMod.entry] = blockedMod.files[blockedMod.entry].replace('export function install(api) {', `export function install(api) {
+    api.on('hero_climb', async () => {
+        await api.transfer('quarry', '', [1,0]);
+        return false;
+    });
+    api.on('level_travel', () => api.state.set('quarry_raft', [1,0]));`);
+const diverted = await command(blocked, '<');
+assert.equal(diverted.game.parts[quarry].map.columns.terrain[1], 'stone');
+assert.deepEqual(diverted.game.parts.global.hero.position, [3,2]);
+
 // Mark the egg as abandoned, as if the hero had picked it up and dropped it.
 // The module's actual level_leave hook sends it, and its level_travel hook
 // retrieves it from the floor and puts it in the pirate's sack on arrival.

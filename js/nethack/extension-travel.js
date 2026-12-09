@@ -44,7 +44,7 @@ export function installPendingTransfer(env, saved) {
         gameGlobals(env)('gd').dfr_post_msg = env.resolve('dupstr')(env.services.literal(encodeNativeText(message)));
 }
 
-export function extensionTransfer(env, floatingAt) {
+export function extensionTransfer(env) {
     const G = gameGlobals(env), views = createNativeRecordViews(env);
     const hero = G('u', 'struct you'), level = G('svl').level;
     const call = (name, ...args) => env.resolve(name)(...args);
@@ -68,7 +68,7 @@ export function extensionTransfer(env, floatingAt) {
         env.pendingExtensionTransfer = undefined;
         if (!pending?.at || hero.uz.dnum !== pending.dnum || hero.uz.dlevel !== pending.dlevel) return;
         let [x, y] = pending.at;
-        if (level.monsters[x][y] || (level.locations[x][y].typ < enumIndex('terrain', 'door') && !floatingAt(x, y))) {
+        if (level.monsters[x][y] || (level.locations[x][y].typ < enumIndex('terrain', 'door') && !env.extensionWaterSupport(x, y))) {
             const found = env.transport.scoped(() => {
                 const near = views.record('struct nhcoord', env.transport.stackAlloc(env.ctypes.size('coord')));
                 if (call('enexto', Number(near), x, y, 0)) return [near.x, near.y];

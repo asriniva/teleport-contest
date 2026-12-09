@@ -192,7 +192,7 @@ export function extensionGame(env, scope = {}) {
             call('display_nhwindow', win, 0);
             call('destroy_nhwindow', win);
         },
-        transfer:extensionTransfer(env,floatingAt),
+        transfer:extensionTransfer(env),
         monsterTransfer(owner,namespace,id,levelId,x,y) {
             if (!inMap(x,y)) return false;
             const current=ownedMonster(namespace,id);
