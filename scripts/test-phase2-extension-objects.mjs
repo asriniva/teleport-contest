@@ -19,6 +19,60 @@ for(const [from,to,error] of [
         try {for(const key of '?\nnny ')await game.session.step(key);} finally {await game.session.close();}
     },error);
 }
+// Another enabled module may consume an artifact. Its defining module can reclaim it.
+{
+    const config = structuredClone(saved.config);
+    const quendor = config.jsModules[0];
+    quendor.files[quendor.entry] = quendor.files[quendor.entry].replace('export function install(api) {', `export function install(api) {
+        api.on('cmd_before', async command => {
+            if (command !== 'search') return;
+            const {x,y} = api.hero();
+            const egg = await api.createObject({id:'quendor:jeweled_egg', artifact:'quendor:egg_artifact'}, x, y);
+            if (!egg) throw Error('Cannot create the egg');
+        });`);
+    const collector = {id:'collector', name:'Collector', version:1, description:'', entry:'index.mjs', defaultEnabled:true};
+    config.jsModules.push({id:collector.id, entry:collector.entry, files:{
+        'module.json':JSON.stringify(collector),
+        'index.mjs':`export function install(api) {
+            api.on('cmd_before', async command => {
+                if (command !== 'wait') return;
+                const {x,y} = api.hero();
+                const egg = api.objects_at(x,y).find(obj => obj.artifact === 'quendor:egg_artifact');
+                if (!egg || !await api.consume(egg.oid)) throw Error('Cannot consume the egg');
+            });
+        }`,
+    }});
+    config.nethackrc = config.nethackrc.replace('mods:quendor', 'mods:quendor collector');
+    function eggState(save) {
+        const {parts,manifest} = save.game;
+        const artifact = 'mod:quendor:egg_artifact';
+        return [parts.global.progress.artifacts[artifact],
+            Object.values(parts[manifest.currentLevel].entities.objects).filter(o => o.artifact === artifact)];
+    }
+    const {session} = await createSession(config);
+    try {
+        for (const key of '?\nnny s') await session.step(key);
+        const placed = eggState(await session.exportLivesnap());
+        assert.deepEqual(placed[0], {exists:true, found:true, levelDefined:true});
+        assert.equal(placed[1].length, 1);
+        await session.step('.');
+        const kept = await session.exportLivesnap();
+        assert.deepEqual(eggState(kept), [{exists:true, found:true}, []]);
+        await session.step('\x1a');
+        assert.deepEqual(eggState(await session.exportLivesnap()), placed);
+        for (const key of '#redo\n') await session.step(key);
+        assert.deepEqual(eggState(await session.exportLivesnap()), eggState(kept));
+        const resumed = await importLivesnap(kept);
+        try {
+            await resumed.session.step('s');
+            const reclaimed = eggState(await resumed.session.exportLivesnap());
+            assert.deepEqual(reclaimed[0], placed[0]);
+            assert.equal(reclaimed[1].length, 1);
+            assert.notEqual(reclaimed[1][0].id, placed[1][0].id);
+        } finally { await resumed.session.close(); }
+    } finally { await session.close(); }
+}
+
 const mod=saved.config.jsModules[0];
 mod.files[mod.entry]=mod.files[mod.entry].replace("like: 'large box'", "like: 'LARGE BOX'").replace('export function install(api) {',`export function install(api) {
 api.on('hero_climb', async ({at})=>{

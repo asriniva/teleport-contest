@@ -98,7 +98,7 @@ export function extensionObjectActions(env, G, views, objectView, monsterView, o
         call('newsym',m.mx,m.my);
         return true;
     }
-    function consume(owner, id) {
+    function consume(id) {
         const obj=findObject(id);
         if (!obj) return false;
         let root=obj;
@@ -108,7 +108,7 @@ export function extensionObjectActions(env, G, views, objectView, monsterView, o
         const weaponSlots=0x700n; // W_WEP | W_QUIVER | W_SWAPWEP
         if (carried && obj===root && (obj.owornmask & ~weaponSlots)) return false;
         const artifact=env.extensionTypes?.find('artifact',obj.oartifact);
-        const info=artifact?.key.startsWith('mod:'+owner+':') && artifactState(artifact.cIndex);
+        const info=artifact && artifactState(artifact.cIndex);
         if (Number(root)!==Number(obj)) {
             const container=obj.v.v_ocontainer;
             if (obj.quan>1n) {obj.quan--;obj.owt=call('weight',Number(obj));}

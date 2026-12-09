@@ -479,7 +479,7 @@ export function extensionGame(env, scope = {}) {
         sendObject:asyncEffect('sendObject',owner),
         passage: async text => effect('passage')(passageLines(text)),
         createObject:asyncEffect('createObject',namespace),
-        consume:asyncEffect('consume',namespace),
+        consume:asyncEffect('consume'),
         markPrize:id=>effect('markPrize')(owner,id),
         setLock:asyncEffect('setLock',namespace)});
     return {apiFor,dispatch,captureCommand,recordStateWrite:(id,key,value)=>journals.at(-1)?.ops.push({name:'stateWrite',args:[id,key,value]})};
