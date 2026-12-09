@@ -6,7 +6,7 @@ import { setMapDescription } from './map-descriptions.js';
 import { runtimeTrap } from './extension-build.js';
 import { extensionMap } from './extension-map.js';
 import { permuteRectangles } from './extension-permute.js';
-import { encodeNativeText, gameGlobals, enumKey, enumIndex } from './livesnap-state.js';
+import { decodeNativeText, encodeNativeText, gameGlobals, enumKey, enumIndex } from './livesnap-state.js';
 import { nativeStateFor } from './native/state-bridge.js';
 import { createNativeRecordViews } from './native/record-views.js';
 
@@ -22,7 +22,7 @@ export function extensionGame(env, scope = {}) {
     const u = G('u','struct you'), level = G('svl').level;
     const floorGrid = level.objects.address, pointerSize = env.ctypes.size('struct obj *');
     const installed = () => env.extensions.installed;
-    const text = p => p ? env.memory.readString(Number(p)) : null;
+    const text = p => p ? decodeNativeText(env.memory.readString(Number(p))) : null;
     const call = (name,...args) => env.resolve(name)(...args);
     const objectClasses = env.requireGlobal('objects'), descriptors = env.requireGlobal('obj_descr');
     function object(o) {
@@ -218,7 +218,7 @@ export function extensionGame(env, scope = {}) {
         monsterName(owner,id,name) {
             const m=ownedMonster(owner,id);
             if(!m || typeof name!=='string' || !name) return false;
-            call('christen_monst',Number(m),env.services.literal(name));
+            call('christen_monst',Number(m),env.services.literal(encodeNativeText(name)));
             call('newsym',m.mx,m.my);
             return true;
         },

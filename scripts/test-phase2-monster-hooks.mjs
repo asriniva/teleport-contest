@@ -334,6 +334,7 @@ await exercise((env,g)=>{
 console.log('Verified native attack slots, post-death observers, lit grue flight and canary recovery.');
 
 const levelId=record.game.manifest.currentLevel, g=record.game.parts[levelId].entities.monsters['monster:40'];
+record.game.parts[levelId].entities.objects[g.inventory[0]].extra.givenName='Renée ☾';
 g.statuses.peaceful=true;record.game.parts.global.hero.position=[63,6];
 const mod=record.config.jsModules[0];
 mod.files[mod.entry]=mod.files[mod.entry].replace('export function install(api) {',`export function install(api) {
@@ -341,6 +342,7 @@ api.on('hero_climb',async()=>{
  const m=api.monster;
  if(m.current(82)!==null || await m.name(82,'bat') || (await m.anger(82)))throw Error('Foreign monster admitted');
  api.state.set('test_spotted',api.monsters().map(m=>m.mid));
+ if(m.inventory(40)[0].called!=='Renée ☾')throw Error('Inventory name changed');
  api.state.set('test_pack',m.inventory(40).map(o=>o.oid));
  const box=await api.createObject({id:'sack'},63,6);
  const coin=await api.createObject({id:'gold piece',quantity:17},63,6);
@@ -353,7 +355,7 @@ api.on('hero_climb',async()=>{
  if(await m.take(40,coin.oid) || await m.stow(40,box.oid,box.oid))throw Error('Invalid transfer accepted');
  api.state.set('test_box',box.oid);
  api.state.set('test_coin',coin.oid);
- if(!await m.name(40,'a test Guardian') || !await m.anger(40) || await m.anger(40) || !await m.flee(40,12))throw Error('Guardian action refused');
+ if(!await m.name(40,'Gardien ☾') || m.current(40).called!=='Gardien ☾' || !await m.anger(40) || await m.anger(40) || !await m.flee(40,12))throw Error('Guardian action refused');
  if(!await m.remove(66,true) || m.current(66)!==null)throw Error('Second Guardian removal failed');
  return false;
 });`);
@@ -361,7 +363,7 @@ const {session}=await importLivesnap(record);
 try{
  await session.step('<');
  const out=await session.exportLivesnap(),level=out.game.parts[levelId],m=level.entities.monsters['monster:40'];
- assert.equal(m.extra.givenName,'a test Guardian');assert.ok(!m.statuses.peaceful);assert.ok(m.fleeTurns>0);
+ assert.equal(m.extra.givenName,'Gardien ☾');assert.ok(!m.statuses.peaceful);assert.ok(m.fleeTurns>0);
  assert.ok(!level.entities.monsters['monster:66']);
  const moduleState=out.game.parts.global.extensions['ai.mazesofmenace.phase2.modules.v1'].moduleState.quendor;
  assert.deepEqual(moduleState.test_pack,g.inventory.map(s=>Number(s.slice(7))));
