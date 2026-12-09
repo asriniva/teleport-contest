@@ -29,6 +29,22 @@ const draws = observations.flatMap(obs => obs.rng);
 assert.deepEqual(draws, example.reference.rng.slice(0, draws.length));
 await fromBase.session.close();
 
+// Inventory merging compares spe even for potions whose wire fields describe only their origin.
+{
+    const {session} = await importLivesnap(base);
+    let copy;
+    try {
+        await advance(session,'\x17uncursed +7 potion of fruit juice\n');
+        const saved = await session.exportLivesnap();
+        const potions = r => Object.values(r.game.parts.global.entities.objects).filter(o => o.type === 'potion of fruit juice');
+        assert.equal(potions(saved)[0].unmodeledState.spe,7);
+        copy = (await importLivesnap(saved)).session;
+        for (const key of '\x17uncursed +0 potion of fruit juice\n')
+            assert.deepEqual(await copy.step(key), await session.step(key));
+        assert.equal(potions(await copy.exportLivesnap()).length,2);
+    } finally { await copy?.close(); await session.close(); }
+}
+
 const entered = await advance(original.session, '\x162\n');
 const record = await original.session.exportLivesnap();
 assert.deepEqual(record.game.manifest.levels.map(level=>level.levelId), ['level:1','level:2']);

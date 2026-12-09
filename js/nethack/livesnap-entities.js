@@ -149,7 +149,8 @@ function objectState(env, c, row, placement, writing) {
     transfer(c,row.condition,{damageProof:'oerodeproof',locked:'olocked',broken:'obroken',hazardActive:'otrapped'},writing,'bool');
     const kind = def.stateKind;
     const residual=(name,value)=>{ (row.unmodeledState??={})[name]=value; };
-    const maxSpe={'candelabrum':7,'stack variant':7,towel:7,'light origin':1,'magic lamp':1,venom:1,'scare monster scroll':1,'mail scroll':2,'special container':2};
+    const maxSpe={'candelabrum':7,'stack variant':7,towel:7,'light origin':1,'magic lamp':1,venom:1,'scare monster scroll':1,'mail scroll':2,'special container':2,
+        corpse:3,figurine:3,statue:7,egg:2,leash:0,'potion origin':0,'spellbook study':0,novel:0};
     const spe=c.spe>=0 && c.spe<=maxSpe[kind] ? c.spe : 0;
     if(!writing && kind in maxSpe && spe!==c.spe)residual('spe',c.spe);
     if(!writing){
@@ -171,11 +172,11 @@ function objectState(env, c, row, placement, writing) {
         else if (c.corpsenm >= 0) row.species = typeKey(env,'monster',c.corpsenm);
         if (kind === 'egg') {
             if (writing) c.spe = row.laidByHero ? 1 : row.royalJellyUpgraded ? 2 : 0;
-            else if (c.spe) row[c.spe === 1 ? 'laidByHero' : 'royalJellyUpgraded'] = true;
+            else if (spe) row[spe === 1 ? 'laidByHero' : 'royalJellyUpgraded'] = true;
         } else if (writing) c.spe = index(genders,row.gender ?? 'unspecified') + (row.historic ? 4 : 0);
         else {
-            if (c.spe & 3) row.gender = genders[c.spe & 3];
-            if (kind === 'statue' && c.spe & 4) row.historic = true;
+            if (spe & 3) row.gender = genders[spe & 3];
+            if (kind === 'statue' && spe & 4) row.historic = true;
         }
         if (!writing && kind === 'corpse' && c.recharged) row.condition.onIce = true;
     } else if (kind === 'novel' || kind === 'spellbook study') {
