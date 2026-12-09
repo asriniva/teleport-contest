@@ -49,6 +49,7 @@ export function enableCommands(environment, layouts) {
     group.services.repeatCommands = {
         entries: []
     };
+    group.services.noteDefaultBinding = (key, command) => (environment.alternateCommandBindings ??= new Map()).set(key, command);
     group.services.noteCommandBinding = (key, previous, command) => {
         const changes = environment.commandBindingChanges ??= new Map();
         const original = changes.get(key) ?? (previous

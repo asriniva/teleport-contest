@@ -94,6 +94,28 @@ for (const [rc, layout, keys] of [
             assert.deepEqual(await restored.session.step(key), await control.session.step(key));
     } finally { await restored.session.close(); await control.session.close(); }
 }
+// An import starts with the saved layout. Only a keypad transition performed
+// in the actual game can remove the default Meta-2 two-weapon binding.
+{
+    const record = structuredClone(baseRecord);
+    record.config.nethackrc += '\nOPTIONS=number_pad:1\n';
+    const { session } = await importLivesnap(record);
+    const binding = () => session.exportLivesnap().then(r => r.game.parts.global.gameplayFlags.commandBindings);
+    try {
+        assert.match(session.step('\xb2').screen.cells[0].map(c => c.ch).join(''), /two weapons/);
+        play(session, 'Obb\x1b');
+        play(session, 'Oba\x1b');
+        const removed = [{key:'M-2', command:'nothing'}];
+        assert.deepEqual(await binding(), removed);
+        session.step(ctrlZ);
+        assert.equal(await binding(), undefined);
+        play(session, '#redo\n');
+        assert.deepEqual(await binding(), removed);
+        const restored = await importLivesnap(await session.exportLivesnap());
+        try { assert.deepEqual(restored.session.step('\xb2'), session.step('\xb2')); }
+        finally { restored.session.close(); }
+    } finally { session.close(); }
+}
 for (const menu of ['', 'OPTIONS=extmenu']) {
     const rc = config.nethackrc + '\n' + menu + '\n';
     const control = await start({ nethackrc: rc });

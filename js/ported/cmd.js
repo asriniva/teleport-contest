@@ -3445,6 +3445,7 @@ export function bind_key(key, command, user)
         if (C.strncmpi((buf), (C.field(extcmd, "ext_func_tab", "ef_txt").value), C.i32((-1)))) continue;
         if (Number((C.u32((C.field(extcmd, "ext_func_tab", "flags").value & C.u32(64)))) != C.u32(0))) continue;
         if (user) C.noteCommandBinding?.(key, cmdbind_get(key), extcmd);
+        else C.noteDefaultBinding?.(key, extcmd);
         cmdbind_add(key, extcmd, user);
         if (Number((C.u32((C.field(extcmd, "ext_func_tab", "flags").value & C.u32(16384)))) != C.u32(0))) {
             if (Number(!(p))) {

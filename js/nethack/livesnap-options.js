@@ -60,14 +60,17 @@ export function readOptions(env) {
         if(!match)throw Error('Unrepresentable command binding '+line);
         (out.commandBindings??=[]).push({key:match[1],command:match[2]});
     }
-    if(env.commandBindingChanges?.size)env.transport.scoped(()=>{
+    if(env.alternateCommandBindings?.size || env.commandBindingChanges?.size)env.transport.scoped(()=>{
         const buf=env.transport.stackAlloc(128), fields=cmdAbi.records.Cmd_bind.fields;
         const commandFields=cmdAbi.records.ext_func_tab.fields, view=env.memory.view;
         const pointer=at=>Number(view.getBigUint64(at,true));
         const active=new Map();
         for(let at=Number(G('gc').Cmd.cmdbinds);at;at=pointer(at+fields.next.offset))
-            active.set(view.getUint8(at+fields.key.offset),at);
-        for(const [byte,original] of [...env.commandBindingChanges].sort(([a],[b])=>a-b)){
+            if(pointer(at+fields.cmd.offset))active.set(view.getUint8(at+fields.key.offset),at);
+        const tracked=new Map(env.commandBindingChanges);
+        for(const [byte,original] of env.alternateCommandBindings??[])
+            if(!active.has(byte) && !tracked.has(byte))tracked.set(byte,original);
+        for(const [byte,original] of [...tracked].sort(([a],[b])=>a-b)){
             const at=active.get(byte), cmd=at && pointer(at+fields.cmd.offset);
             let command='nothing';
             if(cmd){

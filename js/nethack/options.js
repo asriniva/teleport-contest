@@ -77,6 +77,16 @@ export function enableOptions(environment, layouts) {
     local.__isspace = c => services.isspace(c);
     local.bind_key = (key, command, user) => environment.restoringConfig && user
         ? 1 : environment.resolve('bind_key')(key, command, user);
+    local.reset_commands = initial => {
+        if (environment.restoringConfig && !initial) {
+            // The saved layout is applied after rc parsing. Entering keypad mode here
+            // would discard alternate bindings when the saved layout switches it off.
+            const flags = nativeViews.record('struct instance_flags', environment.requireGlobal('iflags'));
+            flags.num_pad = flags.num_pad_mode = 0;
+            return;
+        }
+        return environment.resolve('reset_commands')(initial);
+    };
     local.Strlen_ = p => environment.strutil('Strlen_', typeof p === 'string' ? services.literal(p) :
         environment.address(p));
     local.strlen = p => environment.transport.ulong(services.strlen(typeof p === 'string' ? services.literal(
