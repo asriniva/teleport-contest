@@ -61,13 +61,25 @@ export function readOptions(env) {
         (out.commandBindings??=[]).push({key:match[1],command:match[2]});
     }
     if(env.commandBindingChanges?.size)env.transport.scoped(()=>{
-        const missing=new Set(), buf=env.transport.stackAlloc(128);
-        for(const [key,defaultBound] of env.commandBindingChanges)if(defaultBound)missing.add(key);
-        for(let bind=G('gc').Cmd.cmdbinds;bind;bind=bind.next)if(bind.cmd)missing.delete(bind.key);
-        for(const byte of [...missing].sort((a,b)=>a-b)){
+        const buf=env.transport.stackAlloc(128), fields=cmdAbi.records.Cmd_bind.fields;
+        const commandFields=cmdAbi.records.ext_func_tab.fields, view=env.memory.view;
+        const pointer=at=>Number(view.getBigUint64(at,true));
+        const active=new Map();
+        for(let at=Number(G('gc').Cmd.cmdbinds);at;at=pointer(at+fields.next.offset))
+            active.set(view.getUint8(at+fields.key.offset),at);
+        for(const [byte,original] of [...env.commandBindingChanges].sort(([a],[b])=>a-b)){
+            const at=active.get(byte), cmd=at && pointer(at+fields.cmd.offset);
+            let command='nothing';
+            if(cmd){
+                if(cmd===original || !view.getUint8(at+fields.userbind.offset)
+                    || view.getUint8(cmd+commandFields.key.offset)!==byte)continue;
+                command=env.memory.readString(pointer(cmd+commandFields.ef_txt.offset));
+                const param=pointer(at+fields.param.offset);
+                if(param)command+='('+env.memory.readString(param)+')';
+            } else if(!original)continue;
             const key=env.memory.readString(Number(env.resolve('key2txt')(byte,buf)));
             if(!out.commandBindings?.some(binding=>binding.key===key))
-                (out.commandBindings??=[]).push({key,command:'nothing'});
+                (out.commandBindings??=[]).push({key,command});
         }
     });
     for(const line of optionLines(env,'count_autocompletions','all_options_autocomplete')){

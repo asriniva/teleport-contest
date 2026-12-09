@@ -49,11 +49,12 @@ export function enableCommands(environment, layouts) {
     group.services.repeatCommands = {
         entries: []
     };
-    group.services.noteCommandBinding = (key, wasBound, bound) => {
+    group.services.noteCommandBinding = (key, previous, command) => {
         const changes = environment.commandBindingChanges ??= new Map();
-        const defaultBound = changes.get(key) ?? wasBound;
-        if (defaultBound === bound) changes.delete(key);
-        else changes.set(key, defaultBound);
+        const original = changes.get(key) ?? (previous
+            ? Number(ctypes.getField('Cmd_bind', previous, 'cmd', 'struct ext_func_tab *')) : 0);
+        if (original === command) changes.delete(key);
+        else changes.set(key, original);
     };
     nativeStateFor(environment).repeatCommands = group.services.repeatCommands;
     environment.repeatCommandEntries = () => group.services.repeatCommands.entries;
