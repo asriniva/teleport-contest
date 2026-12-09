@@ -6,7 +6,7 @@ import { setMapDescription } from './map-descriptions.js';
 import { runtimeTrap } from './extension-build.js';
 import { extensionMap } from './extension-map.js';
 import { permuteRectangles } from './extension-permute.js';
-import { gameGlobals, enumKey, enumIndex } from './livesnap-state.js';
+import { encodeNativeText, gameGlobals, enumKey, enumIndex } from './livesnap-state.js';
 import { nativeStateFor } from './native/state-bridge.js';
 import { createNativeRecordViews } from './native/record-views.js';
 
@@ -266,8 +266,8 @@ export function extensionGame(env, scope = {}) {
         },
         permuteRectangles:(...args)=>permuteRectangles(env,...args),
         rn2:n=>env.services.rn2(n),displayRn2:n=>env.services.rn2_on_display_rng(n),
-        yn:question=>String.fromCharCode(call('yn_function',env.services.literal(question),env.services.literal('yn'),110,0)),
-        pline(message) { call('pline',env.services.literal('%s'),env.services.literal(message)); },
+        yn:question=>String.fromCharCode(call('yn_function',env.services.literal(encodeNativeText(question)),env.services.literal('yn'),110,0)),
+        pline(message) { call('pline',env.services.literal('%s'),env.services.literal(encodeNativeText(message))); },
         step:(...args)=>moveMonster(...args,true),shove:(...args)=>moveMonster(...args,false),
         moveObject(id,x,y) {
             const o = objByID(id);

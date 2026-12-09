@@ -10,12 +10,13 @@ mod.files[mod.entry] = mod.files[mod.entry].replace('export function install(api
     api.on('hero_climb', async () => {
         api.state.set('climbs', ++climbs);
         if (api.state.get('prefix')) await api.transfer('dungeon:0:1', 'Across', [4,4]);
+        else await api.pline('Silver ☾ marker');
         api.state.set('prefix', true);
         return false;
     });
     api.on('level_travel', async () => {
         const visit = ++arrivals;
-        const answer = await yn('Check the landing?');
+        const answer = await yn('Check the ☾ landing?');
         const { x, y } = hero();
         const coin = await createObject({id:'gold piece', quantity:climbs+visit}, x, y);
         api.state.set('landing', {climbs, visit, answer, position:[x,y], id:coin.oid});
@@ -24,7 +25,7 @@ mod.files[mod.entry] = mod.files[mod.entry].replace('export function install(api
 async function cross(session, answer, expectedClimbs) {
     const prompt = await session.step('<');
     assert.equal(prompt.phase, 'prompt');
-    assert.match(prompt.screen.cells[0].map(cell => cell.ch).join(''), /Check the landing\?/);
+    assert.match(prompt.screen.cells[0].map(cell => cell.ch).join(''), /Check the     landing\?/);
     const result = await session.step(answer);
     assert.equal(result.phase, 'command');
     const {game} = await session.exportLivesnap();
@@ -40,7 +41,9 @@ async function cross(session, answer, expectedClimbs) {
 
 const {session} = await importLivesnap(record);
 try {
-    assert.equal((await session.step('<')).phase, 'command');
+    const first = await session.step('<');
+    assert.equal(first.phase, 'command');
+    assert.match(first.screen.cells[0].map(cell => cell.ch).join(''), /Silver     marker/);
     const prefix = await session.exportLivesnap();
     const coin = await cross(session,'y',2);
     await session.step('\x1a');
