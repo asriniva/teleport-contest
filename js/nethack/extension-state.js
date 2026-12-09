@@ -86,7 +86,16 @@ export function installExtensions(choices, namespaces, host, recordStateWrite) {
         });
         apis.set(id, api);
         ns.install(api);
-        if (ns.notices) notices.push(...ns.notices);
+        if (ns.notices !== undefined) {
+            if (!Array.isArray(ns.notices)) throw TypeError(id + ': invalid notices');
+            for (const notice of ns.notices) {
+                if (typeof notice?.title !== 'string' || notice.title.length < 1 || notice.title.length > 60
+                    || /[^ -~]/.test(notice.title) || typeof notice.text !== 'string'
+                    || notice.text.split('\n').some(line => line.length > 79 || /[^ -~]/.test(line)))
+                    throw TypeError(id + ': invalid license notice');
+                notices.push({title: notice.title, text: notice.text});
+            }
+        }
     }
     const identities = { modules, objectTypes, monsterTypes, artifactTypes };
     return {

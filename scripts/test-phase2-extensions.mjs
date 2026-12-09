@@ -26,6 +26,12 @@ assert.equal(catalog.optionValue(), 'none');
 catalog.selectFromMenu(['quendor','simple']);
 const namespaces = await buildExtensionImports(catalog.enabledConfig());
 const installed = catalog.install(namespaces,{});
+assert.deepEqual(installed.notices.map(n => n.title), ['The Zork license (MIT).', 'The Adventure license (BSD 2-Clause).']);
+for (const notices of [null, [{title:'', text:''}], [{title:'License', text:'x'.repeat(80)}],
+    [{title:'License', text:'ok\nnot printable\t'}]]) {
+    const invalid = new Map([['simple', {...namespaces.get('simple'), notices}]]);
+    assert.throws(() => createExtensionCatalogue([simple]).install(invalid, {}), /notice/);
+}
 const state = catalog.exportState();
 assert.deepEqual(state.modules.map(m=>m.id),['quendor','simple']);
 assert.deepEqual([state.objectTypes.length,state.monsterTypes.length,state.artifactTypes.length],[6,5,1]);

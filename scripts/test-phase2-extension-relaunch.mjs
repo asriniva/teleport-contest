@@ -85,3 +85,16 @@ try {
     await resumed?.close();
     await source.close();
 }
+
+
+// The Quendor notices sit between NetHack's license and support information.
+const notices = await importLivesnap(JSON.parse(fs.readFileSync('phase2/example/quendor.livesnap.json')));
+try {
+    const menu = await notices.session.step('?');
+    const rows = menu.screen.cells.map(row => row.map(cell => cell.ch).join(''));
+    for (const title of ['n - The NetHack license.', 'o - The Zork license (MIT).',
+        'p - The Adventure license (BSD 2-Clause).', 'q - Support information.'])
+        assert(rows.some(row => row.includes(title)), title);
+    const page = await notices.session.step('o');
+    assert.match(page.screen.cells[0].map(cell => cell.ch).join(''), /^Quendor depicts scenes based on Zork/);
+} finally { await notices.session.close(); }
