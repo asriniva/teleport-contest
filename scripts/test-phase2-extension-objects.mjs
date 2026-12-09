@@ -1,7 +1,18 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { importLivesnap } from '../phase2-adapter.mjs';
+import { createSession, importLivesnap } from '../phase2-adapter.mjs';
 const saved=JSON.parse(fs.readFileSync('phase2/example/quendor.livesnap.json'));
+for(const [from,to,error] of [
+    ["like: 'large box'","like: 'heavy iron ball'",/Invalid object prototype heavy iron ball/],
+    ["killer: 'grue'","killer: 'bad:name'",/Invalid monster killer name/],
+]){
+    const config=structuredClone(saved.config), module=config.jsModules[0];
+    module.files[module.entry]=module.files[module.entry].replace(from,to);
+    await assert.rejects(async()=>{
+        const game=await createSession(config);
+        try {for(const key of '?\nnny ')await game.session.step(key);} finally {await game.session.close();}
+    },error);
+}
 const mod=saved.config.jsModules[0];mod.files[mod.entry]=mod.files[mod.entry].replace('export function install(api) {',`export function install(api) {
 api.on('hero_climb', async ({at})=>{
  const spec={id:'quendor:jeweled_egg',artifact:'quendor:egg_artifact'};
