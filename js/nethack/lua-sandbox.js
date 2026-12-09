@@ -27,6 +27,7 @@ export function enableLuaSandbox(environment, layouts) {
             };
         }
     });
+    environment.peekLuaGlobal = lua.peekGlobal;
     const layout = layouts.nhlua;
     const globals = Object.keys(schema.foreignGlobals),
         names = Object.keys(schema.data),

@@ -253,8 +253,16 @@ export function transferWorld(environment, saved) {
         const themes=global('gl').luathemes[i];
         if(themes) {
             const call=(name,...args)=>environment.resolve(name)(themes,...args);
-            const top=call('lua_gettop');
             const names={law:'lawful',neutral:'neutral',chaos:'chaotic'};
+            if (!writing) {
+                const align=environment.peekLuaGlobal(themes,'align');
+                const order=align?.rawget && [1n,2n,3n].map(index=>align.values.get(index));
+                if (order && order.every(word=>typeof word==='string' && Object.hasOwn(names,word))) {
+                    wire.themedRoomsAlignmentOrder=order.map(word=>names[word]);
+                    continue;
+                }
+            }
+            const top=call('lua_gettop');
             try {
                 call('lua_getglobal',environment.services.literal('align'));
                 if(!writing) wire.themedRoomsAlignmentOrder=[];
