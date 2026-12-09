@@ -29,6 +29,7 @@ assert.equal(readHistory(env).lastCannibalismCheckMove,undefined);
 assert.equal(checkHuman(),1);
 assert.ok(beforeEating());
 const unmarked = captureMapDescriptions(env);
+assert.throws(()=>setMapDescription(env,{x:2,y:3,text:'First landmark',color:'red\0extra'}),/Invalid map color/);
 setMapDescription(env,{x:2,y:3,text:'First landmark'});
 const marked = captureMapDescriptions(env);
 unmarked();

@@ -1,6 +1,7 @@
 // Native type catalogs share the allocation and record layouts used by gameplay.
 import { createNativeRecordViews } from './native/record-views.js';
 import { enums, enumIndex, gameGlobals } from './livesnap-state.js';
+import { namedMapColor } from './map-descriptions.js';
 
 const attacks = { claw:1,bite:2,kick:3,butt:4,touch:5,sting:6,hug:7,spit:10,breath:12,gaze:15,tentacle:16,weapon:254 };
 const damage = {physical:0,magic_missile:1,fire:2,cold:3,sleep:4,shock:6,poison:7,acid:8,blind:11,stun:12,
@@ -84,8 +85,8 @@ export function installNativeTypes(env) {
                 for(let i=0;i<mon.pmnames.length;i++)mon.pmnames[i]=ptr;
                 modifyMonster(mon,spec);
                 if(spec.color!==undefined){
-                    const color=env.resolve('match_str2clr')(env.services.literal(spec.color),1);
-                    if(color===8)throw Error('Invalid monster color '+spec.color);
+                    const color=namedMapColor(env,spec.color);
+                    if(color<0||color===8)throw Error('Invalid monster color '+spec.color);
                     mon.mcolor=number(color,0,15);
                 }
                 mon.difficulty=env.resolve('mstrength')(mon.address);
