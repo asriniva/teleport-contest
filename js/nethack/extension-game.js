@@ -342,7 +342,7 @@ export function extensionGame(env, scope = {}) {
                 journal = {ops:[], boundary:Promise.withResolvers()};
                 if (entry) suspended.set(entry,journal);
                 journals.push(journal);
-                history?.begin(entry, event, payload);
+                history?.begin(entry, payload);
                 store.dispatch(event,payload).then(result => {
                     journal.boundary.resolve({ops:journal.ops,result});
                 }, error => journal.boundary.reject(error)).finally(() => {

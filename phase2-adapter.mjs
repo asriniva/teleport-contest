@@ -140,6 +140,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             if (!entry || entry.key !== key || entry.offset !== nextKey) {
                 extensionCalls.length = index;
                 entry = {key, offset: nextKey};
+                // A later callback cannot reconstruct a missing earlier one.
+                if (index && !extensionCalls[index - 1]?.callback) entry.callback = false;
                 extensionCalls.push(entry);
             }
             // The abandoned future may have changed private JS variables.

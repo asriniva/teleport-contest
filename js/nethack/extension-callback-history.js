@@ -15,10 +15,13 @@ export function createCallbackHistory() {
         active = undefined;
     }
     return {
-        begin(entry, event, payload) {
+        begin(entry, payload) {
             if (active) { discard(); return; }
-            if (event !== 'cmd_before' && event !== 'end_turn') return;
-            if (charge(96 + (typeof payload === 'string' ? payload.length * 2 : 0))) {
+            if (entry.callback === false || bytes > limit) return;
+            let size;
+            try { size = typeof payload === 'string' ? payload.length : JSON.stringify(payload)?.length ?? 0; }
+            catch { return; }
+            if (charge(96 + 2 * size)) {
                 entry.callback = {payload: structuredClone(payload), calls: []};
                 active = entry;
             }
