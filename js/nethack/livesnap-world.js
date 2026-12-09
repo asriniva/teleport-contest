@@ -1,7 +1,7 @@
 // World tables which remain mutable after NetHack initializes its ruleset.
 import { createNativeRecordViews } from './native/record-views.js';
 import { readCemetery, writeCemetery } from './livesnap-level.js';
-import { enums, enumKey, enumIndex } from './livesnap-state.js';
+import { enums, enumKey, enumIndex, decodeNativeText, encodeNativeText } from './livesnap-state.js';
 
 const objectSlots = [...enums.object, ...enums.objectAppearance].sort((a,b) => a.cIndex-b.cIndex);
 const spellDirections = ['not applicable','non-directional','immediate','ray'];
@@ -356,15 +356,16 @@ export function transferWorld(environment, saved) {
             writeLevel(item.lev,id);
             item.final_resting_place=writeCemetery(environment,wire.finalRestingPlaces);
             item.br=branchPointers.get(wire.knownBranch)??0;
-            item.custom=wire.customName?memory.cstring(wire.customName):0;
-            item.custom_lth=wire.customName?new TextEncoder().encode(wire.customName).length+1:0;
+            const annotation=encodeNativeText(wire.customName??'');
+            item.custom=annotation?memory.cstring(annotation):0;
+            item.custom_lth=annotation.length;
             item.feat.msalign=altar.indexOf(wire.features.altarAlignment??null);
             item.feat.shoptype=wire.features.shopType==='untended'?13:wire.features.shopType?enumIndex('roomType',wire.features.shopType):0;
             for(const room of wire.rooms??[])flags(item.msrooms[Number(room.room.slice(5))],room,{seen:'seen',untended:'untended'},true);
         } else {
             if(item.final_resting_place)wire.finalRestingPlaces=readCemetery(environment,item.final_resting_place);
             if(item.br)wire.knownBranch='branch:'+item.br.id;
-            if(item.custom)wire.customName=text(item.custom);
+            if(item.custom)wire.customName=decodeNativeText(text(item.custom));
             if(item.feat.msalign)wire.features.altarAlignment=altar[item.feat.msalign];
             if(item.feat.shoptype)wire.features.shopType=item.feat.shoptype===13?'untended':enumKey('roomType',item.feat.shoptype);
             for(let i=0;i<item.msrooms.length;i++)if(item.msrooms[i].seen||item.msrooms[i].untended){

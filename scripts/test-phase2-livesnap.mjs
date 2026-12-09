@@ -52,6 +52,21 @@ await fromBase.session.close();
     } finally { await copy?.close(); await session.close(); }
 }
 
+// The overview and generated-level record share the player's annotation.
+{
+    const {session} = await importLivesnap(base);
+    let copy;
+    try {
+        const name = 'silver ☾ marker';
+        await advance(session, '#annotate\n' + Buffer.from(name).toString('latin1') + '\n');
+        const saved = await session.exportLivesnap(), world = saved.game.parts.global;
+        assert.equal(world.knowledge.levelOverview['level:1'].customName, name);
+        assert.equal(world.dungeon.generatedLevels['level:1'].annotation, name);
+        copy = (await importLivesnap(saved)).session;
+        for (const key of '#overview\n ') assert.deepEqual(await copy.step(key), await session.step(key));
+    } finally { await copy?.close(); await session.close(); }
+}
+
 // Inventory merging compares spe even for potions whose wire fields describe only their origin.
 {
     const {session} = await importLivesnap(base);
