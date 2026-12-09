@@ -156,7 +156,7 @@ function objectState(env, c, row, placement, writing) {
     if(!writing){
         if(c.bypass)residual('bypass',1);
         if(c.usecount && kind!=='novel' && kind!=='spellbook study')residual('usecount',c.usecount);
-        if(!['large box','chest','ice box'].includes(def.baseIndex == null ? def.key : enums.object[def.baseIndex].key) && c.olocked){
+        if(c.olocked && !['large box','chest','ice box'].includes(def.baseIndex == null ? def.key : enumKey('object',def.baseIndex))){
             delete row.condition.locked;residual('olocked',1);
         }
         for(const [meaning,field,name] of [['broken','obroken','broken'],['hazard','otrapped','hazardActive']]){
