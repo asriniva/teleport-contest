@@ -88,6 +88,7 @@ const messageActions=['show','suppress repeats','hide','stop for acknowledgement
 
 export function writeOptions(env,saved) {
     const G=gameGlobals(env), f=G('flags','struct flag'), i=G('iflags','struct instance_flags');
+    const oldPad=i.num_pad, oldMode=i.num_pad_mode, oldRest=f.rest_on_space;
     optionBits(G,f,i,saved,true);
     const index=(group,key)=>enums[group].findIndex(row=>row.key===key);
     f.paranoia_bits=Number(saved.paranoidConfirmations);f.versinfo=Number(saved.versionComponents);
@@ -114,6 +115,7 @@ export function writeOptions(env,saved) {
     f.nopick_dropped=Number(!saved.pickupDropped);i.status_updates=Number(saved.statusUpdates!==false);
     if('altmeta' in i)i.altmeta=Number(!!saved.combineMetaEscape);
     const call=(name,...args)=>env.resolve(name)(...args);
+    if (oldPad!==i.num_pad || oldMode!==i.num_pad_mode || oldRest!==f.rest_on_space) call('reset_commands',0);
     for(const {key,command} of (saved.commandBindings??[]).toReversed()){
         const byte=call('txt2key',env.services.literal(key));
         if(!byte||!call('bind_key',byte,env.services.literal(command),1))throw Error('Invalid command binding '+key);

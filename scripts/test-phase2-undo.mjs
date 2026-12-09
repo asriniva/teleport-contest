@@ -73,6 +73,27 @@ try {
     assert.match(count.screen.cells[0].map(cell => cell.ch).join(''), /Suspend command not available/);
     restored(rebound.session.step(ctrlZ), fight);
 } finally { rebound.session.close(); }
+// A saved key layout can differ from the rc file after an in-game option change.
+const baseRecord = JSON.parse(readFileSync(new URL('../phase2/example/base.livesnap.json', import.meta.url)));
+for (const [rc, layout, keys] of [
+    ['number_pad:1', 'numeric keypad', '4n1' + ctrlZ],
+    ['number_pad:2', 'numeric keypad with pc compatibility', '2n1' + ctrlZ],
+    ['number_pad:3', 'phone keypad', '2n1' + ctrlZ],
+    ['number_pad:4', 'phone keypad with pc compatibility', '2n1' + ctrlZ],
+    ['number_pad:-1', 'vi with y-z swap', '.\x19'],
+    ['rest_on_space', null, ' ' + ctrlZ],
+]) {
+    const record = structuredClone(baseRecord), flags = record.game.parts.global.gameplayFlags;
+    if (layout) flags.directionKeyLayout = layout;
+    else flags.restOnSpace = true;
+    const restored = await importLivesnap(record);
+    record.config.nethackrc += '\nOPTIONS=' + rc + '\n';
+    const control = await importLivesnap(record);
+    try {
+        for (const key of keys + '#redo\n')
+            assert.deepEqual(await restored.session.step(key), await control.session.step(key));
+    } finally { await restored.session.close(); await control.session.close(); }
+}
 const disabled = await start({ nethackrc: config.nethackrc + '\nOPTIONS=!undo\n' });
 try {
     const suspended = disabled.session.step(ctrlZ);
