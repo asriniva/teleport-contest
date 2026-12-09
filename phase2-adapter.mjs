@@ -54,7 +54,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     let alteredAllocationLayout = false, rebuildSave = false;
     const retryFromLaunch = {}, reachedRestoredCommand = {};
     const pendingSpaces = [];
-    const recentCommands = new Map(), spacedCommands = new Map();
+    let recentCommands = new Map(), spacedCommands = new Map();
     let commandsSinceCapture = 0;
     // Before the first command the player may still select a module.
     const usesExtensions = () => opened.program.environment.extensions.installed
@@ -98,7 +98,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             });
         }
     }
-    let extensionCalls = [], redoCalls, redoScope;
+    let extensionCalls = [], redoCalls, redoScope, redoRuntime;
     let moduleScope = {}, knownSelection, preparedModules, pendingModuleRestore, extensionIndex = 0;
     const kinds = ['monster','object','artifact'];
     const identities = saved?.global.extensions?.['ai.mazesofmenace.phase2.modules.v1'];
@@ -141,6 +141,14 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             // A branch abandoned callbacks which may have changed ordinary JS
             // closures. Rebuild that scope by playing the accepted prefix once.
             if ((moduleScope.entries[index] || Object.hasOwn(entry,'value')) && moduleScope.entries[index] !== entry) {
+                if (moduleScope === redoScope && (recentCommands.size || spacedCommands.size)) {
+                    // This input may still cancel or redo. Keep the original
+                    // runtime and its checkpoints together until it commits.
+                    redoRuntime = { opened, recentCommands, spacedCommands };
+                    opened = undefined;
+                    recentCommands = new Map();
+                    spacedCommands = new Map();
+                }
                 rebuildingScope = true;
                 moduleScope = {};
                 extensionCalls = [];
@@ -169,11 +177,15 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 // A provisional command rebuilt its own callbacks. Recover the
                 // original closures with their journal and native state.
                 invalidateRetry();
-                opened = undefined;
+                opened = redoRuntime?.opened;
+                if (opened) {
+                    ({ recentCommands, spacedCommands } = redoRuntime);
+                    alteredAllocationLayout = true;
+                }
                 moduleScope = redoScope;
             }
             extensionCalls = redoCalls;
-            redoCalls = redoScope = undefined;
+            redoRuntime = redoCalls = redoScope = undefined;
         }
         keys = timeline.slice(0, point.end);
         branchStart = null;
@@ -199,7 +211,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 break;
             }
         }
-        parked = !restored && !!opened && redoEditor?.point === point;
+        parked = !!opened && redoEditor?.point === point;
         if (!restored && !parked) opened = undefined;
         editorFrames = position < history.length - 1 ? [] : undefined;
         phase = 'command';
@@ -495,7 +507,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                     for (const prior of cache.keys()) if (prior.end > branchStart) cache.delete(prior);
                 history.length = position + 1;
                 branchStart = null;
-                redoCalls = redoScope = undefined;
+                redoRuntime = redoCalls = redoScope = undefined;
             }
             timeline = keys;
             if (storage && files === undefined) files = JSON.stringify(program.environment.captureFiles(opened.baseline));
@@ -636,7 +648,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 exportedPoints.clear();
                 conductMarks.clear();
                 extensionCalls.length = 0;
-                redoScope = redoCalls = redoEditor = editorFrames = undefined;
+                redoRuntime = redoScope = redoCalls = redoEditor = editorFrames = undefined;
                 moduleScope = opened = knownSelection = preparedModules = pendingModuleRestore = launch = initialFiles = storage = files = retry = lastRead = checkedRead = undefined;
                 timeline = keys = '';
             }
