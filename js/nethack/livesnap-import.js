@@ -7,7 +7,7 @@ import { transferCallbacks } from './livesnap-callbacks.js';
 import { installNativeTypes } from './extension-types.js';
 import { installMapDescriptions } from './map-descriptions.js';
 import { createNativeRecordViews } from './native/record-views.js';
-import { delayedShapeChanges, enumIndex, enums, gameGlobals, writeRng } from './livesnap-state.js';
+import { decodeNativeText, delayedShapeChanges, enumIndex, enums, gameGlobals, writeRng } from './livesnap-state.js';
 import { levelFlags, writeLevelFeatures, writeMap } from './livesnap-level.js';
 import { transferHero } from './livesnap-hero.js';
 import { writePresentation } from './livesnap-presentation.js';
@@ -133,6 +133,8 @@ function initializeRuntime(env, saved) {
 }
 
 function setString(env, target, text) {
+    // Startup can leave a name ending partway through a UTF-8 character.
+    if (decodeNativeText(env.memory.readString(target.address)) === text) return;
     const bytes = new TextEncoder().encode(text);
     requireValue(bytes.length < target.length,'native string extent');
     env.memory.HEAPU8.set(bytes,target.address);
@@ -303,7 +305,9 @@ export function installLivesnapCore(program, saved, resumeModuleLoad = false) {
         env.extensions.restoreState(moduleState);
     }
     installPlayer(env,global);
-    gameGlobals(env)('svh').hackpid=env.services.getpid();
+    const G=gameGlobals(env);
+    G('svh').hackpid=env.services.getpid();
+    G('gl').locknum=global.gameplayFlags.debugMode?0:G('sysopt','struct sysopt_s').maxplayers;
     env.resolve('getlock')();
     env.resolve('set_savefile_name')(1);
     installScripts(env,global);
@@ -320,7 +324,7 @@ export function installLivesnapCore(program, saved, resumeModuleLoad = false) {
     if(global.tutorial?.suspension)transferTutorialSuspension(env,global.tutorial.suspension,actors);
     const hero=gameGlobals(env)('u','struct you');
     if(hero.usteed)gameGlobals(env)('svl').level.monsters[hero.ux][hero.uy]=0;
-    const G=gameGlobals(env), state=G('program_state','struct sinfo');
+    const state=G('program_state','struct sinfo');
     G('iflags','struct instance_flags').tux_penalty=Number(Boolean(
         global.hero.equipment.armor && global.player.role==='monk' && G('gu').urole.spelarmr));
     const clock=G('urealtime','struct u_realtime');

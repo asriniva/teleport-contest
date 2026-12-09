@@ -6,6 +6,25 @@ import { createSession, importLivesnap } from '../phase2-adapter.mjs';
 const load = async path => JSON.parse(await readFile(new URL('../phase2/example/'+path, import.meta.url)));
 const example = await load('session.json');
 const base = await load('base.livesnap.json');
+for (const [configured, portable] of [['Hero🌙', 'Hero🌙'], ['N'.repeat(28)+'🌙Z', 'N'.repeat(28)+'�']]) {
+    const config = {...base.config, nethackrc: 'OPTIONS=name:'+configured+',role:Rogue,race:human,gender:female,align:chaotic,!tutorial,!legacy\n'};
+    const running = await createSession(config);
+    try {
+        let start = running.observation;
+        if (start.phase === 'prompt') start = await running.session.step(' ');
+        assert.equal(start.phase, 'command');
+        const saved = await running.session.exportLivesnap();
+        assert.equal(saved.game.parts.global.player.name, portable);
+        const fresh = await importLivesnap(saved);
+        try {
+            assert.deepEqual(fresh.observation.screen, start.screen);
+            assert.deepEqual(await fresh.session.exportLivesnap(), saved);
+            if (configured !== portable) {
+                for (const key of 'Sy ') assert.deepEqual(await fresh.session.step(key), await running.session.step(key));
+            }
+        } finally { await fresh.session.close(); }
+    } finally { await running.session.close(); }
+}
 const original = await createSession(base.config);
 const fromBase = await importLivesnap(base);
 const observations = [original.observation];
