@@ -234,7 +234,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 const env = opened.program.environment;
                 env.resumeMoreInput = env.resumeCountInput = env.resumeLineInput = env.resumePositionInput = undefined;
                 files = prior.files;
-                checkedRead = { command: true, frame: point.frame, rng: point.rng, park: prior.end < point.end };
+                checkedRead = { command: true, frame: point.frame, rng: point.rng, offset: point.end, park: prior.end < point.end };
                 restored = true;
                 break;
             }
@@ -312,7 +312,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         if (nextKey === keys.length) rebuildingScope = false;
         opened.program.environment.resumingInputRead = false;
         opened.program.environment.startupGlyphMemo = undefined;
-        if (checkedRead && nextKey === keys.length - 1) {
+        if (checkedRead && nextKey === (checkedRead.offset ?? keys.length - 1)) {
             const frame = opened.program.terminal.frames.at(-1);
             const matches = matchesBoundary(checkedRead, isCommand, frame, opened.program.environment.state('rnd').rng_call_count);
             const { park, optional } = checkedRead;
@@ -404,7 +404,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         attachExtensions(env);
         enableLevelCapture(env);
         env.lineInputExhausted = waiting;
-        env.replayingPastFrame = () => nextKey < keys.length && !(checkedRead && nextKey === keys.length - 1);
+        env.replayingPastFrame = () => nextKey < keys.length && !(checkedRead && nextKey === (checkedRead.offset ?? keys.length - 1));
         env.positionInputOffset = () => nextKey;
         env.onHistoryCommand = onHistoryCommand;
         files = undefined;
@@ -610,7 +610,10 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                             screen: decodeFrame(redoEditor.frames[text.length - 1]), rng: [], animationFrames: []};
                     }
                     parked = false;
-                    opened = undefined;
+                    // Re-enter the native editor with its buffered keys when
+                    // the exact checkpoint preceding '#' is already restored.
+                    if (opened && checkedRead && nextKey === redoEditor.point.end) phase = 'command';
+                    else opened = undefined;
                 }
                 return advance();
             },
