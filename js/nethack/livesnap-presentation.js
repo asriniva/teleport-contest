@@ -7,6 +7,7 @@ import { optionLines } from './livesnap-options.js';
 import { transferMenuOptions } from './livesnap-menu-options.js';
 import { prepareSymbolSet, transferSymbolOptions } from './livesnap-symbol-options.js';
 import { glyphRecord, glyphNumber } from './livesnap-glyph.js';
+import { DEC_TO_UNICODE } from '../terminal.js';
 
 const messageKinds=['none','one item here','tower of flame','caught in explosion','enveloped in gas','object glows',
     'object name only','okay do not die','back on ground','growl','hide under','monster removes item','not a specific message'];
@@ -249,7 +250,18 @@ export function writePresentation(env, presentation, global) {
     call('tty_clear_nhwindow',id);
     w.curx=w.cury=0n;
     const lines=presentation?.messageWindow?.currentMessages??[];
-    if(lines.length)call('addtopl',env.services.literal(lines.join('\n')));
+    if(lines.length){
+        let text=lines.join('\n');
+        const symbol=Object.entries(DEC_TO_UNICODE).find(([,glyph])=>glyph===text[0])?.[0];
+        // Farlook prints its leading map symbol in the DEC graphics set.
+        if(symbol){
+            call('graph_on');
+            call('addtopl',env.services.literal(symbol));
+            call('graph_off');
+            text=text.slice(1);
+        }
+        call('addtopl',env.services.literal(text));
+    }
     display.toplin=!lines.length?0:presentation.messageWindow.requiresAcknowledgement?1:2;
     call('curs_on_u');
 }

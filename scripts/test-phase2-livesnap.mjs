@@ -169,7 +169,7 @@ cloudLevel.entities.regions = {[cloud.id]:cloud};
 cloudLevel.ordering.regions = [cloud.id];
 cloudLevel.regionAllocationCapacity = 10;
 delete global.history.pendingMessage;
-changed.game.parts.presentation.messageWindow = {currentMessages:['floor of a room']};
+changed.game.parts.presentation.messageWindow = {currentMessages:['│        the interior of a monster or a wall (wall)']};
 const edited = await importLivesnap(changed);
 assert.match(edited.observation.screen.cells.at(-1).map(cell=>cell.ch).join(''), /Stairs/);
 const reexport = await edited.session.exportLivesnap();
@@ -178,7 +178,7 @@ for (const key of ['wand of light','spellbook of blank paper'])
         base.game.parts.global.staticOverlays.objectDefinitions[key].directionBehavior);
 assert.deepEqual(reexport.game.parts['level:1'].entities.monsters[untracked.id].track, [[0,0],[0,0],[0,0],[0,0]]);
 assert.deepEqual(reexport.game.parts['level:1'].entities.regions[cloud.id],cloud);
-assert.deepEqual(reexport.game.parts.presentation.messageWindow,{currentMessages:['floor of a room']});
+assert.deepEqual(reexport.game.parts.presentation.messageWindow,changed.game.parts.presentation.messageWindow);
 assert.deepEqual(reexport.game.parts['level:1'].entities.shopDamage,levelFacts.shopDamage);
 assert.deepEqual(reexport.game.parts['level:1'].entities.cemetery,levelFacts.cemetery);
 assert.deepEqual(reexport.game.parts.global.knowledge.levelOverview['level:1'].finalRestingPlaces,remembered);
