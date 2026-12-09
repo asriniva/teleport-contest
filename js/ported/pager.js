@@ -662,11 +662,7 @@ export function lookat(x, y, buf, monbuf)
             C.Strcpy(buf, "unexplored area");
         }
     } else if (C.glyph_is_cmap(glyph)) {
-        const description = C.mapDescriptionText?.(x,y);
-        if (description) {
-            C.Strcpy(buf,description);
-            return 0;
-        }
+        if (C.writeMapDescription?.(x, y, buf)) return 0;
         let amsk;
         let algn;
         let symidx = C.glyph_to_cmap(glyph);
