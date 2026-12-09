@@ -55,6 +55,20 @@ try {
     } finally {await copy.session.close();}
 } finally {await monk.session.close();}
 
+const traveler=await createSession({...base.config,nethackrc:base.config.nethackrc.replace('Valkyrie','Priest')});
+try {
+    await advance(traveler.session,' 2_  llllll.');
+    const saved=await traveler.session.exportLivesnap(), {commandContext,hero}=saved.game.parts.global;
+    assert.deepEqual(hero.position,[51,5]);
+    assert.deepEqual(commandContext.rememberedTravelTarget,[55,5]);
+    assert.equal(hero.travelTarget,undefined);
+    const copy=await importLivesnap(saved);
+    try {
+        for(const key of '#retravel\n')assert.deepEqual(await copy.session.step(key),await traveler.session.step(key));
+        assert.deepEqual((await copy.session.exportLivesnap()).game.parts.global.hero.position,[55,5]);
+    } finally {await copy.session.close();}
+} finally {await traveler.session.close();}
+
 const withLeash=structuredClone(base);
 Object.assign(withLeash.game.parts.global.entities.objects['object:51'], {type:'leash',weight:12});
 const walking=await importLivesnap(withLeash);
