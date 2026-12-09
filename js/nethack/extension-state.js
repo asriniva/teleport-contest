@@ -90,7 +90,7 @@ export function installExtensions(choices, namespaces, host, recordStateWrite) {
     }
     const identities = { modules, objectTypes, monsterTypes, artifactTypes };
     return {
-        definitions, notices, apis,
+        definitions, notices, apis, identities,
         hasListeners: event => hooks.has(event),
         type(group, key) { return types[group]?.get(key); },
         baseKey(group, key) { return types[group]?.get(key)?.like; },

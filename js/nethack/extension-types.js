@@ -45,8 +45,8 @@ function modifyMonster(mon, spec) {
     }
 }
 export function installNativeTypes(env) {
-    const installed=env.extensions?.installed, state=installed?.exportState();
-    if(!state || env.extensionTypes)return;
+    const installed=env.extensions?.installed, state=installed?.identities;
+    if(!state?.modules.length || env.extensionTypes)return;
     const views=createNativeRecordViews(env), G=gameGlobals(env);
     const groups={object:[],monster:[],artifact:[]}, names={object:new Map(),monster:new Map(),artifact:new Map()};
     function record(global,kind,index){
@@ -56,19 +56,28 @@ export function installNativeTypes(env) {
     }
     for(const [group,identities,first] of [['object',state.objectTypes,481],['monster',state.monsterTypes,383],['artifact',state.artifactTypes,34]]){
         if(!identities.length)continue;
-        const nativeNames=new Set();
+        const nativeNames=new Map();
         for(const entry of enums[group]){
-            const name=group==='object' ? env.memory.readString(record('obj_descr','struct objdescr',entry.cIndex).oc_name) : entry.key;
-            nativeNames.add(name.toLowerCase());
+            let name=entry.key;
+            if(group==='object')name=env.memory.readString(record('obj_descr','struct objdescr',entry.cIndex).oc_name);
+            if(group==='monster'){
+                const names=record('mons','struct permonst',entry.cIndex).pmnames;
+                name=env.memory.readString(names[0] || names[2]);
+            }
+            const lower=name.toLowerCase();
+            if(!nativeNames.has(lower))nativeNames.set(lower,entry);
         }
-        for(const {key} of identities){
+        for(const identity of identities){
+            const {key}=identity;
             const spec=installed.type(group,key), cIndex=first+groups[group].length;
             const name=spec.name??spec.id.split(':')[1].replaceAll('_',' ');
             if(!validName(name)||names[group].has(name.toLowerCase())||nativeNames.has(name.toLowerCase()))throw Error('Invalid extension name '+name);
             const ptr=env.services.literal(name);
-            const prototype=group!=='artifact'&&enums[group].find(item=>item.key.toLowerCase()===spec.like.toLowerCase());
+            const prototype=group!=='artifact' && ((group==='monster' && nativeNames.get(spec.like.toLowerCase()))
+                || enums[group].find(item=>item.key.toLowerCase()===spec.like.toLowerCase()));
             if(group!=='artifact'&&!prototype)throw Error('Unknown '+group+' prototype '+spec.like);
             if(group==='monster'){
+                identity.like=prototype.key;
                 const mon=record('mons','struct permonst',cIndex);
                 env.memory.memcpy(mon.address,record('mons','struct permonst',prototype.cIndex).address,env.ctypes.size('struct permonst'));
                 mon.pmidx=cIndex;

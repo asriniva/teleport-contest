@@ -5,6 +5,7 @@ const saved=JSON.parse(fs.readFileSync('phase2/example/quendor.livesnap.json'));
 for(const [from,to,error] of [
     ["like: 'large box'","like: 'heavy iron ball'",/Invalid object prototype heavy iron ball/],
     ["name: 'jeweled egg'","name: 'HEALING'",/Invalid extension name HEALING/],
+    ["name: 'grue'","name: 'PRIEST'",/Invalid extension name PRIEST/],
     ["killer: 'grue'","killer: 'bad:name'",/Invalid monster killer name/],
 ]){
     const config=structuredClone(saved.config), module=config.jsModules[0];

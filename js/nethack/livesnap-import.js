@@ -298,8 +298,8 @@ export function installLivesnapCore(program, saved, resumeModuleLoad = false) {
     if(ids.length){
         env.prepareExtensions?.();
         requireValue(env.extensions?.installed,'extension host unavailable');
-        env.extensions.restoreState(moduleState);
         installNativeTypes(env);
+        env.extensions.restoreState(moduleState);
     }
     installPlayer(env,global);
     gameGlobals(env)('svh').hackpid=env.services.getpid();

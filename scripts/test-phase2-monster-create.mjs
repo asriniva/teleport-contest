@@ -3,6 +3,18 @@ import {readFile} from 'node:fs/promises';
 import {importLivesnap} from '../phase2-adapter.mjs';
 
 const fixture = JSON.parse(await readFile(new URL('../phase2/example/quendor.livesnap.json',import.meta.url)));
+// The extension names the species as the game does. The save identifies its native form.
+{
+    const save=structuredClone(fixture), mod=save.config.jsModules[0];
+    mod.files[mod.entry]=mod.files[mod.entry].replace("like: 'gremlin'", "like: 'werewolf'");
+    const types=save.game.parts.global.extensions['ai.mazesofmenace.phase2.modules.v1'].monsterTypes;
+    types.find(type=>type.key==='mod:quendor:grue').like='werewolf (animal form)';
+    const {session}=await importLivesnap(save);
+    try {
+        const result=await session.exportLivesnap();
+        assert.deepEqual(result.game.parts.global.extensions['ai.mazesofmenace.phase2.modules.v1'].monsterTypes,types);
+    } finally { await session.close(); }
+}
 function register(save, handler) {
     const mod=save.config.jsModules[0];
     mod.files[mod.entry]=mod.files[mod.entry].replace('export function install(api) {',
