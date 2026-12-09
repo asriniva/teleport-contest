@@ -332,9 +332,12 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             }
         }
         const startupPage = position < 0 && env.extensions.installed && !extensionCalls.length && env.waitingForSpace?.page;
-        if (nextKey === keys.length && !isCommand && (!usesExtensions() || startupPage) && !insideEditor
+        if (nextKey === keys.length && !isCommand && !insideEditor
             && allowPreview && (!retry || opened.program.environment.filePagerDepth)
-            && opened.program.environment.waitingForSpace && !rebuildSave && pendingSpaces.length < 8) {
+            && env.waitingForSpace && !rebuildSave && pendingSpaces.length < 8
+            // A module waiting on its own prompt still needs the player's actual response.
+            && (!usesExtensions() || startupPage || (position >= 0 && branchStart === null && env.waitingForSpace.message
+                && extensionCalls.every(entry => Object.hasOwn(entry,'value'))))) {
             phase = 'prompt';
             if (storage && files === undefined) files = JSON.stringify(opened.program.environment.captureFiles(opened.baseline));
             const env = opened.program.environment, wait = env.waitingForSpace;
