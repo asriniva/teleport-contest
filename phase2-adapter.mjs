@@ -371,8 +371,9 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         opened = retry = checkedRead = undefined;
         invalidateRetry();
         const point = history[position];
-        if (editorFrames && point?.end === keys.length - 1)
-            checkedRead = { command: true, frame: point.frame, rng: point.rng, park: true, optional: true };
+        // A changed redo line can already contain several buffered keys.
+        if (editorFrames && point && (point.end === keys.length - 1 || keys[point.end] === '#'))
+            checkedRead = { command: true, frame: point.frame, rng: point.rng, offset: point.end, park: true, optional: true };
         nextKey = 0;
         alteredAllocationLayout = rebuildSave = false;
         // The same startup inputs select the same modules and native table sizes.
