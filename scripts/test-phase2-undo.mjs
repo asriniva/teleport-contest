@@ -217,6 +217,19 @@ try {
         restored(await navigate(handoff.session,'#redo\n'),handoff.observation);
     } finally { handoff.session.close(); }
 } finally { imported.session.close(); }
+// A handled #? finishes the move before NetHack can re-open its help prompt.
+const handledHelp = structuredClone(quendor);
+const helpMod = handledHelp.config.jsModules[0];
+helpMod.files[helpMod.entry] = helpMod.files[helpMod.entry].replace('export function install(api) {',
+    "export function install(api) { api.on('cmd_before', name => name === '?' ? 'handled' : undefined);");
+const helpGame = await importLivesnap(handledHelp);
+try {
+    const handled = await navigate(helpGame.session, '#?\n');
+    assert.equal(handled.phase, 'command');
+    assert.equal(handled.turn, helpGame.observation.turn + 1);
+    restored(await helpGame.session.step(ctrlZ), helpGame.observation);
+    restored(await navigate(helpGame.session, '#redo\n'), handled);
+} finally { await helpGame.session.close(); }
 console.log('Verified Quendor retained counts, redo and cancellation, restored game parts, branch conduct and empty imported history.');
 
 const corpseGame = await createSession({
