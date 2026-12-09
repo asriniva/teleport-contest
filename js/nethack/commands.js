@@ -9,8 +9,9 @@ import { nativeStateFor } from './native/state-bridge.js';
 import { callCmd } from './bindings/cmd.js';
 import { createCTypes } from './c-types.js';
 import { enableAddressPort } from './address-ports.js';
+let typeMetadata;
 export function enableCommands(environment, layouts) {
-    const ctypes = createCTypes(environment.memory, {
+    const ctypes = createCTypes(environment.memory, typeMetadata ??= {
         ...records,
         records: {
             ...records.records,

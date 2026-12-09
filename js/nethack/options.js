@@ -8,6 +8,7 @@ import publicFunctions from './public-functions.json' with { type: 'json' };
 import { createCTypes } from './c-types.js';
 import * as options from '../ported/options.js';
 import { callOptions } from './bindings/options.js';
+let typeMetadata;
 export function enableOptions(environment, layouts) {
     const { services, memory } = environment, S = abi.schema;
     // Insert the contest option at its position in optlist.h, retaining the
@@ -17,7 +18,7 @@ export function enableOptions(environment, layouts) {
     for (const [name, index] of Object.entries(L)) {
         if (/^(opt_|pfx_)/.test(name) && index >= undoIndex) L[name] = index + 1;
     }
-    const ctypes = createCTypes(memory, {
+    const ctypes = createCTypes(memory, typeMetadata ??= {
         ...records,
         records: {
             ...records.records,

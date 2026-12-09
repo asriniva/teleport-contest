@@ -8,8 +8,9 @@ import * as cfgfiles from '../ported/cfgfiles.js';
 import { createCfgfilesEnvironment } from './bindings/cfgfiles.js';
 import { createCTypes } from './c-types.js';
 import { enableAddressPort } from './address-ports.js';
+let typeMetadata;
 export function enableConfiguration(environment, layouts) {
-    const ctypes = createCTypes(environment.memory, {
+    const ctypes = createCTypes(environment.memory, typeMetadata ??= {
         ...records,
         records: {
             ...records.records,
