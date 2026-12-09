@@ -80,7 +80,7 @@ export function readHistory(env) {
     for(let i=0;i<capacity;i++) {
         const slot=(cursor+i)%capacity, addr=pointer(Number(w.data)+8*slot);
         if(!addr) continue;
-        const text=env.memory.readString(addr);
+        const text=decodeNativeText(env.memory.readString(addr));
         if(text){messages.push({text,...moves[slot]!=null&&{move:moves[slot]}});indices.push(slot);}
     }
     const out={messages,gameLog:owner.chronicle.map(entry=>({
@@ -98,9 +98,9 @@ export function readHistory(env) {
     const offset=(cursor-Number(w.maxcol)+capacity)%capacity;
     if(offset)out.messageRecallOffset=Math.min(offset,messages.length);
     const pending=env.memory.readString(G('gt').toplines.address), move=owner.toplHistory.pendingMove;
-    if(pending)out.pendingMessage={text:pending,...move!=null&&{move}};
+    if(pending)out.pendingMessage={text:decodeNativeText(pending),...move!=null&&{move}};
     const prev=env.memory.readString(G('gp').prevmsg.address);
-    if(prev)out.repeatSuppressionMessage=prev;
+    if(prev)out.repeatSuppressionMessage=decodeNativeText(prev);
     const i=G('iflags','struct instance_flags');
     if(i.last_msg)out.lastMessageKind=messageKinds[i.last_msg];
     if(i.prev_decor)out.lastMentionedDecor=enumKey('terrain',i.prev_decor);
@@ -183,17 +183,20 @@ export function writePresentation(env, presentation, global) {
     else if(ring.length && h.oldestAtNextWrite)cursor--;
     for(const [i,entry] of ring.entries()){
         const slot=h.oldestAtNextWrite&&i===0?cursor:(cursor+cap-ring.length+i)%cap;
-        const bytes=new TextEncoder().encode(entry.text).length+1, addr=storage.slot(slot,bytes);
-        m.writeString(addr,entry.text);
+        const text=encodeNativeText(entry.text), bytes=text.length+1, addr=storage.slot(slot,bytes);
+        m.writeString(addr,text);
         m.view.setBigUint64(Number(w.data)+8*slot,BigInt(addr),true);
         m.view.setInt16(Number(w.datlen)+2*slot,bytes,true);
         storage.moves[slot]=entry.move??null;
     }
     w.maxrow=BigInt(cursor);
     w.maxcol=BigInt((cursor-(h.messageRecallOffset??0)+cap)%cap);
-    m.writeString(G('gt').toplines.address,h.pendingMessage?.text??'');
+    for(const [buffer,text] of [[G('gt').toplines,h.pendingMessage?.text],[G('gp').prevmsg,h.repeatSuppressionMessage]]){
+        const bytes=encodeNativeText(text??'');
+        if(bytes.length>=buffer.length)throw Error('Message exceeds native buffer');
+        m.writeString(buffer.address,bytes);
+    }
     storage.pendingMove=h.pendingMessage?.move??null;
-    m.writeString(G('gp').prevmsg.address,h.repeatSuppressionMessage??'');
     if(h.versionInformationInitialized)env.resolve('get_lua_version')();
     owner.chronicle.splice(0,owner.chronicle.length,...(h.gameLog??[]).map(e=>({
         turn:BigInt(e.move),text:encodeNativeText(e.text),flags:e.attributes.reduce((bits,key)=>bits|BigInt(enums.gameLogAttribute.find(a=>a.key===key).cValue),0n)})));
