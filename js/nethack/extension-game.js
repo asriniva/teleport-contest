@@ -20,6 +20,7 @@ function chain(node, next) {
 export function extensionGame(env, scope = {}) {
     const G = gameGlobals(env), V = createNativeRecordViews(env);
     const u = G('u','struct you'), level = G('svl').level;
+    const floorGrid = level.objects.address, pointerSize = env.ctypes.size('struct obj *');
     const installed = () => env.extensions.installed;
     const text = p => p ? env.memory.readString(Number(p)) : null;
     const call = (name,...args) => env.resolve(name)(...args);
@@ -317,7 +318,12 @@ export function extensionGame(env, scope = {}) {
     const asyncEffect = (name,...bound) => async (...args) => effect(name)(...bound,...args);
     env.extensionWaterSupport=(x,y)=>floatingAt(x,y) && !!call('is_pool',x,y);
     const api = {
-        hero, moves:()=>Number(G('svm').moves),objects_at:(x,y)=>inMap(x,y)?chain(level.objlist,'nobj').filter(o=>o.ox===x&&o.oy===y).reverse().map(object):[],
+        hero, moves:()=>Number(G('svm').moves),
+        objects_at(x,y) {
+            if (!inMap(x,y) || !state.nativeArena.pointer(floorGrid + (21*x+y)*pointerSize)) return [];
+            // The API orders floor objects by placement, even when the pile order differs.
+            return chain(level.objlist,'nobj').filter(o=>o.ox===x&&o.oy===y).reverse().map(object);
+        },
         monsterAt(x,y){const m=inMap(x,y)&&level.monsters[x][y];return m&&m.mhp>0?monster(m):null;},
         monsters:()=>chain(level.monlist,'nmon').filter(m=>m.mhp>0 && (call('canseemon',Number(m)) || call('sensemon',Number(m)))).map(monster),
         des:{trap:asyncEffect('trap'), map_description:effect('map_description')},
