@@ -49,6 +49,12 @@ export function enableCommands(environment, layouts) {
     group.services.repeatCommands = {
         entries: []
     };
+    group.services.noteCommandBinding = (key, wasBound, bound) => {
+        const changes = environment.commandBindingChanges ??= new Map();
+        const defaultBound = changes.get(key) ?? wasBound;
+        if (defaultBound === bound) changes.delete(key);
+        else changes.set(key, defaultBound);
+    };
     nativeStateFor(environment).repeatCommands = group.services.repeatCommands;
     environment.repeatCommandEntries = () => group.services.repeatCommands.entries;
     group.services.nativeCommandWindowDispatch = createNativeCommandWindowDispatch(environment,

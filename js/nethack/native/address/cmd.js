@@ -1951,7 +1951,7 @@ function handler_rebind_keys_add(keyfirst)
     NWC6(R163(C.windowprocs),win);
     if(Number(npick>0)) {
         let cmdstr=C.stackAlloc((1*256));
-        C.cell(cmdstr, "char").value = 0;
+        WC0(cmdstr, 0);
         (i=R17(A120(C.cell(picksAddress,"struct mi *").value)));
         C.free(C.cell(picksAddress,"struct mi *").value);
         bindit: {
@@ -2196,6 +2196,7 @@ function bind_key(key,command,user)
     let buf; let p=0; let lastp=0;
     /* special case: "nothing" is reserved for unbinding */
     if(Number(!(C.strncmpi((command),(C.literal("nothing")),C.i32((-1)))))) {
+        if(user) C.noteCommandBinding?.(key,!!cmdbind_get(key),false);
         cmdbind_remove(key);
         return (C.i8(1));
     }
@@ -2213,6 +2214,7 @@ function bind_key(key,command,user)
     for((extcmd=C.extcmdlist);R60(extcmd);((extcmd=C.ptr((extcmd+Number(C.sizes["struct ext_func_tab"]))))-Number(C.sizes["struct ext_func_tab"]))) {
         if(C.strncmpi((buf),(R60(extcmd)),C.i32((-1)))) continue;
         if(Number((C.u32((R63(extcmd)&C.u32(64))))!=C.u32(0))) continue;
+        if(user) C.noteCommandBinding?.(key,!!cmdbind_get(key),true);
         cmdbind_add(key,extcmd,user);
         if(Number((C.u32((R63(extcmd)&C.u32(16384))))!=C.u32(0))) {
             if(Number(!(p))) {

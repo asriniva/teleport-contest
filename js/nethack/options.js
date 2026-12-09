@@ -75,6 +75,8 @@ export function enableOptions(environment, layouts) {
             undefined);
     }
     local.__isspace = c => services.isspace(c);
+    local.bind_key = (key, command, user) => environment.restoringConfig && user
+        ? 1 : environment.resolve('bind_key')(key, command, user);
     local.Strlen_ = p => environment.strutil('Strlen_', typeof p === 'string' ? services.literal(p) :
         environment.address(p));
     local.strlen = p => environment.transport.ulong(services.strlen(typeof p === 'string' ? services.literal(

@@ -1,0 +1,58 @@
+// The saved command arrays replace rc ordinary commands; special and menu keys still use rc.
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {captureCommand} from '../js/nethack/command-checkpoint.js';
+import {restoreLivesnap, validateLivesnap} from '../js/nethack/livesnap-import.js';
+import {readOptions, writeOptions} from '../js/nethack/livesnap-options.js';
+import {gameGlobals} from '../js/nethack/livesnap-state.js';
+import {phase2RecordingProfile} from '../js/recording-profile.js';
+import {prepareRecorderLaunch} from '../js/standalone-recorder-adapter.js';
+import {DEFAULT_RECORDING_EPOCH} from '../js/wasm-replay-support.js';
+
+const record=JSON.parse(await readFile(new URL('../phase2/example/base.livesnap.json',import.meta.url)));
+record.config.nethackrc+='\nBIND=v:inventory,x:getdir.self\nBIND=~:menu_next_page\nAUTOCOMPLETE=inventory\n';
+const flags=record.game.parts.global.gameplayFlags, binding=(key,command)=>({key,command});
+const alternate=binding('M-O','nothing');
+flags.commandBindings=[alternate];
+flags.commandAutocompletions=[{command:'version'}];
+const launch=await prepareRecorderLaunch(record.config,phase2RecordingProfile(record.config),DEFAULT_RECORDING_EPOCH);
+const {program}=launch(()=>32);
+restoreLivesnap(program,validateLivesnap(record),record);
+const env=program.environment, options=()=>readOptions(env);
+assert.deepEqual(options().commandBindings,[alternate]);
+assert.deepEqual(options().commandAutocompletions,[{command:'version'}]);
+assert.equal(gameGlobals(env)('gc').Cmd.spkeys[1],120);
+assert.equal(env.resolve('map_menu_cmd')(126),62);
+const old=captureCommand(program), bind=(key,command)=>env.resolve('bind_key')(key,env.services.literal(command),1);
+bind(254,'nothing');
+assert.deepEqual(options().commandBindings,[alternate]);
+bind(254,'inventory');
+bind(254,'nothing');
+assert.deepEqual(options().commandBindings,[alternate]);
+bind(207,'inventory');
+const rebound=captureCommand(program);
+assert.deepEqual(options().commandBindings,[binding('M-O','inventory')]);
+assert.ok(old());
+assert.deepEqual(options().commandBindings,[alternate]);
+assert.ok(rebound());
+assert.deepEqual(options().commandBindings,[binding('M-O','inventory')]);
+for(const [list,rows] of [
+    ['commandBindings',[binding('999','inventory')]],
+    ['commandBindings',[binding('v','inventoree')]],
+    ['commandBindings',[binding('v','toggle')]],
+    ['commandBindings',[binding('v','inventory(foo)')]],
+    ['commandBindings',[binding('v','toggle()')]],
+    ['commandBindings',[binding('<esc>','inventory'),binding('^[','nothing')]],
+    ['commandAutocompletions',[{command:'whatever'}]],
+    ['commandAutocompletions',[{command:'version'},{command:'version',enabled:true}]]
+]){
+    assert.throws(()=>writeOptions(env,{...flags,[list]:rows}),/Invalid command/);
+}
+assert.ok(old());
+writeOptions(env,{...flags,commandBindings:[binding('M- ','inventory')]});
+assert.ok(options().commandBindings.some(b=>b.key==='M- '&&b.command==='inventory'));
+assert.ok(old());
+const keypad={...flags,directionKeyLayout:'numeric keypad',commandBindings:[binding('4','nothing')]};
+writeOptions(env,keypad);
+assert.ok(options().commandBindings.some(b=>b.key==='4'&&b.command==='nothing'));
+console.log('Livesnap command overrides, menu and special keys, unbinding, checkpoints and validation passed.');

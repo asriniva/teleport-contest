@@ -3426,6 +3426,7 @@ export function bind_key(key, command, user)
     let lastp = 0;
     /* special case: "nothing" is reserved for unbinding */
     if (Number(!(C.strncmpi((command), (C.literal("nothing")), C.i32((-1)))))) {
+        if (user) C.noteCommandBinding?.(key, !!cmdbind_get(key), false);
         cmdbind_remove(key);
         return (C.i8(1));
     }
@@ -3443,6 +3444,7 @@ export function bind_key(key, command, user)
     for ((extcmd = C.extcmdlist); C.field(extcmd, "ext_func_tab", "ef_txt").value; ((extcmd = C.ptr((extcmd + Number(C.sizes["struct ext_func_tab"])))) - Number(C.sizes["struct ext_func_tab"]))) {
         if (C.strncmpi((buf), (C.field(extcmd, "ext_func_tab", "ef_txt").value), C.i32((-1)))) continue;
         if (Number((C.u32((C.field(extcmd, "ext_func_tab", "flags").value & C.u32(64)))) != C.u32(0))) continue;
+        if (user) C.noteCommandBinding?.(key, !!cmdbind_get(key), true);
         cmdbind_add(key, extcmd, user);
         if (Number((C.u32((C.field(extcmd, "ext_func_tab", "flags").value & C.u32(16384)))) != C.u32(0))) {
             if (Number(!(p))) {

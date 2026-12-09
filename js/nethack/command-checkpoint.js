@@ -43,6 +43,7 @@ export function captureCommand(program) {
     const weaponMove = projectiles.do_not_annoy, siegeMove = siege.value;
     const cannibalismMove = env.lastCannibalismCheckMove.value;
     const mealHunger = env.savedMealHunger;
+    const bindingChanges = env.commandBindingChanges?.size ? [...env.commandBindingChanges] : undefined;
     const restoreHiliteMenu = env.captureHiliteMenu();
     const conduct = env.undoConduct;
     const glyphPreferences=env.customGlyphPreferences;
@@ -103,6 +104,7 @@ export function captureCommand(program) {
         siege.value = siegeMove;
         env.lastCannibalismCheckMove.value = cannibalismMove;
         env.savedMealHunger = mealHunger;
+        env.commandBindingChanges = bindingChanges && new Map(bindingChanges);
         restoreHiliteMenu();
         env.undoConduct = conduct;
         env.customGlyphPreferences=glyphPreferences;
