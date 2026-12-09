@@ -3,9 +3,10 @@ import { readFile } from 'node:fs/promises';
 import { createSession, importLivesnap } from '../phase2-adapter.mjs';
 
 const base=JSON.parse(await readFile(new URL('../phase2/example/base.livesnap.json',import.meta.url)));
-const rules=[{pattern:'spear|dagger',colorSpec:'red'},{pattern:'spear',colorSpec:'light blue&bold'}];
+const rules=[{pattern:'spear|dagger|☾',colorSpec:'red'},{pattern:'spear',colorSpec:'light blue&bold'}];
 const rc='\nOPTIONS=menu_objsyms:3,menu_headings:light green&underline\n'+
-    'MENUCOLOR="spear|dagger"=red\nMENUCOLOR="spear"=bright blue&bold\n';
+    'MENUCOLOR="spear|dagger|☾"=red\nMENUCOLOR="spear"=bright blue&bold\n'+
+    'MSGTYPE=hide "silver ☾ marker"\nAUTOPICKUP_EXCEPTION="<silver ☾ marker"\n';
 for(const enabled of [true,false]){
     const original=await createSession({...base.config,nethackrc:base.config.nethackrc+rc+
         (enabled?'':'OPTIONS=!menucolors\n')});
@@ -22,7 +23,12 @@ for(const enabled of [true,false]){
         record.config.nethackrc=base.config.nethackrc+'\nOPTIONS=!color,!menu_headings\nMENUCOLOR="spear"=yellow\n';
         copy=await importLivesnap(record);
         assert.deepEqual(copy.observation.screen,first.screen);
-        assert.deepEqual((await copy.session.exportLivesnap()).game.parts.presentation.displayOptions,display);
+        const parts=(await copy.session.exportLivesnap()).game.parts;
+        assert.deepEqual(parts.presentation.displayOptions,display);
+        for(const field of ['messageRules','autopickupExceptions']){
+            assert.equal(parts.global.gameplayFlags[field][0].pattern,'silver ☾ marker');
+            assert.deepEqual(parts.global.gameplayFlags[field],record.game.parts.global.gameplayFlags[field]);
+        }
         const inventory=await original.session.step('i');
         assert.deepEqual(await copy.session.step('i'),inventory);
         const at=text=>{
