@@ -48,6 +48,9 @@ const state = catalog.exportState();
     }
     for (const completionState of [undefined, null, '!', 12])
         assert.throws(() => installFloors({completionState}, {}), /completionState/);
+    for (const id of ['oracle','rogue','medusa','medusa-1','soko3-2','minetn-7'])
+        assert.throws(() => installFloors({id}, {}), /invalid level/);
+    installFloors({id:'medusa-5'}, {id:'quarry-1'});
     for (const field of ['floatState','reflectionState','stashState']) {
         assert.throws(() => installFloors({[field]:'A'}, {}), new RegExp(field));
         assert.throws(() => installFloors({[field]:'shared'}, {[field]:'shared'}), new RegExp(field));

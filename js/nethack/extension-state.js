@@ -1,3 +1,15 @@
+import assets from './game-assets-manifest.json' with {type:'json'};
+
+// Native names from dungeon.lua, including prototypes with numbered variants.
+const nativeLevels = new Set(('rogue oracle bigrm medusa castle valley sanctum juiblex baalz asmodeus '
+    + 'wizard1 wizard2 wizard3 orcus fakewiz1 fakewiz2 minetn minend x-strt x-loca x-goal '
+    + 'soko1 soko2 soko3 soko4 knox tower1 tower2 tower3 astral water fire air earth dummy tut-1 tut-2 '
+    + 'minefill hellfill').split(' '));
+for (const {path} of assets.files) {
+    const variant = /^(.+)-\d+\.lua$/.exec(path);
+    if (variant && nativeLevels.has(variant[1])) nativeLevels.add(path.slice(0, -4));
+}
+
 function cloneValue(value) {
     return JSON.parse(JSON.stringify(value === undefined ? null : value));
 }
@@ -55,7 +67,8 @@ export function installExtensions(choices, namespaces, host, recordStateWrite, o
             const ids = new Set();
             const stateKeys = {floatState:new Set(), reflectionState:new Set(), stashState:new Set()};
             for (const level of levels) {
-                if (!/^[a-z][a-z0-9-]{1,31}$/.test(level.id) || ids.has(level.id) || typeof level.build !== 'function')
+                if (typeof level.id !== 'string' || !/^[a-z][a-z0-9-]{1,31}$/.test(level.id)
+                    || ids.has(level.id) || nativeLevels.has(level.id) || typeof level.build !== 'function')
                     throw new TypeError(id + ': invalid level ' + level.id);
                 ids.add(level.id);
                 if (typeof level.completionState !== 'string' || !segments.test(level.completionState))
