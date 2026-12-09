@@ -96,7 +96,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         }
     }
     let extensionCalls = [], redoCalls;
-    let knownSelection, preparedModules, pendingModuleRestore, extensionIndex = 0;
+    let moduleScope = {}, knownSelection, preparedModules, pendingModuleRestore, extensionIndex = 0;
     const kinds = ['monster','object','artifact'];
     const identities = saved?.global.extensions?.['ai.mazesofmenace.phase2.modules.v1'];
     let savedTableSizes;
@@ -120,7 +120,10 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                     if (!closed) pendingModuleRestore = importing;
                 }));
             }
-            catalogue.install(preparedModules, env);
+            const selection = selected.map(module => module.id).join(' ');
+            if (moduleScope.selection !== selection) moduleScope = {selection, entries:[]};
+            moduleScope.namespaces = preparedModules;
+            catalogue.install(preparedModules, env, moduleScope);
             preparedModules = undefined;
         };
         env.isExtensionSuspension = error => error === waiting || error instanceof ExtensionWait;
@@ -131,7 +134,17 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 extensionCalls.length = index;
                 entry = {key, offset: nextKey};
                 extensionCalls.push(entry);
-            } else if (Object.hasOwn(entry, 'value')) {
+            }
+            // A branch abandoned callbacks which may have changed ordinary JS
+            // closures. Rebuild that scope by playing the accepted prefix once.
+            if ((moduleScope.entries[index] || Object.hasOwn(entry,'value')) && moduleScope.entries[index] !== entry) {
+                moduleScope = {};
+                extensionCalls = [];
+                invalidateRetry();
+                suspend(Promise.resolve());
+            }
+            moduleScope.entries[index] = entry;
+            if (Object.hasOwn(entry, 'value')) {
                 return replay(structuredClone(entry.value));
             }
             // Reserve the parent slot first. A native effect can call another
@@ -273,8 +286,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     }
 
     function restart() {
-        // Reconstruct all owners, including JS closures and open files, from the
-        // original storage image. Only close publishes the accepted run's files.
+        // Reconstruct native state and open files from the original storage image.
         opened = retry = checkedRead = undefined;
         invalidateRetry();
         const point = history[position];
@@ -282,10 +294,12 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             checkedRead = { command: true, frame: point.frame, rng: point.rng, park: true, optional: true };
         nextKey = 0;
         alteredAllocationLayout = rebuildSave = false;
-        // The same startup inputs select the same modules. Load fresh scopes
-        // before allocating the game so its native tables have the right sizes.
-        if (!preparedModules && knownSelection && keys.startsWith(knownSelection.prefix))
-            suspend(buildExtensionImports(knownSelection.selected).then(modules => { preparedModules = modules; }));
+        // The same startup inputs select the same modules and native table sizes.
+        if (!preparedModules && knownSelection && keys.startsWith(knownSelection.prefix)) {
+            if (moduleScope.selection === knownSelection.selected.map(module => module.id).join(' '))
+                preparedModules = moduleScope.namespaces;
+            else suspend(buildExtensionImports(knownSelection.selected).then(modules => { preparedModules = modules; }));
+        }
         const typeCounts = { monster: 0, object: 0, artifact: 0 };
         for (const module of preparedModules?.values() ?? []) {
             for (const kind of kinds)
@@ -583,7 +597,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 conductMarks.clear();
                 extensionCalls.length = 0;
                 redoCalls = redoEditor = editorFrames = undefined;
-                opened = knownSelection = preparedModules = pendingModuleRestore = launch = initialFiles = storage = files = retry = lastRead = checkedRead = undefined;
+                moduleScope = opened = knownSelection = preparedModules = pendingModuleRestore = launch = initialFiles = storage = files = retry = lastRead = checkedRead = undefined;
                 timeline = keys = '';
             }
         }
