@@ -122,18 +122,19 @@ try {
 } finally {await session.close();await resumed?.close();}
 
 for(const [limit,lines] of [[40,3],[20,2]]){
-    const config={...base.config,nethackrc:base.config.nethackrc+'\nOPTIONS=msghistory:'+limit+',statuslines:'+lines+'\n'};
+    const config={...base.config,nethackrc:base.config.nethackrc+'\nOPTIONS=msg_window:combination,msghistory:'+limit+',statuslines:'+lines+'\n'};
     const {session}=await createSession(config);
     let copy;
     try {
         let observation;
-        for(const key of ' '+'z\x1f'.repeat(19))observation=await session.step(key);
+        for(const key of ' '+'z\x1f'.repeat(19)+'\x10')observation=await session.step(key);
         const saved=await session.exportLivesnap();
         assert.equal(saved.game.parts.global.history.messages.length,Math.min(39,limit));
         saved.config.nethackrc=base.config.nethackrc+'\nOPTIONS=msghistory:'+(60-limit)+',statuslines:'+(5-lines)+'\n';
         const restored=await importLivesnap(saved);
         copy=restored.session;
         assert.deepEqual(restored.observation.screen,observation.screen);
+        assert.deepEqual(await copy.step('\x10'),await session.step('\x10'));
         for(const key of 'z\x1f'.repeat(12)+'\x10\x10\x1a#redo\n')
             assert.deepEqual(await copy.step(key),await session.step(key));
         assert.deepEqual((await copy.exportLivesnap()).game.parts.global.history,(await session.exportLivesnap()).game.parts.global.history);

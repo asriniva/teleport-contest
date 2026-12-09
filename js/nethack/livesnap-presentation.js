@@ -167,7 +167,6 @@ export function writePresentation(env, presentation, global) {
     const cap=Number(w.rows), ring=h.messages??[];
     if(ring.length>cap)throw Error('Message history exceeds tty capacity');
     const storage=owner.toplHistory;
-    const first=ring.length===cap?0:h.oldestAtNextWrite?cap-ring.length+1:0;
     for(let slot=0;slot<cap;slot++){
         const at=Number(w.data)+8*slot,p=pointer(at);
         if(p)m.view.setUint8(p,0);
@@ -175,9 +174,14 @@ export function writePresentation(env, presentation, global) {
     }
     // When the next write replaces the oldest entry, that entry sits at
     // the cursor followed by the unused slots, then the remaining history.
-    const cursor=h.oldestAtNextWrite?0:ring.length%cap;
+    // An insurance checkpoint fills the next slot without advancing it.
+    // For a full ring, keep the newest entry at zero: combination recall
+    // tests adjacency by subtraction without wrapping.
+    let cursor=ring.length;
+    if(ring.length===cap)cursor=1%cap;
+    else if(ring.length && h.oldestAtNextWrite)cursor--;
     for(const [i,entry] of ring.entries()){
-        const slot=h.oldestAtNextWrite&&i===0?cursor:(first+i-(h.oldestAtNextWrite&&ring.length!==cap?1:0))%cap;
+        const slot=h.oldestAtNextWrite&&i===0?cursor:(cursor+cap-ring.length+i)%cap;
         const bytes=new TextEncoder().encode(entry.text).length+1, addr=storage.slot(slot,bytes);
         m.writeString(addr,entry.text);
         m.view.setBigUint64(Number(w.data)+8*slot,BigInt(addr),true);
