@@ -136,6 +136,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         };
         env.isExtensionSuspension = error => error === waiting || error instanceof ExtensionWait;
         env.runExtensionBoundary = (key, execute, replay) => {
+            // Retry without speculative input before invoking a module.
+            if (pendingSpaces.length) throw Error('Extension callback requires confirmed input');
             const index = extensionIndex++;
             let entry = extensionCalls[index];
             const first = !entry || entry.key !== key || entry.offset !== nextKey;
@@ -329,7 +331,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 throw reachedRestoredCommand;
             }
         }
-        if (nextKey === keys.length && !isCommand && !usesExtensions() && !insideEditor
+        const startupPage = position < 0 && env.extensions.installed && !extensionCalls.length && env.waitingForSpace?.page;
+        if (nextKey === keys.length && !isCommand && (!usesExtensions() || startupPage) && !insideEditor
             && allowPreview && (!retry || opened.program.environment.filePagerDepth)
             && opened.program.environment.waitingForSpace && !rebuildSave && pendingSpaces.length < 8) {
             phase = 'prompt';
