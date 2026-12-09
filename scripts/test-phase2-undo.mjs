@@ -223,6 +223,9 @@ const helpMod = handledHelp.config.jsModules[0];
 helpMod.files[helpMod.entry] = helpMod.files[helpMod.entry].replace('export function install(api) {',
     `export function install(api) {
         let seen = 0, total = 0, answers = '';
+        api.on('end_turn', () => {
+            if (api.state.get('rollTotal') != null) api.state.set('endRoll', api.rn2(103));
+        });
         api.on('cmd_before', async name => {
             api.state.set('commandCount', ++seen);
             if (name === 'search') {
@@ -251,6 +254,7 @@ try {
     const second = await helpGame.session.step('\x12');
     const forward = await moduleState();
     assert.equal(forward.commandCount, before + 2);
+    assert.deepEqual(second.rng.filter(draw => draw.startsWith('rn2(103)=')), ['rn2(103)=' + forward.endRoll]);
     assert.ok(Number.isInteger(forward.rollTotal) && second.rng.some(draw => draw.startsWith('rn2(19)=')));
     restored(await helpGame.session.step(ctrlZ), first);
     restored(await navigate(helpGame.session, '#\x1b'), first);

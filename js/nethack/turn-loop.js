@@ -142,7 +142,7 @@ export function enableTurnLoop(environment,layouts,startup){
      if (!modules?.installed?.hasListeners('end_turn')) return;
      try { modules.dispatch('end_turn', {timeSpent:!!C.svc.context.move}); }
      catch (error) {
-         if (error?.endTurnEntry) error.finishTurn = () => {
+         if (error?.canFinishTurn) error.finishTurn = () => {
              C.nativeTurn(() => environment.resolve('flush_screen')(1));
              return allmain.continueMoveloop(C);
          };

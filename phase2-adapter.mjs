@@ -11,6 +11,7 @@ import { buildExtensionImports, createExtensionCatalogue } from './js/nethack/ex
 import { validateLivesnap, restoreLivesnap } from './js/nethack/livesnap-import.js';
 
 const stateKey = 'vfs:/teleport-standalone-state.json';
+const resumableEndTurnActions = new Set(['stateWrite', 'rn2', 'step', 'unreflect']);
 
 function drainRngLog(filesystem) {
     const node = filesystem.root.children.get('rng.log');
@@ -107,9 +108,9 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     let savedTableSizes;
     if (saved?.enabledModules.length && kinds.every(kind => Array.isArray(identities?.[kind + 'Types'])))
         savedTableSizes = Object.fromEntries(kinds.map(kind => [kind, identities[kind + 'Types'].length]));
-    function suspend(promise, endTurnEntry) {
+    function suspend(promise, canFinishTurn) {
         const wait = new ExtensionWait(promise);
-        wait.endTurnEntry = endTurnEntry;
+        wait.canFinishTurn = canFinishTurn;
         throw wait;
     }
 
@@ -137,7 +138,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         env.runExtensionBoundary = (key, execute, replay) => {
             const index = extensionIndex++;
             let entry = extensionCalls[index];
-            if (!entry || entry.key !== key || entry.offset !== nextKey) {
+            const first = !entry || entry.key !== key || entry.offset !== nextKey;
+            if (first) {
                 extensionCalls.length = index;
                 entry = {key, offset: nextKey};
                 // A later callback cannot reconstruct a missing earlier one.
@@ -184,8 +186,12 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             }
             // Reserve the parent slot first. A native effect can call another
             // listener and suspend before this listener has completed.
-            suspend(Promise.resolve(execute(entry)).then(value => { entry.value = structuredClone(value); }),
-                key === 'event:end_turn' ? entry : undefined);
+            // A flat listener that completed in this native game already applied
+            // these effects. A resumed prompt or nested listener requires replay.
+            const canFinishTurn = first && key === 'event:end_turn' && (() =>
+                opened?.program.environment === env && extensionIndex === index + 1
+                && entry.value?.ops.every(op => !op.failed && resumableEndTurnActions.has(op.name)));
+            suspend(Promise.resolve(execute(entry)).then(value => { entry.value = structuredClone(value); }), canFinishTurn);
         };
     }
 
@@ -480,8 +486,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 return advance();
             }
             if (error instanceof ExtensionWait) return error.ready.then(() => {
-                // Module state writes are already applied. Native effects require replay.
-                if (error.finishTurn && error.endTurnEntry.value?.ops.every(op => op.name === 'stateWrite'))
+                if (error.finishTurn && error.canFinishTurn())
                     return advance(false, error.finishTurn);
                 if (rewindCommand()) return advance(true);
                 opened = phase = undefined;
