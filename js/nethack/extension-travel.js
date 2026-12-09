@@ -18,6 +18,32 @@ export function resolvePlace(env, owner, id) {
     return dest;
 }
 
+function checkLanding(at) {
+    if (at !== undefined && !(Array.isArray(at) && at.length === 2 && at.every(Number.isInteger) &&
+        at[0] >= 1 && at[0] < 80 && at[1] >= 0 && at[1] < 21)) throw TypeError('Invalid transfer landing');
+}
+
+export const pendingTransferExtension = 'org.nethack.pending-hero-transfer';
+
+export function readPendingTransfer(env) {
+    const {dnum, dlevel, at} = env.pendingExtensionTransfer;
+    const message = gameGlobals(env)('gd').dfr_post_msg;
+    return {place: `dungeon:${dnum}:${dlevel}`, ...(at && {at: at.slice()}),
+        ...(message && {message: env.memory.readString(message)})};
+}
+
+export function installPendingTransfer(env, saved) {
+    const {place, at, message} = saved;
+    if (!env.extensions?.installed || typeof place !== 'string' || !/^dungeon:\d+:\d+$/.test(place)
+        || (message !== undefined && typeof message !== 'string')
+        || Object.keys(saved).some(key => !['place', 'at', 'message'].includes(key)))
+        throw TypeError('Invalid pending hero transfer');
+    checkLanding(at);
+    env.pendingExtensionTransfer = {...resolvePlace(env, undefined, place), at: at?.slice()};
+    if (message !== undefined)
+        gameGlobals(env)('gd').dfr_post_msg = env.resolve('dupstr')(env.services.literal(message));
+}
+
 export function extensionTransfer(env, floatingAt) {
     const G = gameGlobals(env), views = createNativeRecordViews(env);
     const hero = G('u', 'struct you'), level = G('svl').level;
@@ -27,8 +53,7 @@ export function extensionTransfer(env, floatingAt) {
         if (dest.dnum === hero.uz.dnum && dest.dlevel === hero.uz.dlevel)
             throw TypeError('Cannot transfer to current level');
         if (typeof message !== 'string') throw TypeError('Invalid transfer message');
-        if (at !== undefined && !(Array.isArray(at) && at.length === 2 && at.every(Number.isInteger) &&
-            at[0] >= 1 && at[0] < 80 && at[1] >= 0 && at[1] < 21)) throw TypeError('Invalid transfer landing');
+        checkLanding(at);
         if (env.pendingExtensionTransfer) return false;
         env.transport.scoped(() => {
             const z = views.record('struct d_level', env.transport.stackAlloc(env.ctypes.size('struct d_level')));

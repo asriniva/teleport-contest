@@ -55,3 +55,33 @@ try {
     try { await cross(fresh.session,'n',1); }
     finally { await fresh.session.close(); }
 } finally { await session.close(); }
+
+const delayed = JSON.parse(fs.readFileSync('phase2/example/quendor.livesnap.json'));
+const travelModule = delayed.config.jsModules[0];
+travelModule.files[travelModule.entry] = travelModule.files[travelModule.entry].replace('export function install(api) {', `export function install(api) {
+    api.on('end_turn', async ({timeSpent}) => {
+        if (!timeSpent && !api.state.get('requested')) {
+            api.state.set('requested', true);
+            await api.transfer('dungeon:0:1', 'Across the threshold.', [13,7]);
+        }
+    });`);
+const {session: source} = await importLivesnap(delayed);
+let resumed;
+try {
+    const redraw = await source.step('\x12');
+    const pending = await source.exportLivesnap();
+    ({session:resumed} = await importLivesnap(pending));
+    assert.deepEqual(await resumed.exportLivesnap(), pending);
+    const arrival = await source.step('s');
+    assert.deepEqual(await resumed.step('s'), arrival);
+    assert.match(arrival.screen.cells[0].map(cell => cell.ch).join(''), /Across the threshold/);
+    const arrived = await source.exportLivesnap();
+    assert.deepEqual(await resumed.exportLivesnap(), arrived);
+    assert.deepEqual((await resumed.step('\x1a')).screen, redraw.screen);
+    assert.deepEqual(await resumed.exportLivesnap(), pending);
+    for (const key of '#redo\n') await resumed.step(key);
+    assert.deepEqual(await resumed.exportLivesnap(), arrived);
+} finally {
+    await resumed?.close();
+    await source.close();
+}

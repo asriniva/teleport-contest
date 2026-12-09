@@ -1,3 +1,4 @@
+import { readPendingTransfer, pendingTransferExtension } from './extension-travel.js';
 import { transferTutorialWarning } from './livesnap-tutorial-warning.js';
 import { transferTutorialSuspension } from './livesnap-tutorial.js';
 import { transferCallbacks } from './livesnap-callbacks.js';
@@ -108,6 +109,7 @@ export function exportLivesnap(program,config,{inputSequence=0,screen}={}) {
             levelId,part:partRef(levelId,'level'),roomOrder:parts.get(levelId).roomOrder??[]}))};
     const extensionState=env.extensions?.exportState();
     if(extensionState)global.extensions['ai.mazesofmenace.phase2.modules.v1']=extensionState;
+    if (env.pendingExtensionTransfer) global.extensions[pendingTransferExtension] = readPendingTransfer(env);
     const requirements=new Set();
     for(const part of [global,...parts.values()]){
         for(const key of Object.keys(part.extensions??{}))requirements.add(key);

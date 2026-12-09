@@ -1,3 +1,4 @@
+import { installPendingTransfer, pendingTransferExtension } from './extension-travel.js';
 import { transferTutorialWarning } from './livesnap-tutorial-warning.js';
 import { transferTutorialSuspension } from './livesnap-tutorial.js';
 import { writeBubbles } from './livesnap-bubbles.js';
@@ -312,6 +313,10 @@ export function installLivesnapCore(program, saved, resumeModuleLoad = false) {
     installQueues(env,global,currentLevel,actors,true);
     installLevel(env,global,currentLevel,actors);
     transferHero(env,global.hero,actors);
+    if (global.extensions?.[pendingTransferExtension]) {
+        requireValue(global.hero.destinationType.deferred && global.hero.destinationLevel, 'pending hero transfer destination');
+        installPendingTransfer(env, global.extensions[pendingTransferExtension]);
+    }
     if(global.tutorial?.suspension)transferTutorialSuspension(env,global.tutorial.suspension,actors);
     const hero=gameGlobals(env)('u','struct you');
     if(hero.usteed)gameGlobals(env)('svl').level.monsters[hero.ux][hero.uy]=0;
