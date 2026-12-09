@@ -222,9 +222,15 @@ const handledHelp = structuredClone(quendor);
 const helpMod = handledHelp.config.jsModules[0];
 helpMod.files[helpMod.entry] = helpMod.files[helpMod.entry].replace('export function install(api) {',
     `export function install(api) {
-        let seen = 0;
-        api.on('cmd_before', name => {
+        let seen = 0, total = 0;
+        api.on('cmd_before', async name => {
             api.state.set('commandCount', ++seen);
+            if (name === 'redraw') {
+                const step = api.step(999999, 1, 1);
+                total += api.rn2(19);
+                if (!(step instanceof Promise) || await step) throw Error('Unexpected monster step');
+                api.state.set('rollTotal', total);
+            }
             if (name === '?') return 'handled';
         });`);
 const helpGame = await importLivesnap(handledHelp);
@@ -234,15 +240,18 @@ try {
     assert.equal(handled.turn, helpGame.observation.turn + 1);
     restored(await helpGame.session.step(ctrlZ), helpGame.observation);
     restored(await navigate(helpGame.session, '#redo\n'), handled);
-    const commandCount = async () => (await helpGame.session.exportLivesnap()).game.parts.global.extensions
-        ['ai.mazesofmenace.phase2.modules.v1'].moduleState[helpMod.id].commandCount;
-    const before = await commandCount();
-    await helpGame.session.step('\x12');
-    assert.equal(await commandCount(), before + 1);
-    restored(await helpGame.session.step(ctrlZ), handled);
-    restored(await navigate(helpGame.session, '#\x1b'), handled);
-    await helpGame.session.step('\x12');
-    assert.equal(await commandCount(), before + 1);
+    const moduleState = async () => (await helpGame.session.exportLivesnap()).game.parts.global.extensions
+        ['ai.mazesofmenace.phase2.modules.v1'].moduleState[helpMod.id];
+    const before = (await moduleState()).commandCount;
+    const first = await helpGame.session.step('\x12');
+    const second = await helpGame.session.step('\x12');
+    const forward = await moduleState();
+    assert.equal(forward.commandCount, before + 2);
+    assert.ok(Number.isInteger(forward.rollTotal) && second.rng.some(draw => draw.startsWith('rn2(19)=')));
+    restored(await helpGame.session.step(ctrlZ), first);
+    restored(await navigate(helpGame.session, '#\x1b'), first);
+    assert.deepEqual(await helpGame.session.step('\x12'), second);
+    assert.deepEqual(await moduleState(), forward);
 } finally { await helpGame.session.close(); }
 console.log('Verified Quendor retained counts, redo and cancellation, restored game parts, branch conduct and empty imported history.');
 

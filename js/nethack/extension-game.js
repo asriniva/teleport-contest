@@ -1,3 +1,4 @@
+import { recordedAsyncActions } from './extension-callback-history.js';
 import layouts from '../wasm/tu-layouts.json' with {type:'json'};
 import { extensionObjectActions } from './extension-objects.js';
 import { extensionTransfer, resolvePlace } from './extension-travel.js';
@@ -445,6 +446,12 @@ export function extensionGame(env, scope = {}) {
             stow:asyncEffect('monsterStow',namespace),
             remove:asyncEffect('monsterRemove',namespace),
         },
+        ...(history && Object.fromEntries(recordedAsyncActions.map(name => [name, async (...args) => {
+            const result = effect(name)(...args);
+            if (typeof result === 'boolean' || result === undefined) history.host(owner, name, args, result);
+            else history.discard();
+            return result;
+        }]))),
         transfer:asyncEffect('transfer',owner),
         sendObject:asyncEffect('sendObject',owner),
         passage: async text => effect('passage')(passageLines(text)),

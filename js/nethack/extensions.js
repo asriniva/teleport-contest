@@ -1,4 +1,4 @@
-import { callbackPlayback } from './extension-callback-history.js';
+import { callbackPlayback, recordedAsyncActions } from './extension-callback-history.js';
 import { extensionGame } from './extension-game.js';
 import { installExtensions } from './extension-state.js';
 export { buildExtensionImports } from './extension-loader.js';
@@ -43,19 +43,32 @@ function readManifest(record) {
 
 // An installed module may retain either the API or an individual method.
 // Route both to the native game currently replaying this session.
-function routeMethods(api, current, scope, id, root = true) {
-    return Object.fromEntries(Object.entries(api).map(([name,value]) => [name,
-        typeof value === 'function' ? (...args) => {
-            const hero = root && name === 'hero' && !args.length;
+const recordedHosts = new Set(['hero', 'objects_at', 'monsterAt', 'monster.current', 'map.getmap', 'rn2', ...recordedAsyncActions]);
+
+function routeMethods(api, current, scope, id, prefix = '') {
+    return Object.fromEntries(Object.entries(api).map(([name, value]) => {
+        const method = prefix + name;
+        if (typeof value !== 'function')
+            return [name, routeMethods(value, () => current()[name], scope, id, method + '.')];
+        const known = recordedHosts.has(method), asynchronous = recordedAsyncActions.includes(method);
+        return [name, (...args) => {
+            if (!scope.playback && !scope.history?.recording) return current()[name](...args);
+            const supported = known && (method === 'pline' ? args.length === 1 && typeof args[0] === 'string'
+                : args.every(arg => arg === null || Number.isSafeInteger(arg) && !Object.is(arg, -0)));
             if (scope.playback) {
-                if (!hero) scope.playback.unsupported();
-                return scope.playback.consume(id, 'hero', '');
+                if (!supported) scope.playback.unsupported();
+                const result = scope.playback.consume(id, method, args.length ? JSON.stringify(args) : '');
+                return asynchronous ? Promise.resolve(result) : result;
             }
-            if (!hero) scope.history?.discard();
-            const result = current()[name](...args);
-            if (hero) scope.history?.note(id, 'hero', '', result);
+            if (!supported) scope.history?.discard();
+            let result;
+            try { result = current()[name](...args); }
+            catch (error) { scope.history.discard(); throw error; }
+            // An async action records its native result before wrapping it in a promise.
+            if (supported && !asynchronous) scope.history?.host(id, method, args, result);
             return result;
-        } : routeMethods(value, () => current()[name], scope, id, false)]));
+        }];
+    }));
 }
 
 function installSessionScope(scope, selected, namespaces) {

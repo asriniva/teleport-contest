@@ -1,12 +1,20 @@
+export const recordedAsyncActions = ['step', 'shove', 'pline'];
+
+export function canReplayEffect(op) {
+    return !op.failed && (op.name === 'stateWrite' || op.name === 'rn2' || recordedAsyncActions.includes(op.name));
+}
+
 // Native checkpoints restore the engine and api.state. A module can also have
-// private JS variables. Record the inputs of flat, state-only event handlers so
+// private JS variables. Record the inputs of flat event handlers so
 // a fresh installation can reconstruct those variables without running NetHack.
 export function createCallbackHistory() {
-    let bytes = 0, active, lastHero;
+    let bytes = 0, active;
+    const previous = new Map();
     const limit = 4 * 1024 * 1024;
     function charge(size) {
         bytes += size;
         if (bytes <= limit) return true;
+        previous.clear();
         discard();
         return false;
     }
@@ -28,11 +36,18 @@ export function createCallbackHistory() {
         },
         end(entry) { if (active === entry) active = undefined; },
         discard,
+        get recording() { return !!active; },
+        host(id, method, args, value) {
+            if (!active) return;
+            if (value && typeof value.then === 'function') { discard(); return; }
+            try { this.note(id, method, args.length ? JSON.stringify(args) : '', value); }
+            catch { discard(); }
+        },
         note(id, method, key, value) {
             if (!active) return;
             if (typeof key !== 'string') { discard(); return; }
             let text;
-            if (method === 'hero') {
+            if (method !== 'get' && method !== 'set' && value !== undefined) {
                 // A JSON replay must preserve every own property and number.
                 let safe = true;
                 text = JSON.stringify(value, (name, field) => {
@@ -42,13 +57,18 @@ export function createCallbackHistory() {
                 });
                 if (!safe) { discard(); return; }
             } else text = JSON.stringify(value);
-            const shared = method === 'hero' && text === lastHero;
-            if (!charge(64 + 2 * (key.length + (shared ? 0 : text?.length ?? 0)))) return;
-            if (method === 'hero') {
-                if (shared) text = lastHero;
-                else lastHero = text;
+            // Map scans often ask the same question of every square each turn.
+            // Keep the latest answer per method and argument list.
+            const signature = id + ':' + method + ':' + key;
+            let call = previous.get(signature);
+            if (call && call.text === text) {
+                if (!charge(8)) return;
+            } else {
+                if (!charge(96 + 2 * (signature.length + (text?.length ?? 0)))) return;
+                call = {id, method, key, text};
+                previous.set(signature, call);
             }
-            active.callback.calls.push({id, method, key, text});
+            active.callback.calls.push(call);
         }
     };
 }
@@ -65,7 +85,7 @@ export function callbackPlayback() {
         consume(id, method, key, value) {
             const call = calls?.[index++];
             if (!call || call.id !== id || call.method !== method || call.key !== key) unsupported();
-            if (method === 'hero') return JSON.parse(call.text);
+            if (method !== 'get' && method !== 'set') return call.text === undefined ? undefined : JSON.parse(call.text);
             if (JSON.stringify(value) !== call.text) unsupported();
         },
         finish() { if (invalid || index !== calls.length) unsupported(); }

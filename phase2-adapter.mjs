@@ -6,7 +6,7 @@ import { CExit } from './js/nethack/functions.js';
 import { canonicalRng, decodeFrame } from './js/phase2-observation.js';
 import { enableLevelCapture, exportLivesnap } from './js/nethack/livesnap-export.js';
 
-import { createCallbackHistory } from './js/nethack/extension-callback-history.js';
+import { createCallbackHistory, canReplayEffect } from './js/nethack/extension-callback-history.js';
 import { buildExtensionImports, createExtensionCatalogue } from './js/nethack/extensions.js';
 import { validateLivesnap, restoreLivesnap } from './js/nethack/livesnap-import.js';
 
@@ -167,7 +167,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 if (moduleScope === redoScope && !moduleScope.dynamicRegistration && retry && opened?.program.environment === env
                     && retryOffset === history[position].end && knownSelection && prefix.length === index
                     && prefix.every((call, i) => call === moduleScope.entries[i] && call.callback
-                        && call.value?.ops.every(op => op.name === 'stateWrite'))) {
+                        && call.value?.ops.every(canReplayEffect))) {
                     const original = moduleScope;
                     suspend(buildExtensionImports(knownSelection.selected).then(namespaces =>
                         catalogue.reconstruct(original, namespaces, prefix, identities)).then(fresh => {
