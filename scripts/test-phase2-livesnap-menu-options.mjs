@@ -11,7 +11,7 @@ for(const enabled of [true,false]){
         (enabled?'':'OPTIONS=!menucolors\n')});
     let copy;
     try {
-        await original.session.step(' ');
+        const first=await original.session.step(' ');
         const record=await original.session.exportLivesnap();
         const display=record.game.parts.presentation.displayOptions;
         assert.equal(display.menuHeadingColor,'light green');
@@ -19,8 +19,9 @@ for(const enabled of [true,false]){
         assert.equal(display.menuHeadingAttribute,'underline');
         assert.equal(!!display.useMenuColor,enabled);
         assert.deepEqual(display.menuColorRules,rules);
-        record.config.nethackrc=base.config.nethackrc+'\nOPTIONS=!menu_headings\nMENUCOLOR="spear"=yellow\n';
+        record.config.nethackrc=base.config.nethackrc+'\nOPTIONS=!color,!menu_headings\nMENUCOLOR="spear"=yellow\n';
         copy=await importLivesnap(record);
+        assert.deepEqual(copy.observation.screen,first.screen);
         assert.deepEqual((await copy.session.exportLivesnap()).game.parts.presentation.displayOptions,display);
         const inventory=await original.session.step('i');
         assert.deepEqual(await copy.session.step('i'),inventory);

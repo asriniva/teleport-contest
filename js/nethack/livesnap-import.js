@@ -120,10 +120,11 @@ function initializeRuntime(env, saved) {
         env.resolve('choose_windows')(services.literal('tty'));
         env.restoringConfig = true;
         try { env.resolve('initoptions')(); } finally { delete env.restoringConfig; }
-        // The tty allocates both windows before the remaining options are restored.
+        // The tty windows and level glyph map initialize before presentation restore.
         const flags=gameGlobals(env)('iflags','struct instance_flags');
         flags.msg_history=saved.global.gameplayFlags.messageHistoryLimit;
         flags.wc2_statuslines=saved.presentation?.displayOptions?.statusLines==='three'?3:2;
+        flags.wc_color=Number(saved.presentation?.displayOptions?.useColor??true);
         env.resolve('tty_init_nhwindows')(argc,argv);
     });
     env.resolve('vision_init')();
