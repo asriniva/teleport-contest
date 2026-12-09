@@ -51,10 +51,13 @@ export function captureCommand(program) {
     const before = captureHeapRange(memory, 0, arena.base, memory.commandPages?.before);
     const after = captureHeapRange(memory, arena.base + arena.capacity, end, memory.commandPages?.after);
     memory.commandPages = { before, after };
-    const live = new Map(memory.live), free = structuredClone(memory.available);
-    const sizes = Uint32Array.from(live.values(), block => block.size);
+    const previous = memory.commandAllocationChanges;
+    const unchanged = previous && !previous.added.size && !previous.resized.size;
+    const live = unchanged ? previous.live : new Map(memory.live);
+    const sizes = unchanged ? previous.sizes : Uint32Array.from(live.values(), block => block.size);
+    const free = structuredClone(memory.available);
     const token = Symbol();
-    const trackAllocations = () => ({ token, added: new Set(), resized: new Map() });
+    const trackAllocations = () => ({ token, live, sizes, added: new Set(), resized: new Map() });
     memory.commandAllocationChanges = trackAllocations();
     const rng = env.state('rnd'), randomState = structuredClone(rng);
     const owner = nativeStateFor(env);
