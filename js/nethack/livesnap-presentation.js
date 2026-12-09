@@ -1,6 +1,6 @@
 import { createNativeRecordViews } from './native/record-views.js';
 import { nativeStateFor } from './native/state-bridge.js';
-import { enumKey, enumIndex, enums, gameGlobals } from './livesnap-state.js';
+import { enumKey, enumIndex, enums, gameGlobals, decodeNativeText, encodeNativeText } from './livesnap-state.js';
 import { readWishHistory, writeWishHistory } from './zap.js';
 import layouts from '../wasm/tu-layouts.json' with {type:'json'};
 import { optionLines } from './livesnap-options.js';
@@ -84,7 +84,7 @@ export function readHistory(env) {
         if(text){messages.push({text,...moves[slot]!=null&&{move:moves[slot]}});indices.push(slot);}
     }
     const out={messages,gameLog:owner.chronicle.map(entry=>({
-        move:String(entry.turn),text:entry.text,attributes:enums.gameLogAttribute.filter(a=>BigInt(a.cValue)&entry.flags).map(a=>a.key)
+        move:String(entry.turn),text:decodeNativeText(entry.text),attributes:enums.gameLogAttribute.filter(a=>BigInt(a.cValue)&entry.flags).map(a=>a.key)
     }))};
     const wishes=readWishHistory(env);
     if(wishes.length)out.wishHistory=wishes;
@@ -196,7 +196,7 @@ export function writePresentation(env, presentation, global) {
     m.writeString(G('gp').prevmsg.address,h.repeatSuppressionMessage??'');
     if(h.versionInformationInitialized)env.resolve('get_lua_version')();
     owner.chronicle.splice(0,owner.chronicle.length,...(h.gameLog??[]).map(e=>({
-        turn:BigInt(e.move),text:e.text,flags:e.attributes.reduce((bits,key)=>bits|BigInt(enums.gameLogAttribute.find(a=>a.key===key).cValue),0n)})));
+        turn:BigInt(e.move),text:encodeNativeText(e.text),flags:e.attributes.reduce((bits,key)=>bits|BigInt(enums.gameLogAttribute.find(a=>a.key===key).cValue),0n)})));
     const i=G('iflags','struct instance_flags');
     i.last_msg=messageKinds.indexOf(h.lastMessageKind??'none');
     i.prev_decor=enumIndex('terrain',h.lastMentionedDecor??'stone');

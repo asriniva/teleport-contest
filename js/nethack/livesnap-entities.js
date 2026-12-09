@@ -1,6 +1,6 @@
 import { createNativeRecordViews } from './native/record-views.js';
 import { readSavedTerrain, writeSavedTerrain } from './livesnap-level.js';
-import { enums, enumIndex, enumKey, gameGlobals } from './livesnap-state.js';
+import { enums, enumIndex, enumKey, gameGlobals, decodeNativeText, encodeNativeText } from './livesnap-state.js';
 
 const losses = ['none', 'other', 'dropped', 'stolen', 'destroyed'];
 const speeds = ['normal', 'slowed', 'fast'];
@@ -123,7 +123,7 @@ function objectState(env, c, row, placement, writing) {
                 c.oextra.omonst=env.memory.calloc(1,env.ctypes.size('struct monst'));
                 monsterState(env,c.oextra.omonst,extra.attachedMonster,true,'remnant');
             }
-            if(extra.givenName)c.oextra.oname=env.resolve('dupstr')(env.services.literal(extra.givenName));
+            if(extra.givenName)c.oextra.oname=env.resolve('dupstr')(env.services.literal(encodeNativeText(extra.givenName)));
             c.oextra.omid=extra.associatedIdentity ? numericId(extra.associatedIdentity,'monster') : extra.billingWeight??0;
         }
     } else {
@@ -136,7 +136,7 @@ function objectState(env, c, row, placement, writing) {
             monsterState(env,c.oextra.omonst,row.extra.attachedMonster,false,'remnant');
         }
         if(c.oextra?.oname){
-            row.extra.givenName=env.memory.readString(c.oextra.oname);
+            row.extra.givenName=decodeNativeText(env.memory.readString(c.oextra.oname));
             row.nameSource=row.artifact?'artifact':c.ghostly?'bones':'player';
         }
         if(c.oextra?.omid){
@@ -265,8 +265,8 @@ function monsterExtra(env,c,row,writing,allocate){
         return c.mextra;
     }
     const extra=row.extra;
-    if(writing&&extra.givenName)ensure().mgivenname=env.resolve('dupstr')(env.services.literal(extra.givenName));
-    if(!writing&&c.mextra?.mgivenname)extra.givenName=env.memory.readString(c.mextra.mgivenname);
+    if(writing&&extra.givenName)ensure().mgivenname=env.resolve('dupstr')(env.services.literal(encodeNativeText(extra.givenName)));
+    if(!writing&&c.mextra?.mgivenname)extra.givenName=decodeNativeText(env.memory.readString(c.mextra.mgivenname));
     function level(p,r,key){
         if(writing){
             const ledger=Number(r[key].slice(6));

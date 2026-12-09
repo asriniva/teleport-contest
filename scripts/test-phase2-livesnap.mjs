@@ -29,6 +29,23 @@ const draws = observations.flatMap(obs => obs.rng);
 assert.deepEqual(draws, example.reference.rng.slice(0, draws.length));
 await fromBase.session.close();
 
+// The tty receives one byte per key. The portable event stores the decoded wish.
+{
+    const {session} = await importLivesnap(base);
+    let copy;
+    try {
+        const name = 'silver ☾ marker';
+        let result = await advance(session, '\x17dagger named ' + Buffer.from(name).toString('latin1') + '\n');
+        while (result.phase === 'prompt') result = await session.step(' ');
+        const saved = await session.exportLivesnap(), events = saved.game.parts.global.history.gameLog;
+        assert.ok(events.at(-1).text.includes(name));
+        assert.ok(Object.values(saved.game.parts.global.entities.objects).some(obj => obj.extra.givenName === name));
+        copy = (await importLivesnap(saved)).session;
+        assert.deepEqual((await copy.exportLivesnap()).game.parts.global.history.gameLog, events);
+        for (const key of '#chronicle\n ') assert.deepEqual(await copy.step(key), await session.step(key));
+    } finally { await copy?.close(); await session.close(); }
+}
+
 // Inventory merging compares spe even for potions whose wire fields describe only their origin.
 {
     const {session} = await importLivesnap(base);
@@ -332,14 +349,14 @@ try {
 // record until revival assigns a fresh live identity and reconnects the pet.
 const traits = corpseSave.game.parts['level:1'].entities.objects[corpseId].extra.attachedMonster;
 traits.id = traits.extra.pet.parentMonster = 'monster:0';
-traits.extra.givenName = 'Snow';
+traits.extra.givenName = 'Snow ☾';
 const bones = await importLivesnap(corpseSave);
 try {
     const restored = (await bones.session.exportLivesnap()).game.parts['level:1'];
     assert.deepEqual(restored.entities.objects[corpseId].extra.attachedMonster,traits);
     await advance(bones.session,'zel');
     const level = (await bones.session.exportLivesnap()).game.parts['level:1'];
-    const pet = Object.values(level.entities.monsters).find(mon => mon.extra.givenName === 'Snow');
+    const pet = Object.values(level.entities.monsters).find(mon => mon.extra.givenName === 'Snow ☾');
     assert.notEqual(pet.id,'monster:0');
     assert.equal(pet.extra.pet.parentMonster,pet.id);
 } finally { await bones.session.close(); }
