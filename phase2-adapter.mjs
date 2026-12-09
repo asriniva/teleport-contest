@@ -169,7 +169,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 if (moduleScope === redoScope && !moduleScope.dynamicRegistration && retry && opened?.program.environment === env
                     && retryOffset === history[position].end && knownSelection && prefix.length === index
                     && prefix.every((call, i) => call === moduleScope.entries[i] && call.callback
-                        && call.value?.ops.every(canReplayEffect))) {
+                        && call.value && (call.key.startsWith('level:') || call.value.ops.every(canReplayEffect)))) {
                     const original = moduleScope;
                     suspend(buildExtensionImports(knownSelection.selected).then(namespaces =>
                         catalogue.reconstruct(original, namespaces, prefix, identities)).then(fresh => {
@@ -191,7 +191,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             const canFinishTurn = first && key === 'event:end_turn' && (() =>
                 opened?.program.environment === env && extensionIndex === index + 1
                 && entry.value?.ops.every(op => !op.failed && resumableEndTurnActions.has(op.name)));
-            suspend(Promise.resolve(execute(entry)).then(value => { entry.value = structuredClone(value); }), canFinishTurn);
+            suspend(Promise.resolve(execute(entry, callbackHistory)).then(value => { entry.value = structuredClone(value); }), canFinishTurn);
         };
     }
 

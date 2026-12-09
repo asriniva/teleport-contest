@@ -47,27 +47,59 @@ const id = 'forge', entry = 'index.mjs';
 config.nethackrc = config.nethackrc.replace('mods:none', 'mods:forge');
 config.jsModules = [{id, entry, files:{
     'module.json': JSON.stringify({id, entry, version:1, name:'Forge', description:'', defaultEnabled:true}),
-    [entry]: `export function install() {}
+}}];
+async function checkBuilderHistory(lateListener) {
+    config.jsModules[0].files[entry] = `let fingerprint;
+        export function install(api) {
+            api.on('cmd_before', name => {
+                if (name === 'redraw') api.state.set('recalled', fingerprint);
+            });
+        }
         export const levels = {oracle: async api => {
             await api.des.level_init({style:'solidfill', fg:'.', lit:1});
             await api.des.stair('up', 3, 3);
             await api.des.stair('down', 5, 5);
+            const roll = api.rn2(101);
+            let child;
+            const sack = await api.des.object({id:'sack', x:10, y:8, contents:async () => {
+                child = (await api.des.object({id:'carrot'})).oid;
+            }});
+            const blob = await api.des.monster({id:'acid blob', x:12, y:8, asleep:true});
+            fingerprint = [roll, sack.oid, child, blob.mid];
+            api.state.set('built', fingerprint);
             api.state.set('visits', (api.state.get('visits') ?? 0) + 1);
-        }};`
-}}];
-const forge = await createSession(config);
-try {
-    let view = forge.observation;
-    while (view.phase === 'prompt') view = await forge.session.step(' ');
-    const start = await forge.session.exportLivesnap();
-    const oracle = Object.values(start.game.parts.global.dungeon.specialLevels).find(row => row.key === 'oracle');
-    for (const key of '\x16' + oracle.level.slice(6) + '\n') view = await forge.session.step(key);
-    while (view.phase === 'prompt') view = await forge.session.step(' ');
-    const built = await forge.session.exportLivesnap();
-    assert.equal(built.game.manifest.currentLevel, oracle.level);
-    assert.equal(built.game.parts.global.extensions['ai.mazesofmenace.phase2.modules.v1'].moduleState.forge.visits, 1);
-    await forge.session.step('\x1a');
-    assert.deepEqual(await forge.session.exportLivesnap(), start);
-    for (const key of '#redo\n') await forge.session.step(key);
-    assert.deepEqual(await forge.session.exportLivesnap(), built);
-} finally { await forge.session.close(); }
+            ${lateListener ? `api.on('cmd_before', name => {
+                if (name === 'redraw') api.state.set('lateCalls', (api.state.get('lateCalls') ?? 0) + 1);
+            });` : ''}
+        }};`;
+    const forge = await createSession(config);
+    try {
+        let view = forge.observation;
+        while (view.phase === 'prompt') view = await forge.session.step(' ');
+        const start = await forge.session.exportLivesnap();
+        const oracle = Object.values(start.game.parts.global.dungeon.specialLevels).find(row => row.key === 'oracle');
+        for (const key of '\x16' + oracle.level.slice(6) + '\n') view = await forge.session.step(key);
+        while (view.phase === 'prompt') view = await forge.session.step(' ');
+        const built = await forge.session.exportLivesnap();
+        assert.equal(built.game.manifest.currentLevel, oracle.level);
+        const state = save => save.game.parts.global.extensions['ai.mazesofmenace.phase2.modules.v1'].moduleState.forge;
+        const [roll, sack, carrot, blob] = state(built).built;
+        const {objects, monsters} = built.game.parts[oracle.level].entities;
+        assert.equal(state(built).visits, 1);
+        assert.ok(roll >= 0 && roll < 101);
+        assert.deepEqual(objects['object:' + sack].contents, ['object:' + carrot]);
+        assert.equal(monsters['monster:' + blob].species, 'acid blob');
+        await forge.session.step('\x1a');
+        assert.deepEqual(await forge.session.exportLivesnap(), start);
+        for (const key of '#redo\n') await forge.session.step(key);
+        assert.deepEqual(await forge.session.exportLivesnap(), built);
+        await forge.session.step('.');
+        await forge.session.step('\x1a');
+        await forge.session.step('\x12');
+        const branched = state(await forge.session.exportLivesnap());
+        assert.deepEqual(branched.recalled, state(built).built);
+        assert.equal(branched.lateCalls, lateListener ? 1 : undefined);
+    } finally { await forge.session.close(); }
+}
+await checkBuilderHistory(false);
+await checkBuilderHistory(true);

@@ -1,4 +1,5 @@
 import { callbackPlayback, recordedAsyncActions } from './extension-callback-history.js';
+import { replayBuilder } from './extension-build.js';
 import { extensionGame } from './extension-game.js';
 import { installExtensions } from './extension-state.js';
 export { buildExtensionImports } from './extension-loader.js';
@@ -159,7 +160,8 @@ export function createExtensionCatalogue(modules = []) {
             if (initial) store.restoreState(initial);
             for (const entry of entries) {
                 fresh.playback.start(entry);
-                const result = await store.dispatch(entry.key.slice(6), entry.callback.payload);
+                const result = entry.key.startsWith('level:') ? await replayBuilder(store, entry, fresh.playback)
+                    : await store.dispatch(entry.key.slice(6), entry.callback.payload);
                 fresh.playback.finish();
                 if (result !== entry.value.result) fresh.playback.unsupported();
             }

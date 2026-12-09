@@ -1,8 +1,8 @@
-export const recordedAsyncActions = ['step', 'shove', 'pline', 'yn'];
+export const recordedAsyncActions = ['step', 'shove', 'pline', 'yn', 'map.reflect', 'map.unreflect'];
 
 export function canReplayEffect(op) {
     return !op.failed && (op.name === 'stateWrite' || op.name === 'rn2' || op.name === 'permuteRectangles'
-        || recordedAsyncActions.includes(op.name));
+        || recordedAsyncActions.includes(op.name) || recordedAsyncActions.includes('map.' + op.name));
 }
 
 // Native checkpoints restore the engine and api.state. A module can also have

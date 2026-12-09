@@ -441,6 +441,26 @@ export function extensionGame(env, scope = {}) {
         if (!spec) return;
         return how === 'apply' && ['large box','chest'].includes(spec.like) ? 'box' : false;
     };
+    function recordedActions(owner) {
+        const actions = {map:{...api.map}};
+        for (const method of recordedAsyncActions) {
+            const name = method.split('.').at(-1);
+            const target = method === name ? actions : actions.map;
+            target[name] = async (...args) => {
+                const callback = history.recording;
+                let result = effect(name)(...args);
+                if (name === 'yn' && result instanceof Promise) {
+                    result = await result;
+                    if (!callback || history.recording !== callback) return result;
+                }
+                if (typeof result === 'boolean' || result === undefined || name === 'yn' && typeof result === 'string')
+                    history.host(owner, method, args, result);
+                else history.discard();
+                return result;
+            };
+        }
+        return actions;
+    }
     const apiFor = (owner, namespace=owner) => ({...api,
         monster:{
             transfer:asyncEffect('monsterTransfer',owner,namespace),
@@ -454,18 +474,7 @@ export function extensionGame(env, scope = {}) {
             stow:asyncEffect('monsterStow',namespace),
             remove:asyncEffect('monsterRemove',namespace),
         },
-        ...(history && Object.fromEntries(recordedAsyncActions.map(name => [name, async (...args) => {
-            const callback = history.recording;
-            let result = effect(name)(...args);
-            if (name === 'yn' && result instanceof Promise) {
-                result = await result;
-                if (!callback || history.recording !== callback) return result;
-            }
-            if (typeof result === 'boolean' || result === undefined || name === 'yn' && typeof result === 'string')
-                history.host(owner, name, args, result);
-            else history.discard();
-            return result;
-        }]))),
+        ...(history && recordedActions(owner)),
         transfer:asyncEffect('transfer',owner),
         sendObject:asyncEffect('sendObject',owner),
         passage: async text => effect('passage')(passageLines(text)),

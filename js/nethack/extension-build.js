@@ -52,7 +52,6 @@ export function runtimeTrap(env,G,...args) {
 
 export function buildExtensionLevel(env, L, filename, installed, moduleId, level) {
     const G = gameGlobals(env);
-    const args = (op,values) => 'des.' + op + '(' + values.map(luaArgument).join(',') + ')';
     const closeInventory = [];
     function apply(op) {
         if (op.name === 'endContents') return closeInventory.pop()?.();
@@ -84,37 +83,22 @@ export function buildExtensionLevel(env, L, filename, installed, moduleId, level
         if (op.type) installed.setEntityType(op.name, view.oid ?? view.mid, op.type);
         return view;
     }
-    async function execute() {
-        const ops = [];
-        function record(op) { ops.push(op); return apply(op); }
-        const des = Object.fromEntries(desNames.map(name => [name,(...values) => {
-            if (name === 'map_description') return record({name,spec:values[0]});
-            let type;
-            if ((name === 'object' || name === 'monster') && values[0]?.id?.includes(':')) {
-                type = 'mod:' + values[0].id;
-                const base = installed.baseKey(name,type);
-                if (!base) throw Error(filename + ': unknown ' + type);
-                values[0] = {...values[0],id:env.extensionTypes ? type : base};
-            }
-            const field = name === 'object' ? 'contents' : name === 'monster' ? 'inventory' : undefined;
-            const callback = field && values[0]?.[field];
-            if (typeof callback !== 'function') return record({name,source:args(name,values),type});
-            values[0] = {...values[0],[field]:true};
-            const entity = record({name,source:args(name,values),type,hasContents:true});
-            return (async () => {
+    async function execute(entry, history) {
+        const ops = [], nativeTypes = !!env.extensionTypes;
+        history?.begin(entry, nativeTypes);
+        try {
+            await runBuilder(filename, installed, moduleId, level, nativeTypes, op => {
+                ops.push(op);
                 try {
-                    if (entity) await callback(entity);
-                    return entity;
-                } finally {
-                    record({name:'endContents'});
-                }
-            })();
-        }]));
-        const api = Object.assign(Object.create(installed.apis.get(moduleId)), {
-            des, selection:{area:(...bounds)=>({[selection]:bounds})},
-            rn2:bound=>record({name:'rn2',bound})
-        });
-        await level.build(api);
+                    const value = apply(op);
+                    if (history?.recording) {
+                        if (canRecordBuilderOp(op)) history.host(moduleId, 'build', [op], value);
+                        else history.discard();
+                    }
+                    return value;
+                } catch (error) { history?.discard(); throw error; }
+            });
+        } finally { history?.end(entry); }
         return {ops,state:installed.exportState()};
     }
     function replay(entry) {
@@ -123,4 +107,54 @@ export function buildExtensionLevel(env, L, filename, installed, moduleId, level
         return true;
     }
     return env.runExtensionBoundary('level:' + level.id, execute, replay);
+}
+
+function runBuilder(filename, installed, moduleId, level, nativeTypes, record) {
+    const args = (op,values) => 'des.' + op + '(' + values.map(luaArgument).join(',') + ')';
+    const des = Object.fromEntries(desNames.map(name => [name,(...values) => {
+        if (name === 'map_description') {
+            const {x, y, ...rest} = values[0];
+            return record({name, spec:{x, y, text:rest.text, glyph:rest.glyph, color:rest.color}});
+        }
+        let type;
+        if ((name === 'object' || name === 'monster') && values[0]?.id?.includes(':')) {
+            type = 'mod:' + values[0].id;
+            const base = installed.baseKey(name,type);
+            if (!base) throw Error(filename + ': unknown ' + type);
+            values[0] = {...values[0],id:nativeTypes ? type : base};
+        }
+        const field = name === 'object' ? 'contents' : name === 'monster' ? 'inventory' : undefined;
+        const callback = field && values[0]?.[field];
+        if (typeof callback !== 'function') return record({name,source:args(name,values),type});
+        values[0] = {...values[0],[field]:true};
+        const entity = record({name,source:args(name,values),type,hasContents:true});
+        return (async () => {
+            try {
+                if (entity) await callback(entity);
+                return entity;
+            } finally {
+                record({name:'endContents'});
+            }
+        })();
+    }]));
+    const api = Object.assign(Object.create(installed.apis.get(moduleId)), {
+        des, selection:{area:(...bounds)=>({[selection]:bounds})},
+        rn2:bound=>record({name:'rn2',bound})
+    });
+    return level.build(api);
+}
+
+function canRecordBuilderOp(op) {
+    if (op.name === 'rn2') return Number.isSafeInteger(op.bound);
+    return !op.spec || Object.values(op.spec).every(v => v == null || typeof v === 'string' || Number.isSafeInteger(v));
+}
+
+export async function replayBuilder(installed, entry, playback) {
+    const filename = entry.key.slice(6) + '.lua', builder = installed.builders.get(filename);
+    if (!builder) playback.unsupported();
+    await runBuilder(filename, installed, builder.moduleId, builder.level, entry.callback.payload, op => {
+        if (!canRecordBuilderOp(op)) playback.unsupported();
+        return playback.consume(builder.moduleId, 'build', JSON.stringify([op]));
+    });
+    if (JSON.stringify(installed.exportState()) !== JSON.stringify(entry.value.state)) playback.unsupported();
 }
