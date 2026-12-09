@@ -32,6 +32,10 @@ for (const notices of [null, [{title:'', text:''}], [{title:'License', text:'x'.
     const invalid = new Map([['simple', {...namespaces.get('simple'), notices}]]);
     assert.throws(() => createExtensionCatalogue([simple]).install(invalid, {}), /notice/);
 }
+for (const levels of [null, [], {'../oracle'() {}}, {oracle: 1}]) {
+    const invalid = new Map([['simple', {...namespaces.get('simple'), levels}]]);
+    assert.throws(() => createExtensionCatalogue([simple]).install(invalid, {}), /level/);
+}
 const state = catalog.exportState();
 assert.deepEqual(state.modules.map(m=>m.id),['quendor','simple']);
 assert.deepEqual([state.objectTypes.length,state.monsterTypes.length,state.artifactTypes.length],[6,5,1]);

@@ -21,7 +21,7 @@ const handled = new Set(['chat','monster_lifesave']);
 const notifications = new Set(['hero_bump','pickup','monster_killed','level_leave','level_travel','end_turn']);
 
 export function installExtensions(choices, namespaces, host, recordStateWrite, observeState) {
-    const hooks = new Map(), definitions = new Map(), notices = [];
+    const hooks = new Map(), definitions = new Map(), builders = new Map(), notices = [];
     let states = new Map();
     const types = { object: new Map(), monster: new Map(), artifact: new Map() };
     let entities = { object: new Map(), monster: new Map(), artifact: new Map() };
@@ -59,6 +59,16 @@ export function installExtensions(choices, namespaces, host, recordStateWrite, o
                 ids.add(level.id);
             }
             definitions.set(id, ns.definition);
+            for (const level of levels) builders.set(level.id + '.lua', {moduleId:id, level});
+        }
+        if (ns.levels !== undefined) {
+            if (!ns.levels || typeof ns.levels !== 'object' || Array.isArray(ns.levels))
+                throw TypeError(id + ': invalid levels export');
+            for (const [name, build] of Object.entries(ns.levels)) {
+                if (!/^[A-Za-z0-9_-]{1,31}$/.test(name) || typeof build !== 'function')
+                    throw TypeError(id + ': invalid special level ' + name);
+                builders.set(name + '.lua', {moduleId:id, level:{id:name, build}});
+            }
         }
         states.set(id, { __host_enabled: true });
         const api = Object.assign(Object.create(null), typeof host === 'function' ? host(id, namespace) : host, {
@@ -104,7 +114,7 @@ export function installExtensions(choices, namespaces, host, recordStateWrite, o
     }
     const identities = { modules, objectTypes, monsterTypes, artifactTypes };
     return {
-        definitions, notices, apis, identities,
+        definitions, builders, notices, apis, identities,
         shareCommandState(target) { target.useCommandState(states, entities); },
         useCommandState(maps, labels) { states = maps; entities = labels; },
         hasListeners: event => hooks.has(event),
