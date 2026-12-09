@@ -11,7 +11,7 @@ import { buildExtensionImports, createExtensionCatalogue } from './js/nethack/ex
 import { validateLivesnap, restoreLivesnap } from './js/nethack/livesnap-import.js';
 
 const stateKey = 'vfs:/teleport-standalone-state.json';
-const resumableEndTurnActions = new Set(['stateWrite', 'rn2', 'step', 'unreflect']);
+const resumableEndTurnActions = new Set(['stateWrite', 'rn2', 'step', 'reflect', 'unreflect']);
 
 function drainRngLog(filesystem) {
     const node = filesystem.root.children.get('rng.log');
