@@ -102,7 +102,7 @@ function objectState(env, c, row, placement, writing) {
     if (!def) unsupported('object type');
     if (writing) {
         c.otyp = env.extensionTypes?.find('object',row.type)?.cIndex ?? def.cIndex;
-        c.corpsenm = -1;
+        c.corpsenm = base.startsWith('glob of ') ? enumIndex('monster', base.slice(8)) : -1;
         c.oclass = enumIndex('objectClass', def.class);
         c.where = index(where, placement.kind);
         c.o_id = numericId(row.id, 'object');

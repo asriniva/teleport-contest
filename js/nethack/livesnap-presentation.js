@@ -87,7 +87,7 @@ export function readHistory(env) {
         move:String(entry.turn),text:decodeNativeText(entry.text),attributes:enums.gameLogAttribute.filter(a=>BigInt(a.cValue)&entry.flags).map(a=>a.key)
     }))};
     const wishes=readWishHistory(env);
-    if(wishes.length)out.wishHistory=wishes;
+    if(wishes.length)out.wishHistory=wishes.map(decodeNativeText);
     const weaponMove=env.enableMthrowu().context.do_not_annoy, siegeMove=env.enableMonsterLifecycle().siegeMessageMove.value;
     if(weaponMove)out.returningWeaponMessageCooldownMove=String(weaponMove);
     if(siegeMove)out.elementalSiegeMessageCooldownMove=String(siegeMove);
@@ -156,7 +156,7 @@ export function readPresentation(env,history,screen) {
 export function writePresentation(env, presentation, global) {
     const G=gameGlobals(env), owner=nativeStateFor(env), m=env.memory;
     const {window:w,display,pointer}=tty(env), h=global.history;
-    writeWishHistory(env,h.wishHistory??[]);
+    writeWishHistory(env,(h.wishHistory??[]).map(encodeNativeText));
     env.enableMthrowu().context.do_not_annoy=BigInt(h.returningWeaponMessageCooldownMove??0);
     env.enableMonsterLifecycle().siegeMessageMove.value=BigInt(h.elementalSiegeMessageCooldownMove??0);
     m.HEAPU8[env.requireGlobal('pager.whatDoesIntroShown')]=Number(h.whatDoesIntroShown ?? false);

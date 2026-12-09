@@ -39,10 +39,16 @@ await fromBase.session.close();
         while (result.phase === 'prompt') result = await session.step(' ');
         const saved = await session.exportLivesnap(), events = saved.game.parts.global.history.gameLog;
         assert.ok(events.at(-1).text.includes(name));
+        assert.deepEqual(saved.game.parts.global.history.wishHistory, ['dagger named ' + name]);
         assert.ok(Object.values(saved.game.parts.global.entities.objects).some(obj => obj.extra.givenName === name));
         copy = (await importLivesnap(saved)).session;
         assert.deepEqual((await copy.exportLivesnap()).game.parts.global.history.gameLog, events);
-        for (const key of '#chronicle\n ') assert.deepEqual(await copy.step(key), await session.step(key));
+        for (const key of '#chronicle\n m\x17') {
+            result = await copy.step(key);
+            assert.deepEqual(result, await session.step(key));
+        }
+        assert.ok(result.screen.cells.some(row => row.map(cell => cell.ch).join('').trim() === 'a - dagger named silver     marker'));
+        for (const key of 'a\n') assert.deepEqual(await copy.step(key), await session.step(key));
     } finally { await copy?.close(); await session.close(); }
 }
 
@@ -59,6 +65,20 @@ await fromBase.session.close();
         for (const key of '\x17uncursed +0 potion of fruit juice\n')
             assert.deepEqual(await copy.step(key), await session.step(key));
         assert.equal(potions(await copy.exportLivesnap()).length,2);
+    } finally { await copy?.close(); await session.close(); }
+}
+
+// The monster species of a glob is implicit in its portable object type.
+{
+    const {session} = await importLivesnap(base);
+    let copy;
+    try {
+        let result = await advance(session, '\x17glob of green slime\n');
+        while (result.phase === 'prompt') result = await session.step(' ');
+        const saved = await session.exportLivesnap();
+        const glob = Object.values(saved.game.parts.global.entities.objects).find(o => o.type === 'glob of green slime');
+        copy = (await importLivesnap(saved)).session;
+        for (const key of 'e' + glob.inventoryLetter) assert.deepEqual(await copy.step(key), await session.step(key));
     } finally { await copy?.close(); await session.close(); }
 }
 
