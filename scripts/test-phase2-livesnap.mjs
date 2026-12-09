@@ -40,6 +40,23 @@ for (const key of '.\x161\n.') {
 await original.session.close();
 await restored.session.close();
 
+{
+    const config = {seed:103, datetime:'20000110090000', tzOffset:300,
+        nethackrc:'OPTIONS=name:Sir,role:Knight,race:human,gender:male,align:lawful\n'};
+    const {session} = await createSession(config);
+    const history = 'org.nethack.saddle-carrier-history';
+    const saddle = save => Object.values(save.game.parts['level:1'].entities.objects).find(o => o.type === 'saddle');
+    try {
+        await advance(session,'  sn');
+        const save = await session.exportLivesnap(), item = saddle(save);
+        assert.deepEqual(item.extensions[history], {formerCarrier:item.placement.monster.$ref.split('/').at(-1)});
+        assert.ok(save.game.manifest.requirements.includes(history));
+        const copy = await importLivesnap(save);
+        try { assert.deepEqual(saddle(await copy.session.exportLivesnap()), item); }
+        finally { await copy.session.close(); }
+    } finally { await session.close(); }
+}
+
 const monk=await createSession({...base.config,nethackrc:base.config.nethackrc.replace('Valkyrie','Monk')});
 try {
     await advance(monk.session,' \x17blessed leather armor\nTb...Wk....');

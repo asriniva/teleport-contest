@@ -34,6 +34,7 @@ const where = ['free','floor','contained','hero-inventory','monster-inventory','
 const equipmentRef = id => ({ $ref: '#/entities/objects/' + id });
 const objId = node => 'object:' + node.o_id;
 const monId = node => 'monster:' + node.m_id;
+const saddleHistory = 'org.nethack.saddle-carrier-history';
 function numericId(id, prefix) {
     if (!new RegExp('^' + prefix + ':[1-9][0-9]*$').test(id)) throw Error('Invalid Livesnap entity ID ' + id);
     const number = Number(id.slice(prefix.length + 1));
@@ -221,6 +222,17 @@ function objectState(env, c, row, placement, writing) {
         if(writing)c.spe=index(values,row[key]??values[0]);else if(spe)row[key]=values[spe];
     } else if (kind !== 'none') unsupported('object state ' + kind);
     else if(!writing && c.spe)residual('spe',c.spe);
+    if (row.type === 'saddle' && placement.kind !== 'migrating') {
+        if (writing) {
+            const history = row.extensions?.[saddleHistory];
+            if (history) c.corpsenm = numericId(history.formerCarrier,'monster');
+        } else if (c.corpsenm !== -1) {
+            const formerCarrier = 'monster:' + (c.corpsenm >>> 0);
+            if (c.corpsenm === 0 || (placement.kind === 'monster-inventory' && (c.owornmask & 0x100000n)
+                && placement.monster.$ref !== '#/entities/monsters/' + formerCarrier)) residual('corpsenm',c.corpsenm);
+            else row.extensions = {[saddleHistory]:{formerCarrier}};
+        }
+    }
     if (writing) {
         const residue = row.unmodeledState ?? {};
         for (const key of Object.keys(residue)) {
