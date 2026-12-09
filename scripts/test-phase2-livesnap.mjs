@@ -46,6 +46,17 @@ for (const drawn of [undefined, null, []]) {
     } finally { await session.close(); }
 }
 
+{
+    const record = structuredClone(base);
+    const type = 'potion of sickness', name = 'silver ☾ label';
+    record.game.parts.global.knowledge.objectTypeKnowledge[type].userName = name;
+    const {session} = await importLivesnap(record);
+    try {
+        const {knowledge} = (await session.exportLivesnap()).game.parts.global;
+        assert.equal(knowledge.objectTypeKnowledge[type].userName, name);
+    } finally { await session.close(); }
+}
+
 // The tty receives one byte per key. The portable event stores the decoded wish.
 {
     const {session} = await importLivesnap(base);

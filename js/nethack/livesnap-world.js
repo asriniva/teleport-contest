@@ -107,8 +107,8 @@ export function transferWorld(environment, saved) {
         if (!named) continue;
         const known = writing ? knowledge.objectTypeKnowledge[slot.key] : (knowledge.objectTypeKnowledge[slot.key]={});
         flags(obj,known,{nameKnown:'oc_name_known',encountered:'oc_encountered'},writing);
-        if (writing) obj.oc_uname=known.userName ? memory.cstring(known.userName) : 0;
-        else if (obj.oc_uname) known.userName=text(obj.oc_uname);
+        if (writing) obj.oc_uname=known.userName ? memory.cstring(encodeNativeText(known.userName)) : 0;
+        else if (obj.oc_uname) known.userName=decodeNativeText(text(obj.oc_uname));
         for (const kind of ['buy','sell']) {
             const min = 'oc_'+kind+'_minseen', max = 'oc_'+kind+'_maxseen';
             const low = kind+'PriceMinimumSeen', high = kind+'PriceMaximumSeen';
