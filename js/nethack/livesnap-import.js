@@ -315,6 +315,8 @@ export function installLivesnapCore(program, saved, resumeModuleLoad = false) {
     const hero=gameGlobals(env)('u','struct you');
     if(hero.usteed)gameGlobals(env)('svl').level.monsters[hero.ux][hero.uy]=0;
     const G=gameGlobals(env), state=G('program_state','struct sinfo');
+    G('iflags','struct instance_flags').tux_penalty=Number(Boolean(
+        global.hero.equipment.armor && global.player.role==='monk' && G('gu').urole.spelarmr));
     const clock=G('urealtime','struct u_realtime');
     clock.realtime=BigInt(global.time.realTimeSeconds);
     clock.start_timing=env.resolve('getnow')();

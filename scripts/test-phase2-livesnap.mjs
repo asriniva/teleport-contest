@@ -40,6 +40,21 @@ for (const key of '.\x161\n.') {
 await original.session.close();
 await restored.session.close();
 
+const monk=await createSession({...base.config,nethackrc:base.config.nethackrc.replace('Valkyrie','Monk')});
+try {
+    await advance(monk.session,' \x17blessed leather armor\nTb...Wk....');
+    const saved=await monk.session.exportLivesnap(), copy=await importLivesnap(saved);
+    try {
+        let lines='';
+        for(const key of '\x18   '){
+            const page=await copy.session.step(key);
+            assert.deepEqual(page,await monk.session.step(key));
+            lines+=page.screen.cells.map(row=>row.map(cell=>cell.ch).join('')).join('\n');
+        }
+        assert.match(lines,/penalty to hit \(-20\) due to your suit/);
+    } finally {await copy.session.close();}
+} finally {await monk.session.close();}
+
 const withLeash=structuredClone(base);
 Object.assign(withLeash.game.parts.global.entities.objects['object:51'], {type:'leash',weight:12});
 const walking=await importLivesnap(withLeash);
