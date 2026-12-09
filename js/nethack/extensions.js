@@ -169,6 +169,10 @@ export function createExtensionCatalogue(modules = []) {
                 fresh.playback.unsupported();
             fresh.playback = undefined;
             fresh.recordStateWrite = game.recordStateWrite;
+            // The current native host can suspend a prompt before the next
+            // launch attaches a new host to this reconstructed scope.
+            fresh.journals = scope.journals;
+            fresh.suspended = scope.suspended;
             // Native checkpoints still own these map identities, including
             // entity labels. Both callback installations must see their restores.
             installed.shareCommandState(store);

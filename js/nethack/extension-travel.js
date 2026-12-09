@@ -1,4 +1,4 @@
-import { enumIndex, gameGlobals } from './livesnap-state.js';
+import { decodeNativeText, encodeNativeText, enumIndex, gameGlobals } from './livesnap-state.js';
 import { createNativeRecordViews } from './native/record-views.js';
 
 export function resolveBranchLevel(env, owner, id) {
@@ -29,7 +29,7 @@ export function readPendingTransfer(env) {
     const {dnum, dlevel, at} = env.pendingExtensionTransfer;
     const message = gameGlobals(env)('gd').dfr_post_msg;
     return {place: `dungeon:${dnum}:${dlevel}`, ...(at && {at: at.slice()}),
-        ...(message && {message: env.memory.readString(message)})};
+        ...(message && {message: decodeNativeText(env.memory.readString(message))})};
 }
 
 export function installPendingTransfer(env, saved) {
@@ -41,7 +41,7 @@ export function installPendingTransfer(env, saved) {
     checkLanding(at);
     env.pendingExtensionTransfer = {...resolvePlace(env, undefined, place), at: at?.slice()};
     if (message !== undefined)
-        gameGlobals(env)('gd').dfr_post_msg = env.resolve('dupstr')(env.services.literal(message));
+        gameGlobals(env)('gd').dfr_post_msg = env.resolve('dupstr')(env.services.literal(encodeNativeText(message)));
 }
 
 export function extensionTransfer(env, floatingAt) {
@@ -58,7 +58,7 @@ export function extensionTransfer(env, floatingAt) {
         env.transport.scoped(() => {
             const z = views.record('struct d_level', env.transport.stackAlloc(env.ctypes.size('struct d_level')));
             Object.assign(z, dest);
-            call('schedule_goto', Number(z), 0, 0, message ? env.services.literal(message) : 0);
+            call('schedule_goto', Number(z), 0, 0, message ? env.services.literal(encodeNativeText(message)) : 0);
         });
         env.pendingExtensionTransfer = {...dest, at: at?.slice()};
         return true;

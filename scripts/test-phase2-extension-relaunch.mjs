@@ -62,7 +62,7 @@ travelModule.files[travelModule.entry] = travelModule.files[travelModule.entry].
     api.on('end_turn', async ({timeSpent}) => {
         if (!timeSpent && !api.state.get('requested')) {
             api.state.set('requested', true);
-            await api.transfer('dungeon:0:1', 'Across the threshold.', [13,7]);
+            await api.transfer('dungeon:0:1', 'Across the threshold ☾.', [13,7]);
         }
     });`);
 const {session: source} = await importLivesnap(delayed);
@@ -70,6 +70,7 @@ let resumed;
 try {
     const redraw = await source.step('\x12');
     const pending = await source.exportLivesnap();
+    assert.equal(pending.game.parts.global.extensions['org.nethack.pending-hero-transfer'].message, 'Across the threshold ☾.');
     ({session:resumed} = await importLivesnap(pending));
     assert.deepEqual(await resumed.exportLivesnap(), pending);
     const arrival = await source.step('s');
