@@ -106,7 +106,7 @@
     {
       "file": "js/nethack/dig-abi.json",
       "group": "component_abis",
-      "sha256": "fb52fa8cb58100ad269da4e9ce796f40bfcaeee7a669090e8a9f1685a116e714"
+      "sha256": "913e25fd99c24bb0313adcf7449afd186afd1378fabab01c6d018e3737bb0c84"
     },
     {
       "file": "js/nethack/discoveries-abi.json",
@@ -621,7 +621,7 @@
     {
       "file": "js/wasm/tu-layouts.json",
       "group": "layouts_and_plans",
-      "sha256": "e66df77ef6f4e4cffdd66de325f8d40cd4343bd35f01f965e755ee7b421c61b5"
+      "sha256": "cd5a9c5042584bb31fdbd8573d8f2229a7d3487d762e772a177c97aedde898f5"
     }
   ],
   "inlineTables": [

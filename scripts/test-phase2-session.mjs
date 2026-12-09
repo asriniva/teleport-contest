@@ -28,6 +28,20 @@ try {
     await game.session.close();
 }
 
+// This troll first rolls a successful revival after the old 50-turn cutoff.
+{
+    const {segments:[recipe]} = JSON.parse(readFileSync(new URL('../tests/recordings/native/icebox-tip.session.json', import.meta.url)));
+    const {session} = await createSession({seed:recipe.seed, datetime:recipe.datetime, nethackrc:recipe.nethackrc, tzOffset:0});
+    try {
+        for (const key of ' \x17ice box\n   \x17blessed sack\n   \x17troll corpse\n   ') await session.step(key);
+        const {entities} = (await session.exportLivesnap()).game.parts.global;
+        const troll = Object.values(entities.objects).find(obj => obj.species === 'troll');
+        const timer = Object.values(entities.timers).find(t => t.target.$ref === '#/entities/objects/' + troll.id);
+        assert.equal(timer.action, 'revive monster');
+        assert.equal(timer.deadline, '99');
+    } finally { await session.close(); }
+}
+
 const configfile_path = '/nethack/custom.rc';
 const badOptions = await createSession({...config, configfile_path,
     nethackrc:config.nethackrc.trimEnd()+'\nOPTIONS=unknown_alpha,unknown_beta\n'});
