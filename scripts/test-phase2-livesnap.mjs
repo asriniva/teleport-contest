@@ -265,7 +265,7 @@ remembered[0].known = true;
 // five slots, and the answered targeting message has no pending history line.
 const cloud = {id:'region:1', kind:'gas cloud', rectangles:[{lowX:68,lowY:8,highX:69,highY:10}],
     attachment:{kind:'none'}, displaySymbol:'poison cloud', damage:2, visible:true, blamedOnHero:true,
-    expirationMove:global.time.moves, monsterRosterCapacity:5};
+    enterMessage:'Entrée ☾', leaveMessage:'Sortie 雪', expirationMove:global.time.moves, monsterRosterCapacity:5};
 const cloudLevel = changed.game.parts['level:1'];
 cloudLevel.entities.regions = {[cloud.id]:cloud};
 cloudLevel.ordering.regions = [cloud.id];
@@ -288,6 +288,7 @@ assert.match(edited.observation.screen.cells.at(-1).map(cell=>cell.ch).join(''),
 assert.equal((await edited.session.step('l')).rng[0], 'rn2(5)=3');
 assert.equal((await edited.session.exportLivesnap()).game.parts['level:1'].entities.regions,undefined);
 assert.deepEqual((await edited.session.step('\x1a')).screen, edited.observation.screen);
+assert.deepEqual((await edited.session.exportLivesnap()).game.parts['level:1'].entities.regions[cloud.id],cloud);
 assert.equal((await edited.session.step('.')).turn, edited.observation.turn+1);
 await edited.session.close();
 

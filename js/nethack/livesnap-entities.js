@@ -341,9 +341,10 @@ function monsterExtra(env,c,row,writing,allocate){
         transfer(p,r,{breakSequence:'break_seq',visitCount:'visitct'},writing);
         for(const [name,f] of [['customerName','customer'],['shopkeeperName','shknam']]){
             if(writing){
-                if(new TextEncoder().encode(r[name]).length>=p[f].length)throw Error('Shopkeeper name too long');
-                env.memory.writeString(p[f].address,r[name]);
-            }else r[name]=env.memory.readString(p[f].address);
+                const bytes=encodeNativeText(r[name]);
+                if(bytes.length>=p[f].length)throw Error('Shopkeeper name too long');
+                env.memory.writeString(p[f].address,bytes);
+            }else r[name]=decodeNativeText(env.memory.readString(p[f].address));
         }
         const ptr=env.ctypes.locate('struct eshk',p.address,'bill_p').at;
         const view=env.memory.view;
