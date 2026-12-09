@@ -41,7 +41,7 @@ export function installExtensions(choices, namespaces, host, recordStateWrite) {
                 if (prefix !== namespace || !segments.test(name ?? '') || extra !== undefined ||
                     records.some(record => record.key === 'mod:' + type.id))
                     throw new TypeError(id + ': invalid or duplicate ' + kind + ' id ' + type.id);
-                types[{objects:'object',monsters:'monster',artifacts:'artifact'}[kind]].set('mod:' + type.id, type);
+                types[{objects:'object',monsters:'monster',artifacts:'artifact'}[kind]].set('mod:' + type.id, {...type});
                 records.push({ key: 'mod:' + type.id, ...(kind !== 'artifacts' && { like: type.like }) });
             }
         }

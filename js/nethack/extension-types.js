@@ -76,8 +76,8 @@ export function installNativeTypes(env) {
             const prototype=group!=='artifact' && ((group==='monster' && nativeNames.get(spec.like.toLowerCase()))
                 || enums[group].find(item=>item.key.toLowerCase()===spec.like.toLowerCase()));
             if(group!=='artifact'&&!prototype)throw Error('Unknown '+group+' prototype '+spec.like);
+            if(prototype)spec.like=identity.like=prototype.key;
             if(group==='monster'){
-                identity.like=prototype.key;
                 const mon=record('mons','struct permonst',cIndex);
                 env.memory.memcpy(mon.address,record('mons','struct permonst',prototype.cIndex).address,env.ctypes.size('struct permonst'));
                 mon.pmidx=cIndex;

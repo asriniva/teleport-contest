@@ -15,7 +15,8 @@ for(const [from,to,error] of [
         try {for(const key of '?\nnny ')await game.session.step(key);} finally {await game.session.close();}
     },error);
 }
-const mod=saved.config.jsModules[0];mod.files[mod.entry]=mod.files[mod.entry].replace('export function install(api) {',`export function install(api) {
+const mod=saved.config.jsModules[0];
+mod.files[mod.entry]=mod.files[mod.entry].replace("like: 'large box'", "like: 'LARGE BOX'").replace('export function install(api) {',`export function install(api) {
 api.on('hero_climb', async ({at})=>{
  const spec={id:'quendor:jeweled_egg',artifact:'quendor:egg_artifact'};
  const egg=await api.createObject(spec,at.x,at.y);
@@ -41,6 +42,9 @@ try {
     assert.equal(egg.condition.locked, true);
     assert.equal(egg.knownLock, true);
     assert.equal(egg.nameSource, 'artifact');
+    const resumed = await importLivesnap(result);
+    try { assert.deepEqual(await resumed.session.exportLivesnap(), result); }
+    finally { await resumed.session.close(); }
 } finally {
     session.close();
 }
