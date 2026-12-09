@@ -222,9 +222,13 @@ const handledHelp = structuredClone(quendor);
 const helpMod = handledHelp.config.jsModules[0];
 helpMod.files[helpMod.entry] = helpMod.files[helpMod.entry].replace('export function install(api) {',
     `export function install(api) {
-        let seen = 0, total = 0;
+        let seen = 0, total = 0, answers = '';
         api.on('cmd_before', async name => {
             api.state.set('commandCount', ++seen);
+            if (name === 'search') {
+                answers += await api.yn('Search this square?');
+                api.state.set('searchAnswers', answers);
+            }
             if (name === 'redraw') {
                 const step = api.step(999999, 1, 1);
                 total += api.rn2(19);
@@ -252,6 +256,14 @@ try {
     restored(await navigate(helpGame.session, '#\x1b'), first);
     assert.deepEqual(await helpGame.session.step('\x12'), second);
     assert.deepEqual(await moduleState(), forward);
+    await navigate(helpGame.session, 'sy');
+    const declined = await navigate(helpGame.session, 'sn');
+    assert.equal((await moduleState()).searchAnswers, 'yn');
+    await helpGame.session.step(ctrlZ);
+    restored(await navigate(helpGame.session, '#redo\n'), declined);
+    await helpGame.session.step(ctrlZ);
+    await navigate(helpGame.session, 'sy');
+    assert.equal((await moduleState()).searchAnswers, 'yy');
 } finally { await helpGame.session.close(); }
 console.log('Verified Quendor retained counts, redo and cancellation, restored game parts, branch conduct and empty imported history.');
 

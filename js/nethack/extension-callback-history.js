@@ -1,14 +1,15 @@
-export const recordedAsyncActions = ['step', 'shove', 'pline'];
+export const recordedAsyncActions = ['step', 'shove', 'pline', 'yn'];
 
 export function canReplayEffect(op) {
-    return !op.failed && (op.name === 'stateWrite' || op.name === 'rn2' || recordedAsyncActions.includes(op.name));
+    return !op.failed && (op.name === 'stateWrite' || op.name === 'rn2' || op.name === 'permuteRectangles'
+        || recordedAsyncActions.includes(op.name));
 }
 
 // Native checkpoints restore the engine and api.state. A module can also have
 // private JS variables. Record the inputs of flat event handlers so
 // a fresh installation can reconstruct those variables without running NetHack.
 export function createCallbackHistory() {
-    let bytes = 0, active;
+    let bytes = 0, active, paused;
     const previous = new Map();
     const limit = 4 * 1024 * 1024;
     function charge(size) {
@@ -21,6 +22,7 @@ export function createCallbackHistory() {
     function discard() {
         if (active) delete active.callback;
         active = undefined;
+        paused = false;
     }
     return {
         begin(entry, payload) {
@@ -34,17 +36,19 @@ export function createCallbackHistory() {
                 active = entry;
             }
         },
-        end(entry) { if (active === entry) active = undefined; },
+        end(entry) { if (active === entry) { active = undefined; paused = false; } },
+        pause() { paused = !!active; },
+        resume(entry) { if (entry === active) paused = false; },
         discard,
-        get recording() { return !!active; },
+        get recording() { return !paused && active?.callback; },
         host(id, method, args, value) {
-            if (!active) return;
+            if (!this.recording) return;
             if (value && typeof value.then === 'function') { discard(); return; }
             try { this.note(id, method, args.length ? JSON.stringify(args) : '', value); }
             catch { discard(); }
         },
         note(id, method, key, value) {
-            if (!active) return;
+            if (!this.recording) return;
             if (typeof key !== 'string') { discard(); return; }
             let text;
             if (method !== 'get' && method !== 'set' && value !== undefined) {

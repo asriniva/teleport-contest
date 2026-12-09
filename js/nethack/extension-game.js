@@ -308,6 +308,7 @@ export function extensionGame(env, scope = {}) {
             }
             // Keep the JS caller waiting while the adapter rewinds native state.
             journals.splice(journals.indexOf(journal),1);
+            history?.pause();
             journal.effect = Promise.withResolvers();
             journal.boundary.reject(error);
             return journal.effect.promise;
@@ -338,6 +339,7 @@ export function extensionGame(env, scope = {}) {
                 const value = replayEffects(journal.ops);
                 journal.boundary = Promise.withResolvers();
                 journals.push(journal);
+                history?.resume(entry);
                 journal.effect.resolve(value);
             } else {
                 journal = {ops:[], boundary:Promise.withResolvers()};
@@ -447,8 +449,14 @@ export function extensionGame(env, scope = {}) {
             remove:asyncEffect('monsterRemove',namespace),
         },
         ...(history && Object.fromEntries(recordedAsyncActions.map(name => [name, async (...args) => {
-            const result = effect(name)(...args);
-            if (typeof result === 'boolean' || result === undefined) history.host(owner, name, args, result);
+            const callback = history.recording;
+            let result = effect(name)(...args);
+            if (name === 'yn' && result instanceof Promise) {
+                result = await result;
+                if (!callback || history.recording !== callback) return result;
+            }
+            if (typeof result === 'boolean' || result === undefined || name === 'yn' && typeof result === 'string')
+                history.host(owner, name, args, result);
             else history.discard();
             return result;
         }]))),

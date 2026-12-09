@@ -43,7 +43,23 @@ function readManifest(record) {
 
 // An installed module may retain either the API or an individual method.
 // Route both to the native game currently replaying this session.
-const recordedHosts = new Set(['hero', 'objects_at', 'monsterAt', 'monster.current', 'map.getmap', 'rn2', ...recordedAsyncActions]);
+const recordedHosts = new Set(['hero', 'objects_at', 'monsterAt', 'monster.current', 'map.getmap', 'map.permuteRectangles', 'rn2', ...recordedAsyncActions]);
+
+// A permutation contains ordinary numeric rectangles, an order and optional animation weights.
+function permutationData(value, depth = 0) {
+    if (typeof value === 'number') return Number.isSafeInteger(value) && !Object.is(value, -0);
+    if (!value || typeof value !== 'object' || depth >= 3) return false;
+    const array = Array.isArray(value);
+    if (Object.getPrototypeOf(value) !== (array ? Array.prototype : Object.prototype)) return false;
+    const keys = Reflect.ownKeys(value);
+    if (array && keys.length !== value.length + 1) return false;
+    return keys.every((key, i) => {
+        if (array && key === 'length') return true;
+        const field = Object.getOwnPropertyDescriptor(value, key);
+        return typeof key === 'string' && (!array || key === String(i)) && field.enumerable
+            && permutationData(field.value, depth + 1);
+    });
+}
 
 function routeMethods(api, current, scope, id, prefix = '') {
     return Object.fromEntries(Object.entries(api).map(([name, value]) => {
@@ -53,7 +69,8 @@ function routeMethods(api, current, scope, id, prefix = '') {
         const known = recordedHosts.has(method), asynchronous = recordedAsyncActions.includes(method);
         return [name, (...args) => {
             if (!scope.playback && !scope.history?.recording) return current()[name](...args);
-            const supported = known && (method === 'pline' ? args.length === 1 && typeof args[0] === 'string'
+            const supported = known && (method === 'map.permuteRectangles' ? permutationData(args)
+                : method === 'pline' || method === 'yn' ? args.length === 1 && typeof args[0] === 'string'
                 : args.every(arg => arg === null || Number.isSafeInteger(arg) && !Object.is(arg, -0)));
             if (scope.playback) {
                 if (!supported) scope.playback.unsupported();
