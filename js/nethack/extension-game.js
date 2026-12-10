@@ -446,12 +446,14 @@ export function extensionGame(env, scope = {}) {
         if (!spec) return;
         return how === 'apply' && ['large box','chest'].includes(spec.like) ? 'box' : false;
     };
-    function recordedActions(owner, namespace) {
-        const actions = {map:{...api.map}};
+    function recordedActions(owner, namespace, actions) {
+        if (!history) return actions;
+        actions.map = {...actions.map};
         for (const method of recordedAsyncActions) {
             const name = method.split('.').at(-1);
-            const target = method === name ? actions : actions.map;
+            const target = method === name ? actions : actions[method.split('.')[0]];
             const run = name === 'canSee' ? canSee : name === 'passage' ? passage
+                : method === 'monster.remove' ? effect('monsterRemove').bind(null, namespace)
                 : name === 'createObject' || name === 'setLock' ? effect(name).bind(null, namespace) : effect(name);
             target[name] = async (...args) => {
                 const callback = history.recording;
@@ -469,7 +471,7 @@ export function extensionGame(env, scope = {}) {
         }
         return actions;
     }
-    const apiFor = (owner, namespace=owner) => ({...api,
+    const apiFor = (owner, namespace=owner) => recordedActions(owner, namespace, {...api,
         monster:{
             transfer:asyncEffect('monsterTransfer',owner,namespace),
             create:async (...args)=>effect('createMonster')(prepareMonster(namespace,...args)),
@@ -486,7 +488,6 @@ export function extensionGame(env, scope = {}) {
         consume:asyncEffect('consume'),
         createObject:asyncEffect('createObject',namespace),
         setLock:asyncEffect('setLock',namespace),
-        ...(history && recordedActions(owner,namespace)),
         transfer:asyncEffect('transfer',owner),
         sendObject:asyncEffect('sendObject',owner),
         markPrize:id=>effect('markPrize')(owner,id)});
