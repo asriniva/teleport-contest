@@ -216,9 +216,11 @@ async function navigate(session, keys) {
         assert.match(before.screen.cells[0].map(c => c.ch).join(''), /debug_hunger.*toggled on/);
         await navigate(session, '\x165\n');
         restored(await session.step(ctrlZ), before);
-        await session.exportLivesnap();
+        const restoredGame = await session.exportLivesnap();
         const page = await navigate(session, '#optionsfull\n>');
         assert.ok(page.screen.cells.some(row => /debug_hunger\s+\[true\]/.test(row.map(c => c.ch).join(''))));
+        await navigate(session, '\x1b' + '.'.repeat(12));
+        assert.deepEqual((await session.exportLivesnap()).game.parts.global.hero.hunger, restoredGame.game.parts.global.hero.hunger);
     } finally { await session.close(); }
 }
 {
