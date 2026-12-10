@@ -120,7 +120,8 @@ export function validateLivesnap(record, config = record?.config) {
         return level;
     });
     requireValue(seen.has(manifest.currentLevel), 'missing current level');
-    const presentation = part(manifest.presentation, 'presentation', 'nethack-livesnap-presentation-1');
+    const presentation = own(manifest, 'presentation')
+        ? part(manifest.presentation, 'presentation', 'nethack-livesnap-presentation-1') : undefined;
     requireValue(Object.keys(parts).length === seen.size, 'unlisted parts');
     validateDocuments(manifest,global,levels,presentation);
     function checkLevelAddress(address) {

@@ -7,6 +7,28 @@ const load = async path => JSON.parse(await readFile(new URL('../phase2/example/
 const example = await load('session.json');
 const base = await load('base.livesnap.json');
 {
+    const record = structuredClone(base), presentation = record.game.parts.presentation;
+    delete record.game.parts.presentation;
+    await assert.rejects(async () => importLivesnap(record), /part presentation/);
+    delete record.game.manifest.presentation;
+    const game = await importLivesnap(record);
+    try {
+        record.game.parts.presentation = presentation;
+        await assert.rejects(async () => importLivesnap(record), /unlisted parts/);
+        record.game.manifest.presentation = base.game.manifest.presentation;
+        delete presentation.drawnGlyphs;
+        delete presentation.displayOptions;
+        presentation.messageWindow = {};
+        const control = await importLivesnap(record);
+        try {
+            assert.deepEqual(game.observation, control.observation);
+            for (const key of 's\x1a#redo\n')
+                assert.deepEqual(await game.session.step(key), await control.session.step(key));
+            assert.deepEqual(await game.session.exportLivesnap(), await control.session.exportLivesnap());
+        } finally { await control.session.close(); }
+    } finally { await game.session.close(); }
+}
+{
     const record = structuredClone(base), level = record.game.parts['level:1'];
     const piles = level.ordering.piles;
     [piles[0], piles[1]] = [piles[1], piles[0]];
