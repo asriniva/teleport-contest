@@ -132,6 +132,35 @@ const initial = JSON.parse(await readFile(fixture, 'utf8'));
     assert.deepEqual(result.game.parts.global.extensions[moduleState].moduleState.quendor.stepOrigin,
         {from:{x:32,y:9}, to:{x:31,y:9}, level:'colossal-cave', heroLocation:['Sokoban','colossal-cave']});
 }
+{
+    const record = structuredClone(initial), mod = record.config.jsModules[0];
+    mod.files[mod.entry] = mod.files[mod.entry].replace('export function install(api) {', `export function install(api) {
+        api.on('cmd_before',async cmd=>{
+            if (cmd!=='search' && cmd!=='wait') return;
+            await api.des.level_init(cmd==='search' ? {style:'solidfill',fg:'#'} : {style:'solidfill',fg:'.',lit:true});
+            return false;
+        });`);
+    const {session} = await importLivesnap(record);
+    try {
+        const start = await session.exportLivesnap();
+        for (const [key,terrain] of [['s','corridor'],['.','room']]) {
+            const {rng} = await session.step(key);
+            assert.deepEqual(rng,key==='s' ? ['rn2(2)=1'] : []);
+            const changed = await session.exportLivesnap();
+            const {columns} = changed.game.parts[changed.game.manifest.currentLevel].map;
+            for (const [x,y] of [[4,4],[30,5],[50,14],[70,18]]) {
+                assert.equal(columns.terrain[y*80+x],terrain);
+                assert.equal(columns.lit[y*80+x],true);
+            }
+            await session.step('\x1a');
+            assert.deepEqual(await session.exportLivesnap(),start);
+            for (const k of '#redo\n') await session.step(k);
+            assert.deepEqual(await session.exportLivesnap(),changed);
+            await session.step('\x1a');
+            assert.deepEqual(await session.exportLivesnap(),start);
+        }
+    } finally { await session.close(); }
+}
 // An upward arrival may use either square until the callback excludes the first choice.
 for (const protectedArrival of [false,true]) {
     const record = structuredClone(initial), level = record.game.parts[record.game.manifest.currentLevel];
