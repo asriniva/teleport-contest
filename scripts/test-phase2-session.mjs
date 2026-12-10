@@ -67,6 +67,29 @@ try {
     } finally { await session.close(); }
 }
 
+// Loading bones after an Undo must finish even when an extended command crosses levels.
+{
+    const {segments} = JSON.parse(readFileSync(new URL('../tests/recordings/native/wizard-bones-pair.session.json', import.meta.url)));
+    const files = new Map(), storage = {getItem:k=>files.get(k)??null, setItem:(k,v)=>files.set(k,v)};
+    for (const [index,{moves,steps,...config}] of segments.entries()) {
+        const {session} = await createSession({...config,tzOffset:0},{storage});
+        try {
+            for (const [i,key] of [...moves].entries()) {
+                const seen = await session.step(key);
+                if (index === 1 && i === 0) {
+                    await session.step('s');
+                    assert.deepEqual(await session.step('\x1a'), {...seen,rng:[],animationFrames:[]});
+                }
+                if (index === 1 && i === 16) assert.deepEqual(seen.screen, decodeFrame(steps[i+1]));
+                if (seen.phase === 'terminal') break;
+            }
+            if (index === 1) {
+                const {game} = await session.exportLivesnap();
+                assert.ok(game.parts[game.manifest.currentLevel].entities.cemetery.length);
+            }
+        } finally { await session.close(); }
+    }
+}
 const configfile_path = '/nethack/custom.rc';
 const badOptions = await createSession({...config, configfile_path,
     nethackrc:config.nethackrc.trimEnd()+'\nOPTIONS=unknown_alpha,unknown_beta\n'});
