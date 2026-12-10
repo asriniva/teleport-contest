@@ -2559,9 +2559,8 @@ export function reroll_menu()
 export function set_cknown_lknown(obj)
 {
     obj = C.ptr(obj);
-    if (Number(!!((Number(!!(Number(C.i32(C.field((obj), "obj", "otyp").value) >= C.LARGE_BOX)
-        && Number(C.i32(C.field((obj), "obj", "otyp").value) <= C.BAG_OF_TRICKS))))
-        || Number(C.i32(C.field(obj, "obj", "otyp").value) == C.STATUE)))) (C.field(obj, "obj", "cknown").value = (C.field(obj, "obj", "lknown").value = C.u32(1)));
+    const type = C.field(obj, "obj", "otyp").value;
+    if ((type >= C.LARGE_BOX && type <= C.BAG_OF_TRICKS) || type === C.STATUE || C.extensionBox?.(type)) (C.field(obj, "obj", "cknown").value = (C.field(obj, "obj", "lknown").value = C.u32(1)));
  else if (Number(C.i32(C.field(obj, "obj", "otyp").value) == C.TIN)) (C.field(obj, "obj", "cknown").value = C.u32(1));
     /* TODO? cknown might be extended to candy bar, where it would mean that
        wrapper's text was known which in turn indicates candy bar's content */

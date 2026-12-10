@@ -2536,7 +2536,8 @@ function reroll_menu()
 function set_cknown_lknown(obj)
 {
     obj=C.ptr(obj);
-    if(Number(!!((Number(!!(Number(C.i32(R89(obj))>=C.LARGE_BOX)&&Number(C.i32(R89(obj))<=C.BAG_OF_TRICKS))))||Number(C.i32(R89(obj))==C.STATUE)))) (W107(obj,W108(obj,C.u32(1))));
+    const type = R89(obj);
+    if ((type >= C.LARGE_BOX && type <= C.BAG_OF_TRICKS) || type === C.STATUE || C.extensionBox?.(type)) (W107(obj,W108(obj,C.u32(1))));
  else if(Number(C.i32(R89(obj))==C.TIN)) (W107(obj,C.u32(1)));
     /* TODO? cknown might be extended to candy bar, where it would mean that
        wrapper's text was known which in turn indicates candy bar's content */

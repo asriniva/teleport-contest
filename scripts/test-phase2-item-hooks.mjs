@@ -111,6 +111,11 @@ const opened = await useItem('wand of opening', 'zd>', (wand, global, level) => 
     placeMailbox(global, level);
 });
 assert.match(opened.messages, /Klick!/);
+const identified = await useItem('mod:quendor:mailbox', '\t\t\n', item => {
+    item.quantity = '1';
+    item.condition.locked = true;
+});
+assert.match(identified.messages, /empty uncursed locked mailbox/);
 const untrap = await useItem(null, '#untrap\n.q', (_, global, level) => placeMailbox(global, level));
 assert.match(untrap.messages, /Check it for traps/);
 assert.equal(untrap.turns, 0);
