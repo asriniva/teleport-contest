@@ -765,7 +765,7 @@ for (const patch of [{damage:2**32}, {monsterRosterCapacity:65536},
     await assert.rejects(()=>importLivesnap(bad),/gas cloud|region roster capacity|region expiration/);
 }
 delete global.history.pendingMessage;
-changed.game.parts.presentation.messageWindow = {currentMessages:['│        the interior of a monster or a wall (wall)']};
+changed.game.parts.presentation.messageWindow = {currentMessages:['│        the interior of a monster or a wall (wall)\nMap symbols: └──┘ and ·']};
 const edited = await importLivesnap(changed);
 assert.match(edited.observation.screen.cells.at(-1).map(cell=>cell.ch).join(''), /Stairs/);
 const reexport = await edited.session.exportLivesnap();

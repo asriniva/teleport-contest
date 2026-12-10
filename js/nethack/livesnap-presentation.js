@@ -9,6 +9,8 @@ import { prepareSymbolSet, transferSymbolOptions } from './livesnap-symbol-optio
 import { glyphRecord, glyphNumber } from './livesnap-glyph.js';
 import { DEC_TO_UNICODE } from '../terminal.js';
 
+const decBytes=new Map(Object.entries(DEC_TO_UNICODE).map(([byte,glyph])=>[glyph,byte]));
+const decRuns=new RegExp('(['+[...decBytes.keys()].join('')+']+)','u');
 const messageKinds=['none','one item here','tower of flame','caught in explosion','enveloped in gas','object glows',
     'object name only','okay do not die','back on ground','growl','hide under','monster removes item','not a specific message'];
 const displayFlags={useColor:['wc_color',true],useInverse:['wc_inverse',true],customColors:['customcolors',true],
@@ -305,16 +307,15 @@ export function writePresentation(env, presentation, global, writeSlot, highligh
     w.curx=w.cury=0n;
     const lines=presentation?.messageWindow?.currentMessages??[];
     if(lines.length){
-        let text=lines.join('\n').replace(/ +(?=\n|$)/g,'');
-        const symbol=Object.entries(DEC_TO_UNICODE).find(([,glyph])=>glyph===text[0])?.[0];
-        // Farlook prints its leading map symbol in the DEC graphics set.
-        if(symbol){
-            call('graph_on');
-            call('addtopl',env.services.literal(symbol));
-            call('graph_off');
-            text=text.slice(1);
+        const text=lines.join('\n').replace(/ +(?=\n|$)/g,'');
+        for(const run of text.split(decRuns)){
+            if(!run)continue;
+            if(decBytes.has(run[0])){
+                call('graph_on');
+                call('addtopl',env.services.literal(Array.from(run,ch=>decBytes.get(ch)).join('')));
+                call('graph_off');
+            }else call('addtopl',env.services.literal(run));
         }
-        call('addtopl',env.services.literal(text));
     }
     display.toplin=!lines.length?0:presentation.messageWindow.requiresAcknowledgement?1:2;
     call('curs_on_u');
