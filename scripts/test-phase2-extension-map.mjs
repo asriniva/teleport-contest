@@ -28,6 +28,30 @@ async function command(record, keys, messages = []) {
 // Enter through native wizard level teleport so both native generation and the
 // Quarry builder must work after importing the supplied checkpoint.
 const initial = JSON.parse(await readFile(fixture, 'utf8'));
+// The punishment ball and chain can both be on the floor while worn by the hero.
+{
+    const scroll = structuredClone(initial);
+    const item = Object.values(scroll.game.parts.global.entities.objects).find(o => o.inventoryLetter === 'd');
+    Object.assign(item, {type:'scroll of punishment', cursed:true});
+    const punished = await command(scroll, 'rd');
+    const {punishment} = punished.game.parts.global.hero;
+    const level = punished.game.parts[punished.game.manifest.currentLevel];
+    const ids = ['ball','chain'].map(key => punishment[key].$ref.split('/').at(-1));
+    const mod = punished.config.jsModules[0];
+    mod.files[mod.entry] = mod.files[mod.entry].replace('export function install(api) {', `export function install(api) {
+        api.on('cmd_before', async cmd => {
+            if (cmd !== 'search') return;
+            for (const id of ${JSON.stringify(ids.map(id => Number(id.split(':')[1])))})
+                if (await api.sendObject(id, 'white-house')) throw Error('Sent an attached punishment object');
+            const {x,y} = api.hero();
+            const loose = await api.createObject({id:'heavy iron ball'}, x, y);
+            if (!await api.sendObject(loose.oid, 'white-house')) throw Error('Could not send a loose ball');
+            return 'handled';
+        });`);
+    const after = await command(punished, 's');
+    assert.deepEqual(after.game.parts.global.hero.punishment, punishment);
+    for (const id of ids) assert.deepEqual(after.game.parts[level.levelId].entities.objects[id], level.entities.objects[id]);
+}
 const landmark = structuredClone(initial), landmarkModule = landmark.config.jsModules[0];
 landmarkModule.files[landmarkModule.entry] = landmarkModule.files[landmarkModule.entry].replace(
     'export function install(api) {', `export function install(api) {

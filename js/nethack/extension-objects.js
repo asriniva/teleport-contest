@@ -20,7 +20,7 @@ export function extensionObjectActions(env, G, views, objectView, monsterView, o
         const dest=resolveBranchLevel(env,owner,levelId),u=G('u','struct you');
         if(dest.dnum===u.uz.dnum && dest.dlevel===u.uz.dlevel) return false;
         const obj=findIn(level.objlist,id);
-        if(!obj) return false;
+        if(!obj || obj.owornmask) return false;
         let outer=obj;
         while(outer.where===layouts.nhlobj.OBJ_CONTAINED) outer=outer.v.v_ocontainer;
         const x=outer.ox,y=outer.oy,container=obj.where===layouts.nhlobj.OBJ_CONTAINED && obj.v.v_ocontainer;
