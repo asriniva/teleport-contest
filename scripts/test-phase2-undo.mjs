@@ -261,7 +261,10 @@ helpMod.files[helpMod.entry] = helpMod.files[helpMod.entry].replace('export func
     `export function install(api) {
         let seen = 0, total = 0, answers = '';
         api.on('end_turn', () => {
-            if (api.state.get('rollTotal') != null) api.state.set('endRoll', api.rn2(103));
+            if (api.state.get('rollTotal') != null) {
+                api.state.set('endRoll', api.rn2(103));
+                api.state.set('displayRoll', api.displayRn2(31));
+            }
         });
         api.on('cmd_before', async name => {
             api.state.set('commandCount', ++seen);
@@ -292,6 +295,7 @@ try {
     const first = await helpGame.session.step('\x12');
     const second = await helpGame.session.step('\x12');
     const forward = await moduleState();
+    assert.ok(Number.isInteger(forward.displayRoll) && forward.displayRoll >= 0 && forward.displayRoll < 31);
     assert.equal(forward.redrawMove, second.turn);
     const mirror = quendor.game.parts[quendor.game.manifest.currentLevel];
     assert.deepEqual(forward.guardianGear, mirror.entities.monsters['monster:40'].inventory);
