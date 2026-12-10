@@ -71,6 +71,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     function rememberCommand(point) {
         if (!point || point.end !== nextKey) return;
         const captured = { restore: retry, extensionIndex };
+        recentCommands.delete(point);
         recentCommands.set(point, captured);
         if (recentCommands.size > 4) recentCommands.delete(recentCommands.keys().next().value);
         // Counts and prompts change how often we capture. Keep the older
