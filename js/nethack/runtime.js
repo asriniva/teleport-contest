@@ -34,7 +34,7 @@ export class CPanic extends Error {
 export function createJsRuntime(options = {}) {
     const memory = new CMemory(options);
     const libc = createCStdlib(memory,options.libc);
-    const clock = createCTime({ now: options.now, native: true, timeZone: options.timeZone });
+    const clock = createCTime({ now: options.now, native: true, timeZone: options.timeZone, allowPre1900: options.allowPre1900 });
     const filesystem = new CVFS(options.filesystem);
     const expressions = new Map();
     const dateBuffer = memory.malloc(15);

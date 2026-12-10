@@ -31,6 +31,19 @@ try {
     await game.session.close();
 }
 
+// Linux mktime accepts dates before 1900. The pinned C recorder warns on this Friday.
+{
+    const {session} = await createSession({...config, datetime:'18880713080000'});
+    try {
+        await session.step(' ');
+        const friday = await session.step(' ');
+        assert.equal(friday.screen.cells[0].map(cell => cell.ch).join('').trimEnd(),
+            'Watch out!  Bad things can happen on Friday the 13th.');
+        const record = await session.exportLivesnap();
+        assert.equal(record.game.parts.global.time.birthDatetime, '1888-07-13T08:00:00Z');
+    } finally { await session.close(); }
+}
+
 // This troll first rolls a successful revival after the old 50-turn cutoff.
 {
     const {segments:[recipe]} = JSON.parse(readFileSync(new URL('../tests/recordings/native/icebox-tip.session.json', import.meta.url)));
