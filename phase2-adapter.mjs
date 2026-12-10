@@ -511,7 +511,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
 
     function restart() { return runHistoricalCommands(restartNative); }
     function restartNative() {
-        // Reconstruct native state and open files from the original storage image.
+        // A binary-save rebuild must start from the original storage image.
         if (rebuildSave) replayPoints = [];
         opened = retry = checkedRead = undefined;
         invalidateRetry();
@@ -540,15 +540,21 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 return enterCheckpoint(true);
             }
         }
+        const pointBeforeWrite = !rebuildingScope && moduleScope.installed
+            && replayPoints.find(point => keys.startsWith(point.prefix)
+                && (branchStart === null || branchStart >= point.prefix.length)
+                && extensionCalls[point.extensionIndex - 1] === point.last);
+        // A checkpoint may already have consumed a bones file present at launch.
+        const disk = pointBeforeWrite?.disk ?? initialFiles;
         const reserve = !preparedModules && savedTableSizes;
         try {
-            opened = launch(readKey, initialFiles, false, reserve || typeCounts);
+            opened = launch(readKey, disk, false, reserve || typeCounts);
         } catch (error) {
             // If the saved reservation fails, obtain sizes from the actual
             // module declarations through the normal two-launch restore.
             if (!reserve) throw error;
             savedTableSizes = undefined;
-            opened = launch(readKey, initialFiles, false, typeCounts);
+            opened = launch(readKey, disk, false, typeCounts);
         }
         const env = opened.program.environment;
         extensionIndex = 0;
@@ -570,10 +576,6 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             if (path === '/nethack' || (path.startsWith('/nethack/') && shouldPersistGameFile(path)))
                 files = undefined;
         };
-        const pointBeforeWrite = !rebuildingScope && moduleScope.installed
-            && replayPoints.find(point => keys.startsWith(point.prefix)
-                && (branchStart === null || branchStart >= point.prefix.length)
-                && extensionCalls[point.extensionIndex - 1] === point.last);
         if (pointBeforeWrite) {
             nextKey = pointBeforeWrite.prefix.length;
             extensionIndex = pointBeforeWrite.extensionIndex;
