@@ -47,3 +47,31 @@ for (const [name, position, setup, action] of [
     } finally { await session.close(); }
 }
 console.log('Ball throws and pit drag entered the gas region and preserved its effects after a handoff.');
+
+// Engulfing temporarily removes the attached pieces from the floor.
+const base = JSON.parse(await readFile(new URL('../phase2/example/base.livesnap.json', import.meta.url)));
+const global = base.game.parts.global, level = base.game.parts[base.game.manifest.currentLevel];
+const scroll = Object.values(global.entities.objects).find(obj => obj.inventoryLetter === 'd');
+Object.assign(scroll, {type:'scroll of punishment', cursed:true});
+Object.assign(global.hero.health, {current:300, maximum:300, peakMaximum:300});
+const [x,y] = global.hero.position;
+const attacker = Object.values(level.entities.monsters).find(mon => mon.species === 'jackal');
+Object.assign(attacker, {species:'air elemental', position:[x+1,y], level:30, hitPoints:90, maximumHitPoints:90});
+level.map.columns.terrain[y*level.map.width+x+1] = level.map.columns.terrain[y*level.map.width+x];
+const {session} = await importLivesnap(base);
+try {
+    await session.step('r');
+    let observation = await session.step('d');
+    while (observation.phase === 'prompt') observation = await session.step(' ');
+    const swallowed = await session.exportLivesnap(), hero = swallowed.game.parts.global.hero;
+    assert.equal(hero.swallowing.active,true);
+    for (const key of ['ball','chain']) {
+        const id = hero.punishment[key].$ref.split('/').at(-1);
+        assert.deepEqual(swallowed.game.parts.global.entities.objects[id].placement,{kind:'free'});
+    }
+    const resumed = await importLivesnap(swallowed);
+    try {
+        assert.deepEqual(await resumed.session.exportLivesnap(),swallowed);
+        assert.deepEqual(await resumed.session.step('.'),await session.step('.'));
+    } finally { await resumed.session.close(); }
+} finally { await session.close(); }

@@ -530,6 +530,10 @@ export function readEntities(env, levelId, {levelOnly=false}={}) {
         return nodes.map(objId);
     }
     if(!levelOnly && globals('gg').gmst_invent) objects(globals('gg').gmst_invent,{kind:'free'},globalEntities);
+    if (!levelOnly) for (const name of ['uball','uchain']) {
+        const piece=views.record('struct obj',env.transport.pointer(env.requireGlobal(name)));
+        if (piece && piece.where===0 && !seenObjects.has(objId(piece))) objects(piece,{kind:'free'},globalEntities);
+    }
     const inventory = levelOnly ? [] : objects(globals('gi').invent,{kind:'hero-inventory'},globalEntities);
     for (const [slot,name] of levelOnly ? [] : Object.entries(equipmentSlots)) {
         const addr = env.transport.pointer(env.requireGlobal(name));
