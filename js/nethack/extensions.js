@@ -74,7 +74,7 @@ function routeMethods(api, current, scope, id, prefix = '') {
         return [name, (...args) => {
             if (!scope.playback && !scope.history?.recording) return current()[name](...args);
             const supported = known && (structured ? plainArguments(args, method)
-                : method === 'monster.name' ? args.length === 2 && Number.isSafeInteger(args[0]) && !Object.is(args[0], -0) && typeof args[1] === 'string'
+                : method === 'monster.name' || method === 'sendObject' ? args.length === 2 && Number.isSafeInteger(args[0]) && !Object.is(args[0], -0) && typeof args[1] === 'string'
                 : method === 'monster.remove' ? Number.isSafeInteger(args[0]) && !Object.is(args[0], -0)
                     && (args.length === 1 || args.length === 2 && typeof args[1] === 'boolean')
                 : method === 'setLock' ? Number.isSafeInteger(args[0]) && !Object.is(args[0], -0) && typeof args[1] === 'string'

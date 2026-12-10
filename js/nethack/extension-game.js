@@ -454,6 +454,7 @@ export function extensionGame(env, scope = {}) {
             const target = method === name ? actions : actions[method.split('.')[0]];
             const createsEntity = method === 'monster.create' || method === 'createObject';
             const run = method === 'monster.create' ? actions.monster.create : name === 'canSee' ? canSee : name === 'passage' ? passage
+                : name === 'sendObject' ? effect(name).bind(null, owner)
                 : monsterEffects[method] ? effect(monsterEffects[method]).bind(null, namespace)
                 : name === 'createObject' || name === 'setLock' ? effect(name).bind(null, namespace) : effect(name);
             target[name] = async (...args) => {
