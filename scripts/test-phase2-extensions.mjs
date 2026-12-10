@@ -24,6 +24,37 @@ import { callbackArguments, callbackPlayback, createCallbackHistory } from '../j
     playback.finish();
 }
 
+{
+    const history = createCallbackHistory();
+    const scan = Array.from({length:128}, (_, i) => 'square' + i);
+    function record(keys, key = 'event:end_turn') {
+        const entry = {key};
+        history.begin(entry, {});
+        for (const name of keys) history.note('fixture', 'get', name, name);
+        history.end(entry);
+        return entry;
+    }
+    function replay(entry, keys) {
+        const playback = callbackPlayback();
+        playback.start(entry);
+        for (const name of keys) playback.consume('fixture', 'get', name, name);
+        playback.finish();
+    }
+    record(scan);
+    const keys = ['changed', ...scan.slice(4)], entry = record(keys);
+    record(scan.map(name => 'different' + name));
+    replay(entry, keys);
+    for (const wrong of [keys.slice(0,1), keys.slice(0,-1), [...keys,'extra'], ['changed','different',...keys.slice(2)]])
+        assert.throws(() => replay(entry, wrong), /native replay/);
+    for (let i = 0; i < 4500; i++) assert.ok(record(scan).callback);
+    // Distinct long event names retain separate samples under the same journal budget.
+    let exhausted = false;
+    for (let i = 0; i < 600 && !exhausted; i++)
+        exhausted = !record(scan, 'x'.repeat(4096) + i).callback;
+    assert.ok(exhausted);
+    replay(entry, keys);
+}
+
 const source = new URL('../phase2/extensions/quendor/', import.meta.url);
 const files = Object.fromEntries(readdirSync(source, { recursive: true })
     .filter(name => name === 'module.json' || name.endsWith('.mjs'))

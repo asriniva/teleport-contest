@@ -27,14 +27,41 @@ export function callbackArguments(method, args) {
 // a fresh installation can reconstruct those variables without running NetHack.
 export function createCallbackHistory() {
     let bytes = 0, active, paused;
-    const previous = new Map();
+    const previous = new Map(), samples = new Map();
     const limit = 4 * 1024 * 1024;
     function charge(size) {
         bytes += size;
         if (bytes <= limit) return true;
         previous.clear();
+        samples.clear();
         discard();
         return false;
+    }
+    function shareTail(entry) {
+        const record = entry.callback, calls = record.calls;
+        if (calls.length < 16 || typeof entry.key !== 'string') return;
+        const sample = samples.get(entry.key);
+        let length = 0;
+        if (sample) {
+            const max = Math.min(calls.length, sample.length);
+            while (length < max && calls[calls.length - 1 - length] === sample[sample.length - 1 - length]) length++;
+        }
+        if (length >= 16) {
+            record.calls = calls.slice(0, calls.length - length);
+            record.tail = sample;
+            record.tailStart = sample.length - length;
+            // Identical references were charged eight bytes each. Retain
+            // space for the two fields that identify the shared suffix.
+            bytes -= length * 8 - 32;
+        } else {
+            // Only flat, already charged arrays become samples. Replacing
+            // one cannot form a chain or change an older callback's tail.
+            const slot = sample ? 0 : 64 + 2 * entry.key.length;
+            if (bytes + slot <= limit) {
+                bytes += slot;
+                samples.set(entry.key, calls);
+            }
+        }
     }
     function discard() {
         if (active) delete active.callback;
@@ -53,7 +80,7 @@ export function createCallbackHistory() {
                 active = entry;
             }
         },
-        end(entry) { if (active === entry) { active = undefined; paused = false; } },
+        end(entry) { if (active === entry) { shareTail(entry); active = undefined; paused = false; } },
         pause() { paused = !!active; },
         resume(entry) { if (entry === active) paused = false; },
         discard,
@@ -95,15 +122,20 @@ export function createCallbackHistory() {
 }
 
 export function callbackPlayback() {
-    let calls = [], index = 0, invalid = false;
+    let calls = [], index = 0, invalid = false, tail, tailStart;
     const unsupported = () => {
         invalid = true;
         throw Error('Callback requires native replay');
     };
     return {
         unsupported,
-        start(entry) { calls = entry.callback.calls; index = 0; },
+        start(entry) { ({calls, tail, tailStart} = entry.callback); index = 0; },
         consume(id, method, key, value) {
+            if (tail && index === calls.length) {
+                calls = tail;
+                index = tailStart;
+                tail = undefined;
+            }
             const call = calls?.[index++];
             if (!call || call.id !== id || call.method !== method || call.key !== key) unsupported();
             if (method !== 'get' && method !== 'set') {
@@ -112,6 +144,6 @@ export function callbackPlayback() {
             }
             if (JSON.stringify(value) !== call.text) unsupported();
         },
-        finish() { if (invalid || index !== calls.length) unsupported(); }
+        finish() { if (invalid || tail || index !== calls.length) unsupported(); }
     };
 }
