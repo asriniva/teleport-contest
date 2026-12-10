@@ -6,6 +6,15 @@ import { createSession, importLivesnap } from '../phase2-adapter.mjs';
 const load = async path => JSON.parse(await readFile(new URL('../phase2/example/'+path, import.meta.url)));
 const example = await load('session.json');
 const base = await load('base.livesnap.json');
+{
+    const record = structuredClone(base);
+    Object.assign(record.game.parts.global.gameplayFlags,{showVersion:true,versionComponents:'3'});
+    const {session} = await importLivesnap(record);
+    try {
+        const status = (await session.step('\x12')).screen.cells.slice(-2).flat().map(cell => cell.ch).join('');
+        assert.match(status, /nethack/i);
+    } finally { await session.close(); }
+}
 for (const fields of [
     {type:'egg', laidByHero:true, royalJellyUpgraded:true},
     {type:'tin', tinContents:'monster'}, {type:'tin', tinContents:'empty', species:'kitten'},
@@ -842,6 +851,11 @@ for (const damage of [
     record => { record.game.parts.global.commandContext.repeatCommand = [{kind:'integer',value:2147483648}]; },
     record => { record.game.parts.global.commandContext.tipsShown = '-1'; },
     record => { record.game.parts.global.commandContext.tipsShown = '4294967296'; },
+    ...['pileLimit','scoreListTop','scoreListAround'].flatMap(field => [-2147483649,2147483648].map(value =>
+        record => { record.game.parts.global.gameplayFlags[field] = value; })),
+    ...['paranoidConfirmations','versionComponents','autoUnlockActions'].flatMap(field => ['-1','4294967296'].map(value =>
+        record => { record.game.parts.global.gameplayFlags[field] = value; })),
+    ...[19,129,4294967316].map(value => record => { record.game.parts.global.gameplayFlags.messageHistoryLimit = value; }),
     record => { record.game.parts.global.commandContext.unsafeWaitWarningCount = 2147483648; },
     record => { record.game.parts.global.commandContext.unsafeSearchWarningCount = 4294967296; },
     record => { record.game.parts.global.commandContext.repeatCommand = [{kind:'direction',direction:{dx:255,dy:0,dz:0}}]; },
