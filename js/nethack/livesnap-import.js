@@ -139,8 +139,11 @@ export function validateLivesnap(record, config = record?.config) {
         checkLevelAddress(level.identity);
         requireValue(generated[level.levelId]?.partExists, 'missing generated level ' + level.levelId);
     }
-    for (const id of Object.keys(overview))
-        requireValue(own(generated,id), 'missing overview level ' + id);
+    for (const [id, row] of Object.entries(overview)) {
+        requireValue(own(generated,id) && row.level === id, 'inconsistent overview level ' + id);
+        if (row.knownBranch != null)
+            requireValue(global.dungeon.branches?.[row.knownBranch]?.endpointA?.level === id, 'inconsistent overview branch ' + id);
+    }
     for (const [id,row] of Object.entries(generated)) {
         checkLevelAddress(row.address);
         requireValue(id === row.level && id === row.address.levelId && !!row.partExists === own(parts,id) &&

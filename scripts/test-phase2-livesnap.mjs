@@ -7,6 +7,20 @@ const load = async path => JSON.parse(await readFile(new URL('../phase2/example/
 const example = await load('session.json');
 const base = await load('base.livesnap.json');
 {
+    const record = structuredClone(base), row = record.game.parts.global.knowledge.levelOverview['level:1'];
+    row.level = 'level:2';
+    await assert.rejects(importLivesnap(record), /overview level/);
+    row.level = 'level:1';
+    for (const branch of ['branch:0', 'branch:1000']) {
+        row.knownBranch = branch;
+        await assert.rejects(importLivesnap(record), /overview branch/);
+    }
+    row.knownBranch = 'branch:6';
+    const {session} = await importLivesnap(record);
+    try { assert.deepEqual((await session.exportLivesnap()).game.parts.global.knowledge.levelOverview['level:1'], row); }
+    finally { await session.close(); }
+}
+{
     const record = structuredClone(base), {player, time} = record.game.parts.global;
     player.gameSeed = String(record.config.seed + 1);
     await assert.rejects(importLivesnap(record), /player game seed/);
