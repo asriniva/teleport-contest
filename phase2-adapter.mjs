@@ -339,6 +339,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 throw reachedRestoredCommand;
             }
         }
+        const boundary = nextKey === keys.length && { command: isCommand,
+            frame: opened.program.terminal.frames.at(-1), rng: env.state('rnd').rng_call_count };
         const startupPage = position < 0 && env.extensions.installed && !extensionCalls.length && env.waitingForSpace?.page;
         if (nextKey === keys.length && !isCommand && !insideEditor
             && allowPreview && (!retry || opened.program.environment.filePagerDepth)
@@ -350,13 +352,12 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             if (storage && files === undefined) files = JSON.stringify(opened.program.environment.captureFiles(opened.baseline));
             const env = opened.program.environment, wait = env.waitingForSpace;
             if (wait.page) env.pendingTextPage = wait.page;
-            pendingSpaces.push({ observation: observationAtBoundary(true), files, wait });
+            pendingSpaces.push({ observation: observationAtBoundary(true), files, wait, read:boundary });
             phase = 'terminal';
             keys += ' ';
         }
         if (nextKey === keys.length) {
-            lastRead = { command: isCommand, frame: opened.program.terminal.frames.at(-1),
-                rng: opened.program.environment.state('rnd').rng_call_count };
+            lastRead = boundary;
             phase = isCommand ? 'command' : 'prompt';
             throw waiting;
         }
@@ -609,6 +610,13 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                         if (pendingSpaces.length) return pendingSpaces[0].observation;
                         phase = pendingPhase;
                         return observationAtBoundary();
+                    }
+                    if (page?.file && pendingPhase === 'command' && retryOffset <= offset && rewindCommand()) {
+                        keys = keys.slice(0,offset) + key;
+                        pendingSpaces.length = 0;
+                        checkedRead = head.read;
+                        files = undefined;
+                        return advance(true);
                     }
                     discardPending();
                     phase = 'prompt';
