@@ -19,6 +19,16 @@ const launch = await prepareRecorderLaunch(record.config,phase2RecordingProfile(
 const {program} = launch(()=>32);
 restoreLivesnap(program,validateLivesnap(record),record);
 const env = program.environment, L = Number(gameGlobals(env)('gl').luacore);
+const beforeItemCommands = captureCommand(program);
+env.resolve('allow_all')(0);
+env.resolve('endmultishot')(0);
+env.resolve('okdoor')(5,5);
+assert.ok(beforeItemCommands());
+for (const [field, value] of [
+    ['pickup.moderateloadpfx', 'You have trouble'],
+    ['dothrow.acceptgift', ' accepts your gift.'],
+    ['mklev.gen_stairs_panic', 'generate_stairs: failed to find a room! (%d)'],
+]) assert.equal(env.memory.readString(env.requireGlobal(field)), value);
 const beforeEating = captureCommand(program);
 const eating = eatContext(env.start('hero-hunger').environment);
 const checkHuman = () => eating.nativeNamespace.maybe_cannibal(enumIndex('monster','human'),0);
