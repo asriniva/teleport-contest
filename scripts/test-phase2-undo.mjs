@@ -293,6 +293,8 @@ helpMod.files[helpMod.entry] = helpMod.files[helpMod.entry].replace('export func
             }
             if (name === 'redraw') {
                 const step = api.step(999999, 1, 1);
+                const flee = api.monster.flee(999999, 2);
+                if (!(flee instanceof Promise) || await flee !== false) throw Error('Unexpected monster flee result');
                 api.state.set('redrawMove', api.moves());
                 api.state.set('guardianGear', api.monster.inventory(40).map(item => 'object:' + item.oid));
                 total += api.rn2(19);

@@ -1,9 +1,9 @@
 export const recordedAsyncActions = ['step', 'shove', 'hurtle', 'moveObject', 'consume', 'createObject', 'setLock', 'teleport', 'pline', 'yn', 'passage', 'map.reflect', 'map.unreflect',
-    'map.canSee', 'map.setDescription', 'map.setStructure', 'map.setTerrain', 'map.reveal', 'monster.remove'];
+    'map.canSee', 'map.setDescription', 'map.setStructure', 'map.setTerrain', 'map.reveal', 'monster.remove', 'monster.flee'];
 
 export function canReplayEffect(op) {
     return !op.failed && (op.name === 'stateWrite' || op.name === 'rn2' || op.name === 'displayRn2' || op.name === 'permuteRectangles' || op.name === 'markPrize'
-        || op.name === 'monsterRemove' || recordedAsyncActions.includes(op.name) || recordedAsyncActions.includes('map.' + op.name));
+        || op.name === 'monsterRemove' || op.name === 'monsterFlee' || recordedAsyncActions.includes(op.name) || recordedAsyncActions.includes('map.' + op.name));
 }
 
 // Native checkpoints restore the engine and api.state. A module can also have
