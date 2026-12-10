@@ -5,9 +5,28 @@ import ruleset from '../../phase2/state/nethack-5.0.0.json' with {type:'json'};
 
 const {objectWornMask, monsterAggregateFlags} = ruleset.bitsets;
 const objectMask = BigInt(objectWornMask.allowedMask);
-const weaponBit = BigInt(objectWornMask.flags.find(flag => flag.key === 'primary weapon').value);
-const monsterMask = objectWornMask.flags.reduce((mask, flag) =>
-    monsterAggregateFlags.includes(flag.key) ? mask | BigInt(flag.value) : mask, 0n);
+const maskFor = names => objectWornMask.flags.reduce((mask, flag) =>
+    names.includes(flag.key) ? mask | BigInt(flag.value) : mask, 0n);
+const heroSlots = Object.entries(ruleset.bitsets.heroEquipmentSlots).map(([slot,names]) => [slot,maskFor(names)]);
+const heroMask = heroSlots.reduce((mask,[,bits]) => mask | bits, 0n);
+const weaponBit = maskFor(['primary weapon']), monsterMask = maskFor(monsterAggregateFlags);
+
+function validateHeroEquipment(hero, objects) {
+    const expected = new Map();
+    for (const [slot,bits] of heroSlots) {
+        const ref = hero.equipment[slot];
+        if (!ref) continue;
+        const id = ref.$ref.split('/').at(-1);
+        if (expected.has(id)) throw TypeError('Multiple Livesnap hero equipment slots for '+id);
+        expected.set(id,bits);
+    }
+    for (const id of hero.inventory) {
+        if (!objects?.[id] || (BigInt(objects[id].wornMask) & heroMask) !== (expected.get(id) ?? 0n))
+            throw TypeError('Inconsistent Livesnap hero equipment for '+id);
+        expected.delete(id);
+    }
+    if (expected.size) throw TypeError('Livesnap hero equipment outside inventory');
+}
 
 const jsonType=value=>value===null?'null':Array.isArray(value)?'array':typeof value;
 const groups=['object','monster','artifact'];
@@ -88,6 +107,9 @@ export function validateReferences(manifest,parts) {
     function onMap(position){
         return position && position[0]>=1 && position[0]<80 && position[1]>=0 && position[1]<21;
     }
+    const global = parts.global;
+    validateHeroEquipment(global.hero, global.entities.objects);
+    if (global.tutorial?.suspension) validateHeroEquipment(global.tutorial.suspension.hero, global.entities.objects);
     if(!onMap(parts.global.hero.position))throw TypeError('Invalid Livesnap hero position');
     for(const timer of Object.values(parts.global.entities.timers??{}))
         if(timer.kind==='level' && !onMap(timer.target.position))throw TypeError('Invalid Livesnap timer position '+timer.id);
