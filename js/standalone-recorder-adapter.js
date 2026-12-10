@@ -80,7 +80,7 @@ export async function prepareRecorderLaunch(input, profile, epoch) {
                 extensionTypeCounts,
                 randomDevice: profile.randomDevice,
                 allowPre1900: profile.phase2 === true,
-                filesystem: { caseInsensitive: true },
+                filesystem: { caseInsensitive: !profile.phase2 },
                 now: () => epoch * 1000,
                 timeZone: profile.timeZone,
                 unixUsername: profile.username,

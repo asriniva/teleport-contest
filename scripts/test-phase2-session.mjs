@@ -245,3 +245,20 @@ try {
         await resumed.session.close();
     }
 }
+
+// Linux save filenames distinguish player names that differ only by case.
+{
+    let saved;
+    const storage = {getItem: () => saved, setItem: (_, value) => { saved = value; }};
+    const named = name => ({...config, nethackrc:config.nethackrc
+        .replace('Explorer', name).replace('playmode:debug,', '')});
+    const started = await createSession(named('Sneaky'), {storage});
+    try {
+        for (const key of ' Sy') await started.session.step(key);
+    } finally { await started.session.close(); }
+    for (const [name, message] of [['sneaky', /Book of Odin/], ['Sneaky', /welcome back/]]) {
+        const reopened = await createSession(named(name), {storage});
+        try { assert.match(reopened.observation.screen.cells[0].map(cell => cell.ch).join(''), message); }
+        finally { await reopened.session.close(); }
+    }
+}
