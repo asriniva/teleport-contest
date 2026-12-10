@@ -247,7 +247,7 @@ export function showExtensionMenu(environment, role) {
 export function dispatchPositionEvent(environment, event, x, y) {
     const catalogue = environment.extensions;
     if (!catalogue?.installed?.hasListeners(event)) return;
-    const hero = catalogue.installed.apis.values().next().value.hero();
+    const hero = environment.extensionHeroPosition();
     const at = {x: hero.x, y: hero.y};
     return catalogue.dispatch(event, event === 'hero_climb'
         ? {at, level: hero.level} : {from: at, to: {x, y}, level: hero.level});

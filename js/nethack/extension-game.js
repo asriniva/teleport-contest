@@ -52,9 +52,13 @@ export function extensionGame(env, scope = {}) {
         return m && monsterKey(m)?.startsWith('mod:'+owner+':') ? m : null;
     }
     const objByID = id => chain(level.objlist,'nobj').find(obj => obj.o_id === id);
+    const currentBranch = () => u.uz.dnum === G('svd').dungeon_topology.d_sokoban_dnum
+        ? [...installed().definitions.values()].find(def => def.nativeRole === 'sokoban') : undefined;
+    const floorId = def => def?.levels[def.levels.length-u.uz.dlevel]?.id ?? null;
+    env.extensionHeroPosition = () => ({x:u.ux, y:u.uy, level:floorId(currentBranch())});
     function hero(oid) {
         const {dnum,dlevel} = u.uz, svd = G('svd'), topology = svd.dungeon_topology;
-        const def = [...installed().definitions.values()].find(d=>d.nativeRole === 'sokoban' && dnum === topology.d_sokoban_dnum);
+        const def = currentBranch();
         const inventory = chain(G('gi').invent,'nobj');
         const carries = items => items.some(o=>o.o_id === oid || carries(chain(o.cobj,'nobj')));
         const name = text(svd.dungeons[dnum].dname.address);
@@ -67,7 +71,7 @@ export function extensionGame(env, scope = {}) {
         return {x:u.ux,y:u.uy,...env.extensionHeroSenses(),dex:call('acurr',3),cha:call('acurr',5),
             female:!!G('flags','struct flag').female,role:text(G('gu').urole.name.m),
             inventory:inventory.map(o=>({...object(o),lit:!!o.lamplit})),amulet:!!u.uhave.amulet,
-            level:def?.levels[def.levels.length-dlevel]?.id ?? null,dungeon:def?.displayName ?? name,
+            level:floorId(def),dungeon:def?.displayName ?? name,
             place:`dungeon:${dnum}:${dlevel}`,zone, ...(oid!=null&&{carries:carries(inventory)})};
     }
     function moveMonster(id,x,y,step) {
@@ -375,7 +379,7 @@ export function extensionGame(env, scope = {}) {
     };
     env.extensionChat = ptr => installed()?.hasListeners('chat') && dispatch('chat',monster(liveMonster(ptr)))===true;
     env.extensionDoorMessage = (x,y,command,action,message) => installed()?.hasListeners('door_message')
-        && dispatch('door_message',{x,y,level:hero().level,command,action,message});
+        && dispatch('door_message',{x,y,level:floorId(currentBranch()),command,action,message});
     env.extensionPickLock = (tool,box,x,y) => {
         if(!installed()?.hasListeners('pick_lock')) return;
         const view=ptr=>object(V.record('struct obj',ptr));

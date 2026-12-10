@@ -28,6 +28,17 @@ async function command(record, keys, messages = []) {
 // Enter through native wizard level teleport so both native generation and the
 // Quarry builder must work after importing the supplied checkpoint.
 const initial = JSON.parse(await readFile(fixture, 'utf8'));
+{
+    const wrapped = structuredClone(initial), mod = wrapped.config.jsModules[0];
+    mod.files[mod.entry] = mod.files[mod.entry].replace('export function install(api) {', `export function install(api) {
+        const hero = api.hero;
+        api.hero = () => ({...hero(), x:0, level:'module-side'});
+        api.on('hero_step', event => { api.state.set('stepOrigin', event); return false; });
+    `);
+    const result = await command(wrapped, 'h');
+    assert.deepEqual(result.game.parts.global.extensions[moduleState].moduleState.quendor.stepOrigin,
+        {from:{x:32,y:9}, to:{x:31,y:9}, level:'colossal-cave'});
+}
 // The punishment ball and chain can both be on the floor while worn by the hero.
 {
     const scroll = structuredClone(initial);
