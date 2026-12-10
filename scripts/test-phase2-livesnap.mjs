@@ -207,6 +207,20 @@ for (const [configured, portable] of [['Hero🌙', 'Hero🌙'], ['N'.repeat(28)+
         } finally { await fresh.session.close(); }
     } finally { await running.session.close(); }
 }
+{
+    const config = {...base.config, seed:5101, datetime:'20260502120000',
+        nethackrc:'OPTIONS=name:wizard,role:Wizard,race:human,gender:male,align:neutral\nOPTIONS=!autopickup,!legacy,!tutorial,symset:DECgraphics\nOPTIONS=eight_bit_tty,pettype:cat,catname:Snow☃\n'};
+    const {session} = await createSession(config);
+    try {
+        await session.step(' ');
+        const {session:copy} = await importLivesnap(await session.exportLivesnap());
+        try {
+            const original = await advance(session, '#chat\nj');
+            assert.match(original.screen.cells[0].map(c => c.ch).join(''), /mews/);
+            assert.deepEqual(await advance(copy, '#chat\nj'), original);
+        } finally { await copy.close(); }
+    } finally { await session.close(); }
+}
 for (const fruit of ['pâté', 'x'.repeat(30) + 'é']) {
     const bytes = Buffer.from(fruit).subarray(0, 31);
     const config = {...base.config, nethackrc: 'OPTIONS=eight_bit_tty\nOPTIONS=fruit:' + fruit + '\n' + base.config.nethackrc};
