@@ -61,7 +61,12 @@ try {
     const restored=(await plainCopy.session.exportLivesnap()).game.parts.presentation.displayOptions;
     assert.deepEqual(restored,base.game.parts.presentation.displayOptions);
 } finally {await plainCopy.session.close();}
-for(const rule of [{pattern:'[',colorSpec:'red'},{pattern:'spear',colorSpec:'no such color'}]){
+for(const [field,action] of [['messageRules','hide'],['autopickupExceptions','never pick up']]){
+    const invalid=structuredClone(base);
+    invalid.game.parts.global.gameplayFlags[field]=[{pattern:'.*\0[',action}];
+    await assert.rejects(()=>importLivesnap(invalid),new RegExp('Invalid '+field+' expression'));
+}
+for(const rule of [{pattern:'[',colorSpec:'red'},{pattern:'.*\0[',colorSpec:'red'},{pattern:'spear',colorSpec:'no such color'}]){
     const invalid=structuredClone(base);
     invalid.game.parts.presentation.displayOptions.menuColorRules=[rule];
     await assert.rejects(()=>importLivesnap(invalid),/Invalid menu/);

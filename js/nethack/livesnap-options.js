@@ -185,6 +185,7 @@ export function writeOptions(env,saved) {
             ['messageRules',G('gp'),'plinemsg_types','struct plinemsg_type','msgtype_free']]){
         if(owner[field])call(release);
         for(const entry of (saved[name]??[]).toReversed()){
+            if(entry.pattern.includes('\0'))throw Error('Invalid '+name+' expression');
             const node=V.record(type,env.memory.calloc(1,env.ctypes.size(type)));
             const pattern=env.services.literal(encodeNativeText(entry.pattern));
             node.regex=call('regex_init');
