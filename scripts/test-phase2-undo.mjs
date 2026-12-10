@@ -449,3 +449,35 @@ try {
     assert.equal((await game.exportLivesnap()).game.parts.global.history.whatDoesIntroShown, undefined);
     assert.deepEqual(await game.step('&'), intro);
 } finally { help.session.close(); helpCopy?.close(); }
+
+// A discarded level must also disappear from the level directory and saved queues.
+{
+    async function visit(game, depth) {
+        let view = await navigate(game, '\x16' + depth + '\n');
+        while (view.phase === 'prompt') {
+            assert.match(view.screen.cells.map(row => row.map(c => c.ch).join('')).join('\n'), /--More--/);
+            view = await game.step(' ');
+        }
+        assert.equal(view.phase, 'command');
+        return view;
+    }
+    const direct = (await importLivesnap(baseRecord)).session;
+    let reference, expected;
+    try {
+        reference = await visit(direct, 3);
+        expected = await direct.exportLivesnap();
+        assert.equal(expected.game.manifest.currentLevel, 'level:3');
+    } finally { direct.close(); }
+    const game = (await importLivesnap(baseRecord)).session;
+    try {
+        const second = await visit(game, 2);
+        assert.equal((await game.exportLivesnap()).game.manifest.currentLevel, 'level:2');
+        await game.step(ctrlZ);
+        restored(await navigate(game, '#redo\n'), second);
+        await game.step(ctrlZ);
+        assert.deepEqual(await visit(game, 3), reference);
+        expected.game.parts.global.hero.conduct.reserved1++;
+        assert.deepEqual(await game.exportLivesnap(), expected);
+        restored(await navigate(game, '#redo\n'), reference);
+    } finally { game.close(); }
+}

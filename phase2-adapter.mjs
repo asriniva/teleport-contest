@@ -58,7 +58,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     const retryFromLaunch = {}, reachedRestoredCommand = {};
     const pendingSpaces = [];
     let recentCommands = new Map(), spacedCommands = new Map();
-    let commandsSinceCapture = 0;
+    let commandsSinceCapture = 0, alternateRuntime;
     // Before the first command the player may still select a module.
     const usesExtensions = () => opened.program.environment.extensions.installed
         || (position < 0 && config.jsModules?.length);
@@ -84,6 +84,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     }
     let pendingPhase, insideEditor = false, allowPreview = true;
     function discardPending() {
+        alternateRuntime = undefined;
         keys = keys.slice(0, keys.length - pendingSpaces.length);
         pendingSpaces.length = 0;
         opened = phase = undefined;
@@ -205,12 +206,22 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     // A previously entered redo has the same editor frames at the same history
     // point. Keep the current runtime parked until the input follows or leaves it.
     let redoEditor, editorFrames, parked = false;
+    // A level-file write can invalidate every checkpoint in the active game.
+    // Keep one other Base game with one checkpoint and its own files and Lua state.
+    function retainRuntime(candidates, end) {
+        if (!opened || knownSelection || config.jsModules?.length) return;
+        let point;
+        for (const candidate of candidates.keys())
+            if (candidate.end <= end && (!point || candidate.end > point.end)) point = candidate;
+        if (point) return { opened, point, command: candidates.get(point) };
+    }
 
     function restoredObservation(point) {
         return { phase: 'command', turn: point.turn, screen: decodeFrame(point.frame), rng: [], animationFrames: [] };
     }
 
     function restore(positionToShow) {
+        const origin = history[position];
         position = positionToShow;
         const point = history[position];
         if (redoCalls) {
@@ -236,7 +247,21 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         branchStart = null;
         retry = checkedRead = undefined;
         let restored;
-        const candidates = new Map([...spacedCommands,...recentCommands]);
+        let candidates = new Map([...spacedCommands,...recentCommands]);
+        const alternate = alternateRuntime;
+        const switchRuntime = alternate && !knownSelection && !config.jsModules?.length && alternate.point.end <= point.end
+            && ![...candidates.keys()].some(prior => prior.end <= point.end && prior.end >= alternate.point.end);
+        if (switchRuntime) {
+            alternateRuntime = retainRuntime(candidates, origin.end);
+            opened = alternate.opened;
+            recentCommands = new Map([[alternate.point, alternate.command]]);
+            spacedCommands = new Map();
+            candidates = recentCommands;
+            commandsSinceCapture = 0;
+            alteredAllocationLayout = true;
+            rebuildSave = false;
+            lastRead = undefined;
+        }
         for (const [prior,captured] of candidates) {
             if (prior.end > point.end && !captured.restore.keepForRedo()) {
                 recentCommands.delete(prior);
@@ -257,7 +282,16 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             }
         }
         parked = !!opened && redoEditor?.point === point;
-        if (!restored && !parked) opened = undefined;
+        if (!restored && (switchRuntime || !parked)) {
+            if (switchRuntime) alternateRuntime = undefined;
+            else if (!knownSelection && !config.jsModules?.length) {
+                alternateRuntime = retainRuntime(candidates, origin.end) ?? alternateRuntime;
+                recentCommands = new Map();
+                spacedCommands = new Map();
+            }
+            opened = undefined;
+            parked = false;
+        }
         editorFrames = position < history.length - 1 ? [] : undefined;
         phase = 'command';
         return restoredObservation(point);
@@ -338,6 +372,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             const matches = matchesBoundary(checkedRead, isCommand, frame, opened.program.environment.state('rnd').rng_call_count);
             const { park, optional } = checkedRead;
             checkedRead = undefined;
+            if (!matches) alternateRuntime = undefined;
             if (!matches && !optional) throw retryFromLaunch;
             if (matches && park) {
                 drainRngLog(opened.program.environment.filesystem);
@@ -567,6 +602,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 conductMarks.add(branchStart);
                 for (const cache of [recentCommands, spacedCommands])
                     for (const prior of cache.keys()) if (prior.end > branchStart) cache.delete(prior);
+                alternateRuntime = undefined;
                 history.length = position + 1;
                 branchStart = null;
                 redoRuntime = redoCalls = redoScope = undefined;
@@ -686,7 +722,9 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                         else if (error !== waiting) throw error;
                     } finally { allowPreview = preview; }
                     if (nextKey !== keys.length || !target || !lastRead
-                        || !matchesBoundary(target, lastRead.command, lastRead.frame, lastRead.rng)) opened = undefined;
+                        || !matchesBoundary(target, lastRead.command, lastRead.frame, lastRead.rng)) {
+                        alternateRuntime = opened = undefined;
+                    }
                 }
                 let replayAgain = false;
                 while (!opened || replayAgain) {
@@ -729,7 +767,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 exportedPoints.clear();
                 conductMarks.clear();
                 extensionCalls.length = 0;
-                redoRuntime = redoScope = redoCalls = redoEditor = editorFrames = undefined;
+                alternateRuntime = redoRuntime = redoScope = redoCalls = redoEditor = editorFrames = undefined;
                 moduleScope = opened = knownSelection = preparedModules = pendingModuleRestore = launch = initialFiles = storage = files = retry = lastRead = checkedRead = undefined;
                 timeline = keys = '';
             }
