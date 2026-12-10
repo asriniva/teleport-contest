@@ -70,6 +70,7 @@ export function validateDocuments(manifest, global, levels, presentation) {
 
 export function validateReferences(manifest,parts) {
     const requirements=new Set(),ids=new Set();
+    const billed=new Set(parts.global.ordering.billObjects??[]);
     function onMap(position){
         return position && position[0]>=1 && position[0]<80 && position[1]>=0 && position[1]<21;
     }
@@ -105,6 +106,14 @@ export function validateReferences(manifest,parts) {
         }
         for(const kind of ['objects','monsters']){
             for(const [id,row] of Object.entries(doc.entities?.[kind]??{})){
+                if(kind==='monsters' && doc.format==='nethack-livesnap-level-1'){
+                    for(const entry of row.extra?.shopkeeper?.bill??[]){
+                        if(!entry.usedUp)continue;
+                        const creditor=parts.global.entities.objects?.[entry.objectId]?.placement.shopkeeper?.$ref;
+                        if(!row.statuses?.shopkeeper || creditor!==part+'#/entities/monsters/'+id || !billed.delete(entry.objectId))
+                            throw TypeError('Invalid Livesnap shop bill for '+entry.objectId);
+                    }
+                }
                 if(row.position && (kind==='objects' || row.placement==='floor') && !onMap(row.position))
                     throw TypeError('Invalid Livesnap entity position '+id);
                 if(ids.has(id))throw TypeError('Livesnap identity appears in multiple parts: '+id);
@@ -113,6 +122,7 @@ export function validateReferences(manifest,parts) {
         }
         visit(part,'',doc);
     }
+    if(billed.size)throw TypeError('Missing Livesnap shop bill for '+billed.values().next().value);
     if(JSON.stringify([...requirements].sort())!==JSON.stringify(manifest.requirements??[]))
         throw TypeError('Livesnap extension requirements do not match parts');
 }

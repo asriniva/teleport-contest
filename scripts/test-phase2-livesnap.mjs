@@ -7,6 +7,29 @@ const load = async path => JSON.parse(await readFile(new URL('../phase2/example/
 const example = await load('session.json');
 const base = await load('base.livesnap.json');
 {
+    const {session}=await createSession({seed:5101,datetime:'20260502120000',tzOffset:0,
+        nethackrc:'OPTIONS=name:wizard,role:Wizard,race:human,gender:male,align:neutral,playmode:debug\n'
+            +'OPTIONS=!autopickup,!legacy,!tutorial,symset:DECgraphics,!tips\nOPTIONS=disclose:-i -a -v -g -c -o\n'});
+    try{
+        // Visit Inuvik's general store and drink an unpaid potion.
+        for(const key of ' \x162\n\x163\n\x164\n\x165\n\x14'+'l'.repeat(53)+'j'.repeat(12)+'.  , qn')
+            await session.step(key);
+        const record=await session.exportLivesnap(),global=record.game.parts.global;
+        const [id]=global.ordering.billObjects, ref=global.entities.objects[id].placement.shopkeeper;
+        const [level,monster]=ref.$ref.split('#/entities/monsters/'),monsters=record.game.parts[level].entities.monsters;
+        const copy=await importLivesnap(record);
+        try{
+            assert.deepEqual(await copy.session.exportLivesnap(),record);
+            assert.deepEqual(await copy.session.step('s'),await session.step('s'));
+        }finally{await copy.session.close();}
+        ref.$ref=level+'#/entities/monsters/'+Object.keys(monsters).find(key=>key!==monster);
+        await assert.rejects(async()=>importLivesnap(record),/shop bill/);
+        ref.$ref=level+'#/entities/monsters/'+monster;
+        delete monsters[monster].extra.shopkeeper.bill[0].usedUp;
+        await assert.rejects(async()=>importLivesnap(record),/shop bill/);
+    }finally{await session.close();}
+}
+{
     const columns=base.game.parts['level:1'].map.columns;
     const room=columns.terrain.findIndex((t,i)=>t==='room' && columns.room[i]);
     const door=columns.terrain.indexOf('door');
