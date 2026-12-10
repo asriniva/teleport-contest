@@ -23,7 +23,7 @@ function fixture(policy){
  address:(k,p,i)=>{const[t,f]=declaration(k,i);return types.fieldAddress(t,p,f.name);},
  read:(k,p,i)=>{genericAccesses++;const[t,f]=declaration(k,i);return types.getField(t,p,f.name,f.ctype);},
  write:(k,p,i,v)=>{genericAccesses++;const[t,f]=declaration(k,i);return types.setField(t,p,f.name,f.ctype,v);}};
- const env=createTermcapEnvironment(services,L,policy),screen=globals[schema.globals.findIndex(g=>g.name==='nomux_buf')],trace=[];
+ const env=createTermcapEnvironment(services,L,policy,policy===candidate?{memory}:null),screen=globals[schema.globals.findIndex(g=>g.name==='nomux_buf')],trace=[];
  let formatHook=null;
  env.sprintf=(p,fmt,...args)=>{trace.push([p,fmt,...args]);formatHook?.();const text=fmt.replace('%d',String(args[0]));const bytes=Uint8Array.from(text,c=>c.charCodeAt(0));memory.HEAPU8.set(bytes,p);memory.HEAPU8[p+bytes.length]=0;return bytes.length;};
  const call=(name,...args)=>withCEnvironment(env,policy[name],...args);
@@ -34,6 +34,8 @@ function fixture(policy){
 let checks=0;
 for(let seed=0;seed<9;seed++){
  const pair=[fixture(baseline),fixture(candidate)];
+ const current=pair[1];
+ assert.equal(current.env.HEAP8,current.memory.HEAP8);checks++;
  function equal(label){assert.deepEqual(pair[1].memory.HEAPU8,pair[0].memory.HEAPU8,label+' heap');assert.deepEqual(pair[1].trace,pair[0].trace,label+' formatting');checks+=2;}
  const both=(name,...args)=>{for(const f of pair)f.call(name,...args);equal(name);};
  both('nomux_clear_screen');
@@ -52,7 +54,8 @@ for(let seed=0;seed<9;seed++){
  for(const f of pair){f.hook(null);f.env.nomux_raw_row=23;f.env.nomux_raw_col=78;}
  for(const ch of [65,255,10,66,31])both('nomux_raw_putch',ch);
  // Direct writes are immediately visible through retained legacy record views.
- const current=pair[1],held=current.env.nomux_buf[1][2];current.call('nomux_putch',90);assert.equal(held.ch,90);checks++;
+ assert.equal(current.env.HEAP8,current.memory.HEAP8);checks++;
+ const held=current.env.nomux_buf[1][2];current.call('nomux_putch',90);assert.equal(held.ch,90);checks++;
  held.ch=-1;assert.equal(current.env.nomuxScreenViews().signed[(1*80+2)*4],-1);checks++;
  const views=current.env.nomuxScreenViews();assert.equal(current.env.nomuxScreenViews(),views);checks++;
  assert.equal(views.bytes.buffer,current.memory.buffer);checks++;
