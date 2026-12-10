@@ -442,8 +442,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         return opened.program.run(['-u', opened.name], { programName: 'nethack' });
     }
 
-    function rewindCommand(discardPagerFile = false) {
-        if (!opened || !retry?.(discardPagerFile)) return false;
+    function rewindCommand(discardReadFile = false) {
+        if (!opened || !retry?.(discardReadFile)) return false;
         nextKey = retryOffset;
         extensionIndex = retryExtensionIndex;
         const env = opened.program.environment;
@@ -483,7 +483,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                     else if (env?.resumeLineInput) env.resumeLineInput();
                     else if (env?.resumePositionInput) env.resumePositionInput(keys.at(-1));
                 } finally { insideEditor = false; }
-                if (rewindCommand()) {
+                if (rewindCommand(true)) {
                     checkedRead = lastRead;
                     status = resumeCommand();
                 } else status = restart();

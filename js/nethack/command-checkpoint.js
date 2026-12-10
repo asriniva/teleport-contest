@@ -83,22 +83,22 @@ export function captureCommand(program) {
         ({ fd, stream, position: stream.position, length: stream.node.bytes?.length }));
     const cwd = filesystem.currentPath, errno = env.libc.errno;
 
-    const restore = (discardPagerFile = false) => {
+    const restore = (discardReadFile = false) => {
         if (arena.overflow !== overflow || filesystem.currentPath !== cwd
             || descriptors.some(({fd, stream}) => filesystem.descriptors.get(fd) !== stream)) return false;
-        let pagerFd;
+        let readFd;
         if (descriptors.length !== filesystem.descriptors.size) {
-            if (!discardPagerFile || filesystem.descriptors.size !== descriptors.length + 1) return false;
+            if (!discardReadFile || filesystem.descriptors.size !== descriptors.length + 1) return false;
             const [fd, stream] = [...filesystem.descriptors].find(([fd]) => !descriptors.some(saved => saved.fd === fd));
             if (stream.node.type !== 'file' || (stream.flags & 3) !== 0) return false;
-            pagerFd = fd;
+            readFd = fd;
         }
         // A retained future can extend the same lookup prefix. A divergent
         // stack or an unretained checkpoint still requires normal replay.
         if (luaReads[readCount - 1] !== lastRead && (!retainedReads || luaReads.length >= readCount
             || luaReads.at(-1) !== retainedReads[luaReads.length - 1])) return false;
         if (!restoreStack()) return false;
-        if (pagerFd !== undefined) filesystem.close(pagerFd);
+        if (readFd !== undefined) filesystem.close(readFd);
         while (luaReads.length > readCount) luaReads.pop()();
         while (luaReads.length < readCount) {
             const lookup = retainedReads[luaReads.length];
