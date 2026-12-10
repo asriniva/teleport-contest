@@ -85,10 +85,22 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         // Counts and prompts change how often we capture. Keep the older
         // checkpoints spread across the retained moves regardless of that rate.
         const cutoff = history[position - Math.ceil(limit / 6)];
-        for (const prior of spacedCommands.keys())
-            if (!cutoff || prior.end > cutoff.end) return;
+        let oldestExtra;
+        for (const [prior, saved] of spacedCommands) {
+            if (saved.extra) oldestExtra ??= prior;
+            else if (!cutoff || prior.end > cutoff.end) {
+                if (!usesExtensions()) return;
+                captured.extra = true;
+            }
+        }
+        if (captured.extra) {
+            // Use vacant slots while module history is short. Regular checkpoints take priority.
+            const cutoff = history[position - Math.ceil((position + 1) / 6)];
+            if (!cutoff || spacedCommands.size >= 7) return;
+            for (const prior of spacedCommands.keys()) if (prior.end > cutoff.end) return;
+        }
         spacedCommands.set(point, captured);
-        if (spacedCommands.size > 7) spacedCommands.delete(spacedCommands.keys().next().value);
+        if (spacedCommands.size > 7) spacedCommands.delete(oldestExtra ?? spacedCommands.keys().next().value);
     }
     let pendingPhase, insideEditor = false, allowPreview = true;
     function discardPending() {
