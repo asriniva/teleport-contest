@@ -832,6 +832,8 @@ for (const damage of [
     record => { record.game.parts.global.identity.nextDungeonBranch = '8'; },
     record => { record.game.parts.global.commandContext.repeatCommand = [{kind:'key',character:'Ā'}]; },
     record => { record.game.parts.global.commandContext.repeatCommand = [{kind:'integer',value:2147483648}]; },
+    record => { record.game.parts.global.commandContext.unsafeWaitWarningCount = 2147483648; },
+    record => { record.game.parts.global.commandContext.unsafeSearchWarningCount = 4294967296; },
     record => { record.game.parts.global.commandContext.repeatCommand = [{kind:'direction',direction:{dx:255,dy:0,dz:0}}]; },
     record => { record.game.parts.global.hero.previousLevel = 'level:65537'; },
     record => { record.game.parts.global.dungeon.levelAnchors.oracle = 'other:1'; },

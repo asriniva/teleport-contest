@@ -168,6 +168,8 @@ export function validateLivesnap(record, config = record?.config) {
         branches[id]?.id === id && own(branches,'branch:'+i)), 'dungeon branch directory');
     requireValue(specialLevelOrder.length === Object.keys(specialLevels).length && specialLevelOrder.every((id,i) =>
         id === 'special:'+(i+1) && own(specialLevels,id)), 'special level directory');
+    for (const field of ['unsafeWaitWarningCount', 'unsafeSearchWarningCount'])
+        requireValue((global.commandContext[field] ?? 0) <= 2147483647, field);
     for (const entry of global.commandContext.repeatCommand ?? []) {
         if (entry.kind === 'key') requireValue(entry.character.codePointAt(0) <= 255, 'repeat command key');
         if (entry.kind === 'integer') requireValue(entry.value >= -2147483648 && entry.value <= 2147483647, 'repeat command integer');
