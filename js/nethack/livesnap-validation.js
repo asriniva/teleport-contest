@@ -9,6 +9,8 @@ const maskFor = names => objectWornMask.flags.reduce((mask, flag) =>
     names.includes(flag.key) ? mask | BigInt(flag.value) : mask, 0n);
 const heroSlots = Object.entries(ruleset.bitsets.heroEquipmentSlots).map(([slot,names]) => [slot,maskFor(names)]);
 const heroMask = heroSlots.reduce((mask,[,bits]) => mask | bits, 0n);
+const ballBit = maskFor(ruleset.bitsets.punishmentSlots.ball), chainBit = maskFor(ruleset.bitsets.punishmentSlots.chain);
+const punishmentMask = ballBit | chainBit;
 const weaponBit = maskFor(['primary weapon']), monsterMask = maskFor(monsterAggregateFlags);
 
 function validateHeroEquipment(hero, objects) {
@@ -110,6 +112,19 @@ export function validateReferences(manifest,parts) {
     const global = parts.global;
     validateHeroEquipment(global.hero, global.entities.objects);
     if (global.tutorial?.suspension) validateHeroEquipment(global.tutorial.suspension.hero, global.entities.objects);
+    const punishment = global.hero.punishment, attached = new Set();
+    if (Boolean(punishment.ball) !== Boolean(punishment.chain)) throw TypeError('Incomplete Livesnap punishment');
+    for (const [slot,type,bit] of [['ball','heavy iron ball',ballBit],['chain','iron chain',chainBit]]) {
+        if (!punishment[slot]) continue;
+        const [scope,id] = punishment[slot].$ref.split('#/entities/objects/');
+        const part = scope || 'global', piece = parts[part]?.entities?.objects?.[id];
+        const placement = piece?.placement.kind;
+        const validOwner = part === 'global' ? placement === 'free' || (slot === 'ball' && placement === 'hero-inventory')
+            : part === manifest.currentLevel && placement === 'floor' && piece.placement.level === part;
+        if (!validOwner || piece.type !== type || (BigInt(piece.wornMask) & punishmentMask) !== bit)
+            throw TypeError('Invalid Livesnap punishment '+slot);
+        attached.add(id);
+    }
     if(!onMap(parts.global.hero.position))throw TypeError('Invalid Livesnap hero position');
     for(const timer of Object.values(parts.global.entities.timers??{}))
         if(timer.kind==='level' && !onMap(timer.target.position))throw TypeError('Invalid Livesnap timer position '+timer.id);
@@ -153,8 +168,10 @@ export function validateReferences(manifest,parts) {
         }
         for(const kind of ['objects','monsters']){
             for(const [id,row] of Object.entries(doc.entities?.[kind]??{})){
-                const allowed = kind === 'objects' ? objectMask : monsterMask;
-                if ((BigInt(row.wornMask) & ~allowed) !== 0n ||
+                const worn = BigInt(row.wornMask), allowed = kind === 'objects' ? objectMask : monsterMask;
+                if (kind === 'objects' && (worn & punishmentMask) && !attached.has(id))
+                    throw TypeError('Unattached Livesnap punishment object '+id);
+                if ((worn & ~allowed) !== 0n ||
                     (row.extra?.attachedMonster && (BigInt(row.extra.attachedMonster.wornMask) & ~monsterMask) !== 0n))
                     throw TypeError('Invalid Livesnap equipment mask for '+id);
                 if (kind === 'monsters') {
@@ -169,7 +186,7 @@ export function validateReferences(manifest,parts) {
                         if (armor & mask) throw TypeError('Competing Livesnap monster equipment for '+id);
                         armor |= mask & monsterMask;
                     }
-                    if ((wielded && !pack.includes(wielded)) || armor !== BigInt(row.wornMask))
+                    if ((wielded && !pack.includes(wielded)) || armor !== worn)
                         throw TypeError('Invalid Livesnap monster equipment for '+id);
                 }
                 if(kind==='monsters' && doc.format==='nethack-livesnap-level-1'){

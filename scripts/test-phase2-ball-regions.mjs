@@ -69,6 +69,15 @@ try {
         return record;
     }
     const stacked = await checkOrder(['ball','chain'],1);
+    const invalid = structuredClone(stacked), pieces = invalid.game.parts.global.hero.punishment;
+    [pieces.ball,pieces.chain]=[pieces.chain,pieces.ball];
+    pieces.displayOrder.reverse();
+    await assert.rejects(importLivesnap(invalid),/punishment ball/);
+    const loose = structuredClone(stacked);
+    const pack = loose.game.parts.global;
+    const item = pack.entities.objects[pack.hero.inventory[0]];
+    item.wornMask = String(BigInt(item.wornMask) | 4194304n);
+    await assert.rejects(importLivesnap(loose),/Unattached Livesnap punishment/);
     stacked.game.parts.global.hero.punishment.displayOrder.reverse();
     await assert.rejects(importLivesnap(stacked),/punishment display order/);
     await floor.session.step(',');
