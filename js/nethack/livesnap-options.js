@@ -132,7 +132,12 @@ export function writeOptions(env,saved) {
     f.end_top=saved.scoreListTop;f.end_around=saved.scoreListAround;i.msg_history=saved.messageHistoryLimit;
     f.pickup_burden=enumIndex('burden',saved.pickupBurden);f.vanq_sortmode=index('vanquishedSort',saved.vanquishedSort);
     f.pantheon=enumIndex('pantheon',saved.selectedPantheon);f.suppress_alert=0n;
-    if(saved.suppressAlertsBefore)f.suppress_alert=saved.suppressAlertsBefore.split('.').reduce((v,n,j)=>v|(BigInt(n)<<BigInt(24-j*8)),0n);
+    if(saved.suppressAlertsBefore){
+        const parts=saved.suppressAlertsBefore.split('.');
+        if(parts.length!==3 || parts.some(n=>!/^(?:0|[1-9][0-9]{0,2})$/.test(n) || Number(n)>255)
+            || saved.suppressAlertsBefore==='0.0.0')throw Error('Invalid Livesnap alert version');
+        f.suppress_alert=parts.reduce((v,n,j)=>v|(BigInt(n)<<BigInt(24-j*8)),0n);
+    }
     f.discosort='osca'.charCodeAt(index('discoverySort',saved.discoverySort));
     f.sortloot='nlf'.charCodeAt(index('lootSort',saved.lootSort));f.menu_style=enumIndex('menuStyle',saved.menuStyle);
     f.lootabc=index('lootLetterStyle',saved.lootLetterStyle);f.runmode=enumIndex('runDisplayMode',saved.runDisplayMode);
