@@ -24,11 +24,17 @@ for (const fields of [
     Object.assign(record.game.parts.global.entities.objects['object:51'], fields);
     await assert.rejects(importLivesnap(record), /egg provenance|tin contents or preparation/);
 }
+for (const [field, value] of Object.entries({hitPoints:4294967299, fleeTurns:128,
+    intrinsicResistances:'65536', lastMove:'9223372036854775808'})) {
+    const record = structuredClone(base);
+    record.game.parts['level:1'].entities.monsters['monster:14'][field] = value;
+    await assert.rejects(importLivesnap(record), new RegExp(field + ' outside native range'));
+}
 for (const field of ['weight', 'nutritionRemaining']) {
     const record = structuredClone(base), item = record.game.parts.global.entities.objects['object:51'];
     for (const value of [-1, 2 ** 32]) {
         item[field] = value;
-        await assert.rejects(importLivesnap(record), /object weight or remaining nutrition/);
+        await assert.rejects(importLivesnap(record), new RegExp(field + ' outside native range'));
     }
     for (const value of [0, 2 ** 32 - 1]) {
         item[field] = value;
@@ -255,7 +261,7 @@ for (const [configured, saved, shown] of [
         ]) {
             const invalid = structuredClone(after);
             Object.assign(invalid.game.parts.global.entities.objects[id].condition, {rechargeCount:count, onIce});
-            await assert.rejects(importLivesnap(invalid), /object recharge count or ice state/);
+            await assert.rejects(importLivesnap(invalid), /rechargeCount outside native range|object recharge count or ice state/);
         }
         const inputs = sequence + BigInt(wish.length);
         assert.equal(after.game.manifest.checkpoint.inputSequence, String(inputs));

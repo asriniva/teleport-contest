@@ -47,6 +47,8 @@ function transfer(c, record, fields, writing, mode) {
         if (writing) {
             const value = record[key] ?? 0;
             c[field] = typeof c[field] === 'bigint' ? BigInt(value) : Number(value);
+            if (mode === 'long' ? BigInt(c[field]) !== BigInt(value) : mode !== 'bool' && Number(c[field]) !== value)
+                unsupported(key + ' outside native range');
         } else if (mode === 'bool') {
             if (c[field]) record[key] = true;
         } else record[key] = mode === 'long' ? String(c[field]) : Number(c[field]);
@@ -157,13 +159,10 @@ function objectState(env, c, row, placement, writing, commandContext) {
         }
     }
     transfer(c,row,objectBools,writing,'bool'); transfer(c,row,objInts,writing); transfer(c,row,objLongs,writing,'long');
-    if (writing && (row.weight !== c.owt || row.nutritionRemaining !== c.oeaten))
-        unsupported('object weight or remaining nutrition');
     transfer(c,row.condition,conditionInts,writing);
     transfer(c,row.condition,{damageProof:'oerodeproof',locked:'olocked',broken:'obroken',hazardActive:'otrapped'},writing,'bool');
     const kind = def.stateKind;
-    if (writing && (row.condition.rechargeCount !== c.recharged ||
-        (row.condition.onIce ?? false) !== (kind === 'corpse' && c.recharged !== 0)))
+    if (writing && (row.condition.onIce ?? false) !== (kind === 'corpse' && c.recharged !== 0))
         unsupported('object recharge count or ice state');
     if (!writing && placement.kind === 'migrating') {
         migrateObject(env,c,placement,false);
