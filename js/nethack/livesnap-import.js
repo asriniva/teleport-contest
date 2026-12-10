@@ -5,7 +5,7 @@ import { writeBubbles } from './livesnap-bubbles.js';
 import { writeRegions } from './livesnap-regions.js';
 import { transferCallbacks } from './livesnap-callbacks.js';
 import { installNativeTypes } from './extension-types.js';
-import { installMapDescriptions } from './map-descriptions.js';
+import { installMapDescriptions, mapDescriptionExtension } from './map-descriptions.js';
 import { createNativeRecordViews } from './native/record-views.js';
 import { decodeNativeText, delayedShapeChanges, enumIndex, enums, gameGlobals, writeRng } from './livesnap-state.js';
 import { levelFlags, writeLevelFeatures, writeMap } from './livesnap-level.js';
@@ -29,6 +29,24 @@ function object(value) {
 function closed(value, required, optional = []) {
     return object(value) && required.every(key => own(value, key)) &&
         Object.keys(value).every(key => required.includes(key) || optional.includes(key));
+}
+
+function validateMapDescriptions(part, isLevel) {
+    if (!own(part.extensions ?? {}, mapDescriptionExtension)) return;
+    const data = part.extensions[mapDescriptionExtension];
+    requireValue(isLevel && closed(data, ['descriptions']) &&
+        Array.isArray(data.descriptions) && data.descriptions.length > 0, 'map descriptions');
+    let previous = -1;
+    for (const row of data.descriptions) {
+        requireValue(closed(row, ['position','text'], ['glyph','color']) &&
+            Array.isArray(row.position) && row.position.length === 2 &&
+            (!own(row, 'glyph') || typeof row.glyph === 'string') &&
+            (!own(row, 'color') || typeof row.color === 'string'), 'map description row');
+        const [x,y] = row.position, index = y * 80 + x;
+        requireValue(Number.isInteger(x) && x >= 1 && x < 80 && Number.isInteger(y) &&
+            y >= 0 && y < 21 && index > previous, 'map description position or order');
+        previous = index;
+    }
 }
 
 function sameModule(installed, saved) {
@@ -105,6 +123,7 @@ export function validateLivesnap(record, config = record?.config) {
     const presentation = part(manifest.presentation, 'presentation', 'nethack-livesnap-presentation-1');
     requireValue(Object.keys(parts).length === seen.size, 'unlisted parts');
     validateDocuments(manifest,global,levels,presentation);
+    for (const part of Object.values(parts)) validateMapDescriptions(part, part.format === 'nethack-livesnap-level-1');
     validateReferences(manifest,parts);
     return { config, enabledModules:[...enabledIds], global, levels, currentLevel: parts[manifest.currentLevel], presentation };
 }

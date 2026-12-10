@@ -335,6 +335,24 @@ for (const damage of [
 const quendor = await load('quendor.livesnap.json');
 const levelId = quendor.game.manifest.currentLevel;
 const namespace = 'ai.mazesofmenace.phase2.map-descriptions.v1';
+for (const damage of [
+    data => { data.descriptions[0].color = null; },
+    data => { data.descriptions[0].glyph = null; },
+    data => { data.descriptions = []; },
+    data => { data.descriptions.reverse(); },
+    data => { data.extra = 1; },
+    data => { data.descriptions[0].extra = 1; },
+    data => { data.descriptions[0].position.push(0); },
+]) {
+    const record = structuredClone(quendor);
+    damage(record.game.parts[levelId].extensions[namespace]);
+    await assert.rejects(async () => importLivesnap(record), /Invalid Livesnap: map description/);
+}
+{
+    const record = structuredClone(quendor);
+    record.game.parts.global.extensions[namespace] = record.game.parts[levelId].extensions[namespace];
+    await assert.rejects(async () => importLivesnap(record), /Invalid Livesnap: map descriptions/);
+}
 {
     const badMap = structuredClone(quendor), module = badMap.config.jsModules[0];
     module.files[module.entry] = "throw Error('Module evaluated before map validation');";
