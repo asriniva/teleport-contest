@@ -327,7 +327,7 @@ export function extensionGame(env, scope = {}) {
         monsterAt(x,y){const m=inMap(x,y)&&level.monsters[x][y];return m&&m.mhp>0?monster(m):null;},
         monsters:()=>chain(level.monlist,'nmon').filter(m=>m.mhp>0 && (call('canseemon',Number(m)) || call('sensemon',Number(m)))).map(monster),
         des:{trap:asyncEffect('trap'), map_description:effect('map_description')},
-        map:{ getmap, isLit, canSee, permuteRectangles:effect('permuteRectangles'),
+        map:{ getmap, isLit, canSee:async (x,y)=>canSee(x,y), permuteRectangles:effect('permuteRectangles'),
             ...Object.fromEntries([...Object.keys(mapActions),'reflect','unreflect'].map(name=>[name,asyncEffect(name)])) },
         ...Object.fromEntries(['reflect','unreflect','permuteRectangles','rn2','displayRn2'].map(name=>[name,effect(name)])),
         ...Object.fromEntries(['hurtle','teleport','yn','pline','step','shove','moveObject'].map(name=>[name,asyncEffect(name)]))
@@ -448,7 +448,7 @@ export function extensionGame(env, scope = {}) {
             const target = method === name ? actions : actions.map;
             target[name] = async (...args) => {
                 const callback = history.recording;
-                let result = effect(name)(...args);
+                let result = name === 'canSee' ? canSee(...args) : effect(name)(...args);
                 if (name === 'yn' && result instanceof Promise) {
                     result = await result;
                     if (!callback || history.recording !== callback) return result;

@@ -325,7 +325,10 @@ sightMod.files[sightMod.entry] = sightMod.files[sightMod.entry].replace('export 
     const sightings = [];
     api.on('cmd_before', async name => {
         if (name !== 'redraw' && name !== 'search') return;
-        sightings.push([name, api.monsters().map(monster => monster.mid)]);
+        const square = api.monsterAt(31,9) ?? api.monsterAt(46,6);
+        const visible = api.map.canSee(square.x,square.y);
+        if (!(visible instanceof Promise)) throw Error('canSee must return a promise');
+        sightings.push([name, api.monsters().map(monster => monster.mid), await visible]);
         if (sightings.length === 1) await api.shove(84,46,6);
         api.state.set('sightings', sightings);
     });`);
@@ -334,7 +337,7 @@ try {
     await navigate(scout, '\x12\x12\x1as');
     const branch = await scout.exportLivesnap();
     const state = branch.game.parts.global.extensions['ai.mazesofmenace.phase2.modules.v1'].moduleState.quendor;
-    assert.deepEqual(state.sightings, [['redraw',[84]], ['search',[]]]);
+    assert.deepEqual(state.sightings, [['redraw',[84],true], ['search',[],false]]);
     await navigate(scout, '\x1a#redo\n');
     assert.deepEqual(await scout.exportLivesnap(),branch);
 } finally { await scout.close(); }
