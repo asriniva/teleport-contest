@@ -209,29 +209,39 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     let redoEditor, editorFrames, parked = false;
     const replayInterval = 128;
     let replayPoint, nextCapture;
-    function rememberReplayPoint(leaving = false) {
-        // A completed level-leave listener rewinds to the boundary before the level file is written.
-        // Otherwise wait one more interval so ordinary play pays for fewer portable captures.
-        if (!nextKey || nextKey < (nextCapture ?? 0)) return;
-        if (!leaving && (nextKey < (nextCapture ?? replayInterval) + replayInterval
-            || phase !== 'command' || nextKey !== keys.length)) return;
+    function rememberReplayPoint(leaving = false, exportedText) {
+        if (exportedText) {
+            // Undo reached farther back than either checkpoint. Its export can serve a later branch.
+            if (!replayPoint || position === history.length - 1 || replayPoint.size + exportedText.length > exportBudget
+                || nextKey >= (replayPoint.previous ?? replayPoint).prefix.length || !lastRead?.frame
+                || !matchesBoundary(lastRead, true, history[position].frame, history[position].rng)) return;
+        } else {
+            // A level-leave listener rewinds to the boundary before the file write.
+            if (!nextKey || nextKey < (nextCapture ?? 0) || position !== history.length - 1) return;
+            if (!leaving && (nextKey < (nextCapture ?? replayInterval) + replayInterval
+                || phase !== 'command' || nextKey !== keys.length)) return;
+        }
         if (!knownSelection || !moduleScope.installed || !opened || rebuildingScope || rebuildSave
-            || parked || branchStart !== null || nextKey !== history[position]?.end || position !== history.length - 1) return;
-        nextCapture = nextKey + replayInterval;
+            || parked || branchStart !== null || nextKey !== history[position]?.end) return;
+        if (!exportedText) nextCapture = nextKey + replayInterval;
         // A level-file write invalidates heap checkpoints. Keep the previous portable
         // checkpoint too when both fit, so Undo can cross the latest departure.
         const env = opened.program.environment, store = moduleScope.installed;
         try {
-            const text = serializeLivesnap(opened.program, config, {screen:decodeFrame(history[position].frame),
+            const text = exportedText ?? serializeLivesnap(opened.program, config, {screen:decodeFrame(history[position].frame),
                 inputSequence:BigInt(checkpoint?.game.manifest.checkpoint.inputSequence ?? 0) + BigInt(nextKey)});
             if (text.length > exportBudget) return;
             const record = JSON.parse(text), parts = validateLivesnap(record, config);
             // Public saves canonicalize this host marker even if the module changed it.
             const markers = parts.enabledModules.map(id => [id, structuredClone(store.readState(id, '__host_enabled'))]);
-            const previous = replayPoint && replayPoint.size + text.length <= exportBudget
-                ? {...replayPoint, previous:undefined} : undefined;
-            replayPoint = {record, parts, previous, size:text.length, prefix:keys.slice(0,nextKey), frame:history[position].frame, rng:history[position].rng, markers,
+            const point = {record, parts, size:text.length, prefix:keys.slice(0,nextKey), frame:history[position].frame, rng:history[position].rng, markers,
                 reflections:env.captureReflections(), extensionIndex, last:extensionCalls[extensionIndex - 1]};
+            if (exportedText) replayPoint.previous = point;
+            else {
+                if (replayPoint && replayPoint.size + text.length <= exportBudget)
+                    point.previous = {...replayPoint, previous:undefined};
+                replayPoint = point;
+            }
         } catch {
             // Optional capture must leave a playable command eligible for ordinary replay.
         }
@@ -817,6 +827,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                         exportedPoints.delete(prior);
                         exportSize -= text.length;
                     }
+                    rememberReplayPoint(false, serialized);
                     exportedPoints.set(token, serialized);
                     exportSize += serialized.length;
                 }

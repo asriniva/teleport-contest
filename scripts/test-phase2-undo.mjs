@@ -213,9 +213,11 @@ async function navigate(session, keys) {
     const {session} = await importLivesnap(quendor, {...quendor.config, historyLimit:250});
     let control;
     try {
-        const boundary = await navigate(session, '\x12'.repeat(127));
+        await navigate(session, '\x12'.repeat(126));
         const before = await session.exportLivesnap();
         ({session:control} = await importLivesnap(before));
+        const boundary = await session.step('\x12');
+        assert.deepEqual(boundary, await control.step('\x12'));
         const departure = await navigate(session, '\x12\x12\x12');
         const arrival = await navigate(session, '\x165\n');
         assert.equal(arrival.phase, 'command');
@@ -226,7 +228,9 @@ async function navigate(session, keys) {
         assert.equal((await session.exportLivesnap()).game.manifest.currentLevel, before.game.manifest.currentLevel);
         restored(await navigate(session, '#redo\n'), arrival);
         restored(await navigate(session, '4' + ctrlZ), boundary);
-        assert.deepEqual(await session.exportLivesnap(), before);
+        assert.deepEqual(await session.exportLivesnap(), await control.exportLivesnap());
+        restored(await navigate(session, '#redo 4\n'), arrival);
+        restored(await navigate(session, '4' + ctrlZ), boundary);
         const different = await session.step('s');
         assert.deepEqual(different, await control.step('s'));
         const expected = await control.exportLivesnap();
