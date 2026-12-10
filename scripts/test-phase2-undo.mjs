@@ -210,6 +210,22 @@ async function navigate(session, keys) {
     return result;
 }
 {
+    const {session} = await importLivesnap(quendor), {session:control} = await importLivesnap(quendor);
+    try {
+        const start = await navigate(control, '_.');
+        assert.deepEqual(await navigate(session, '_.'), start);
+        await navigate(session, '\x165\n');
+        restored(await session.step(ctrlZ), start);
+        await session.exportLivesnap();
+        let view;
+        for (const key of '\x14hhhhh') {
+            view = await session.step(key);
+            assert.deepEqual(view, await control.step(key));
+        }
+        assert.match(view.screen.cells[0].map(c => c.ch).join(''), /wall \(no travel path\)/);
+    } finally { await session.close(); await control.close(); }
+}
+{
     const record = structuredClone(quendor);
     const path = record.config.configfile_path = '/nethack/options.rc';
     let files;

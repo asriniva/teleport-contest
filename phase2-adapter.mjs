@@ -5,6 +5,7 @@ import { captureCommand } from './js/nethack/command-checkpoint.js';
 import { CExit } from './js/nethack/functions.js';
 import { canonicalRng, decodeFrame } from './js/phase2-observation.js';
 import { enableLevelCapture, serializeLivesnap } from './js/nethack/livesnap-export.js';
+import { gameGlobals } from './js/nethack/livesnap-state.js';
 
 import { createCallbackHistory, canReplayEffect } from './js/nethack/extension-callback-history.js';
 import { attachExtensionSave } from './js/nethack/extension-save.js';
@@ -239,6 +240,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             // Public saves canonicalize this host marker even if the module changed it.
             const markers = parts.enabledModules.map(id => [id, structuredClone(store.readState(id, '__host_enabled'))]);
             const point = {record, parts, size, disk, prefix:keys.slice(0,nextKey), frame:history[position].frame, rng:history[position].rng, markers,
+                travelMode:gameGlobals(env)('iflags','struct instance_flags').getloc_travelmode,
                 reflections:env.captureReflections(), extensionIndex, last:extensionCalls[extensionIndex - 1]};
             if (exportedText) replayPoint.previous = point;
             else {
@@ -550,6 +552,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 for (const [id, value] of pointBeforeWrite.markers)
                     moduleScope.installed.writeState(id, '__host_enabled', value);
                 env.restoreReflections(pointBeforeWrite.reflections);
+                gameGlobals(env)('iflags','struct instance_flags').getloc_travelmode = pointBeforeWrite.travelMode;
             } catch (error) {
                 replayPoint = undefined;
                 if (error instanceof ExtensionWait) throw error;
