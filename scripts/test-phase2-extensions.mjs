@@ -1,6 +1,28 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { buildExtensionImports, createExtensionCatalogue } from '../js/nethack/extensions.js';
+import { callbackArguments, callbackPlayback, createCallbackHistory } from '../js/nethack/extension-callback-history.js';
+
+{
+    const history = createCallbackHistory(), playback = callbackPlayback(), entry = {};
+    const square = [17, 4], custom = Object.assign([...square], {toJSON: () => 'custom'});
+    const indexed = Object.assign([23,7], {[Symbol.iterator]() { throw Error('JSON reads by index'); }});
+    for (const args of [square, custom, indexed, [79,20], [0,0], [-0,0], [-1,4], [80,4], [17,21], [null,4], [1], []])
+        assert.equal(callbackArguments('objects_at', args), args.length ? JSON.stringify(args) : '');
+    history.begin(entry, {});
+    for (const result of [[], [], [{contents:[1]}], [{contents:[1]}], null, undefined])
+        history.host('fixture', 'objects_at', square, result);
+    history.end(entry);
+    playback.start(entry);
+    const next = () => playback.consume('fixture', 'objects_at', '[17,4]');
+    next().push('changed');
+    assert.deepEqual(next(), []);
+    next()[0].contents.push(2);
+    assert.deepEqual(next(), [{contents:[1]}]);
+    assert.equal(next(), null);
+    assert.equal(next(), undefined);
+    playback.finish();
+}
 
 const source = new URL('../phase2/extensions/quendor/', import.meta.url);
 const files = Object.fromEntries(readdirSync(source, { recursive: true })

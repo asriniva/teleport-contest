@@ -1,4 +1,4 @@
-import { callbackPlayback, recordedAsyncActions } from './extension-callback-history.js';
+import { callbackArguments, callbackPlayback, recordedAsyncActions } from './extension-callback-history.js';
 import { replayBuilder } from './extension-build.js';
 import { extensionGame } from './extension-game.js';
 import { installExtensions } from './extension-state.js';
@@ -86,7 +86,7 @@ function routeMethods(api, current, scope, id, prefix = '') {
                     || Number.isSafeInteger(arg) && !Object.is(arg, -0)));
             if (scope.playback) {
                 if (!supported) scope.playback.unsupported();
-                const result = scope.playback.consume(id, method, args.length ? JSON.stringify(args) : '');
+                const result = scope.playback.consume(id, method, callbackArguments(method, args));
                 return asynchronous ? Promise.resolve(result) : result;
             }
             if (!supported) scope.history?.discard();

@@ -12,6 +12,16 @@ export function canReplayEffect(op) {
         || op.name === 'trap' || replayableMonsterEffects.has(op.name) || recordedAsyncActions.includes(op.name) || recordedAsyncActions.includes('map.' + op.name));
 }
 
+const squareArguments = new Array(80 * 21).fill(undefined);
+export function callbackArguments(method, args) {
+    if (method === 'objects_at' && args.length === 2 && !('toJSON' in args)) {
+        const x = args[0], y = args[1];
+        if (Number.isInteger(x) && x >= 0 && x < 80 && Number.isInteger(y) && y >= 0 && y < 21)
+            return squareArguments[y * 80 + x] ??= JSON.stringify(args);
+    }
+    return args.length ? JSON.stringify(args) : '';
+}
+
 // Native checkpoints restore the engine and api.state. A module can also have
 // private JS variables. Record the inputs of flat event handlers so
 // a fresh installation can reconstruct those variables without running NetHack.
@@ -51,7 +61,7 @@ export function createCallbackHistory() {
         host(id, method, args, value, promised) {
             if (!this.recording) return;
             if (value && typeof value.then === 'function') { discard(); return; }
-            try { this.note(id, method, args.length ? JSON.stringify(args) : '', value, promised); }
+            try { this.note(id, method, callbackArguments(method, args), value, promised); }
             catch { discard(); }
         },
         note(id, method, key, value, promised) {
@@ -97,7 +107,7 @@ export function callbackPlayback() {
             const call = calls?.[index++];
             if (!call || call.id !== id || call.method !== method || call.key !== key) unsupported();
             if (method !== 'get' && method !== 'set') {
-                const result = call.text === undefined ? undefined : JSON.parse(call.text);
+                const result = call.text === undefined ? undefined : call.text === '[]' ? [] : JSON.parse(call.text);
                 return call.promised ? Promise.resolve(result) : result;
             }
             if (JSON.stringify(value) !== call.text) unsupported();
