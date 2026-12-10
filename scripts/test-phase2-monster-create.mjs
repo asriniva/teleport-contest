@@ -14,6 +14,17 @@ const fixture = JSON.parse(await readFile(new URL('../phase2/example/quendor.liv
         const killed = await session.exportLivesnap(), {objects,monsters} = killed.game.parts[id].entities;
         assert.equal(monsters[grue.id], undefined);
         assert.equal(Object.values(objects).find(o => o.type === 'corpse' && o.species === grue.species)?.weight, 100);
+        for (const key of '\x14kk.') await session.step(key);
+        const beforeMeal = await session.exportLivesnap();
+        await session.step('e');
+        const finished = await session.step('y');
+        assert.match(finished.screen.cells[0].map(c => c.ch).join(''), /You finish eating the grue corpse/);
+        const afterMeal = await session.exportLivesnap();
+        assert.ok(!Object.values(afterMeal.game.parts[id].entities.objects).some(o => o.type === 'corpse' && o.species === grue.species));
+        await session.step('\x1a');
+        assert.deepEqual(await session.exportLivesnap(), beforeMeal);
+        for (const key of '#redo\n') await session.step(key);
+        assert.deepEqual(await session.exportLivesnap(), afterMeal);
     } finally { await session.close(); }
 }
 // The extension names the species as the game does. The save identifies its native form.
