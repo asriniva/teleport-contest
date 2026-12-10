@@ -49,7 +49,7 @@ const recordedHosts = new Set(['hero', 'moves', 'objects_at', 'monsters', 'monst
 // Creation accepts named types. Monster specs can also contain booleans and inventory records.
 function plainArguments(value, method, depth = 0) {
     if (typeof value === 'string') return method !== 'map.permuteRectangles';
-    if (typeof value === 'boolean') return method === 'monster.create';
+    if (typeof value === 'boolean') return method === 'monster.create' || method === 'des.trap';
     if (typeof value === 'number') return Number.isSafeInteger(value) && !Object.is(value, -0);
     if (!value || typeof value !== 'object' || depth >= (method === 'monster.create' ? 4 : 3)) return false;
     const array = Array.isArray(value);
@@ -70,7 +70,7 @@ function routeMethods(api, current, scope, id, prefix = '') {
         if (typeof value !== 'function')
             return [name, routeMethods(value, () => current()[name], scope, id, method + '.')];
         const known = recordedHosts.has(method), asynchronous = recordedAsyncActions.includes(method);
-        const structured = ['map.permuteRectangles', 'createObject', 'monster.create'].includes(method);
+        const structured = ['map.permuteRectangles', 'createObject', 'monster.create', 'des.trap'].includes(method);
         return [name, (...args) => {
             if (!scope.playback && !scope.history?.recording) return current()[name](...args);
             const supported = known && (structured ? plainArguments(args, method)

@@ -449,6 +449,7 @@ export function extensionGame(env, scope = {}) {
     function recordedActions(owner, namespace, actions) {
         if (!history) return actions;
         actions.map = {...actions.map};
+        actions.des = {...actions.des};
         for (const method of recordedAsyncActions) {
             const name = method.split('.').at(-1);
             const target = method === name ? actions : actions[method.split('.')[0]];
