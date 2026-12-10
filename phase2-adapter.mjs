@@ -257,7 +257,10 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 inputSequence:BigInt(checkpoint?.game.manifest.checkpoint.inputSequence ?? 0) + BigInt(nextKey)});
             const booleanOptions = env.booleanOptionValues(), size = text.length + disk.length + booleanOptions.length;
             if (size > exportBudget || (exportedText && replayPoints.length && replayPoints[0].size + size > exportBudget)) return;
-            const record = JSON.parse(text), parts = validateLivesnap(record, config);
+            const record = JSON.parse(text), previousConfig = replayPoints[0]?.record.config;
+            const configText = JSON.stringify(record.config);
+            if (previousConfig && JSON.stringify(previousConfig) === configText) record.config = previousConfig;
+            const parts = validateLivesnap(record, config);
             // Public saves canonicalize this host marker even if the module changed it.
             const markers = parts.enabledModules.map(id => [id, structuredClone(store.readState(id, '__host_enabled'))]);
             const flags = gameGlobals(env)('iflags','struct instance_flags');
@@ -269,20 +272,21 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             let retainedSize = size;
             const retained = [];
             const oldest = history[0].end;
-            const maxPoints = 5;
-            let discard;
-            if (!exportedText && replayPoints.length === maxPoints && replayPoints.at(-2).prefix.length > oldest) {
-                // Preserve the earliest checkpoint and remove the one whose neighbors are closest.
-                const gaps = replayPoints.slice(0, -1).map((_, i) =>
-                    (i ? replayPoints[i - 1] : point).prefix.length - replayPoints[i + 1].prefix.length);
-                discard = replayPoints[gaps.lastIndexOf(Math.min(...gaps))];
-            }
+            const retainedCost = prior => prior.size - (prior.record.config === record.config ? configText.length : 0);
             for (const prior of replayPoints) {
-                if (prior === discard) continue;
-                if (retained.length >= 2 && (exportedText || retained.length === maxPoints - 1 || retained.at(-1).prefix.length <= oldest)) break;
-                retainedSize += prior.size;
-                if (retainedSize > exportBudget) break;
+                if (retained.length >= 2 && (exportedText || retained.at(-1).prefix.length <= oldest)) break;
+                retainedSize += retainedCost(prior);
                 retained.push(prior);
+            }
+            while (retained.length >= 7 || retainedSize > exportBudget) {
+                let drop = retained.length - 1;
+                if (!exportedText && drop > 0 && retained[drop - 1].prefix.length > oldest) {
+                    // Preserve coverage of the history floor when either budget forces an eviction.
+                    const gaps = retained.slice(0, -1).map((_, i) =>
+                        (i ? retained[i - 1] : point).prefix.length - retained[i + 1].prefix.length);
+                    drop = gaps.lastIndexOf(Math.min(...gaps));
+                }
+                retainedSize -= retainedCost(retained.splice(drop, 1)[0]);
             }
             replayPoints = retained;
             if (exportedText) replayPoints.push(point);
