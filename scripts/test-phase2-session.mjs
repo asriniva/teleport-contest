@@ -8,6 +8,9 @@ import { phase2RecordingProfile } from '../js/recording-profile.js';
 import { DEFAULT_RECORDING_EPOCH } from '../js/wasm-replay-support.js';
 import { canonicalRng, decodeFrame } from '../js/phase2-observation.js';
 
+const decFrame = decodeFrame({screen: '\x0ebcdehipr}\x0fp', cursor: [0, 0]});
+assert.equal(decFrame.cells[0].slice(0, 10).map(cell => cell.ch).join(''), '␉␌␍␊␤␋⎻⎼£p');
+
 const example = JSON.parse(readFileSync(new URL('../phase2/example/session.json', import.meta.url)));
 const { config, keys } = example.segments[0];
 const game = await createSession({...config,nethackrc:config.nethackrc+'\nOPTIONS=map_mode:ascii8x8\nOPTIONS=map_mode:ascii6x8\n'});
