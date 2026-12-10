@@ -242,7 +242,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             const markers = parts.enabledModules.map(id => [id, structuredClone(store.readState(id, '__host_enabled'))]);
             const flags = gameGlobals(env)('iflags','struct instance_flags');
             const point = {record, parts, size, disk, prefix:keys.slice(0,nextKey), frame:history[position].frame, rng:history[position].rng, markers,
-                booleanOptions, travelMode:flags.getloc_travelmode, debugHunger:flags.debug_hunger,
+                booleanOptions, travelMode:flags.getloc_travelmode,
+                wizardFlags:{debug_hunger:flags.debug_hunger, debug_mongen:flags.debug_mongen, debug_overwrite_stairs:flags.debug_overwrite_stairs},
                 reflections:env.captureReflections(), extensionIndex, last:extensionCalls[extensionIndex - 1]};
             if (exportedText && replayPoint) replayPoint.previous = point;
             else {
@@ -541,7 +542,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 env.startupGlyphMemo = startupGlyphMemo;
                 const frame = restoreLivesnap(opened.program, pointBeforeWrite.parts, pointBeforeWrite.record);
                 restoringReplayPoint = false;
-                gameGlobals(env)('iflags','struct instance_flags').debug_hunger = pointBeforeWrite.debugHunger;
+                Object.assign(gameGlobals(env)('iflags','struct instance_flags'), pointBeforeWrite.wizardFlags);
                 if (env.booleanOptionValues() !== pointBeforeWrite.booleanOptions)
                     throw new Error('Replay checkpoint changed boolean options');
                 if (frame.screen !== pointBeforeWrite.frame.screen
