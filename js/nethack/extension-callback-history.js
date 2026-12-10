@@ -4,7 +4,7 @@ export const monsterEffects = {
 };
 const replayableMonsterEffects = new Set(Object.values(monsterEffects));
 
-export const recordedAsyncActions = ['step', 'shove', 'hurtle', 'moveObject', 'sendObject', 'consume', 'createObject', 'setLock', 'teleport', 'pline', 'yn', 'passage', 'map.reflect', 'map.unreflect',
+export const recordedAsyncActions = ['step', 'shove', 'hurtle', 'moveObject', 'transfer', 'sendObject', 'consume', 'createObject', 'setLock', 'teleport', 'pline', 'yn', 'passage', 'map.reflect', 'map.unreflect',
     'map.canSee', 'map.setDescription', 'map.setStructure', 'map.setTerrain', 'map.reveal', 'des.trap', ...Object.keys(monsterEffects)];
 
 export function canReplayEffect(op) {

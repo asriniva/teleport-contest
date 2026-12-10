@@ -70,7 +70,7 @@ function routeMethods(api, current, scope, id, prefix = '') {
         if (typeof value !== 'function')
             return [name, routeMethods(value, () => current()[name], scope, id, method + '.')];
         const known = recordedHosts.has(method), asynchronous = recordedAsyncActions.includes(method);
-        const structured = ['map.permuteRectangles', 'createObject', 'monster.create', 'des.trap'].includes(method);
+        const structured = ['map.permuteRectangles', 'createObject', 'transfer', 'monster.create', 'des.trap'].includes(method);
         return [name, (...args) => {
             if (!scope.playback && !scope.history?.recording) return current()[name](...args);
             const supported = known && (structured ? plainArguments(args, method)
