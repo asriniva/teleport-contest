@@ -256,16 +256,17 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             let retainedSize = size;
             const retained = [];
             const oldest = history[0].end;
+            const maxPoints = 5;
             let discard;
-            if (!exportedText && replayPoints.length === 4 && replayPoints[2].prefix.length > oldest) {
+            if (!exportedText && replayPoints.length === maxPoints && replayPoints.at(-2).prefix.length > oldest) {
                 // Preserve the earliest checkpoint and remove the one whose neighbors are closest.
-                const gaps = replayPoints.slice(0, 3).map((_, i) =>
+                const gaps = replayPoints.slice(0, -1).map((_, i) =>
                     (i ? replayPoints[i - 1] : point).prefix.length - replayPoints[i + 1].prefix.length);
                 discard = replayPoints[gaps.lastIndexOf(Math.min(...gaps))];
             }
             for (const prior of replayPoints) {
                 if (prior === discard) continue;
-                if (retained.length >= 2 && (exportedText || retained.length === 3 || retained.at(-1).prefix.length <= oldest)) break;
+                if (retained.length >= 2 && (exportedText || retained.length === maxPoints - 1 || retained.at(-1).prefix.length <= oldest)) break;
                 retainedSize += prior.size;
                 if (retainedSize > exportBudget) break;
                 retained.push(prior);
