@@ -1,6 +1,8 @@
 // Verify the Lua and file state restored alongside a private command checkpoint.
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+import {withCEnvironment} from '../js/c-runtime/context.js';
+import {tele_trap} from '../js/ported/teleport.js';
 import {captureCommand} from '../js/nethack/command-checkpoint.js';
 import {captureMapDescriptions, getMapDescription, setMapDescription} from '../js/nethack/map-descriptions.js';
 import {exportLivesnap} from '../js/nethack/livesnap-export.js';
@@ -31,6 +33,14 @@ for (const [field, value] of [
     ['dothrow.acceptgift', ' accepts your gift.'],
     ['mklev.gen_stairs_panic', 'generate_stairs: failed to find a room! (%d)'],
 ]) assert.equal(env.memory.readString(env.requireGlobal(field)), value);
+// A nested trap is suppressed, but a suspended outer trap can be retried.
+const waitingForTrap = new Error('waiting for trap input');
+const trapContext = {TRUE:1, FALSE:0, u:{uz:{}}, teleportState:{in_tele_trap:0}, In_endgame() {
+    tele_trap({});
+    throw waitingForTrap;
+}};
+for (let attempt=0; attempt<2; attempt++)
+    assert.throws(() => withCEnvironment(trapContext,tele_trap,{}), error => error===waitingForTrap);
 const beforeEating = captureCommand(program);
 const eating = eatContext(env.start('hero-hunger').environment);
 const checkHuman = () => eating.nativeNamespace.maybe_cannibal(enumIndex('monster','human'),0);
