@@ -14,7 +14,7 @@ function readTerrainFlags(typ,flags,column){
         if(door) {
             const kinds={0:'doorway',1:'broken',2:'open',4:'closed',8:'locked'};
             used|=15;column('doorState',kinds[flags&15],null);
-        } else {used|=8;if(flags&8)column('doorState','locked',null);}
+        } else {used|=8;column('doorState',flags&8?'locked':null,null);}
         bit('doorTrapped',16);
     }
     if(bridge){used|=31;column('drawbridgeDirection',enumKey('drawbridgeDirection',flags&3),null);
@@ -24,8 +24,8 @@ function readTerrainFlags(typ,flags,column){
     if(typ===13){bit('treeLooted',1);bit('treeSwarmReleased',2);}
     if(typ===29)bit('throneLooted',1);
     if(typ===31)bit('graveEmpty',1);
-    if(typ===27){used|=3;if(flags&3)column('ladderDirection',enumKey('ladderDirection',flags&3),null);}
-    if(typ===33){used|=24;if(flags&24)column('iceOrigin',enumKey('iceOrigin',flags&24),null);}
+    if(typ===27){used|=3;column('ladderDirection',flags&3?enumKey('ladderDirection',flags&3):null,null);}
+    if(typ===33){used|=24;column('iceOrigin',flags&24?enumKey('iceOrigin',flags&24):null,null);}
     if(typ===32){
         const align=['unaligned','chaotic','neutral',null,'lawful'][flags&7];
         if(!align)throw Error('Unsupported altar alignment '+flags);
@@ -40,21 +40,34 @@ const bits=Object.entries({wallNonDiggable:8,wallNonPassable:16,doorTrapped:16,f
     throneLooted:1,graveEmpty:1,altarShrine:8,altarSanctum:16});
 const doors={doorway:0,broken:1,open:2,closed:4,locked:8};
 
+const terrainFormats=[];
 function writeTerrainFlags(typ,val){
+    let format=terrainFormats[typ];
+    if(!format){
+        const fields=new Set();
+        const mask=readTerrainFlags(typ,0,key=>fields.add(key));
+        format=terrainFormats[typ]={fields,mask};
+    }
+    function named(key,mask){
+        if(!format.fields.has(key))throw TypeError('Invalid Livesnap terrain field '+key);
+        return mask;
+    }
     const residue=val('terrainTransitionResidue',0);
-    if(residue && (residue & readTerrainFlags(typ,0,()=>{})))
-        throw TypeError('Terrain transition residue overlaps named terrain flags');
+    if(residue & format.mask)throw TypeError('Terrain transition residue overlaps named terrain flags');
     const door=val('doorState');
     if(typ===23 ? !door : door && (typ!==14 || door!=='locked'))
         throw TypeError('Invalid door state for Livesnap terrain');
-    if(typ!==30 && (val('sinkLootedRing') || val('sinkLootedPudding') || val('sinkLootedDishwasher')))
-        throw TypeError('Invalid sink result for Livesnap terrain');
-    let flags=residue|val('wallMode',0);
-    for(const [key,mask] of bits)if(val(key,false))flags|=mask;
+    let flags=residue;
+    const wallMode=val('wallMode');
+    if(wallMode!=null)flags|=named('wallMode',wallMode);
+    for(const [key,mask] of bits)if(val(key,false))flags|=named(key,mask);
     if(door)flags|=doors[door];
-    for(const key of ['drawbridgeDirection','drawbridgeSubstrate','ladderDirection','iceOrigin'])
-        if(val(key))flags|=enumIndex(key,val(key));
-    if(val('altarAlignment'))flags|={unaligned:0,chaotic:1,neutral:2,lawful:4}[val('altarAlignment')];
+    for(const key of ['drawbridgeDirection','drawbridgeSubstrate','ladderDirection','iceOrigin']){
+        const value=val(key);
+        if(value)flags|=named(key,enumIndex(key,value));
+    }
+    const alignment=val('altarAlignment');
+    if(alignment)flags|=named('altarAlignment',{unaligned:0,chaotic:1,neutral:2,lawful:4}[alignment]);
     return flags;
 }
 

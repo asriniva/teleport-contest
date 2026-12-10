@@ -13,7 +13,9 @@ const base = await load('base.livesnap.json');
     for(const [i,key,value,error] of [
         [room,'roomMembershipSearch','all neighbors',/room membership/],
         [room,'orientation','vertical',/orientation/],
-        [room,'sinkLootedRing',true,/sink result/],
+        [room,'sinkLootedRing',true,/terrain field/],
+        [room,'iceOrigin','pool',/terrain field/],
+        [door,'wallNonDiggable',true,/terrain field/],
         [room,'doorState','locked',/door state/],
         [door,'doorState',null,/door state/],
     ]){
