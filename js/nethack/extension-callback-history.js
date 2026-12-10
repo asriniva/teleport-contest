@@ -1,4 +1,4 @@
-export const recordedAsyncActions = ['step', 'shove', 'pline', 'yn', 'map.reflect', 'map.unreflect', 'map.canSee'];
+export const recordedAsyncActions = ['step', 'shove', 'moveObject', 'pline', 'yn', 'map.reflect', 'map.unreflect', 'map.canSee'];
 
 export function canReplayEffect(op) {
     return !op.failed && (op.name === 'stateWrite' || op.name === 'rn2' || op.name === 'displayRn2' || op.name === 'permuteRectangles'
