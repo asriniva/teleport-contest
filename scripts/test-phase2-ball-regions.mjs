@@ -4,6 +4,8 @@ import { prepareRecorderLaunch, recorderKey } from '../js/standalone-recorder-ad
 import { phase2RecordingProfile } from '../js/recording-profile.js';
 import { DEFAULT_RECORDING_EPOCH } from '../js/wasm-replay-support.js';
 import { enableLevelCapture, exportLivesnap } from '../js/nethack/livesnap-export.js';
+import { restoreLivesnap, validateLivesnap } from '../js/nethack/livesnap-import.js';
+import { gameGlobals } from '../js/nethack/livesnap-state.js';
 import { decodeFrame } from '../js/phase2-observation.js';
 import { importLivesnap } from '../phase2-adapter.mjs';
 
@@ -53,6 +55,30 @@ const base = JSON.parse(await readFile(new URL('../phase2/example/base.livesnap.
 const global = base.game.parts.global, level = base.game.parts[base.game.manifest.currentLevel];
 const scroll = Object.values(global.entities.objects).find(obj => obj.inventoryLetter === 'd');
 Object.assign(scroll, {type:'scroll of punishment', cursed:true});
+const floor = await importLivesnap(base);
+try {
+    await floor.session.step('r');
+    let observation = await floor.session.step('d');
+    while (observation.phase === 'prompt') observation = await floor.session.step(' ');
+    async function checkOrder(order, nativeOrder) {
+        const record = await floor.session.exportLivesnap();
+        assert.deepEqual(record.game.parts.global.hero.punishment.displayOrder ?? [],order);
+        const {program} = launch(()=>32);
+        restoreLivesnap(program,validateLivesnap(record),record);
+        assert.equal(gameGlobals(program.environment)('u','struct you').bc_order,nativeOrder);
+        return record;
+    }
+    const stacked = await checkOrder(['ball','chain'],1);
+    stacked.game.parts.global.hero.punishment.displayOrder.reverse();
+    await assert.rejects(importLivesnap(stacked),/punishment display order/);
+    await floor.session.step(',');
+    const carried = (await checkOrder([],0)).game.parts.global;
+    const ballId = carried.hero.punishment.ball.$ref.split('/').at(-1);
+    await floor.session.step('d');
+    await floor.session.step(carried.entities.objects[ballId].inventoryLetter);
+    await checkOrder(['chain','ball'],2);
+} finally { await floor.session.close(); }
+
 Object.assign(global.hero.health, {current:300, maximum:300, peakMaximum:300});
 const [x,y] = global.hero.position;
 const attacker = Object.values(level.entities.monsters).find(mon => mon.species === 'jackal');
