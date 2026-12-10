@@ -453,7 +453,7 @@ export function extensionGame(env, scope = {}) {
             target[name] = async (...args) => {
                 const callback = history.recording;
                 let result = name === 'canSee' ? canSee(...args) : effect(name)(...args);
-                if (name === 'yn' && result instanceof Promise) {
+                if ((name === 'yn' || name === 'pline') && result instanceof Promise) {
                     result = await result;
                     if (!callback || history.recording !== callback) return result;
                 }
