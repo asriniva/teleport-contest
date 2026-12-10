@@ -487,7 +487,7 @@ export function maketrap(x, y, typ)
         C.write(C.field(ttmp, "trap", "ty"), "i16", y);
     }
     /* [re-]initialize all fields except ntrap (handled below) and <tx,ty> */
-    C.copy(C.field(ttmp, "trap", "vl"), C.data("maketrap__zero_vl"), 4);
+    C.api(105, C.field(ttmp, "trap", "vl"), 0, 4n);
     C.write(C.field(C.field(ttmp, "trap", "launch"), "nhcoord", "x"), "i16", C.write(C.field(C.field(ttmp, "trap", "launch"), "nhcoord", "y"), "i16", C.cast("i16", C.unary("i32", "-", 1))));
     /* force error if used before set */
     C.write(C.field(C.field(ttmp, "trap", "dst"), "d_level", "dnum"), "i16", C.write(C.field(C.field(ttmp, "trap", "dst"), "d_level", "dlevel"), "i16", C.cast("i16", C.unary("i32", "-", 1))));

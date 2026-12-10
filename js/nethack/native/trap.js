@@ -3119,7 +3119,7 @@ function maketrap(x, y, typ)
         W55(ttmp,y);
     }
     /* [re-]initialize all fields except ntrap (handled below) and <tx,ty> */
-    C.copy(F56(ttmp),C.data("maketrap__zero_vl"),4);
+    A105(F56(ttmp),0,4n);
     W11(F57(ttmp),W9(F57(ttmp),K6(C.unary("i32","-",1))));
     /* force error if used before set */
     W42(F58(ttmp),W37(F58(ttmp),K6(C.unary("i32","-",1))));
