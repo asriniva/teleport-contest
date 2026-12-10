@@ -56,7 +56,7 @@ export function readOptions(env) {
     for(let rule=G('gp').plinemsg_types;rule;rule=rule.next)
         (out.messageRules??=[]).push({pattern:decodeNativeText(env.memory.readString(rule.pattern)),action:messageActions[Math.abs(rule.msgtype)]});
     for(const line of optionLines(env,'count_bind_keys','get_changed_key_binds')){
-        const match=/^BIND=(.+?):(.+)$/.exec(line);
+        const match=/^BIND=(.+?):([^:(]+(?:\(.*\))?)$/.exec(line);
         if(!match)throw Error('Unrepresentable command binding '+line);
         (out.commandBindings??=[]).push({key:match[1],command:match[2]});
     }

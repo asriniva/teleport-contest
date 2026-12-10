@@ -2,6 +2,8 @@
 
 The current goal is 100/100 correctness on one registered revision in the official private judge: 25/25 each for Base, Livesnap, Undo and Extension. This expands the previous goal of full Base and Extension parity.
 
+**Livesnap bindings for colon keys.** The workspace exporter in `js/nethack/livesnap-options.js` now splits the native BIND line at the separator before the command name. Previously it exported Meta-colon bound to inventory as key `M-` with command `:inventory`, which failed on import. The command-binding regression test restores both colon and Meta-colon. A separate public Base save with Meta-colon bound to inventory survived adapter export and reimport, and pressing that key produced identical observations in both sessions. Private score impact is unverified.
+
 The December 9 20:57 UTC leaderboard reports **62.8165/100 correctness** for `fcdbd77`. Base earned 24.2263/25 (107/125 fully passing), Livesnap 18.5625/25 (132/161), Undo 2.0000/25 (25/64) and Extension 18.0277/25 (20/62). Correctness fell 6.2333 points. Undo lost 2.0192 points despite one more fully passing case. Extension lost 4.1174 points and 18 fully passing cases. The published aggregates do not identify failing inputs, timing or memory measurements, or the split between Undo correctness and performance. The subsequent Quendor movement callback change in `9e1f388` has yet to be scored in this result.
 
 Previously the judge scored `db3236f` at **69.0498/100 correctness**, up 2.3360 points from `387aa1b`. Base earned 24.4481/25 (108/125 fully passing), Livesnap 18.4375/25 (131/161), Undo 4.0192/25 (24/64) and Extension 22.1451/25 (38/62).

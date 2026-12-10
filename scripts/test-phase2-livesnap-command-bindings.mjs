@@ -24,6 +24,14 @@ assert.deepEqual(options().commandAutocompletions,[{command:'version'}]);
 assert.equal(gameGlobals(env)('gc').Cmd.spkeys[1],120);
 assert.equal(env.resolve('map_menu_cmd')(126),62);
 const old=captureCommand(program), bind=(key,command)=>env.resolve('bind_key')(key,env.services.literal(command),1);
+for(const [byte,key] of [[58,':'],[186,'M-:']]){
+    bind(byte,'inventory');
+    const saved=options();
+    assert.ok(saved.commandBindings.some(b=>b.key===key&&b.command==='inventory'));
+    writeOptions(env,saved);
+    assert.deepEqual(options().commandBindings,saved.commandBindings);
+    assert.ok(old());
+}
 bind(254,'nothing');
 assert.deepEqual(options().commandBindings,[alternate]);
 bind(254,'inventory');
