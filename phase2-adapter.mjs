@@ -215,26 +215,27 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     // A previously entered redo has the same editor frames at the same history
     // point. Keep the current runtime parked until the input follows or leaves it.
     let redoEditor, editorFrames, parked = false;
-    const replayInterval = 128;
-    let replayPoint, nextCapture;
+    let replayPoints = [], nextDeparture = 0, nextPeriodic = 256;
     function rememberReplayPoint(leaving = false, exportedText) {
         if (exportedText) {
-            // Keep the first verified export, or an export reached by undoing past both checkpoints.
-            if (replayPoint && (position === history.length - 1 || replayPoint.size + exportedText.length > exportBudget
-                || nextKey >= (replayPoint.previous ?? replayPoint).prefix.length)) return;
-            if ((!nextKey && !replayPoint) || !lastRead?.frame
+            // Keep the first verified export, or one reached by undoing past the oldest checkpoint.
+            if (replayPoints.length && (position === history.length - 1 || replayPoints[0].size + exportedText.length > exportBudget
+                || nextKey >= replayPoints.at(-1).prefix.length)) return;
+            if ((!nextKey && !replayPoints.length) || !lastRead?.frame
                 || !matchesBoundary(lastRead, true, history[position].frame, history[position].rng)) return;
         } else {
             // A level-leave listener rewinds to the boundary before the file write.
-            if (!nextKey || nextKey < (nextCapture ?? 0) || position !== history.length - 1) return;
-            if (!leaving && (nextKey < (nextCapture ?? replayInterval) + replayInterval
-                || phase !== 'command' || nextKey !== keys.length)) return;
+            if (!nextKey || nextKey < (leaving ? nextDeparture : nextPeriodic) || position !== history.length - 1) return;
+            if (!leaving && (phase !== 'command' || nextKey !== keys.length)) return;
         }
         if (!knownSelection || !moduleScope.installed || !opened || rebuildingScope || rebuildSave
             || parked || branchStart !== null || nextKey !== history[position]?.end) return;
-        if (!exportedText) nextCapture = nextKey + replayInterval;
-        // A level-file write invalidates heap checkpoints. Keep the previous portable
-        // checkpoint too when both fit, so Undo can cross the latest departure.
+        if (!exportedText) {
+            nextDeparture = nextKey + 96;
+            nextPeriodic = nextKey + 256;
+        }
+        // Level-file writes invalidate heap checkpoints. Keep up to three portable
+        // checkpoints in descending input order within the shared size budget.
         const env = opened.program.environment, store = moduleScope.installed;
         try {
             // Portable saves omit host files. Keep the persistent game files alongside the record.
@@ -243,7 +244,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             const text = exportedText ?? serializeLivesnap(opened.program, config, {screen:decodeFrame(history[position].frame),
                 inputSequence:BigInt(checkpoint?.game.manifest.checkpoint.inputSequence ?? 0) + BigInt(nextKey)});
             const booleanOptions = env.booleanOptionValues(), size = text.length + disk.length + booleanOptions.length;
-            if (size > exportBudget || (exportedText && replayPoint && replayPoint.size + size > exportBudget)) return;
+            if (size > exportBudget || (exportedText && replayPoints.length && replayPoints[0].size + size > exportBudget)) return;
             const record = JSON.parse(text), parts = validateLivesnap(record, config);
             // Public saves canonicalize this host marker even if the module changed it.
             const markers = parts.enabledModules.map(id => [id, structuredClone(store.readState(id, '__host_enabled'))]);
@@ -252,12 +253,16 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 booleanOptions, travelMode:flags.getloc_travelmode,
                 wizardFlags:{debug_hunger:flags.debug_hunger, debug_mongen:flags.debug_mongen, debug_overwrite_stairs:flags.debug_overwrite_stairs},
                 reflections:env.captureReflections(), extensionIndex, last:extensionCalls[extensionIndex - 1]};
-            if (exportedText && replayPoint) replayPoint.previous = point;
-            else {
-                if (replayPoint && replayPoint.size + size <= exportBudget)
-                    point.previous = {...replayPoint, previous:undefined};
-                replayPoint = point;
+            let retainedSize = size;
+            const retained = [];
+            for (const prior of replayPoints) {
+                retainedSize += prior.size;
+                if (retained.length === 2 || retainedSize > exportBudget) break;
+                retained.push(prior);
             }
+            replayPoints = retained;
+            if (exportedText) replayPoints.push(point);
+            else replayPoints.unshift(point);
         } catch {
             // Optional capture must leave a playable command eligible for ordinary replay.
         }
@@ -479,7 +484,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     function restart() { return runHistoricalCommands(restartNative); }
     function restartNative() {
         // Reconstruct native state and open files from the original storage image.
-        if (rebuildSave) replayPoint = undefined;
+        if (rebuildSave) replayPoints = [];
         opened = retry = checkedRead = undefined;
         invalidateRetry();
         const point = history[position];
@@ -538,7 +543,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 files = undefined;
         };
         const pointBeforeWrite = !rebuildingScope && moduleScope.installed
-            && [replayPoint, replayPoint?.previous].find(point => point && keys.startsWith(point.prefix)
+            && replayPoints.find(point => keys.startsWith(point.prefix)
                 && (branchStart === null || branchStart >= point.prefix.length)
                 && extensionCalls[point.extensionIndex - 1] === point.last);
         if (pointBeforeWrite) {
@@ -567,7 +572,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 env.restoreReflections(pointBeforeWrite.reflections);
                 gameGlobals(env)('iflags','struct instance_flags').getloc_travelmode = pointBeforeWrite.travelMode;
             } catch (error) {
-                replayPoint = undefined;
+                replayPoints = [];
                 if (error instanceof ExtensionWait) throw error;
                 return restartNative();
             }
@@ -637,7 +642,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 return advance();
             }
             if (error === retryFromLaunch) {
-                replayPoint = undefined;
+                replayPoints = [];
                 discardPending();
                 return advance();
             }
@@ -669,7 +674,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
 
     function observationAtBoundary(preview = false) {
         if (rebuildSave) {
-            replayPoint = undefined;
+            replayPoints = [];
             discardPending();
             return advance();
         }
@@ -698,10 +703,10 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         }
         if (phase === 'command') {
             if (branchStart !== null) {
-                if (replayPoint && replayPoint.prefix.length > branchStart) {
-                    const previous = replayPoint.previous;
-                    replayPoint = previous && previous.prefix.length <= branchStart ? previous : undefined;
-                    nextCapture = branchStart;
+                if (replayPoints[0]?.prefix.length > branchStart) {
+                    replayPoints = replayPoints.filter(point => point.prefix.length <= branchStart);
+                    nextDeparture = branchStart;
+                    nextPeriodic = branchStart + 128;
                 }
                 for (const offset of conductMarks) if (offset >= branchStart) conductMarks.delete(offset);
                 conductMarks.add(branchStart);
@@ -874,7 +879,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 pendingSpaces.length = 0;
                 history.length = 0;
                 exportedPoints.clear();
-                replayPoint = undefined;
+                replayPoints = [];
                 conductMarks.clear();
                 extensionCalls.length = 0;
                 alternateRuntime = redoRuntime = redoScope = redoCalls = redoEditor = editorFrames = undefined;
