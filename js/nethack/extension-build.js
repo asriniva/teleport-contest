@@ -77,7 +77,8 @@ export function buildExtensionLevel(env, L, filename, installed, moduleId, level
         if (op.name === 'rn2') return env.services.rn2(op.bound);
         if (op.name === 'map_description') {
             const { x, y, ...rest } = op.spec;
-            setMapDescription(env,{x:x + G('gx').xstart, y:y + G('gy').ystart, ...rest});
+            const room = G('gc').coder?.croom;
+            setMapDescription(env,{x:x + (room?.lx ?? G('gx').xstart), y:y + (room?.ly ?? G('gy').ystart), ...rest});
             return;
         }
         if (op.name !== 'object' && op.name !== 'monster' && !op.hasContents) return executeLua(env,L,op.source,filename,op);

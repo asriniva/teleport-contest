@@ -66,9 +66,11 @@ async function checkBuilderHistory(lateListener) {
                     roomSquare = api.selection.area(1, 1, 1, 1);
                     await api.des.region(outside, 'unlit');
                     const apple = await api.des.object({id:'apple', x:1, y:1});
+                    await api.des.map_description({x:1, y:1, text:'orchard floor'});
                     api.state.set('regionProbe', {room, apple:apple.oid});
                 }});
             await api.des.region(roomSquare, 'unlit');
+            await api.des.map_description({x:1, y:1, text:'hall floor'});
             await api.des.region({region:[24, 5, 26, 7], lit:0,
                 contents:() => { throw Error('Lighting a rectangle ran its contents'); }});
             const roll = api.rn2(101);
@@ -101,6 +103,10 @@ async function checkBuilderHistory(lateListener) {
         assert.deepEqual(room, {width:4, height:3, region:{x1:19, y1:5, x2:22, y2:7},
             lit:true, irregular:false, needjoining:true, type:'ordinary'});
         assert.deepEqual(objects['object:' + apple].position, [20, 6]);
+        const landmarks = built.game.parts[oracle.level].extensions['ai.mazesofmenace.phase2.map-descriptions.v1'];
+        assert.deepEqual(landmarks.descriptions, [
+            {position:[2, 1], text:'hall floor'}, {position:[20, 6], text:'orchard floor'}
+        ]);
         const {lit} = built.game.parts[oracle.level].map.columns;
         assert.equal(lit[6 * 80 + 20], false);
         assert.equal(lit[8 * 80 + 10], false);
