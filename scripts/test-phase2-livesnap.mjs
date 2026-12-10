@@ -233,9 +233,12 @@ const frozen=structuredClone(base);
 frozen.game.parts['level:1'].flags.stasisUntilMove='100';
 const files=new Map(), storage={getItem:key=>files.get(key),setItem:(key,value)=>files.set(key,value)};
 const away=await importLivesnap(frozen,frozen.config,{storage});
+let inactiveLevel;
 try {
     await advance(away.session,'\x162\n.....');
-    assert.equal((await away.session.exportLivesnap()).game.manifest.currentLevel,'level:2');
+    const saved=await away.session.exportLivesnap();
+    assert.equal(saved.game.manifest.currentLevel,'level:2');
+    inactiveLevel=saved.game.parts['level:1'];
     assert.equal((await advance(away.session,'Sy')).phase,'terminal');
 } finally {await away.session.close();}
 const resumed=await createSession(frozen.config,{storage});
@@ -243,6 +246,7 @@ try {
     let obs=resumed.observation;
     for(let i=0;i<10 && obs.phase==='prompt';i++)obs=await resumed.session.step(' ');
     assert.equal(obs.phase,'command');
+    assert.deepEqual((await resumed.session.exportLivesnap()).game.parts['level:1'],inactiveLevel);
     await advance(resumed.session,'\x161\n');
     const returned=await resumed.session.exportLivesnap();
     assert.equal(returned.game.manifest.currentLevel,'level:1');

@@ -15,7 +15,10 @@ export function attachExtensionSave(env) {
 
     env.captureSavedExtensions = () => {
         const state = env.extensions?.exportState();
-        if (!state) return;
+        const frozen = Array.from(env.livesnapLevels ?? [], ([id, part]) =>
+            part instanceof Error ? [id, null, part.message] : [id, part]);
+        const inactive = frozen.length ? {frozen, queues:[...env.livesnapQueues]} : undefined;
+        if (!state) return inactive;
         const levels = [];
         const last = env.resolve('maxledgerno')();
         for (let ledger = 1; ledger <= last; ledger++) {
@@ -23,10 +26,7 @@ export function attachExtensionSave(env) {
             const data = readMapDescriptions(env, levelId);
             if (data) levels.push({levelId, extensions:{[mapDescriptionExtension]:data}});
         }
-        const frozen = Array.from(env.livesnapLevels ?? [], ([id, part]) =>
-            part instanceof Error ? [id, null, part.message] : [id, part]);
-        return {modules:env.extensions.enabledConfig(), state, levels,
-            ...(frozen.length && {frozen, queues:[...env.livesnapQueues]}),
+        return {modules:env.extensions.enabledConfig(), state, levels, ...inactive,
             ...(env.departedStashes?.size && {stashes:[...env.departedStashes]}),
             ...(env.pendingExtensionTransfer && {transfer:readPendingTransfer(env)})};
     };
@@ -46,11 +46,12 @@ export function attachExtensionSave(env) {
         restoring = undefined;
         env.savedExtensionState = undefined;
         const catalogue = env.extensions;
-        if (!fs.FS.analyzePath(metadata).exists) {
+        const saved = fs.FS.analyzePath(metadata).exists ? JSON.parse(fs.readFile(metadata, {encoding:'utf8'})) : undefined;
+        if (!saved?.modules) {
             catalogue?.selectFromMenu([]);
+            restoring = saved;
             return;
         }
-        const saved = JSON.parse(fs.readFile(metadata, {encoding:'utf8'}));
         catalogue.selectFromMenu(saved.modules.map(module => module.id));
         const selected = catalogue.enabledConfig();
         if (selected.length !== saved.modules.length || !saved.modules.every((module,i) => sameModule(selected[i],module)))
@@ -64,14 +65,14 @@ export function attachExtensionSave(env) {
 
     env.finishSavedExtensions = () => {
         if (!restoring) return;
-        installMapDescriptions(env, restoring.levels);
+        if (restoring.levels) installMapDescriptions(env, restoring.levels);
         if (restoring.frozen) {
             env.livesnapLevels = new Map(restoring.frozen.map(([id, part, error]) => [id, part ?? new Error(error)]));
             env.livesnapQueues = new Map(restoring.queues);
         }
         if (restoring.stashes) env.departedStashes = new Map(restoring.stashes);
         if (restoring.transfer) installPendingTransfer(env, restoring.transfer);
-        env.restoreReflections?.();
+        if (restoring.modules) env.restoreReflections?.();
         restoring = undefined;
     };
 }
