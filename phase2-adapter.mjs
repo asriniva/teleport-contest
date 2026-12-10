@@ -266,6 +266,10 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     function onHistoryCommand(action, count = 1) {
         if (position < 0 || nextKey !== keys.length) return;
         if (action === 'cancel') {
+            if (insideEditor && branchStart !== null) {
+                navigation.delta = 0;
+                throw navigation;
+            }
             cancelled = true;
             return;
         }

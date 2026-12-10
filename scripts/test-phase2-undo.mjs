@@ -41,6 +41,8 @@ try {
     restored(play(session, '#redo 99\n'), search);
     restored(play(session, '2' + ctrlZ), wait);
     restored(play(session, '#\x1b'), wait);
+    restored(play(session, '#?\n\x1b\x1b'), wait);
+    restored(play(session, '#zz\x1b\r'), wait);
     restored(play(session, '#redo\n'), fight);
     restored(session.step(ctrlZ), wait);
     const branch = session.step('s');
