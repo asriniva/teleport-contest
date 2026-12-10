@@ -48,6 +48,10 @@ const initial = JSON.parse(await readFile(fixture, 'utf8'));
             await api.des.terrain(x,y+1,'|');
             results.push(await api.des.non_diggable(api.selection.area(x,y,x+1,y)),
                 await api.des.non_passwall(area));
+            results.push(await api.des.door('locked',26,5), await api.des.feature({type:'sink',x:27,y:5,ring:true}),
+                await api.des.stair('up',28,5), await api.des.ladder({dir:'up',coord:[29,5]}),
+                await api.des.engraving({coord:[30,5],type:'burn',text:'Elbereth',degrade:false,guardobjects:true}));
+            api.state.set('placements',[cell(26,5).flags.locked,cell(27,5).flags.ring,cell(28,5).flags.up,cell(29,5).flags.up]);
             api.state.set('terrainCheck',[bars,types,results.every(value=>value===undefined),cell(x+1,y+1).typ_name]);
         });`);
     const {session} = await importLivesnap(record);
@@ -58,7 +62,12 @@ const initial = JSON.parse(await readFile(fixture, 'utf8'));
         assert.deepEqual(changed.game.parts.global.extensions[moduleState].moduleState.quendor.terrainCheck,
             [true,['room','corridor','tree','secret door'],true,'room']);
         const level = changed.game.manifest.currentLevel;
-        const columns = changed.game.parts[level].map.columns;
+        const {entities,map} = changed.game.parts[level], columns = map.columns;
+        assert.deepEqual(changed.game.parts.global.extensions[moduleState].moduleState.quendor.placements,[true,true,true,true]);
+        assert.deepEqual(columns.terrain.slice(426,430),['door','sink','stairs','ladder']);
+        const engraving = Object.values(entities.engravings).find(e=>e.position[0]===30 && e.position[1]===5);
+        assert.equal(engraving.actualText,'Elbereth');
+        assert.ok(engraving.wipeproof && engraving.guardsObjects);
         for (const key of ['wallNonDiggable','wallNonPassable']) {
             const expected = start.game.parts[level].map.columns[key].slice();
             expected[5*80+24] = expected[5*80+25] = true;
