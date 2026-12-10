@@ -209,7 +209,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     // A level-file write can invalidate every checkpoint in the active game.
     // Keep one other Base game with one checkpoint and its own files and Lua state.
     function retainRuntime(candidates, end) {
-        if (!opened || knownSelection || config.jsModules?.length) return;
+        if (!opened || knownSelection) return;
         let point;
         for (const candidate of candidates.keys())
             if (candidate.end <= end && (!point || candidate.end > point.end)) point = candidate;
@@ -249,7 +249,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         let restored;
         let candidates = new Map([...spacedCommands,...recentCommands]);
         const alternate = alternateRuntime;
-        const switchRuntime = alternate && !knownSelection && !config.jsModules?.length && alternate.point.end <= point.end
+        const switchRuntime = alternate && !knownSelection && alternate.point.end <= point.end
             && ![...candidates.keys()].some(prior => prior.end <= point.end && prior.end >= alternate.point.end);
         if (switchRuntime) {
             alternateRuntime = retainRuntime(candidates, origin.end);
@@ -284,7 +284,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         parked = !!opened && redoEditor?.point === point;
         if (!restored && (switchRuntime || !parked)) {
             if (switchRuntime) alternateRuntime = undefined;
-            else if (!knownSelection && !config.jsModules?.length) {
+            else if (!knownSelection) {
                 alternateRuntime = retainRuntime(candidates, origin.end) ?? alternateRuntime;
                 recentCommands = new Map();
                 spacedCommands = new Map();
