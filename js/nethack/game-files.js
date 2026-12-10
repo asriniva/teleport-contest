@@ -37,6 +37,8 @@ export function restoreGameFiles(filesystem, state) {
 
 function sameFileBytes(original, data) {
     if (!original || original.length !== data.length) return false;
+    if (typeof Buffer !== 'undefined' && original instanceof Uint8Array && data instanceof Uint8Array)
+        return Buffer.compare(original, data) === 0;
     for (let i = 0; i < data.length; i++)
         if (original[i] !== data[i]) return false;
     return true;
