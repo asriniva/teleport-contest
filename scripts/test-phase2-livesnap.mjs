@@ -669,6 +669,12 @@ const cloudLevel = changed.game.parts['level:1'];
 cloudLevel.entities.regions = {[cloud.id]:cloud};
 cloudLevel.ordering.regions = [cloud.id];
 cloudLevel.regionAllocationCapacity = 10;
+for (const patch of [{damage:2**32}, {monsterRosterCapacity:65536},
+    {rectangles:[{lowX:65540,lowY:8,highX:65542,highY:10}]}]) {
+    const bad = structuredClone(changed);
+    Object.assign(bad.game.parts['level:1'].entities.regions[cloud.id],patch);
+    await assert.rejects(()=>importLivesnap(bad),/gas cloud|region roster capacity/);
+}
 delete global.history.pendingMessage;
 changed.game.parts.presentation.messageWindow = {currentMessages:['│        the interior of a monster or a wall (wall)']};
 const edited = await importLivesnap(changed);
