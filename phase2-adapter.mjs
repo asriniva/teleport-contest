@@ -205,6 +205,10 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     // point. Keep the current runtime parked until the input follows or leaves it.
     let redoEditor, editorFrames, parked = false;
 
+    function restoredObservation(point) {
+        return { phase: 'command', turn: point.turn, screen: decodeFrame(point.frame), rng: [], animationFrames: [] };
+    }
+
     function restore(positionToShow) {
         position = positionToShow;
         const point = history[position];
@@ -255,7 +259,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         if (!restored && !parked) opened = undefined;
         editorFrames = position < history.length - 1 ? [] : undefined;
         phase = 'command';
-        return { phase, turn: point.turn, screen: decodeFrame(point.frame), rng: [], animationFrames: [] };
+        return restoredObservation(point);
     }
 
     const navigation = {};
@@ -606,6 +610,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 }
                 allowPreview = true;
                 const undo = controlUndo(key);
+                if (undo && position === 0 && phase === 'command') return restoredObservation(history[0]);
                 if (undo) return restore(Math.max(0, position - undo));
                 if (phase === 'command' && position < history.length - 1) {
                     branchStart = keys.length;
