@@ -228,7 +228,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             const record = JSON.parse(text), parts = validateLivesnap(record, config);
             // Public saves canonicalize this host marker even if the module changed it.
             const markers = parts.enabledModules.map(id => [id, structuredClone(store.readState(id, '__host_enabled'))]);
-            replayPoint = {record, parts, prefix:keys.slice(0,nextKey), frame:history[position].frame, markers,
+            replayPoint = {record, parts, prefix:keys.slice(0,nextKey), frame:history[position].frame, rng:history[position].rng, markers,
                 reflections:env.captureReflections(), extensionIndex, last:extensionCalls[extensionIndex - 1]};
         } catch {
             // Optional capture must leave a playable command eligible for ordinary replay.
@@ -523,6 +523,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 if (frame.screen !== pointBeforeWrite.frame.screen
                     || !frame.cursor.every((value, i) => value === pointBeforeWrite.frame.cursor[i]))
                     throw new Error('Replay checkpoint changed the displayed frame');
+                env.state('rnd').rng_call_count = pointBeforeWrite.rng;
                 for (const [id, value] of pointBeforeWrite.markers)
                     moduleScope.installed.writeState(id, '__host_enabled', value);
                 env.restoreReflections(pointBeforeWrite.reflections);
@@ -660,7 +661,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             if (branchStart !== null) {
                 if (replayPoint && replayPoint.prefix.length > branchStart) {
                     replayPoint = undefined;
-                    nextCapture = branchStart + replayInterval;
+                    nextCapture = branchStart;
                 }
                 for (const offset of conductMarks) if (offset >= branchStart) conductMarks.delete(offset);
                 conductMarks.add(branchStart);
