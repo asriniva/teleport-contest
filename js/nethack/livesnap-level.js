@@ -32,16 +32,20 @@ function readTerrainFlags(typ,flags,column){
         used|=7;column('altarAlignment',align,null);bit('altarShrine',8);bit('altarSanctum',16);
     }
     column('terrainTransitionResidue',flags&~used,0);
+    return used;
 }
 
-const bits={wallNonDiggable:8,wallNonPassable:16,doorTrapped:16,fountainLooted:1,fountainWarned:2,
+const bits=Object.entries({wallNonDiggable:8,wallNonPassable:16,doorTrapped:16,fountainLooted:1,fountainWarned:2,
     sinkLootedPudding:1,sinkLootedDishwasher:2,sinkLootedRing:4,treeLooted:1,treeSwarmReleased:2,
-    throneLooted:1,graveEmpty:1,altarShrine:8,altarSanctum:16};
+    throneLooted:1,graveEmpty:1,altarShrine:8,altarSanctum:16});
 const doors={doorway:0,broken:1,open:2,closed:4,locked:8};
 
-function writeTerrainFlags(val){
-    let flags=val('terrainTransitionResidue',0)|val('wallMode',0);
-    for(const [key,mask] of Object.entries(bits))if(val(key,false))flags|=mask;
+function writeTerrainFlags(typ,val){
+    const residue=val('terrainTransitionResidue',0);
+    if(residue && (residue & readTerrainFlags(typ,0,()=>{})))
+        throw TypeError('Terrain transition residue overlaps named terrain flags');
+    let flags=residue|val('wallMode',0);
+    for(const [key,mask] of bits)if(val(key,false))flags|=mask;
     if(val('doorState'))flags|=doors[val('doorState')];
     for(const key of ['drawbridgeDirection','drawbridgeSubstrate','ladderDirection','iceOrigin'])
         if(val(key))flags|=enumIndex(key,val(key));
@@ -56,7 +60,8 @@ export function readSavedTerrain(typ,flags){
 }
 
 export function writeSavedTerrain(state){
-    return [enumIndex('terrain',state.terrain),writeTerrainFlags((key,zero)=>state[key]??zero)];
+    const typ=enumIndex('terrain',state.terrain);
+    return [typ,writeTerrainFlags(typ,(key,zero)=>state[key]??zero)];
 }
 
 export function readMap(level, lastSeen) {
@@ -92,10 +97,11 @@ export function writeMap(level, lastSeen, map) {
     for(let y=0;y<21;y++)for(let x=0;x<80;x++){
         const j=80*y+x,tile=level.locations[x][y];
         const val=(key,zero)=>map.columns[key]?.[j]??zero;
-        tile.typ=enumIndex('terrain',val('terrain','stone'));
+        const typ=enumIndex('terrain',val('terrain','stone'));
+        tile.typ=typ;
         tile.horizontal=Number(val('orientation')==='horizontal'||val('fountainBlessed',false)||val('graveDisturbed',false));
-        tile.flags=writeTerrainFlags(val);
-        tile.candig=Number(val(tile.typ===14?'arborealSecretDoor':'digDownAllowed',false));
+        tile.flags=writeTerrainFlags(typ,val);
+        tile.candig=Number(val(typ===14?'arborealSecretDoor':'digDownAllowed',false));
         tile.lit=Number(val('lit',false));tile.waslit=Number(val('wasLit',false));
         tile.seenv=val('seenDirections',0);tile.edge=Number(val('roomEdge',false));
         tile.roomno=val('room')?Number(val('room').slice(5))+3:

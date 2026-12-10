@@ -393,6 +393,11 @@ levelFacts.shopDamage = [
     {createdMove:'1',repairCost:'500',position:[14,6],originalTerrain:{terrain:'door',doorState:'locked',doorTrapped:true}},
     {createdMove:'1',repairCost:'7',position:[13,6],originalTerrain:{terrain:'room',terrainTransitionResidue:8}},
 ];
+{
+    const bad=structuredClone(changed);
+    bad.game.parts['level:1'].entities.shopDamage[0].originalTerrain.terrainTransitionResidue=8;
+    await assert.rejects(()=>importLivesnap(bad),/overlaps named terrain flags/);
+}
 levelFacts.cemetery = [
     {who:'Renée-Wiz-Elf-Mal-Cha',deathReason:'killed by a fox called Snow ☾',deathDatetime:'20260201000001',position:[7,5]},
     {who:'Other-Mon-Hum-Fem-Law',deathReason:'killed by a gnome',deathDatetime:'20260101000000',position:[3,11],known:true},
