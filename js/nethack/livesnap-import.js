@@ -15,7 +15,7 @@ import { writeOptions } from './livesnap-options.js';
 import { writeContext } from './livesnap-context.js';
 import { transferWorld } from './livesnap-world.js';
 import { validateDocuments, validateReferences } from './livesnap-validation.js';
-import { installQueues, savedLevelQueues } from './livesnap-queues.js';
+import { installQueues, savedLevelQueues, validateTimers } from './livesnap-queues.js';
 import { partitionBillObjects, writeEntities } from './livesnap-entities.js';
 
 // Validate the portable envelope before allocating a game or opening a file.
@@ -125,6 +125,7 @@ export function validateLivesnap(record, config = record?.config) {
     validateDocuments(manifest,global,levels,presentation);
     for (const part of Object.values(parts)) validateMapDescriptions(part, part.format === 'nethack-livesnap-level-1');
     validateReferences(manifest,parts);
+    validateTimers(global,levels,manifest.currentLevel);
     return { config, enabledModules:[...enabledIds], global, levels, currentLevel: parts[manifest.currentLevel], presentation };
 }
 

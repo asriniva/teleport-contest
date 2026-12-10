@@ -24,6 +24,17 @@ const base = await load('base.livesnap.json');
         assert.equal(after.game.manifest.checkpoint.inputSequence, String(inputs));
         assert.equal(after.game.manifest.generation, String(inputs + 1n));
         assert.equal(after.game.parts.global.entities.timers['timer:' + (sequence + 1n)].action, 'rot corpse');
+        for(const damage of [
+            g=>g.scheduler.timerQueue.pop(),
+            g=>g.scheduler.timerQueue.push(g.scheduler.timerQueue[0]),
+            g=>{g.identity.nextTimer=String(sequence+1n);},
+            g=>{Object.values(g.entities.timers)[0].action='melt ice';},
+            g=>{Object.values(g.entities.objects).find(o=>o.timersAttached).timersAttached=0;},
+        ]){
+            const invalid=structuredClone(after);
+            damage(invalid.game.parts.global);
+            await assert.rejects(async()=>importLivesnap(invalid),/Invalid Livesnap timer/);
+        }
         await session.step('\x1a');
         assert.deepEqual(await session.exportLivesnap(), before);
         await advance(session, '#redo\n');

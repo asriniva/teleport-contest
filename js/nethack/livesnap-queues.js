@@ -1,5 +1,39 @@
-import { gameGlobals,enumKey,enumIndex } from './livesnap-state.js';
+import { gameGlobals,enumKey,enumIndex,enums } from './livesnap-state.js';
 import { createNativeRecordViews } from './native/record-views.js';
+
+export function validateTimers(global, levels, currentLevel) {
+    const timers=global.entities.timers??{}, queue=global.scheduler.timerQueue??[];
+    const remaining=new Set(Object.keys(timers)), counts=new Map();
+    const owners=new Map(levels.map(level=>[level.levelId,level]));
+    const next=BigInt(global.identity.nextTimer);
+    let previousLedger=0;
+    for(const id of queue){
+        const timer=timers[id];
+        if(!remaining.delete(id) || timer.id!==id || !/^timer:(0|[1-9]\d*)$/.test(id) || BigInt(id.slice(6))>=next)
+            throw TypeError('Invalid Livesnap timer identity or queue entry '+id);
+        if(enums.timerAction.find(row=>row.key===timer.action)?.targetKind!==timer.kind)
+            throw TypeError('Invalid Livesnap timer action for '+id);
+        let owner;
+        if(timer.kind==='object'){
+            const [scope,objectId]=timer.target.$ref?.split('#/entities/objects/')??[];
+            owner=!scope || scope==='global' ? global : owners.get(scope);
+            const object=owner?.entities.objects?.[objectId];
+            if(!object)throw TypeError('Invalid Livesnap timer object for '+id);
+            counts.set(object,(counts.get(object)??0)+1);
+        }else{
+            owner=owners.get(timer.target.level);
+            if(!owner)throw TypeError('Invalid Livesnap timer level for '+id);
+        }
+        const ledger=owner===global || owner.levelId===currentLevel ? 0 : owner.identity.ledger;
+        if(ledger<previousLedger)throw TypeError('Invalid Livesnap timer batch order');
+        previousLedger=ledger;
+    }
+    if(remaining.size)throw TypeError('Invalid Livesnap timer missing from queue');
+    for(const part of [global,...levels])
+        for(const object of Object.values(part.entities.objects??{}))
+            if((object.timersAttached??0)!==(counts.get(object)??0))
+                throw TypeError('Invalid Livesnap timer count for '+object.id);
+}
 
 export function readQueues(env,levelId,data,levelOnly) {
     const G=gameGlobals(env),V=createNativeRecordViews(env),timers={},timerQueue=[],lights=[];
