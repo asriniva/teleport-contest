@@ -217,6 +217,27 @@ try {
         restored(await navigate(handoff.session,'#redo\n'),handoff.observation);
     } finally { handoff.session.close(); }
 } finally { imported.session.close(); }
+// The Mirror Box chooses its hallucinated lever prompt from the display stream.
+{
+    const record = structuredClone(quendor);
+    record.game.parts.global.hero.properties.hallucination.intrinsic = '100';
+    const {session:game} = await importLivesnap(record);
+    let control;
+    try {
+        await navigate(game,'hln');
+        ({session:control} = await importLivesnap(await game.exportLivesnap()));
+        await navigate(game,'.\x1a#redo\n\x1a');
+        const prompts = new Set();
+        for (const key of 'lnlnlnlnlnln') {
+            const observation = await game.step(key);
+            assert.deepEqual(observation,await control.step(key));
+            if (key === 'l') prompts.add(observation.screen.cells[0].map(cell => cell.ch).join(''));
+        }
+        assert.equal(prompts.size,2);
+        assert.deepEqual((await game.exportLivesnap()).game.parts.global.rng,
+            (await control.exportLivesnap()).game.parts.global.rng);
+    } finally { control?.close(); game.close(); }
+}
 // Revisit a cached redo prompt after forward play evicts its exact command checkpoint.
 {
     const config = {...quendor.config, historyLimit:18};
