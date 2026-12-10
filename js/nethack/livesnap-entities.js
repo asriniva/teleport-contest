@@ -62,6 +62,10 @@ function index(labels, value) {
     return i;
 }
 function unsupported(name) { throw Error('Unsupported Livesnap ' + name); }
+function importGivenName(env, name) {
+    if (name.includes('\0')) unsupported('given name containing NUL');
+    return env.resolve('dupstr')(env.services.literal(encodeNativeText(name)));
+}
 const arrivalFlags={doNotBreak:1024,doNotScatter:2048,toSpecies:4096,leftovers:8192};
 const transitBits={bubbleMoving:16,endgameFree:32,endgameMigrating:64,obliterate:128,stillArriving:256};
 function levelAddress(env,dnum,dlevel){
@@ -122,14 +126,13 @@ function objectState(env, c, row, placement, writing) {
         const named = extra.givenName != null;
         if (row.nameSource !== (named ? row.artifact ? 'artifact' : row.ghostly ? 'bones' : 'player' : 'none'))
             unsupported('object name source');
-        if (extra.givenName?.includes('\0')) unsupported('object name containing NUL');
         if(named || extra.associatedIdentity || extra.billingWeight || extra.attachedMonster){
             c.oextra=env.memory.calloc(1,env.ctypes.size('struct oextra'));
             if(extra.attachedMonster){
                 c.oextra.omonst=env.memory.calloc(1,env.ctypes.size('struct monst'));
                 monsterState(env,c.oextra.omonst,extra.attachedMonster,true,'remnant');
             }
-            if(named)c.oextra.oname=env.resolve('dupstr')(env.services.literal(encodeNativeText(extra.givenName)));
+            if(named)c.oextra.oname=importGivenName(env, extra.givenName);
             c.oextra.omid=extra.associatedIdentity ? numericId(extra.associatedIdentity,'monster') : extra.billingWeight??0;
         }
     } else {
@@ -271,7 +274,7 @@ function monsterExtra(env,c,row,writing,allocate){
         return c.mextra;
     }
     const extra=row.extra;
-    if(writing&&extra.givenName)ensure().mgivenname=env.resolve('dupstr')(env.services.literal(encodeNativeText(extra.givenName)));
+    if(writing && extra.givenName != null)ensure().mgivenname=importGivenName(env, extra.givenName);
     if(!writing&&c.mextra?.mgivenname)extra.givenName=decodeNativeText(env.memory.readString(c.mextra.mgivenname));
     function level(p,r,key){
         if(writing){

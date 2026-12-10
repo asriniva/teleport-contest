@@ -117,9 +117,13 @@ for (const drawn of [undefined, null, []]) {
     const item = Object.values(record.game.parts.global.entities.objects).find(obj => !obj.artifact);
     Object.assign(item, {inventoryLetter:'ÿ', nameSource:'bones', ghostly:true});
     item.extra.givenName = '';
+    const monster = Object.values(record.game.parts['level:1'].entities.monsters)[0];
+    monster.extra.givenName = '';
     const {session} = await importLivesnap(record);
     try {
-        const {knowledge, entities} = (await session.exportLivesnap()).game.parts.global;
+        const {parts} = (await session.exportLivesnap()).game;
+        const {knowledge, entities} = parts.global;
+        assert.equal(parts['level:1'].entities.monsters[monster.id].extra.givenName, '');
         assert.deepEqual(entities.objects[item.id], item);
         assert.equal(knowledge.objectTypeKnowledge[type].userName, name);
     } finally { await session.close(); }
@@ -383,6 +387,7 @@ await resumedScript.session.close();
 
 for (const damage of [
     record => { Object.assign(record.game.parts.global.identity, {nextEntity:'4294967296', nextLightSource:'4294967296'}); },
+    record => { Object.values(record.game.parts['level:1'].entities.monsters)[0].extra.givenName = 'two\0names'; },
     record => { Object.values(record.game.parts.global.entities.objects)[0].inventoryLetter = 'Ā'; },
     record => { Object.values(record.game.parts.global.entities.objects)[0].nameSource = 'bones'; },
     record => { record.game.parts.global.identity.nextLightSource = '1'; },
