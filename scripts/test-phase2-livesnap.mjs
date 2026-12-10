@@ -542,7 +542,13 @@ levelFacts.shopDamage = [
 ];
 {
     const bad=structuredClone(changed);
-    const savedDoor=bad.game.parts['level:1'].entities.shopDamage[0].originalTerrain;
+    const damage=bad.game.parts['level:1'].entities.shopDamage[0];
+    for(const position of [[65550,6],[14,65542],[0,6],[14,-1]]){
+        damage.position=position;
+        await assert.rejects(async()=>importLivesnap(bad),/shop damage position/);
+    }
+    damage.position=[14,6];
+    const savedDoor=damage.originalTerrain;
     savedDoor.terrainTransitionResidue=8;
     await assert.rejects(()=>importLivesnap(bad),/overlaps named terrain flags/);
     delete savedDoor.terrainTransitionResidue;

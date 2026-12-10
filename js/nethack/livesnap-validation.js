@@ -99,6 +99,8 @@ export function validateReferences(manifest,parts) {
     }
     for(const [part,doc] of Object.entries(parts)){
         if(doc.format==='nethack-livesnap-level-1'){
+            for(const damage of doc.entities.shopDamage??[])
+                if(!onMap(damage.position))throw TypeError('Invalid Livesnap shop damage position in '+part);
             let lastPile = -1;
             for (const {at} of doc.ordering.piles ?? []) {
                 const cell = 80 * at[1] + at[0];
