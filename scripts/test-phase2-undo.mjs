@@ -209,6 +209,26 @@ async function navigate(session, keys) {
     for (const key of keys) result = await session.step(key);
     return result;
 }
+{
+    const {session} = await importLivesnap(quendor);
+    let control;
+    try {
+        const boundary = await navigate(session, '\x12'.repeat(127));
+        const before = await session.exportLivesnap();
+        ({session:control} = await importLivesnap(before));
+        const arrival = await navigate(session, '\x12\x12\x12\x165\n');
+        assert.equal(arrival.phase, 'command');
+        assert.notEqual((await session.exportLivesnap()).game.manifest.currentLevel, before.game.manifest.currentLevel);
+        restored(await navigate(session, '4' + ctrlZ), boundary);
+        assert.deepEqual(await session.exportLivesnap(), before);
+        const different = await session.step('s');
+        assert.deepEqual(different, await control.step('s'));
+        const expected = await control.exportLivesnap();
+        expected.game.parts.global.hero.conduct.reserved1++;
+        assert.deepEqual(await session.exportLivesnap(), expected);
+        restored(await navigate(session, '#redo 9\n'), different);
+    } finally { await session.close(); await control?.close(); }
+}
 try {
     const game = imported.session;
     restored(await game.step(ctrlZ),imported.observation);

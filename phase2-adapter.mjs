@@ -206,6 +206,29 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     // A previously entered redo has the same editor frames at the same history
     // point. Keep the current runtime parked until the input follows or leaves it.
     let redoEditor, editorFrames, parked = false;
+    const replayInterval = 128;
+    let replayPoint, nextCapture = replayInterval;
+    function rememberReplayPoint() {
+        if (nextKey < nextCapture || !knownSelection || !moduleScope.installed || !opened || rebuildingScope
+            || rebuildSave || parked || branchStart !== null || phase !== 'command'
+            || nextKey !== keys.length || position !== history.length - 1) return;
+        nextCapture = nextKey + replayInterval;
+        // Level-file writes invalidate heap checkpoints. Keep one portable starting
+        // point and the live-only module values that a public import would reset.
+        const env = opened.program.environment, store = moduleScope.installed;
+        try {
+            const text = serializeLivesnap(opened.program, config, {screen:decodeFrame(history[position].frame),
+                inputSequence:BigInt(checkpoint?.game.manifest.checkpoint.inputSequence ?? 0) + BigInt(nextKey)});
+            if (text.length > exportBudget) return;
+            const record = JSON.parse(text), parts = validateLivesnap(record, config);
+            // Public saves canonicalize this host marker even if the module changed it.
+            const markers = parts.enabledModules.map(id => [id, structuredClone(store.readState(id, '__host_enabled'))]);
+            replayPoint = {record, parts, prefix:keys, markers,
+                reflections:env.captureReflections(), extensionIndex, last:extensionCalls[extensionIndex - 1]};
+        } catch {
+            // Optional capture must leave a playable command eligible for ordinary replay.
+        }
+    }
     // A level-file write can invalidate every checkpoint in the active game.
     // Keep one other Base game with one checkpoint and its own files and Lua state.
     function retainRuntime(candidates, end) {
@@ -424,6 +447,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     function restart() { return runHistoricalCommands(restartNative); }
     function restartNative() {
         // Reconstruct native state and open files from the original storage image.
+        if (rebuildSave) replayPoint = undefined;
         opened = retry = checkedRead = undefined;
         invalidateRetry();
         const point = history[position];
@@ -479,6 +503,26 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             if (path === '/nethack' || (path.startsWith('/nethack/') && shouldPersistGameFile(path)))
                 files = undefined;
         };
+        const pointBeforeWrite = replayPoint;
+        if (pointBeforeWrite && !rebuildingScope && moduleScope.installed
+            && keys.startsWith(pointBeforeWrite.prefix)
+            && (branchStart === null || branchStart >= pointBeforeWrite.prefix.length)
+            && extensionCalls[pointBeforeWrite.extensionIndex - 1] === pointBeforeWrite.last) {
+            nextKey = pointBeforeWrite.prefix.length;
+            extensionIndex = pointBeforeWrite.extensionIndex;
+            try {
+                restoreLivesnap(opened.program, pointBeforeWrite.parts, pointBeforeWrite.record);
+                for (const [id, value] of pointBeforeWrite.markers)
+                    moduleScope.installed.writeState(id, '__host_enabled', value);
+                env.restoreReflections(pointBeforeWrite.reflections);
+            } catch (error) {
+                replayPoint = undefined;
+                if (error instanceof ExtensionWait) throw error;
+                return restartNative();
+            }
+            alteredAllocationLayout = true;
+            return resumeCommand();
+        }
         if (checkpoint) return enterCheckpoint();
         return opened.program.run(['-u', opened.name], { programName: 'nethack' });
     }
@@ -542,6 +586,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 return advance();
             }
             if (error === retryFromLaunch) {
+                replayPoint = undefined;
                 discardPending();
                 return advance();
             }
@@ -570,6 +615,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
 
     function observationAtBoundary(preview = false) {
         if (rebuildSave) {
+            replayPoint = undefined;
             discardPending();
             return advance();
         }
@@ -598,6 +644,10 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         }
         if (phase === 'command') {
             if (branchStart !== null) {
+                if (replayPoint && replayPoint.prefix.length > branchStart) {
+                    replayPoint = undefined;
+                    nextCapture = branchStart + replayInterval;
+                }
                 for (const offset of conductMarks) if (offset >= branchStart) conductMarks.delete(offset);
                 conductMarks.add(branchStart);
                 for (const cache of [recentCommands, spacedCommands])
@@ -628,6 +678,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             step(key) {
                 if (closed || phase === 'terminal') throw Error('NetHack session has ended');
                 if (typeof key !== 'string' || key.length !== 1) throw TypeError('Expected one key');
+                rememberReplayPoint();
                 if (pendingSpaces.length) {
                     const head = pendingSpaces[0], offset = keys.length - pendingSpaces.length;
                     const nextPage = key === '>' && head.wait.nextPageStays;
@@ -765,6 +816,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 pendingSpaces.length = 0;
                 history.length = 0;
                 exportedPoints.clear();
+                replayPoint = undefined;
                 conductMarks.clear();
                 extensionCalls.length = 0;
                 alternateRuntime = redoRuntime = redoScope = redoCalls = redoEditor = editorFrames = undefined;

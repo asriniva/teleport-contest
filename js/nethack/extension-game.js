@@ -100,8 +100,13 @@ export function extensionGame(env, scope = {}) {
     const reflections = new Map();
     const actorAt = (x,y) => (u.ux===x && u.uy===y) || level.monsters[x][y];
     const occupied = (x,y) => actorAt(x,y) || level.objects[x][y];
-    env.restoreReflections = () => {
+    env.captureReflections = () => structuredClone(reflections);
+    env.restoreReflections = saved => {
         reflections.clear();
+        if (saved) {
+            for (const [key, entry] of saved) reflections.set(key, [...entry]);
+            return;
+        }
         if(u.uz.dnum!==G('svd').dungeon_topology.d_sokoban_dnum)return;
         for(const [id,definition] of installed().definitions){
             const current=definition.levels[definition.levels.length-u.uz.dlevel];
