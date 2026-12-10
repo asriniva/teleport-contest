@@ -232,7 +232,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     // A previously entered redo has the same editor frames at the same history
     // point. Keep the current runtime parked until the input follows or leaves it.
     let redoEditor, editorFrames, parked = false;
-    let replayPoints = [], nextDeparture = 0, nextPeriodic = 256;
+    const checkpointInterval = config.jsModules?.length ? 256 : 128;
+    let replayPoints = [], nextDeparture = 0, nextPeriodic = checkpointInterval;
     function rememberReplayPoint(leaving = false, exportedText, overviewFallbacks = []) {
         if (exportedText) {
             // Keep the first verified export, or one reached by undoing past the oldest checkpoint.
@@ -245,11 +246,14 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             if (!nextKey || nextKey < (leaving ? nextDeparture : nextPeriodic) || position !== history.length - 1) return;
             if (!leaving && (phase !== 'command' || nextKey !== keys.length)) return;
         }
-        if (!knownSelection || !moduleScope.installed || !opened || rebuildingScope || rebuildSave
+        if (!opened || rebuildingScope || rebuildSave
             || parked || branchStart !== null || nextKey !== history[position]?.end) return;
+        if (config.jsModules?.length) {
+            if (!knownSelection || !moduleScope.installed) return;
+        } else if (!history[position].options.enabled || !opened.program.environment.livesnapLevels.size) return;
         if (!exportedText) {
             nextDeparture = nextKey + 96;
-            nextPeriodic = nextKey + 256;
+            nextPeriodic = nextKey + checkpointInterval;
         }
         // Level-file writes invalidate heap checkpoints. Keep recent portable
         // checkpoints in descending input order within the shared size budget.
@@ -279,7 +283,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 booleanOptions, travelMode:flags.getloc_travelmode,
                 wizardFlags:{debug_hunger:flags.debug_hunger, debug_mongen:flags.debug_mongen, debug_overwrite_stairs:flags.debug_overwrite_stairs},
                 terrainFlags:terrainBuilderFlags.map(name=>env.memory.HEAPU8[env.requireGlobal(name)]),
-                reflections:env.captureReflections(), extensionIndex, last:extensionCalls[extensionIndex - 1]};
+                reflections:env.captureReflections?.(), extensionIndex, last:extensionCalls[extensionIndex - 1]};
             let retainedSize = size;
             const retained = [];
             const oldest = history[0].end;
@@ -551,7 +555,9 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 return enterCheckpoint(true);
             }
         }
-        const pointBeforeWrite = !rebuildingScope && moduleScope.installed
+        // Base prompt retries at the tip still reconstruct from the original runtime inputs.
+        const canResumePoint = config.jsModules?.length ? moduleScope.installed : position < history.length - 1;
+        const pointBeforeWrite = !rebuildingScope && canResumePoint
             && replayPoints.find(point => keys.startsWith(point.prefix)
                 && (branchStart === null || branchStart >= point.prefix.length)
                 && extensionCalls[point.extensionIndex - 1] === point.last);
@@ -610,7 +616,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 env.state('rnd').rng_call_count = pointBeforeWrite.rng;
                 for (const [id, value] of pointBeforeWrite.markers)
                     moduleScope.installed.writeState(id, '__host_enabled', value);
-                env.restoreReflections(pointBeforeWrite.reflections);
+                env.restoreReflections?.(pointBeforeWrite.reflections);
                 env.memory.HEAPU8.set(pointBeforeWrite.configuredOptions, env.requireGlobal('options.opt_set_in_config'));
                 terrainBuilderFlags.forEach((name,i)=>{env.memory.HEAPU8[env.requireGlobal(name)]=pointBeforeWrite.terrainFlags[i];});
                 gameGlobals(env)('iflags','struct instance_flags').getloc_travelmode = pointBeforeWrite.travelMode;
