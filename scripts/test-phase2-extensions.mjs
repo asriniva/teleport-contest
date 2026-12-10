@@ -182,6 +182,13 @@ assert.notEqual(fresh.order,another.order);
 assert.equal(fresh.next(),12);
 assert.equal(another.next(),12);
 
+// A semicolonless import separates the expressions on either side.
+const separated = {id:'scope',entry:'index.mjs',files:{
+    'index.mjs':"export const order=[]; order.push(1)\nimport { n } from './a.mjs'\n[2].forEach(x => order.push(x+n));",
+    'a.mjs':"export const n=3;"
+}};
+for(let i=0;i<2;i++) assert.deepEqual((await open(separated)).order,[1,5]);
+
 // A destructuring write to an exported function must update live imports.
 const changing = {id:'scope',entry:'index.mjs',files:{
     'index.mjs':"import { value, change } from './lib.mjs'; export function run(){ const a=value();change();return [a,value()]; }",

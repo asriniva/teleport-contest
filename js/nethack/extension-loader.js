@@ -68,7 +68,7 @@ async function compileTree(record, urls, entryNames) {
             dependencies.set(target, requested);
             bindings.push('const {' + props.map(pair => pair.join(':')).join(',') + '}=__dependencies[' + deps.length + '];');
             deps.push(target);
-            edits.push([ss, se, '']);
+            edits.push([ss, se, ';']);
         }
         for (const { s, e, n } of exports) {
             const match = /\bexport\s+((?:async\s+)?function\s+|const\s+)$/.exec(source.slice(0, s));
