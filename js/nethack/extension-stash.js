@@ -11,7 +11,7 @@ function declarations(env, requireId = true) {
     for (const [owner, definition] of installed.definitions) {
         for (const level of definition.levels ?? []) {
             if (!level.stashState) continue;
-            const id = installed.apis.get(owner).state.get(level.stashState);
+            const id = installed.readState(owner, level.stashState);
             if (requireId && (!Number.isSafeInteger(id) || id < 1)) continue;
             const dest = resolveBranchLevel(env,owner,level.id);
             const ledger = g('svd').dungeons[dest.dnum].ledger_start + dest.dlevel;

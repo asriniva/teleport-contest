@@ -7,6 +7,8 @@ const mod = record.config.jsModules[0];
 mod.files[mod.entry] = mod.files[mod.entry].replace('export function install(api) {', `export function install(api) {
     let climbs = 0, arrivals = 0;
     const { hero, yn, createObject } = api;
+    const set = api.state.set;
+    api.state.set = (key,value) => set(key, key === 'arrivalCount' ? value + 1 : value);
     api.on('hero_climb', async () => {
         api.state.set('climbs', ++climbs);
         if (api.state.get('prefix')) await api.transfer('dungeon:0:1', 'Across', [4,4]);
@@ -16,6 +18,7 @@ mod.files[mod.entry] = mod.files[mod.entry].replace('export function install(api
     });
     api.on('level_travel', async () => {
         const visit = ++arrivals;
+        api.state.set('arrivalCount', 0);
         const answer = await yn('Check the ☾ landing?');
         const { x, y } = hero();
         const coin = await createObject({id:'gold piece', quantity:climbs+visit}, x, y);
@@ -30,7 +33,8 @@ async function cross(session, answer, expectedClimbs) {
     assert.equal(result.phase, 'command');
     const {game} = await session.exportLivesnap();
     const global = game.parts.global;
-    const {landing,climbs} = Object.values(global.extensions)[0].moduleState.quendor;
+    const {landing,climbs,arrivalCount} = Object.values(global.extensions)[0].moduleState.quendor;
+    assert.equal(arrivalCount,1);
     const level = game.parts[game.manifest.currentLevel];
     const coin = level.entities.objects['object:' + landing.id];
     assert.equal(climbs,expectedClimbs);

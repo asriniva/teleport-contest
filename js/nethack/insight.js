@@ -38,7 +38,7 @@ export function enableInsight(environment, layouts) {
         for (const [id, branch] of installed?.definitions ?? []) {
             if (branch.nativeRole !== 'sokoban') continue;
             return {name:branch.displayName.replace(/^The /, 'the '), rules:branch.rulesName,
-                conducts:(branch.conducts ?? []).filter(({state}) => installed.apis.get(id).state.get(state) !== true)};
+                conducts:(branch.conducts ?? []).filter(({state}) => installed.readState(id, state) !== true)};
         }
     };
     local.modulePrizeName = index => environment.extensionTypes?.find('object',index)?.name;

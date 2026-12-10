@@ -51,6 +51,14 @@ export function installExtensions(choices, namespaces, host, recordStateWrite, o
     const types = { object: new Map(), monster: new Map(), artifact: new Map() };
     let entities = { object: new Map(), monster: new Map(), artifact: new Map() };
     const apis = new Map();
+    function readState(id, key) {
+        const data = states.get(id);
+        return Object.hasOwn(data, key) ? data[key] : undefined;
+    }
+    // Values are private JSON copies. Replace the map entry so checkpoints retain its prior contents.
+    function writeState(id, key, value) {
+        states.set(id, { ...states.get(id), [key]: value });
+    }
     const modules = [], objectTypes = [], monsterTypes = [], artifactTypes = [];
     const owners = new Set(), segments = /^[a-z][a-z0-9_]{1,31}$/;
     for (const { id, version, replaces } of choices) {
@@ -131,8 +139,8 @@ export function installExtensions(choices, namespaces, host, recordStateWrite, o
         const api = Object.assign(Object.create(null), typeof host === 'function' ? host(id, namespace) : host, {
             state: {
                 get(key) {
-                    const data = states.get(id);
-                    const value = Object.hasOwn(data, key) ? cloneValue(data[key]) : undefined;
+                    const stored = readState(id, key);
+                    const value = stored === undefined ? undefined : cloneValue(stored);
                     observeState?.(id, 'get', key, value);
                     return value;
                 },
@@ -140,9 +148,7 @@ export function installExtensions(choices, namespaces, host, recordStateWrite, o
                     key = String(key);
                     const copy = cloneValue(value);
                     validate({ [key]: copy }, 4);
-                    // Getters return private copies, so command checkpoints can
-                    // retain this module's previous state until it is replaced.
-                    states.set(id, { ...states.get(id), [key]: copy });
+                    writeState(id, key, copy);
                     observeState?.(id, 'set', key, copy);
                     recordStateWrite?.(id,key,copy);
                 }
@@ -171,7 +177,7 @@ export function installExtensions(choices, namespaces, host, recordStateWrite, o
     }
     const identities = { modules, objectTypes, monsterTypes, artifactTypes };
     return {
-        definitions, builders, notices, apis, identities,
+        definitions, builders, notices, apis, identities, readState, writeState,
         shareCommandState(target) { target.useCommandState(states, entities); },
         useCommandState(maps, labels) { states = maps; entities = labels; },
         hasListeners: event => hooks.has(event),

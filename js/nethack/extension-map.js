@@ -49,7 +49,7 @@ export function extensionMap(env) {
         for (const [id, definition] of installed.definitions) {
             const current = definition.levels[definition.levels.length - hero.uz.dlevel];
             if (!current?.floatState) continue;
-            const pair = installed.apis.get(id).state.get(current.floatState);
+            const pair = installed.readState(id, current.floatState);
             if (Array.isArray(pair) && pair.length === 2 && pair[0] === x && pair[1] === y)
                 return true;
         }

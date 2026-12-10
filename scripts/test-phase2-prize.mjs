@@ -10,6 +10,11 @@ async function exercisePrize(artifact) {
     if (artifact) spec.artifact = 'quendor:egg_artifact';
     mod.files[mod.entry] = mod.files[mod.entry].replace('export function install(api) {',
         `export function install(api) {
+        const get = api.state.get;
+        api.state.get = key => {
+            if (key === 'xyzzy_used' || key === 'mirror_complete') throw Error('Disclosure invoked module code');
+            return get(key);
+        };
         api.on('pickup', item => api.state.set('test_picked_up', item));
         api.on('hero_climb', async ({at}) => {
             if (${!artifact}) api.state.set('xyzzy_used', true);
@@ -26,6 +31,10 @@ async function exercisePrize(artifact) {
     let {session} = await importLivesnap(save);
     const global = async () => (await session.exportLivesnap()).game.parts.global;
     try {
+        let overview;
+        for (const key of '#overview\n') overview = await session.step(key);
+        assert.match(overview.screen.cells.map(r=>r.map(c=>c.ch).join('')).join('\n'), /Unsolved\./);
+        while (overview.phase === 'prompt') overview = await session.step(' ');
         let attributes = await session.step('\x18');
         assert.match(attributes.screen.cells.map(r=>r.map(c=>c.ch).join('')).join('\n'), /You are in Quendor, on level 9\./);
         while (attributes.phase === 'prompt') attributes = await session.step(' ');

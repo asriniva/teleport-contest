@@ -106,7 +106,7 @@ export function extensionGame(env, scope = {}) {
         for(const [id,definition] of installed().definitions){
             const current=definition.levels[definition.levels.length-u.uz.dlevel];
             if(!current?.reflectionState)continue;
-            for(const [sx,sy,x,y] of installed().apis.get(id).state.get(current.reflectionState)??[]){
+            for(const [sx,sy,x,y] of installed().readState(id, current.reflectionState)??[]){
                 let underlying = call('glyph_at',x,y);
                 if (occupied(sx,sy)) {
                     underlying = actorAt(x,y) && !env.extensionHeroSenses().hallucinating
@@ -183,7 +183,7 @@ export function extensionGame(env, scope = {}) {
     const ops = {
         trap:(...args)=>runtimeTrap(env,G,...args),
         map_description(spec) { setMapDescription(env, spec, {refresh:true}); },
-        stateWrite:(id,key,value)=>installed().apis.get(id).state.set(key,value),
+        stateWrite:(id,key,value)=>installed().writeState(id,key,value),
         passage(lines) {
             const win = call('create_nhwindow', layouts.wintty.NHW_MENU);
             env.transport.scoped(() => {
