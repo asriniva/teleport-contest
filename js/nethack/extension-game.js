@@ -452,7 +452,7 @@ export function extensionGame(env, scope = {}) {
             const name = method.split('.').at(-1);
             const target = method === name ? actions : actions.map;
             const run = name === 'canSee' ? canSee : name === 'passage' ? passage
-                : name === 'createObject' ? effect(name).bind(null, namespace) : effect(name);
+                : name === 'createObject' || name === 'setLock' ? effect(name).bind(null, namespace) : effect(name);
             target[name] = async (...args) => {
                 const callback = history.recording;
                 let result = run(...args);
@@ -485,10 +485,10 @@ export function extensionGame(env, scope = {}) {
         passage: async text => passage(text),
         consume:asyncEffect('consume'),
         createObject:asyncEffect('createObject',namespace),
+        setLock:asyncEffect('setLock',namespace),
         ...(history && recordedActions(owner,namespace)),
         transfer:asyncEffect('transfer',owner),
         sendObject:asyncEffect('sendObject',owner),
-        markPrize:id=>effect('markPrize')(owner,id),
-        setLock:asyncEffect('setLock',namespace)});
+        markPrize:id=>effect('markPrize')(owner,id)});
     return {apiFor,dispatch,captureCommand,recordStateWrite:(id,key,value)=>journals.at(-1)?.ops.push({name:'stateWrite',args:[id,key,value]})};
 }

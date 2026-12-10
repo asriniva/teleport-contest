@@ -1,4 +1,4 @@
-export const recordedAsyncActions = ['step', 'shove', 'moveObject', 'consume', 'createObject', 'teleport', 'pline', 'yn', 'passage', 'map.reflect', 'map.unreflect',
+export const recordedAsyncActions = ['step', 'shove', 'moveObject', 'consume', 'createObject', 'setLock', 'teleport', 'pline', 'yn', 'passage', 'map.reflect', 'map.unreflect',
     'map.canSee', 'map.setDescription', 'map.setStructure', 'map.setTerrain', 'map.reveal'];
 
 export function canReplayEffect(op) {
