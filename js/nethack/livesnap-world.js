@@ -221,13 +221,15 @@ export function transferWorld(environment, saved) {
     if(writing)storeText(tune,progress.castleTune); else progress.castleTune=text(tune);
     const gf=global('gf');
     if(writing) {
-        const preferred=text(global('svp').pl_fruit);
+        const preferred=text(global('svp').pl_fruit), launchNames=new Map();
+        for(let fruit=gf.ffruit;fruit;fruit=fruit.nextf)launchNames.set(fruit.fid,text(fruit.fname));
         gf.ffruit=0;
         for(const fruit of [...overlays.fruits].reverse()){
             const rec=views.record('struct fruit',memory.calloc(1,ctypes.size('struct fruit')));
             rec.fid=Number(fruit.id.slice(6));
             if(fruit.name.includes('\0'))throw Error('Invalid Livesnap fruit name');
-            if(fruit.name===decodeNativeText(preferred))memory.writeString(rec.fname.address,preferred);
+            const original=fruit.id===saved.commandContext.currentFruit?preferred:launchNames.get(rec.fid);
+            if(original!==undefined && fruit.name===decodeNativeText(original))memory.writeString(rec.fname.address,original);
             else storeText(rec.fname,fruit.name);
             rec.nextf=gf.ffruit;gf.ffruit=rec;
         }

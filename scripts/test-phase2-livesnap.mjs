@@ -74,6 +74,15 @@ for (const fruit of ['pâté', 'x'.repeat(30) + 'é']) {
         const wish = '\x17' + bytes.toString('latin1') + '\n';
         for (const key of wish) assert.deepEqual(await copy.step(key), await session.step(key));
         assert.deepEqual(await copy.exportLivesnap(), await session.exportLivesnap());
+        if (bytes.length === 31) {
+            await advance(session, 'O:fruit\npear\n\x1b');
+            const changed = await session.exportLivesnap();
+            assert.equal(changed.game.parts.global.staticOverlays.fruits.length, 2);
+            await copy.close();
+            copy = (await importLivesnap(changed)).session;
+            assert.deepEqual(await copy.exportLivesnap(), changed);
+            assert.deepEqual(await copy.step('i'), await session.step('i'));
+        }
     } finally { await copy?.close(); await session.close(); }
 }
 const abused = structuredClone(base);
