@@ -15,6 +15,8 @@ const base = await load('base.livesnap.json');
         [room,'orientation','vertical',/orientation/],
         [room,'sinkLootedRing',true,/terrain field/],
         [room,'iceOrigin','pool',/terrain field/],
+        [room,'arborealSecretDoor',true,/digging flag/],
+        [columns.terrain.indexOf('secret door'),'digDownAllowed',true,/digging flag/],
         [door,'wallNonDiggable',true,/terrain field/],
         [room,'doorState','locked',/door state/],
         [door,'doorState',null,/door state/],
