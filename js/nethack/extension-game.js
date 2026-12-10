@@ -446,20 +446,22 @@ export function extensionGame(env, scope = {}) {
         if (!spec) return;
         return how === 'apply' && ['large box','chest'].includes(spec.like) ? 'box' : false;
     };
-    function recordedActions(owner) {
+    function recordedActions(owner, namespace) {
         const actions = {map:{...api.map}};
         for (const method of recordedAsyncActions) {
             const name = method.split('.').at(-1);
             const target = method === name ? actions : actions.map;
-            const run = name === 'canSee' ? canSee : name === 'passage' ? passage : effect(name);
+            const run = name === 'canSee' ? canSee : name === 'passage' ? passage
+                : name === 'createObject' ? effect(name).bind(null, namespace) : effect(name);
             target[name] = async (...args) => {
                 const callback = history.recording;
                 let result = run(...args);
-                if ((name === 'yn' || name === 'pline' || name === 'passage') && result instanceof Promise) {
+                if ((name === 'yn' || name === 'pline' || name === 'passage' || name === 'createObject') && result instanceof Promise) {
+                    if (callback && name === 'createObject') args = structuredClone(args);
                     result = await result;
                     if (!callback || history.recording !== callback) return result;
                 }
-                if (typeof result === 'boolean' || result === undefined || name === 'yn' && typeof result === 'string')
+                if (name === 'createObject' || typeof result === 'boolean' || result === undefined || name === 'yn' && typeof result === 'string')
                     history.host(owner, method, args, result);
                 else history.discard();
                 return result;
@@ -482,10 +484,10 @@ export function extensionGame(env, scope = {}) {
         },
         passage: async text => passage(text),
         consume:asyncEffect('consume'),
-        ...(history && recordedActions(owner)),
+        createObject:asyncEffect('createObject',namespace),
+        ...(history && recordedActions(owner,namespace)),
         transfer:asyncEffect('transfer',owner),
         sendObject:asyncEffect('sendObject',owner),
-        createObject:asyncEffect('createObject',namespace),
         markPrize:id=>effect('markPrize')(owner,id),
         setLock:asyncEffect('setLock',namespace)});
     return {apiFor,dispatch,captureCommand,recordStateWrite:(id,key,value)=>journals.at(-1)?.ops.push({name:'stateWrite',args:[id,key,value]})};

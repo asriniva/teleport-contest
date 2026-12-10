@@ -46,8 +46,9 @@ function readManifest(record) {
 // Route both to the native game currently replaying this session.
 const recordedHosts = new Set(['hero', 'moves', 'objects_at', 'monsters', 'monsterAt', 'monster.current', 'monster.inventory', 'map.getmap', 'map.isLit', 'map.permuteRectangles', 'rn2', 'displayRn2', ...recordedAsyncActions]);
 
-// A permutation contains ordinary numeric rectangles, an order and optional animation weights.
-function permutationData(value, depth = 0) {
+// Permutations use numeric arrays and records. Object creation also takes named types and blessings.
+function plainArguments(value, allowStrings, depth = 0) {
+    if (typeof value === 'string') return allowStrings;
     if (typeof value === 'number') return Number.isSafeInteger(value) && !Object.is(value, -0);
     if (!value || typeof value !== 'object' || depth >= 3) return false;
     const array = Array.isArray(value);
@@ -58,7 +59,7 @@ function permutationData(value, depth = 0) {
         if (array && key === 'length') return true;
         const field = Object.getOwnPropertyDescriptor(value, key);
         return typeof key === 'string' && (!array || key === String(i)) && field.enumerable
-            && permutationData(field.value, depth + 1);
+            && plainArguments(field.value, allowStrings, depth + 1);
     });
 }
 
@@ -70,7 +71,7 @@ function routeMethods(api, current, scope, id, prefix = '') {
         const known = recordedHosts.has(method), asynchronous = recordedAsyncActions.includes(method);
         return [name, (...args) => {
             if (!scope.playback && !scope.history?.recording) return current()[name](...args);
-            const supported = known && (method === 'map.permuteRectangles' ? permutationData(args)
+            const supported = known && (method === 'map.permuteRectangles' || method === 'createObject' ? plainArguments(args, method === 'createObject')
                 : ['pline','yn','passage'].includes(method) ? args.length === 1 && typeof args[0] === 'string'
                 : args.every(arg => arg === null || (typeof arg === 'string' && ['map.setDescription','map.setStructure','map.setTerrain'].includes(method))
                     || Number.isSafeInteger(arg) && !Object.is(arg, -0)));
