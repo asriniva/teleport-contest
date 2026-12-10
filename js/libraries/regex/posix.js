@@ -153,6 +153,8 @@ class Parser {
   constructor(bytes, dialect) {
     this.bytes = bytes; this.at = 0; this.groups = 0;
     this.native = Boolean(dialect); this.linux = dialect === 'linux';
+    this.trackCaptures = this.linux && bytes.some((b, i) => b === 92 && bytes[i+1] >= 49 && bytes[i+1] <= 57);
+    this.closedGroups = 0; this.hasBackreference = false;
   }
   peek(n = 0) { return this.bytes[this.at + n] || 0; }
   bracketElement() {
@@ -238,6 +240,12 @@ class Parser {
     const escaped = this.bytes[this.at++];
     if (!escaped) fail(REG_EESCAPE);
     if (this.linux) {
+      if (escaped >= 49 && escaped <= 57) {
+        const group = escaped - 48;
+        if (!(this.closedGroups & (1 << group))) fail(REG_ESUBREG);
+        this.hasBackreference = true;
+        return {kind:'reference', group};
+      }
       const assertion = {98:'linuxWb', 66:'linuxNwb', 60:'bow', 62:'eow', 96:'start', 39:'end'}[escaped];
       if (assertion) return {kind:'assert', assertion};
       if (escaped === 119 || escaped === 87) return character([[95,95]], ['alnum'], escaped === 87);
@@ -306,7 +314,7 @@ class Parser {
       const b = this.peek();
       if (b === 40) {
         ++this.at; ++this.groups;
-        stack.push({ parts, choices }); parts = []; choices = [];
+        stack.push({ parts, choices, group:this.groups, entry:this.closedGroups, alternatives:0 }); parts = []; choices = [];
         if (stack.length > 10000) fail(REG_ESPACE);
       } else if (!b || b === 124 || b === 41 && stack.length) {
         if (this.native && !this.linux && !parts.length && !(b===41 && stack.length && !choices.length)) {
@@ -314,15 +322,24 @@ class Parser {
           fail(14);
         }
         choices.push(branch(parts)); parts = [];
-        if (b === 124) { ++this.at; continue; }
+        if (b === 124) {
+          const parent = stack.at(-1);
+          if (parent) parent.alternatives |= this.closedGroups;
+          this.closedGroups = parent?.entry ?? 0;
+          ++this.at; continue;
+        }
         const result = alternative(choices);
         if (!b) {
           if (stack.length) fail(REG_EPAREN);
           return result;
         }
         ++this.at;
-        ({ parts, choices } = stack.pop());
-        parts.push(this.repetitions(result));
+        const parent = stack.pop();
+        ({ parts, choices } = parent);
+        this.closedGroups |= parent.alternatives;
+        const capture = this.trackCaptures && parent.group <= 9;
+        if (capture) this.closedGroups |= 1 << parent.group;
+        parts.push(this.repetitions(capture ? {kind:'capture', group:parent.group, child:result} : result));
       } else {
         const atom = this.atom();
         parts.push(this.repetitions(atom, atom.kind === 'assert'));
@@ -397,6 +414,7 @@ function compileNfa(root) {
         const id = add({ ...node, out: [] }), position = { id, assertions: 0 };
         return { nullable: false, empty: 0, first: [position], last: [position] };
       }
+      case 'capture': return emit(node.child);
       case 'concat': return node.parts.map(emit).reduce(concat);
       case 'alt': return node.parts.map(emit).reduce(union);
       case 'repeat': {
@@ -441,7 +459,7 @@ export function compilePosixRegex(pattern, flags = REG_EXTENDED | REG_NOSUB, nat
   const bytes = cBytes(pattern);
   try {
     const parser = new Parser(bytes, native), root = parser.parse();
-    const compiled = compileNfa(root), handle = Object.freeze({});
+    const compiled = parser.hasBackreference ? {root} : compileNfa(root), handle = Object.freeze({});
     handles.set(handle, { ...compiled, groups: parser.groups });
     return { status: REG_OK, handle, error: posixRegexError(REG_OK) };
   } catch (error) {
@@ -482,6 +500,74 @@ function characterMatches(state, c) {
   return state.negate ? !result : result;
 }
 
+// A backreference can consume different lengths at the same input position.
+// Keep each distinct set of capture boundaries until the rest of the pattern matches.
+function matchBackreferences(root, bytes, flags) {
+  function add(states, pos, captures) {
+    states.set(pos + ':' + captures.join(','), {pos, captures});
+  }
+  function advance(node, states) {
+    if (node.kind === 'concat') {
+      for (const part of node.parts) {
+        states = advance(part, states);
+        if (!states.size) break;
+      }
+      return states;
+    }
+    const next = new Map();
+    if (node.kind === 'alt') {
+      for (const part of node.parts)
+        for (const [key, state] of advance(part, states)) next.set(key, state);
+    } else if (node.kind === 'repeat') {
+      for (let count = 0; states.size; ++count) {
+        if (count >= node.min) {
+          for (const [key, state] of states) {
+            if (node.max < 0 && next.has(key)) states.delete(key);
+            else next.set(key, state);
+          }
+        }
+        if (count === node.max || !states.size) break;
+        states = advance(node.child, states);
+      }
+    } else for (const [key, state] of states) {
+      const {pos, captures} = state;
+      switch (node.kind) {
+        case 'empty': next.set(key, state); break;
+        case 'assert':
+          if (assertionMatches(node.assertion, pos, bytes, flags)) next.set(key, state);
+          break;
+        case 'char':
+          if (pos < bytes.length && characterMatches(node, codeUnit(bytes[pos]))) add(next, pos + 1, captures);
+          break;
+        case 'capture':
+          for (const end of advance(node.child, new Map([[key, state]])).values()) {
+            const saved = end.captures.slice();
+            saved[2 * node.group] = pos;
+            saved[2 * node.group + 1] = end.pos;
+            add(next, end.pos, saved);
+          }
+          break;
+        case 'reference': {
+          const start = captures[2 * node.group], length = captures[2 * node.group + 1] - start;
+          if (pos + length <= bytes.length) {
+            let i = 0;
+            while (i < length && bytes[start + i] === bytes[pos + i]) ++i;
+            if (i === length) add(next, pos + length, captures);
+          }
+          break;
+        }
+      }
+    }
+    return next;
+  }
+  for (let pos = 0; pos <= bytes.length; ++pos) {
+    const initial = new Map();
+    add(initial, pos, []);
+    if (advance(root, initial).size) return REG_OK;
+  }
+  return REG_NOMATCH;
+}
+
 /** Return REG_OK or REG_NOMATCH; no offsets are produced in REG_NOSUB mode.
  * Freed/foreign handles return REG_BADPAT; native use-after-free is undefined. */
 export function execPosixRegex(handle, text, flags = 0) {
@@ -490,6 +576,7 @@ export function execPosixRegex(handle, text, flags = 0) {
   const compiled = handles.get(handle);
   if (!compiled) return REG_BADPAT;
   const bytes = cBytes(text), { states, initial, final } = compiled;
+  if (compiled.root) return matchBackreferences(compiled.root, bytes, flags);
   let active = new Set();
   for (let pos = 0; pos <= bytes.length; ++pos) {
     for (const position of initial)
