@@ -452,18 +452,19 @@ export function extensionGame(env, scope = {}) {
         for (const method of recordedAsyncActions) {
             const name = method.split('.').at(-1);
             const target = method === name ? actions : actions[method.split('.')[0]];
-            const run = name === 'canSee' ? canSee : name === 'passage' ? passage
+            const createsEntity = method === 'monster.create' || method === 'createObject';
+            const run = method === 'monster.create' ? actions.monster.create : name === 'canSee' ? canSee : name === 'passage' ? passage
                 : monsterEffects[method] ? effect(monsterEffects[method]).bind(null, namespace)
                 : name === 'createObject' || name === 'setLock' ? effect(name).bind(null, namespace) : effect(name);
             target[name] = async (...args) => {
                 const callback = history.recording;
                 let result = run(...args);
-                if ((name === 'yn' || name === 'pline' || name === 'passage' || name === 'createObject' || name === 'hurtle') && result instanceof Promise) {
-                    if (callback && name === 'createObject') args = structuredClone(args);
+                if ((name === 'yn' || name === 'pline' || name === 'passage' || createsEntity || name === 'hurtle') && result instanceof Promise) {
+                    if (callback && createsEntity) args = structuredClone(args);
                     result = await result;
                     if (!callback || history.recording !== callback) return result;
                 }
-                if (name === 'createObject' || typeof result === 'boolean' || result === undefined || name === 'yn' && typeof result === 'string')
+                if (createsEntity || typeof result === 'boolean' || result === undefined || name === 'yn' && typeof result === 'string')
                     history.host(owner, method, args, result);
                 else history.discard();
                 return result;
