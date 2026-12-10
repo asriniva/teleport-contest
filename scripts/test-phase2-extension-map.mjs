@@ -29,6 +29,41 @@ async function command(record, keys, messages = []) {
 // Quarry builder must work after importing the supplied checkpoint.
 const initial = JSON.parse(await readFile(fixture, 'utf8'));
 {
+    const record = structuredClone(initial), mod = record.config.jsModules[0];
+    mod.files[mod.entry] = mod.files[mod.entry].replace('export function install(api) {', `export function install(api) {
+        api.on('cmd_before', async command => {
+            if (command !== 'search') return;
+            const x=24, y=5, area=api.selection.area(x,y,x+1,y+1);
+            const results = [await api.des.terrain({selection:area,typ:'F',lit:1})];
+            const cell = (x,y) => api.map.getmap(x,y);
+            const bars = [[x,y],[x+1,y],[x,y+1],[x+1,y+1]].every(([i,j])=>{
+                const tile=cell(i,j); return tile.typ_name==='iron bars' && tile.lit && tile.horizontal;
+            });
+            results.push(await api.des.terrain(x,y,'.'), await api.des.terrain([x+1,y],'#'),
+                await api.des.terrain({x,y:y+1,typ:'T'}), await api.des.terrain({coord:[x+1,y+1],typ:'S'}));
+            const types=[cell(x,y),cell(x+1,y),cell(x,y+1),cell(x+1,y+1)].map(tile=>tile.typ_name);
+            results.push(await api.des.terrain(area,'.'));
+            api.state.set('terrainCheck',[bars,types,results.every(value=>value===undefined),cell(x+1,y+1).typ_name]);
+        });`);
+    const {session} = await importLivesnap(record);
+    try {
+        const start = await session.exportLivesnap();
+        await session.step('s');
+        const changed = await session.exportLivesnap();
+        assert.deepEqual(changed.game.parts.global.extensions[moduleState].moduleState.quendor.terrainCheck,
+            [true,['room','corridor','tree','secret door'],true,'room']);
+        await session.step('\x1a');
+        assert.deepEqual(await session.exportLivesnap(),start);
+        for (const key of '#redo\n') await session.step(key);
+        assert.deepEqual(await session.exportLivesnap(),changed);
+        const resumed = await importLivesnap(changed);
+        try {
+            assert.deepEqual(await session.step('.'),await resumed.session.step('.'));
+            assert.deepEqual(await session.exportLivesnap(),await resumed.session.exportLivesnap());
+        } finally { await resumed.session.close(); }
+    } finally { await session.close(); }
+}
+{
     const wrapped = structuredClone(initial), mod = wrapped.config.jsModules[0];
     mod.files[mod.entry] = mod.files[mod.entry].replace('export function install(api) {', `export function install(api) {
         const hero = api.hero;

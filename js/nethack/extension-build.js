@@ -42,26 +42,49 @@ function executeLua(env,L,source,label,op) {
     } finally { call('lua_settop')(L,top); }
 }
 
-export function runtimeTrap(env,G,...args) {
-    const call = (name,...args) => env.resolve(name)(...args);
+export function runtimeDes(env,G,op) {
     const L = Number(G('gl').luacore);
-    if (!L) throw Error('No runtime Lua state for des.trap');
+    if (!L) throw Error('No runtime Lua state for '+op.name);
     const gx = G('gx'), gy = G('gy'), gc = G('gc');
     const saved = [Number(gc.coder),gx.xstart,gx.xsize,gy.ystart,gy.ysize];
-    const [spec,x,y] = args;
-    const pos = Array.isArray(x) ? x : spec?.coord ?? (spec && typeof spec === 'object' ? [spec.x,spec.y] : [x,y]);
-    const before = new Map();
-    for (let t=G('gf').ftrap; t; t=t.ntrap) before.set(Number(t),[t.ttyp,t.tseen]);
-    env.transport.scoped(() => {
+    return env.transport.scoped(() => {
         const size = env.ctypes.size('struct sp_coder'), coder = env.transport.stackAlloc(size);
         env.services.memset(coder,0,size);
         try {
             [gc.coder,gx.xstart,gx.xsize,gy.ystart,gy.ysize] = [coder,0,80,0,21];
-            executeLua(env,L,'des.trap('+args.map(luaArgument).join(',')+')','des.trap');
+            return executeLua(env,L,op.source,op.name,op);
         } finally {
             [gc.coder,gx.xstart,gx.xsize,gy.ystart,gy.ysize] = saved;
         }
     });
+}
+
+function desOperation(name,values) {
+    const area = selections.get(values[0]) ?? selections.get(values[0]?.selection);
+    return {name,source:'des.'+name+'('+values.map(luaArgument).join(',')+')', ...(area && {area})};
+}
+
+function makeArea(bounds,apply) {
+    const handle = {};
+    const source = 'return selection.area('+bounds.map(luaArgument).join(',')+')';
+    selections.set(handle,apply({name:'selection.area',source}));
+    return handle;
+}
+
+export function runtimeTerrainApi(apply) {
+    return {
+        terrain:async (...values)=>apply(desOperation('terrain',values)),
+        area:(...bounds)=>makeArea(bounds,apply)
+    };
+}
+
+export function runtimeTrap(env,G,...args) {
+    const call = (name,...values) => env.resolve(name)(...values);
+    const [spec,x,y] = args;
+    const pos = Array.isArray(x) ? x : spec?.coord ?? (spec && typeof spec === 'object' ? [spec.x,spec.y] : [x,y]);
+    const before = new Map();
+    for (let t=G('gf').ftrap; t; t=t.ntrap) before.set(Number(t),[t.ttyp,t.tseen]);
+    runtimeDes(env,G,desOperation('trap',args));
     for (let t=G('gf').ftrap; t; t=t.ntrap) {
         const previous = before.get(Number(t));
         if (!previous || t.ttyp!==previous[0] || t.tseen!==previous[1] || (t.tx===pos[0] && t.ty===pos[1]))
@@ -136,7 +159,6 @@ export function buildExtensionLevel(env, L, filename, installed, moduleId, level
 }
 
 function runBuilder(filename, installed, moduleId, level, nativeTypes, record) {
-    const args = (op,values) => 'des.' + op + '(' + values.map(luaArgument).join(',') + ')';
     const des = Object.fromEntries(desNames.map(name => [name,(...values) => {
         if (name === 'map_description') {
             const {x, y, ...rest} = values[0];
@@ -151,10 +173,9 @@ function runBuilder(filename, installed, moduleId, level, nativeTypes, record) {
         }
         const field = name === 'object' || name === 'region' ? 'contents' : name === 'monster' ? 'inventory' : undefined;
         const callback = field && values[0]?.[field];
-        if (selections.has(values[0])) return record({name,source:args(name,values),area:selections.get(values[0])});
-        if (typeof callback !== 'function') return record({name,source:args(name,values),type});
+        if (typeof callback !== 'function') return record({...desOperation(name,values),type});
         values[0] = {...values[0],[field]:true};
-        const entity = record({name,source:args(name,values),type,hasContents:true});
+        const entity = record({...desOperation(name,values),type,hasContents:true});
         return (async () => {
             try {
                 if (entity) await callback(entity);
@@ -165,12 +186,7 @@ function runBuilder(filename, installed, moduleId, level, nativeTypes, record) {
         })();
     }]));
     const api = Object.assign(Object.create(installed.apis.get(moduleId)), {
-        des, selection:{area(...bounds) {
-            const handle = {};
-            const source = 'return selection.area(' + bounds.map(luaArgument).join(',') + ')';
-            selections.set(handle,record({name:'selection.area',source}));
-            return handle;
-        }},
+        des, selection:{area:(...bounds)=>makeArea(bounds,record)},
         rn2:bound=>record({name:'rn2',bound})
     });
     return level.build(api);
