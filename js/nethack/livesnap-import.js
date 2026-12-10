@@ -225,6 +225,8 @@ function installPlayer(env, global) {
         const pet = {kitten:'c','little dog':'d',pony:'h'};
         requireValue(Object.hasOwn(pet,p.preferredPet),'preferred pet');
         G('gp').preferred_pet = pet[p.preferredPet].charCodeAt(0);
+    } else if (G('gp').preferred_pet !== 'n'.charCodeAt(0)) {
+        G('gp').preferred_pet = 0;
     }
     env.memory.view.setBigInt64(env.requireGlobal('ubirthday'),BigInt(Date.parse(global.time.birthDatetime)/1000),true);
     G('svm').moves = BigInt(global.time.moves);

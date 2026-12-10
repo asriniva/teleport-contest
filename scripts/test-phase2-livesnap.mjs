@@ -6,6 +6,21 @@ import { createSession, importLivesnap } from '../phase2-adapter.mjs';
 const load = async path => JSON.parse(await readFile(new URL('../phase2/example/'+path, import.meta.url)));
 const example = await load('session.json');
 const base = await load('base.livesnap.json');
+for (const [configured, saved, shown] of [
+    ['dog', null, 'random'], ['horse', undefined, 'random'], ['none', null, 'none'], ['dog', 'kitten', 'cat'],
+]) {
+    const record = structuredClone(base);
+    record.config.nethackrc += 'OPTIONS=pettype:' + configured + '\n';
+    if (saved !== undefined) record.game.parts.global.player.preferredPet = saved;
+    const {session} = await importLivesnap(record);
+    try {
+        assert.equal((await session.exportLivesnap()).game.parts.global.player.preferredPet ?? null, saved ?? null);
+        let view;
+        for (const key of '#optionsfull\n' + ' '.repeat(5)) view = await session.step(key);
+        const rows = view.screen.cells.map(row => row.map(cell => cell.ch).join('').trim());
+        assert.equal(rows.find(row => row.startsWith('pettype'))?.replace(/\s+/g, ' '), 'pettype [' + shown + ']');
+    } finally { await session.close(); }
+}
 {
     const record = structuredClone(base), presentation = record.game.parts.presentation;
     delete record.game.parts.presentation;
