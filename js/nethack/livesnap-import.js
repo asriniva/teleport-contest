@@ -49,7 +49,7 @@ function validateMapDescriptions(part, isLevel) {
     }
 }
 
-function sameModule(installed, saved) {
+export function sameModule(installed, saved) {
     if (!installed || installed.id !== saved.id || installed.entry !== saved.entry ||
         !object(installed.files) || !object(saved.files)) return false;
     return Object.keys(installed.files).length === Object.keys(saved.files).length &&

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { importLivesnap } from '../phase2-adapter.mjs';
+import { createSession, importLivesnap } from '../phase2-adapter.mjs';
 
 const record = JSON.parse(fs.readFileSync('phase2/example/quendor.livesnap.json'));
 const mod = record.config.jsModules[0];
@@ -119,3 +119,45 @@ try {
     const page = await notices.session.step('o');
     assert.match(page.screen.cells[0].map(cell => cell.ch).join(''), /^Quendor depicts scenes based on Zork/);
 } finally { await notices.session.close(); }
+
+// Native save files are reopened by a fresh launch with the modules enabled in the save.
+{
+    const base = JSON.parse(fs.readFileSync('phase2/example/quendor.livesnap.json'));
+    const stored = new Map();
+    const storage = {getItem:key => stored.get(key) ?? null, setItem:(key,value) => stored.set(key,value)};
+    const game = await importLivesnap(base,base.config,{storage});
+    let before;
+    try {
+        for (const key of 'hly') await game.session.step(key);
+        before = await game.session.exportLivesnap();
+        let o = await game.session.step('S');
+        assert.equal(o.phase,'prompt');
+        o = await game.session.step('y');
+        for (let i=0; i<12 && o.phase==='prompt'; ++i) o = await game.session.step(' ');
+        assert.equal(o.phase,'terminal');
+    } finally { await game.session.close(); }
+
+    const config = {...base.config, nethackrc:base.config.nethackrc.replace('mods:quendor','mods:none')};
+    const changed = structuredClone(config.jsModules);
+    changed[0].files[changed[0].entry] += '\n// changed saved module';
+    for (const jsModules of [[],changed])
+        await assert.rejects(createSession({...config,jsModules},{storage}), /module in native save/);
+    const resumed = await createSession(config,{storage});
+    try {
+        let o = resumed.observation;
+        for (let i=0; i<20 && o.phase==='prompt'; ++i) {
+            const text = o.screen.cells.map(row => row.map(cell => cell.ch).join('')).join('\n');
+            o = await resumed.session.step(text.includes('keep the save file?') ? 'n' : ' ');
+        }
+        assert.equal(o.phase,'command');
+        const after = await resumed.session.exportLivesnap();
+        const modules = 'ai.mazesofmenace.phase2.modules.v1';
+        assert.deepEqual(after.config.jsModules,before.config.jsModules);
+        assert.deepEqual(after.game.parts.global.extensions[modules],before.game.parts.global.extensions[modules]);
+        assert.deepEqual(after.game.manifest.levels,before.game.manifest.levels);
+        const landmarks = 'ai.mazesofmenace.phase2.map-descriptions.v1';
+        for (const {levelId} of before.game.manifest.levels)
+            assert.deepEqual(after.game.parts[levelId]?.extensions?.[landmarks],before.game.parts[levelId].extensions?.[landmarks]);
+        await resumed.session.step('s');
+    } finally { await resumed.session.close(); }
+}

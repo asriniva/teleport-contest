@@ -7,6 +7,7 @@ import { canonicalRng, decodeFrame } from './js/phase2-observation.js';
 import { enableLevelCapture, exportLivesnap } from './js/nethack/livesnap-export.js';
 
 import { createCallbackHistory, canReplayEffect } from './js/nethack/extension-callback-history.js';
+import { attachExtensionSave } from './js/nethack/extension-save.js';
 import { buildExtensionImports, createExtensionCatalogue } from './js/nethack/extensions.js';
 import { validateLivesnap, restoreLivesnap } from './js/nethack/livesnap-import.js';
 
@@ -117,6 +118,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
 
     function attachExtensions(env) {
         const catalogue = env.extensions = createExtensionCatalogue(config.jsModules);
+        attachExtensionSave(env);
         env.prepareExtensions = () => {
             if (catalogue.installed) return;
             const selected = catalogue.enabledConfig();
@@ -175,7 +177,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                         && call.value && (call.key.startsWith('level:') || call.value.ops.every(canReplayEffect)))) {
                     const original = moduleScope;
                     suspend(buildExtensionImports(knownSelection.selected).then(namespaces =>
-                        catalogue.reconstruct(original, namespaces, prefix, identities)).then(fresh => {
+                        catalogue.reconstruct(original, namespaces, prefix, identities ?? env.savedExtensionState)).then(fresh => {
                         redoRuntime = { shared: catalogue, opened };
                         moduleScope = fresh;
                     }, restartScope));
