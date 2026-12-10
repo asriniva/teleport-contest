@@ -212,9 +212,10 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     let replayPoint, nextCapture;
     function rememberReplayPoint(leaving = false, exportedText) {
         if (exportedText) {
-            // Undo reached farther back than either checkpoint. Its export can serve a later branch.
-            if (!replayPoint || position === history.length - 1 || replayPoint.size + exportedText.length > exportBudget
-                || nextKey >= (replayPoint.previous ?? replayPoint).prefix.length || !lastRead?.frame
+            // Keep the first verified export, or an export reached by undoing past both checkpoints.
+            if (replayPoint && (position === history.length - 1 || replayPoint.size + exportedText.length > exportBudget
+                || nextKey >= (replayPoint.previous ?? replayPoint).prefix.length)) return;
+            if ((!nextKey && !replayPoint) || !lastRead?.frame
                 || !matchesBoundary(lastRead, true, history[position].frame, history[position].rng)) return;
         } else {
             // A level-leave listener rewinds to the boundary before the file write.
@@ -235,14 +236,14 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             const text = exportedText ?? serializeLivesnap(opened.program, config, {screen:decodeFrame(history[position].frame),
                 inputSequence:BigInt(checkpoint?.game.manifest.checkpoint.inputSequence ?? 0) + BigInt(nextKey)});
             const booleanOptions = env.booleanOptionValues(), size = text.length + disk.length + booleanOptions.length;
-            if (size > exportBudget || (exportedText && replayPoint.size + size > exportBudget)) return;
+            if (size > exportBudget || (exportedText && replayPoint && replayPoint.size + size > exportBudget)) return;
             const record = JSON.parse(text), parts = validateLivesnap(record, config);
             // Public saves canonicalize this host marker even if the module changed it.
             const markers = parts.enabledModules.map(id => [id, structuredClone(store.readState(id, '__host_enabled'))]);
             const point = {record, parts, size, disk, prefix:keys.slice(0,nextKey), frame:history[position].frame, rng:history[position].rng, markers,
                 booleanOptions, travelMode:gameGlobals(env)('iflags','struct instance_flags').getloc_travelmode,
                 reflections:env.captureReflections(), extensionIndex, last:extensionCalls[extensionIndex - 1]};
-            if (exportedText) replayPoint.previous = point;
+            if (exportedText && replayPoint) replayPoint.previous = point;
             else {
                 if (replayPoint && replayPoint.size + size <= exportBudget)
                     point.previous = {...replayPoint, previous:undefined};
