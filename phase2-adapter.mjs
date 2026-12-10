@@ -15,6 +15,8 @@ import { validateLivesnap, restoreLivesnap } from './js/nethack/livesnap-import.
 
 // NetHack consults these generator flags again when a gameplay callback places ice.
 const terrainBuilderFlags = ['sp_lev.splev_init_present','sp_lev.icedpools'];
+const wizardOptionFields = ['debug_hunger','debug_mongen','debug_overwrite_stairs','menu_tab_sep','mon_polycontrol',
+    'mon_telecontrol','sanity_check','trav_debug','wizmgender','wizweight'];
 const crashTextOptions = ['crash_name','crash_email'];
 const stateKey = 'vfs:/teleport-standalone-state.json';
 const resumableEndTurnActions = new Set(['stateWrite', 'rn2', 'displayRn2', 'step', 'shove', 'pline', 'reflect', 'unreflect', 'setDescription', 'reveal', 'setStructure']);
@@ -282,11 +284,11 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             // Public saves canonicalize this host marker even if the module changed it.
             const markers = parts.enabledModules.map(id => [id, structuredClone(store.readState(id, '__host_enabled'))]);
             const flags = gameGlobals(env)('iflags','struct instance_flags');
+            parts.wizardFlags = Object.fromEntries(wizardOptionFields.map(name => [name,flags[name]]));
             const point = {record, parts, size, disk, exportToken:history[position].exportToken ??= Symbol(),
                 prefix:keys.slice(0,nextKey), frame:history[position].frame, rng:history[position].rng, markers,
                 configuredOptions:env.memory.HEAPU8.slice(optionMarkers, optionMarkers + booleanOptions.length),
                 booleanOptions, crashText, crashUrlMax:crash.crash_urlmax, travelMode:flags.getloc_travelmode,
-                wizardFlags:{wizweight:flags.wizweight, debug_hunger:flags.debug_hunger, debug_mongen:flags.debug_mongen, debug_overwrite_stairs:flags.debug_overwrite_stairs},
                 terrainFlags:terrainBuilderFlags.map(name=>env.memory.HEAPU8[env.requireGlobal(name)]),
                 reflections:env.captureReflections?.(), extensionIndex, last:extensionCalls[extensionIndex - 1]};
             let retainedSize = size;
@@ -606,7 +608,6 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 env.startupGlyphMemo = startupGlyphMemo;
                 const frame = restoreLivesnap(opened.program, pointBeforeWrite.parts, pointBeforeWrite.record);
                 restoringReplayPoint = false;
-                Object.assign(gameGlobals(env)('iflags','struct instance_flags'), pointBeforeWrite.wizardFlags);
                 if (env.booleanOptionValues() !== pointBeforeWrite.booleanOptions)
                     throw new Error('Replay checkpoint changed boolean options');
                 if (frame.screen !== pointBeforeWrite.frame.screen

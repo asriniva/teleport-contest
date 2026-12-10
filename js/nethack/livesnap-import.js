@@ -431,6 +431,7 @@ export function installLivesnapCore(program, saved, resumeModuleLoad = false) {
     G('svt').timer_id=BigInt(global.identity.nextTimer);
     G('gy').youmonst.cham=hero.mcham;
     env.resolve('set_uasmon')();
+    if (saved.wizardFlags) Object.assign(G('iflags','struct instance_flags'), saved.wizardFlags);
     env.resolve('reset_glyphmap')(2);
     env.resolve('max_rank_sz')();
     env.resolve('vision_reset')();
