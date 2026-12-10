@@ -81,7 +81,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         const captured = { restore: retry, extensionIndex };
         recentCommands.delete(point);
         recentCommands.set(point, captured);
-        if (recentCommands.size > 4) recentCommands.delete(recentCommands.keys().next().value);
+        if (recentCommands.size > (config.jsModules?.length ? 4 : 8)) recentCommands.delete(recentCommands.keys().next().value);
         // Counts and prompts change how often we capture. Keep the older
         // checkpoints spread across the retained moves regardless of that rate.
         const cutoff = history[position - Math.ceil(limit / 6)];
