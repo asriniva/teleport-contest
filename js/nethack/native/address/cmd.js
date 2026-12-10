@@ -3669,7 +3669,7 @@ function there_cmd_menu_self(win,x,y,act)
         let otmp=C.cell(((A56(A111(C.svl))+Number(x)*(8*21))+Number(y)*8),"struct obj *").value;
         C.variadic(105,buf,C.literal("Pick up %s"),(R158(A132(otmp))?C.literal("items"):C.doname(otmp)));
         (mcmd_addmenu(win,C.MCMD_PICKUP,buf),(K=C.i32((K+1))));
-        if((Number(!!(Number(C.i32(R133(otmp))>=C.LARGE_BOX)&&Number(C.i32(R133(otmp))<=C.BAG_OF_TRICKS))))) {
+        if(((Number(!!(Number(C.i32(R133(otmp))>=C.LARGE_BOX)&&Number(C.i32(R133(otmp))<=C.BAG_OF_TRICKS))) || C.extensionBox?.(R133(otmp))))) {
             C.variadic(106,buf,C.literal("Loot %s"),C.doname(otmp));
             (mcmd_addmenu(win,C.MCMD_LOOT,buf),(K=C.i32((K+1))));
             C.variadic(107,buf,C.literal("Tip %s"),C.doname(otmp));
@@ -4122,7 +4122,7 @@ function domouseaction()
                 cmdq_add_ec(C.CQ_CANNED,C.functionPointer("dodown"));
                 return 0;
             } else if(Number(((o=(C.cell(((A56(A111(C.svl))+Number(R177(C.u))*(8*21))+Number(R178(C.u))*8),"struct obj *").value)))!=0)) {
-                cmdq_add_ec(C.CQ_CANNED,((Number(!!(Number(C.i32(R133(o))>=C.LARGE_BOX)&&Number(C.i32(R133(o))<=C.BAG_OF_TRICKS))))?C.functionPointer("doloot"):C.functionPointer("dopickup")));
+                cmdq_add_ec(C.CQ_CANNED,(((Number(!!(Number(C.i32(R133(o))>=C.LARGE_BOX)&&Number(C.i32(R133(o))<=C.BAG_OF_TRICKS))) || C.extensionBox?.(R133(o))))?C.functionPointer("doloot"):C.functionPointer("dopickup")));
                 return 0;
             } else {
                 cmdq_add_ec(C.CQ_CANNED,C.functionPointer("donull"));

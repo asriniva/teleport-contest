@@ -27,10 +27,29 @@ async function useItem(type, keys, configure) {
         await session.close();
     }
 }
+for (const [type, knownContents, open, tip] of [
+    ['large box', false, true, true],
+    ['mod:quendor:jeweled_egg', false, true, true],
+    ['mod:quendor:jeweled_egg', true, true, false],
+    ['mod:quendor:folded_raft', false, false, false],
+]) {
+    const save = structuredClone(fixture);
+    const item = Object.values(save.game.parts.global.entities.objects).find(obj => obj.inventoryLetter === 'd');
+    Object.assign(item, {type, knownContents, quantity:'1'});
+    const {session} = await importLivesnap(save);
+    try {
+        await session.step('i');
+        const {screen} = await session.step('d');
+        const rows = screen.cells.map(row => row.map(cell => cell.ch).join(''));
+        assert.equal(rows.some(row => row.includes('Open this container')), open, type);
+        assert.equal(rows.some(row => row.includes('Tip all the contents')), tip, type);
+    } finally { await session.close(); }
+}
 for (const keys of ['ad', '#invoke\nd']) {
     const result = await useItem('mod:quendor:jeweled_egg', keys, (item, global) => {
         item.artifact = 'mod:quendor:egg_artifact';
         item.nameSource = 'artifact';
+        item.extra.givenName = 'The Jewel-Encrusted Egg';
         item.condition.broken = true;
         global.progress.artifacts[item.artifact] = {exists:true,found:true};
     });
@@ -69,6 +88,7 @@ function lockedEgg(_,global,level) {
     egg.type = 'mod:quendor:jeweled_egg';
     egg.artifact = 'mod:quendor:egg_artifact';
     egg.nameSource = 'artifact';
+    egg.extra.givenName = 'The Jewel-Encrusted Egg';
     egg.condition.locked = true;
     global.progress.artifacts[egg.artifact] = {exists:true,found:true};
 }

@@ -5017,8 +5017,8 @@ export function there_cmd_menu_self(win, x, y, act)
         let otmp = C.cell(((C.field(C.field(C.svl, "instance_globals_saved_l", "level").address, "dlevel_t", "objects").address + Number(x) * (8 * 21)) + Number(y) * 8), "struct obj *").value;
         C.variadic(105, buf, C.literal("Pick up %s"), (C.field(C.field(otmp, "obj", "v").address, "vptrs", "v_nexthere").value ? C.literal("items") : C.doname(otmp)));
         (mcmd_addmenu(win, C.MCMD_PICKUP, buf), (K = C.i32((K + 1))));
-        if ((Number(!!(Number(C.i32(C.field((otmp), "obj", "otyp").value) >= C.LARGE_BOX)
-            && Number(C.i32(C.field((otmp), "obj", "otyp").value) <= C.BAG_OF_TRICKS))))) {
+        if (((Number(!!(Number(C.i32(C.field((otmp), "obj", "otyp").value) >= C.LARGE_BOX)
+            && Number(C.i32(C.field((otmp), "obj", "otyp").value) <= C.BAG_OF_TRICKS))) || C.extensionBox?.(C.field(otmp, "obj", "otyp").value)))) {
             C.variadic(106, buf, C.literal("Loot %s"), C.doname(otmp));
             (mcmd_addmenu(win, C.MCMD_LOOT, buf), (K = C.i32((K + 1))));
             C.variadic(107, buf, C.literal("Tip %s"), C.doname(otmp));
@@ -5491,8 +5491,8 @@ export function domouseaction()
                 cmdq_add_ec(C.CQ_CANNED, C.functionPointer("dodown"));
                 return 0;
             } else if (Number(((o = (C.cell(((C.field(C.field(C.svl, "instance_globals_saved_l", "level").address, "dlevel_t", "objects").address + Number(C.field(C.u, "you", "ux").value) * (8 * 21)) + Number(C.field(C.u, "you", "uy").value) * 8), "struct obj *").value))) != 0)) {
-                cmdq_add_ec(C.CQ_CANNED, ((Number(!!(Number(C.i32(C.field((o), "obj", "otyp").value) >= C.LARGE_BOX)
-                    && Number(C.i32(C.field((o), "obj", "otyp").value) <= C.BAG_OF_TRICKS)))) ? C.functionPointer("doloot") : C.functionPointer("dopickup")));
+                cmdq_add_ec(C.CQ_CANNED, (((Number(!!(Number(C.i32(C.field((o), "obj", "otyp").value) >= C.LARGE_BOX)
+                    && Number(C.i32(C.field((o), "obj", "otyp").value) <= C.BAG_OF_TRICKS))) || C.extensionBox?.(C.field(o, "obj", "otyp").value))) ? C.functionPointer("doloot") : C.functionPointer("dopickup")));
                 return 0;
             } else {
                 cmdq_add_ec(C.CQ_CANNED, C.functionPointer("donull"));
