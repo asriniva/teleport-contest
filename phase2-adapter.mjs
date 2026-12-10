@@ -256,13 +256,14 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             let retainedSize = size;
             const retained = [];
             for (const prior of replayPoints) {
+                if (retained.length >= 2) {
+                    // Keep the nearest predecessor of the oldest move, or our earliest departure.
+                    const oldest = history[0].end;
+                    if (exportedText || retained.length === 3 || retained.at(-1).prefix.length <= oldest) break;
+                    if (prior.prefix.length > oldest && prior !== replayPoints.at(-1)) continue;
+                }
                 retainedSize += prior.size;
                 if (retainedSize > exportBudget) break;
-                if (retained.length >= 2) {
-                    // Keep one earlier departure if the oldest reachable move still needs it.
-                    const oldest = history[0].end;
-                    if (exportedText || retained.at(-1).prefix.length <= oldest || prior.prefix.length > oldest) break;
-                }
                 retained.push(prior);
             }
             replayPoints = retained;
