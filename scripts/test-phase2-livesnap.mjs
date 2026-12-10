@@ -194,6 +194,14 @@ for (const [configured, saved, shown] of [
         await advance(session, wish);
         const after = await session.exportLivesnap();
         assert.ok(after.game.parts.global.entities.objects['object:4294967295']);
+        for (const [id, count, onIce] of [
+            ['object:49', 8, false], ['object:49', -1, false], ['object:49', 1, true],
+            ['object:4294967295', 0, true], ['object:4294967295', 1, false],
+        ]) {
+            const invalid = structuredClone(after);
+            Object.assign(invalid.game.parts.global.entities.objects[id].condition, {rechargeCount:count, onIce});
+            await assert.rejects(importLivesnap(invalid), /object recharge count or ice state/);
+        }
         const inputs = sequence + BigInt(wish.length);
         assert.equal(after.game.manifest.checkpoint.inputSequence, String(inputs));
         assert.equal(after.game.manifest.generation, String(inputs + 1n));
