@@ -240,6 +240,14 @@ export function writePresentation(env, presentation, global) {
     const drawn = presentation?.drawnGlyphs;
     call('docrt_flags', drawn == null ? 0 : 1);
     if (drawn != null) {
+        // Replaying saved glyphs skips the redraw that remembers which cells to erase next.
+        const hero = global.hero;
+        const view = hero.swallowing.active ? 'swallowed'
+            : hero.inWater && hero.level !== global.dungeon.levelAnchors.waterPlane ? 'under_water' : null;
+        if (view) {
+            m.view.setInt16(env.requireGlobal('display.'+view+'.lastx'),hero.position[0],true);
+            m.view.setInt16(env.requireGlobal('display.'+view+'.lasty'),hero.position[1],true);
+        }
         const overlay=new Map(drawn.map(({x,y,glyph})=>[80*y+x,glyphNumber(glyph)]));
         const locations=G('svl').level.locations;
         for(let y=0;y<21;y++)for(let x=1;x<80;x++)call('show_glyph',x,y,overlay.get(80*y+x)??locations[x][y].glyph);

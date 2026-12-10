@@ -100,6 +100,15 @@ try {
     while (observation.phase === 'prompt') observation = await session.step(' ');
     const swallowed = await session.exportLivesnap(), hero = swallowed.game.parts.global.hero;
     assert.equal(hero.swallowing.active,true);
+    const {program} = launch(()=>32);
+    restoreLivesnap(program,validateLivesnap(swallowed),swallowed);
+    const env = program.environment, G = gameGlobals(env);
+    const [cx,cy] = hero.position, row = G('gg').gbuf[cy];
+    const unexplored = row[cx-2].glyphinfo.glyph;
+    assert.notEqual(row[cx-1].glyphinfo.glyph,unexplored);
+    G('u','struct you').ux = cx+1;
+    env.resolve('swallowed')(0);
+    assert.equal(row[cx-1].glyphinfo.glyph,unexplored);
     for (const key of ['ball','chain']) {
         const id = hero.punishment[key].$ref.split('/').at(-1);
         assert.deepEqual(swallowed.game.parts.global.entities.objects[id].placement,{kind:'free'});
