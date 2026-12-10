@@ -481,11 +481,11 @@ export function extensionGame(env, scope = {}) {
             remove:asyncEffect('monsterRemove',namespace),
         },
         passage: async text => passage(text),
+        consume:asyncEffect('consume'),
         ...(history && recordedActions(owner)),
         transfer:asyncEffect('transfer',owner),
         sendObject:asyncEffect('sendObject',owner),
         createObject:asyncEffect('createObject',namespace),
-        consume:asyncEffect('consume'),
         markPrize:id=>effect('markPrize')(owner,id),
         setLock:asyncEffect('setLock',namespace)});
     return {apiFor,dispatch,captureCommand,recordStateWrite:(id,key,value)=>journals.at(-1)?.ops.push({name:'stateWrite',args:[id,key,value]})};
