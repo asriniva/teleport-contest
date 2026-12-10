@@ -788,9 +788,10 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                     const page = head.wait.page;
                     const pageReturn = code === 10 && page?.file && page.destroyed === undefined
                         && pendingSpaces[1]?.wait.page?.window === page.window;
-                    // Space and Enter both close this single-page menu. The next
-                    // message wait has already reset the tty response byte.
-                    const menuSpace = code === 32 && head.wait.previewKey === '\n' && pendingSpaces[1]?.wait.message;
+                    // The next message wait resets morc. At a map cursor, retain the actual menu key.
+                    const cursorAfterMenu = pendingSpaces.length === 1 && pendingPhase === 'prompt' && !!waiting.travelCursor;
+                    const menuSpace = code === 32 && (pendingSpaces[1]?.wait.message || cursorAfterMenu)
+                        && head.wait.acceptMenuSpace(cursorAfterMenu);
                     const acknowledged = menuSpace || pageReturn || head.wait.acceptMessageReturn(code);
                     const sameKey = code === head.wait.previewKey.charCodeAt(0);
                     if ((sameKey && key !== head.wait.previewKey) || closedPage || acknowledged) {
