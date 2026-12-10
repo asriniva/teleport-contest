@@ -1,6 +1,6 @@
 import { createNativeRecordViews } from './native/record-views.js';
 import { readSavedTerrain, writeSavedTerrain } from './livesnap-level.js';
-import { enums, enumIndex, enumKey, gameGlobals, decodeNativeText, encodeNativeText } from './livesnap-state.js';
+import { enums, enumIndex, enumKey, gameGlobals, decodeNativeText, encodeNativeText, savedLedger } from './livesnap-state.js';
 
 const losses = ['none', 'other', 'dropped', 'stolen', 'destroyed'];
 const speeds = ['normal', 'slowed', 'fast'];
@@ -73,7 +73,7 @@ function levelAddress(env,dnum,dlevel){
     return {levelId:'level:'+ledger,ledger,depth:d.depth_start+dlevel-1,dungeon:env.memory.readString(d.dname.address)};
 }
 function nativeLevel(env,id){
-    const ledger=Number(id.slice(6));
+    const ledger=savedLedger(env,id);
     return [env.resolve('ledger_to_dnum')(ledger),env.resolve('ledger_to_dlev')(ledger)];
 }
 function migrateObject(env,c,p,writing){
@@ -278,7 +278,7 @@ function monsterExtra(env,c,row,writing,allocate){
     if(!writing&&c.mextra?.mgivenname)extra.givenName=decodeNativeText(env.memory.readString(c.mextra.mgivenname));
     function level(p,r,key){
         if(writing){
-            const ledger=Number(r[key].slice(6));
+            const ledger=savedLedger(env,r[key]);
             p.dnum=env.resolve('ledger_to_dnum')(ledger);p.dlevel=env.resolve('ledger_to_dlev')(ledger);
         }else r[key]='level:'+env.resolve('ledger_no')(p.address);
     }

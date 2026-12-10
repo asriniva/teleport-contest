@@ -1,7 +1,7 @@
 // World tables which remain mutable after NetHack initializes its ruleset.
 import { createNativeRecordViews } from './native/record-views.js';
 import { readCemetery, writeCemetery } from './livesnap-level.js';
-import { enums, enumKey, enumIndex, decodeNativeText, encodeNativeText } from './livesnap-state.js';
+import { enums, enumKey, enumIndex, decodeNativeText, encodeNativeText, savedLedger } from './livesnap-state.js';
 
 const objectSlots = [...enums.object, ...enums.objectAppearance].sort((a,b) => a.cIndex-b.cIndex);
 const spellDirections = ['not applicable','non-directional','immediate','ray'];
@@ -309,7 +309,7 @@ export function transferWorld(environment, saved) {
         return raw.dlevel && raw.dnum<names.length ? 'level:'+(svd.dungeons[raw.dnum].ledger_start+raw.dlevel) : null;
     }
     function writeLevel(raw,id) {
-        const ledger=Number(id?.slice(6)??0), i=byLedger(ledger);
+        const ledger=id == null ? 0 : savedLedger(environment,id), i=byLedger(ledger);
         raw.dnum=i<0?0:i;raw.dlevel=i<0?0:ledger-svd.dungeons[i].ledger_start;
     }
     const anchors={oracle:'oracle',bigRoom:'bigroom',rogueLevel:'rogue',medusa:'medusa',castle:'stronghold',

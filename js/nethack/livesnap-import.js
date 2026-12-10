@@ -7,7 +7,7 @@ import { transferCallbacks } from './livesnap-callbacks.js';
 import { installNativeTypes } from './extension-types.js';
 import { installMapDescriptions, mapDescriptionExtension } from './map-descriptions.js';
 import { createNativeRecordViews } from './native/record-views.js';
-import { decodeNativeText, delayedShapeChanges, enumIndex, enums, gameGlobals, writeRng } from './livesnap-state.js';
+import { decodeNativeText, delayedShapeChanges, enumIndex, enums, gameGlobals, writeRng, savedLedger } from './livesnap-state.js';
 import { levelFlags, writeLevelFeatures, writeMap } from './livesnap-level.js';
 import { transferHero } from './livesnap-hero.js';
 import { writePresentation } from './livesnap-presentation.js';
@@ -266,7 +266,7 @@ function installLevel(env, global, wire, actors) {
         const stair=wire.entities.stairs[id];
         const p=V.record('struct stairway',env.memory.calloc(1,env.ctypes.size('struct stairway')));
         [p.sx,p.sy]=stair.position; p.up=Number(!!stair.up); p.isladder=Number(!!stair.ladder); p.u_traversed=Number(!!stair.traversedByHero);
-        const ledger=Number(stair.destinationLevel.slice(6));
+        const ledger=savedLedger(env,stair.destinationLevel);
         const dnum=dungeons.findIndex(d=>ledger>d.ledgerStart && ledger<=d.ledgerStart+d.levelCount);
         requireValue(dnum!==-1,'stair destination '+stair.destinationLevel);
         p.tolev.dnum=dnum; p.tolev.dlevel=ledger-dungeons[dnum].ledgerStart;
