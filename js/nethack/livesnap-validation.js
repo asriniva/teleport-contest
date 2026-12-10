@@ -32,8 +32,14 @@ function compile(modules) {
             tests.push(v=>allowed.has(v));
         }
         if(node.anyOf || node.oneOf){
-            const branches=(node.anyOf??node.oneOf).map(validator);
-            tests.push(node.oneOf?v=>branches.reduce((count,test)=>count+Number(test(v)),0)===1:v=>branches.some(test=>test(v)));
+            const choices=node.anyOf??node.oneOf, branches=choices.map(validator);
+            const kinds=choices.map(choice=>choice.properties?.kind?.const);
+            if(choices.every((choice,i)=>choice.type==='object' && choice.required?.includes('kind') &&
+                typeof kinds[i]==='string' && !groups.some(group=>primitiveSets[group].has(kinds[i]))) &&
+                new Set(kinds).size===kinds.length){
+                const byKind=new Map(kinds.map((kind,i)=>[kind,branches[i]]));
+                tests.push(v=>byKind.get(v?.kind)?.(v)??false);
+            }else tests.push(node.oneOf?v=>branches.reduce((count,test)=>count+Number(test(v)),0)===1:v=>branches.some(test=>test(v)));
         }
         if(node.allOf)tests.push(...node.allOf.map(validator));
         if(node.if){const cond=validator(node.if),then=validator(node.then);tests.push(v=>!cond(v)||then(v));}
