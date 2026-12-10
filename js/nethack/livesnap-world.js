@@ -262,6 +262,14 @@ export function transferWorld(environment, saved) {
     const ordered=writing ? Object.values(dungeon.dungeons).sort((a,b)=>a.ledgerStart-b.ledgerStart) : [];
     for(let i=0;i<count.n_dgns;i++){
         const d=svd.dungeons[i], wire=writing ? ordered[i] : {};
+        if(writing){
+            const {levelCount,entryLevelNumber,reachedLevelNumber,ledgerStart,depthStart}=wire;
+            const previous=ordered[i-1];
+            if(levelCount<1 || levelCount>32 || entryLevelNumber<1 || entryLevelNumber>levelCount ||
+                reachedLevelNumber<0 || reachedLevelNumber>levelCount || depthStart!==(depthStart|0) ||
+                ledgerStart!==(previous ? previous.ledgerStart+previous.levelCount : 0))
+                throw TypeError('Invalid Livesnap dungeon bounds for '+wire.displayName);
+        }
         numbers(d,wire,dungeonFields,writing); flags(d.flags,wire,dungeonFlags,writing); alignment(d.flags,wire);
         for(const [key,field] of [['displayName','dname'],['prototype','proto'],['fillLevel','fill_lvl'],['themedRooms','themerms']]){
             if(writing)storeText(d[field],wire[key]); else wire[key]=text(d[field]);
