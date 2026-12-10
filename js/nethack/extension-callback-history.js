@@ -1,4 +1,7 @@
-export const monsterEffects = { 'monster.remove': 'monsterRemove', 'monster.flee': 'monsterFlee', 'monster.stow': 'monsterStow' };
+export const monsterEffects = {
+    'monster.remove': 'monsterRemove', 'monster.flee': 'monsterFlee', 'monster.stow': 'monsterStow',
+    'monster.take': 'monsterTake', 'monster.name': 'monsterName', 'monster.anger': 'monsterAnger',
+};
 const replayableMonsterEffects = new Set(Object.values(monsterEffects));
 
 export const recordedAsyncActions = ['step', 'shove', 'hurtle', 'moveObject', 'consume', 'createObject', 'setLock', 'teleport', 'pline', 'yn', 'passage', 'map.reflect', 'map.unreflect',
