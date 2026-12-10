@@ -606,12 +606,15 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                     const page = head.wait.page;
                     const pageReturn = code === 10 && page?.file && page.destroyed === undefined
                         && pendingSpaces[1]?.wait.page?.window === page.window;
-                    const acceptedReturn = pageReturn || head.wait.acceptMessageReturn(code);
+                    // Space and Enter both close this single-page menu. The next
+                    // message wait has already reset the tty response byte.
+                    const menuSpace = code === 32 && head.wait.previewKey === '\n' && pendingSpaces[1]?.wait.message;
+                    const acknowledged = menuSpace || pageReturn || head.wait.acceptMessageReturn(code);
                     const sameKey = code === head.wait.previewKey.charCodeAt(0);
-                    if ((sameKey && key !== head.wait.previewKey) || closedPage || acceptedReturn) {
+                    if ((sameKey && key !== head.wait.previewKey) || closedPage || acknowledged) {
                         keys = keys.slice(0,offset) + key + keys.slice(offset+1);
                     }
-                    if (sameKey || closedPage || acceptedReturn) {
+                    if (sameKey || closedPage || acknowledged) {
                         pendingSpaces.shift();
                         if (pendingSpaces.length) return pendingSpaces[0].observation;
                         phase = pendingPhase;
