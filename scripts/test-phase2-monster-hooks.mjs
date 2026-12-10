@@ -29,6 +29,9 @@ function start() {
     return {env,guardian};
 }
 
+// The public level already contains a registered Stone Guardian.
+start().env.resolve('mon_sanity_check')();
+
 async function exercise(invoke,verify) {
     const entries = [];
     for (;;) {
