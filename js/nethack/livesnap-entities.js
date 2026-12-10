@@ -179,13 +179,15 @@ function objectState(env, c, row, placement, writing, commandContext) {
     if(!writing){
         if(c.bypass)residual('bypass',1);
         if(c.usecount && kind!=='novel' && kind!=='spellbook study')residual('usecount',c.usecount);
-        if(c.olocked && !['large box','chest','ice box'].includes(def.baseIndex == null ? def.key : enumKey('object',def.baseIndex))){
-            delete row.condition.locked;residual('olocked',1);
-        }
-        for(const [meaning,field,name] of [['broken','obroken','broken'],['hazard','otrapped','hazardActive']]){
-            if(def.conditionSemantics[meaning]==='none' && c[field]){
-                delete row.condition[name];residual(field,1);
-            }
+    }
+    for(const [name,field,meaningful] of [
+        ['locked','olocked',['large box','chest','ice box'].includes(def.baseIndex == null ? def.key : enumKey('object',def.baseIndex))],
+        ['broken','obroken',def.conditionSemantics.broken !== 'none'],
+        ['hazardActive','otrapped',def.conditionSemantics.hazard !== 'none'],
+    ]){
+        if(!meaningful && c[field]){
+            if(writing)unsupported('object condition '+name);
+            delete row.condition[name];residual(field,1);
         }
     }
     if (kind === 'enchantment' || kind === 'charges') {
@@ -264,6 +266,7 @@ function objectState(env, c, row, placement, writing, commandContext) {
             if (key === 'corpsenm' && row.type === 'boulder' && residue[key]) unsupported('boulder push flag');
             if (!['spe','otrapped','obroken','olocked','bypass','usecount','corpsenm'].includes(key)) unsupported('object residue ' + key);
             c[key] = residue[key];
+            if (['olocked','obroken','otrapped'].includes(key) && c[key] !== residue[key]) unsupported('object condition bit '+key);
         }
     }
     if(writing && placement.kind==='migrating')migrateObject(env,c,placement,true);

@@ -7,6 +7,21 @@ const load = async path => JSON.parse(await readFile(new URL('../phase2/example/
 const example = await load('session.json');
 const base = await load('base.livesnap.json');
 {
+    for (const [id, name, bit] of [['object:49','locked','olocked'], ['object:49','broken','obroken'],
+        ['object:50','hazardActive','otrapped']]) {
+        const record = structuredClone(base), item = record.game.parts.global.entities.objects[id];
+        item.condition[name] = true;
+        await assert.rejects(importLivesnap(record), /object condition/);
+        delete item.condition[name];
+        item.unmodeledState = {[bit]:2};
+        await assert.rejects(importLivesnap(record), /object condition bit/);
+        item.unmodeledState[bit] = 1;
+        const {session} = await importLivesnap(record);
+        try { assert.deepEqual((await session.exportLivesnap()).game.parts.global.entities.objects[id], item); }
+        finally { await session.close(); }
+    }
+}
+{
     const record = structuredClone(base), history = record.game.parts.global.history;
     history.messageRecallOffset = history.messages.length + 1;
     await assert.rejects(importLivesnap(record), /message recall offset/);
