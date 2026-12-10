@@ -201,6 +201,7 @@ function objectState(env, c, row, placement, writing, commandContext) {
         if (writing) c.corpsenm = row.species ? typeIndex(env,'monster',row.species) : -1;
         else if (corpsenm >= 0) row.species = typeKey(env,'monster',corpsenm);
         if (kind === 'egg') {
+            if (writing && row.laidByHero && row.royalJellyUpgraded) unsupported('egg provenance');
             if (writing) c.spe = row.laidByHero ? 1 : row.royalJellyUpgraded ? 2 : 0;
             else if (spe) row[spe === 1 ? 'laidByHero' : 'royalJellyUpgraded'] = true;
         } else if (writing) c.spe = index(genders,row.gender ?? 'unspecified') + (row.historic ? 4 : 0);
@@ -220,6 +221,9 @@ function objectState(env, c, row, placement, writing, commandContext) {
         else if(corpsenm!==0)residual('corpsenm',corpsenm);
     } else if(kind==='tin'){
         if(writing){
+            const contents = row.tinContents === 'spinach' ? 'spinach' : row.species ? 'monster' : 'empty';
+            if (contents !== row.tinContents || (contents !== 'monster' && row.preparation != null))
+                unsupported('tin contents or preparation');
             c.corpsenm=row.species ? typeIndex(env,'monster',row.species) : -1;
             c.spe=row.tinContents==='spinach' ? 1 : row.preparation ? -(enumIndex('tinPreparation',row.preparation)+1) : 0;
         }else{

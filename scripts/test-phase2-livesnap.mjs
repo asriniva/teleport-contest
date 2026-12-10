@@ -6,6 +6,15 @@ import { createSession, importLivesnap } from '../phase2-adapter.mjs';
 const load = async path => JSON.parse(await readFile(new URL('../phase2/example/'+path, import.meta.url)));
 const example = await load('session.json');
 const base = await load('base.livesnap.json');
+for (const fields of [
+    {type:'egg', laidByHero:true, royalJellyUpgraded:true},
+    {type:'tin', tinContents:'monster'}, {type:'tin', tinContents:'empty', species:'kitten'},
+    {type:'tin', tinContents:'spinach', preparation:'deep fried'},
+]) {
+    const record = structuredClone(base);
+    Object.assign(record.game.parts.global.entities.objects['object:51'], fields);
+    await assert.rejects(importLivesnap(record), /egg provenance|tin contents or preparation/);
+}
 for (const field of ['weight', 'nutritionRemaining']) {
     const record = structuredClone(base), item = record.game.parts.global.entities.objects['object:51'];
     for (const value of [-1, 2 ** 32]) {
