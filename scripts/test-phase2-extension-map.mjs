@@ -100,6 +100,21 @@ const initial = JSON.parse(await readFile(fixture, 'utf8'));
     assert.deepEqual(result.game.parts.global.extensions[moduleState].moduleState.quendor.stepOrigin,
         {from:{x:32,y:9}, to:{x:31,y:9}, level:'colossal-cave', heroLocation:['Sokoban','colossal-cave']});
 }
+// An upward arrival may use either square until the callback excludes the first choice.
+for (const protectedArrival of [false,true]) {
+    const record = structuredClone(initial), level = record.game.parts[record.game.manifest.currentLevel];
+    level.arrival.upDestination.area = {lowX:24,lowY:5,highX:25,highY:5};
+    const mod = record.config.jsModules[0];
+    mod.files[mod.entry] = mod.files[mod.entry].replace('export function install(api) {', `export function install(api) {
+        api.on('cmd_before',async cmd=>{
+            if (cmd!=='search') return;
+            if (${protectedArrival}) await api.des.exclusion({type:'teleport-up',region:[25,5,25,5]});
+            await api.teleport();
+            return true;
+        });`);
+    const after = await command(record,'s');
+    assert.deepEqual(after.game.parts.global.hero.position,[protectedArrival ? 24 : 25,5]);
+}
 // Removing the target of an interrupted lock attempt must clear its saved reference.
 for (const operation of ["sendObject(39, 'white-house')", "consume(39)"]) {
     const record = structuredClone(initial), mod = record.config.jsModules[0];
