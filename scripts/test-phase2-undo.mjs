@@ -292,6 +292,28 @@ try {
 } finally { await helpGame.session.close(); }
 console.log('Verified Quendor retained counts, redo and cancellation, restored game parts, branch conduct and empty imported history.');
 
+// The first callback saw the bat before moving it out of sight.
+const sight = structuredClone(quendor);
+sight.game.parts[sight.game.manifest.currentLevel].entities.monsters['monster:84'].position = [31,9];
+const sightMod = sight.config.jsModules[0];
+sightMod.files[sightMod.entry] = sightMod.files[sightMod.entry].replace('export function install(api) {', `export function install(api) {
+    const sightings = [];
+    api.on('cmd_before', async name => {
+        if (name !== 'redraw' && name !== 'search') return;
+        sightings.push([name, api.monsters().map(monster => monster.mid)]);
+        if (sightings.length === 1) await api.shove(84,46,6);
+        api.state.set('sightings', sightings);
+    });`);
+const scout = (await importLivesnap(sight)).session;
+try {
+    await navigate(scout, '\x12\x12\x1as');
+    const branch = await scout.exportLivesnap();
+    const state = branch.game.parts.global.extensions['ai.mazesofmenace.phase2.modules.v1'].moduleState.quendor;
+    assert.deepEqual(state.sightings, [['redraw',[84]], ['search',[]]]);
+    await navigate(scout, '\x1a#redo\n');
+    assert.deepEqual(await scout.exportLivesnap(),branch);
+} finally { await scout.close(); }
+
 const corpseGame = await createSession({
     seed: 4600, datetime: '20260115120000', tzOffset: 300, unix_username: 'player',
     configfile_path: '/home/player/.nethackrc',
