@@ -600,6 +600,30 @@ assert.deepEqual(savedScript.scriptState.data, script);
 assert.deepEqual(savedScript.rng, scripted.game.parts.global.rng);
 await resumedScript.session.close();
 
+{
+    const record = structuredClone(base), level = record.game.parts[record.game.manifest.currentLevel];
+    const g = record.game.parts.global, id = 'trap:4:5', tid = 'timer:'+g.identity.nextTimer;
+    const trap = {id, type:'rolling boulder trap', position:[4,5], launchPosition:[2,5], secondaryLaunchPosition:[6,5]};
+    (level.entities.traps ??= {})[id] = trap;
+    (level.ordering.traps ??= []).push(id);
+    g.identity.nextTimer = String(BigInt(g.identity.nextTimer)+1n);
+    const target = {level:level.levelId, position:[4,5]};
+    (g.entities.timers ??= {})[tid] = {id:tid, deadline:'99999', kind:'level', action:'melt ice', target};
+    (g.scheduler.timerQueue ??= []).push(tid);
+    const {session} = await importLivesnap(record);
+    try {
+        const {parts} = (await session.exportLivesnap()).game;
+        assert.deepEqual(parts[level.levelId].entities.traps[id], trap);
+        assert.deepEqual(parts.global.entities.timers[tid].target, target);
+    } finally { await session.close(); }
+    for(const [row,field] of [[trap,'launchPosition'],[trap,'secondaryLaunchPosition'],[target,'position']]){
+        const before = row[field];
+        row[field] = [before[0],65536+before[1]];
+        await assert.rejects(async()=>importLivesnap(record), /Invalid Livesnap (trap destination|timer position)/);
+        row[field] = before;
+    }
+}
+
 for (const damage of [
     record => { Object.assign(record.game.parts.global.identity, {nextEntity:'4294967296', nextLightSource:'4294967296'}); },
     record => { record.game.parts.global.hero.achievements = [{achievement:'attained rank 2'}]; },

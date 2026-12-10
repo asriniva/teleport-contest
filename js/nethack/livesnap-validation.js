@@ -81,6 +81,8 @@ export function validateReferences(manifest,parts) {
         return position && position[0]>=1 && position[0]<80 && position[1]>=0 && position[1]<21;
     }
     if(!onMap(parts.global.hero.position))throw TypeError('Invalid Livesnap hero position');
+    for(const timer of Object.values(parts.global.entities.timers??{}))
+        if(timer.kind==='level' && !onMap(timer.target.position))throw TypeError('Invalid Livesnap timer position '+timer.id);
     function visit(part,key,value){
         if(!value || typeof value!=='object')return;
         if(key==='extensions'){
@@ -110,7 +112,8 @@ export function validateReferences(manifest,parts) {
                     if(!unlinked.delete(id) || row.id!==id || !onMap(row.position) || id!==prefix+':'+row.position.join(':'))
                         throw TypeError('Invalid Livesnap '+kind+' entry '+id+' in '+part);
                     if(kind==='traps' && ((row.destinationLevel!=null && !['hole','trap door','level teleporter','magic portal'].includes(row.type))
-                        || (row.destinationPosition && !onMap(row.destinationPosition))))
+                        || (row.destinationPosition && !onMap(row.destinationPosition))
+                        || (row.type==='rolling boulder trap' && (!onMap(row.launchPosition) || !onMap(row.secondaryLaunchPosition)))))
                         throw TypeError('Invalid Livesnap trap destination '+id+' in '+part);
                 }
                 if(unlinked.size)throw TypeError('Incomplete Livesnap '+kind+' order in '+part);
