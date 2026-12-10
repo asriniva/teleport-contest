@@ -44,7 +44,7 @@ function readManifest(record) {
 
 // An installed module may retain either the API or an individual method.
 // Route both to the native game currently replaying this session.
-const recordedHosts = new Set(['hero', 'moves', 'objects_at', 'monsters', 'monsterAt', 'monster.current', 'monster.inventory', 'map.getmap', 'map.isLit', 'map.permuteRectangles', 'rn2', 'displayRn2', ...recordedAsyncActions]);
+const recordedHosts = new Set(['hero', 'moves', 'objects_at', 'monsters', 'monsterAt', 'monster.current', 'monster.inventory', 'map.getmap', 'map.isLit', 'map.permuteRectangles', 'rn2', 'displayRn2', 'markPrize', ...recordedAsyncActions]);
 
 // Permutations use numeric arrays and records. Object creation also takes named types and blessings.
 function plainArguments(value, allowStrings, depth = 0) {

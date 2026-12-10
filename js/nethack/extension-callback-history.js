@@ -2,7 +2,7 @@ export const recordedAsyncActions = ['step', 'shove', 'moveObject', 'consume', '
     'map.canSee', 'map.setDescription', 'map.setStructure', 'map.setTerrain', 'map.reveal'];
 
 export function canReplayEffect(op) {
-    return !op.failed && (op.name === 'stateWrite' || op.name === 'rn2' || op.name === 'displayRn2' || op.name === 'permuteRectangles'
+    return !op.failed && (op.name === 'stateWrite' || op.name === 'rn2' || op.name === 'displayRn2' || op.name === 'permuteRectangles' || op.name === 'markPrize'
         || recordedAsyncActions.includes(op.name) || recordedAsyncActions.includes('map.' + op.name));
 }
 
