@@ -76,11 +76,11 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         if (recentCommands.size > 4) recentCommands.delete(recentCommands.keys().next().value);
         // Counts and prompts change how often we capture. Keep the older
         // checkpoints spread across the retained moves regardless of that rate.
-        const cutoff = history[position - Math.ceil(limit / 3)];
+        const cutoff = history[position - Math.ceil(limit / 6)];
         for (const prior of spacedCommands.keys())
             if (!cutoff || prior.end > cutoff.end) return;
         spacedCommands.set(point, captured);
-        if (spacedCommands.size > 4) spacedCommands.delete(spacedCommands.keys().next().value);
+        if (spacedCommands.size > 7) spacedCommands.delete(spacedCommands.keys().next().value);
     }
     let pendingPhase, insideEditor = false, allowPreview = true;
     function discardPending() {
