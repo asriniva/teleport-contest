@@ -250,6 +250,7 @@ helpMod.files[helpMod.entry] = helpMod.files[helpMod.entry].replace('export func
             }
             if (name === 'redraw') {
                 const step = api.step(999999, 1, 1);
+                api.state.set('redrawMove', api.moves());
                 total += api.rn2(19);
                 if (!(step instanceof Promise) || await step) throw Error('Unexpected monster step');
                 api.state.set('rollTotal', total);
@@ -269,6 +270,7 @@ try {
     const first = await helpGame.session.step('\x12');
     const second = await helpGame.session.step('\x12');
     const forward = await moduleState();
+    assert.equal(forward.redrawMove, second.turn);
     assert.equal(forward.commandCount, before + 2);
     assert.deepEqual(second.rng.filter(draw => draw.startsWith('rn2(103)=')), ['rn2(103)=' + forward.endRoll]);
     assert.ok(Number.isInteger(forward.rollTotal) && second.rng.some(draw => draw.startsWith('rn2(19)=')));
