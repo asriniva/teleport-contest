@@ -3514,14 +3514,15 @@ export function commands_init()
 
 export function keylist_func_has_key(extcmd, skip_keys_used)
 {
-    /* boolean keys_used[256] */
-    let i;
-    let bind;
-    for ((i = 0); Number(i < 256); (i = C.i32((i + 1)))) {
-        if (C.cell((skip_keys_used + Number(i) * 1), "signed char").value) continue;
-        if (Number(!!((Number(((bind = cmdbind_get(C.u8(i)))) != 0)) && (Number(C.field(bind, "Cmd_bind", "cmd").value == extcmd))))) return (C.i8(1));
+    for (let bind = C.field(C.field(C.gc, "instance_globals_c", "Cmd").address, "cmd", "cmdbinds").value;
+         bind; bind = C.field(bind, "Cmd_bind", "next").value) {
+        const key = C.field(bind, "Cmd_bind", "key").value;
+        // Only the first binding for a key is active.
+        if (C.field(bind, "Cmd_bind", "cmd").value == extcmd && key
+            && !C.cell(skip_keys_used + key, "signed char").value && cmdbind_get(key) == bind)
+            return C.i8(1);
     }
-    return (C.i8(0));
+    return C.i8(0);
 }
 
 export function keylist_putcmds(datawin, docount, incl_flags, excl_flags, keys_used)

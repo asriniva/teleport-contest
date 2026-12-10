@@ -2282,16 +2282,17 @@ function commands_init()
     /* don't do this until the rest_on_space option is set or cleared */
 }
 
-function keylist_func_has_key(extcmd,skip_keys_used)
+function keylist_func_has_key(extcmd, skip_keys_used)
 {
-    /* boolean keys_used[256] */
-    let i;
-    let bind;
-    for((i=0);Number(i<256);(i=C.i32((i+1)))) {
-        if(RC1(skip_keys_used+Number(i)*1)) continue;
-        if(Number(!!((Number(((bind=cmdbind_get(C.u8(i))))!=0))&&(Number(R3(bind)==extcmd))))) return (C.i8(1));
+    for (let bind = R27(A91(C.gc));
+         bind; bind = R4(bind)) {
+        const key = R0(bind);
+        // Only the first binding for a key is active.
+        if (R3(bind) == extcmd && key
+            && !RC1(skip_keys_used + key) && cmdbind_get(key) == bind)
+            return C.i8(1);
     }
-    return (C.i8(0));
+    return C.i8(0);
 }
 
 function keylist_putcmds(datawin,docount,incl_flags,excl_flags,keys_used)
