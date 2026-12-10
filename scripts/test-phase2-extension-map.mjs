@@ -39,6 +39,27 @@ const initial = JSON.parse(await readFile(fixture, 'utf8'));
     assert.deepEqual(result.game.parts.global.extensions[moduleState].moduleState.quendor.stepOrigin,
         {from:{x:32,y:9}, to:{x:31,y:9}, level:'colossal-cave'});
 }
+// Removing the target of an interrupted lock attempt must clear its saved reference.
+for (const operation of ["sendObject(39, 'white-house')", "consume(39)"]) {
+    const record = structuredClone(initial), mod = record.config.jsModules[0];
+    const level = record.game.parts[record.game.manifest.currentLevel];
+    const box = level.entities.objects['object:39'];
+    box.type = 'mod:quendor:mailbox';
+    delete box.novelIndex;
+    box.condition.locked = true;
+    record.game.parts.global.commandContext.lockAttempt = {
+        box: {$ref: level.partId + '#/entities/objects/' + box.id}, usedTurns: 1,
+        successChance: 37, method: {kind: 'picking', tool: 'lock pick'}
+    };
+    mod.files[mod.entry] = mod.files[mod.entry].replace('export function install(api) {', `export function install(api) {
+        api.on('cmd_before', async cmd => {
+            if (cmd !== 'search') return;
+            if (!await api.${operation}) throw Error('Could not remove the box');
+            return 'handled';
+        });`);
+    const after = await command(record, 's');
+    assert.equal(after.game.parts.global.commandContext.lockAttempt, undefined);
+}
 // The punishment ball and chain can both be on the floor while worn by the hero.
 {
     const scroll = structuredClone(initial);
