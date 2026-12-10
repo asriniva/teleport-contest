@@ -31,6 +31,19 @@ const admissions = new Set(['cmd_before','hero_step','hero_kick','hero_climb','p
     'monster_attack_hero','attack_monster','hero_attack_monster']);
 const handled = new Set(['chat','monster_lifesave']);
 const notifications = new Set(['hero_bump','pickup','monster_killed','level_leave','level_travel','end_turn']);
+const branchFields = new Set(['id','nativeRole','displayName','rulesName','conducts','direction','levels']);
+const levelFields = new Set(['id','displayName','completionState','waterNames','stashState','floatState','reflectionState','build']);
+const branchId = /^[a-z][a-z0-9-]{1,31}$/;
+const displayName = value => typeof value === 'string' && /^[ -~]{1,40}$/.test(value);
+
+function validWaterName(entry) {
+    if (typeof entry?.name !== 'string' || !/^[a-z][a-z ]{0,29}$/.test(entry.name)) return false;
+    const area = entry.area;
+    if (area === undefined) return true;
+    if (!Array.isArray(area) || area.length !== 4 || !area.every(Number.isInteger)) return false;
+    const [x1,y1,x2,y2] = area;
+    return x1 >= 0 && x1 <= x2 && x2 < 80 && y1 >= 0 && y1 <= y2 && y2 < 21;
+}
 
 export function installExtensions(choices, namespaces, host, recordStateWrite, observeState) {
     const hooks = new Map(), definitions = new Map(), builders = new Map(), notices = [];
@@ -60,7 +73,11 @@ export function installExtensions(choices, namespaces, host, recordStateWrite, o
         }
         if (replaces && ns.definition?.nativeRole !== replaces)
             throw new TypeError(id + ': definition does not match replaces');
-        if (ns.definition) {
+        if (ns.definition !== undefined) {
+            if (!ns.definition || Object.keys(ns.definition).some(key => !branchFields.has(key))
+                || typeof ns.definition.id !== 'string' || !branchId.test(ns.definition.id)
+                || !displayName(ns.definition.displayName) || (ns.definition.rulesName !== undefined && !displayName(ns.definition.rulesName)))
+                throw TypeError(id + ': invalid Sokoban definition');
             const { nativeRole, direction, levels } = ns.definition;
             if (nativeRole !== 'sokoban' || direction !== 'up' || !Array.isArray(levels) || levels.length < 1 || levels.length > 5)
                 throw new TypeError(id + ': invalid Sokoban definition');
@@ -82,10 +99,13 @@ export function installExtensions(choices, namespaces, host, recordStateWrite, o
             }
             const stateKeys = {floatState:new Set(), reflectionState:new Set(), stashState:new Set()};
             for (const level of levels) {
-                if (typeof level.id !== 'string' || !/^[a-z][a-z0-9-]{1,31}$/.test(level.id)
+                if (Object.keys(level).some(key => !levelFields.has(key)) || typeof level.id !== 'string' || !branchId.test(level.id)
+                    || (level.displayName !== undefined && !displayName(level.displayName))
                     || ids.has(level.id) || nativeLevels.has(level.id) || typeof level.build !== 'function')
                     throw new TypeError(id + ': invalid level ' + level.id);
                 ids.add(level.id);
+                if (level.waterNames !== undefined && (!Array.isArray(level.waterNames) || !level.waterNames.length
+                    || !Array.from(level.waterNames).every(validWaterName))) throw TypeError(id + ': invalid waterNames for ' + level.id);
                 registerProgressKey(level.completionState, 'completionState');
                 for (const [field, used] of Object.entries(stateKeys)) {
                     const key = level[field];

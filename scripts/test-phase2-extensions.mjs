@@ -39,13 +39,20 @@ for (const levels of [null, [], {'../oracle'() {}}, {oracle: 1}]) {
 const state = catalog.exportState();
 {
     const floor = {id:'first', completionState:'solved', build() {}};
-    function installFloors(first, second, conducts) {
+    function installFloors(first, second, conducts, branch) {
         const definition = {id:'test', displayName:'Test', nativeRole:'sokoban', direction:'up', conducts, levels:[
             {...floor, ...first}, {...floor, id:'second', completionState:'second_solved', ...second}
-        ]};
+        ], ...branch};
         return createExtensionCatalogue([simple]).install(new Map([['simple',
             {...namespaces.get('simple'), definition}]]), {});
     }
+    for (const branch of [{extra:true}, {id:'Bad'}, {displayName:''}, {rulesName:'bad\tname'}])
+        assert.throws(() => installFloors({}, {}, undefined, branch), /definition/);
+    for (const level of [{extra:true}, {displayName:'x'.repeat(41)}])
+        assert.throws(() => installFloors(level, {}), /level/);
+    for (const waterNames of [[], [{name:' sea'}], [{name:'sea',area:[0,0,80,20]}], [{name:'sea',area:[1,8,2,7]}]])
+        assert.throws(() => installFloors({waterNames}, {}), /waterNames/);
+    installFloors({waterNames:[{name:'shallow sea',area:[0,0,79,20]}, {name:'sea'}]}, {});
     for (const completionState of [undefined, null, '!', 12])
         assert.throws(() => installFloors({completionState}, {}), /completionState/);
     assert.throws(() => installFloors({}, {completionState:'solved'}), /completionState/);
