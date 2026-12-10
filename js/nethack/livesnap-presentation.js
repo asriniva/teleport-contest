@@ -77,6 +77,37 @@ export function messageHistoryWriteSlot(env) {
     return Number(tty(env).window.maxrow);
 }
 
+export function captureStatusHighlights(env) {
+    const gb=gameGlobals(env)('gb'), fields=[];
+    for (let index=0;index<layouts.botl.MAXBLSTATS;index++) {
+        const field=gb.blstats[0][index], rule=field.hilite_rule;
+        if (rule && rule.behavior===layouts.botl.BL_TH_UPDOWN)
+            fields.push({index, relation:rule.rel, color:rule.coloridx, time:field.time, changed:field.chg});
+    }
+    if (fields.length) return {moves:gb.bl_hilite_moves,fields};
+}
+
+function restoreStatusHighlights(env,G,saved) {
+    const gb=G('gb'), current=gb.blstats[G('gn').now_or_before_idx], update=env.resolve('tty_status_update');
+    gb.bl_hilite_moves=saved.moves;
+    for (const {index,relation,color,time,changed} of saved.fields) {
+        let rule=gb.blstats[0][index].thresholds;
+        while (rule && !(rule.behavior===layouts.botl.BL_TH_UPDOWN && rule.rel===relation && rule.coloridx===color))
+            rule=rule.next;
+        if (!rule) throw Error('Missing temporary status highlight rule');
+        for (const bank of [0,1]) {
+            const field=gb.blstats[bank][index];
+            field.hilite_rule=rule;
+            field.time=time;
+            field.chg=changed;
+        }
+        const field=current[index];
+        if (!G('gv').valset[index]) env.resolve('anything_to_s')(field.val,field.a.address,field.anytype);
+        update(index,field.val,0,field.percent_value,color,0);
+    }
+    update(layouts.botl.BL_FLUSH,0,0,0,0,0);
+}
+
 export function readHistory(env) {
     const G=gameGlobals(env), owner=nativeStateFor(env), {window:w,pointer}=tty(env);
     const moves=owner.toplHistory.moves, capacity=Number(w.rows), cursor=Number(w.maxrow);
@@ -157,7 +188,7 @@ export function readPresentation(env,history,screen) {
         ...Object.keys(mapWindow).length&&{mapWindow},...storedTime!==G('svm').moves&&{statusTimeShown:String(storedTime)}};
 }
 
-export function writePresentation(env, presentation, global, writeSlot) {
+export function writePresentation(env, presentation, global, writeSlot, highlights) {
     const G=gameGlobals(env), owner=nativeStateFor(env), m=env.memory;
     const {window:w,display,pointer}=tty(env), h=global.history;
     writeWishHistory(env,(h.wishHistory??[]).map(encodeNativeText));
@@ -268,6 +299,7 @@ export function writePresentation(env, presentation, global, writeSlot) {
             call('timebot');
         } finally {svm.moves=moves;gu.update_all=update;}
     }
+    if (highlights) restoreStatusHighlights(env,G,highlights);
     const id=m.view.getInt32(env.requireGlobal('WIN_MESSAGE'),true);
     call('tty_clear_nhwindow',id);
     w.curx=w.cury=0n;

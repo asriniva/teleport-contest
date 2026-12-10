@@ -711,3 +711,33 @@ try {
     for (const option of ['accessiblemsg','crash_email:case@example.invalid','crash_name:Explorer','crash_urlmax:123'])
         assert.ok(lines.includes('OPTIONS='+option), option);
 }
+
+// A temporary status color must expire on the same move after a level-crossing Undo.
+{
+    const record = structuredClone(quendor);
+    Object.assign(record.game.parts.presentation.displayOptions, {
+        statusLines:'three', statusHighlightTurns:3, statusHighlightRules:['gold/up/yellow&bold/down/red&underline']
+    });
+    const {session} = await importLivesnap(record);
+    try {
+        async function command(keys) {
+            let view = await navigate(session,keys);
+            while (view.phase === 'prompt') view = await session.step(' ');
+            return view;
+        }
+        function goldStyle(view) {
+            for (const row of view.screen.cells.slice(-3)) {
+                const col = row.map(cell=>cell.ch).join('').indexOf('$:');
+                if (col>=0) return [row[col].color,row[col].attr];
+            }
+            assert.fail('Missing gold status');
+        }
+        assert.deepEqual(goldStyle(await command('\x17300 gold pieces\n')), [11,2]);
+        assert.deepEqual(goldStyle(await command('d$')), [1,4]);
+        await session.exportLivesnap();
+        await command('\x165\n');
+        await command('\x12'.repeat(20)+'21'+ctrlZ);
+        for (const key of 's..') assert.deepEqual(goldStyle(await session.step(key)), [1,4]);
+        assert.deepEqual(goldStyle(await session.step('.')), ['default',0]);
+    } finally { await session.close(); }
+}
