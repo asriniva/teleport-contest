@@ -6,6 +6,18 @@ const fixture = JSON.parse(await readFile(new URL('../phase2/example/quendor.liv
 {
     const {session} = await importLivesnap(fixture);
     try {
+        for (const key of 's\x14kk.\x17leaflet\n') await session.step(key);
+        const ready = await session.exportLivesnap();
+        const leaflet = Object.values(ready.game.parts.global.entities.objects).find(o => o.type === 'mod:quendor:leaflet');
+        for (const key of 'd' + leaflet.inventoryLetter + '\x07tame gelatinous cube\nl' + '.'.repeat(30)) await session.step(key);
+        const result = await session.exportLivesnap(), level = result.game.parts[result.game.manifest.currentLevel];
+        const cube = Object.values(level.entities.monsters).find(m => m.species === 'gelatinous cube');
+        assert.deepEqual(level.entities.objects[leaflet.id].placement, {kind:'monster-inventory', monster:{$ref:'#/entities/monsters/' + cube.id}});
+    } finally { await session.close(); }
+}
+{
+    const {session} = await importLivesnap(fixture);
+    try {
         for (const key of 's\x07grue\n') await session.step(key);
         const current = await session.exportLivesnap(), id = current.game.manifest.currentLevel;
         const grue = Object.values(current.game.parts[id].entities.monsters).find(m => m.species === 'mod:quendor:grue');

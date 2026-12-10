@@ -85,7 +85,8 @@ export function createNativeDogState(environment, layouts, services, owner) {
     }
     const monsterSlots = environment.extensionTableLengths.get(global(22))?.length ?? layout.NUMMONS + 1;
     const mons = table('struct permonst', global(22), layout.pmSize, monsterSlots),
-        objects = table('struct objclass', global(23), ctypes.size('struct objclass'), layout.NUM_OBJECTS),
+        objects = table('struct objclass', global(23), ctypes.size('struct objclass'),
+            environment.extensionTableLengths.get(global(23))?.length ?? layout.NUM_OBJECTS),
         props = table('struct prop', global(0) + layout.u_uprops, layout.propSize, u.uprops.length),
         skills = table('struct skills', global(0) + layout.u_weapon_skills, layout.skillSize, u.weapon_skills
             .length),
