@@ -114,9 +114,13 @@ for (const drawn of [undefined, null, []]) {
     const record = structuredClone(base);
     const type = 'potion of sickness', name = 'silver ☾ label';
     record.game.parts.global.knowledge.objectTypeKnowledge[type].userName = name;
+    const item = Object.values(record.game.parts.global.entities.objects).find(obj => !obj.artifact);
+    Object.assign(item, {inventoryLetter:'ÿ', nameSource:'bones', ghostly:true});
+    item.extra.givenName = '';
     const {session} = await importLivesnap(record);
     try {
-        const {knowledge} = (await session.exportLivesnap()).game.parts.global;
+        const {knowledge, entities} = (await session.exportLivesnap()).game.parts.global;
+        assert.deepEqual(entities.objects[item.id], item);
         assert.equal(knowledge.objectTypeKnowledge[type].userName, name);
     } finally { await session.close(); }
 }
@@ -379,6 +383,8 @@ await resumedScript.session.close();
 
 for (const damage of [
     record => { Object.assign(record.game.parts.global.identity, {nextEntity:'4294967296', nextLightSource:'4294967296'}); },
+    record => { Object.values(record.game.parts.global.entities.objects)[0].inventoryLetter = 'Ā'; },
+    record => { Object.values(record.game.parts.global.entities.objects)[0].nameSource = 'bones'; },
     record => { record.game.parts.global.identity.nextLightSource = '1'; },
     record => { record.game.parts.global.identity.nextDungeonBranch = '8'; },
     record => { record.game.parts.global.commandContext.repeatCommand = [{kind:'key',character:'Ā'}]; },
@@ -554,6 +560,7 @@ ghost.species = 'ghost';
 ghost.extra = {givenName:'Vera', bones:{parentMonster:ghost.id, role:'valkyrie', race:'human',
     species:'valkyrie', oldAlignment:{type:'neutral',record:9,abuse:0}, experienceLevelAtDeath:7,
     luck:3, female:true, crowned:true}};
+ghostLevel.entities.objects[corpseId].nameSource = 'player';
 Object.assign(ghostLevel.entities.objects[corpseId].extra, {givenName:'Mistaken', associatedIdentity:ghost.id});
 const reunited = await importLivesnap(corpseSave);
 try {

@@ -107,7 +107,9 @@ function objectState(env, c, row, placement, writing) {
         c.where = index(where, placement.kind);
         c.o_id = numericId(row.id, 'object');
         if (base !== row.type) ext.setEntityType('object',c.o_id,row.type);
-        c.invlet = row.inventoryLetter.charCodeAt(0) || 0;
+        const letter = row.inventoryLetter.charCodeAt(0);
+        if (letter === 0 || letter > 255) unsupported('inventory letter');
+        c.invlet = letter || 0;
         c.how_lost = index(losses, row.lossReason);
         if (row.artifact?.startsWith('mod:')) {
             c.oartifact=env.extensionTypes.find('artifact',row.artifact).cIndex;
@@ -117,13 +119,17 @@ function objectState(env, c, row, placement, writing) {
         [c.ox,c.oy] = row.position ?? [0,0];
         if (row.propertiesMask !== '0') unsupported('object properties');
         const extra=row.extra;
-        if(extra.givenName || extra.associatedIdentity || extra.billingWeight || extra.attachedMonster){
+        const named = extra.givenName != null;
+        if (row.nameSource !== (named ? row.artifact ? 'artifact' : row.ghostly ? 'bones' : 'player' : 'none'))
+            unsupported('object name source');
+        if (extra.givenName?.includes('\0')) unsupported('object name containing NUL');
+        if(named || extra.associatedIdentity || extra.billingWeight || extra.attachedMonster){
             c.oextra=env.memory.calloc(1,env.ctypes.size('struct oextra'));
             if(extra.attachedMonster){
                 c.oextra.omonst=env.memory.calloc(1,env.ctypes.size('struct monst'));
                 monsterState(env,c.oextra.omonst,extra.attachedMonster,true,'remnant');
             }
-            if(extra.givenName)c.oextra.oname=env.resolve('dupstr')(env.services.literal(encodeNativeText(extra.givenName)));
+            if(named)c.oextra.oname=env.resolve('dupstr')(env.services.literal(encodeNativeText(extra.givenName)));
             c.oextra.omid=extra.associatedIdentity ? numericId(extra.associatedIdentity,'monster') : extra.billingWeight??0;
         }
     } else {

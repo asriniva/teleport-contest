@@ -334,6 +334,7 @@ await exercise((env,g)=>{
 console.log('Verified native attack slots, post-death observers, lit grue flight and canary recovery.');
 
 const levelId=record.game.manifest.currentLevel, g=record.game.parts[levelId].entities.monsters['monster:40'];
+record.game.parts[levelId].entities.objects[g.inventory[0]].nameSource='player';
 record.game.parts[levelId].entities.objects[g.inventory[0]].extra.givenName='Renée ☾';
 g.statuses.peaceful=true;record.game.parts.global.hero.position=[63,6];
 const mod=record.config.jsModules[0];
