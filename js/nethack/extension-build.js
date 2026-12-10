@@ -1,5 +1,6 @@
 import { setMapDescription } from './map-descriptions.js';
 import { gameGlobals } from './livesnap-state.js';
+import { createNativeRecordViews } from './native/record-views.js';
 
 const desNames = ['door','engraving','exclusion','feature','ladder','level_flags','level_init','levregion',
     'map','map_description','monster','non_diggable','non_passwall','object','region','stair','teleport_region','terrain','trap'];
@@ -52,22 +53,27 @@ export function runtimeTrap(env,G,...args) {
 
 export function buildExtensionLevel(env, L, filename, installed, moduleId, level) {
     const G = gameGlobals(env);
-    const closeInventory = [];
+    const closeContents = [];
     function apply(op) {
-        if (op.name === 'endContents') return closeInventory.pop()?.();
+        if (op.name === 'endContents') return closeContents.pop()?.();
         if (op.name === 'rn2') return env.services.rn2(op.bound);
         if (op.name === 'map_description') {
             const { x, y, ...rest } = op.spec;
             setMapDescription(env,{x:x + G('gx').xstart, y:y + G('gy').ystart, ...rest});
             return;
         }
-        if (op.name !== 'object' && op.name !== 'monster') return executeLua(env,L,op.source,filename);
-        let created, close;
+        if (op.name !== 'object' && op.name !== 'monster' && !op.hasContents) return executeLua(env,L,op.source,filename);
+        let created, close, room;
         env.builderEntity = (kind,ptr) => {
             if (kind === op.name && ptr) created = ptr;
         };
-        env.deferBuilderClose = release => {
-            if (!op.hasContents) return false;
+        env.deferBuilderClose = (release, roomPtr, getTypeName) => {
+            if (!op.hasContents || (op.name === 'region') !== !!roomPtr) return false;
+            if (roomPtr) {
+                const r = createNativeRecordViews(env).record('struct mkroom',roomPtr);
+                room = {width:r.hx-r.lx+1, height:r.hy-r.ly+1, region:{x1:r.lx,y1:r.ly,x2:r.hx,y2:r.hy},
+                    lit:!!r.rlit, irregular:!!r.irregular, needjoining:!!r.needjoining, type:env.memory.readString(getTypeName())};
+            }
             close = release;
             return true;
         };
@@ -77,7 +83,8 @@ export function buildExtensionLevel(env, L, filename, installed, moduleId, level
             delete env.builderEntity;
             delete env.deferBuilderClose;
         }
-        if (op.hasContents) closeInventory.push(close);
+        if (op.hasContents) closeContents.push(close);
+        if (op.name === 'region') return room;
         if (!created) return null;
         const view = env.builderEntityView(op.name, created);
         if (op.type) installed.setEntityType(op.name, view.oid ?? view.mid, op.type);
@@ -123,7 +130,7 @@ function runBuilder(filename, installed, moduleId, level, nativeTypes, record) {
             if (!base) throw Error(filename + ': unknown ' + type);
             values[0] = {...values[0],id:nativeTypes ? type : base};
         }
-        const field = name === 'object' ? 'contents' : name === 'monster' ? 'inventory' : undefined;
+        const field = name === 'object' || name === 'region' ? 'contents' : name === 'monster' ? 'inventory' : undefined;
         const callback = field && values[0]?.[field];
         if (typeof callback !== 'function') return record({name,source:args(name,values),type});
         values[0] = {...values[0],[field]:true};
@@ -131,7 +138,7 @@ function runBuilder(filename, installed, moduleId, level, nativeTypes, record) {
         return (async () => {
             try {
                 if (entity) await callback(entity);
-                return entity;
+                if (name !== 'region') return entity;
             } finally {
                 record({name:'endContents'});
             }

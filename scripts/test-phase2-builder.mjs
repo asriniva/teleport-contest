@@ -59,6 +59,13 @@ async function checkBuilderHistory(lateListener) {
             await api.des.level_init({style:'solidfill', fg:'.', lit:1});
             await api.des.stair('up', 3, 3);
             await api.des.stair('down', 5, 5);
+            await api.des.region({region:[18, 5, 21, 7], lit:1, arrival_room:true,
+                contents:async room => {
+                    const apple = await api.des.object({id:'apple', x:1, y:1});
+                    api.state.set('regionProbe', {room, apple:apple.oid});
+                }});
+            await api.des.region({region:[24, 5, 26, 7], lit:0,
+                contents:() => { throw Error('Lighting a rectangle ran its contents'); }});
             const roll = api.rn2(101);
             let child;
             const sack = await api.des.object({id:'sack', x:10, y:8, contents:async () => {
@@ -85,6 +92,10 @@ async function checkBuilderHistory(lateListener) {
         const state = save => save.game.parts.global.extensions['ai.mazesofmenace.phase2.modules.v1'].moduleState.forge;
         const [roll, sack, carrot, blob] = state(built).built;
         const {objects, monsters} = built.game.parts[oracle.level].entities;
+        const {room, apple} = state(built).regionProbe;
+        assert.deepEqual(room, {width:4, height:3, region:{x1:19, y1:5, x2:22, y2:7},
+            lit:true, irregular:false, needjoining:true, type:'ordinary'});
+        assert.deepEqual(objects['object:' + apple].position, [20, 6]);
         assert.equal(state(built).visits, 1);
         assert.ok(roll >= 0 && roll < 101);
         assert.deepEqual(objects['object:' + sack].contents, ['object:' + carrot]);
