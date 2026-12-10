@@ -35,6 +35,39 @@ export function validateTimers(global, levels, currentLevel) {
                 throw TypeError('Invalid Livesnap timer count for '+object.id);
 }
 
+export function validateLights(global, levels, currentLevel) {
+    const owners=new Map([global,...levels].map(part=>[part.partId,part]));
+    const seen=new Set(), localOrders=new Map();
+    let previousLedger=0;
+    for(const ref of global.ordering.lightSources??[]){
+        const [scope,id]=ref.$ref.split('#/entities/lightSources/');
+        const part=owners.get(scope||'global'), light=part?.entities.lightSources?.[id];
+        if(!light || light.id!==id || seen.has(light))
+            throw TypeError('Invalid Livesnap light directory entry '+ref.$ref);
+        seen.add(light);
+        if(light.heroAttached){
+            if(part!==global || light.target)throw TypeError('Invalid Livesnap hero light '+id);
+        }else{
+            const [owner,kind]=light.target?.$ref.split(/#\/entities\/|\//)??[];
+            if((owner||part.partId)!==part.partId || !['objects','monsters'].includes(kind))
+                throw TypeError('Invalid Livesnap light target for '+id);
+        }
+        const ledger=part===global || part.levelId===currentLevel ? 0 : part.identity.ledger;
+        if(ledger<previousLedger)throw TypeError('Invalid Livesnap light batch order');
+        previousLedger=ledger;
+        if(part!==global){
+            const i=localOrders.get(part)??0;
+            if(part.ordering.lightSources?.[i]!==id)throw TypeError('Invalid Livesnap local light order');
+            localOrders.set(part,i+1);
+        }
+    }
+    for(const part of owners.values()){
+        if(Object.values(part.entities.lightSources??{}).some(light=>!seen.has(light)) ||
+            (part!==global && (part.ordering.lightSources?.length??0)!==(localOrders.get(part)??0)))
+            throw TypeError('Invalid Livesnap light directory membership');
+    }
+}
+
 export function readQueues(env,levelId,data,levelOnly) {
     const G=gameGlobals(env),V=createNativeRecordViews(env),timers={},timerQueue=[],lights=[];
     function owner(kind,id){

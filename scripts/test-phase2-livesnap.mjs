@@ -177,6 +177,26 @@ for (const drawn of [undefined, null, []]) {
     } finally { await copy?.close(); await session.close(); }
 }
 
+// A dropped lamp and a luminous monster share the level's light chain.
+{
+    const {session}=await importLivesnap(base);
+    try{
+        await advance(session,'\x17lit oil lamp\n');
+        const carried=await session.exportLivesnap();
+        const lamp=Object.values(carried.game.parts.global.entities.objects).find(o=>o.type==='oil lamp');
+        await advance(session,'d'+lamp.inventoryLetter+'\x07tame yellow light\n');
+        const saved=await session.exportLivesnap();
+        for(const damage of [
+            q=>q.pop(), q=>q.push(q[0]), (q,l)=>l.ordering.lightSources.reverse(),
+            (q,l)=>{Object.values(l.entities.lightSources)[0].heroAttached=true;},
+        ]){
+            const invalid=structuredClone(saved);
+            damage(invalid.game.parts.global.ordering.lightSources,invalid.game.parts['level:1']);
+            await assert.rejects(async()=>importLivesnap(invalid),/Invalid Livesnap .*light/);
+        }
+    }finally{await session.close();}
+}
+
 // The monster species of a glob is implicit in its portable object type.
 {
     const {session} = await importLivesnap(base);
