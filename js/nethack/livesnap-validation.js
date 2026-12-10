@@ -97,6 +97,12 @@ export function validateReferences(manifest,parts) {
     }
     for(const [part,doc] of Object.entries(parts)){
         if(doc.format==='nethack-livesnap-level-1'){
+            let lastPile = -1;
+            for (const {at} of doc.ordering.piles ?? []) {
+                const cell = 80 * at[1] + at[0];
+                if (!onMap(at) || cell <= lastPile) throw TypeError('Invalid Livesnap pile order in '+part);
+                lastPile = cell;
+            }
             for(const [kind,prefix] of [['traps','trap'],['engravings','engraving'],['stairs','stair']]){
                 const rows=doc.entities[kind]??{}, unlinked=new Set(Object.keys(rows));
                 for(const id of doc.ordering[kind]??[]){

@@ -7,6 +7,14 @@ const load = async path => JSON.parse(await readFile(new URL('../phase2/example/
 const example = await load('session.json');
 const base = await load('base.livesnap.json');
 {
+    const record = structuredClone(base), level = record.game.parts['level:1'];
+    const piles = level.ordering.piles;
+    [piles[0], piles[1]] = [piles[1], piles[0]];
+    await assert.rejects(async () => importLivesnap(record), /pile order/);
+    piles[1].at = level.entities.objects[piles[1].objects[0]].position = piles[0].at;
+    await assert.rejects(async () => importLivesnap(record), /pile order/);
+}
+{
     const {session}=await createSession({seed:5101,datetime:'20260502120000',tzOffset:0,
         nethackrc:'OPTIONS=name:wizard,role:Wizard,race:human,gender:male,align:neutral,playmode:debug\n'
             +'OPTIONS=!autopickup,!legacy,!tutorial,symset:DECgraphics,!tips\nOPTIONS=disclose:-i -a -v -g -c -o\n'});
