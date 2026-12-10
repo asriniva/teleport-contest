@@ -234,13 +234,13 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             const disk = history[position].files ?? JSON.stringify(env.captureFiles(opened.baseline));
             const text = exportedText ?? serializeLivesnap(opened.program, config, {screen:decodeFrame(history[position].frame),
                 inputSequence:BigInt(checkpoint?.game.manifest.checkpoint.inputSequence ?? 0) + BigInt(nextKey)});
-            const size = text.length + disk.length;
+            const booleanOptions = env.booleanOptionValues(), size = text.length + disk.length + booleanOptions.length;
             if (size > exportBudget || (exportedText && replayPoint.size + size > exportBudget)) return;
             const record = JSON.parse(text), parts = validateLivesnap(record, config);
             // Public saves canonicalize this host marker even if the module changed it.
             const markers = parts.enabledModules.map(id => [id, structuredClone(store.readState(id, '__host_enabled'))]);
             const point = {record, parts, size, disk, prefix:keys.slice(0,nextKey), frame:history[position].frame, rng:history[position].rng, markers,
-                travelMode:gameGlobals(env)('iflags','struct instance_flags').getloc_travelmode,
+                booleanOptions, travelMode:gameGlobals(env)('iflags','struct instance_flags').getloc_travelmode,
                 reflections:env.captureReflections(), extensionIndex, last:extensionCalls[extensionIndex - 1]};
             if (exportedText) replayPoint.previous = point;
             else {
@@ -539,6 +539,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 env.startupGlyphMemo = startupGlyphMemo;
                 const frame = restoreLivesnap(opened.program, pointBeforeWrite.parts, pointBeforeWrite.record);
                 restoringReplayPoint = false;
+                if (env.booleanOptionValues() !== pointBeforeWrite.booleanOptions)
+                    throw new Error('Replay checkpoint changed boolean options');
                 if (frame.screen !== pointBeforeWrite.frame.screen
                     || !frame.cursor.every((value, i) => value === pointBeforeWrite.frame.cursor[i]))
                     throw new Error('Replay checkpoint changed the displayed frame');

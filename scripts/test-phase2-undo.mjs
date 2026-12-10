@@ -210,6 +210,18 @@ async function navigate(session, keys) {
     return result;
 }
 {
+    const {session} = await importLivesnap(quendor);
+    try {
+        const before = await navigate(session, '#optionsfull\n>q\n');
+        assert.match(before.screen.cells[0].map(c => c.ch).join(''), /debug_hunger.*toggled on/);
+        await navigate(session, '\x165\n');
+        restored(await session.step(ctrlZ), before);
+        await session.exportLivesnap();
+        const page = await navigate(session, '#optionsfull\n>');
+        assert.ok(page.screen.cells.some(row => /debug_hunger\s+\[true\]/.test(row.map(c => c.ch).join(''))));
+    } finally { await session.close(); }
+}
+{
     const {session} = await importLivesnap(quendor), {session:control} = await importLivesnap(quendor);
     try {
         const start = await navigate(control, '_.');
