@@ -68,6 +68,12 @@ export function readOptions(env) {
         for(let at=Number(G('gc').Cmd.cmdbinds);at;at=pointer(at+fields.next.offset))
             if(pointer(at+fields.cmd.offset))active.set(view.getUint8(at+fields.key.offset),at);
         const tracked=new Map(env.commandBindingChanges);
+        // A fresh keypad or swapped layout leaves the three vi northwest keys unbound.
+        // A previous y/z swap can leave the z commands on those keys instead.
+        if(i.num_pad || (i.num_pad_mode&1))for(const byte of [25,89,121]){
+            const at=active.get(byte);
+            if(at)tracked.set(byte,{command:pointer(at+fields.cmd.offset),layout:env.commandBindingLayout(byte)});
+        }
         for(const [byte,original] of env.alternateCommandBindings??[])
             if(!active.has(byte) && !tracked.has(byte))tracked.set(byte,{original});
         for(const [byte,change] of [...tracked].sort(([a],[b])=>a-b)){

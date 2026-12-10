@@ -68,8 +68,19 @@ assert.ok(old());
 writeOptions(env,keypad);
 assert.ok(options().commandBindings.some(b=>b.key==='4'&&b.command==='nothing'));
 assert.ok(old());
-bind(122,'inventory');
 const swapped={...flags,directionKeyLayout:'vi with y-z swap',commandBindings:[binding('z','zap')]};
+for(const [byte,key,command] of [[25,'^Y','suspend'],[89,'Y','cast'],[121,'y','zap']]){
+    assert.ok(old());
+    bind(byte,'nothing');
+    writeOptions(env,{...swapped,commandBindings:[]});
+    const saved=options();
+    assert.ok(saved.commandBindings.some(b=>b.key===key&&b.command===command));
+    assert.ok(old());
+    writeOptions(env,saved);
+    assert.deepEqual(options().commandBindings,saved.commandBindings);
+}
+assert.ok(old());
+bind(122,'inventory');
 writeOptions(env,swapped);
 const withZap=captureCommand(program);
 assert.deepEqual(options().commandBindings,[swapped.commandBindings[0],alternate]);
