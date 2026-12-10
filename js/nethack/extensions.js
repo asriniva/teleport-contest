@@ -85,11 +85,17 @@ function routeMethods(api, current, scope, id, prefix = '') {
                 return asynchronous ? Promise.resolve(result) : result;
             }
             if (!supported) scope.history?.discard();
+            const permutation = method === 'map.permuteRectangles' && scope.history.recording;
             let result;
             try { result = current()[name](...args); }
             catch (error) { scope.history.discard(); throw error; }
-            // An async action records its native result before wrapping it in a promise.
-            if (supported && !asynchronous) scope.history?.host(id, method, args, result);
+            // An animated permutation can suspend to acknowledge the previous message.
+            if (permutation && result instanceof Promise) {
+                const original = structuredClone(args);
+                result.then(value => {
+                    if (scope.history.recording === permutation) scope.history.host(id, method, original, value, true);
+                }, () => {});
+            } else if (supported && !asynchronous) scope.history?.host(id, method, args, result);
             return result;
         }];
     }));

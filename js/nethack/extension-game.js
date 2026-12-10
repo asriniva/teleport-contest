@@ -458,7 +458,7 @@ export function extensionGame(env, scope = {}) {
             target[name] = async (...args) => {
                 const callback = history.recording;
                 let result = run(...args);
-                if ((name === 'yn' || name === 'pline' || name === 'passage' || name === 'createObject') && result instanceof Promise) {
+                if ((name === 'yn' || name === 'pline' || name === 'passage' || name === 'createObject' || name === 'hurtle') && result instanceof Promise) {
                     if (callback && name === 'createObject') args = structuredClone(args);
                     result = await result;
                     if (!callback || history.recording !== callback) return result;

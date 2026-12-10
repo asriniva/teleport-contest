@@ -1,4 +1,4 @@
-export const recordedAsyncActions = ['step', 'shove', 'moveObject', 'consume', 'createObject', 'setLock', 'teleport', 'pline', 'yn', 'passage', 'map.reflect', 'map.unreflect',
+export const recordedAsyncActions = ['step', 'shove', 'hurtle', 'moveObject', 'consume', 'createObject', 'setLock', 'teleport', 'pline', 'yn', 'passage', 'map.reflect', 'map.unreflect',
     'map.canSee', 'map.setDescription', 'map.setStructure', 'map.setTerrain', 'map.reveal', 'monster.remove'];
 
 export function canReplayEffect(op) {
@@ -42,13 +42,13 @@ export function createCallbackHistory() {
         resume(entry) { if (entry === active) paused = false; },
         discard,
         get recording() { return !paused && active?.callback; },
-        host(id, method, args, value) {
+        host(id, method, args, value, promised) {
             if (!this.recording) return;
             if (value && typeof value.then === 'function') { discard(); return; }
-            try { this.note(id, method, args.length ? JSON.stringify(args) : '', value); }
+            try { this.note(id, method, args.length ? JSON.stringify(args) : '', value, promised); }
             catch { discard(); }
         },
-        note(id, method, key, value) {
+        note(id, method, key, value, promised) {
             if (!this.recording) return;
             if (typeof key !== 'string') { discard(); return; }
             let text;
@@ -66,11 +66,11 @@ export function createCallbackHistory() {
             // Keep the latest answer per method and argument list.
             const signature = id + ':' + method + ':' + key;
             let call = previous.get(signature);
-            if (call && call.text === text) {
+            if (call && call.text === text && call.promised === promised) {
                 if (!charge(8)) return;
             } else {
                 if (!charge(96 + 2 * (signature.length + (text?.length ?? 0)))) return;
-                call = {id, method, key, text};
+                call = {id, method, key, text, promised};
                 previous.set(signature, call);
             }
             active.callback.calls.push(call);
@@ -90,7 +90,10 @@ export function callbackPlayback() {
         consume(id, method, key, value) {
             const call = calls?.[index++];
             if (!call || call.id !== id || call.method !== method || call.key !== key) unsupported();
-            if (method !== 'get' && method !== 'set') return call.text === undefined ? undefined : JSON.parse(call.text);
+            if (method !== 'get' && method !== 'set') {
+                const result = call.text === undefined ? undefined : JSON.parse(call.text);
+                return call.promised ? Promise.resolve(result) : result;
+            }
             if (JSON.stringify(value) !== call.text) unsupported();
         },
         finish() { if (invalid || index !== calls.length) unsupported(); }
