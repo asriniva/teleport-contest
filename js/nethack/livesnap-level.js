@@ -44,9 +44,14 @@ function writeTerrainFlags(typ,val){
     const residue=val('terrainTransitionResidue',0);
     if(residue && (residue & readTerrainFlags(typ,0,()=>{})))
         throw TypeError('Terrain transition residue overlaps named terrain flags');
+    const door=val('doorState');
+    if(typ===23 ? !door : door && (typ!==14 || door!=='locked'))
+        throw TypeError('Invalid door state for Livesnap terrain');
+    if(typ!==30 && (val('sinkLootedRing') || val('sinkLootedPudding') || val('sinkLootedDishwasher')))
+        throw TypeError('Invalid sink result for Livesnap terrain');
     let flags=residue|val('wallMode',0);
     for(const [key,mask] of bits)if(val(key,false))flags|=mask;
-    if(val('doorState'))flags|=doors[val('doorState')];
+    if(door)flags|=doors[door];
     for(const key of ['drawbridgeDirection','drawbridgeSubstrate','ladderDirection','iceOrigin'])
         if(val(key))flags|=enumIndex(key,val(key));
     if(val('altarAlignment'))flags|={unaligned:0,chaotic:1,neutral:2,lawful:4}[val('altarAlignment')];
@@ -64,17 +69,19 @@ export function writeSavedTerrain(state){
     return [typ,writeTerrainFlags(typ,(key,zero)=>state[key]??zero)];
 }
 
+const orientedTerrain=typ=>(typ>=1&&typ<=12)||typ===14||typ===19||typ===22||typ===23||typ===34;
+
 export function readMap(level, lastSeen) {
     const width=80,height=21, columns={},memory={};
     for(let y=0;y<height;y++)for(let x=0;x<width;x++) {
         const tile=level.locations[x][y], i=y*width+x, typ=tile.typ, flags=tile.flags;
-        const wall=typ>=1&&typ<=12, secret=typ===14, door=typ===23, bridge=typ===19||typ===34;
+        const secret=typ===14;
         function column(key,value,zero,group=columns){
             if(value===zero)return;
             (group[key]??=new Array(width*height).fill(zero))[i]=value;
         }
         column('terrain',enumKey('terrain',typ),'stone');
-        if(wall||secret||door||typ===22||bridge)column('orientation',tile.horizontal?'horizontal':'vertical',null);
+        if(orientedTerrain(typ))column('orientation',tile.horizontal?'horizontal':'vertical',null);
         else if(typ===28)column('fountainBlessed',!!tile.horizontal,false);
         else if(typ===31)column('graveDisturbed',!!tile.horizontal,false);
         else if(tile.horizontal)column('orientation','horizontal',null);
@@ -99,11 +106,16 @@ export function writeMap(level, lastSeen, map) {
         const val=(key,zero)=>map.columns[key]?.[j]??zero;
         const typ=enumIndex('terrain',val('terrain','stone'));
         tile.typ=typ;
-        tile.horizontal=Number(val('orientation')==='horizontal'||val('fountainBlessed',false)||val('graveDisturbed',false));
+        const orientation=val('orientation');
+        if((orientation && (typ===28 || typ===31)) || (orientation==='vertical' && !orientedTerrain(typ))
+            || (val('fountainBlessed') && typ!==28) || (val('graveDisturbed') && typ!==31))
+            throw TypeError('Invalid orientation for Livesnap terrain');
+        tile.horizontal=Number(orientation==='horizontal'||val('fountainBlessed',false)||val('graveDisturbed',false));
         tile.flags=writeTerrainFlags(typ,val);
         tile.candig=Number(val(typ===14?'arborealSecretDoor':'digDownAllowed',false));
         tile.lit=Number(val('lit',false));tile.waslit=Number(val('wasLit',false));
         tile.seenv=val('seenDirections',0);tile.edge=Number(val('roomEdge',false));
+        if(val('room') && val('roomMembershipSearch'))throw TypeError('Conflicting Livesnap room membership');
         tile.roomno=val('room')?Number(val('room').slice(5))+3:
             val('roomMembershipSearch')?enumIndex('roomMembershipSearch',val('roomMembershipSearch')):0;
         lastSeen[x][y]=enumIndex('terrain',map.memory.lastSeenTerrain?.[j]??'stone');

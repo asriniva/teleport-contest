@@ -7,6 +7,22 @@ const load = async path => JSON.parse(await readFile(new URL('../phase2/example/
 const example = await load('session.json');
 const base = await load('base.livesnap.json');
 {
+    const columns=base.game.parts['level:1'].map.columns;
+    const room=columns.terrain.findIndex((t,i)=>t==='room' && columns.room[i]);
+    const door=columns.terrain.indexOf('door');
+    for(const [i,key,value,error] of [
+        [room,'roomMembershipSearch','all neighbors',/room membership/],
+        [room,'orientation','vertical',/orientation/],
+        [room,'sinkLootedRing',true,/sink result/],
+        [room,'doorState','locked',/door state/],
+        [door,'doorState',null,/door state/],
+    ]){
+        const record=structuredClone(base), map=record.game.parts['level:1'].map;
+        (map.columns[key]??=Array(map.width*map.height).fill(typeof value==='boolean'?false:null))[i]=value;
+        await assert.rejects(()=>importLivesnap(record),error);
+    }
+}
+{
     const record = structuredClone(base);
     const messages = record.game.parts.presentation.messageWindow;
     messages.currentMessages = ['first\nsecond'];
@@ -410,8 +426,12 @@ levelFacts.shopDamage = [
 ];
 {
     const bad=structuredClone(changed);
-    bad.game.parts['level:1'].entities.shopDamage[0].originalTerrain.terrainTransitionResidue=8;
+    const savedDoor=bad.game.parts['level:1'].entities.shopDamage[0].originalTerrain;
+    savedDoor.terrainTransitionResidue=8;
     await assert.rejects(()=>importLivesnap(bad),/overlaps named terrain flags/);
+    delete savedDoor.terrainTransitionResidue;
+    delete savedDoor.doorState;
+    await assert.rejects(()=>importLivesnap(bad),/door state/);
 }
 levelFacts.cemetery = [
     {who:'Renée-Wiz-Elf-Mal-Cha',deathReason:'killed by a fox called Snow ☾',deathDatetime:'20260201000001',position:[7,5]},
