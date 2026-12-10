@@ -25,6 +25,23 @@ const fixture = JSON.parse(await readFile(new URL('../phase2/example/quendor.liv
         assert.deepEqual(await session.exportLivesnap(), beforeMeal);
         for (const key of '#redo\n') await session.step(key);
         assert.deepEqual(await session.exportLivesnap(), afterMeal);
+
+        // A little dog can be tamed with the pirate's corpse, just like a rogue's.
+        const corpse = Object.values(beforeMeal.game.parts[id].entities.objects).find(o => o.type === 'corpse' && o.species === grue.species);
+        corpse.species = 'mod:quendor:dread_pirate';
+        corpse.weight = 1450;
+        const {session: feeding} = await importLivesnap(beforeMeal);
+        try {
+            for (const key of ', \x07little dog\n') await feeding.step(key);
+            const ready = await feeding.exportLivesnap(), food = ready.game.parts.global.entities.objects[corpse.id];
+            const dog = Object.values(ready.game.parts[id].entities.monsters).find(m => m.species === 'little dog');
+            assert.deepEqual(dog.position, [32,6]);
+            let observation;
+            for (const key of 't' + food.inventoryLetter + 'k') observation = await feeding.step(key);
+            for (let i = 0; i < 4 && observation.phase === 'prompt'; i++) observation = await feeding.step(' ');
+            assert.equal(observation.phase, 'command');
+            assert.ok((await feeding.exportLivesnap()).game.parts[id].entities.monsters[dog.id].tameness > 0);
+        } finally { await feeding.close(); }
     } finally { await session.close(); }
 }
 // The extension names the species as the game does. The save identifies its native form.
