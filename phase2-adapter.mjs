@@ -230,7 +230,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     // point. Keep the current runtime parked until the input follows or leaves it.
     let redoEditor, editorFrames, parked = false;
     let replayPoints = [], nextDeparture = 0, nextPeriodic = 256;
-    function rememberReplayPoint(leaving = false, exportedText) {
+    function rememberReplayPoint(leaving = false, exportedText, overviewFallbacks = []) {
         if (exportedText) {
             // Keep the first verified export, or one reached by undoing past the oldest checkpoint.
             if (replayPoints.length && (position === history.length - 1 || replayPoints[0].size + exportedText.length > exportBudget
@@ -255,7 +255,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             // Portable saves omit host files. Keep the persistent game files alongside the record.
             if (env.changedExternalFile) return;
             const disk = history[position].files ?? JSON.stringify(env.captureFiles(opened.baseline));
-            const text = exportedText ?? serializeLivesnap(opened.program, config, {screen:decodeFrame(history[position].frame),
+            const text = exportedText ?? serializeLivesnap(opened.program, config, {overviewFallbacks, screen:decodeFrame(history[position].frame),
                 inputSequence:BigInt(checkpoint?.game.manifest.checkpoint.inputSequence ?? 0) + BigInt(nextKey)});
             const booleanOptions = env.booleanOptionValues(), size = text.length + disk.length + booleanOptions.length;
             if (size > exportBudget || (exportedText && replayPoints.length && replayPoints[0].size + size > exportBudget)) return;
@@ -263,6 +263,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             const configText = JSON.stringify(record.config);
             if (previousConfig && JSON.stringify(previousConfig) === configText) record.config = previousConfig;
             const parts = validateLivesnap(record, config);
+            // A public cemetery fallback can precede NetHack's own overview allocation.
+            parts.overviewFallbacks = overviewFallbacks;
             // Public saves canonicalize this host marker even if the module changed it.
             const markers = parts.enabledModules.map(id => [id, structuredClone(store.readState(id, '__host_enabled'))]);
             const flags = gameGlobals(env)('iflags','struct instance_flags');
@@ -888,7 +890,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                         } else if (error !== waiting) throw error;
                     }
                 }
-                const serialized = serializeLivesnap(opened.program, config, { inputSequence: BigInt(checkpoint?.game.manifest.checkpoint.inputSequence ?? 0) + BigInt(keys.length),
+                const overviewFallbacks = [];
+                const serialized = serializeLivesnap(opened.program, config, { overviewFallbacks, inputSequence: BigInt(checkpoint?.game.manifest.checkpoint.inputSequence ?? 0) + BigInt(keys.length),
                     screen: decodeFrame(point.frame) });
                 if (serialized.length <= exportBudget) {
                     for (const [prior, text] of exportedPoints) {
@@ -896,7 +899,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                         exportedPoints.delete(prior);
                         exportSize -= text.length;
                     }
-                    rememberReplayPoint(false, serialized);
+                    rememberReplayPoint(false, serialized, overviewFallbacks);
                     exportedPoints.set(token, serialized);
                     exportSize += serialized.length;
                 }

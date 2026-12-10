@@ -397,7 +397,7 @@ export function installLivesnapCore(program, saved, resumeModuleLoad = false) {
     env.resolve('getlock')();
     env.resolve('set_savefile_name')(1);
     installScripts(env,global);
-    transferWorld(env,global);
+    transferWorld(env,global,saved.overviewFallbacks);
     installInactiveLevels(env,saved);
     const actors=writeEntities(env,partitionBillObjects(global,currentLevel.levelId,true),currentLevel);
     installQueues(env,global,currentLevel,actors,true);

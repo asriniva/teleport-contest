@@ -209,6 +209,30 @@ async function navigate(session, keys) {
     for (const key of keys) result = await session.step(key);
     return result;
 }
+// A level's cemetery can be present before the overview allocates its own copy.
+{
+    const {segments} = JSON.parse(readFileSync(new URL('../tests/recordings/native/wizard-bones-pair.session.json',import.meta.url)));
+    const files = new Map(), storage = {getItem:k=>files.get(k)??null,setItem:(k,v)=>files.set(k,v)};
+    const manifest = {id:'bonesprobe',entry:'index.mjs',name:'Bones probe',version:1,description:'',defaultEnabled:true};
+    const module = {id:manifest.id,entry:manifest.entry,files:{'module.json':JSON.stringify(manifest),'index.mjs':'export function install() {}'}};
+    for (const [index,{moves,steps,...cfg}] of segments.entries()) {
+        const {session} = await createSession({...cfg,tzOffset:0,nethackrc:cfg.nethackrc+'\nOPTIONS=mods:bonesprobe\n',jsModules:[module]},{storage});
+        try {
+            if (index===0) {
+                for (const key of moves) if ((await session.step(key)).phase==='terminal') break;
+                continue;
+            }
+            await navigate(session,moves.slice(0,20));
+            const {game} = await session.exportLivesnap(), id = game.manifest.currentLevel;
+            assert.ok(game.parts.global.knowledge.levelOverview[id].finalRestingPlaces.length);
+            let arrival = await navigate(session,'\x166\n');
+            while (arrival.phase==='prompt') arrival = await session.step(' ');
+            const stats = await navigate(session,ctrlZ+'#stats\n');
+            const rows = stats.screen.cells.map(row=>row.map(c=>c.ch).join(''));
+            assert.ok(rows.some(line=>/Over total\s+2\s+768/.test(line)));
+        } finally { await session.close(); }
+    }
+}
 {
     const {session} = await importLivesnap(quendor);
     try {
