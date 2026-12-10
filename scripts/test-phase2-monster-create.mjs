@@ -87,6 +87,21 @@ async function blocked(check) {
 }
 assert.deepEqual(await blocked(true),await blocked(false));
 
+{
+    const save=structuredClone(fixture);
+    register(save,`
+        const potion=await api.createObject({id:'potion of gain ability'},at.x,at.y);
+        const copy=await api.createObject({id:potion.id},at.x,at.y);
+        if(potion.id!=='gain ability' || copy.id!==potion.id)throw Error('Native object name mismatch');`);
+    const {session}=await importLivesnap(save);
+    try {
+        await session.step('<');
+        const {game}=await session.exportLivesnap();
+        const objects=Object.values(game.parts[game.manifest.currentLevel].entities.objects);
+        assert.ok(objects.filter(o=>o.type==='potion of gain ability').length>=2);
+    } finally { await session.close(); }
+}
+
 const save=structuredClone(fixture);
 save.game.parts.global.hero.position=[10,10];
 save.game.parts.global.hero.previousPosition=[10,10];
