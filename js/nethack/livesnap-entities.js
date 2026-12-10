@@ -123,6 +123,9 @@ function objectState(env, c, row, placement, writing, commandContext) {
         [c.ox,c.oy] = row.position ?? [0,0];
         if (row.propertiesMask !== '0') unsupported('object properties');
         const extra=row.extra;
+        if ((row.globby && extra.associatedIdentity != null) || (extra.billingWeight != null &&
+            (!row.globby || !Number.isInteger(extra.billingWeight) || extra.billingWeight < 1 || extra.billingWeight > 0xffffffff)))
+            throw TypeError('Invalid Livesnap object billing weight or associated identity');
         const named = extra.givenName != null;
         if (row.nameSource !== (named ? row.artifact ? 'artifact' : row.ghostly ? 'bones' : 'player' : 'none'))
             unsupported('object name source');

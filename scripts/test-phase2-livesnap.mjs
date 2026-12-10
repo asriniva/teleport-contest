@@ -586,7 +586,17 @@ for (const drawn of [undefined, null, []]) {
         while (result.phase === 'prompt') result = await session.step(' ');
         const saved = await session.exportLivesnap();
         const glob = Object.values(saved.game.parts.global.entities.objects).find(o => o.type === 'glob of green slime');
+        const ordinary = Object.values(saved.game.parts.global.entities.objects).find(o => !o.globby);
+        for (const [object, fields] of [[ordinary,{billingWeight:31}], [glob,{associatedIdentity:'monster:11'}],
+            ...[0,-1,2**32].map(billingWeight => [glob,{billingWeight}])]) {
+            const invalid = structuredClone(saved);
+            Object.assign(invalid.game.parts.global.entities.objects[object.id].extra,fields);
+            await assert.rejects(() => importLivesnap(invalid), /Invalid Livesnap object billing/);
+        }
+        glob.extra.billingWeight = 23;
         copy = (await importLivesnap(saved)).session;
+        assert.deepEqual(await copy.step('\x12'), await session.step('\x12'));
+        assert.equal((await copy.exportLivesnap()).game.parts.global.entities.objects[glob.id].extra.billingWeight,23);
         for (const key of 'e' + glob.inventoryLetter) assert.deepEqual(await copy.step(key), await session.step(key));
     } finally { await copy?.close(); await session.close(); }
 }
