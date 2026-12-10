@@ -110,6 +110,19 @@ for (const [configured, saved, shown] of [
     }finally{await session.close();}
 }
 {
+    for(const change of [
+        level=>level.roomOrder.pop(),
+        level=>level.roomOrder.reverse(),
+        level=>{level.rooms['room:0'].subrooms=['room:41'];},
+        level=>{level.rooms['room:0'].fillingMode='level flags only'; delete level.rooms['room:0'].needsFilling;},
+    ]){
+        const record=structuredClone(base), level=record.game.parts['level:1'];
+        change(level);
+        record.game.manifest.levels.find(row=>row.levelId===level.levelId).roomOrder=[...level.roomOrder];
+        await assert.rejects(()=>importLivesnap(record), /Invalid Livesnap: room (directory|filling mode|subroom)/);
+    }
+}
+{
     const columns=base.game.parts['level:1'].map.columns;
     const room=columns.terrain.findIndex((t,i)=>t==='room' && columns.room[i]);
     const door=columns.terrain.indexOf('door');

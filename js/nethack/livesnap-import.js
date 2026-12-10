@@ -269,9 +269,12 @@ function installLevel(env, global, wire, actors) {
     }
     const rooms=G('svr').rooms, order=wire.roomOrder ?? [];
     let main=0, sub=0;
+    requireValue(order.length===Object.keys(wire.rooms??{}).length,'room directory');
     for (const id of order) {
-        const room=wire.rooms[id], i=Number(id.slice(5));
-        requireValue(Number.isInteger(i) && i >= 0 && i < rooms.length && room.id === id,'room '+id);
+        const room=wire.rooms[id], i=Number(id.slice(5)), isMain=i<41;
+        requireValue(room?.id===id && id==='room:'+(isMain?main:41+sub) &&
+            (isMain ? !sub && i<40 : i<rooms.length-1),'room directory '+id);
+        requireValue(!room.fillingMode || room.needsFilling,'room filling mode '+id);
         const c=rooms[i]; rect(c,room.bounds);
         c.roomnoidx=room.roomNumberIndex; c.rtype=enumIndex('roomType',room.type); c.orig_rtype=enumIndex('roomType',room.originalType);
         c.fdoor=room.firstDoorIndex; c.doorct=room.doorCount;
@@ -279,8 +282,12 @@ function installLevel(env, global, wire, actors) {
         c.needjoining=Number(!!room.needsJoining); c.irregular=Number(!!room.irregular);
         if (room.resident) c.resident=actors.monsters.get(room.resident.$ref.split('/').pop());
         c.nsubrooms=(room.subrooms ?? []).length;
-        (room.subrooms ?? []).forEach((child,n)=>{ c.sbrooms[n]=rooms[Number(child.slice(5))]; });
-        if (i<41) main++; else sub++;
+        (room.subrooms ?? []).forEach((child,n)=>{
+            const index=Number(child.slice(5));
+            requireValue(index>=41 && Object.hasOwn(wire.rooms,child),'room subroom '+child);
+            c.sbrooms[n]=rooms[index];
+        });
+        if (isMain) main++; else sub++;
     }
     G('svn').nroom=main; G('gn').nsubroom=sub;
     rooms[main].hx=-1; rooms[41+sub].hx=-1;
