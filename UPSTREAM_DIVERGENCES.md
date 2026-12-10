@@ -1,5 +1,7 @@
 ## Active Phase II profile and validation
 
+**Swamp generation in the JS port.** The workspace room adapter in `js/nethack/level-contents.js` now supplies the `typ >= ROOM` check from upstream `include/rm.h`. Previously, entering a generated swamp could terminate the session with an unresolved `IS_ROOM` call. A seed-2026 wizard route through 51 levels matched the Linux C recorder on all 208 screens and 202,082 random draws, including 93 calls from `mkswamp`. Its 10,278,384-byte Livesnap imported in 6.08 seconds on one Linux CPU with a 1 GiB memory limit and exported identically. The route contained no animation frames. Private score impact is unknown.
+
 The current goal is 100/100 correctness on one registered revision in the official private judge: 25/25 each for Base, Livesnap, Undo and Extension. This expands the previous goal of full Base and Extension parity.
 
 The December 10 08:34 UTC official result for `b8627e0` is **74.5167/100 correctness**, up from 64.3673 on `88d95e6`. Base earned 24.3941/25 (108/125 fully passing), Livesnap 19.7375/25 (138/161), Undo 6.8887/25 (27/64), and Extension 23.4964/25 (47/62). This grade predates the Reservoir flee change. The private inputs and split between Undo behavior and timing are unavailable.
