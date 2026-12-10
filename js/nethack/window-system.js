@@ -152,7 +152,7 @@ export function enableWindowSystem(environment, layouts, terminalOptions) {
     Object.assign(t, {
         finalTextPage(window, read) {
             const previous = environment.finalTextPage;
-            environment.finalTextPage = {window};
+            environment.finalTextPage = {window, file: !!environment.filePagerDepth};
             try { return read(); }
             finally { environment.finalTextPage = previous; }
         },

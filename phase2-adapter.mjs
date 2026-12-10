@@ -595,11 +595,16 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                     // read-only window. Preserve the actual tty response and input tape.
                     const closedPage = pendingSpaces.length === 1 && pendingPhase === 'command'
                         && head.wait.page?.destroyed && (code === 10 || code === 27) && head.wait.acknowledge(code);
-                    const messageReturn = head.wait.acceptMessageReturn(code);
-                    if (closedPage || messageReturn) {
+                    // The file reader only tests for Escape between pages. The next
+                    // wait in that window resets morc before reading another key.
+                    const page = head.wait.page;
+                    const pageReturn = code === 10 && page?.file && page.destroyed === undefined
+                        && pendingSpaces[1]?.wait.page?.window === page.window;
+                    const acceptedReturn = pageReturn || head.wait.acceptMessageReturn(code);
+                    if (closedPage || acceptedReturn) {
                         keys = keys.slice(0,offset) + key + keys.slice(offset+1);
                     }
-                    if (key === ' ' || closedPage || messageReturn) {
+                    if (key === ' ' || closedPage || acceptedReturn) {
                         pendingSpaces.shift();
                         if (pendingSpaces.length) return pendingSpaces[0].observation;
                         phase = pendingPhase;
