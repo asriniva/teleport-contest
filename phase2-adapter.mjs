@@ -111,8 +111,9 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     let savedTableSizes;
     if (saved?.enabledModules.length && kinds.every(kind => Array.isArray(identities?.[kind + 'Types'])))
         savedTableSizes = Object.fromEntries(kinds.map(kind => [kind, identities[kind + 'Types'].length]));
-    function suspend(promise, canFinishTurn, canResumeArrival) {
+    function suspend(promise, canFinishTurn, canResumeArrival, boundary) {
         const wait = new ExtensionWait(promise);
+        wait.boundary = boundary;
         wait.canFinishTurn = canFinishTurn;
         wait.canResumeArrival = canResumeArrival;
         throw wait;
@@ -199,7 +200,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 && extensionIndex === index + 1 && entry.value?.ops.every(op => !op.failed && allowed(op.name));
             suspend(Promise.resolve(execute(entry, callbackHistory)).then(value => { entry.value = structuredClone(value); }),
                 key === 'event:end_turn' && canResume(name => resumableEndTurnActions.has(name)),
-                key === 'event:level_travel' && canResume(name => name === 'stateWrite'));
+                key === 'event:level_travel' && canResume(name => name === 'stateWrite'), key);
         };
     }
 
@@ -207,11 +208,15 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     // point. Keep the current runtime parked until the input follows or leaves it.
     let redoEditor, editorFrames, parked = false;
     const replayInterval = 128;
-    let replayPoint, nextCapture = replayInterval;
-    function rememberReplayPoint() {
-        if (nextKey < nextCapture || !knownSelection || !moduleScope.installed || !opened || rebuildingScope
-            || rebuildSave || parked || branchStart !== null || phase !== 'command'
-            || nextKey !== keys.length || position !== history.length - 1) return;
+    let replayPoint, nextCapture;
+    function rememberReplayPoint(leaving = false) {
+        // A completed level-leave listener rewinds to the boundary before the level file is written.
+        // Otherwise wait one more interval so ordinary play pays for fewer portable captures.
+        if (!nextKey || nextKey < (nextCapture ?? 0)) return;
+        if (!leaving && (nextKey < (nextCapture ?? replayInterval) + replayInterval
+            || phase !== 'command' || nextKey !== keys.length)) return;
+        if (!knownSelection || !moduleScope.installed || !opened || rebuildingScope || rebuildSave
+            || parked || branchStart !== null || nextKey !== history[position]?.end || position !== history.length - 1) return;
         nextCapture = nextKey + replayInterval;
         // Level-file writes invalidate heap checkpoints. Keep one portable starting
         // point and the live-only module values that a public import would reset.
@@ -223,7 +228,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             const record = JSON.parse(text), parts = validateLivesnap(record, config);
             // Public saves canonicalize this host marker even if the module changed it.
             const markers = parts.enabledModules.map(id => [id, structuredClone(store.readState(id, '__host_enabled'))]);
-            replayPoint = {record, parts, prefix:keys, markers,
+            replayPoint = {record, parts, prefix:keys.slice(0,nextKey), markers,
                 reflections:env.captureReflections(), extensionIndex, last:extensionCalls[extensionIndex - 1]};
         } catch {
             // Optional capture must leave a playable command eligible for ordinary replay.
@@ -593,7 +598,10 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             if (error instanceof ExtensionWait) return error.ready.then(() => {
                 if (error.finishTurn && error.canFinishTurn())
                     return advance(false, error.finishTurn);
-                if (rewindCommand()) return advance(true);
+                if (rewindCommand()) {
+                    if (error.boundary === 'event:level_leave') rememberReplayPoint(true);
+                    return advance(true);
+                }
                 opened = phase = undefined;
                 return advance();
             }, error => {

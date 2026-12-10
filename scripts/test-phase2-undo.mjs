@@ -216,9 +216,12 @@ async function navigate(session, keys) {
         const boundary = await navigate(session, '\x12'.repeat(127));
         const before = await session.exportLivesnap();
         ({session:control} = await importLivesnap(before));
-        const arrival = await navigate(session, '\x12\x12\x12\x165\n');
+        const departure = await navigate(session, '\x12\x12\x12');
+        const arrival = await navigate(session, '\x165\n');
         assert.equal(arrival.phase, 'command');
         assert.notEqual((await session.exportLivesnap()).game.manifest.currentLevel, before.game.manifest.currentLevel);
+        restored(await session.step(ctrlZ), departure);
+        restored(await navigate(session, '#redo\n'), arrival);
         restored(await navigate(session, '4' + ctrlZ), boundary);
         assert.deepEqual(await session.exportLivesnap(), before);
         const different = await session.step('s');
