@@ -26,7 +26,7 @@ function drainRngLog(filesystem) {
     return bytes;
 }
 
-export function importLivesnap(record, config = record?.config, context) {
+export async function importLivesnap(record, config = record?.config, context) {
     const checkpoint = structuredClone(record);
     return openSession(config, context, checkpoint, validateLivesnap(checkpoint, config));
 }

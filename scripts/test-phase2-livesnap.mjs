@@ -24,7 +24,7 @@ for (const [configured, saved, shown] of [
 {
     const record = structuredClone(base), presentation = record.game.parts.presentation;
     delete record.game.parts.presentation;
-    await assert.rejects(async () => importLivesnap(record), /part presentation/);
+    await assert.rejects(importLivesnap(record), /part presentation/);
     delete record.game.manifest.presentation;
     const game = await importLivesnap(record);
     try {
