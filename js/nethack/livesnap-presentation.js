@@ -73,6 +73,10 @@ function tty(env) {
     return {window,display,pointer};
 }
 
+export function messageHistoryWriteSlot(env) {
+    return Number(tty(env).window.maxrow);
+}
+
 export function readHistory(env) {
     const G=gameGlobals(env), owner=nativeStateFor(env), {window:w,pointer}=tty(env);
     const moves=owner.toplHistory.moves, capacity=Number(w.rows), cursor=Number(w.maxrow);
@@ -153,7 +157,7 @@ export function readPresentation(env,history,screen) {
         ...Object.keys(mapWindow).length&&{mapWindow},...storedTime!==G('svm').moves&&{statusTimeShown:String(storedTime)}};
 }
 
-export function writePresentation(env, presentation, global) {
+export function writePresentation(env, presentation, global, writeSlot) {
     const G=gameGlobals(env), owner=nativeStateFor(env), m=env.memory;
     const {window:w,display,pointer}=tty(env), h=global.history;
     writeWishHistory(env,(h.wishHistory??[]).map(encodeNativeText));
@@ -183,6 +187,10 @@ export function writePresentation(env, presentation, global) {
     let cursor=ring.length;
     if(ring.length===cap)cursor=1%cap;
     else if(ring.length && h.oldestAtNextWrite)cursor--;
+    if(writeSlot!==undefined){
+        if(writeSlot>=cap)throw Error('Message history write slot exceeds tty capacity');
+        cursor=writeSlot;
+    }
     for(const [i,entry] of ring.entries()){
         const slot=h.oldestAtNextWrite&&i===0?cursor:(cursor+cap-ring.length+i)%cap;
         const text=encodeNativeText(entry.text), bytes=text.length+1, addr=storage.slot(slot,bytes);

@@ -5,6 +5,7 @@ import { captureCommand } from './js/nethack/command-checkpoint.js';
 import { CExit } from './js/nethack/functions.js';
 import { canonicalRng, decodeFrame } from './js/phase2-observation.js';
 import { enableLevelCapture, serializeLivesnap } from './js/nethack/livesnap-export.js';
+import { messageHistoryWriteSlot } from './js/nethack/livesnap-presentation.js';
 import { gameGlobals } from './js/nethack/livesnap-state.js';
 
 import { createCallbackHistory, canReplayEffect } from './js/nethack/extension-callback-history.js';
@@ -259,7 +260,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             const disk = history[position].files ?? JSON.stringify(env.captureFiles(opened.baseline));
             const text = exportedText ?? serializeLivesnap(opened.program, config, {overviewFallbacks, screen:decodeFrame(history[position].frame),
                 inputSequence:BigInt(checkpoint?.game.manifest.checkpoint.inputSequence ?? 0) + BigInt(nextKey)});
-            const booleanOptions = env.booleanOptionValues(), size = text.length + disk.length + booleanOptions.length;
+            const booleanOptions = env.booleanOptionValues(), size = text.length + disk.length + 2 * booleanOptions.length;
             if (size > exportBudget || (exportedText && replayPoints.length && replayPoints[0].size + size > exportBudget)) return;
             const record = JSON.parse(text), previousConfig = replayPoints[0]?.record.config;
             const configText = JSON.stringify(record.config);
@@ -267,11 +268,14 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             const parts = validateLivesnap(record, config);
             // A public cemetery fallback can precede NetHack's own overview allocation.
             parts.overviewFallbacks = overviewFallbacks;
+            parts.messageWriteSlot = messageHistoryWriteSlot(env);
+            const optionMarkers = env.requireGlobal('options.opt_set_in_config');
             // Public saves canonicalize this host marker even if the module changed it.
             const markers = parts.enabledModules.map(id => [id, structuredClone(store.readState(id, '__host_enabled'))]);
             const flags = gameGlobals(env)('iflags','struct instance_flags');
             const point = {record, parts, size, disk, exportToken:history[position].exportToken ??= Symbol(),
                 prefix:keys.slice(0,nextKey), frame:history[position].frame, rng:history[position].rng, markers,
+                configuredOptions:env.memory.HEAPU8.slice(optionMarkers, optionMarkers + booleanOptions.length),
                 booleanOptions, travelMode:flags.getloc_travelmode,
                 wizardFlags:{debug_hunger:flags.debug_hunger, debug_mongen:flags.debug_mongen, debug_overwrite_stairs:flags.debug_overwrite_stairs},
                 terrainFlags:terrainBuilderFlags.map(name=>env.memory.HEAPU8[env.requireGlobal(name)]),
@@ -607,6 +611,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 for (const [id, value] of pointBeforeWrite.markers)
                     moduleScope.installed.writeState(id, '__host_enabled', value);
                 env.restoreReflections(pointBeforeWrite.reflections);
+                env.memory.HEAPU8.set(pointBeforeWrite.configuredOptions, env.requireGlobal('options.opt_set_in_config'));
                 terrainBuilderFlags.forEach((name,i)=>{env.memory.HEAPU8[env.requireGlobal(name)]=pointBeforeWrite.terrainFlags[i];});
                 gameGlobals(env)('iflags','struct instance_flags').getloc_travelmode = pointBeforeWrite.travelMode;
             } catch (error) {

@@ -445,7 +445,7 @@ export function restoreLivesnap(program,saved,record,resumeModuleLoad=false) {
     env.memory.HEAPU8[env.requireGlobal('options.undo')]=Number(record.settings.historyEnabled);
     const notices = gameGlobals(env)('a11y','struct accessibility_data');
     notices.mon_notices_blocked++;
-    try { writePresentation(env,saved.presentation,saved.global); }
+    try { writePresentation(env,saved.presentation,saved.global,saved.messageWriteSlot); }
     finally { notices.mon_notices_blocked--; }
     if (saved.presentation?.drawnGlyphs == null) {
         // A full redraw can remember hallucinated objects and advance display RNG.

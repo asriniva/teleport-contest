@@ -669,3 +669,41 @@ try {
             assert.equal(status(await navigate(game.session, keys)), status(before));
     } finally { await game.session.close(); }
 }
+
+// Combination-mode recall compares physical ring slots at the wrap boundary.
+{
+    const manifest = {id:'probe',entry:'index.mjs',version:1,name:'Probe',description:'',defaultEnabled:true};
+    const game = await createSession({...config, historyLimit:250,
+        nethackrc:config.nethackrc+'\nOPTIONS=mods:probe,msg_window:combination,msghistory:20\n',
+        jsModules:[{id:manifest.id,entry:manifest.entry,files:{'module.json':JSON.stringify(manifest),
+            'index.mjs':"export function install(api){api.on('level_leave',()=>{})}"}}]});
+    const {session} = game;
+    try {
+        let view = game.observation;
+        while (view.phase === 'prompt') view = await session.step(' ');
+        await navigate(session, ('z\x1f').repeat(19)+'z');
+        await session.exportLivesnap();
+        view = await navigate(session, '\x162\n');
+        while (view.phase === 'prompt') view = await session.step(' ');
+        await navigate(session, '\x12'.repeat(20)+'21'+ctrlZ);
+        assert.equal((await session.step('\x10')).phase, 'command');
+        const recall = await session.step('\x10');
+        assert.equal(recall.phase, 'prompt');
+        assert.match(recall.screen.cells[0].map(c=>c.ch).join(''), /Message History/);
+    } finally { await session.close(); }
+}
+
+// Options toggled before a level departure still belong in the saved config after Undo.
+{
+    const record = structuredClone(quendor);
+    const path = record.config.configfile_path = '/nethack/options.rc';
+    let files;
+    const storage = {getItem:()=>null, setItem:(_,text)=>{files=JSON.parse(text).files;}};
+    const {session} = await importLivesnap(record, record.config, {storage});
+    try {
+        await navigate(session, '#optionsfull\na\n');
+        await session.exportLivesnap();
+        await navigate(session, '\x165\n'+ctrlZ+'#saveoptions\n   yes\n');
+    } finally { await session.close(); }
+    assert.match(Buffer.from(files[path],'base64').toString(), /^OPTIONS=accessiblemsg$/m);
+}
