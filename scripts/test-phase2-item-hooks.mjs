@@ -100,6 +100,7 @@ function placeMailbox(global, level) {
     global.hero.position = [5, 9];
     box.position = [...global.hero.position];
     level.ordering.piles.find(pile => pile.objects.includes(box.id)).at = box.position;
+    return box;
 }
 const bell = await useItem('Bell of Opening', 'ad', (item, global, level) => {
     Object.assign(item, {charges:3, blessed:true});
@@ -111,6 +112,21 @@ const opened = await useItem('wand of opening', 'zd>', (wand, global, level) => 
     placeMailbox(global, level);
 });
 assert.match(opened.messages, /Klick!/);
+const probed = await useItem('wand of probing', 'zd> ', (wand, global, level) => {
+    wand.charges = 2;
+    const box = placeMailbox(global, level);
+    box.knownTrap = box.condition.hazardActive = true;
+    const id = 'object:' + global.identity.nextEntity;
+    global.identity.nextLightSource = global.identity.nextEntity = String(Number(global.identity.nextEntity) + 1);
+    const apple = {...structuredClone(box), id, type:'apple', placement:{kind:'contained', container:{$ref:'#/entities/objects/'+box.id}}};
+    delete apple.position;
+    delete apple.knownTrap;
+    delete apple.condition.locked;
+    delete apple.condition.hazardActive;
+    level.entities.objects[id] = apple;
+    box.contents = [id];
+});
+assert.match(probed.messages, /Contents of a trapped locked mailbox containing 1 item/);
 const identified = await useItem('mod:quendor:mailbox', '\t\t\n', item => {
     item.quantity = '1';
     item.condition.locked = true;
