@@ -179,7 +179,11 @@ export function writeOptions(env,saved) {
             bytes.add(byte);
         }
         for(const {command,enabled} of saved.commandAutocompletions??[]){
-            if(!commands.has(command)||completions.has(command))throw Error('Invalid command autocomplete '+command);
+            const flags=commands.get(command);
+            // AUTOCOMP_ADJ marks commands whose current setting differs from the ruleset default.
+            const defaultEnabled=Boolean(flags&2)!==Boolean(flags&0x2000);
+            if(flags===undefined || completions.has(command) || command==='undo' || command==='redo'
+                || Boolean(enabled)===defaultEnabled)throw Error('Invalid command autocomplete '+command);
             completions.add(command);
             call('parseautocomplete',env.services.literal(command),Number(!!enabled));
         }

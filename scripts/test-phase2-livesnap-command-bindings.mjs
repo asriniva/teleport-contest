@@ -59,6 +59,8 @@ for(const [list,rows] of [
     ['commandBindings',[binding('v','toggle('+ 'é'.repeat(16) +')')]],
     ['commandBindings',[binding('<esc>','inventory'),binding('^[','nothing')]],
     ['commandAutocompletions',[{command:'whatever'}]],
+    ...['undo','redo','version'].map(command=>['commandAutocompletions',[{command,enabled:true}]]),
+    ['commandAutocompletions',[{command:'search'}]],
     ['commandAutocompletions',[{command:'version'},{command:'version',enabled:true}]]
 ]){
     assert.throws(()=>writeOptions(env,{...flags,[list]:rows}),/Invalid command/);
