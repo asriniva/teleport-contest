@@ -131,6 +131,7 @@ export function enableInsight(environment, layouts) {
     if (chronicle) Object.defineProperty(local, 'chronicle', { value: chronicle });
     const conduct = ctypes.fieldAddress('struct you', environment.requireGlobal('u'), 'uconduct');
     const undoCount = ctypes.fieldAddress('struct u_conduct', conduct, 'reserved1');
+    const achievements = ctypes.fieldAddress('struct you', environment.requireGlobal('u'), 'uachieved');
     Object.defineProperty(environment, 'undoConduct', {
         get: () => ctypes.load('long', undoCount),
         set: count => ctypes.store('long', undoCount, count)
@@ -147,6 +148,8 @@ export function enableInsight(environment, layouts) {
         ].includes(type) ? transport.char(value) : type === 'unsigned int' ? transport.uint(value) : type ===
         'long' ? transport.long(value) : type === 'coordxy' ? transport.short(value) : transport.int(value);
     environment.register('insight', Object.fromEntries(names.map(name => [name, (...args) => {
+        // NetHack stores one signed byte per achievement followed by zero.
+        if (name === 'count_achievements' && !args.length) return memory.strlen(achievements);
         const types = parameters(name),
             value = callInsight(local, L, name, ...args.map((arg, i) => {
                 if (!types[i]) throw new Error('Extra INSIGHT argument ' + name);
