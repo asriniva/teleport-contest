@@ -565,8 +565,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             if (path !== '/rng.log') invalidateRetry();
             if (path !== '/' && path !== '/rng.log' && path !== '/nethack' && !path.startsWith('/nethack/'))
                 env.changedExternalFile = true;
-            // Binary saves can contain original allocation addresses.
-            if (alteredAllocationLayout && /^\/nethack\/(?:save(?:\/|$)|bon[^/]*$)/.test(path)) rebuildSave = true;
+            // New binary saves can contain allocation addresses. Decompression restores existing bytes.
+            if (alteredAllocationLayout && !env.unpackingFile && /^\/nethack\/(?:save(?:\/|$)|bon[^/]*$)/.test(path)) rebuildSave = true;
             if (path === '/nethack' || (path.startsWith('/nethack/') && shouldPersistGameFile(path)))
                 files = undefined;
         };
