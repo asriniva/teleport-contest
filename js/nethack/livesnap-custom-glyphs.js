@@ -112,7 +112,7 @@ function parseSavedGroups(env,rules){
             }
             seen.add(id);
             if(!pending.has(key))pending.set(key,[]);
-            pending.get(key).push({symbolSet,glyph,...codePoint!=null&&{codePoint},...color!=null&&{color}});
+            pending.get(key).push({symbolSet,glyph,...codePoint!=null&&{codePoint},...color!=null&&{color:color==='#000000'?'black':color}});
         }
         return pending;
     });

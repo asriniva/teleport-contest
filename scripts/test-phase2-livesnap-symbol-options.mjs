@@ -57,9 +57,13 @@ console.log('Custom glyphs retain exact RGB, Unicode and named-set defaults.');
 const inactive=structuredClone(base);
 const pending=[{symbolSet:'plain',glyph:'g_sink',codePoint:0x2603,color:'#112233'}];
 inactive.game.parts.presentation.displayOptions.primaryCustomGlyphOverrides=pending;
+inactive.game.parts.presentation.displayOptions.rogueCustomGlyphOverrides=[{...pending[0],symbolSet:'RogueIBM',color:'#000000'}];
 const inactiveCopy=await importLivesnap(inactive);
 try{
-    assert.deepEqual((await inactiveCopy.session.exportLivesnap()).game.parts.presentation.displayOptions.primaryCustomGlyphOverrides,pending);
+    await inactiveCopy.session.step('\x12');
+    const display=(await inactiveCopy.session.exportLivesnap()).game.parts.presentation.displayOptions;
+    assert.deepEqual(display.primaryCustomGlyphOverrides,pending);
+    assert.deepEqual(display.rogueCustomGlyphOverrides,[{...pending[0],symbolSet:'RogueIBM',color:'black'}]);
 }finally{await inactiveCopy.session.close();}
 for(const rules of [[{...pending[0],glyph:'g_unknown_symbol'}],[{...pending[0],glyph:'g_swallow_giant_ant_top_left'}],[{...pending[0],codePoint:0xd800}],[...pending,...pending]]){
     inactive.game.parts.presentation.displayOptions.primaryCustomGlyphOverrides=rules;
