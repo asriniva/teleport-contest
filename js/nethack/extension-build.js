@@ -42,7 +42,17 @@ function executeLua(env,L,source,label,op) {
     } finally { call('lua_settop')(L,top); }
 }
 
+function roomView(env,ptr,getTypeName) {
+    const r = createNativeRecordViews(env).record('struct mkroom',ptr);
+    return {width:r.hx-r.lx+1, height:r.hy-r.ly+1, region:{x1:r.lx,y1:r.ly,x2:r.hx,y2:r.hy},
+        lit:!!r.rlit, irregular:!!r.irregular, needjoining:!!r.needjoining, type:env.memory.readString(getTypeName())};
+}
+
 export function runtimeDes(env,G,op) {
+    if (op.name === 'finishRegion') {
+        env.resolve('add_doors_to_room')(Number(G('svr').rooms[op.index]));
+        return;
+    }
     const L = Number(G('gl').luacore);
     if (!L) throw Error('No runtime Lua state for '+op.name);
     const gx = G('gx'), gy = G('gy'), gc = G('gc');
@@ -52,6 +62,19 @@ export function runtimeDes(env,G,op) {
         env.services.memset(coder,0,size);
         try {
             [gc.coder,gx.xstart,gx.xsize,gy.ystart,gy.ysize] = [coder,0,80,0,21];
+            if (op.hasContents) {
+                let created;
+                const prior = env.deferBuilderClose;
+                env.deferBuilderClose = (_,ptr,getTypeName) => {
+                    if (!ptr) return false;
+                    created = {index:G('svn').nroom-1, room:roomView(env,ptr,getTypeName)};
+                    // The temporary coder ends here. Register doors after JS has placed the contents.
+                    return true;
+                };
+                try { executeLua(env,L,op.source,op.name,op); }
+                finally { env.deferBuilderClose = prior; }
+                return created;
+            }
             return executeLua(env,L,op.source,op.name,op);
         } finally {
             [gc.coder,gx.xstart,gx.xsize,gy.ystart,gy.ysize] = saved;
@@ -73,8 +96,18 @@ function makeArea(bounds,apply) {
 
 export function runtimeMapBuilderApi(apply) {
     return {
-        des:Object.fromEntries(['door','engraving','exclusion','feature','ladder','level_flags','non_diggable','non_passwall','region','stair','terrain'].map(name=>
+        des:{...Object.fromEntries(['door','engraving','exclusion','feature','ladder','level_flags','non_diggable','non_passwall','stair','terrain'].map(name=>
             [name,async (...values)=>apply(desOperation(name,values))])),
+            async region(...values) {
+                const callback = values[0]?.contents;
+                if (typeof callback !== 'function') return apply(desOperation('region',values));
+                values[0] = {...values[0],contents:true};
+                const created = await apply({...desOperation('region',values),hasContents:true});
+                if (created) {
+                    try { await callback(created.room); }
+                    finally { await apply({name:'finishRegion',index:created.index}); }
+                }
+            }},
         area:(...bounds)=>makeArea(bounds,apply)
     };
 }
@@ -112,11 +145,7 @@ export function buildExtensionLevel(env, L, filename, installed, moduleId, level
         };
         env.deferBuilderClose = (release, roomPtr, getTypeName) => {
             if (!op.hasContents || (op.name === 'region') !== !!roomPtr) return false;
-            if (roomPtr) {
-                const r = createNativeRecordViews(env).record('struct mkroom',roomPtr);
-                room = {width:r.hx-r.lx+1, height:r.hy-r.ly+1, region:{x1:r.lx,y1:r.ly,x2:r.hx,y2:r.hy},
-                    lit:!!r.rlit, irregular:!!r.irregular, needjoining:!!r.needjoining, type:env.memory.readString(getTypeName())};
-            }
+            if (roomPtr) room = roomView(env,roomPtr,getTypeName);
             close = release;
             return true;
         };

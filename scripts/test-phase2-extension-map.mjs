@@ -54,23 +54,33 @@ const initial = JSON.parse(await readFile(fixture, 'utf8'));
             results.push(await api.des.level_flags('nommap','nomongen','hot','cold'));
             const center=api.selection.area(11,5,11,5);
             const lights=()=>[3,4,5,6,7].map(y=>[9,10,11,12,13].map(x=>Number(cell(x,y).lit)).join(''));
-            await api.des.region({region:[9,3,13,7],lit:0});
+            await api.des.region({region:[9,3,13,7],lit:0,contents:()=>{throw Error('lighting invoked contents')}});
             await api.des.region(center,'lit');
             const lit=lights();
             await api.des.region(center,'unlit');
             api.state.set('regionLights',[lit,lights()]);
+            await api.des.region({region:[12,4,15,7],lit:1,arrival_room:true,joined:false,contents:async room=>{
+                api.state.set('createdRoom',room);
+                if (await api.yn('Place a door?') === 'y') await api.des.door('closed',13,5);
+            }});
             api.state.set('placements',[cell(26,5).flags.locked,cell(27,5).flags.ring,cell(28,5).flags.up,cell(29,5).flags.up]);
             api.state.set('terrainCheck',[bars,types,results.every(value=>value===undefined),cell(x+1,y+1).typ_name]);
         });`);
     const {session} = await importLivesnap(record);
     try {
         const start = await session.exportLivesnap();
-        await session.step('s');
+        assert.equal((await session.step('s')).phase,'prompt');
+        await session.step('y');
         const changed = await session.exportLivesnap();
         assert.deepEqual(changed.game.parts.global.extensions[moduleState].moduleState.quendor.terrainCheck,
             [true,['room','corridor','tree','secret door'],true,'room']);
         const level = changed.game.manifest.currentLevel;
         const {entities,map,flags} = changed.game.parts[level], columns = map.columns;
+        const room = changed.game.parts[level].rooms[changed.game.parts[level].roomOrder.at(-1)];
+        assert.equal(room.doorCount,1);
+        assert.deepEqual(changed.game.parts[level].doors[room.firstDoorIndex],[13,5]);
+        assert.deepEqual(changed.game.parts.global.extensions[moduleState].moduleState.quendor.createdRoom,
+            {width:4,height:4,region:{x1:12,y1:4,x2:15,y2:7},lit:true,irregular:false,needjoining:false,type:'ordinary'});
         assert.ok(flags.noMagicMapping && flags.hardFloor && flags.noTeleport);
         assert.equal(flags.temperature,-1);
         assert.ok(!flags.randomMonsterGeneration);
@@ -96,6 +106,15 @@ const initial = JSON.parse(await readFile(fixture, 'utf8'));
             assert.deepEqual(await session.step('.'),await resumed.session.step('.'));
             assert.deepEqual(await session.exportLivesnap(),await resumed.session.exportLivesnap());
         } finally { await resumed.session.close(); }
+        await session.step('\x1a');
+        await session.step('\x1a');
+        const fresh = await importLivesnap(record);
+        try {
+            for (const key of 'sn#redo\n.') assert.deepEqual(await session.step(key),await fresh.session.step(key));
+            const branch = (await session.exportLivesnap()).game.parts[level];
+            assert.equal(branch.rooms[branch.roomOrder.at(-1)].doorCount,0);
+            assert.deepEqual(branch,(await fresh.session.exportLivesnap()).game.parts[level]);
+        } finally { await fresh.session.close(); }
     } finally { await session.close(); }
 }
 {
