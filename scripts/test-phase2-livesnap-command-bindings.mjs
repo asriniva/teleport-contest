@@ -32,6 +32,12 @@ for(const [byte,key] of [[58,':'],[186,'M-:']]){
     assert.deepEqual(options().commandBindings,saved.commandBindings);
     assert.ok(old());
 }
+for(const param of ['café','☾','é'.repeat(15),'a'.repeat(29)+'�']){
+    const entry=binding('v','toggle('+param+')');
+    writeOptions(env,{...flags,commandBindings:[entry]});
+    assert.ok(options().commandBindings.some(b=>b.key===entry.key&&b.command===entry.command));
+    assert.ok(old());
+}
 bind(254,'nothing');
 assert.deepEqual(options().commandBindings,[alternate]);
 bind(254,'inventory');
@@ -50,6 +56,7 @@ for(const [list,rows] of [
     ['commandBindings',[binding('v','toggle')]],
     ['commandBindings',[binding('v','inventory(foo)')]],
     ['commandBindings',[binding('v','toggle()')]],
+    ['commandBindings',[binding('v','toggle('+ 'é'.repeat(16) +')')]],
     ['commandBindings',[binding('<esc>','inventory'),binding('^[','nothing')]],
     ['commandAutocompletions',[{command:'whatever'}]],
     ['commandAutocompletions',[{command:'version'},{command:'version',enabled:true}]]

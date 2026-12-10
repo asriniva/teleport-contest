@@ -58,7 +58,7 @@ export function readOptions(env) {
     for(const line of optionLines(env,'count_bind_keys','get_changed_key_binds')){
         const match=/^BIND=(.+?):([^:(]+(?:\(.*\))?)$/.exec(line);
         if(!match)throw Error('Unrepresentable command binding '+line);
-        (out.commandBindings??=[]).push({key:match[1],command:match[2]});
+        (out.commandBindings??=[]).push({key:match[1],command:decodeNativeText(match[2])});
     }
     if(env.alternateCommandBindings?.size || env.commandBindingChanges?.size)env.transport.scoped(()=>{
         const buf=env.transport.stackAlloc(128), fields=cmdAbi.records.Cmd_bind.fields;
@@ -88,7 +88,7 @@ export function readOptions(env) {
                 const param=pointer(at+fields.param.offset);
                 if(!param && (view.getUint32(cmd+commandFields.flags.offset,true)&16384))
                     throw Error('Unrepresentable command binding: '+command+' has lost its parameter');
-                if(param)command+='('+env.memory.readString(param)+')';
+                if(param)command+='('+decodeNativeText(env.memory.readString(param))+')';
             } else if(!change.original)continue;
             const key=env.memory.readString(Number(env.resolve('key2txt')(byte,buf)));
             if(!out.commandBindings?.some(binding=>binding.key===key))
@@ -165,10 +165,12 @@ export function writeOptions(env,saved) {
             const byte=key===' '?32:key==='M- '?160:call('txt2key',env.services.literal(key));
             const match=/^([^()]+)(?:\(([^()]+)\))?$/.exec(command);
             const flags=match?commands.get(match[1]):undefined;
+            const param=match?.[2] && encodeNativeText(match[2]);
             if(!/^(?:[ -~]|(?:M-)?\^[ -~]|M-[ -~]|<(?:space|enter|esc|del)>)$/.test(key)
                 || !byte || bytes.has(byte) || (command!=='nothing' && (flags===undefined
-                    || Boolean(flags&16384)!==Boolean(match[2]) || match[2]?.length>30))
-                || !call('bind_key',byte,env.services.literal(command),1))throw Error('Invalid command binding '+key);
+                    || Boolean(flags&16384)!==Boolean(param) || param?.includes('\0')
+                    || (param?.length>30 && decodeNativeText(param.slice(0,30))!==match[2])))
+                || !call('bind_key',byte,env.services.literal(encodeNativeText(command)),1))throw Error('Invalid command binding '+key);
             bytes.add(byte);
         }
         for(const {command,enabled} of saved.commandAutocompletions??[]){
