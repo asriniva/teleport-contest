@@ -61,6 +61,21 @@ for (const [configured, portable] of [['Hero🌙', 'Hero🌙'], ['N'.repeat(28)+
         } finally { await fresh.session.close(); }
     } finally { await running.session.close(); }
 }
+for (const fruit of ['pâté', 'x'.repeat(30) + 'é']) {
+    const bytes = Buffer.from(fruit).subarray(0, 31);
+    const config = {...base.config, nethackrc: 'OPTIONS=eight_bit_tty\nOPTIONS=fruit:' + fruit + '\n' + base.config.nethackrc};
+    const {session} = await createSession(config);
+    let copy;
+    try {
+        await advance(session, ' ');
+        const saved = await session.exportLivesnap();
+        assert.equal(saved.game.parts.global.staticOverlays.fruits[0].name, bytes.toString());
+        copy = (await importLivesnap(saved)).session;
+        const wish = '\x17' + bytes.toString('latin1') + '\n';
+        for (const key of wish) assert.deepEqual(await copy.step(key), await session.step(key));
+        assert.deepEqual(await copy.exportLivesnap(), await session.exportLivesnap());
+    } finally { await copy?.close(); await session.close(); }
+}
 const abused = structuredClone(base);
 abused.game.parts.global.hero.alignment.abuse = 2;
 const erinysGame = await importLivesnap(abused);
