@@ -414,6 +414,9 @@ await resumedScript.session.close();
 
 for (const damage of [
     record => { Object.assign(record.game.parts.global.identity, {nextEntity:'4294967296', nextLightSource:'4294967296'}); },
+    record => { record.game.parts.global.hero.achievements = [{achievement:'attained rank 2'}]; },
+    record => { record.game.parts.global.hero.achievements = [{achievement:'entered Sokoban', gender:'female'}]; },
+    record => { record.game.parts.global.hero.achievements = Array(2).fill({achievement:'entered a shop'}); },
     record => { Object.values(record.game.parts['level:1'].entities.monsters)[0].extra.givenName = 'two\0names'; },
     record => { record.game.parts.global.knowledge.objectTypeKnowledge['wand of light'].userName = 'two\0names'; },
     record => { record.game.parts.global.knowledge.objectTypeKnowledge['wand of light'].buyPriceMinimumSeen = '7'; },
