@@ -43,6 +43,11 @@ const initial = JSON.parse(await readFile(fixture, 'utf8'));
                 await api.des.terrain({x,y:y+1,typ:'T'}), await api.des.terrain({coord:[x+1,y+1],typ:'S'}));
             const types=[cell(x,y),cell(x+1,y),cell(x,y+1),cell(x+1,y+1)].map(tile=>tile.typ_name);
             results.push(await api.des.terrain(area,'.'));
+            await api.des.terrain(x,y,'F');
+            await api.des.terrain(x+1,y,'T');
+            await api.des.terrain(x,y+1,'|');
+            results.push(await api.des.non_diggable(api.selection.area(x,y,x+1,y)),
+                await api.des.non_passwall(area));
             api.state.set('terrainCheck',[bars,types,results.every(value=>value===undefined),cell(x+1,y+1).typ_name]);
         });`);
     const {session} = await importLivesnap(record);
@@ -52,6 +57,14 @@ const initial = JSON.parse(await readFile(fixture, 'utf8'));
         const changed = await session.exportLivesnap();
         assert.deepEqual(changed.game.parts.global.extensions[moduleState].moduleState.quendor.terrainCheck,
             [true,['room','corridor','tree','secret door'],true,'room']);
+        const level = changed.game.manifest.currentLevel;
+        const columns = changed.game.parts[level].map.columns;
+        for (const key of ['wallNonDiggable','wallNonPassable']) {
+            const expected = start.game.parts[level].map.columns[key].slice();
+            expected[5*80+24] = expected[5*80+25] = true;
+            if (key === 'wallNonPassable') expected[6*80+24] = true;
+            assert.deepEqual(columns[key],expected);
+        }
         await session.step('\x1a');
         assert.deepEqual(await session.exportLivesnap(),start);
         for (const key of '#redo\n') await session.step(key);

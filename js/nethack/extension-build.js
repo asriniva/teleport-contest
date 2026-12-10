@@ -71,9 +71,10 @@ function makeArea(bounds,apply) {
     return handle;
 }
 
-export function runtimeTerrainApi(apply) {
+export function runtimeMapBuilderApi(apply) {
     return {
-        terrain:async (...values)=>apply(desOperation('terrain',values)),
+        des:Object.fromEntries(['terrain','non_diggable','non_passwall'].map(name=>
+            [name,async (...values)=>apply(desOperation(name,values))])),
         area:(...bounds)=>makeArea(bounds,apply)
     };
 }
