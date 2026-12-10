@@ -6,6 +6,30 @@ import { createSession, importLivesnap } from '../phase2-adapter.mjs';
 const load = async path => JSON.parse(await readFile(new URL('../phase2/example/'+path, import.meta.url)));
 const example = await load('session.json');
 const base = await load('base.livesnap.json');
+{
+    const record = structuredClone(base), sequence = 9007199254740993n;
+    const moves = String(sequence / 8n), counter = String(sequence);
+    Object.assign(record.game.parts.global.identity, {heroSequence:counter, nextTimer:counter});
+    Object.assign(record.game.parts.global.time, {moves, turnSequence:moves});
+    Object.assign(record.game.manifest.checkpoint, {moves, turnSequence:moves, inputSequence:counter});
+    const {session} = await importLivesnap(record);
+    try {
+        const wish = '\x17newt corpse\n';
+        const before = await session.exportLivesnap();
+        assert.equal(before.game.parts.global.identity.heroSequence, counter);
+        assert.equal(before.game.parts.global.identity.nextTimer, counter);
+        await advance(session, wish);
+        const after = await session.exportLivesnap();
+        const inputs = sequence + BigInt(wish.length);
+        assert.equal(after.game.manifest.checkpoint.inputSequence, String(inputs));
+        assert.equal(after.game.manifest.generation, String(inputs + 1n));
+        assert.equal(after.game.parts.global.entities.timers['timer:' + (sequence + 1n)].action, 'rot corpse');
+        await session.step('\x1a');
+        assert.deepEqual(await session.exportLivesnap(), before);
+        await advance(session, '#redo\n');
+        assert.deepEqual(await session.exportLivesnap(), after);
+    } finally { await session.close(); }
+}
 for (const [configured, portable] of [['Hero🌙', 'Hero🌙'], ['N'.repeat(28)+'🌙Z', 'N'.repeat(28)+'�']]) {
     const config = {...base.config, nethackrc: 'OPTIONS=name:'+configured+',role:Rogue,race:human,gender:female,align:chaotic,!tutorial,!legacy\n'};
     const running = await createSession(config);

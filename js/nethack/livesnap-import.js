@@ -352,8 +352,8 @@ export function installLivesnapCore(program, saved, resumeModuleLoad = false) {
     clock.start_timing=env.resolve('getnow')();
     // level_finalize_topology clears script coordinate offsets for regular play.
     G('gx').xstart=G('gy').ystart=0;
-    G('gh').hero_seq=Number(global.identity.heroSequence);
-    G('svt').timer_id=Number(global.identity.nextTimer);
+    G('gh').hero_seq=BigInt(global.identity.heroSequence);
+    G('svt').timer_id=BigInt(global.identity.nextTimer);
     env.resolve('set_uasmon')();
     env.resolve('reset_glyphmap')(2);
     env.resolve('max_rank_sz')();
