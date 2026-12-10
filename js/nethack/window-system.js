@@ -162,10 +162,11 @@ export function enableWindowSystem(environment, layouts, terminalOptions) {
             page.destroyed = destroyed;
             environment.pendingTextPage = undefined;
         },
-        readMenuChoice(win, cw, resp, gacc, read, resume) {
+        readMenuChoice(win, cw, resp, gacc, noChoices, read, resume) {
             if (cw.how === L.PICK_ONE || !environment.lineInputExhausted) return read();
             const previous = environment.retainedMenuInput;
-            environment.retainedMenuInput = true;
+            const singlePage = noChoices && cw.how === L.PICK_NONE && Number(cw.npages) === 1;
+            environment.retainedMenuInput = singlePage ? { nextPageStays: t.map_menu_cmd(62) === 62 } : true;
             try { return read(); }
             catch (error) {
                 const input = environment.resumeMoreInput;

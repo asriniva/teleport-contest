@@ -354,7 +354,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             if (wait.page) env.pendingTextPage = wait.page;
             pendingSpaces.push({ observation: observationAtBoundary(true), files, wait, read:boundary });
             phase = 'terminal';
-            keys += ' ';
+            keys += wait.previewKey;
         }
         if (nextKey === keys.length) {
             lastRead = boundary;
@@ -585,8 +585,9 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 if (typeof key !== 'string' || key.length !== 1) throw TypeError('Expected one key');
                 if (pendingSpaces.length) {
                     const head = pendingSpaces[0], offset = keys.length - pendingSpaces.length;
-                    if (head.wait.rejects(recorderKey(key.charCodeAt(0)))) {
-                        head.wait.ring();
+                    const nextPage = key === '>' && head.wait.nextPageStays;
+                    if (nextPage || head.wait.rejects(recorderKey(key.charCodeAt(0)))) {
+                        if (!nextPage) head.wait.ring();
                         keys = keys.slice(0,offset) + key + keys.slice(offset);
                         nextKey++;
                         return {...head.observation,rng:[],animationFrames:[]};
@@ -605,7 +606,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                     if (closedPage || acceptedReturn) {
                         keys = keys.slice(0,offset) + key + keys.slice(offset+1);
                     }
-                    if (key === ' ' || closedPage || acceptedReturn) {
+                    if (key === head.wait.previewKey || closedPage || acceptedReturn) {
                         pendingSpaces.shift();
                         if (pendingSpaces.length) return pendingSpaces[0].observation;
                         phase = pendingPhase;
