@@ -330,7 +330,10 @@ export function extensionGame(env, scope = {}) {
     const api = {
         hero, moves:()=>Number(G('svm').moves),
         objects_at(x,y) {
-            if (!inMap(x,y) || !state.nativeArena.pointer(floorGrid + (21*x+y)*pointerSize)) return [];
+            const head = inMap(x,y) && state.nativeArena.pointer(floorGrid + (21*x+y)*pointerSize);
+            if (!head) return [];
+            const first = V.record('struct obj',head);
+            if (!first.v.v_nexthere) return [object(first)];
             // The API orders floor objects by placement, even when the pile order differs.
             return chain(level.objlist,'nobj').filter(o=>o.ox===x&&o.oy===y).reverse().map(object);
         },
