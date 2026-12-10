@@ -106,6 +106,11 @@ const bell = await useItem('Bell of Opening', 'ad', (item, global, level) => {
     placeMailbox(global, level);
 });
 assert.match(bell.messages, /Something opens/);
+const opened = await useItem('wand of opening', 'zd>', (wand, global, level) => {
+    wand.charges = 2;
+    placeMailbox(global, level);
+});
+assert.match(opened.messages, /Klick!/);
 const untrap = await useItem(null, '#untrap\n.q', (_, global, level) => placeMailbox(global, level));
 assert.match(untrap.messages, /Check it for traps/);
 assert.equal(untrap.turns, 0);
