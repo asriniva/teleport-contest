@@ -433,6 +433,13 @@ for (const damage of [
     record => { record.game.parts.global.knowledge.objectDiscoveries = ['dagger','dagger']; },
     record => { record.game.parts.global.knowledge.objectDiscoveries = ['potion of blindness','dagger']; },
     record => { record.game.parts.global.knowledge.objectDiscoveries = ['strange object']; },
+    record => { record.game.parts[record.game.manifest.currentLevel].ordering.stairs.pop(); },
+    record => {
+        const level=record.game.parts[record.game.manifest.currentLevel], id='trap:4:5';
+        level.entities.traps={[id]:{id,type:'pit',position:[4,5],destinationLevel:level.levelId}};
+        level.ordering.traps=[id];
+    },
+    record => { Object.values(record.game.parts[record.game.manifest.currentLevel].entities.stairs)[0].position=[0,0]; },
     record => { record.game.parts.global.progress.artifactDiscoveryOrder = ['Excalibur','Excalibur']; },
     record => { Object.values(record.game.parts['level:1'].entities.monsters)[0].extra.givenName = 'two\0names'; },
     record => { record.game.parts.global.knowledge.objectTypeKnowledge['wand of light'].userName = 'two\0names'; },

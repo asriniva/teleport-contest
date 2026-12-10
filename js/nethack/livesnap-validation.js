@@ -89,6 +89,20 @@ export function validateReferences(manifest,parts) {
         for(const [name,child] of Object.entries(value))visit(part,name,child);
     }
     for(const [part,doc] of Object.entries(parts)){
+        if(doc.format==='nethack-livesnap-level-1'){
+            for(const [kind,prefix] of [['traps','trap'],['engravings','engraving'],['stairs','stair']]){
+                const rows=doc.entities[kind]??{}, unlinked=new Set(Object.keys(rows));
+                for(const id of doc.ordering[kind]??[]){
+                    const row=rows[id];
+                    if(!unlinked.delete(id) || row.id!==id || !onMap(row.position) || id!==prefix+':'+row.position.join(':'))
+                        throw TypeError('Invalid Livesnap '+kind+' entry '+id+' in '+part);
+                    if(kind==='traps' && ((row.destinationLevel!=null && !['hole','trap door','level teleporter','magic portal'].includes(row.type))
+                        || (row.destinationPosition && !onMap(row.destinationPosition))))
+                        throw TypeError('Invalid Livesnap trap destination '+id+' in '+part);
+                }
+                if(unlinked.size)throw TypeError('Incomplete Livesnap '+kind+' order in '+part);
+            }
+        }
         for(const kind of ['objects','monsters']){
             for(const [id,row] of Object.entries(doc.entities?.[kind]??{})){
                 if(row.position && (kind==='objects' || row.placement==='floor') && !onMap(row.position))
