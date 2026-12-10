@@ -107,12 +107,17 @@ export function transferWorld(environment, saved) {
         if (!named) continue;
         const known = writing ? knowledge.objectTypeKnowledge[slot.key] : (knowledge.objectTypeKnowledge[slot.key]={});
         flags(obj,known,{nameKnown:'oc_name_known',encountered:'oc_encountered'},writing);
-        if (writing) obj.oc_uname=known.userName ? memory.cstring(encodeNativeText(known.userName)) : 0;
-        else if (obj.oc_uname) known.userName=decodeNativeText(text(obj.oc_uname));
+        if (writing) {
+            if (known.userName?.includes('\0')) throw Error('Invalid Livesnap object type name');
+            obj.oc_uname=known.userName == null ? 0 : memory.cstring(encodeNativeText(known.userName));
+        } else if (obj.oc_uname) known.userName=decodeNativeText(text(obj.oc_uname));
         for (const kind of ['buy','sell']) {
             const min = 'oc_'+kind+'_minseen', max = 'oc_'+kind+'_maxseen';
             const low = kind+'PriceMinimumSeen', high = kind+'PriceMaximumSeen';
             if (writing) {
+                if ((known[low] == null) !== (known[high] == null)
+                    || (known[low] != null && BigInt(known[low]) > BigInt(known[high])))
+                    throw Error('Invalid Livesnap '+kind+' price bounds for '+slot.key);
                 obj[min]=BigInt(known[low]??'18446744073709551615');
                 obj[max]=BigInt(known[high]??0);
             } else if (obj[min]<=obj[max]) {

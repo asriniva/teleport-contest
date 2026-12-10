@@ -138,6 +138,8 @@ for (const drawn of [undefined, null, []]) {
     const record = structuredClone(base);
     const type = 'potion of sickness', name = 'silver ☾ label';
     record.game.parts.global.knowledge.objectTypeKnowledge[type].userName = name;
+    const wand = record.game.parts.global.knowledge.objectTypeKnowledge['wand of light'];
+    Object.assign(wand, {userName:'', buyPriceMinimumSeen:'7', buyPriceMaximumSeen:'9007199254740993'});
     const item = Object.values(record.game.parts.global.entities.objects).find(obj => !obj.artifact);
     Object.assign(item, {inventoryLetter:'ÿ', nameSource:'bones', ghostly:true});
     item.extra.givenName = '';
@@ -150,6 +152,7 @@ for (const drawn of [undefined, null, []]) {
         assert.equal(parts['level:1'].entities.monsters[monster.id].extra.givenName, '');
         assert.deepEqual(entities.objects[item.id], item);
         assert.equal(knowledge.objectTypeKnowledge[type].userName, name);
+        assert.deepEqual(knowledge.objectTypeKnowledge['wand of light'], wand);
     } finally { await session.close(); }
 }
 
@@ -412,6 +415,10 @@ await resumedScript.session.close();
 for (const damage of [
     record => { Object.assign(record.game.parts.global.identity, {nextEntity:'4294967296', nextLightSource:'4294967296'}); },
     record => { Object.values(record.game.parts['level:1'].entities.monsters)[0].extra.givenName = 'two\0names'; },
+    record => { record.game.parts.global.knowledge.objectTypeKnowledge['wand of light'].userName = 'two\0names'; },
+    record => { record.game.parts.global.knowledge.objectTypeKnowledge['wand of light'].buyPriceMinimumSeen = '7'; },
+    record => { Object.assign(record.game.parts.global.knowledge.objectTypeKnowledge['wand of light'],
+        {sellPriceMinimumSeen:'11', sellPriceMaximumSeen:'7'}); },
     record => { Object.values(record.game.parts.global.entities.objects)[0].inventoryLetter = 'Ā'; },
     record => { Object.values(record.game.parts.global.entities.objects)[0].nameSource = 'bones'; },
     record => { record.game.parts.global.identity.nextLightSource = '1'; },
