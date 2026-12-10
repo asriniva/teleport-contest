@@ -92,6 +92,9 @@ function lockedEgg(_,global,level) {
     egg.condition.locked = true;
     global.progress.artifacts[egg.artifact] = {exists:true,found:true};
 }
+const seated = await useItem(null, '#sit\n', lockedEgg);
+assert.match(seated.messages, /You sit on the jeweled egg named the Jewel-Encrusted Egg\./);
+assert.equal(seated.turns, 1);
 const pick = await useItem('skeleton key','ad.y',lockedEgg);
 assert.match(pick.messages,/unlock it\?/);
 assert.match(pick.messages,/You have neither the tools nor the expertise/);
