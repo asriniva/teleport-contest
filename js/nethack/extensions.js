@@ -44,7 +44,7 @@ function readManifest(record) {
 
 // An installed module may retain either the API or an individual method.
 // Route both to the native game currently replaying this session.
-const recordedHosts = new Set(['hero', 'moves', 'objects_at', 'monsters', 'monsterAt', 'monster.current', 'monster.inventory', 'map.getmap', 'map.permuteRectangles', 'rn2', 'displayRn2', ...recordedAsyncActions]);
+const recordedHosts = new Set(['hero', 'moves', 'objects_at', 'monsters', 'monsterAt', 'monster.current', 'monster.inventory', 'map.getmap', 'map.isLit', 'map.permuteRectangles', 'rn2', 'displayRn2', ...recordedAsyncActions]);
 
 // A permutation contains ordinary numeric rectangles, an order and optional animation weights.
 function permutationData(value, depth = 0) {
