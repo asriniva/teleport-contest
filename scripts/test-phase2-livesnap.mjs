@@ -356,6 +356,12 @@ try {
     const saved=await away.session.exportLivesnap();
     assert.equal(saved.game.manifest.currentLevel,'level:2');
     inactiveLevel=saved.game.parts['level:1'];
+    saved.game.manifest.levels.find(level=>level.levelId==='level:1').roomOrder.push('room:999');
+    saved.game.manifest.ruleset.name='edited by caller';
+    await away.session.step('\x12');
+    const later=await away.session.exportLivesnap();
+    assert.deepEqual(later.game.parts['level:1'],inactiveLevel);
+    assert.equal(later.game.manifest.ruleset.name,'NetHack');
     assert.equal((await advance(away.session,'Sy')).phase,'terminal');
 } finally {await away.session.close();}
 const resumed=await createSession(frozen.config,{storage});

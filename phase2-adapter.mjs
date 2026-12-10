@@ -4,7 +4,7 @@ import { DEFAULT_RECORDING_EPOCH, shouldPersistGameFile } from './js/wasm-replay
 import { captureCommand } from './js/nethack/command-checkpoint.js';
 import { CExit } from './js/nethack/functions.js';
 import { canonicalRng, decodeFrame } from './js/phase2-observation.js';
-import { enableLevelCapture, exportLivesnap } from './js/nethack/livesnap-export.js';
+import { enableLevelCapture, serializeLivesnap } from './js/nethack/livesnap-export.js';
 
 import { createCallbackHistory, canReplayEffect } from './js/nethack/extension-callback-history.js';
 import { attachExtensionSave } from './js/nethack/extension-save.js';
@@ -701,9 +701,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                         } else if (error !== waiting) throw error;
                     }
                 }
-                const record = exportLivesnap(opened.program, config, { inputSequence: BigInt(checkpoint?.game.manifest.checkpoint.inputSequence ?? 0) + BigInt(keys.length),
+                const serialized = serializeLivesnap(opened.program, config, { inputSequence: BigInt(checkpoint?.game.manifest.checkpoint.inputSequence ?? 0) + BigInt(keys.length),
                     screen: decodeFrame(point.frame) });
-                const serialized = JSON.stringify(record);
                 if (serialized.length <= exportBudget) {
                     for (const [prior, text] of exportedPoints) {
                         if (exportSize + serialized.length <= exportBudget) break;
@@ -713,7 +712,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                     exportedPoints.set(token, serialized);
                     exportSize += serialized.length;
                 }
-                return record;
+                return JSON.parse(serialized);
             },
             close() {
                 if (closed) return;
