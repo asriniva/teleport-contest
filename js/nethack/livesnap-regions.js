@@ -59,7 +59,12 @@ export function writeRegions(env, level) {
         if (row.attachment.kind === 'monster') cloud.attach_2_m = monsterNumber(row.attachment.monster.$ref.split('/').at(-1));
         if (row.enterMessage != null) cloud.enter_msg = env.memory.cstring(encodeNativeText(row.enterMessage));
         if (row.leaveMessage != null) cloud.leave_msg = env.memory.cstring(encodeNativeText(row.leaveMessage));
-        cloud.ttl = row.expirationMove == null ? -1n : BigInt(row.expirationMove) - r.svm.moves;
+        if (row.expirationMove != null) {
+            const remaining = BigInt(row.expirationMove) - r.svm.moves;
+            if (remaining === -1n || BigInt.asIntN(64, remaining) !== remaining)
+                throw Error('Unrepresentable Livesnap region expiration');
+            cloud.ttl = remaining;
+        }
         cloud.inside_f = r.INSIDE_GAS_CLOUD;
         cloud.expire_f = r.EXPIRE_GAS_CLOUD;
         cloud.player_flags = (row.heroInside ? r.REG_HERO_INSIDE : 0) | (row.blamedOnHero ? 0 : r.REG_NOT_HEROS);
