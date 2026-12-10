@@ -717,14 +717,17 @@ export function writeEntities(env, global, levelPart) {
         lookup(objects,row.id).cobj = objectChain(row.contents,'contained',part,objects.get(row.id),row.id);
     level.objlist = objectChain(levelPart.ordering.floorObjects,'floor',levelPart);
     level.buriedobjlist = objectChain(levelPart.ordering.buriedObjects,'buried',levelPart);
-    const gm=globals('gm');
+    const gm=globals('gm'), steed=global.hero.riding?.steed?.$ref.split('/').at(-1);
     function monChain(ids,part,placement){
         return link(ids,monsters,'nmon',(mon,id)=>{
             const row=part.entities.monsters?.[id];
             if(!row || (placement && row.placement!==placement))throw Error('Invalid monster owner '+id);
             mon.minvent=objectChain(row.inventory,'monster-inventory',part,mon,id);
             if(row.wielded)mon.mw=lookup(objects,row.wielded.$ref.split('/').at(-1));
-            if(row.placement==='floor')level.monsters[mon.mx][mon.my]=mon;
+            if(id===steed){
+                if(part!==levelPart || row.placement!=='floor' || mon.mx!==global.hero.position[0] || mon.my!==global.hero.position[1])
+                    throw Error('Invalid Livesnap steed placement '+id);
+            } else if(row.placement==='floor')level.monsters[mon.mx][mon.my]=mon;
             if(part===levelPart){
                 if(row.placement==='deleted')globals('iflags','struct instance_flags').purge_monsters++;
                 globals('gp').pending_terrain_effects|=Number(mon.mstate)&0x70000000;

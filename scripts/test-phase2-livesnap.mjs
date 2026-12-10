@@ -845,6 +845,7 @@ for (const damage of [
     record => { record.game.parts.global.commandContext.unsafeWaitWarningCount = 2147483648; },
     record => { record.game.parts.global.commandContext.unsafeSearchWarningCount = 4294967296; },
     record => { record.game.parts.global.commandContext.repeatCommand = [{kind:'direction',direction:{dx:255,dy:0,dz:0}}]; },
+    record => { record.game.parts.global.hero.riding.steed = {$ref:'level:1#/entities/monsters/monster:14'}; },
     record => { record.game.parts.global.hero.previousLevel = 'level:65537'; },
     record => { record.game.parts.global.dungeon.levelAnchors.oracle = 'other:1'; },
     record => { delete record.game.parts.global.dungeon.generatedLevels['level:1']; },
