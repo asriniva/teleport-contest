@@ -119,6 +119,16 @@ assert.match(identified.messages, /empty uncursed locked mailbox/);
 const untrap = await useItem(null, '#untrap\n.q', (_, global, level) => placeMailbox(global, level));
 assert.match(untrap.messages, /Check it for traps/);
 assert.equal(untrap.turns, 0);
+const pickedFromPile = await useItem(null, ',a\n', (item, global, level) => {
+    lockedEgg(item, global, level);
+    const bugle = Object.values(level.entities.objects).find(obj => obj.type === 'food ration' && obj.placement.kind === 'floor');
+    const piles = level.ordering.piles;
+    piles.splice(piles.findIndex(pile => pile.objects.includes(bugle.id)), 1);
+    bugle.type = 'bugle';
+    bugle.position = global.hero.position;
+    piles.find(pile => pile.at.every((v, i) => v === bugle.position[i])).objects.push(bugle.id);
+});
+assert.match(pickedFromPile.messages, /Jewel-Encrusted Egg/);
 const seated = await useItem(null, '#sit\n', lockedEgg);
 assert.match(seated.messages, /You sit on the jeweled egg named the Jewel-Encrusted Egg\./);
 assert.equal(seated.turns, 1);
