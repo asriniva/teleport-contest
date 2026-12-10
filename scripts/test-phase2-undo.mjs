@@ -251,6 +251,7 @@ helpMod.files[helpMod.entry] = helpMod.files[helpMod.entry].replace('export func
             if (name === 'redraw') {
                 const step = api.step(999999, 1, 1);
                 api.state.set('redrawMove', api.moves());
+                api.state.set('guardianGear', api.monster.inventory(40).map(item => 'object:' + item.oid));
                 total += api.rn2(19);
                 if (!(step instanceof Promise) || await step) throw Error('Unexpected monster step');
                 api.state.set('rollTotal', total);
@@ -271,6 +272,8 @@ try {
     const second = await helpGame.session.step('\x12');
     const forward = await moduleState();
     assert.equal(forward.redrawMove, second.turn);
+    const mirror = quendor.game.parts[quendor.game.manifest.currentLevel];
+    assert.deepEqual(forward.guardianGear, mirror.entities.monsters['monster:40'].inventory);
     assert.equal(forward.commandCount, before + 2);
     assert.deepEqual(second.rng.filter(draw => draw.startsWith('rn2(103)=')), ['rn2(103)=' + forward.endRoll]);
     assert.ok(Number.isInteger(forward.rollTotal) && second.rng.some(draw => draw.startsWith('rn2(19)=')));
