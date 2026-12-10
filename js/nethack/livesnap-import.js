@@ -124,6 +124,9 @@ export function validateLivesnap(record, config = record?.config) {
         ? part(manifest.presentation, 'presentation', 'nethack-livesnap-presentation-1') : undefined;
     requireValue(Object.keys(parts).length === seen.size, 'unlisted parts');
     validateDocuments(manifest,global,levels,presentation);
+    requireValue(global.player.gameSeed === String(saved.seed), 'player game seed');
+    const birth = global.time.birthDatetime;
+    requireValue(new Date(birth).toJSON() === birth.replace('Z', '.000Z'), 'birth datetime');
     function checkLevelAddress(address) {
         const dungeon = global.dungeon.dungeons[address.dungeon];
         const local = address.ledger - dungeon?.ledgerStart;

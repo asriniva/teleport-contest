@@ -6,6 +6,16 @@ import { createSession, importLivesnap } from '../phase2-adapter.mjs';
 const load = async path => JSON.parse(await readFile(new URL('../phase2/example/'+path, import.meta.url)));
 const example = await load('session.json');
 const base = await load('base.livesnap.json');
+{
+    const record = structuredClone(base), {player, time} = record.game.parts.global;
+    player.gameSeed = String(record.config.seed + 1);
+    await assert.rejects(importLivesnap(record), /player game seed/);
+    player.gameSeed = String(record.config.seed);
+    for (const date of ['2026-02-30T12:00:00Z', '2026-05-02T24:00:00Z']) {
+        time.birthDatetime = date;
+        await assert.rejects(importLivesnap(record), /birth datetime/);
+    }
+}
 for (const [configured, saved, shown] of [
     ['dog', null, 'random'], ['horse', undefined, 'random'], ['none', null, 'none'], ['dog', 'kitten', 'cat'],
 ]) {
