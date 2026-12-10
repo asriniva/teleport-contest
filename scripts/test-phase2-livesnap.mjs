@@ -9,7 +9,7 @@ const base = await load('base.livesnap.json');
 {
     const record = structuredClone(base), sequence = 9007199254740993n;
     const moves = String(sequence / 8n), counter = String(sequence);
-    Object.assign(record.game.parts.global.identity, {heroSequence:counter, nextTimer:counter});
+    Object.assign(record.game.parts.global.identity, {heroSequence:counter, nextTimer:counter, nextEntity:'4294967295', nextLightSource:'4294967295'});
     Object.assign(record.game.parts.global.time, {moves, turnSequence:moves});
     Object.assign(record.game.manifest.checkpoint, {moves, turnSequence:moves, inputSequence:counter});
     const {session} = await importLivesnap(record);
@@ -20,6 +20,7 @@ const base = await load('base.livesnap.json');
         assert.equal(before.game.parts.global.identity.nextTimer, counter);
         await advance(session, wish);
         const after = await session.exportLivesnap();
+        assert.ok(after.game.parts.global.entities.objects['object:4294967295']);
         const inputs = sequence + BigInt(wish.length);
         assert.equal(after.game.manifest.checkpoint.inputSequence, String(inputs));
         assert.equal(after.game.manifest.generation, String(inputs + 1n));
@@ -377,6 +378,13 @@ assert.deepEqual(savedScript.rng, scripted.game.parts.global.rng);
 await resumedScript.session.close();
 
 for (const damage of [
+    record => { Object.assign(record.game.parts.global.identity, {nextEntity:'4294967296', nextLightSource:'4294967296'}); },
+    record => { record.game.parts.global.identity.nextLightSource = '1'; },
+    record => { record.game.parts.global.identity.nextDungeonBranch = '8'; },
+    record => { record.game.parts.global.dungeon.branchOrder.pop(); },
+    record => { record.game.parts.global.dungeon.specialLevelOrder.pop(); },
+    record => { record.game.parts.global.dungeon.specialLevelOrder.reverse(); },
+    record => { record.game.parts.global.dungeon.branches['branch:0'].id = 'branch:77'; },
     record => { record.game.parts.global.hero.position = [400,4]; },
     record => { record.game.parts.global.unexpected = true; },
     record => { record.game.parts.global.rng.core.memory[7] = 'g'.repeat(16); },

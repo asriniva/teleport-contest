@@ -124,6 +124,16 @@ export function validateLivesnap(record, config = record?.config) {
     requireValue(Object.keys(parts).length === seen.size, 'unlisted parts');
     validateDocuments(manifest,global,levels,presentation);
     for (const part of Object.values(parts)) validateMapDescriptions(part, part.format === 'nethack-livesnap-level-1');
+    const {nextEntity, nextLightSource, nextDungeonBranch} = global.identity;
+    requireValue(BigInt(nextEntity) > 0n && BigInt(nextEntity) <= 0xffffffffn, 'entity allocation counter');
+    requireValue(nextLightSource === nextEntity, 'light allocation counter');
+    const {branches = {}, branchOrder = [], specialLevels = {}, specialLevelOrder = []} = global.dungeon;
+    const branchCount = Object.keys(branches).length;
+    requireValue(BigInt(nextDungeonBranch) === BigInt(branchCount), 'dungeon branch counter');
+    requireValue(branchOrder.length === branchCount && branchOrder.every((id,i) =>
+        branches[id]?.id === id && own(branches,'branch:'+i)), 'dungeon branch directory');
+    requireValue(specialLevelOrder.length === Object.keys(specialLevels).length && specialLevelOrder.every((id,i) =>
+        id === 'special:'+(i+1) && own(specialLevels,id)), 'special level directory');
     validateReferences(manifest,parts);
     validateTimers(global,levels,manifest.currentLevel);
     validateLights(global,levels,manifest.currentLevel);

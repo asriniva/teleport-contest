@@ -49,7 +49,7 @@ const objects = current(house).entities.objects;
 const owner = id => ({kind:'contained', container:{$ref:'#/entities/objects/'+id}});
 function addContent(parent, type, quantity) {
     const id = 'object:'+g.identity.nextEntity;
-    g.identity.nextEntity = String(Number(g.identity.nextEntity)+1);
+    g.identity.nextLightSource = g.identity.nextEntity = String(Number(g.identity.nextEntity)+1);
     const row = {...artifact, id, type, placement:owner(parent.id), quantity, weight:10,
         nameSource:'none', extra:{}};
     delete row.artifact;
