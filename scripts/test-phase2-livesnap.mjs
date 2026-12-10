@@ -385,11 +385,19 @@ for (const drawn of [undefined, null, []]) {
         await advance(session,'\x17lit oil lamp\n');
         const carried=await session.exportLivesnap();
         const lamp=Object.values(carried.game.parts.global.entities.objects).find(o=>o.type==='oil lamp');
+        const light=carried.game.parts.global.entities.lightSources['light:'+lamp.id];
+        delete light.target;
+        light.heroAttached=true;
+        await assert.rejects(async()=>importLivesnap(carried),/Invalid Livesnap hero light/);
         await advance(session,'d'+lamp.inventoryLetter+'\x07tame yellow light\n');
         const saved=await session.exportLivesnap();
         for(const damage of [
             q=>q.pop(), q=>q.push(q[0]), (q,l)=>l.ordering.lightSources.reverse(),
             (q,l)=>{Object.values(l.entities.lightSources)[0].heroAttached=true;},
+            (q,l)=>{
+                const lights=Object.values(l.entities.lightSources);
+                lights[0].target=lights[1].target;
+            },
         ]){
             const invalid=structuredClone(saved);
             damage(invalid.game.parts.global.ordering.lightSources,invalid.game.parts['level:1']);

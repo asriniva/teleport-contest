@@ -48,10 +48,10 @@ export function validateLights(global, levels, currentLevel) {
             throw TypeError('Invalid Livesnap light directory entry '+ref.$ref);
         seen.add(light);
         if(light.heroAttached){
-            if(part!==global || light.target)throw TypeError('Invalid Livesnap hero light '+id);
+            if(part!==global || light.target || id!=='light:hero')throw TypeError('Invalid Livesnap hero light '+id);
         }else{
-            const [owner,kind]=light.target?.$ref.split(/#\/entities\/|\//)??[];
-            if((owner||part.partId)!==part.partId || !['objects','monsters'].includes(kind))
+            const [owner,kind,target]=light.target?.$ref.split(/#\/entities\/|\//)??[];
+            if((owner||part.partId)!==part.partId || !['objects','monsters'].includes(kind) || id!=='light:'+target)
                 throw TypeError('Invalid Livesnap light target for '+id);
         }
         const ledger=part===global || part.levelId===currentLevel ? 0 : part.identity.ledger;
