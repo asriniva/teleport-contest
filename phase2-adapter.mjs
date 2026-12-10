@@ -50,6 +50,13 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     const exportedPoints = new Map();
     const exportBudget = 8 * 1024 * 1024;
     let exportSize = 0;
+    function forgetExport(point) {
+        const text = point.exportToken && exportedPoints.get(point.exportToken);
+        if (text !== undefined) {
+            exportedPoints.delete(point.exportToken);
+            exportSize -= text.length;
+        }
+    }
     const conductMarks = new Set(), startupGlyphMemo = {};
     let position = -1, timeline = '', branchStart = null;
     let opened, phase, keys = '', nextKey = 0;
@@ -700,7 +707,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 conductMarks.add(branchStart);
                 for (const cache of [recentCommands, spacedCommands])
                     for (const prior of cache.keys()) if (prior.end > branchStart) cache.delete(prior);
-                history.length = position + 1;
+                while (history.length > position + 1) forgetExport(history.pop());
                 if (alternateRuntime && !history.includes(alternateRuntime.point)) alternateRuntime = undefined;
                 branchStart = null;
                 redoRuntime = redoCalls = redoScope = undefined;
@@ -708,10 +715,12 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             timeline = keys;
             if (storage && files === undefined) files = JSON.stringify(program.environment.captureFiles(opened.baseline));
             const point = { end: keys.length, turn, frame, files, rng: program.environment.state('rnd').rng_call_count, options: program.environment.undoOptions() };
-            if (cancelled && position >= 0) history[position] = point;
-            else {
+            if (cancelled && position >= 0) {
+                forgetExport(history[position]);
+                history[position] = point;
+            } else {
                 history.push(point);
-                if (history.length > limit + 1) history.shift();
+                if (history.length > limit + 1) forgetExport(history.shift());
                 position = history.length - 1;
             }
         }
