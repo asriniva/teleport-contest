@@ -129,7 +129,7 @@ export function buildExtensionLevel(env, L, filename, installed, moduleId, level
     }
     function replay(entry) {
         for (const op of entry.ops) apply(op);
-        installed.restoreState(entry.state);
+        installed.restoreState(entry.state, {builderReplay:true});
         return true;
     }
     return env.runExtensionBoundary('level:' + level.id, execute, replay);

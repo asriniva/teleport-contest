@@ -183,7 +183,11 @@ export function createExtensionCatalogue(modules = []) {
         get installed() { return installed; },
         dispatch: (event, payload) => game?.dispatch(event, payload),
         captureCommand: () => game?.captureCommand(),
-        exportState: () => installed?.exportState(),
+        exportState() {
+            const saved = installed?.exportState();
+            if (saved) for (const data of Object.values(saved.moduleState)) data.__host_enabled = true;
+            return saved;
+        },
         restoreState: saved => installed.restoreState(saved),
         isEnabled: id => enabled.has(id),
         enabledConfig: () => structuredClone(records.filter(record => enabled.has(record.id))),

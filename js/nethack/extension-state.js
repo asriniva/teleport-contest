@@ -172,7 +172,7 @@ export function installExtensions(choices, namespaces, host, recordStateWrite, o
         exportState() {
             return !modules.length ? undefined : cloneValue({ ...identities, moduleState: Object.fromEntries(states) });
         },
-        restoreState(saved) {
+        restoreState(saved, {builderReplay = false} = {}) {
             const sorted = value => Array.isArray(value) ? value.map(sorted) : value && typeof value === 'object'
                 ? Object.fromEntries(Object.keys(value).sort().map(key => [key, sorted(value[key])])) : value;
             for (const key of Object.keys(identities)) {
@@ -183,7 +183,7 @@ export function installExtensions(choices, namespaces, host, recordStateWrite, o
             if (replacements.length !== modules.length) throw new TypeError('Invalid saved module state count');
             for (const [id, data] of replacements) {
                 const module = modules.find(item => item.id === id);
-                if (!module || data?.__host_enabled !== true) throw new TypeError('Invalid saved module ' + id);
+                if (!module || (!builderReplay && data?.__host_enabled !== true)) throw new TypeError('Invalid saved module ' + id);
                 if (Object.hasOwn(data, 'schema_version') && data.schema_version !== module.version)
                     throw new TypeError(id + ': saved version ' + data.schema_version + ', installed ' + module.version);
                 validate(data, 4);
