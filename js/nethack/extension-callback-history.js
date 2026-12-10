@@ -1,9 +1,12 @@
+export const monsterEffects = { 'monster.remove': 'monsterRemove', 'monster.flee': 'monsterFlee', 'monster.stow': 'monsterStow' };
+const replayableMonsterEffects = new Set(Object.values(monsterEffects));
+
 export const recordedAsyncActions = ['step', 'shove', 'hurtle', 'moveObject', 'consume', 'createObject', 'setLock', 'teleport', 'pline', 'yn', 'passage', 'map.reflect', 'map.unreflect',
-    'map.canSee', 'map.setDescription', 'map.setStructure', 'map.setTerrain', 'map.reveal', 'monster.remove', 'monster.flee'];
+    'map.canSee', 'map.setDescription', 'map.setStructure', 'map.setTerrain', 'map.reveal', ...Object.keys(monsterEffects)];
 
 export function canReplayEffect(op) {
     return !op.failed && (op.name === 'stateWrite' || op.name === 'rn2' || op.name === 'displayRn2' || op.name === 'permuteRectangles' || op.name === 'markPrize'
-        || op.name === 'monsterRemove' || op.name === 'monsterFlee' || recordedAsyncActions.includes(op.name) || recordedAsyncActions.includes('map.' + op.name));
+        || replayableMonsterEffects.has(op.name) || recordedAsyncActions.includes(op.name) || recordedAsyncActions.includes('map.' + op.name));
 }
 
 // Native checkpoints restore the engine and api.state. A module can also have

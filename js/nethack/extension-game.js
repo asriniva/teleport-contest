@@ -1,4 +1,4 @@
-import { recordedAsyncActions } from './extension-callback-history.js';
+import { monsterEffects, recordedAsyncActions } from './extension-callback-history.js';
 import layouts from '../wasm/tu-layouts.json' with {type:'json'};
 import { extensionObjectActions } from './extension-objects.js';
 import { extensionTransfer, resolvePlace } from './extension-travel.js';
@@ -453,8 +453,7 @@ export function extensionGame(env, scope = {}) {
             const name = method.split('.').at(-1);
             const target = method === name ? actions : actions[method.split('.')[0]];
             const run = name === 'canSee' ? canSee : name === 'passage' ? passage
-                : method === 'monster.remove' ? effect('monsterRemove').bind(null, namespace)
-                : method === 'monster.flee' ? effect('monsterFlee').bind(null, namespace)
+                : monsterEffects[method] ? effect(monsterEffects[method]).bind(null, namespace)
                 : name === 'createObject' || name === 'setLock' ? effect(name).bind(null, namespace) : effect(name);
             target[name] = async (...args) => {
                 const callback = history.recording;
