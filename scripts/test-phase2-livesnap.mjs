@@ -6,6 +6,15 @@ import { createSession, importLivesnap } from '../phase2-adapter.mjs';
 const load = async path => JSON.parse(await readFile(new URL('../phase2/example/'+path, import.meta.url)));
 const example = await load('session.json');
 const base = await load('base.livesnap.json');
+for (const [type, field] of [['dagger','enchantment'], ['wand of light','charges'], ['food ration','spe']]) {
+    const record = structuredClone(base), item = record.game.parts.global.entities.objects['object:51'];
+    item.type = type;
+    for (const value of [-129,128]) {
+        if (field === 'spe') item.unmodeledState = {spe:value};
+        else item[field] = value;
+        await assert.rejects(importLivesnap(record), /Unsupported Livesnap object/);
+    }
+}
 {
     for (const [id, name, bit] of [['object:49','locked','olocked'], ['object:49','broken','obroken'],
         ['object:50','hazardActive','otrapped']]) {

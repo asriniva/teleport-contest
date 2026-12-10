@@ -191,7 +191,10 @@ function objectState(env, c, row, placement, writing, commandContext) {
         }
     }
     if (kind === 'enchantment' || kind === 'charges') {
-        if (writing) c.spe = row[kind] ?? 0; else if (c.spe) row[kind] = c.spe;
+        if (writing) {
+            c.spe = row[kind] ?? 0;
+            if (c.spe !== (row[kind] ?? 0)) unsupported('object ' + kind);
+        } else if (c.spe) row[kind] = c.spe;
     } else if (['corpse','statue','figurine','egg'].includes(kind)) {
         if (writing) c.corpsenm = row.species ? typeIndex(env,'monster',row.species) : -1;
         else if (corpsenm >= 0) row.species = typeKey(env,'monster',corpsenm);
@@ -266,6 +269,7 @@ function objectState(env, c, row, placement, writing, commandContext) {
             if (key === 'corpsenm' && row.type === 'boulder' && residue[key]) unsupported('boulder push flag');
             if (!['spe','otrapped','obroken','olocked','bypass','usecount','corpsenm'].includes(key)) unsupported('object residue ' + key);
             c[key] = residue[key];
+            if (key === 'spe' && c.spe !== residue.spe) unsupported('object residue spe');
             if (['olocked','obroken','otrapped'].includes(key) && c[key] !== residue[key]) unsupported('object condition bit '+key);
         }
     }
