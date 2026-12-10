@@ -295,6 +295,30 @@ for (const drawn of [undefined, null, []]) {
     } finally { await copy?.close(); await session.close(); }
 }
 
+// A migrating egg uses the species slot for either the recipient's traits or the hatchling.
+{
+    const save = structuredClone(base), global = save.game.parts.global;
+    const item = global.entities.objects['object:51'], origin = save.game.parts['level:1'].identity;
+    global.hero.inventory = global.hero.inventory.filter(id => id !== item.id);
+    global.ordering.migratingObjects = [item.id];
+    item.type = 'egg';
+    item.weight = 1;
+    item.placement = {kind:'migrating', destination:null, migrationOrigin:origin, arrival:'random location',
+        toSpecies:true, migrationTraits:['giant']};
+    async function roundTrip() {
+        const {session} = await importLivesnap(save);
+        try { assert.deepEqual((await session.exportLivesnap()).game.parts.global.entities.objects[item.id], item); }
+        finally { await session.close(); }
+    }
+    await roundTrip();
+    item.species = 'cockatrice';
+    await assert.rejects(() => importLivesnap(save), /species-targeted migration/);
+    delete item.placement.toSpecies;
+    delete item.placement.migrationTraits;
+    item.placement.destination = origin;
+    await roundTrip();
+}
+
 // The drop refusal distinguishes a whole stack from a partial stack of cursed loadstones.
 {
     const {session} = await importLivesnap(base);
