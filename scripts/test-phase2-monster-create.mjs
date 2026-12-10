@@ -3,6 +3,19 @@ import {readFile} from 'node:fs/promises';
 import {importLivesnap} from '../phase2-adapter.mjs';
 
 const fixture = JSON.parse(await readFile(new URL('../phase2/example/quendor.livesnap.json',import.meta.url)));
+{
+    const {session} = await importLivesnap(fixture);
+    try {
+        for (const key of 's\x07grue\n') await session.step(key);
+        const current = await session.exportLivesnap(), id = current.game.manifest.currentLevel;
+        const grue = Object.values(current.game.parts[id].entities.monsters).find(m => m.species === 'mod:quendor:grue');
+        assert.deepEqual(grue?.position, [32,7]);
+        for (const key of '#wizkill\nkk.\x1b') await session.step(key);
+        const killed = await session.exportLivesnap(), {objects,monsters} = killed.game.parts[id].entities;
+        assert.equal(monsters[grue.id], undefined);
+        assert.equal(Object.values(objects).find(o => o.type === 'corpse' && o.species === grue.species)?.weight, 100);
+    } finally { await session.close(); }
+}
 // The extension names the species as the game does. The save identifies its native form.
 {
     const save=structuredClone(fixture), mod=save.config.jsModules[0];

@@ -131,6 +131,15 @@ function setSpecies(env,g,key) {
     g.mnum=type.cIndex;
     g.data=env.requireGlobal('mons')+type.cIndex*env.ctypes.size('struct permonst');
 }
+{
+    const {env,guardian} = start(), mon = env.enableMonsterLifecycle(layouts);
+    for (const species of ['grue', 'dread_pirate', 'stone_guardian']) {
+        setSpecies(env,guardian,species);
+        const corpse = mon.call('make_corpse',Number(guardian),0);
+        if (species === 'stone_guardian') assert.equal(corpse,0);
+        else assert.equal(mon.context.object(corpse).corpsenm,guardian.mnum);
+    }
+}
 // The native nymph and shopkeeper carry exceptions bypass the usual weight limit.
 {
     const {env} = start(), level = gameGlobals(env)('svl').level;
