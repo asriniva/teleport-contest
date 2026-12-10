@@ -73,7 +73,7 @@ function makeArea(bounds,apply) {
 
 export function runtimeMapBuilderApi(apply) {
     return {
-        des:Object.fromEntries(['door','engraving','exclusion','feature','ladder','non_diggable','non_passwall','stair','terrain'].map(name=>
+        des:Object.fromEntries(['door','engraving','exclusion','feature','ladder','level_flags','non_diggable','non_passwall','stair','terrain'].map(name=>
             [name,async (...values)=>apply(desOperation(name,values))])),
         area:(...bounds)=>makeArea(bounds,apply)
     };
