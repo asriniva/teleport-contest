@@ -75,6 +75,23 @@ try {
 } finally { rebound.session.close(); }
 // A saved key layout can differ from the rc file after an in-game option change.
 const baseRecord = JSON.parse(readFileSync(new URL('../phase2/example/base.livesnap.json', import.meta.url)));
+{
+    const record = structuredClone(baseRecord);
+    const {hero,entities} = record.game.parts.global;
+    Object.assign(entities.objects['object:50'], {type:'iron shoes', wornMask:'32'});
+    hero.equipment.boots = hero.equipment.shield;
+    delete hero.equipment.shield;
+    const {session} = await importLivesnap(record);
+    try {
+        const before = play(session,'....');
+        const first = session.step('T');
+        assert.match(first.screen.cells[0].map(cell => cell.ch).join(''), /You finish taking off your shoes\./);
+        restored(session.step(ctrlZ), before);
+        restored(play(session,'#redo\n'), first);
+        restored(session.step(ctrlZ), before);
+        assert.deepEqual(session.step('T'), first);
+    } finally { await session.close(); }
+}
 for (const redo of [false, true]) {
     const record = structuredClone(baseRecord);
     record.game.parts.global.gameplayFlags.messageRules = [{pattern:'anything to zap', action:'hide'}];
