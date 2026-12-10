@@ -234,7 +234,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             nextDeparture = nextKey + 96;
             nextPeriodic = nextKey + 256;
         }
-        // Level-file writes invalidate heap checkpoints. Keep up to three portable
+        // Level-file writes invalidate heap checkpoints. Keep recent portable
         // checkpoints in descending input order within the shared size budget.
         const env = opened.program.environment, store = moduleScope.installed;
         try {
@@ -257,7 +257,12 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             const retained = [];
             for (const prior of replayPoints) {
                 retainedSize += prior.size;
-                if (retained.length === 2 || retainedSize > exportBudget) break;
+                if (retainedSize > exportBudget) break;
+                if (retained.length >= 2) {
+                    // Keep one earlier departure if the oldest reachable move still needs it.
+                    const oldest = history[0].end;
+                    if (exportedText || retained.at(-1).prefix.length <= oldest || prior.prefix.length > oldest) break;
+                }
                 retained.push(prior);
             }
             replayPoints = retained;
