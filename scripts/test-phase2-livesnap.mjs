@@ -701,6 +701,7 @@ assert.equal((await edited.session.step('.')).turn, edited.observation.turn+1);
 await edited.session.close();
 
 const scripted = structuredClone(base);
+scripted.game.parts.global.commandContext.repeatCommand = [{kind:'command',command:'name'}];
 const script = scripted.game.parts.global.scriptState.data;
 script.callbacks = {commandBefore:['tutorial command filter'], levelEnter:['tutorial enter'],
     levelLeave:['tutorial leave'], endTurn:['tutorial turn']};
@@ -708,6 +709,7 @@ script.tutorialTransitionAvailable = false;
 const resumedScript = await importLivesnap(scripted);
 assert.deepEqual(resumedScript.observation.rng, []);
 const savedScript = (await resumedScript.session.exportLivesnap()).game.parts.global;
+assert.deepEqual(savedScript.commandContext.repeatCommand, scripted.game.parts.global.commandContext.repeatCommand);
 assert.deepEqual(savedScript.scriptState.data, script);
 assert.deepEqual(savedScript.rng, scripted.game.parts.global.rng);
 await resumedScript.session.close();
