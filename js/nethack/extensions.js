@@ -72,7 +72,8 @@ function routeMethods(api, current, scope, id, prefix = '') {
             if (!scope.playback && !scope.history?.recording) return current()[name](...args);
             const supported = known && (method === 'map.permuteRectangles' ? permutationData(args)
                 : method === 'pline' || method === 'yn' ? args.length === 1 && typeof args[0] === 'string'
-                : args.every(arg => arg === null || Number.isSafeInteger(arg) && !Object.is(arg, -0)));
+                : args.every(arg => arg === null || (method === 'map.setDescription' && typeof arg === 'string')
+                    || Number.isSafeInteger(arg) && !Object.is(arg, -0)));
             if (scope.playback) {
                 if (!supported) scope.playback.unsupported();
                 const result = scope.playback.consume(id, method, args.length ? JSON.stringify(args) : '');
