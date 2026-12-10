@@ -70,9 +70,10 @@ const base = await load('base.livesnap.json');
         assert.equal(after.game.manifest.generation, String(inputs + 1n));
         assert.equal(after.game.parts.global.entities.timers['timer:' + (sequence + 1n)].action, 'rot corpse');
         for(const damage of [
+            g=>{g.identity.nextTimer='-1';},
+            g=>{g.identity.nextTimer=String(1n<<64n);},
             g=>g.scheduler.timerQueue.pop(),
             g=>g.scheduler.timerQueue.push(g.scheduler.timerQueue[0]),
-            g=>{g.identity.nextTimer=String(sequence+1n);},
             g=>{Object.values(g.entities.timers)[0].action='melt ice';},
             g=>{Object.values(g.entities.objects).find(o=>o.timersAttached).timersAttached=0;},
         ]){
@@ -80,6 +81,11 @@ const base = await load('base.livesnap.json');
             damage(invalid.game.parts.global);
             await assert.rejects(async()=>importLivesnap(invalid),/Invalid Livesnap timer/);
         }
+        const bones = structuredClone(after);
+        bones.game.parts.global.identity.nextTimer = '2';
+        const resumed = await importLivesnap(bones);
+        try { assert.deepEqual(await resumed.session.exportLivesnap(), bones); }
+        finally { await resumed.session.close(); }
         await session.step('\x1a');
         assert.deepEqual(await session.exportLivesnap(), before);
         await advance(session, '#redo\n');
