@@ -5,6 +5,7 @@ import ruleset from '../../phase2/state/nethack-5.0.0.json' with {type:'json'};
 
 const {objectWornMask, monsterAggregateFlags} = ruleset.bitsets;
 const objectMask = BigInt(objectWornMask.allowedMask);
+const weaponBit = BigInt(objectWornMask.flags.find(flag => flag.key === 'primary weapon').value);
 const monsterMask = objectWornMask.flags.reduce((mask, flag) =>
     monsterAggregateFlags.includes(flag.key) ? mask | BigInt(flag.value) : mask, 0n);
 
@@ -134,6 +135,21 @@ export function validateReferences(manifest,parts) {
                 if ((BigInt(row.wornMask) & ~allowed) !== 0n ||
                     (row.extra?.attachedMonster && (BigInt(row.extra.attachedMonster.wornMask) & ~monsterMask) !== 0n))
                     throw TypeError('Invalid Livesnap equipment mask for '+id);
+                if (kind === 'monsters') {
+                    const wielded = row.wielded?.$ref.split('/').at(-1), pack = row.inventory ?? [];
+                    let armor = 0n;
+                    for (const item of pack) {
+                        const object = doc.entities.objects?.[item];
+                        if (!object) throw TypeError('Missing Livesnap inventory object '+item);
+                        const mask = BigInt(object.wornMask);
+                        if (Boolean(mask & weaponBit) !== (item === wielded))
+                            throw TypeError('Invalid Livesnap wielded weapon for '+id);
+                        if (armor & mask) throw TypeError('Competing Livesnap monster equipment for '+id);
+                        armor |= mask & monsterMask;
+                    }
+                    if ((wielded && !pack.includes(wielded)) || armor !== BigInt(row.wornMask))
+                        throw TypeError('Invalid Livesnap monster equipment for '+id);
+                }
                 if(kind==='monsters' && doc.format==='nethack-livesnap-level-1'){
                     for(const entry of row.extra?.shopkeeper?.bill??[]){
                         if(!entry.usedUp)continue;

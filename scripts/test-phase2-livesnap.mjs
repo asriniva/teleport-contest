@@ -829,6 +829,8 @@ for (const damage of [
     record => { Object.values(record.game.parts.global.entities.objects)[0].inventoryLetter = 'Ā'; },
     record => { Object.values(record.game.parts.global.entities.objects)[0].wornMask = '4294967296'; },
     record => { Object.values(record.game.parts['level:1'].entities.monsters)[0].wornMask = '536870912'; },
+    record => { record.game.parts['level:1'].entities.monsters['monster:14'].wornMask = '4'; },
+    record => { record.game.parts['level:1'].entities.monsters['monster:14'].wielded = {$ref:'#/entities/objects/object:11'}; },
     record => { Object.values(record.game.parts.global.entities.objects)[0].nameSource = 'bones'; },
     record => { record.game.parts.global.identity.nextLightSource = '1'; },
     record => { record.game.parts.global.identity.nextDungeonBranch = '8'; },
