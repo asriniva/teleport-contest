@@ -210,6 +210,19 @@ async function navigate(session, keys) {
     return result;
 }
 {
+    const record = structuredClone(quendor);
+    const path = record.config.configfile_path = '/nethack/options.rc';
+    let files;
+    const storage = {getItem: () => null, setItem: (_, text) => { files = JSON.parse(text).files; }};
+    const {session} = await importLivesnap(record, record.config, {storage});
+    try {
+        await navigate(session, '#saveoptions\n   yes\n');
+        const arrival = await navigate(session, '\x165\n');
+        restored(await navigate(session, ctrlZ + '#redo\n'), arrival);
+    } finally { await session.close(); }
+    assert.match(Buffer.from(files[path], 'base64').toString(), /OPTIONS=mods:quendor/);
+}
+{
     const {session} = await importLivesnap(quendor, {...quendor.config, historyLimit:250});
     let control;
     try {

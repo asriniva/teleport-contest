@@ -228,17 +228,21 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         // checkpoint too when both fit, so Undo can cross the latest departure.
         const env = opened.program.environment, store = moduleScope.installed;
         try {
+            // Portable saves omit host files. Keep the persistent game files alongside the record.
+            if (env.changedExternalFile) return;
+            const disk = history[position].files ?? JSON.stringify(env.captureFiles(opened.baseline));
             const text = exportedText ?? serializeLivesnap(opened.program, config, {screen:decodeFrame(history[position].frame),
                 inputSequence:BigInt(checkpoint?.game.manifest.checkpoint.inputSequence ?? 0) + BigInt(nextKey)});
-            if (text.length > exportBudget) return;
+            const size = text.length + disk.length;
+            if (size > exportBudget || (exportedText && replayPoint.size + size > exportBudget)) return;
             const record = JSON.parse(text), parts = validateLivesnap(record, config);
             // Public saves canonicalize this host marker even if the module changed it.
             const markers = parts.enabledModules.map(id => [id, structuredClone(store.readState(id, '__host_enabled'))]);
-            const point = {record, parts, size:text.length, prefix:keys.slice(0,nextKey), frame:history[position].frame, rng:history[position].rng, markers,
+            const point = {record, parts, size, disk, prefix:keys.slice(0,nextKey), frame:history[position].frame, rng:history[position].rng, markers,
                 reflections:env.captureReflections(), extensionIndex, last:extensionCalls[extensionIndex - 1]};
             if (exportedText) replayPoint.previous = point;
             else {
-                if (replayPoint && replayPoint.size + text.length <= exportBudget)
+                if (replayPoint && replayPoint.size + size <= exportBudget)
                     point.previous = {...replayPoint, previous:undefined};
                 replayPoint = point;
             }
@@ -516,6 +520,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         env.memory.invalidateCommandRetry = env.invalidateCommandRetry = invalidateRetry;
         env.filesystem.onChange = path => {
             if (path !== '/rng.log') invalidateRetry();
+            if (path !== '/' && path !== '/rng.log' && path !== '/nethack' && !path.startsWith('/nethack/'))
+                env.changedExternalFile = true;
             // Binary saves can contain original allocation addresses.
             if (alteredAllocationLayout && /^\/nethack\/(?:save(?:\/|$)|bon[^/]*$)/.test(path)) rebuildSave = true;
             if (path === '/nethack' || (path.startsWith('/nethack/') && shouldPersistGameFile(path)))
@@ -535,6 +541,12 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 if (frame.screen !== pointBeforeWrite.frame.screen
                     || !frame.cursor.every((value, i) => value === pointBeforeWrite.frame.cursor[i]))
                     throw new Error('Replay checkpoint changed the displayed frame');
+                if (JSON.stringify(env.captureFiles(opened.baseline)) !== pointBeforeWrite.disk) {
+                    env.restoreFiles(pointBeforeWrite.disk);
+                    if (JSON.stringify(env.captureFiles(opened.baseline)) !== pointBeforeWrite.disk)
+                        throw new Error('Replay checkpoint changed persistent files');
+                }
+                files = pointBeforeWrite.disk;
                 env.state('rnd').rng_call_count = pointBeforeWrite.rng;
                 for (const [id, value] of pointBeforeWrite.markers)
                     moduleScope.installed.writeState(id, '__host_enabled', value);
