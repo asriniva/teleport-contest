@@ -130,7 +130,19 @@ export function validateLivesnap(record, config = record?.config) {
             address.levelId === 'level:' + address.ledger && address.depth === dungeon.depthStart + local - 1,
             'inconsistent level address ' + address.levelId);
     }
-    for (const level of levels) checkLevelAddress(level.identity);
+    const generated = global.dungeon.generatedLevels, overview = global.knowledge.levelOverview;
+    for (const level of levels) {
+        checkLevelAddress(level.identity);
+        requireValue(generated[level.levelId]?.partExists, 'missing generated level ' + level.levelId);
+    }
+    for (const id of Object.keys(overview))
+        requireValue(own(generated,id), 'missing overview level ' + id);
+    for (const [id,row] of Object.entries(generated)) {
+        checkLevelAddress(row.address);
+        requireValue(id === row.level && id === row.address.levelId && !!row.partExists === own(parts,id) &&
+            (row.visited || row.partExists || own(overview,id)) &&
+            (row.annotation ?? null) === (overview[id]?.customName ?? null), 'inconsistent generated level ' + id);
+    }
     for (const actor of Object.values(global.entities?.monsters ?? {}))
         if (actor.originLevel) checkLevelAddress(actor.originLevel);
     for (const {placement} of Object.values(global.entities?.objects ?? {})) {
