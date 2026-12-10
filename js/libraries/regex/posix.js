@@ -50,6 +50,12 @@ const messages = ['No error', 'No match', 'Invalid regexp',
   "Missing '}'", 'Invalid contents of {}', 'Invalid character range',
   'Out of memory', 'Repetition not preceded by valid expression'];
 export function posixRegexError(code) { return messages[code] ?? 'Unknown error'; }
+const linuxMessages = ['Success', 'No match', 'Invalid regular expression', 'Invalid collation character',
+  'Invalid character class name', 'Trailing backslash', 'Invalid back reference', 'Unmatched [, [^, [:, [., or [=',
+  'Unmatched ( or \\(', 'Unmatched \\{', 'Invalid content of \\{\\}', 'Invalid range end', 'Memory exhausted',
+  'Invalid preceding regular expression', 'Premature end of regular expression', 'Regular expression too big',
+  'Unmatched ) or \\)'];
+export function linuxRegexError(code) { return linuxMessages[code] ?? nativeRegexError(code); }
 const DARWIN_REG_BADMAX = 18;
 const nativeMessages = ['no explanation','regexec() failed to match','invalid regular expression',
   'invalid collating element','invalid character class','trailing backslash (\\)',
@@ -144,7 +150,10 @@ function branch(parts) { return parts.length ? parts.length === 1 ? parts[0] : {
 function alternative(parts) { return parts.length === 1 ? parts[0] : { kind: 'alt', parts }; }
 
 class Parser {
-  constructor(bytes, native = false) { this.bytes = bytes; this.at = 0; this.groups = 0; this.native = native; }
+  constructor(bytes, dialect) {
+    this.bytes = bytes; this.at = 0; this.groups = 0;
+    this.native = Boolean(dialect); this.linux = dialect === 'linux';
+  }
   peek(n = 0) { return this.bytes[this.at + n] || 0; }
   bracketElement() {
     const delimiter = this.peek(1);
@@ -157,7 +166,7 @@ class Parser {
     while (this.peek() && !(this.peek() === delimiter && this.peek(1) === 93))
       name += String.fromCharCode(this.bytes[this.at++]);
     const value = name.length === 1
-      ? codeUnit(name.charCodeAt(0)) : nativeCollatingElements.get(name);
+      ? codeUnit(name.charCodeAt(0)) : this.linux ? undefined : nativeCollatingElements.get(name);
     if (!this.peek() || value === undefined) fail(REG_ECOLLATE);
     this.at += 2;
     // Darwin treats a named element such as [=space=] as its collating
@@ -183,7 +192,7 @@ class Parser {
         let name = '';
         while (this.peek() && this.peek() !== 58 && name.length < 14)
           name += String.fromCharCode(this.bytes[this.at++]);
-        const known = CLASS_NAMES.has(name) || this.native && DARWIN_CLASS_NAMES.has(name);
+        const known = CLASS_NAMES.has(name) || this.native && !this.linux && DARWIN_CLASS_NAMES.has(name);
         if (!known || this.peek() !== 58 || this.peek(1) !== 93) fail(REG_ECTYPE);
         this.at += 2; classes.push(name);
         if (negate && classes.length > 64) fail(REG_ESPACE);
@@ -207,7 +216,7 @@ class Parser {
     }
   }
   atom() {
-    if (this.native && this.peek() === 91 && this.peek(1) === 91 && this.peek(2) === 58
+    if (this.native && !this.linux && this.peek() === 91 && this.peek(1) === 91 && this.peek(2) === 58
         && (this.peek(3) === 60 || this.peek(3) === 62) && this.peek(4) === 58
         && this.peek(5) === 93 && this.peek(6) === 93) {
       const assertion = this.peek(3) === 60 ? 'bow' : 'eow';
@@ -218,6 +227,7 @@ class Parser {
     if (b === 91) return this.bracket();
     if (b === 46) return character([[0, 0x10ffff]]);
     if (b === 94 || b === 36) return { kind: 'assert', assertion: b === 94 ? 'bol' : 'eol' };
+    if (b === 123 && this.linux) fail(REG_BADRPT);
     if (b === 123 && this.native && digit(this.peek())) {
       // Darwin diagnoses the interval itself before checking for a preceding atom.
       this.interval();
@@ -227,6 +237,12 @@ class Parser {
     if (b !== 92) return literal(codeUnit(b));
     const escaped = this.bytes[this.at++];
     if (!escaped) fail(REG_EESCAPE);
+    if (this.linux) {
+      const assertion = {98:'linuxWb', 66:'linuxNwb', 60:'bow', 62:'eow'}[escaped];
+      if (assertion) return {kind:'assert', assertion};
+      if (escaped === 119 || escaped === 87) return character([[95,95]], ['alnum'], escaped === 87);
+      if (escaped === 115 || escaped === 83) return character([], ['space'], escaped === 83);
+    }
     if (this.native) return literal(codeUnit(escaped));
     const macros = { 116: 9, 110: 10, 114: 13, 102: 12, 97: 7, 101: 27 };
     if (macros[escaped] !== undefined) return literal(macros[escaped]);
@@ -251,19 +267,21 @@ class Parser {
     return literal(codeUnit(escaped));
   }
   interval() {
+    const limit = this.linux ? 32767 : 255;
     const count = () => {
       if (!digit(this.peek())) return -1;
       let value = 0;
       while (digit(this.peek())) {
         value = 10 * value + this.bytes[this.at++] - 48;
-        if (value > 255) break;
+        if (value > limit) break;
       }
       return value;
     };
     const min = count();
     const max = this.peek() === 44 ? (++this.at, count()) : min;
-    if (this.native && (min > 255 || max > 255)) fail(DARWIN_REG_BADMAX);
-    if (min < 0 || min > 255 || max > 255 || max >= 0 && max < min) fail(REG_BADBR);
+    if (this.native && (min > limit || max > limit)) fail(this.linux ? 15 : DARWIN_REG_BADMAX);
+    if (this.linux && this.peek() !== 125 && this.bytes.indexOf(125, this.at) < 0) fail(REG_EBRACE);
+    if (min < 0 || min > limit || max > limit || max >= 0 && max < min) fail(REG_BADBR);
     if (this.native && !this.peek()) fail(REG_EBRACE);
     if (this.bytes[this.at++] !== 125) fail(REG_BADBR);
     return [min, max];
@@ -271,11 +289,11 @@ class Parser {
   repetitions(node, assertionAtom = false) {
     let repeated = false;
     while ([42, 43, 63, 123].includes(this.peek())) {
-      if (this.native && this.peek() === 123 && !digit(this.peek(1))) break;
+      if (this.native && !this.linux && this.peek() === 123 && !digit(this.peek(1))) break;
       const b = this.bytes[this.at++];
       let min = b === 43 ? 1 : 0, max = b === 63 ? 1 : -1;
       if (b === 123) [min, max] = this.interval();
-      if (this.native && (assertionAtom || repeated)) fail(REG_BADRPT);
+      if (this.native && !this.linux && (assertionAtom || repeated)) fail(REG_BADRPT);
       node = max === 0 ? EMPTY : { kind: 'repeat', child: node, min, max };
       repeated = true;
     }
@@ -413,7 +431,7 @@ function compileNfa(root) {
   return { states, initial: result.first, final };
 }
 
-const ASSERTIONS = { bol: 1, eol: 2, bow: 16, eow: 32, wb: 64, nwb: 128 };
+const ASSERTIONS = { bol: 1, eol: 2, bow: 16, eow: 32, wb: 64, nwb: 128, linuxWb: 256, linuxNwb: 512 };
 
 /** Compile configured ERE bytes. Returns {status, handle, error}; handle is
  * opaque and null on failure. Compilation never retains caller byte storage. */
@@ -440,6 +458,8 @@ function assertionMatches(name, pos, bytes, flags) {
   switch (name) {
     case 'bol': return pos === 0 && !(flags & REG_NOTBOL);
     case 'eol': return pos === bytes.length && !(flags & REG_NOTEOL);
+    case 'linuxWb': return word(before) !== word(after);
+    case 'linuxNwb': return word(before) === word(after);
     case 'bow': return !word(before) && word(after);
     case 'eow': return word(before) && !word(after);
     // musl's extension treats start/end as boundaries independently of word

@@ -31,6 +31,15 @@ try {
     await game.session.close();
 }
 
+// glibc rejects the Darwin-only rune character class in configuration regexes.
+{
+    const game = await createSession({...config, nethackrc:config.nethackrc+'\nMSGTYPE=hide "Unknown[[:rune:]]command"\n'});
+    try {
+        assert.ok(game.observation.screen.cells.some(row => row.map(cell => cell.ch).join('')
+            .includes('MSGTYPE regex error: Invalid character class name.')));
+    } finally { await game.session.close(); }
+}
+
 // Linux mktime accepts dates before 1900. The pinned C recorder warns on this Friday.
 {
     const {session} = await createSession({...config, datetime:'18880713080000'});
