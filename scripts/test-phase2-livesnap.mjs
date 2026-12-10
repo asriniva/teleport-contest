@@ -8,6 +8,21 @@ const example = await load('session.json');
 const base = await load('base.livesnap.json');
 {
     const record = structuredClone(base);
+    const messages = record.game.parts.presentation.messageWindow;
+    messages.currentMessages = ['first\nsecond'];
+    const plain = await importLivesnap(record);
+    try {
+        messages.currentMessages = ['first'.padEnd(81), 'second   '];
+        const padded = await importLivesnap(record);
+        try {
+            assert.deepEqual(padded.observation, plain.observation);
+            assert.deepEqual(await padded.session.exportLivesnap(), await plain.session.exportLivesnap());
+            assert.deepEqual(await padded.session.step('s'), await plain.session.step('s'));
+        } finally { await padded.session.close(); }
+    } finally { await plain.session.close(); }
+}
+{
+    const record = structuredClone(base);
     record.game.parts.global.gameplayFlags.announceMapChanges = true;
     const plain = await importLivesnap(base);
     try {
