@@ -3811,10 +3811,10 @@ function tty_putstatusfield(text, x, y) {
             if (Number(!!(Number(n < ncols) && C.deref(text, "const char")))) {
                 C.putchar(C.deref(text, "const char"));
                 C.nomux_putch(C.deref(text, "const char"));
-                C.bump(C.fieldRef(C.ttyDisplay, "curx"), 1, true, "short");
-                C.bump(C.fieldRef(cw, "curx"), 1, true, "long");
+                C.ttyDisplay.curx++;
+                cw.curx++;
                 C.store(C.ptrAdd(C.deref(C.ptrAdd((cw).data, y, "char *"), "char *"), C.int((n - 1)), "char"), "char", C.deref(text, "const char"));
-                ((text = C.ptrAdd(text, 1, "char")), C.ptrAdd(text, -1, "char"));
+                text = C.ptrAdd(text, 1, "char");
             }
         }
     }
