@@ -320,6 +320,7 @@ export function extensionGame(env, scope = {}) {
         }
     };
     const asyncEffect = (name,...bound) => async (...args) => effect(name)(...bound,...args);
+    const passage = text => effect('passage')(passageLines(text));
     env.extensionWaterSupport=(x,y)=>floatingAt(x,y) && !!call('is_pool',x,y);
     const api = {
         hero, moves:()=>Number(G('svm').moves),
@@ -450,10 +451,11 @@ export function extensionGame(env, scope = {}) {
         for (const method of recordedAsyncActions) {
             const name = method.split('.').at(-1);
             const target = method === name ? actions : actions.map;
+            const run = name === 'canSee' ? canSee : name === 'passage' ? passage : effect(name);
             target[name] = async (...args) => {
                 const callback = history.recording;
-                let result = name === 'canSee' ? canSee(...args) : effect(name)(...args);
-                if ((name === 'yn' || name === 'pline') && result instanceof Promise) {
+                let result = run(...args);
+                if ((name === 'yn' || name === 'pline' || name === 'passage') && result instanceof Promise) {
                     result = await result;
                     if (!callback || history.recording !== callback) return result;
                 }
@@ -478,10 +480,10 @@ export function extensionGame(env, scope = {}) {
             stow:asyncEffect('monsterStow',namespace),
             remove:asyncEffect('monsterRemove',namespace),
         },
+        passage: async text => passage(text),
         ...(history && recordedActions(owner)),
         transfer:asyncEffect('transfer',owner),
         sendObject:asyncEffect('sendObject',owner),
-        passage: async text => effect('passage')(passageLines(text)),
         createObject:asyncEffect('createObject',namespace),
         consume:asyncEffect('consume'),
         markPrize:id=>effect('markPrize')(owner,id),
