@@ -71,7 +71,7 @@ export function extensionGame(env, scope = {}) {
         return {x:u.ux,y:u.uy,...env.extensionHeroSenses(),dex:call('acurr',3),cha:call('acurr',5),
             female:!!G('flags','struct flag').female,role:text(G('gu').urole.name.m),
             inventory:inventory.map(o=>({...object(o),lit:!!o.lamplit})),amulet:!!u.uhave.amulet,
-            level:floorId(def),dungeon:def?.displayName ?? name,
+            level:floorId(def),dungeon:name,
             place:`dungeon:${dnum}:${dlevel}`,zone, ...(oid!=null&&{carries:carries(inventory)})};
     }
     function moveMonster(id,x,y,step) {

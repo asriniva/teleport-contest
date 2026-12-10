@@ -33,11 +33,15 @@ const initial = JSON.parse(await readFile(fixture, 'utf8'));
     mod.files[mod.entry] = mod.files[mod.entry].replace('export function install(api) {', `export function install(api) {
         const hero = api.hero;
         api.hero = () => ({...hero(), x:0, level:'module-side'});
-        api.on('hero_step', event => { api.state.set('stepOrigin', event); return false; });
+        api.on('hero_step', event => {
+            const {dungeon, level} = hero();
+            api.state.set('stepOrigin', {...event, heroLocation:[dungeon,level]});
+            return false;
+        });
     `);
     const result = await command(wrapped, 'h');
     assert.deepEqual(result.game.parts.global.extensions[moduleState].moduleState.quendor.stepOrigin,
-        {from:{x:32,y:9}, to:{x:31,y:9}, level:'colossal-cave'});
+        {from:{x:32,y:9}, to:{x:31,y:9}, level:'colossal-cave', heroLocation:['Sokoban','colossal-cave']});
 }
 // Removing the target of an interrupted lock attempt must clear its saved reference.
 for (const operation of ["sendObject(39, 'white-house')", "consume(39)"]) {
