@@ -7,6 +7,15 @@ const load = async path => JSON.parse(await readFile(new URL('../phase2/example/
 const example = await load('session.json');
 const base = await load('base.livesnap.json');
 {
+    const record = structuredClone(base), history = record.game.parts.global.history;
+    history.messageRecallOffset = history.messages.length + 1;
+    await assert.rejects(importLivesnap(record), /message recall offset/);
+    history.messageRecallOffset = history.messages.length;
+    const {session} = await importLivesnap(record);
+    try { assert.equal((await session.exportLivesnap()).game.parts.global.history.messageRecallOffset, history.messageRecallOffset); }
+    finally { await session.close(); }
+}
+{
     const record = structuredClone(base), flags = record.game.parts.global.gameplayFlags;
     for (const version of ['0.0.0', '3.256.1', '3.4', '3.4.3.1']) {
         flags.suppressAlertsBefore = version;
