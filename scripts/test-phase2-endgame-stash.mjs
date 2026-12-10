@@ -23,6 +23,15 @@ async function travel(record, command) {
     finally { await session.close(); }
 }
 let house = await travel(fixture, '\x165\n');
+const raftHouse = structuredClone(house);
+const raft = Object.values(current(raftHouse).entities.objects).find(o => o.placement.kind === 'floor' && !o.contents && !o.artifact);
+Object.assign(raft, {type:'mod:quendor:folded_raft', weight:40});
+Object.values(global(raftHouse).extensions)[0].moduleState.quendor.trophy_case = Number(raft.id.split(':')[1]);
+for (const departure of [raftHouse, await travel(raftHouse, '\x161\n')]) {
+    const earth = await travel(departure, '\x16?\n  O');
+    assert.equal(current(earth).identity.dungeon, 'The Elemental Planes');
+    assert.equal(global(earth).entities.objects[raft.id], undefined);
+}
 const box = Object.values(current(house).entities.objects).find(o => o.type === 'mod:quendor:trophy_case');
 assert.ok(box);
 global(house).hero.position = global(house).hero.previousPosition = box.position;
