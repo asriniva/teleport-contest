@@ -603,6 +603,7 @@ await tutorial.session.close();
 // Use the canonical strings and condition order emitted by pinned NetHack.
 const statusConfig={...base.config,nethackrc:base.config.nethackrc+
     '\nOPTIONS=statushilites:4,hilite_status:hitpoints/always/red\n'+
+    'OPTIONS=hilite_status:title/café☾/red\n'+
     'OPTIONS=hilite_status:hitpoints/<50%/yellow&bold\n'+
     'OPTIONS=hilite_status:condition/stone+slime/green&inverse\n'+
     'OPTIONS=cond_barehanded,!cond_blind\nWARNINGS=97 98 99 100 101 102\n'+
@@ -614,7 +615,7 @@ const displayOptions=statusRecord.game.parts.presentation.displayOptions;
 assert.equal(displayOptions.persistentInventoryMode,'items in use');
 assert.deepEqual(displayOptions.warningCodePoints,[97,98,99,100,101,102]);
 assert.deepEqual(displayOptions.statusHighlightRules,[
-    'hitpoints/always/red','hitpoints/<50%/yellow&bold','condition/Slime+Stone/green&inverse']);
+    'title/café☾/red','hitpoints/always/red','hitpoints/<50%/yellow&bold','condition/Slime+Stone/green&inverse']);
 assert.deepEqual(displayOptions.statusConditions,['barehanded','conf','deaf','iron','fly','foodPois',
     'grab','hallucinat','lava','levitate','ride','slime','stone','strngl','stun','termIll']);
 statusRecord.config.nethackrc=base.config.nethackrc.replace('DECgraphics','IBMgraphics')+
