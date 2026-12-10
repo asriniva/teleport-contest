@@ -117,6 +117,19 @@ const draws = observations.flatMap(obs => obs.rng);
 assert.deepEqual(draws, example.reference.rng.slice(0, draws.length));
 await fromBase.session.close();
 
+// Older JS records represented class glyphs with their generic object type.
+for (const detail of [{kind:'object class',objectClass:'potion'}, {kind:'object',object:'generic potion'}]) {
+    const record = structuredClone(base);
+    const tile = {x:7, y:3, glyph:{kind:'object', detail, pileTop:true}};
+    record.game.parts.presentation.drawnGlyphs.unshift(tile);
+    const {session} = await importLivesnap(record);
+    try {
+        const saved = await session.exportLivesnap();
+        const drawn = saved.game.parts.presentation.drawnGlyphs.find(({x,y}) => x===tile.x && y===tile.y);
+        assert.deepEqual(drawn.glyph, {kind:'object',detail:{kind:'object class',objectClass:'potion'},pileTop:true});
+    } finally { await session.close(); }
+}
+
 // A missing glyph list requests a redraw. An empty one requests remembered terrain.
 for (const drawn of [undefined, null, []]) {
     const record = structuredClone(base), presentation = record.game.parts.presentation;
