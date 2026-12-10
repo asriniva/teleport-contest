@@ -238,7 +238,7 @@ class Parser {
     const escaped = this.bytes[this.at++];
     if (!escaped) fail(REG_EESCAPE);
     if (this.linux) {
-      const assertion = {98:'linuxWb', 66:'linuxNwb', 60:'bow', 62:'eow'}[escaped];
+      const assertion = {98:'linuxWb', 66:'linuxNwb', 60:'bow', 62:'eow', 96:'start', 39:'end'}[escaped];
       if (assertion) return {kind:'assert', assertion};
       if (escaped === 119 || escaped === 87) return character([[95,95]], ['alnum'], escaped === 87);
       if (escaped === 115 || escaped === 83) return character([], ['space'], escaped === 83);
@@ -277,7 +277,7 @@ class Parser {
       }
       return value;
     };
-    const min = count();
+    const min = this.linux && this.peek() === 44 ? 0 : count();
     const max = this.peek() === 44 ? (++this.at, count()) : min;
     if (this.native && (min > limit || max > limit)) fail(this.linux ? 15 : DARWIN_REG_BADMAX);
     if (this.linux && this.peek() !== 125 && this.bytes.indexOf(125, this.at) < 0) fail(REG_EBRACE);
@@ -309,7 +309,7 @@ class Parser {
         stack.push({ parts, choices }); parts = []; choices = [];
         if (stack.length > 10000) fail(REG_ESPACE);
       } else if (!b || b === 124 || b === 41 && stack.length) {
-        if (this.native && !parts.length && !(b===41 && stack.length && !choices.length)) {
+        if (this.native && !this.linux && !parts.length && !(b===41 && stack.length && !choices.length)) {
           if (!b && stack.length) fail(REG_EPAREN);
           fail(14);
         }
@@ -431,7 +431,7 @@ function compileNfa(root) {
   return { states, initial: result.first, final };
 }
 
-const ASSERTIONS = { bol: 1, eol: 2, bow: 16, eow: 32, wb: 64, nwb: 128, linuxWb: 256, linuxNwb: 512 };
+const ASSERTIONS = { bol: 1, eol: 2, bow: 16, eow: 32, wb: 64, nwb: 128, linuxWb: 256, linuxNwb: 512, start: 1024, end: 2048 };
 
 /** Compile configured ERE bytes. Returns {status, handle, error}; handle is
  * opaque and null on failure. Compilation never retains caller byte storage. */
@@ -458,6 +458,8 @@ function assertionMatches(name, pos, bytes, flags) {
   switch (name) {
     case 'bol': return pos === 0 && !(flags & REG_NOTBOL);
     case 'eol': return pos === bytes.length && !(flags & REG_NOTEOL);
+    case 'start': return pos === 0;
+    case 'end': return pos === bytes.length;
     case 'linuxWb': return word(before) !== word(after);
     case 'linuxNwb': return word(before) === word(after);
     case 'bow': return !word(before) && word(after);
