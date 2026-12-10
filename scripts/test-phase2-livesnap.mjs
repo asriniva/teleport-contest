@@ -287,6 +287,47 @@ for (const drawn of [undefined, null, []]) {
     } finally { await copy?.close(); await session.close(); }
 }
 
+// The drop refusal distinguishes a whole stack from a partial stack of cursed loadstones.
+{
+    const {session} = await importLivesnap(base);
+    let copy;
+    try {
+        await advance(session, '\x173 cursed loadstones\n');
+        const save = await session.exportLivesnap();
+        const stone = Object.values(save.game.parts.global.entities.objects).find(o => o.type === 'loadstone');
+        const letter = stone.inventoryLetter;
+        copy = (await importLivesnap(save)).session;
+        for (const command of ['d' + letter, 'd2' + letter]) {
+            const expected = await advance(session, command);
+            assert.deepEqual(await advance(copy, command), expected);
+            const message = expected.screen.cells[0].map(cell => cell.ch).join('').trim();
+            assert.equal(message, 'For some reason, you cannot drop ' + (command.length === 3 ? 'any of ' : '') + 'the stones!');
+        }
+        await copy.close();
+        await advance(session, '#adjust\n2' + letter + '\x1b');
+        const adjusted = await session.exportLivesnap();
+        assert.equal(adjusted.game.parts.global.entities.objects[stone.id].unmodeledState.corpsenm, 2);
+        copy = (await importLivesnap(adjusted)).session;
+        assert.deepEqual(await advance(copy, 'd' + letter), await advance(session, 'd' + letter));
+    } finally { await copy?.close(); await session.close(); }
+}
+
+// A floor boulder's temporary push flag must be clear at the next native sanity check.
+{
+    const config = {...base.config, nethackrc:base.config.nethackrc + 'OPTIONS=sanity_check,!legacy\n'};
+    const {session} = await createSession(config);
+    let copy;
+    try {
+        await advance(session, ' \x17boulder\n');
+        const save = await session.exportLivesnap();
+        const boulder = Object.values(save.game.parts['level:1'].entities.objects).find(o => o.type === 'boulder');
+        copy = (await importLivesnap(save)).session;
+        assert.deepEqual(await copy.step('s'), await session.step('s'));
+        boulder.unmodeledState = {corpsenm:1};
+        await assert.rejects(() => importLivesnap(save), /boulder push flag/);
+    } finally { await copy?.close(); await session.close(); }
+}
+
 // Inventory merging compares spe even for potions whose wire fields describe only their origin.
 {
     const {session} = await importLivesnap(base);

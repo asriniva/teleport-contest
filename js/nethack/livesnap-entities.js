@@ -232,6 +232,7 @@ function objectState(env, c, row, placement, writing) {
         if(writing)c.spe=index(values,row[key]??values[0]);else if(spe)row[key]=values[spe];
     } else if (kind !== 'none') unsupported('object state ' + kind);
     else if(!writing && c.spe)residual('spe',c.spe);
+    if (writing && (row.type === 'loadstone' || row.type === 'boulder')) c.corpsenm = 0;
     if (row.type === 'saddle' && placement.kind !== 'migrating') {
         if (writing) {
             const history = row.extensions?.[saddleHistory];
@@ -246,6 +247,7 @@ function objectState(env, c, row, placement, writing) {
     if (writing) {
         const residue = row.unmodeledState ?? {};
         for (const key of Object.keys(residue)) {
+            if (key === 'corpsenm' && row.type === 'boulder' && residue[key]) unsupported('boulder push flag');
             if (!['spe','otrapped','obroken','olocked','bypass','usecount','corpsenm'].includes(key)) unsupported('object residue ' + key);
             c[key] = residue[key];
         }
@@ -254,6 +256,8 @@ function objectState(env, c, row, placement, writing) {
         migrateObject(env,c,placement,writing);
         if(!writing)row.wornMask='0';
     }
+    if (!writing && row.type === 'loadstone' && !placement.toSpecies && c.corpsenm)
+        residual('corpsenm', c.corpsenm);
 
 }
 function petState(c, row, writing, parent) {
