@@ -474,7 +474,12 @@ try {
         assert.equal((await game.exportLivesnap()).game.manifest.currentLevel, 'level:2');
         await game.step(ctrlZ);
         restored(await navigate(game, '#redo\n'), second);
-        await game.step(ctrlZ);
+        assert.equal((await game.step('s')).phase, 'command');
+        restored(await game.step(ctrlZ), second);
+        await game.step('\x12');
+        // The shallow branch still shares the checkpoint preceding the visit to level 2.
+        await navigate(game, '2' + ctrlZ);
+        assert.equal((await game.exportLivesnap()).game.manifest.currentLevel, 'level:1');
         assert.deepEqual(await visit(game, 3), reference);
         expected.game.parts.global.hero.conduct.reserved1++;
         assert.deepEqual(await game.exportLivesnap(), expected);

@@ -602,8 +602,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 conductMarks.add(branchStart);
                 for (const cache of [recentCommands, spacedCommands])
                     for (const prior of cache.keys()) if (prior.end > branchStart) cache.delete(prior);
-                alternateRuntime = undefined;
                 history.length = position + 1;
+                if (alternateRuntime && !history.includes(alternateRuntime.point)) alternateRuntime = undefined;
                 branchStart = null;
                 redoRuntime = redoCalls = redoScope = undefined;
             }
