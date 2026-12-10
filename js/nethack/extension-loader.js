@@ -1,5 +1,6 @@
 // Resolve ES module requests in supplied trees, without the host filesystem.
 import { parse } from '../vendor/es-module-lexer/lexer.js';
+import { encodeFileBytes } from './game-files.js';
 
 let instance = 0;
 function resolvePath(from, request) {
@@ -16,11 +17,7 @@ function resolvePath(from, request) {
 }
 
 function moduleURL(source) {
-    const bytes = new TextEncoder().encode(source);
-    let binary = '';
-    for (let offset = 0; offset < bytes.length; offset += 16384)
-        binary += String.fromCharCode(...bytes.subarray(offset, offset + 16384));
-    return 'data:text/javascript;base64,' + btoa(binary);
+    return 'data:text/javascript;base64,' + encodeFileBytes(new TextEncoder().encode(source));
 }
 
 function entryURL({ files, entry, id }, urls) {
