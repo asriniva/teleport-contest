@@ -529,7 +529,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     }
 
     function restart() { return runHistoricalCommands(restartNative); }
-    function restartNative() {
+    function restartNative(tryEarlierPoint = true) {
         // A binary-save rebuild must start from the original storage image.
         if (rebuildSave) replayPoints = [];
         opened = retry = checkedRead = undefined;
@@ -633,9 +633,11 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 terrainBuilderFlags.forEach((name,i)=>{env.memory.HEAPU8[env.requireGlobal(name)]=pointBeforeWrite.terrainFlags[i];});
                 gameGlobals(env)('iflags','struct instance_flags').getloc_travelmode = pointBeforeWrite.travelMode;
             } catch (error) {
-                replayPoints = [];
+                // A temporary display mismatch can be confined to one checkpoint.
+                replayPoints = tryEarlierPoint && !(error instanceof ExtensionWait)
+                    ? replayPoints.filter(point => point !== pointBeforeWrite) : [];
                 if (error instanceof ExtensionWait) throw error;
-                return restartNative();
+                return restartNative(false);
             }
             alteredAllocationLayout = true;
             return resumeCommand();
