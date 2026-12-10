@@ -417,6 +417,10 @@ for (const damage of [
     record => { record.game.parts.global.hero.achievements = [{achievement:'attained rank 2'}]; },
     record => { record.game.parts.global.hero.achievements = [{achievement:'entered Sokoban', gender:'female'}]; },
     record => { record.game.parts.global.hero.achievements = Array(2).fill({achievement:'entered a shop'}); },
+    record => { record.game.parts.global.knowledge.objectDiscoveries = ['dagger','dagger']; },
+    record => { record.game.parts.global.knowledge.objectDiscoveries = ['potion of blindness','dagger']; },
+    record => { record.game.parts.global.knowledge.objectDiscoveries = ['strange object']; },
+    record => { record.game.parts.global.progress.artifactDiscoveryOrder = ['Excalibur','Excalibur']; },
     record => { Object.values(record.game.parts['level:1'].entities.monsters)[0].extra.givenName = 'two\0names'; },
     record => { record.game.parts.global.knowledge.objectTypeKnowledge['wand of light'].userName = 'two\0names'; },
     record => { record.game.parts.global.knowledge.objectTypeKnowledge['wand of light'].buyPriceMinimumSeen = '7'; },
@@ -620,6 +624,9 @@ await advance(tutorial.session,' y       ...');
 const tutorialRecord=await tutorial.session.exportLivesnap();
 assert.equal(tutorialRecord.game.parts.global.player.preferredPet,'pony');
 const suspended=tutorialRecord.game.parts.global.tutorial.suspension;
+const invalidTutorial=structuredClone(tutorialRecord);
+invalidTutorial.game.parts.global.tutorial.suspension.objectDiscoveries=['generic weapon'];
+await assert.rejects(async()=>importLivesnap(invalidTutorial),/Invalid Livesnap object discovery/);
 assert.equal(suspended.hero.level,'level:1');
 assert.ok(suspended.hero.inventory.length && suspended.hero.equipment.primaryWeapon && suspended.hero.spells.length);
 for(const id of suspended.hero.inventory)assert.equal(tutorialRecord.game.parts.global.entities.objects[id].placement.kind,'free');
