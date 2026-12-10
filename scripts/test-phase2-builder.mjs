@@ -59,11 +59,16 @@ async function checkBuilderHistory(lateListener) {
             await api.des.level_init({style:'solidfill', fg:'.', lit:1});
             await api.des.stair('up', 3, 3);
             await api.des.stair('down', 5, 5);
+            const outside = api.selection.area(9, 8, 9, 8);
+            let roomSquare;
             await api.des.region({region:[18, 5, 21, 7], lit:1, arrival_room:true,
                 contents:async room => {
+                    roomSquare = api.selection.area(1, 1, 1, 1);
+                    await api.des.region(outside, 'unlit');
                     const apple = await api.des.object({id:'apple', x:1, y:1});
                     api.state.set('regionProbe', {room, apple:apple.oid});
                 }});
+            await api.des.region(roomSquare, 'unlit');
             await api.des.region({region:[24, 5, 26, 7], lit:0,
                 contents:() => { throw Error('Lighting a rectangle ran its contents'); }});
             const roll = api.rn2(101);
@@ -96,6 +101,10 @@ async function checkBuilderHistory(lateListener) {
         assert.deepEqual(room, {width:4, height:3, region:{x1:19, y1:5, x2:22, y2:7},
             lit:true, irregular:false, needjoining:true, type:'ordinary'});
         assert.deepEqual(objects['object:' + apple].position, [20, 6]);
+        const {lit} = built.game.parts[oracle.level].map.columns;
+        assert.equal(lit[6 * 80 + 20], false);
+        assert.equal(lit[8 * 80 + 10], false);
+        assert.equal(lit[1 * 80 + 2], true);
         assert.equal(state(built).visits, 1);
         assert.ok(roll >= 0 && roll < 101);
         assert.deepEqual(objects['object:' + sack].contents, ['object:' + carrot]);

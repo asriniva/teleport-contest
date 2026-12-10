@@ -4,9 +4,9 @@ import { createNativeRecordViews } from './native/record-views.js';
 
 const desNames = ['door','engraving','exclusion','feature','ladder','level_flags','level_init','levregion',
     'map','map_description','monster','non_diggable','non_passwall','object','region','stair','teleport_region','terrain','trap'];
-const selection = Symbol('selection.area');
+const selections = new WeakMap();
 function luaArgument(value) {
-    if (value?.[selection]) return 'selection.area(' + value[selection].map(luaArgument).join(',') + ')';
+    if (selections.has(value)) return '(...)';
     if (typeof value === 'string')
         return '"' + value.replace(/["\\\x00-\x1f\x7f]/g, ch => '\\' + String(ch.charCodeAt(0)).padStart(3,'0')) + '"';
     if (value === null || value === undefined) return 'nil';
@@ -16,11 +16,29 @@ function luaArgument(value) {
     return '{' + Object.entries(value).map(([key,v]) => '[' + luaArgument(key) + ']=' + luaArgument(v)).join(',') + '}';
 }
 
-function executeLua(env,L,source,label) {
+function executeLua(env,L,source,label,op) {
     const call = name => env.resolve(name), top = call('lua_gettop')(L);
     try {
-        if (call('luaL_loadstring')(L,env.services.literal(source)) || call('lua_pcallk')(L,0,0,0,0n,0))
+        const status = call('luaL_loadstring')(L,env.services.literal(source));
+        const area = op?.area;
+        if (!status && area) {
+            const native = call('selection_new')();
+            try {
+                const [lx,ly,hx,hy] = area;
+                const line = call('selection_do_line');
+                for (let y=ly; y<=hy; y++) line(lx,y,hx,y,native);
+                call('l_selection_push_copy')(L,native);
+            } finally { call('selection_free')(native,1); }
+        }
+        const makingArea = op?.name === 'selection.area';
+        if (status || call('lua_pcallk')(L,area ? 1 : 0,makingArea ? 1 : 0,0,0n,0))
             throw Error(label + ': ' + env.memory.readString(Number(call('lua_tolstring')(L,-1,0))));
+        if (makingArea) {
+            // Keep the resolved rectangle; the builder's Lua state is closed after generation.
+            const ptr = call('l_selection_check')(L,-1);
+            const {bounds} = createNativeRecordViews(env).record('struct selectionvar',env.address(ptr));
+            return [bounds.lx,bounds.ly,bounds.hx,bounds.hy];
+        }
     } finally { call('lua_settop')(L,top); }
 }
 
@@ -62,7 +80,7 @@ export function buildExtensionLevel(env, L, filename, installed, moduleId, level
             setMapDescription(env,{x:x + G('gx').xstart, y:y + G('gy').ystart, ...rest});
             return;
         }
-        if (op.name !== 'object' && op.name !== 'monster' && !op.hasContents) return executeLua(env,L,op.source,filename);
+        if (op.name !== 'object' && op.name !== 'monster' && !op.hasContents) return executeLua(env,L,op.source,filename,op);
         let created, close, room;
         env.builderEntity = (kind,ptr) => {
             if (kind === op.name && ptr) created = ptr;
@@ -132,6 +150,7 @@ function runBuilder(filename, installed, moduleId, level, nativeTypes, record) {
         }
         const field = name === 'object' || name === 'region' ? 'contents' : name === 'monster' ? 'inventory' : undefined;
         const callback = field && values[0]?.[field];
+        if (selections.has(values[0])) return record({name,source:args(name,values),area:selections.get(values[0])});
         if (typeof callback !== 'function') return record({name,source:args(name,values),type});
         values[0] = {...values[0],[field]:true};
         const entity = record({name,source:args(name,values),type,hasContents:true});
@@ -145,7 +164,12 @@ function runBuilder(filename, installed, moduleId, level, nativeTypes, record) {
         })();
     }]));
     const api = Object.assign(Object.create(installed.apis.get(moduleId)), {
-        des, selection:{area:(...bounds)=>({[selection]:bounds})},
+        des, selection:{area(...bounds) {
+            const handle = {};
+            const source = 'return selection.area(' + bounds.map(luaArgument).join(',') + ')';
+            selections.set(handle,record({name:'selection.area',source}));
+            return handle;
+        }},
         rn2:bound=>record({name:'rn2',bound})
     });
     return level.build(api);
