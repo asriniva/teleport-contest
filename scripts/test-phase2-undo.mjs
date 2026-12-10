@@ -338,6 +338,31 @@ try {
 } finally { await helpGame.session.close(); }
 console.log('Verified Quendor retained counts, redo and cancellation, restored game parts, branch conduct and empty imported history.');
 
+const windowSave = structuredClone(quendor), windowModule = windowSave.config.jsModules[0];
+windowModule.files[windowModule.entry] = windowModule.files[windowModule.entry].replace('export function install(api) {', `export function install(api) {
+    api.on('end_turn', async () => {
+        const turns = api.state.get('windowTurns') ?? 0;
+        const changed = turns < 2
+            ? await api.map.setDescription(34, 9, 'a silver marker', 'yellow', '!')
+            : await api.map.setDescription(34, 9, null);
+        api.state.set('windowTurns', turns + 1);
+        api.state.set('windowChanged', changed);
+    });`);
+const windowGame = (await importLivesnap(windowSave)).session;
+try {
+    const saves = [];
+    for (const [changed, glyph] of [[true, '!'], [false, '!'], [true, '·']]) {
+        const view = await windowGame.step('s'), save = await windowGame.exportLivesnap();
+        assert.equal(view.screen.cells[10][33].ch, glyph);
+        assert.equal(save.game.parts.global.extensions['ai.mazesofmenace.phase2.modules.v1'].moduleState.quendor.windowChanged, changed);
+        saves.push(save);
+    }
+    await windowGame.step(ctrlZ);
+    assert.deepEqual(await windowGame.exportLivesnap(), saves[1]);
+    await navigate(windowGame, '#redo\n');
+    assert.deepEqual(await windowGame.exportLivesnap(), saves[2]);
+} finally { await windowGame.close(); }
+
 // The first callback saw the bat before moving it out of sight.
 const sight = structuredClone(quendor);
 sight.game.parts[sight.game.manifest.currentLevel].entities.monsters['monster:84'].position = [31,9];
