@@ -217,6 +217,22 @@ try {
         restored(await navigate(handoff.session,'#redo\n'),handoff.observation);
     } finally { handoff.session.close(); }
 } finally { imported.session.close(); }
+// Revisit a cached redo prompt after forward play evicts its exact command checkpoint.
+{
+    const config = {...quendor.config, historyLimit:18};
+    const {session:game} = await importLivesnap(quendor,config);
+    const {session:control} = await importLivesnap(quendor,config);
+    try {
+        for (const session of [game,control]) await navigate(session,'\x12'.repeat(5));
+        await navigate(control,'.' + ctrlZ);
+        await navigate(game,'\x12'.repeat(7) + '.8' + ctrlZ + '#redo 8\n');
+        await navigate(game,'\x12'.repeat(6) + '14' + ctrlZ);
+        for (const key of '#reX\x1b\x1b')
+            assert.deepEqual(await game.step(key),await control.step(key));
+        assert.deepEqual(await game.exportLivesnap(),await control.exportLivesnap());
+        assert.deepEqual(await game.step('s'),await control.step('s'));
+    } finally { await game.close(); await control.close(); }
+}
 // A handled #? finishes the move before NetHack can re-open its help prompt.
 const handledHelp = structuredClone(quendor);
 const helpMod = handledHelp.config.jsModules[0];

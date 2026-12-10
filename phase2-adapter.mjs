@@ -624,9 +624,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                             screen: decodeFrame(redoEditor.frames[text.length - 1]), rng: [], animationFrames: []};
                     }
                     parked = false;
-                    // Re-enter the native editor with its buffered keys when
-                    // the exact checkpoint preceding '#' is already restored.
-                    if (opened && checkedRead && nextKey === redoEditor.point.end) phase = 'command';
+                    // Replay from the retained checkpoint through the verified editor boundary.
+                    if (opened && checkedRead?.offset === redoEditor.point.end) phase = 'command';
                     else opened = undefined;
                 }
                 return advance();
@@ -638,7 +637,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 if (previous) return JSON.parse(previous);
                 if (parked) {
                     parked = false;
-                    opened = undefined;
+                    if (!checkedRead) opened = undefined;
                 }
                 if (opened && nextKey !== keys.length) {
                     // Advance the retained command to the requested history point.
