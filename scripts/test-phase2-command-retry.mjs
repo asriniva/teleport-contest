@@ -22,6 +22,7 @@ const {program} = launch(()=>32);
 restoreLivesnap(program,validateLivesnap(record),record);
 const env = program.environment, L = Number(gameGlobals(env)('gl').luacore);
 const beforeItemCommands = captureCommand(program);
+env.memory.writeString(env.requireGlobal('trap.trapnote__tnbuf'), 'C note');
 env.resolve('dobjsfree')();
 env.resolve('allow_all')(0);
 env.resolve('endmultishot')(0);
@@ -29,6 +30,7 @@ env.resolve('okdoor')(5,5);
 env.resolve('cancel_monst')(gameGlobals(env)('gy').youmonst.address,0,1,0,0);
 assert.ok(beforeItemCommands());
 for (const [field, value] of [
+    ['trap.trapnote__tnbuf', ''],
     ['mkobj.ofmt0', '%s obj %s %s: %s'],
     ['zap.cancel_monst.writing_vanishes', 'Some writing vanishes from %s head!'],
     ['pickup.moderateloadpfx', 'You have trouble'],
