@@ -607,10 +607,11 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                     const pageReturn = code === 10 && page?.file && page.destroyed === undefined
                         && pendingSpaces[1]?.wait.page?.window === page.window;
                     const acceptedReturn = pageReturn || head.wait.acceptMessageReturn(code);
-                    if (closedPage || acceptedReturn) {
+                    const sameKey = code === head.wait.previewKey.charCodeAt(0);
+                    if ((sameKey && key !== head.wait.previewKey) || closedPage || acceptedReturn) {
                         keys = keys.slice(0,offset) + key + keys.slice(offset+1);
                     }
-                    if (key === head.wait.previewKey || closedPage || acceptedReturn) {
+                    if (sameKey || closedPage || acceptedReturn) {
                         pendingSpaces.shift();
                         if (pendingSpaces.length) return pendingSpaces[0].observation;
                         phase = pendingPhase;
