@@ -263,13 +263,21 @@ const module = raft.config.jsModules[0];
 module.files[module.entry] = module.files[module.entry].replace('export function install(api) {', `export function install(api) {
     api.on('hero_climb', async () => {
         api.state.set('quarry_raft',[5,1]);
-        if (!await api.teleport(5,1)) throw Error('Raft landing refused');
+        api.state.set('landed', await api.teleport(5,1));
         return false;
     });
 `);
 const landed = await command(raft,'<');
 assert.deepEqual(landed.game.parts.global.hero.position,[5,1]);
 assert.ok(!landed.game.parts.global.hero.inWater);
+assert.equal(landed.game.parts.global.extensions[moduleState].moduleState.quendor.landed, true);
+
+// WATER is distinct from POOL and MOAT in the landing rules.
+const deepWater = structuredClone(raft);
+deepWater.game.parts[quarry].map.columns.terrain[85] = 'water';
+const refused = await command(deepWater, '<');
+assert.deepEqual(refused.game.parts.global.hero.position, deepWater.game.parts.global.hero.position);
+assert.equal(refused.game.parts.global.extensions[moduleState].moduleState.quendor.landed, false);
 
 // A saved raft coordinate in stone cannot bypass a blocked transfer landing.
 const blocked = structuredClone(initial), blockedMod = blocked.config.jsModules[0];

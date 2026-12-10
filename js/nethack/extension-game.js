@@ -258,7 +258,7 @@ export function extensionGame(env, scope = {}) {
                 return true;
             }
             if (!inMap(x,y)) throw TypeError('Invalid teleport destination');
-            if (level.monsters[x][y] || (level.locations[x][y].typ < enumIndex('terrain','door') && !env.extensionWaterSupport(x,y))) return false;
+            if (!env.canLandAt(x,y)) return false;
             call('teleds',x,y,0);
             return true;
         },
