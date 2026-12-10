@@ -827,6 +827,8 @@ for (const damage of [
     record => { Object.assign(record.game.parts.global.knowledge.objectTypeKnowledge['wand of light'],
         {sellPriceMinimumSeen:'11', sellPriceMaximumSeen:'7'}); },
     record => { Object.values(record.game.parts.global.entities.objects)[0].inventoryLetter = 'Ā'; },
+    record => { Object.values(record.game.parts.global.entities.objects)[0].wornMask = '4294967296'; },
+    record => { Object.values(record.game.parts['level:1'].entities.monsters)[0].wornMask = '536870912'; },
     record => { Object.values(record.game.parts.global.entities.objects)[0].nameSource = 'bones'; },
     record => { record.game.parts.global.identity.nextLightSource = '1'; },
     record => { record.game.parts.global.identity.nextDungeonBranch = '8'; },

@@ -1,6 +1,12 @@
 // Compile the assertions actually used by the version-1 interchange schema.
 // The supplied module catalogue extends object and monster enums by base type.
 import schema from '../../phase2/state/livesnap.schema.json' with {type:'json'};
+import ruleset from '../../phase2/state/nethack-5.0.0.json' with {type:'json'};
+
+const {objectWornMask, monsterAggregateFlags} = ruleset.bitsets;
+const objectMask = BigInt(objectWornMask.allowedMask);
+const monsterMask = objectWornMask.flags.reduce((mask, flag) =>
+    monsterAggregateFlags.includes(flag.key) ? mask | BigInt(flag.value) : mask, 0n);
 
 const jsonType=value=>value===null?'null':Array.isArray(value)?'array':typeof value;
 const groups=['object','monster','artifact'];
@@ -124,6 +130,10 @@ export function validateReferences(manifest,parts) {
         }
         for(const kind of ['objects','monsters']){
             for(const [id,row] of Object.entries(doc.entities?.[kind]??{})){
+                const allowed = kind === 'objects' ? objectMask : monsterMask;
+                if ((BigInt(row.wornMask) & ~allowed) !== 0n ||
+                    (row.extra?.attachedMonster && (BigInt(row.extra.attachedMonster.wornMask) & ~monsterMask) !== 0n))
+                    throw TypeError('Invalid Livesnap equipment mask for '+id);
                 if(kind==='monsters' && doc.format==='nethack-livesnap-level-1'){
                     for(const entry of row.extra?.shopkeeper?.bill??[]){
                         if(!entry.usedUp)continue;
