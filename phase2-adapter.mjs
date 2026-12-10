@@ -12,6 +12,8 @@ import { attachExtensionSave } from './js/nethack/extension-save.js';
 import { buildExtensionImports, createExtensionCatalogue } from './js/nethack/extensions.js';
 import { validateLivesnap, restoreLivesnap } from './js/nethack/livesnap-import.js';
 
+// NetHack consults these generator flags again when a gameplay callback places ice.
+const terrainBuilderFlags = ['sp_lev.splev_init_present','sp_lev.icedpools'];
 const stateKey = 'vfs:/teleport-standalone-state.json';
 const resumableEndTurnActions = new Set(['stateWrite', 'rn2', 'displayRn2', 'step', 'shove', 'pline', 'reflect', 'unreflect', 'setDescription', 'reveal', 'setStructure']);
 
@@ -272,6 +274,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 prefix:keys.slice(0,nextKey), frame:history[position].frame, rng:history[position].rng, markers,
                 booleanOptions, travelMode:flags.getloc_travelmode,
                 wizardFlags:{debug_hunger:flags.debug_hunger, debug_mongen:flags.debug_mongen, debug_overwrite_stairs:flags.debug_overwrite_stairs},
+                terrainFlags:terrainBuilderFlags.map(name=>env.memory.HEAPU8[env.requireGlobal(name)]),
                 reflections:env.captureReflections(), extensionIndex, last:extensionCalls[extensionIndex - 1]};
             let retainedSize = size;
             const retained = [];
@@ -604,6 +607,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 for (const [id, value] of pointBeforeWrite.markers)
                     moduleScope.installed.writeState(id, '__host_enabled', value);
                 env.restoreReflections(pointBeforeWrite.reflections);
+                terrainBuilderFlags.forEach((name,i)=>{env.memory.HEAPU8[env.requireGlobal(name)]=pointBeforeWrite.terrainFlags[i];});
                 gameGlobals(env)('iflags','struct instance_flags').getloc_travelmode = pointBeforeWrite.travelMode;
             } catch (error) {
                 replayPoints = [];

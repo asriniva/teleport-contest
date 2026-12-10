@@ -615,6 +615,36 @@ try {
     } finally { game.close(); }
 }
 
+// Terrain placed after returning to a generated level inherits its ice origin.
+{
+    const record = structuredClone(quendor), mod = record.config.jsModules[0];
+    const board = 'levels/boards_1_3.mjs';
+    const init = "await api.des.level_init({ style:'solidfill', fg:' ' });";
+    mod.files[board] = mod.files[board].replace(init,init+" await api.des.level_flags('icedpools');");
+    mod.files[mod.entry] = mod.files[mod.entry].replace('export function install(api) {', `export function install(api) {
+        api.on('cmd_before', async cmd => {
+            if (cmd === 'redraw') await api.des.terrain(31,10,'I');
+        });`);
+    const {session} = await importLivesnap(record);
+    async function command(keys) {
+        let o = await navigate(session,keys);
+        while (o.phase === 'prompt') o = await session.step(' ');
+        return o;
+    }
+    try {
+        await command('\x168\n');
+        // Cross the adapter's spacing interval for the next pre-departure checkpoint.
+        await command('#'+'q'.repeat(100)+'\n');
+        await command('\x162\n');
+        for (let i=0;i<25;i++) await command('\x10');
+        await command('26'+ctrlZ);
+        await command('\x12');
+        const {game} = await session.exportLivesnap();
+        assert.equal(game.manifest.currentLevel,'level:71');
+        assert.equal(game.parts['level:71'].map.columns.iceOrigin[10*80+31],'pool');
+    } finally { await session.close(); }
+}
+
 // A portable checkpoint can redraw a status field that the original tty still has pending.
 {
     const id = 'probe', entry = 'index.mjs';
