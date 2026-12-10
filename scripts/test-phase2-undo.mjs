@@ -230,7 +230,10 @@ async function navigate(session, keys) {
         assert.deepEqual(await navigate(session, '_.'), start);
         await navigate(session, '\x165\n');
         restored(await session.step(ctrlZ), start);
-        await session.exportLivesnap();
+        const expected = await control.exportLivesnap(), copy = await session.exportLivesnap();
+        assert.deepEqual(copy, expected);
+        copy.game.parts.global.player.name = 'edited by caller';
+        assert.deepEqual(await session.exportLivesnap(), expected);
         let view;
         for (const key of '\x14hhhhh') {
             view = await session.step(key);

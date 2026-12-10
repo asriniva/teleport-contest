@@ -249,7 +249,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             // Public saves canonicalize this host marker even if the module changed it.
             const markers = parts.enabledModules.map(id => [id, structuredClone(store.readState(id, '__host_enabled'))]);
             const flags = gameGlobals(env)('iflags','struct instance_flags');
-            const point = {record, parts, size, disk, prefix:keys.slice(0,nextKey), frame:history[position].frame, rng:history[position].rng, markers,
+            const point = {record, parts, size, disk, exportToken:history[position].exportToken ??= Symbol(),
+                prefix:keys.slice(0,nextKey), frame:history[position].frame, rng:history[position].rng, markers,
                 booleanOptions, travelMode:flags.getloc_travelmode,
                 wizardFlags:{debug_hunger:flags.debug_hunger, debug_mongen:flags.debug_mongen, debug_overwrite_stairs:flags.debug_overwrite_stairs},
                 reflections:env.captureReflections(), extensionIndex, last:extensionCalls[extensionIndex - 1]};
@@ -829,6 +830,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 const point = history[position], token = point.exportToken ??= Symbol();
                 const previous = exportedPoints.get(token);
                 if (previous) return JSON.parse(previous);
+                const exact = replayPoints.find(saved => saved.exportToken === token);
+                if (exact) return structuredClone(exact.record);
                 if (parked) {
                     parked = false;
                     if (!checkedRead) opened = undefined;
