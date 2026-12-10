@@ -101,6 +101,21 @@ for(const [from,to,error] of [
     } finally { await resumed?.close(); await session.close(); }
 }
 
+for (const trapped of [true, false]) {
+    const {session} = await importLivesnap(saved);
+    try {
+        for (const key of '\x17uncursed empty ' + (trapped ? 'trapped' : 'untrapped') + ' unlocked jeweled egg\n')
+            await session.step(key);
+        const {game} = await session.exportLivesnap();
+        const egg = Object.values(game.parts.global.entities.objects).find(obj => obj.type === 'mod:quendor:jeweled_egg');
+        assert.equal(!!egg.condition.hazardActive, trapped);
+        await session.step('a');
+        const opened = await session.step(egg.inventoryLetter);
+        assert.match(opened.screen.cells[0].map(cell => cell.ch).join(''),
+            trapped ? /You trigger a trap!/ : /Do what with your jeweled egg/);
+    } finally { await session.close(); }
+}
+
 const mod=saved.config.jsModules[0];
 mod.files[mod.entry]=mod.files[mod.entry].replace("like: 'large box'", "like: 'LARGE BOX'").replace('export function install(api) {',`export function install(api) {
 api.on('hero_climb', async ({at})=>{
