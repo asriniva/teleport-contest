@@ -218,8 +218,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         if (!knownSelection || !moduleScope.installed || !opened || rebuildingScope || rebuildSave
             || parked || branchStart !== null || nextKey !== history[position]?.end || position !== history.length - 1) return;
         nextCapture = nextKey + replayInterval;
-        // Level-file writes invalidate heap checkpoints. Keep one portable starting
-        // point and the live-only module values that a public import would reset.
+        // A level-file write invalidates heap checkpoints. Keep the previous portable
+        // checkpoint too when both fit, so Undo can cross the latest departure.
         const env = opened.program.environment, store = moduleScope.installed;
         try {
             const text = serializeLivesnap(opened.program, config, {screen:decodeFrame(history[position].frame),
@@ -228,7 +228,9 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             const record = JSON.parse(text), parts = validateLivesnap(record, config);
             // Public saves canonicalize this host marker even if the module changed it.
             const markers = parts.enabledModules.map(id => [id, structuredClone(store.readState(id, '__host_enabled'))]);
-            replayPoint = {record, parts, prefix:keys.slice(0,nextKey), frame:history[position].frame, rng:history[position].rng, markers,
+            const previous = replayPoint && replayPoint.size + text.length <= exportBudget
+                ? {...replayPoint, previous:undefined} : undefined;
+            replayPoint = {record, parts, previous, size:text.length, prefix:keys.slice(0,nextKey), frame:history[position].frame, rng:history[position].rng, markers,
                 reflections:env.captureReflections(), extensionIndex, last:extensionCalls[extensionIndex - 1]};
         } catch {
             // Optional capture must leave a playable command eligible for ordinary replay.
@@ -509,11 +511,11 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             if (path === '/nethack' || (path.startsWith('/nethack/') && shouldPersistGameFile(path)))
                 files = undefined;
         };
-        const pointBeforeWrite = replayPoint;
-        if (pointBeforeWrite && !rebuildingScope && moduleScope.installed
-            && keys.startsWith(pointBeforeWrite.prefix)
-            && (branchStart === null || branchStart >= pointBeforeWrite.prefix.length)
-            && extensionCalls[pointBeforeWrite.extensionIndex - 1] === pointBeforeWrite.last) {
+        const pointBeforeWrite = !rebuildingScope && moduleScope.installed
+            && [replayPoint, replayPoint?.previous].find(point => point && keys.startsWith(point.prefix)
+                && (branchStart === null || branchStart >= point.prefix.length)
+                && extensionCalls[point.extensionIndex - 1] === point.last);
+        if (pointBeforeWrite) {
             nextKey = pointBeforeWrite.prefix.length;
             extensionIndex = pointBeforeWrite.extensionIndex;
             try {
@@ -660,7 +662,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         if (phase === 'command') {
             if (branchStart !== null) {
                 if (replayPoint && replayPoint.prefix.length > branchStart) {
-                    replayPoint = undefined;
+                    const previous = replayPoint.previous;
+                    replayPoint = previous && previous.prefix.length <= branchStart ? previous : undefined;
                     nextCapture = branchStart;
                 }
                 for (const offset of conductMarks) if (offset >= branchStart) conductMarks.delete(offset);
