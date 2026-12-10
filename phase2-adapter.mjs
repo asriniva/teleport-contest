@@ -15,6 +15,7 @@ import { validateLivesnap, restoreLivesnap } from './js/nethack/livesnap-import.
 
 // NetHack consults these generator flags again when a gameplay callback places ice.
 const terrainBuilderFlags = ['sp_lev.splev_init_present','sp_lev.icedpools'];
+const crashTextOptions = ['crash_name','crash_email'];
 const stateKey = 'vfs:/teleport-standalone-state.json';
 const resumableEndTurnActions = new Set(['stateWrite', 'rn2', 'displayRn2', 'step', 'shove', 'pline', 'reflect', 'unreflect', 'setDescription', 'reveal', 'setStructure']);
 
@@ -264,7 +265,10 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             const disk = history[position].files ?? JSON.stringify(env.captureFiles(opened.baseline));
             const text = exportedText ?? serializeLivesnap(opened.program, config, {overviewFallbacks, screen:decodeFrame(history[position].frame),
                 inputSequence:BigInt(checkpoint?.game.manifest.checkpoint.inputSequence ?? 0) + BigInt(nextKey)});
-            const booleanOptions = env.booleanOptionValues(), size = text.length + disk.length + 2 * booleanOptions.length;
+            const crash = gameGlobals(env)('gc');
+            const crashText = crashTextOptions.map(name => crash[name] ? env.memory.readString(crash[name]) : null);
+            const booleanOptions = env.booleanOptionValues(), size = text.length + disk.length + 2 * booleanOptions.length
+                + crashText.reduce((length, value) => length + (value?.length ?? 0), 0);
             if (size > exportBudget || (exportedText && replayPoints.length && replayPoints[0].size + size > exportBudget)) return;
             const record = JSON.parse(text), previousConfig = replayPoints[0]?.record.config;
             const configText = JSON.stringify(record.config);
@@ -280,8 +284,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             const point = {record, parts, size, disk, exportToken:history[position].exportToken ??= Symbol(),
                 prefix:keys.slice(0,nextKey), frame:history[position].frame, rng:history[position].rng, markers,
                 configuredOptions:env.memory.HEAPU8.slice(optionMarkers, optionMarkers + booleanOptions.length),
-                booleanOptions, travelMode:flags.getloc_travelmode,
-                wizardFlags:{debug_hunger:flags.debug_hunger, debug_mongen:flags.debug_mongen, debug_overwrite_stairs:flags.debug_overwrite_stairs},
+                booleanOptions, crashText, crashUrlMax:crash.crash_urlmax, travelMode:flags.getloc_travelmode,
+                wizardFlags:{wizweight:flags.wizweight, debug_hunger:flags.debug_hunger, debug_mongen:flags.debug_mongen, debug_overwrite_stairs:flags.debug_overwrite_stairs},
                 terrainFlags:terrainBuilderFlags.map(name=>env.memory.HEAPU8[env.requireGlobal(name)]),
                 reflections:env.captureReflections?.(), extensionIndex, last:extensionCalls[extensionIndex - 1]};
             let retainedSize = size;
@@ -617,6 +621,14 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 for (const [id, value] of pointBeforeWrite.markers)
                     moduleScope.installed.writeState(id, '__host_enabled', value);
                 env.restoreReflections?.(pointBeforeWrite.reflections);
+                const crash = gameGlobals(env)('gc');
+                crash.crash_urlmax = pointBeforeWrite.crashUrlMax;
+                crashTextOptions.forEach((name, i) => {
+                    const value = pointBeforeWrite.crashText[i], previous = crash[name];
+                    if (value === (previous ? env.memory.readString(previous) : null)) return;
+                    crash[name] = value === null ? 0 : env.memory.cstring(value);
+                    if (previous) env.memory.free(previous);
+                });
                 env.memory.HEAPU8.set(pointBeforeWrite.configuredOptions, env.requireGlobal('options.opt_set_in_config'));
                 terrainBuilderFlags.forEach((name,i)=>{env.memory.HEAPU8[env.requireGlobal(name)]=pointBeforeWrite.terrainFlags[i];});
                 gameGlobals(env)('iflags','struct instance_flags').getloc_travelmode = pointBeforeWrite.travelMode;

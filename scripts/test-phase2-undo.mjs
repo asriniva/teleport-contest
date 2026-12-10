@@ -702,8 +702,12 @@ try {
     const {session} = await importLivesnap(record, record.config, {storage});
     try {
         await navigate(session, '#optionsfull\na\n');
+        for (const [key,value] of [['c','case@example.invalid'],['d','Explorer'],['e','123']])
+            await navigate(session, '#optionsfull\n>>>>>'+key+'\n\x15'+value+'\n');
         await session.exportLivesnap();
         await navigate(session, '\x165\n'+ctrlZ+'#saveoptions\n   yes\n');
     } finally { await session.close(); }
-    assert.match(Buffer.from(files[path],'base64').toString(), /^OPTIONS=accessiblemsg$/m);
+    const lines = Buffer.from(files[path],'base64').toString().split('\n');
+    for (const option of ['accessiblemsg','crash_email:case@example.invalid','crash_name:Explorer','crash_urlmax:123'])
+        assert.ok(lines.includes('OPTIONS='+option), option);
 }
