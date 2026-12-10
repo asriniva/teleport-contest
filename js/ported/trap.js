@@ -7113,6 +7113,11 @@ export function disarm_box(box, force, confused)
     }
 }
 
+function isUntrapBox(box) {
+    const type = C.read(C.field(box, "obj", "otyp"), "i16");
+    return type === C.constant("LARGE_BOX") || type === C.constant("CHEST") || !!C.extensionBox?.(type);
+}
+
 function knownSafeBox(box) {
     return C.bit(C.field(box, "obj", "tknown"), 6, 1) && !C.bit(C.field(box, "obj", "otrapped"), 7, 1);
 }
@@ -7219,8 +7224,7 @@ export function untrap(force, rx, ry, container)
     if (C.truth(here))
     /* are there are one or more containers here? */
         for ((otmp = C.cast({"pointer":"struct obj"}, C.read(C.offset(C.offset(C.field(C.field(C.global("svl"), "instance_globals_saved_l", "level"), "anonymous_473_9", "objects"), x, 168), y, 8), {"pointer":"struct obj"}))); C.truth(otmp); (otmp = C.cast({"pointer":"struct obj"}, C.read(C.field(C.field(otmp, "obj", "v"), "vptrs", "v_nexthere"), {"pointer":"struct obj"}))))
-            if (C.truth((Number(C.truth(Number(C.cast("i32", C.read(C.field(otmp, "obj", "otyp"), "i16")) === C.constant("LARGE_BOX")))
-                || C.truth(Number(C.cast("i32", C.read(C.field(otmp, "obj", "otyp"), "i16")) === C.constant("CHEST")))))))
+            if (isUntrapBox(otmp))
             {
                 if (knownSafeBox(otmp)) continue;
                 if (C.truth(Number((boxcnt = C.cast("i32", C.binary("i32", "+", boxcnt, 1))) > 1)))
@@ -7336,8 +7340,7 @@ export function untrap(force, rx, ry, container)
                continue on to door handling if they are all declined */
             for ((otmp = C.cast({"pointer":"struct obj"}, C.read(C.offset(C.offset(C.field(C.field(C.global("svl"), "instance_globals_saved_l", "level"), "anonymous_473_9", "objects"), x, 168), y, 8), {"pointer":"struct obj"}))); C.truth(otmp); (otmp = C.cast({"pointer":"struct obj"}, C.read(C.field(C.field(otmp, "obj", "v"), "vptrs", "v_nexthere"), {"pointer":"struct obj"}))))
             {
-                if (C.truth(Number(!C.truth((Number(C.truth(Number(C.cast("i32", C.read(C.field(otmp, "obj", "otyp"), "i16")) === C.constant("LARGE_BOX")))
-                    || C.truth(Number(C.cast("i32", C.read(C.field(otmp, "obj", "otyp"), "i16")) === C.constant("CHEST")))))))))
+                if (!isUntrapBox(otmp))
                     continue;
                 if (knownSafeBox(otmp)) continue;
                 if (C.truth(Number(C.truth(C.cast("i32", C.bit(C.field(otmp, "obj", "tknown"), 6, 1)))

@@ -92,8 +92,7 @@ function lockedEgg(_,global,level) {
     egg.condition.locked = true;
     global.progress.artifacts[egg.artifact] = {exists:true,found:true};
 }
-const bell = await useItem('Bell of Opening', 'ad', (item, global, level) => {
-    Object.assign(item, {charges:3, blessed:true});
+function placeMailbox(global, level) {
     const box = Object.values(level.entities.objects).find(obj => obj.type === 'mod:quendor:visitor_guide');
     box.type = 'mod:quendor:mailbox';
     delete box.novelIndex;
@@ -101,8 +100,15 @@ const bell = await useItem('Bell of Opening', 'ad', (item, global, level) => {
     global.hero.position = [5, 9];
     box.position = [...global.hero.position];
     level.ordering.piles.find(pile => pile.objects.includes(box.id)).at = box.position;
+}
+const bell = await useItem('Bell of Opening', 'ad', (item, global, level) => {
+    Object.assign(item, {charges:3, blessed:true});
+    placeMailbox(global, level);
 });
 assert.match(bell.messages, /Something opens/);
+const untrap = await useItem(null, '#untrap\n.q', (_, global, level) => placeMailbox(global, level));
+assert.match(untrap.messages, /Check it for traps/);
+assert.equal(untrap.turns, 0);
 const seated = await useItem(null, '#sit\n', lockedEgg);
 assert.match(seated.messages, /You sit on the jeweled egg named the Jewel-Encrusted Egg\./);
 assert.equal(seated.turns, 1);

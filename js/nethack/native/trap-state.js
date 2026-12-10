@@ -331,6 +331,7 @@ export function createNativeTrapState(environment, schema, layout, owner, pointe
         };
     }
     const env = Object.assign({}, bytes, {
+        extensionBox: type => environment.extensionBox?.(type),
         branchAdjective: () => branchAdjectiveForFormat(environment),
         nativeField,
         nativeTarget,

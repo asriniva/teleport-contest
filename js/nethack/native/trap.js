@@ -8880,6 +8880,11 @@ function disarm_box(box, force, confused)
 }
 
 
+function isUntrapBox(box) {
+    const type = R1(box);
+    return type === 214 || type === 215 || !!C.extensionBox?.(type);
+}
+
 function knownSafeBox(box) {
     return R213(box) && !R112(box);
 }
@@ -8975,7 +8980,7 @@ function untrap(force, rx, ry, container)
     if (C.truth(here))
     /* are there are one or more containers here? */
     for ((otmp = K2(L0(C.offset(C.offset(F109(F47(G16())),x,168),y,8)))); C.truth(otmp); (otmp = K2(R161(F7(otmp)))))
-    if (C.truth((Number(C.truth(Number(K3(R1(otmp)) === 214)) || C.truth(Number(K3(R1(otmp)) === 215))))))
+    if (isUntrapBox(otmp))
     {
         if (knownSafeBox(otmp)) continue;
         if (C.truth(Number((boxcnt = K3(B0(boxcnt,1))) > 1)))
@@ -9085,7 +9090,7 @@ function untrap(force, rx, ry, container)
                continue on to door handling if they are all declined */
             for ((otmp = K2(L0(C.offset(C.offset(F109(F47(G16())),x,168),y,8)))); C.truth(otmp); (otmp = K2(R161(F7(otmp)))))
             {
-                if (C.truth(Number(!C.truth((Number(C.truth(Number(K3(R1(otmp)) === 214)) || C.truth(Number(K3(R1(otmp)) === 215))))))))
+                if (!isUntrapBox(otmp))
                 continue;
                 if (knownSafeBox(otmp)) continue;
                 if (C.truth(Number(C.truth(K3(R213(otmp))) && C.truth(K3(R153(otmp))))))
