@@ -7,6 +7,19 @@ const load = async path => JSON.parse(await readFile(new URL('../phase2/example/
 const example = await load('session.json');
 const base = await load('base.livesnap.json');
 {
+    const record = structuredClone(base);
+    record.game.parts.global.gameplayFlags.announceMapChanges = true;
+    const plain = await importLivesnap(base);
+    try {
+        const restored = await importLivesnap(record);
+        try {
+            assert.deepEqual(restored.observation, plain.observation);
+            const saved = await restored.session.exportLivesnap();
+            assert.equal(saved.game.parts.global.gameplayFlags.announceMapChanges, true);
+        } finally { await restored.session.close(); }
+    } finally { await plain.session.close(); }
+}
+{
     const record = structuredClone(base), sequence = 9007199254740993n;
     const moves = String(sequence / 8n), counter = String(sequence);
     Object.assign(record.game.parts.global.identity, {heroSequence:counter, nextTimer:counter, nextEntity:'4294967295', nextLightSource:'4294967295'});
