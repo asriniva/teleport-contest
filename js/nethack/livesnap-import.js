@@ -190,7 +190,10 @@ function initializeRuntime(env, saved) {
         env.resolve('rng_log_init')();
         env.resolve('choose_windows')(services.literal('tty'));
         env.restoringConfig = true;
-        try { env.resolve('initoptions')(); } finally { delete env.restoringConfig; }
+        try { env.resolve('initoptions')(); } finally {
+            delete env.restoringConfig;
+            delete env.startupGlyphMemo;
+        }
         // The tty windows and level glyph map initialize before presentation restore.
         const flags=gameGlobals(env)('iflags','struct instance_flags');
         flags.msg_history=saved.global.gameplayFlags.messageHistoryLimit;

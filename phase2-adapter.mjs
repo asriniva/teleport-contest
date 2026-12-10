@@ -410,7 +410,6 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         }
         if (nextKey === keys.length) rebuildingScope = false;
         opened.program.environment.resumingInputRead = false;
-        opened.program.environment.startupGlyphMemo = undefined;
         if (checkedRead && nextKey === (checkedRead.offset ?? keys.length - 1)) {
             const frame = opened.program.terminal.frames.at(-1);
             const matches = matchesBoundary(checkedRead, isCommand, frame, opened.program.environment.state('rnd').rng_call_count);
@@ -507,7 +506,6 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             opened = launch(readKey, initialFiles, false, typeCounts);
         }
         const env = opened.program.environment;
-        if (!checkpoint) env.startupGlyphMemo = startupGlyphMemo;
         extensionIndex = 0;
         attachExtensions(env);
         enableLevelCapture(env);
@@ -536,6 +534,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             extensionIndex = pointBeforeWrite.extensionIndex;
             try {
                 restoringReplayPoint = true;
+                env.startupGlyphMemo = startupGlyphMemo;
                 const frame = restoreLivesnap(opened.program, pointBeforeWrite.parts, pointBeforeWrite.record);
                 restoringReplayPoint = false;
                 if (frame.screen !== pointBeforeWrite.frame.screen
