@@ -347,6 +347,7 @@ windowModule.files[windowModule.entry] = windowModule.files[windowModule.entry].
             : await api.map.setDescription(34, 9, null);
         api.state.set('windowTurns', turns + 1);
         api.state.set('windowChanged', changed);
+        if (!changed) await api.pline('The marker is still there.');
     });`);
 const windowGame = (await importLivesnap(windowSave)).session;
 try {
@@ -354,6 +355,7 @@ try {
     for (const [changed, glyph] of [[true, '!'], [false, '!'], [true, '·']]) {
         const view = await windowGame.step('s'), save = await windowGame.exportLivesnap();
         assert.equal(view.screen.cells[10][33].ch, glyph);
+        if (!changed) assert.match(view.screen.cells[0].map(cell => cell.ch).join(''), /The marker is still there/);
         assert.equal(save.game.parts.global.extensions['ai.mazesofmenace.phase2.modules.v1'].moduleState.quendor.windowChanged, changed);
         saves.push(save);
     }
