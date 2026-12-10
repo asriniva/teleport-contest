@@ -23,8 +23,10 @@ const beforeItemCommands = captureCommand(program);
 env.resolve('allow_all')(0);
 env.resolve('endmultishot')(0);
 env.resolve('okdoor')(5,5);
+env.resolve('cancel_monst')(gameGlobals(env)('gy').youmonst.address,0,1,0,0);
 assert.ok(beforeItemCommands());
 for (const [field, value] of [
+    ['zap.cancel_monst.writing_vanishes', 'Some writing vanishes from %s head!'],
     ['pickup.moderateloadpfx', 'You have trouble'],
     ['dothrow.acceptgift', ' accepts your gift.'],
     ['mklev.gen_stairs_panic', 'generate_stairs: failed to find a room! (%d)'],
