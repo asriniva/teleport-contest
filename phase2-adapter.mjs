@@ -357,6 +357,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             keys += wait.previewKey;
         }
         if (nextKey === keys.length) {
+            delete waiting.travelCursor;
             lastRead = boundary;
             phase = isCommand ? 'command' : 'prompt';
             throw waiting;
@@ -457,6 +458,9 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         phase = 'terminal';
         try {
             let status;
+            const cursor = opened?.program.environment.resumePositionInput;
+            if (!finishTurn && !resumingHook && previousPhase === 'prompt' && !retry && cursor?.finishTravel && !usesExtensions())
+                finishTurn = cursor.finishTravel(recorderKey(keys.charCodeAt(keys.length - 1)));
             if (finishTurn) status = runHistoricalCommands(finishTurn);
             else if (resumingHook || (previousPhase === 'command' && opened)) {
                 const point = history[position];

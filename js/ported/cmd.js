@@ -4315,6 +4315,7 @@ export function rhack(key, commandInput)
 {
             let tlist;
             let res;
+            let dispatched = false;
             if (!cmdqJoin) (C.field(C.gc, "instance_globals_c", "cmd_bind").value = cmdbind_get(C.u8(C.i32((key & 255)))));
             if (cmdq_ec) (tlist = cmdq_ec);
                 else (tlist = (C.field(C.gc, "instance_globals_c", "cmd_bind").value ? C.field(C.field(C.gc, "instance_globals_c", "cmd_bind").value, "Cmd_bind", "cmd").value : 0));
@@ -4373,7 +4374,20 @@ export function rhack(key, commandInput)
                    if it produces output that might interfere with them;
                    note: if sanity_check is False, this has no effect */
                     if (Number((C.u32((C.field(tlist, "ext_func_tab", "flags").value & C.u32(4096)))) != C.u32(0))) (C.field(C.iflags, "instance_flags", "sanity_no_check").value = C.field(C.iflags, "instance_flags", "sanity_check").value);
-                    (res = C.callProc((func), "int (void)"));
+                    dispatched = true;
+                    try { res = C.callProc(func, "int (void)"); }
+                    catch (error) {
+                        const cursor = error?.travelCursor;
+                        if (cursor?.finishTravel && !prefix_seen && func == C.functionPointer("dotravel"))
+                            cursor.finishDispatch = choice => { res = cursor.finishTravel(choice); finishResult(); };
+                        throw error;
+                    }
+                }
+                // A cursor selection can finish this same command after its input stack unwinds.
+                if (finishResult()) continue got_prefix_input;
+                return;
+                function finishResult() {
+                    if (dispatched) {
                     /* perform the command */
                     /* if 'func' is doextcmd(), 'tlist' is for Cmd.commands['#']
                    rather than for the command that doextcmd() just ran;
@@ -4396,7 +4410,7 @@ export function rhack(key, commandInput)
                         (prefix_seen = tlist);
                         (cmdq_ec = 0);
                         if (Number(func == C.functionPointer("do_reqmenu"))) (was_m_prefix = (C.i8(1)));
-                        continue got_prefix_input;
+                        return true;
                     } else if (Number(!!(Number(!((C.u32((C.field(tlist, "ext_func_tab", "flags").value & C.u32(1024))))))
                         && C.field(C.gd, "instance_globals_d", "domove_attempting").value))) {
                         /* not a movement command, but a move prefix earlier? */
@@ -4449,7 +4463,7 @@ export function rhack(key, commandInput)
                         ((C.field(C.field(C.gk, "instance_globals_k", "kickedloc").address, "nhcoord", "x").value = C.i16(0)), (C.field(C.field(C.gk, "instance_globals_k", "kickedloc").address, "nhcoord", "y").value = C.i16(0)));
                     }
                 }
-                return;
+                }
             }
             /* if we reach here, cmd wasn't found in cmdlist[] */
             (bad_command = (C.i8(1)));
@@ -5839,15 +5853,25 @@ export function dotravel()
         (C.field(C.iflags, "instance_flags", "getloc_filter").value = gfilt);
     } else {
         C.variadic(122, C.literal("Where do you want to travel to?"));
-        if (Number(C.getpos(cc, (C.i8(1)), C.literal("the desired destination")) < 0)) {
+        let selected;
+        try { selected = C.getpos(cc, C.i8(1), C.literal("the desired destination")); }
+        catch (error) {
+            if (error?.travelCursor) error.travelCursor.finishTravel = finishTravel;
+            throw error;
+        }
+        if (selected < 0) return finishTravel({result: selected});
+    }
+    return finishTravel({result: 0, x: C.field(cc, "nhcoord", "x").value, y: C.field(cc, "nhcoord", "y").value});
+    function finishTravel({result, x, y}) {
+        if (result < 0) {
             /* user pressed ESC */
             (C.field(C.iflags, "instance_flags", "getloc_travelmode").value = (C.i8(0)));
             return 2;
         }
+        (C.field(C.field(C.iflags, "instance_flags", "travelcc").address, "nhcoord", "x").value = (C.field(C.u, "you", "tx").value = x));
+        (C.field(C.field(C.iflags, "instance_flags", "travelcc").address, "nhcoord", "y").value = (C.field(C.u, "you", "ty").value = y));
+        return dotravel_target();
     }
-    (C.field(C.field(C.iflags, "instance_flags", "travelcc").address, "nhcoord", "x").value = (C.field(C.u, "you", "tx").value = C.field(cc, "nhcoord", "x").value));
-    (C.field(C.field(C.iflags, "instance_flags", "travelcc").address, "nhcoord", "y").value = (C.field(C.u, "you", "ty").value = C.field(cc, "nhcoord", "y").value));
-    return dotravel_target();
     } finally {C.stackRestore(stackFrame); }
 }
 

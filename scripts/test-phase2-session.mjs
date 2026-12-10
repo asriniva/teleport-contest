@@ -74,7 +74,7 @@ try {
     assert.equal(saved.game.parts.global.gameplayFlags.mentionDecor ?? false, false);
 } finally { await sectionGame.session.close(); }
 
-const sequence = ' .i Fh23s#version\n  \x14  hjHkj.l\x14hj\x1b.Oef \x1b.';
+const sequence = ' _ >\n..i Fh23s#version\n  \x14  hjHkj.l\x14hj\x1b.Oef \x1b.';
 const expected = [];
 const stop = new Error('End of test input');
 const launch = await prepareRecorderLaunch(config, phase2RecordingProfile(config), DEFAULT_RECORDING_EPOCH);

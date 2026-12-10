@@ -3009,6 +3009,7 @@ function rhack(key,commandInput)
 {
             let tlist;
             let res;
+            let dispatched = false;
             if(!cmdqJoin) (W94(C.gc,cmdbind_get(C.u8(C.i32((key&255))))));
             if(cmdq_ec) (tlist=cmdq_ec);
  else (tlist=(R94(C.gc)?R3(R94(C.gc)):0));
@@ -3057,7 +3058,20 @@ function rhack(key,commandInput)
                    if it produces output that might interfere with them;
                    note: if sanity_check is False, this has no effect */
                     if(Number((C.u32((R63(tlist)&C.u32(4096))))!=C.u32(0))) (W81(C.iflags,R80(C.iflags)));
-                    (res=C.callProc((func),"int (void)"));
+                    dispatched = true;
+                    try { res = C.callProc(func, "int (void)"); }
+                    catch (error) {
+                        const cursor = error?.travelCursor;
+                        if (cursor?.finishTravel && !prefix_seen && func == C.functionPointer("dotravel"))
+                            cursor.finishDispatch = choice => { res = cursor.finishTravel(choice); finishResult(); };
+                        throw error;
+                    }
+                }
+                // A cursor selection can finish this same command after its input stack unwinds.
+                if (finishResult()) continue got_prefix_input;
+                return;
+                function finishResult() {
+                    if (dispatched) {
                     /* perform the command */
                     /* if 'func' is doextcmd(), 'tlist' is for Cmd.commands['#']
                    rather than for the command that doextcmd() just ran;
@@ -3080,7 +3094,7 @@ function rhack(key,commandInput)
                         (prefix_seen=tlist);
                         (cmdq_ec=0);
                         if(Number(func==C.functionPointer("do_reqmenu"))) (was_m_prefix=(C.i8(1)));
-                        continue got_prefix_input;
+                        return true;
                     } else if(Number(!!(Number(!((C.u32((R63(tlist)&C.u32(1024))))))&&R96(C.gd)))) {
                         /* not a movement command, but a move prefix earlier? */
                         ;
@@ -3130,7 +3144,7 @@ function rhack(key,commandInput)
                         ((W126(A100(C.gk),C.i16(0))),(W127(A100(C.gk),C.i16(0))));
                     }
                 }
-                return;
+                }
             }
             /* if we reach here, cmd wasn't found in cmdlist[] */
             (bad_command=(C.i8(1)));
@@ -4447,15 +4461,25 @@ function dotravel()
         (W75(C.iflags,gfilt));
     } else {
         C.variadic(122,C.literal("Where do you want to travel to?"));
-        if(Number(C.getpos(cc,(C.i8(1)),C.literal("the desired destination"))<0)) {
+        let selected;
+        try { selected = C.getpos(cc, C.i8(1), C.literal("the desired destination")); }
+        catch (error) {
+            if (error?.travelCursor) error.travelCursor.finishTravel = finishTravel;
+            throw error;
+        }
+        if (selected < 0) return finishTravel({result: selected});
+    }
+    return finishTravel({result: 0, x: R126(cc), y: R127(cc)});
+    function finishTravel({result, x, y}) {
+        if (result < 0) {
             /* user pressed ESC */
             (W77(C.iflags,C.i8(0)));
             return 2;
         }
+        (W126(A78(C.iflags),W182(C.u,x)));
+        (W127(A78(C.iflags),W183(C.u,y)));
+        return dotravel_target();
     }
-    (W126(A78(C.iflags),W182(C.u,R126(cc))));
-    (W127(A78(C.iflags),W183(C.u,R127(cc))));
-    return dotravel_target();
     } finally {C.stackRestore(stackFrame); }
 }
 
