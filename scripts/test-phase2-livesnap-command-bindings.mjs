@@ -32,7 +32,7 @@ for(const [byte,key] of [[58,':'],[186,'M-:']]){
     assert.deepEqual(options().commandBindings,saved.commandBindings);
     assert.ok(old());
 }
-for(const param of ['café','☾','é'.repeat(15),'a'.repeat(29)+'�']){
+for(const param of ['show(time)','time)','(time','café','☾','é'.repeat(15),'a'.repeat(29)+'�']){
     const entry=binding('v','toggle('+param+')');
     writeOptions(env,{...flags,commandBindings:[entry]});
     assert.ok(options().commandBindings.some(b=>b.key===entry.key&&b.command===entry.command));
