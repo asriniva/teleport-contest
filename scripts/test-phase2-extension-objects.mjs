@@ -77,12 +77,14 @@ const mod=saved.config.jsModules[0];
 mod.files[mod.entry]=mod.files[mod.entry].replace("like: 'large box'", "like: 'LARGE BOX'").replace('export function install(api) {',`export function install(api) {
 api.on('hero_climb', async ({at})=>{
  const spec={id:'quendor:jeweled_egg',artifact:'quendor:egg_artifact'};
- const egg=await api.createObject(spec,at.x,at.y);
+ const egg=await api.createObject({...spec,quantity:2},at.x,at.y);
  if(!egg)throw Error('First egg unavailable');
  if(!await api.setLock(egg.oid,'locked',false))throw Error('Lock not accepted');
  if(await api.createObject(spec,at.x,at.y)!==null)throw Error('Duplicate artifact');
  if(!await api.consume(egg.oid))throw Error('Already missing egg');
- if(await api.consume(egg.oid))throw Error('Consumed twice');
+ if(await api.createObject(spec,at.x,at.y)!==null)throw Error('Remaining artifact was duplicated');
+ if(!await api.consume(egg.oid))throw Error('Last egg missing');
+ if(await api.consume(egg.oid))throw Error('Empty stack consumed');
  const replacement=await api.createObject(spec);
  if(!replacement || replacement.oid===egg.oid || !api.hero().inventory.some(i=>i.oid===replacement.oid))throw Error('Reclaim failed');
  if(!await api.setLock(replacement.oid,'locked',true))throw Error('Carried lock failed');

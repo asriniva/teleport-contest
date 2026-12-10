@@ -107,7 +107,7 @@ export function extensionObjectActions(env, G, views, objectView, monsterView, o
         if (!carried && root.where!==layouts.nhlobj.OBJ_FLOOR) return false;
         const weaponSlots=0x700n; // W_WEP | W_QUIVER | W_SWAPWEP
         if (carried && obj===root && (obj.owornmask & ~weaponSlots)) return false;
-        const artifact=env.extensionTypes?.find('artifact',obj.oartifact);
+        const artifact=obj.quan===1n && env.extensionTypes?.find('artifact',obj.oartifact);
         const info=artifact && artifactState(artifact.cIndex);
         if (Number(root)!==Number(obj)) {
             const container=obj.v.v_ocontainer;
