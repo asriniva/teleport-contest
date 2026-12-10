@@ -52,6 +52,13 @@ const initial = JSON.parse(await readFile(fixture, 'utf8'));
                 await api.des.stair('up',28,5), await api.des.ladder({dir:'up',coord:[29,5]}),
                 await api.des.engraving({coord:[30,5],type:'burn',text:'Elbereth',degrade:false,guardobjects:true}));
             results.push(await api.des.level_flags('nommap','nomongen','hot','cold'));
+            const center=api.selection.area(11,5,11,5);
+            const lights=()=>[3,4,5,6,7].map(y=>[9,10,11,12,13].map(x=>Number(cell(x,y).lit)).join(''));
+            await api.des.region({region:[9,3,13,7],lit:0});
+            await api.des.region(center,'lit');
+            const lit=lights();
+            await api.des.region(center,'unlit');
+            api.state.set('regionLights',[lit,lights()]);
             api.state.set('placements',[cell(26,5).flags.locked,cell(27,5).flags.ring,cell(28,5).flags.up,cell(29,5).flags.up]);
             api.state.set('terrainCheck',[bars,types,results.every(value=>value===undefined),cell(x+1,y+1).typ_name]);
         });`);
@@ -68,6 +75,8 @@ const initial = JSON.parse(await readFile(fixture, 'utf8'));
         assert.equal(flags.temperature,-1);
         assert.ok(!flags.randomMonsterGeneration);
         assert.deepEqual(changed.game.parts.global.extensions[moduleState].moduleState.quendor.placements,[true,true,true,true]);
+        assert.deepEqual(changed.game.parts.global.extensions[moduleState].moduleState.quendor.regionLights,
+            [['00000','01110','01110','01110','00000'],['00000','01110','01010','01110','00000']]);
         assert.deepEqual(columns.terrain.slice(426,430),['door','sink','stairs','ladder']);
         const engraving = Object.values(entities.engravings).find(e=>e.position[0]===30 && e.position[1]===5);
         assert.equal(engraving.actualText,'Elbereth');
