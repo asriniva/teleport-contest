@@ -536,3 +536,28 @@ try {
         restored(await navigate(game, '#redo\n'), reference);
     } finally { game.close(); }
 }
+
+// A portable checkpoint can redraw a status field that the original tty still has pending.
+{
+    const id = 'probe', entry = 'index.mjs';
+    const game = await createSession({
+        seed:5027, datetime:'20260502120000', tzOffset:0,
+        nethackrc:'OPTIONS=name:wizard,role:Wizard,race:human,gender:male,align:neutral,playmode:debug\n'
+            + 'OPTIONS=!autopickup,!legacy,!tutorial,symset:DECgraphics\nOPTIONS=disclose:-i -a -v -g -c -o\nOPTIONS=mods:probe\n',
+        jsModules:[{id, entry, files:{
+            'module.json':JSON.stringify({id, entry, version:1, name:'Probe', description:'', defaultEnabled:true}),
+            [entry]:"export function install(api){api.on('level_leave',()=>api.state.set('left',true));}"
+        }}]
+    });
+    const status = observation => observation.screen.cells.at(-1).map(cell => cell.ch).join('');
+    try {
+        let start = game.observation;
+        while (start.phase === 'prompt') start = await game.session.step(' ');
+        const before = await navigate(game.session, '#wizcast\n t');
+        assert.match(status(before), /Pw:8\(8\)/);
+        assert.match(status(await navigate(game.session, '\x162\n')), /Pw:7\(8\)/);
+        restored(await game.session.step(ctrlZ), before);
+        for (const keys of ['#', '\x1b', 's', '#redo\n'])
+            assert.equal(status(await navigate(game.session, keys)), status(before));
+    } finally { await game.session.close(); }
+}

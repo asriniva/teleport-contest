@@ -228,7 +228,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             const record = JSON.parse(text), parts = validateLivesnap(record, config);
             // Public saves canonicalize this host marker even if the module changed it.
             const markers = parts.enabledModules.map(id => [id, structuredClone(store.readState(id, '__host_enabled'))]);
-            replayPoint = {record, parts, prefix:keys.slice(0,nextKey), markers,
+            replayPoint = {record, parts, prefix:keys.slice(0,nextKey), frame:history[position].frame, markers,
                 reflections:env.captureReflections(), extensionIndex, last:extensionCalls[extensionIndex - 1]};
         } catch {
             // Optional capture must leave a playable command eligible for ordinary replay.
@@ -496,7 +496,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         attachExtensions(env);
         enableLevelCapture(env);
         env.lineInputExhausted = waiting;
-        env.replayingPastFrame = () => nextKey < keys.length && !(checkedRead && nextKey === (checkedRead.offset ?? keys.length - 1));
+        let restoringReplayPoint = false;
+        env.replayingPastFrame = () => !restoringReplayPoint && nextKey < keys.length && !(checkedRead && nextKey === (checkedRead.offset ?? keys.length - 1));
         env.positionInputOffset = () => nextKey;
         env.onHistoryCommand = onHistoryCommand;
         files = undefined;
@@ -516,7 +517,12 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             nextKey = pointBeforeWrite.prefix.length;
             extensionIndex = pointBeforeWrite.extensionIndex;
             try {
-                restoreLivesnap(opened.program, pointBeforeWrite.parts, pointBeforeWrite.record);
+                restoringReplayPoint = true;
+                const frame = restoreLivesnap(opened.program, pointBeforeWrite.parts, pointBeforeWrite.record);
+                restoringReplayPoint = false;
+                if (frame.screen !== pointBeforeWrite.frame.screen
+                    || !frame.cursor.every((value, i) => value === pointBeforeWrite.frame.cursor[i]))
+                    throw new Error('Replay checkpoint changed the displayed frame');
                 for (const [id, value] of pointBeforeWrite.markers)
                     moduleScope.installed.writeState(id, '__host_enabled', value);
                 env.restoreReflections(pointBeforeWrite.reflections);
