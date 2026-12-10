@@ -123,6 +123,21 @@ export function validateLivesnap(record, config = record?.config) {
     const presentation = part(manifest.presentation, 'presentation', 'nethack-livesnap-presentation-1');
     requireValue(Object.keys(parts).length === seen.size, 'unlisted parts');
     validateDocuments(manifest,global,levels,presentation);
+    function checkLevelAddress(address) {
+        const dungeon = global.dungeon.dungeons[address.dungeon];
+        const local = address.ledger - dungeon?.ledgerStart;
+        requireValue(dungeon && local >= 1 && local <= dungeon.levelCount &&
+            address.levelId === 'level:' + address.ledger && address.depth === dungeon.depthStart + local - 1,
+            'inconsistent level address ' + address.levelId);
+    }
+    for (const level of levels) checkLevelAddress(level.identity);
+    for (const actor of Object.values(global.entities?.monsters ?? {}))
+        if (actor.originLevel) checkLevelAddress(actor.originLevel);
+    for (const {placement} of Object.values(global.entities?.objects ?? {})) {
+        if (placement.kind !== 'migrating') continue;
+        if (placement.destination) checkLevelAddress(placement.destination);
+        checkLevelAddress(placement.migrationOrigin);
+    }
     for (const part of Object.values(parts)) validateMapDescriptions(part, part.format === 'nethack-livesnap-level-1');
     const {nextEntity, nextLightSource, nextDungeonBranch} = global.identity;
     requireValue(BigInt(nextEntity) > 0n && BigInt(nextEntity) <= 0xffffffffn, 'entity allocation counter');
