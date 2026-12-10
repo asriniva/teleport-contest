@@ -382,7 +382,8 @@ export function transferWorld(environment, saved) {
         sokobanSolved:'sokosolved',bigRoom:'bigroom',castle:'castle',castleTuneKnown:'castletune',valley:'valley',
         sanctum:'msanctum',ludios:'ludios',rogueLevel:'roguelevel',questSummons:'quest_summons',
         questing:'questing',vibratingSquare:'vibrating_square'};
-    chain(svm,'mapseenchn','struct mapseen',Object.keys(knowledge.levelOverview),(item,index)=>{
+    const overviewOrder=Object.keys(knowledge.levelOverview).sort((a,b)=>Number(a.slice(6))-Number(b.slice(6)));
+    chain(svm,'mapseenchn','struct mapseen',overviewOrder,(item,index)=>{
         const id=writing?index:readLevel(item.lev);
         const wire=writing?knowledge.levelOverview[id]:{level:id,features:{},flags:{}};
         numbers(item.feat,wire.features,featureFields,writing);flags(item.flags,wire.flags,memoryFlags,writing);
