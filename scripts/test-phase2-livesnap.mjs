@@ -6,6 +6,19 @@ import { createSession, importLivesnap } from '../phase2-adapter.mjs';
 const load = async path => JSON.parse(await readFile(new URL('../phase2/example/'+path, import.meta.url)));
 const example = await load('session.json');
 const base = await load('base.livesnap.json');
+for (const field of ['weight', 'nutritionRemaining']) {
+    const record = structuredClone(base), item = record.game.parts.global.entities.objects['object:51'];
+    for (const value of [-1, 2 ** 32]) {
+        item[field] = value;
+        await assert.rejects(importLivesnap(record), /object weight or remaining nutrition/);
+    }
+    for (const value of [0, 2 ** 32 - 1]) {
+        item[field] = value;
+        const {session} = await importLivesnap(record);
+        try { assert.equal((await session.exportLivesnap()).game.parts.global.entities.objects[item.id][field], value); }
+        finally { await session.close(); }
+    }
+}
 for (const [type, field] of [['dagger','enchantment'], ['wand of light','charges'], ['food ration','spe']]) {
     const record = structuredClone(base), item = record.game.parts.global.entities.objects['object:51'];
     item.type = type;

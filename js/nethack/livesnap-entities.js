@@ -154,6 +154,8 @@ function objectState(env, c, row, placement, writing, commandContext) {
         }
     }
     transfer(c,row,objectBools,writing,'bool'); transfer(c,row,objInts,writing); transfer(c,row,objLongs,writing,'long');
+    if (writing && (row.weight !== c.owt || row.nutritionRemaining !== c.oeaten))
+        unsupported('object weight or remaining nutrition');
     transfer(c,row.condition,conditionInts,writing);
     transfer(c,row.condition,{damageProof:'oerodeproof',locked:'olocked',broken:'obroken',hazardActive:'otrapped'},writing,'bool');
     const kind = def.stateKind;
