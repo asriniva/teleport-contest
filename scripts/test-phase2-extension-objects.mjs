@@ -73,6 +73,34 @@ for(const [from,to,error] of [
     } finally { await session.close(); }
 }
 
+// Water changes the leaflet's type in place, keeping its object ID.
+{
+    const record = structuredClone(saved), {hero, entities} = record.game.parts.global;
+    Object.assign(entities.objects['object:37'], {type:'mod:quendor:leaflet', weight:5});
+    Object.assign(entities.objects['object:34'], {type:'potion of water', weight:20, blessed:false, wornMask:'0'});
+    delete hero.equipment.secondaryWeapon;
+    const mod = record.config.jsModules[0];
+    mod.files[mod.entry] = mod.files[mod.entry].replace('export function install(api) {', `export function install(api) {
+        api.on('cmd_before', command => {
+            if (command === 'redraw') api.state.set('bookView', api.hero().inventory.find(o => o.oid === 37));
+        });`);
+    const {session} = await importLivesnap(record);
+    let resumed;
+    try {
+        for (const key of '#dip\ndb \x1b') await session.step(key);
+        const wet = await session.exportLivesnap();
+        assert.equal(wet.game.parts.global.entities.objects['object:37'].type, 'spellbook of blank paper');
+        ({session:resumed} = await importLivesnap(wet));
+        for (const game of [session,resumed]) {
+            await game.step('\x12');
+            const global = (await game.exportLivesnap()).game.parts.global;
+            const view = global.extensions['ai.mazesofmenace.phase2.modules.v1'].moduleState.quendor.bookView;
+            assert.equal(view.id, 'blank paper');
+            assert.equal(view.type, 'blank paper');
+        }
+    } finally { await resumed?.close(); await session.close(); }
+}
+
 const mod=saved.config.jsModules[0];
 mod.files[mod.entry]=mod.files[mod.entry].replace("like: 'large box'", "like: 'LARGE BOX'").replace('export function install(api) {',`export function install(api) {
 api.on('hero_climb', async ({at})=>{

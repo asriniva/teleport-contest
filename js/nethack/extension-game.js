@@ -26,7 +26,7 @@ export function extensionGame(env, scope = {}) {
     const call = (name,...args) => env.resolve(name)(...args);
     const objectClasses = env.requireGlobal('objects'), descriptors = env.requireGlobal('obj_descr');
     function object(o) {
-        const key = env.extensionTypes?.find('object',o.otyp)?.key ?? installed().entityType('object',o.o_id);
+        const key = env.extensionTypes ? env.extensionTypes.find('object',o.otyp)?.key : installed().entityType('object',o.o_id);
         const type = key && installed().type('object',key);
         const cls = V.record('struct objclass',objectClasses + o.otyp * env.ctypes.size('struct objclass'));
         const desc = V.record('struct objdescr',descriptors + cls.oc_name_idx * env.ctypes.size('struct objdescr'));
