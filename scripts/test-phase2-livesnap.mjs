@@ -714,6 +714,10 @@ await resumedScript.session.close();
         await assert.rejects(async()=>importLivesnap(record), /Invalid Livesnap (trap destination|timer position)/);
         row[field] = before;
     }
+    for(const deadline of ['-9223372036854775809','9223372036854775808']){
+        g.entities.timers[tid].deadline = deadline;
+        await assert.rejects(() => importLivesnap(record), /Invalid Livesnap timer deadline/);
+    }
 }
 
 for (const damage of [
