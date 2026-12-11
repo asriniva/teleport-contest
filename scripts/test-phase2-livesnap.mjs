@@ -610,6 +610,8 @@ for (const [configured, saved, shown] of [
         [room,'room','trap:0',/tile room ID/],
         [room,'room','room:61',/tile room ID/],
         [room,'orientation','vertical',/orientation/],
+        [columns.terrain.indexOf('horizontal wall'),'orientation',null,/orientation/],
+        [columns.terrain.indexOf('secret door'),'wallMode',null,/wall mode/],
         [room,'sinkLootedRing',true,/terrain field/],
         [room,'iceOrigin','pool',/terrain field/],
         [room,'arborealSecretDoor',true,/digging flag/],

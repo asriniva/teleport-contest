@@ -258,6 +258,7 @@ for (const [type, keys, initial, final, message] of [
     if (initial === 'secret') {
         columns.terrain[window] = 'secret door';
         columns.doorState[window] = null;
+        columns.wallMode[window] = 0;
     } else if (initial === 'trapped') {
         columns.doorState[window] = 'closed';
         columns.doorTrapped = Array(level.map.width * level.map.height).fill(false);
