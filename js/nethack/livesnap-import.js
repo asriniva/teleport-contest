@@ -178,6 +178,8 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
         const {capacity,count,nextIndex,slots} = level.heroTrack;
         requireValue(capacity === 100 && slots.length === capacity && count <= capacity && nextIndex <= capacity,
             'hero track bounds');
+        requireValue(!slots.some(([x,y]) => x < -32768 || x > 32767 || y < -32768 || y > 32767),
+            'hero track coordinate outside native range');
         // The native cursor can point one past the final slot until the next move wraps it.
         for (let i = 0; i < capacity - count; i++) {
             const [x,y] = slots[(nextIndex + i) % capacity];

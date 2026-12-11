@@ -614,6 +614,8 @@ for (const [configured, saved, shown] of [
     for (const change of [
         track => track.capacity--, track => track.slots.pop(),
         track => track.count++, track => track.nextIndex++,
+        track => { track.slots[0] = [65543,3]; },
+        track => { track.slots[0] = [7,-65533]; },
         track => { track.count = track.nextIndex = 0; track.slots[0] = [2,3]; },
     ]) {
         const record = structuredClone(base), track = record.game.parts['level:1'].heroTrack;
