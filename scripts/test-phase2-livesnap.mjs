@@ -284,6 +284,13 @@ for (const [configured, saved, shown] of [
             assert.deepEqual(await copy.session.exportLivesnap(),record);
             assert.deepEqual(await copy.session.step('s'),await session.step('s'));
         }finally{await copy.session.close();}
+        const shop=monsters[monster].extra.shopkeeper;
+        for(const field of ['customerName','shopkeeperName']){
+            const original=shop[field];
+            shop[field]=original+'\0extra';
+            await assert.rejects(importLivesnap(record),/Invalid Livesnap/);
+            shop[field]=original;
+        }
         ref.$ref=level+'#/entities/monsters/'+Object.keys(monsters).find(key=>key!==monster);
         await assert.rejects(async()=>importLivesnap(record),/shop bill/);
         ref.$ref=level+'#/entities/monsters/'+monster;

@@ -391,6 +391,7 @@ function monsterExtra(env,c,row,writing,allocate,commandContext){
         for(const [name,f] of [['customerName','customer'],['shopkeeperName','shknam']]){
             if(writing){
                 const bytes=encodeNativeText(r[name]);
+                if(bytes.includes('\0'))throw Error('Invalid Livesnap '+name);
                 if(bytes.length>=p[f].length)throw Error('Shopkeeper name too long');
                 env.memory.writeString(p[f].address,bytes);
             }else r[name]=decodeNativeText(env.memory.readString(p[f].address));
