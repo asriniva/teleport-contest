@@ -987,9 +987,9 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 rememberReplayPoint({key});
                 if (pendingSpaces.length) {
                     const head = pendingSpaces[0], offset = keys.length - pendingSpaces.length;
-                    const nextPage = key === '>' && head.wait.nextPageStays;
-                    if (nextPage || head.wait.rejects(recorderKey(key.charCodeAt(0)))) {
-                        if (!nextPage) head.wait.ring();
+                    const stays = (key === '>' && head.wait.nextPageStays) || (key === '.' && head.wait.selectAllStays);
+                    if (stays || head.wait.rejects(recorderKey(key.charCodeAt(0)))) {
+                        if (!stays) head.wait.ring();
                         keys = keys.slice(0,offset) + key + keys.slice(offset);
                         nextKey++;
                         return {...head.observation,rng:[],animationFrames:[]};
