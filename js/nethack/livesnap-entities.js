@@ -243,7 +243,7 @@ function objectState(env, c, row, placement, writing, commandContext) {
         else{const wrapper=enums.candyWrapper.find(e=>e.cIndex===c.spe);row.wrapper=(wrapper??enums.candyWrapper[0]).key;if(!wrapper)residual('spe',c.spe);}
     } else if(kind==='leash'){
         if(writing)c.corpsenm=row.leashedMonster?numericId(row.leashedMonster.$ref.split('/').at(-1),'monster'):0;
-        else if(corpsenm>0)row.leashedMonster={$ref:'#/entities/monsters/monster:'+corpsenm};
+        else if(corpsenm)row.leashedMonster={$ref:'#/entities/monsters/monster:'+(corpsenm >>> 0)};
     } else if(['towel','candelabrum','stack variant'].includes(kind)){
         const key={towel:'wetness',candelabrum:'attachedCandles','stack variant':'stackVariant'}[kind];
         if(writing)c.spe=row[key]??0;else if(spe)row[key]=spe;

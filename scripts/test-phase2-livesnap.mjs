@@ -6,6 +6,21 @@ import { createSession, importLivesnap } from '../phase2-adapter.mjs';
 const load = async path => JSON.parse(await readFile(new URL('../phase2/example/'+path, import.meta.url)));
 const example = await load('session.json');
 const base = await load('base.livesnap.json');
+// C stores a leashed pet's unsigned monster ID in a signed object field.
+{
+    const id = 'monster:2147483648';
+    const record = JSON.parse(JSON.stringify(base).replaceAll('"monster:46"', JSON.stringify(id)));
+    const global = record.game.parts.global, level = record.game.parts['level:1'];
+    global.identity.nextEntity = global.identity.nextLightSource = '2147483649';
+    level.entities.monsters[id].statuses.leashed = true;
+    const leash = global.entities.objects['object:51'];
+    Object.assign(leash, {type:'leash', weight:12, leashedMonster:{$ref:'level:1#/entities/monsters/'+id}});
+    const {session} = await importLivesnap(record);
+    try {
+        const save = await session.exportLivesnap();
+        assert.deepEqual(save.game.parts.global.entities.objects[leash.id].leashedMonster,leash.leashedMonster);
+    } finally { await session.close(); }
+}
 {
     const record = structuredClone(base), limit = '18446744073709551615';
     const streams = {derivation:'level-streams-v1', masterSeed:limit,
