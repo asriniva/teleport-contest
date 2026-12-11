@@ -380,6 +380,14 @@ for (const assertion of ['^', '$', '\\b', '\\B', '\\<', '\\>', '\\`', "\\'"]) {
   assert.equal(grouped.status, regex.REG_OK);
   regex.freePosixRegex(grouped.handle);
 }
+for (const [code, patterns] of [
+  [regex.REG_BADPAT, ['[', 'x[^']],
+  [regex.REG_EBRACK, ['[a', '[]', '[[:', '[[:unknown:', '[[.x', '[[=x']],
+  [regex.REG_ECTYPE, ['[[:unknown:]', '[[:invalid:name:]]']],
+  [regex.REG_ECOLLATE, ['[[.unknown.]]', '[[=unknown=]]']],
+]) for (const pattern of patterns) {
+  assert.equal(regex.compilePosixRegex(pattern, 9, 'linux').status, code, pattern);
+}
 const repeatedWord = regex.compilePosixRegex('^([[:alpha:]]+) \\1$', 9, 'linux');
 assert.equal(repeatedWord.status, regex.REG_OK);
 assert.ok(regex.matchPosixRegex(repeatedWord.handle, 'loot loot'));
