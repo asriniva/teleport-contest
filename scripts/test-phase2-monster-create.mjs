@@ -18,7 +18,11 @@ const fixture = JSON.parse(await readFile(new URL('../phase2/example/quendor.liv
 {
     const {session} = await importLivesnap(fixture);
     try {
-        for (const key of 's\x07grue\n') await session.step(key);
+        for (const key of 's\x07invisible grue') await session.step(key);
+        const flash = await session.step('\n');
+        assert.deepEqual(flash.animationFrames.map(frame => frame.cells[8][31].ch),
+            ['g','·','g','·','g','·','g','·']);
+        for (const key of '\x1a\x07grue\n') await session.step(key);
         const current = await session.exportLivesnap(), id = current.game.manifest.currentLevel;
         const grue = Object.values(current.game.parts[id].entities.monsters).find(m => m.species === 'mod:quendor:grue');
         assert.deepEqual(grue?.position, [32,7]);
