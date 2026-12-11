@@ -67,7 +67,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             exportSize -= text.length;
         }
     }
-    const conductMarks = new Set(), startupGlyphMemo = {};
+    const conductMarks = new Set();
+    let startupGlyphMemo = {};
     let position = -1, timeline = '', branchStart = null;
     let opened, phase, keys = '', nextKey = 0;
     let closed = false, cancelled = false, files;
@@ -625,6 +626,9 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     }
 
     function enterCheckpoint(resumeModuleLoad = false) {
+        // An imported module game can supply names for later private restores. Always build its own native table.
+        if (!resumeModuleLoad && saved.enabledModules.length && !startupGlyphMemo.entries)
+            opened.program.environment.startupGlyphMemo = () => startupGlyphMemo.entries ? undefined : startupGlyphMemo;
         restoreLivesnap(opened.program, saved, checkpoint, resumeModuleLoad);
         if (!keys.length) {
             phase = 'command';
@@ -736,7 +740,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             extensionIndex = pointBeforeWrite.extensionIndex;
             try {
                 restoringReplayPoint = true;
-                env.startupGlyphMemo = startupGlyphMemo;
+                env.startupGlyphMemo = () => startupGlyphMemo;
                 const frame = restoreLivesnap(opened.program, pointBeforeWrite.parts, pointBeforeWrite.record);
                 restoringReplayPoint = false;
                 if (env.booleanOptionValues() !== pointBeforeWrite.booleanOptions)
@@ -1148,7 +1152,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 history.length = 0;
                 exportedPoints.clear();
                 replayPoints = [];
-                checkpoint = saved = undefined;
+                checkpoint = saved = startupGlyphMemo = undefined;
                 conductMarks.clear();
                 extensionCalls.length = 0;
                 alternateRuntime = redoRuntime = redoScope = redoCalls = redoEditor = editorFrames = tipCounts = undefined;
