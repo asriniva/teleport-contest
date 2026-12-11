@@ -618,6 +618,11 @@ for (const dismiss of ['\x1b', ' ']) {
         restored(await session.step(ctrlZ), observation);
         restored(await navigate(session, '#redo\n'), arrived);
         assert.deepEqual(await session.exportLivesnap(), save);
+        const questPage = await navigate(session, '\x16Val-strt\n ');
+        assert.match(questPage.screen.cells[0].map(cell => cell.ch).join(''), /base of a snowy hill/);
+        assert.equal((await session.step(dismiss)).phase, 'command');
+        const quest = await session.exportLivesnap();
+        assert.equal(quest.game.parts.global.extensions['ai.mazesofmenace.phase2.modules.v1'].moduleState.quendor.arrivalCount, 2);
     } finally { session.close(); }
 }
 
