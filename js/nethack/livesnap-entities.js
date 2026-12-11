@@ -35,6 +35,7 @@ const equipmentRef = id => ({ $ref: '#/entities/objects/' + id });
 const objId = node => 'object:' + node.o_id;
 const monId = node => 'monster:' + node.m_id;
 export const emptyExtrasExtension = 'org.nethack.empty-entity-extras';
+export const objectNameBytes = 'org.nethack.object-name-bytes';
 const saddleHistory = 'org.nethack.saddle-carrier-history';
 function numericId(id, prefix) {
     if (!new RegExp('^' + prefix + ':[1-9][0-9]*$').test(id)) throw Error('Invalid Livesnap entity ID ' + id);
@@ -132,13 +133,22 @@ function objectState(env, c, row, placement, writing, commandContext) {
         const named = extra.givenName != null;
         if (row.nameSource !== (named ? row.artifact ? 'artifact' : row.ghostly ? 'bones' : 'player' : 'none'))
             unsupported('object name source');
+        let rawNamePointer;
+        if (Object.hasOwn(row.extensions ?? {},objectNameBytes)) {
+            const spelling = row.extensions[objectNameBytes], bytes = spelling?.bytes;
+            if (!named || !Array.isArray(bytes) || Object.keys(spelling).length!==1 || bytes.length < 1 || bytes.length >= 63
+                || !bytes.every(byte=>Number.isInteger(byte) && byte>0 && byte<=255)) unsupported('object name bytes');
+            const raw = String.fromCharCode(...bytes);
+            if (decodeNativeText(raw)!==extra.givenName || raw===encodeNativeText(extra.givenName)) unsupported('object name bytes');
+            rawNamePointer = env.services.literal(raw);
+        }
         if(named || extra.associatedIdentity || extra.billingWeight || extra.attachedMonster){
             c.oextra=env.memory.calloc(1,env.ctypes.size('struct oextra'));
             if(extra.attachedMonster){
                 c.oextra.omonst=env.memory.calloc(1,env.ctypes.size('struct monst'));
                 monsterState(env,c.oextra.omonst,extra.attachedMonster,true,'remnant',commandContext);
             }
-            if(named)c.oextra.oname=importGivenName(env, extra.givenName);
+            if(named)c.oextra.oname=importGivenName(env, extra.givenName, rawNamePointer);
             c.oextra.omid=extra.associatedIdentity ? numericId(extra.associatedIdentity,'monster') : extra.billingWeight??0;
         }
     } else {
@@ -151,7 +161,10 @@ function objectState(env, c, row, placement, writing, commandContext) {
             monsterState(env,c.oextra.omonst,row.extra.attachedMonster,false,'remnant');
         }
         if(c.oextra?.oname){
-            row.extra.givenName=decodeNativeText(env.memory.readString(c.oextra.oname));
+            const bytes=env.memory.readString(c.oextra.oname), name=decodeNativeText(bytes);
+            row.extra.givenName=name;
+            if(name.includes('\uFFFD') && bytes!==encodeNativeText(name))
+                (row.extensions??={})[objectNameBytes]={bytes:Array.from(bytes,ch=>ch.charCodeAt(0))};
             row.nameSource=row.artifact?'artifact':c.ghostly?'bones':'player';
         }
         if(c.oextra?.omid){
@@ -269,7 +282,7 @@ function objectState(env, c, row, placement, writing, commandContext) {
             const formerCarrier = 'monster:' + (c.corpsenm >>> 0);
             if (c.corpsenm === 0 || (placement.kind === 'monster-inventory' && (c.owornmask & 0x100000n)
                 && placement.monster.$ref !== '#/entities/monsters/' + formerCarrier)) residual('corpsenm',c.corpsenm);
-            else row.extensions = {[saddleHistory]:{formerCarrier}};
+            else (row.extensions??={})[saddleHistory]={formerCarrier};
         }
     }
     if (writing) {

@@ -1,5 +1,6 @@
 // Compile the assertions actually used by the version-1 interchange schema.
 // The supplied module catalogue extends object and monster enums by base type.
+import { objectNameBytes } from './livesnap-entities.js';
 import schema from '../../phase2/state/livesnap.schema.json' with {type:'json'};
 import ruleset from '../../phase2/state/nethack-5.0.0.json' with {type:'json'};
 
@@ -201,9 +202,11 @@ export function validateReferences(manifest,parts) {
     if(!onMap(parts.global.hero.position))throw TypeError('Invalid Livesnap hero position');
     for(const timer of Object.values(parts.global.entities.timers??{}))
         if(timer.kind==='level' && !onMap(timer.target.position))throw TypeError('Invalid Livesnap timer position '+timer.id);
-    function visit(part,key,value){
+    function visit(part,key,value,owner){
         if(!value || typeof value!=='object')return;
         if(key==='extensions'){
+            if (Object.hasOwn(value,objectNameBytes) && parts[part].entities?.objects?.[owner.id]!==owner)
+                throw TypeError('Invalid Livesnap object name bytes owner');
             Object.keys(value).forEach(k=>requirements.add(k));
             return; // Extension payloads own their internal identifiers.
         }
@@ -219,7 +222,7 @@ export function validateReferences(manifest,parts) {
         }
         for(const name of Object.keys(value)){
             const child=value[name];
-            if(child && typeof child==='object')visit(part,name,child);
+            if(child && typeof child==='object')visit(part,name,child,value);
         }
     }
     for(const [part,doc] of Object.entries(parts)){

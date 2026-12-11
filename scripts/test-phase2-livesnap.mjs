@@ -720,19 +720,22 @@ for (const drawn of [undefined, null, []]) {
     let copy;
     try {
         async function wish(game, bytes) {
-            let observation = await advance(game,'\x17dagger named r'+bytes+'\n');
+            let observation = await advance(game,'\x17dagger named r'+bytes+'z\n');
             while (observation.phase==='prompt') observation = await game.step(' ');
             return observation;
         }
         for (const spelling of ['\xc3','\xc2']) await wish(session,spelling);
         const saved = await session.exportLivesnap();
         copy = (await importLivesnap(saved)).session;
-        for (const key of '\x10\x10\x10 \x1b#chronicle\n \x1b')
+        for (const key of 'i\x1b\x10\x10\x10 \x1b#chronicle\n \x1b')
             assert.deepEqual(await copy.step(key), await session.step(key));
         assert.deepEqual(await wish(copy,'\xef\xbf\xbd'),await wish(session,'\xef\xbf\xbd'));
         const end = await copy.exportLivesnap();
-        assert.deepEqual(end.game.parts.global.history.wishHistory,Array(3).fill('dagger named r\uFFFD'));
+        assert.deepEqual(end.game.parts.global.history.wishHistory,Array(3).fill('dagger named r\uFFFDz'));
         assert.deepEqual(end,await session.exportLivesnap());
+        const named = Object.values(end.game.parts.global.entities.objects).find(o=>o.extensions?.['org.nethack.object-name-bytes']);
+        named.extensions['org.nethack.object-name-bytes'].bytes = [0];
+        await assert.rejects(importLivesnap(end), /object name bytes/);
         const malformed = structuredClone(saved);
         malformed.game.parts.global.extensions['org.nethack.message-history-bytes']['messages:999'] = [195];
         await assert.rejects(importLivesnap(malformed), /message history bytes/);
