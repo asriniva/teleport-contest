@@ -1088,6 +1088,15 @@ for (const damage of [
 // An imported landmark changes the native map display at its square while
 // preserving the underlying memory glyph. Exercise the normal public adapter.
 const quendor = await load('quendor.livesnap.json');
+// Warm the validator, then withdraw a type that the saved level still uses.
+for (const [group, suffix] of [['objectTypes', ':visitor_guide'], ['monsterTypes', ':stone_guardian']]) {
+    const record = structuredClone(quendor);
+    const {session} = await importLivesnap(record);
+    await session.close();
+    const types = record.game.parts.global.extensions['ai.mazesofmenace.phase2.modules.v1'];
+    types[group] = types[group].filter(row => !row.key.endsWith(suffix));
+    await assert.rejects(importLivesnap(record), /Invalid Livesnap schema/);
+}
 const levelId = quendor.game.manifest.currentLevel;
 const namespace = 'ai.mazesofmenace.phase2.map-descriptions.v1';
 for (const damage of [

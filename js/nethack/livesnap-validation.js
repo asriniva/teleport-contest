@@ -115,10 +115,15 @@ function compile(modules) {
     }
     return Object.fromEntries(['manifest','globalDocument','levelDocument','presentationDocument'].map(key=>[key,validator(schema.$defs[key])]));
 }
-let standard;
+let standard, lastModuleSchema;
 export function validateDocuments(manifest, global, levels, presentation) {
     const modules=global.extensions?.['ai.mazesofmenace.phase2.modules.v1'];
-    const checks=modules?compile(modules):(standard??=compile());
+    let checks;
+    if (modules) {
+        const key=JSON.stringify(groups.map(group=>modules[group+'Types']??[]));
+        if (lastModuleSchema?.key!==key) lastModuleSchema={key,checks:compile(modules)};
+        checks=lastModuleSchema.checks;
+    } else checks=standard??=compile();
     for(const [kind,doc] of [['manifest',manifest],['globalDocument',global],...levels.map(level=>['levelDocument',level])]){
         if(!checks[kind](doc))throw TypeError('Invalid Livesnap schema for '+(doc.partId??kind));
     }
@@ -184,7 +189,10 @@ export function validateReferences(manifest,parts) {
                 throw TypeError('Unresolved Livesnap reference '+value.$ref+' in '+part);
             return;
         }
-        for(const [name,child] of Object.entries(value))visit(part,name,child);
+        for(const name of Object.keys(value)){
+            const child=value[name];
+            if(child && typeof child==='object')visit(part,name,child);
+        }
     }
     for(const [part,doc] of Object.entries(parts)){
         if(doc.format==='nethack-livesnap-level-1'){
