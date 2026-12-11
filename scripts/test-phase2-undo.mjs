@@ -226,6 +226,16 @@ for (const redo of [false, true]) {
 }
 console.log('Verified that close publishes only the restored file state.');
 
+for (const redo of [false,true]) {
+    const {session} = await start();
+    try {
+        play(session, '#saveoptions\n   yes\n' + ctrlZ);
+        if (redo) play(session, '#redo\n');
+        const view = play(session, '#wizloadlua\n/home/rodney/.nethackrc\n');
+        const message = view.screen.cells[1].map(cell => cell.ch).join('');
+        assert.match(message, redo ? /unexpected symbol near '#'/ : /function arguments expected near ','/);
+    } finally { session.close(); }
+}
 
 const quendor = JSON.parse(readFileSync(new URL('../phase2/example/quendor.livesnap.json', import.meta.url)));
 const imported = await importLivesnap(quendor,{...quendor.config,historyLimit:3});
