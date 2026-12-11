@@ -145,8 +145,15 @@ export function transferHero(environment, saved, entities, suspended) {
     hero.rooms ??= {};
     for(const [key,field] of Object.entries({currentRooms:'urooms',previousRooms:'urooms0',enteredRooms:'uentered',currentShops:'ushops',previousShops:'ushops0',enteredShops:'ushops_entered',leftShops:'ushops_left'})){
         const slots=u[field];
-        if(writing)for(let i=0;i<slots.length;i++)slots[i]=hero.rooms[key]?.[i] ? Number(hero.rooms[key][i].slice(5))+3 : 0;
-        else {
+        if(writing){
+            const rooms=hero.rooms[key]??[];
+            if(rooms.length>=slots.length) throw Error('Unterminated Livesnap room membership '+key);
+            for(let i=0;i<slots.length;i++){
+                slots[i]=i<rooms.length ? Number(rooms[i].slice(5))+3 : 0;
+                if(i<rooms.length && (slots[i]<3 || rooms[i]!=='room:'+(slots[i]-3)))
+                    throw Error('Invalid Livesnap room membership '+key);
+            }
+        }else {
             const rooms=[];for(let i=0;i<slots.length&&slots[i];i++)rooms.push('room:'+(slots[i]-3));
             if(rooms.length)hero.rooms[key]=rooms;
         }

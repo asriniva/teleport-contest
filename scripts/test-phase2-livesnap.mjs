@@ -7,6 +7,17 @@ const load = async path => JSON.parse(await readFile(new URL('../phase2/example/
 const example = await load('session.json');
 const base = await load('base.livesnap.json');
 {
+    const record = structuredClone(base), rooms = record.game.parts.global.hero.rooms;
+    for (const ids of [['trap:2'],['room:01'],['room:125'],['room:253'],Array(5).fill('room:0')]) {
+        rooms.leftShops = ids;
+        await assert.rejects(importLivesnap(record),/room membership/);
+    }
+    rooms.leftShops = ['room:124','room:3','room:1','room:0'];
+    const {session} = await importLivesnap(record);
+    try { assert.deepEqual((await session.exportLivesnap()).game.parts.global.hero.rooms.leftShops,rooms.leftShops); }
+    finally { await session.close(); }
+}
+{
     const record = structuredClone(base);
     const words = record.game.parts.global.rng.lua.results;
     words[255] = words[255] === '0000000000000000' ? '0000000000000001' : '0000000000000000';
