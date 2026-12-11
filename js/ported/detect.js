@@ -347,6 +347,7 @@ export function clear_stale_map(oclass, material)
 export function gold_detect(sobj)
 {
     const stackFrame = C.stackSave();
+    const endDetection = C.beginObjectDetection?.();
     try {
     let obj;
     let mtmp;
@@ -480,13 +481,14 @@ export function gold_detect(sobj)
     browse_map(C.u32(ter_typ), C.literal("gold"));
     map_redisplay();
     return 0;
-    } finally {C.stackRestore(stackFrame); }
+    } finally {endDetection?.(); C.stackRestore(stackFrame); }
 }
 
 /* returns 1 if nothing was detected, 0 if something was detected */
 export function food_detect(sobj)
 {
     const stackFrame = C.stackSave();
+    const endDetection = C.beginObjectDetection?.();
     try {
     let obj;
     let mtmp;
@@ -593,7 +595,7 @@ export function food_detect(sobj)
         map_redisplay();
     }
     return 0;
-    } finally {C.stackRestore(stackFrame); }
+    } finally {endDetection?.(); C.stackRestore(stackFrame); }
 }
 
 /*
@@ -606,6 +608,7 @@ export function object_detect(detector, class_)
 {
     class_ = C.i32(class_);
     const stackFrame = C.stackSave();
+    const endDetection = C.beginObjectDetection?.();
     try {
     /* object doing the detecting */
     /* an object class, 0 for all */
@@ -807,7 +810,7 @@ export function object_detect(detector, class_)
         else browse_map(C.u32(ter_typ), C.literal("object"));
     map_redisplay();
     return 0;
-    } finally {C.stackRestore(stackFrame); }
+    } finally {endDetection?.(); C.stackRestore(stackFrame); }
 }
 
 /*

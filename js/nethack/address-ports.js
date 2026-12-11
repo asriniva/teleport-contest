@@ -62,6 +62,22 @@ export function enableAddressPort(environment,name,{only,definition:providedDefi
         local.extensionWaterSupport = (x,y) => environment.extensionWaterSupport?.(x,y);
         local.moduleProjectileHit = mon => nativeState.extensionAttackMonster?.(mon,'projectile',false);
     }
+    if(name==='detect') {
+        local.beginObjectDetection = () => {
+            if (!environment.extensionTypes?.groups.object.length) return;
+            const previous = environment.detectedObjectTypes;
+            environment.detectedObjectTypes = new Map();
+            return () => { environment.detectedObjectTypes = previous; };
+        };
+        const mapObject = local.map_object;
+        local.map_object = (ptr, show) => {
+            if (environment.detectedObjectTypes && show) {
+                const obj = nativeState.nativeRecords.record('struct obj',environment.address(ptr));
+                environment.detectedObjectTypes.set(`${obj.ox},${obj.oy}`, obj.otyp);
+            }
+            return mapObject(ptr,show);
+        };
+    }
     if(name==='muse') local.moduleAttack = (target,kind) => environment.extensionModuleAttack?.(target,kind);
     if(name==='mkmaze') local.selectTeleportSquare = (x,y) => environment.selectTeleportSquare?.(x,y);
     if(name==='invent' || name==='pickup') local.corpseMenuNames = head => environment.corpseMenuNames(head);

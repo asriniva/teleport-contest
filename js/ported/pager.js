@@ -228,6 +228,8 @@ export function object_from_map(glyph, x, y, obj_p)
                       ? (C.sobj_at(C.CHEST, x, y) ? C.CHEST : C.LARGE_BOX)
                       : C.STRANGE_OBJECT;
 
+    if ((C.iflags.terrainmode & C.TER_DETECT) && !C.Hallucination && C.glyph_is_object(glyph))
+        glyphotyp = C.detectedModuleType?.(x, y, glyphotyp) ?? glyphotyp;
     obj_p.value = 0;
     /* TODO: check inside containers in case glyph came from detection */
     if ((otmp = C.sobj_at(glyphotyp, x, y)) == 0)

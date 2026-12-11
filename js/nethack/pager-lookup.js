@@ -122,8 +122,13 @@ export function enablePagerLookup(environment, layouts) {
     };
     const locals = {
         extensionNotices: () => environment.extensions?.installed?.notices ?? [],
+        detectedModuleType(x, y, prototype) {
+            const type = environment.detectedObjectTypes?.get(`${x},${y}`);
+            if (type !== undefined && environment.extensionTypes.find('object',type)?.baseIndex === prototype)
+                return type;
+        },
         moduleFloorType(x, y, prototype) {
-            if (!environment.extensionTypes) return;
+            if (!environment.extensionTypes || environment.detectedObjectTypes) return;
             const top = G.svl.level.objects[x][y];
             if (top && environment.extensionTypes.find('object', top.otyp)?.baseIndex === prototype)
                 return top.otyp;

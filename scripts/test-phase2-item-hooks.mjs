@@ -176,17 +176,22 @@ try {
     house = await arrival.session.exportLivesnap();
 } finally { await arrival.session.close(); }
 
-for (const [position, direction, description] of [
+for (const [position, direction, description, detect] of [
     [[32,7], 'k', 'a window, freshly barred'], [[16,10], 'k', 'a mailbox'],
-    [[36,12], 'j', 'a trophy case'],
+    [[36,12], 'j', 'a trophy case'], [[16,10], 'k', 'a mailbox', true],
 ]) {
     const save = structuredClone(house);
-    save.game.parts.global.hero.position = position;
+    const global = save.game.parts.global;
+    global.hero.position = position;
+    if (detect) {
+        global.hero.properties.blindness.intrinsic = '100';
+        const potion = Object.values(global.entities.objects).find(o => o.inventoryLetter === 'd');
+        Object.assign(potion, {type:'potion of object detection', blessed:true});
+    }
     const {session} = await importLivesnap(save);
     try {
-        await session.step('\x12');
-        await session.step(';');
-        for (const key of [direction,'.']) {
+        for (const key of detect ? '\x12qd' : '\x12;') await session.step(key);
+        for (const key of detect ? [direction] : [direction,'.']) {
             const look = await session.step(key);
             assert.ok(look.screen.cells[0].map(c => c.ch).join('').includes(description));
             assert.deepEqual(look.rng, []);
