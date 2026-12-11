@@ -241,7 +241,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     let redoEditor, editorFrames, parked = false;
     const checkpointInterval = config.jsModules?.length ? 256 : 128;
     let replayPoints = [], nextDeparture = 0, nextPeriodic = checkpointInterval;
-    function rememberReplayPoint(leaving = false, exportedText, overviewFallbacks = [], emptyEntityExtras = []) {
+    function rememberReplayPoint({leaving = false, key, exportedText, overviewFallbacks = [], emptyEntityExtras = []}) {
         if (exportedText) {
             // Keep the first verified export, or one reached by undoing past the oldest checkpoint.
             if (replayPoints.length && (position === history.length - 1 || replayPoints[0].size + exportedText.length > exportBudget
@@ -257,7 +257,11 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             || parked || branchStart !== null || nextKey !== history[position]?.end) return;
         if (config.jsModules?.length) {
             if (!knownSelection || !moduleScope.installed) return;
-        } else if (!history[position].options.enabled || (!exportedText && !opened.program.environment.livesnapLevels.size)) return;
+        } else {
+            if (!history[position].options.enabled) return;
+            // On the first level, wait for a possible departure before serializing a periodic checkpoint.
+            if (!exportedText && !opened.program.environment.livesnapLevels.size && key !== '<' && key !== '>' && key !== '\x16') return;
+        }
         if (!exportedText) {
             nextDeparture = nextKey + 96;
             nextPeriodic = nextKey + checkpointInterval;
@@ -736,7 +740,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 if (error.finishTurn && error.canFinishTurn())
                     return advance(false, error.finishTurn);
                 if (rewindCommand()) {
-                    if (error.boundary === 'event:level_leave') rememberReplayPoint(true);
+                    if (error.boundary === 'event:level_leave') rememberReplayPoint({leaving:true});
                     return advance(true);
                 }
                 opened = phase = undefined;
@@ -826,7 +830,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             step(key) {
                 if (closed || phase === 'terminal') throw Error('NetHack session has ended');
                 if (typeof key !== 'string' || key.length !== 1) throw TypeError('Expected one key');
-                rememberReplayPoint();
+                rememberReplayPoint({key});
                 if (pendingSpaces.length) {
                     const head = pendingSpaces[0], offset = keys.length - pendingSpaces.length;
                     const nextPage = key === '>' && head.wait.nextPageStays;
@@ -953,7 +957,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                         exportedPoints.delete(prior);
                         exportSize -= text.length;
                     }
-                    rememberReplayPoint(false, serialized, overviewFallbacks, emptyEntityExtras);
+                    rememberReplayPoint({exportedText:serialized, overviewFallbacks, emptyEntityExtras});
                     exportedPoints.set(token, serialized);
                     exportSize += serialized.length;
                 }
