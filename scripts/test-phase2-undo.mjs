@@ -306,10 +306,14 @@ async function navigate(session, keys) {
         await navigate(session,'#name\nmh. \n\x07tame floating eye\n');
         for (const letter of ['a','d']) await navigate(session,'#name\ni'+letter+'Spike\n#name\ni'+letter+' \n');
         await navigate(session,'acsddc'); // stash the ration, then drop the sack
-        const rows = async () => (await navigate(session,'#stats\n')).screen.cells.map(row=>row.map(c=>c.ch).join(''));
+        const rows = async (game = session) => (await navigate(game,'#stats\n')).screen.cells.map(row=>row.map(c=>c.ch).join(''));
         const pet = (await monsters()).find(m=>m.species==='floating eye');
         assert.equal(pet.extra.pet.parentMonster,pet.id);
+        const snapshot = await session.exportLivesnap();
+        const {session:copy} = await importLivesnap(snapshot);
         const before = await rows();
+        try { assert.deepEqual(await rows(copy),before); }
+        finally { await copy.close(); }
         assert.ok(before.some(row=>/contained\s+1\s+144/.test(row)));
         await navigate(session,'   \x165\n'+'\x12'.repeat(20)+'21'+ctrlZ);
         assert.deepEqual((await monsters()).find(m=>m.id===pet.id).extra,pet.extra);

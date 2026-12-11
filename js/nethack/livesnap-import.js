@@ -17,7 +17,7 @@ import { writeContext } from './livesnap-context.js';
 import { overviewFallbackExtension, transferWorld } from './livesnap-world.js';
 import { validateDocuments, validateReferences } from './livesnap-validation.js';
 import { installQueues, savedLevelQueues, validateTimers, validateLights } from './livesnap-queues.js';
-import { partitionBillObjects, writeEntities } from './livesnap-entities.js';
+import { emptyExtrasExtension, partitionBillObjects, writeEntities } from './livesnap-entities.js';
 
 // Validate the portable envelope before allocating a game or opening a file.
 const own = (value, key) => Object.hasOwn(value, key);
@@ -178,7 +178,22 @@ export function validateLivesnap(record, config = record?.config) {
         if (placement.destination) checkLevelAddress(placement.destination);
         checkLevelAddress(placement.migrationOrigin);
     }
+    let emptyEntityExtras;
     for (const part of Object.values(parts)) {
+        if (own(part.extensions ?? {}, emptyExtrasExtension)) {
+            const value = part.extensions[emptyExtrasExtension];
+            requireValue(part === global && closed(value,['entities']) && Array.isArray(value.entities) &&
+                value.entities.length && new Set(value.entities).size === value.entities.length, 'empty entity extras');
+            emptyEntityExtras = value.entities;
+            for (const id of emptyEntityExtras) {
+                requireValue(typeof id === 'string' && /^(object|monster):(0|[1-9][0-9]*)$/.test(id), 'empty extra identity');
+                const [kind, number] = id.split(':');
+                const row = [global,...levels].find(p => own(p.entities[kind+'s'] ?? {},id))?.entities[kind+'s'][id];
+                requireValue(Number(number) <= 0xffffffff && row && Object.values(row.extra).every(v => v == null) &&
+                    row.appearance?.fruit == null && row.appearance?.altarAlignment == null &&
+                    row.appearance?.objectSpecies == null, 'empty extra owner');
+            }
+        }
         validateMapDescriptions(part, part.format === 'nethack-livesnap-level-1');
         validatePendingRegions(part);
         if (own(part.extensions ?? {}, overviewFallbackExtension)) {
@@ -224,7 +239,7 @@ export function validateLivesnap(record, config = record?.config) {
     validateReferences(manifest,parts);
     validateTimers(global,levels,manifest.currentLevel);
     validateLights(global,levels,manifest.currentLevel);
-    return { config, enabledModules:[...enabledIds], global, levels, currentLevel: parts[manifest.currentLevel], presentation };
+    return { config, enabledModules:[...enabledIds], emptyEntityExtras, global, levels, currentLevel: parts[manifest.currentLevel], presentation };
 }
 
 function initializeRuntime(env, saved) {
@@ -392,12 +407,12 @@ function installScripts(env, global) {
 // Removing a name leaves the native extra allocated and counted by #stats.
 function restoreEmptyEntityExtras(env, actors, ids) {
     return ids?.filter(id => {
-        if (id < 0) {
-            const mon = actors.monsters.get('monster:'+(-1 - id));
+        if (id.startsWith('monster:')) {
+            const mon = actors.monsters.get(id);
             if (mon && !mon.mextra) mon.mextra = env.resolve('newmextra')();
             return !!mon;
         }
-        const obj = actors.objects.get('object:'+id);
+        const obj = actors.objects.get(id);
         if (obj && !obj.oextra) obj.oextra = env.memory.calloc(1,env.ctypes.size('struct oextra'));
         return !!obj;
     });

@@ -34,6 +34,7 @@ const where = ['free','floor','contained','hero-inventory','monster-inventory','
 const equipmentRef = id => ({ $ref: '#/entities/objects/' + id });
 const objId = node => 'object:' + node.o_id;
 const monId = node => 'monster:' + node.m_id;
+export const emptyExtrasExtension = 'org.nethack.empty-entity-extras';
 const saddleHistory = 'org.nethack.saddle-carrier-history';
 function numericId(id, prefix) {
     if (!new RegExp('^' + prefix + ':[1-9][0-9]*$').test(id)) throw Error('Invalid Livesnap entity ID ' + id);
@@ -580,7 +581,7 @@ export function readEntities(env, levelId, {levelOnly=false,emptyEntityExtras}={
             (entities.objects ??= {})[id] = row;
             objectState(env,obj,row,typeof placement==='function'?placement(obj):placement,false);
             const extra = emptyEntityExtras && obj.oextra;
-            if (extra && !extra.oname && !extra.omonst && !extra.omailcmd && !extra.omid) emptyEntityExtras.push(obj.o_id);
+            if (extra && !extra.oname && !extra.omonst && !extra.omailcmd && !extra.omid) emptyEntityExtras.push(id);
             if (obj.cobj) row.contents = objects(obj.cobj,{kind:'contained',container:equipmentRef(id)},entities);
         }
         return nodes.map(objId);
@@ -610,9 +611,8 @@ export function readEntities(env, levelId, {levelOnly=false,emptyEntityExtras}={
         for(const mon of mons){
             const row={};
             monsterState(env,mon,row,false,placement);
-            // Negative entries distinguish monsters from objects throughout their unsigned 32-bit ID ranges.
             if (emptyEntityExtras && mon.mextra && mon.mextra.mcorpsenm === -1 && !Object.keys(row.extra).length)
-                emptyEntityExtras.push(-1 - mon.m_id);
+                emptyEntityExtras.push(row.id);
             (entities.monsters??={})[row.id]=row;
             if(row.wormState.kind==='level worm'){
                 const id=row.wormState.wormId,slot=mon.wormno;
