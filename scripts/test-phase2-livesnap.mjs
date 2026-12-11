@@ -858,6 +858,9 @@ const changed = structuredClone(base);
 const global = changed.game.parts.global;
 global.progress.immediateKiller = {format:'killed by an',name:'fox called 雪'};
 global.progress.delayedKillers = [{property:'petrification',format:'killed by',name:'cockatrice called Pêche ☾'}];
+global.dungeon.dungeons['Fort Ludios'].prototype = 'café';
+global.dungeon.specialLevels['special:1'].key = 'îlot';
+global.dungeon.specialLevels['special:1'].bonesKey = 'ÿ';
 global.hero.health.current = 6;
 global.gameplayFlags.terrainStatus = true;
 for (const key of ['wand of light','spellbook of blank paper'])
@@ -912,6 +915,9 @@ changed.game.parts.presentation.messageWindow = {currentMessages:['│        th
 const edited = await importLivesnap(changed);
 assert.match(edited.observation.screen.cells.at(-1).map(cell=>cell.ch).join(''), /Stairs/);
 const reexport = await edited.session.exportLivesnap();
+assert.equal(reexport.game.parts.global.dungeon.dungeons['Fort Ludios'].prototype, 'café');
+assert.equal(reexport.game.parts.global.dungeon.specialLevels['special:1'].key, 'îlot');
+assert.equal(reexport.game.parts.global.dungeon.specialLevels['special:1'].bonesKey, 'ÿ');
 assert.deepEqual(reexport.game.parts.global.progress.immediateKiller,global.progress.immediateKiller);
 assert.deepEqual(reexport.game.parts.global.progress.delayedKillers,global.progress.delayedKillers);
 for (const key of ['wand of light','spellbook of blank paper'])
@@ -1076,6 +1082,9 @@ for (const damage of [
     record => { record.game.parts['level:1'].identity.dungeon = 'Gehennom'; },
     record => { record.game.parts.global.dungeon.dungeons['Fort Ludios'].entryLevelNumber = 65537; },
     record => { record.game.parts.global.dungeon.dungeons['Fort Ludios'].ledgerStart--; },
+    record => { record.game.parts.global.dungeon.dungeons['Fort Ludios'].prototype = 'room\0suffix'; },
+    record => { record.game.parts.global.dungeon.dungeons['Fort Ludios'].bonesKey = 'AB'; },
+    record => { record.game.parts.global.dungeon.specialLevels['special:1'].bonesKey = 'Ā'; },
     record => { record.game.parts.global.dungeon.branchOrder.pop(); },
     record => { record.game.parts.global.dungeon.specialLevelOrder.pop(); },
     record => { record.game.parts.global.dungeon.specialLevelOrder.reverse(); },
