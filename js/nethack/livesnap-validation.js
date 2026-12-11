@@ -13,7 +13,12 @@ const ballBit = maskFor(ruleset.bitsets.punishmentSlots.ball), chainBit = maskFo
 const punishmentMask = ballBit | chainBit;
 const weaponBit = maskFor(['primary weapon']), monsterMask = maskFor(monsterAggregateFlags);
 
-function validateHeroEquipment(hero, objects) {
+function validateHero(hero, objects, travel) {
+    const transition = hero.destinationType;
+    const pending = transition.mechanism !== 'ordinary' || transition.removePortal || transition.deferred;
+    if (Boolean(pending) !== (hero.destinationLevel != null)) throw TypeError('Invalid Livesnap hero transition destination');
+    if (Boolean(travel) !== (hero.travelTarget != null)) throw TypeError('Invalid Livesnap hero travel target');
+    if (Math.abs(hero.corridorTurnBias) > 2) throw TypeError('Invalid Livesnap corridor turn bias');
     const expected = new Map();
     if (hero.equipment.armor && hero.equipment.skin) throw TypeError('Competing Livesnap hero equipment for body armor');
     for (const [slot,bits] of heroSlots) {
@@ -149,8 +154,8 @@ export function validateReferences(manifest,parts) {
     }
     const global = parts.global;
     validateBoundaryStreams(global.rng.boundaryReseeding);
-    validateHeroEquipment(global.hero, global.entities.objects);
-    if (global.tutorial?.suspension) validateHeroEquipment(global.tutorial.suspension.hero, global.entities.objects);
+    validateHero(global.hero, global.entities.objects, global.commandContext.travel);
+    if (global.tutorial?.suspension) validateHero(global.tutorial.suspension.hero, global.entities.objects, false);
     const punishment = global.hero.punishment, attached = new Set();
     if (Boolean(punishment.ball) !== Boolean(punishment.chain)) throw TypeError('Incomplete Livesnap punishment');
     for (const [slot,type,bit] of [['ball','heavy iron ball',ballBit],['chain','iron chain',chainBit]]) {
