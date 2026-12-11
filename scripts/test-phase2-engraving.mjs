@@ -36,6 +36,10 @@ try {
     const copy = await importLivesnap(saved);
     try { assert.deepEqual(await copy.session.exportLivesnap(), saved); }
     finally { await copy.session.close(); }
+    for (const [text,nextCharacterIndex] of [['',1],['é',3],['a\0b',1]]) {
+        Object.assign(context,{text,nextCharacterIndex});
+        await assert.rejects(importLivesnap(saved), /engraving text or cursor/);
+    }
 } finally { await game.session.close(); }
 
 // Wiping can replace just one byte of a valid UTF-8 character in the dust.

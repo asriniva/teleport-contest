@@ -181,6 +181,7 @@ export function writeContext(env, s, entities, historicalCache) {
     const engr=c.engraving, e=s.engraving;
     const bytes=encodeNativeText(e.text);
     if(bytes.length>=engr.text.length)throw Error('Livesnap engraving text exceeds its native field');
+    if(bytes.includes('\0') || e.nextCharacterIndex>bytes.length)throw Error('Invalid Livesnap engraving text or cursor');
     env.memory.writeString(engr.text.address,bytes);engr.nextc=e.text?engr.text.address+e.nextCharacterIndex:0;
     engr.stylus=resolve('objects',e.stylus);engr.type=['none','dust','engraving','burn','mark','blood','headstone'].indexOf(e.type);
     engr.actionct=e.actionCount;[engr.pos.x,engr.pos.y]=e.position;
