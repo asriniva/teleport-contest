@@ -34,6 +34,14 @@ function restoreHeapRange(memory, start, pages) {
     }
 }
 
+function copyRngState(state) {
+    const rnglist = state.rnglist.map(stream => {
+        const rng = stream.rng_state;
+        return {...stream, rng_state:{...rng, m:rng.m.slice(), r:rng.r.slice()}};
+    });
+    return {...state, rnglist};
+}
+
 export function captureCommand(program) {
     const env = program.environment, { memory, filesystem } = env;
     // The first monster move can initialize the trap-note buffer after a portable import.
@@ -69,7 +77,7 @@ export function captureCommand(program) {
     const free = structuredClone(memory.available);
     const trackAllocations = () => ({ live, sizes, added: new Set(), resized: new Map() });
     memory.commandAllocationChanges = trackAllocations();
-    const rng = env.state('rnd'), randomState = structuredClone(rng);
+    const rng = env.state('rnd'), randomState = copyRngState(rng);
     const owner = nativeStateFor(env);
     const repeat = structuredClone(owner.repeatCommands.entries), messages = { ...owner.plineState };
     const history = owner.toplHistory, moves = history.moves.slice(), pending = history.pendingMove;
@@ -140,7 +148,7 @@ export function captureCommand(program) {
             memory.commandAllocationChanges = trackAllocations();
         }
         memory.available = structuredClone(free);
-        Object.assign(rng, structuredClone(randomState));
+        Object.assign(rng, copyRngState(randomState));
         Object.assign(owner.plineState, messages);
         owner.repeatCommands.entries = structuredClone(repeat);
         history.moves = moves.slice();

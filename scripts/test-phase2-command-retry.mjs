@@ -22,6 +22,15 @@ const {program} = launch(()=>32);
 restoreLivesnap(program,validateLivesnap(record),record);
 const env = program.environment, L = Number(gameGlobals(env)('gl').luacore);
 const beforeItemCommands = captureCommand(program);
+// Both ISAAC streams overwrite their word arrays on a refill.
+const random = env.resolve('rn2'), displayRandom = env.resolve('rn2_on_display_rng');
+const draw = () => Array.from({length:600}, () => [random(10000),displayRandom(10000)]);
+const expectedDraws = draw();
+for (let retry=0; retry<2; retry++) {
+    assert.ok(beforeItemCommands());
+    assert.deepEqual(draw(),expectedDraws);
+}
+assert.ok(beforeItemCommands());
 env.memory.writeString(env.requireGlobal('trap.trapnote__tnbuf'), 'C note');
 env.resolve('dobjsfree')();
 env.resolve('allow_all')(0);
