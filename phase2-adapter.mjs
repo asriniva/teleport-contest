@@ -6,6 +6,7 @@ import { CExit } from './js/nethack/functions.js';
 import { canonicalRng, decodeFrame } from './js/phase2-observation.js';
 import { enableLevelCapture, serializeLivesnap } from './js/nethack/livesnap-export.js';
 import { captureUtf8Shadow, captureUndoStatus, messageHistoryWriteSlot } from './js/nethack/livesnap-presentation.js';
+import { undoKeyBindings } from './js/nethack/livesnap-options.js';
 import { gameGlobals } from './js/nethack/livesnap-state.js';
 
 import { createCallbackHistory, canReplayEffect } from './js/nethack/extension-callback-history.js';
@@ -275,7 +276,10 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             const crash = gameGlobals(env)('gc');
             const crashText = crashTextOptions.map(name => crash[name] ? env.memory.readString(crash[name]) : null);
             const utf8Shadow = captureUtf8Shadow(env);
-            const booleanOptions = env.booleanOptionValues(), size = text.length + disk.length + (utf8Shadow?.byteLength ?? 0) + 2 * booleanOptions.length
+            const keyBindings = undoKeyBindings(env);
+            // Each tracked binding retains a key, two command addresses, its layout and JS entry storage.
+            const bindingSize = keyBindings.directions.byteLength + 24 + 96 * keyBindings.changes.length;
+            const booleanOptions = env.booleanOptionValues(), size = text.length + disk.length + bindingSize + (utf8Shadow?.byteLength ?? 0) + 2 * booleanOptions.length
                 + crashText.reduce((length, value) => length + (value?.length ?? 0), 0);
             if (size > exportBudget || (exportedText && replayPoints.length && replayPoints[0].size + size > exportBudget)) return;
             const record = JSON.parse(text), previousConfig = replayPoints[0]?.record.config;
@@ -297,7 +301,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             const point = {record, parts, size, disk, exportToken:history[position].exportToken ??= Symbol(),
                 prefix:keys.slice(0,nextKey), frame:history[position].frame, rng:history[position].rng, markers,
                 configuredOptions:env.memory.HEAPU8.slice(optionMarkers, optionMarkers + booleanOptions.length),
-                booleanOptions, crashText, crashUrlMax:crash.crash_urlmax, travelMode:flags.getloc_travelmode,
+                keyBindings, booleanOptions, crashText, crashUrlMax:crash.crash_urlmax, travelMode:flags.getloc_travelmode,
                 terrainFlags:terrainBuilderFlags.map(name=>env.memory.HEAPU8[env.requireGlobal(name)]),
                 reflections:env.captureReflections?.(), extensionIndex, last:extensionCalls[extensionIndex - 1]};
             let retainedSize = size;
@@ -629,6 +633,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                     if (JSON.stringify(env.captureFiles(opened.baseline)) !== pointBeforeWrite.disk)
                         throw new Error('Replay checkpoint changed persistent files');
                 }
+                undoKeyBindings(env, pointBeforeWrite.keyBindings);
                 files = pointBeforeWrite.disk;
                 env.state('rnd').rng_call_count = pointBeforeWrite.rng;
                 for (const [id, value] of pointBeforeWrite.markers)

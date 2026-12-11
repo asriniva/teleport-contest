@@ -23,6 +23,20 @@ export function optionLines(env,counter,writer) {
     });
 }
 
+// Native reset_commands keeps the commands hidden by movement keys until the layout changes.
+export function undoKeyBindings(env, saved) {
+    const base = env.requireGlobal('extcmdlist'), space = env.requireGlobal('cmd.update_rest_on_space.restonspace');
+    const directions = new BigUint64Array(env.memory.buffer, env.requireGlobal('cmd.reset_commands.back_dir_cmd'), 24);
+    const underSpace = env.requireGlobal('cmd.update_rest_on_space.unrestonspace');
+    if (!saved) return {base, space, directions: directions.slice(),
+        underSpace: Number(env.memory.view.getBigUint64(underSpace, true)), changes: [...(env.commandBindingChanges ?? [])]};
+    const relocate = p => !p ? 0 : p === saved.space ? space : base + (p - saved.base);
+    directions.set(saved.directions.map(p => BigInt(relocate(Number(p)))));
+    env.memory.view.setBigUint64(underSpace, BigInt(relocate(saved.underSpace)), true);
+    env.commandBindingChanges = new Map(saved.changes.map(([key, {original, command, layout}]) =>
+        [key, {original: relocate(original), command: relocate(command), layout}]));
+}
+
 export function readOptions(env) {
     const G=gameGlobals(env), f=G('flags','struct flag'), i=G('iflags','struct instance_flags');
     const text=a=>env.memory.readString(a.address);

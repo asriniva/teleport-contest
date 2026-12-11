@@ -234,6 +234,28 @@ async function navigate(session, keys) {
     for (const key of keys) result = await session.step(key);
     return result;
 }
+// A private checkpoint also keeps bindings temporarily hidden by native options.
+{
+    const record = structuredClone(quendor);
+    Object.assign(record.game.parts.global.gameplayFlags, {directionKeyLayout:'numeric keypad',
+        commandBindings:[{key:'h',command:'inventory'}, {key:'j',command:'nothing'},
+            {key:'<space>',command:'search'}, {key:'v',command:'toggle(rest_on_space)'}]});
+    const {session} = await importLivesnap(record), {session:control} = await importLivesnap(record);
+    try {
+        for (const game of [session,control]) {
+            await navigate(game,'Oba\x1b');
+            let option = await game.step('v');
+            while (option.phase === 'prompt') option = await game.step(' ');
+            await navigate(game,'\x12'.repeat(30));
+        }
+        await navigate(session,'\x165\n'+'\x12'.repeat(30)+'31'+ctrlZ);
+        for (const key of 'Obd\x1bvj ')
+            assert.deepEqual(await session.step(key),await control.step(key));
+        const bindings = async game => (await game.exportLivesnap()).game.parts.global.gameplayFlags.commandBindings;
+        assert.deepEqual(await bindings(session),await bindings(control));
+        assert.deepEqual(await session.step('h'),await control.step('h'));
+    } finally { await session.close(); await control.close(); }
+}
 // A level's cemetery can be present before the overview allocates its own copy.
 {
     const {segments} = JSON.parse(readFileSync(new URL('../tests/recordings/native/wizard-bones-pair.session.json',import.meta.url)));
