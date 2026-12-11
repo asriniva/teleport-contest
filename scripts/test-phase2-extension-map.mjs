@@ -367,7 +367,7 @@ try {
             (await reflecting.session.exportLivesnap()).game.parts.global.rng);
     } finally {await copy.session.close();}
 } finally {await reflecting.session.close();}
-// Removing the reflected object reveals both actors beneath its images.
+// Removing the reflected object reveals the actors or floor object beneath its images.
 const actors = structuredClone(initial), actorModule = actors.config.jsModules[0];
 const source = Object.keys(actorModule.files).find(path => path.endsWith('/mirror.mjs'));
 actorModule.files[source] = actorModule.files[source].replace(
@@ -380,6 +380,7 @@ actorModule.files[actorModule.entry] = actorModule.files[actorModule.entry].repl
             await api.consume(id);
             await api.yn('What do you see?');
         } else {
+            if (api.state.get('mirror_rock')) await api.createObject({id:'rock'},31,9);
             const coin = await api.createObject({id:'gold piece'}, 34, 9);
             api.state.set('mirror_coin', coin.oid);
             const targets = [[34,9,31,9], [34,9,32,9]];
@@ -393,8 +394,13 @@ const zombie = Object.values(actors.game.parts[actors.game.manifest.currentLevel
 zombie.position = [31,9];
 zombie.frozenTurns = 24;
 zombie.statuses.canMove = false;
-for (const hallucinating of [false,true]) {
-    if (hallucinating) actors.game.parts.global.hero.properties.hallucination.intrinsic='100';
+for (const [hallucinating,heroMemory] of [[false,true],[true,true],[false,false]]) {
+    actors.game.parts.global.hero.properties.hallucination.intrinsic=hallucinating ? '100' : '0';
+    if (!heroMemory) {
+        actors.game.parts[actors.game.manifest.currentLevel].flags.heroMemory=false;
+        actors.game.parts.global.extensions[moduleState].moduleState.quendor.mirror_rock=true;
+        zombie.position=[46,6];
+    }
     const live = await importLivesnap(actors);
     try {
         await live.session.step('\x12');
@@ -403,7 +409,8 @@ for (const hallucinating of [false,true]) {
         assert.equal(glyphs(image), hallucinating ? ')%' : '$$');
         const saved = await live.session.exportLivesnap(), key = 'org.nethack.reflection-backing-glyphs';
         const level = saved.game.parts[saved.game.manifest.currentLevel];
-        assert.equal(saved.game.manifest.requirements.includes(key),hallucinating);
+        assert.equal(saved.game.manifest.requirements.includes(key),hallucinating || !heroMemory);
+        if (!heroMemory) assert.deepEqual(level.extensions[key].map(row=>row.slice(0,4)),[[34,9,31,9]]);
         if (hallucinating) {
             const rows = level.extensions[key];
             assert.equal(rows.length,2);
@@ -422,7 +429,7 @@ for (const hallucinating of [false,true]) {
         try {
             for (const key of '<y.') {
                 const expected = await live.session.step(key);
-                if (!hallucinating || key === '<') assert.equal(glyphs(expected), hallucinating ? 'D@' : 'Z@');
+                if (!hallucinating || key === '<') assert.equal(glyphs(expected), hallucinating ? 'D@' : heroMemory ? 'Z@' : '*@');
                 assert.deepEqual(await handoff.session.step(key), expected);
             }
             assert.deepEqual((await handoff.session.exportLivesnap()).game.parts, (await live.session.exportLivesnap()).game.parts);

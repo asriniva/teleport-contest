@@ -111,12 +111,13 @@ export function extensionGame(env, scope = {}) {
                 yield* installed().readState(id, current.reflectionState) ?? [];
         }
     }
+    const usesMapMemory = (x,y) => !actorAt(x,y) || env.extensionHeroSenses().hallucinating;
     env.readReflectionBacking = () => {
-        if (!reflections.size || !env.extensionHeroSenses().hallucinating) return;
+        if (!reflections.size) return;
         const rows = new Map();
         for (const [sx,sy,x,y] of declaredReflections()) {
             const key = y*80+x, entry = reflections.get(key);
-            if (entry?.[0] === sx && entry[1] === sy && occupied(sx,sy) && actorAt(x,y)
+            if (entry?.[0] === sx && entry[1] === sy && occupied(sx,sy) && usesMapMemory(x,y)
                 && entry[2] !== undefined && entry[2] !== level.locations[x][y].glyph)
                 rows.set(key, [sx,sy,x,y,glyphRecord(entry[2])]);
         }
@@ -131,20 +132,19 @@ export function extensionGame(env, scope = {}) {
         for (const [sx,sy,x,y] of declaredReflections()) {
             let underlying = call('glyph_at',x,y);
             if (occupied(sx,sy)) {
-                underlying = actorAt(x,y) && !env.extensionHeroSenses().hallucinating
-                    ? undefined : level.locations[x][y].glyph;
+                underlying = usesMapMemory(x,y) ? level.locations[x][y].glyph : undefined;
             }
             reflections.set(y*80+x,[sx,sy,underlying]);
         }
         if (backing === undefined) return;
         const seen = new Set();
-        if (!Array.isArray(backing) || !backing.length || !env.extensionHeroSenses().hallucinating)
+        if (!Array.isArray(backing) || !backing.length)
             throw TypeError('Invalid reflection backing');
         for (const row of backing) {
             if (!Array.isArray(row) || row.length !== 5) throw TypeError('Invalid reflection backing row');
             const [sx,sy,x,y,glyph] = row, key = y*80+x, entry = reflections.get(key);
             if (!inMap(sx,sy) || !inMap(x,y) || entry?.[0] !== sx || entry[1] !== sy
-                || seen.has(key) || !occupied(sx,sy) || !actorAt(x,y))
+                || seen.has(key) || !occupied(sx,sy) || entry[2] === undefined)
                 throw TypeError('Invalid reflection backing coordinates');
             const number = glyphNumber(glyph);
             if (number === entry[2] || !isDeepStrictEqual(glyphRecord(number),glyph))
