@@ -174,6 +174,8 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
         const {fountainCount, sinkCount, temperature} = level.flags;
         requireValue(fountainCount <= 255 && sinkCount <= 255 && temperature >= -128 && temperature <= 127,
             'level flags outside native byte range');
+        const deadline = BigInt(level.flags.stasisUntilMove);
+        requireValue(BigInt.asIntN(64, deadline) === deadline, 'level stasis deadline outside native range');
         const memory = level.map.memory;
         requireValue(!memory.objectColor?.some((color, i) => color !== null && memory.object?.[i] == null),
             'remembered object color without an object');

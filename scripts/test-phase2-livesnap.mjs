@@ -9,9 +9,11 @@ const base = await load('base.livesnap.json');
 {
     const record = structuredClone(base), flags = record.game.parts['level:1'].flags;
     for (const [key, invalid, valid] of [['fountainCount',256,255], ['sinkCount',256,255],
-        ['temperature',128,127], ['temperature',-129,-128]]) {
+        ['temperature',128,127], ['temperature',-129,-128],
+        ['stasisUntilMove','9223372036854775808','9223372036854775807'],
+        ['stasisUntilMove','-9223372036854775809','-9223372036854775808']]) {
         flags[key] = invalid;
-        await assert.rejects(importLivesnap(record), /level flags outside native byte range/);
+        await assert.rejects(importLivesnap(record), /level (flags outside native byte range|stasis deadline outside native range)/);
         flags[key] = valid;
         const {session} = await importLivesnap(record);
         try { assert.equal((await session.exportLivesnap()).game.parts['level:1'].flags[key], valid); }
