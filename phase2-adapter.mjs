@@ -479,7 +479,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 const env = opened.program.environment;
                 env.resumeMoreInput = env.resumeCountInput = env.resumeLineInput = env.resumePositionInput = undefined;
                 files = prior.files;
-                checkedRead = { command: true, frame: point.frame, rng: point.rng, offset: point.end, park: prior.end < point.end };
+                checkedRead = { command: true, frame: point.frame, rng: point.rng, offset: point.end, park: prior.end < point.end,
+                    checkpoint: prior === point ? restoreCommand : undefined };
                 restored = true;
                 break;
             }
@@ -810,7 +811,9 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 if (!resumingHook && canCaptureCommand()
                     && (!retry || usesExtensions() || ++commandsSinceCapture >= 4 || beginsCount)) {
                     commandsSinceCapture = 0;
-                    retry = captureCommand(opened.program);
+                    const checkpoint = checkedRead?.checkpoint;
+                    retry = checkpoint && (recentCommands.get(point) === checkpoint || spacedCommands.get(point) === checkpoint)
+                        ? checkpoint.restore : captureCommand(opened.program);
                     alteredAllocationLayout = true;
                     retryOffset = nextKey;
                     retryExtensionIndex = extensionIndex;
