@@ -68,7 +68,7 @@ export function serializeLivesnap(program,config,{inputSequence=0,screen}={}) {
     const overviewFallbacks = [];
     for(const part of parts.values()){
         const memory=world.knowledge.levelOverview[part.levelId];
-        if(memory && part.entities.cemetery && memory.finalRestingPlaces==null){
+        if(memory && part.entities.cemetery?.length && memory.finalRestingPlaces==null){
             overviewFallbacks.push(part.levelId);
             memory.finalRestingPlaces=structuredClone(part.entities.cemetery);
         }

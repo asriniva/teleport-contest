@@ -214,7 +214,7 @@ export function validateLivesnap(record, config = record?.config) {
                 value.levels.length && new Set(value.levels).size === value.levels.length, 'overview cemetery levels');
             for (const id of value.levels) {
                 const graves = parts[id]?.entities?.cemetery, places = overview[id]?.finalRestingPlaces;
-                requireValue(typeof id === 'string' && graves?.length && places?.length === graves.length &&
+                requireValue(typeof id === 'string' && Array.isArray(graves) && places?.length === graves.length &&
                     graves.every((g,i) => g.who === places[i].who && g.deathReason === places[i].deathReason &&
                         g.deathDatetime === places[i].deathDatetime && !!g.known === !!places[i].known &&
                         g.position.every((n,j) => n === places[i].position[j])), 'overview cemetery fallback');

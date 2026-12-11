@@ -1208,6 +1208,21 @@ for (const damage of [
 // An imported landmark changes the native map display at its square while
 // preserving the underlying memory glyph. Exercise the normal public adapter.
 const quendor = await load('quendor.livesnap.json');
+{
+    const record = structuredClone(quendor);
+    record.game.parts['level:1'].entities.cemetery = [];
+    const key = 'org.nethack.overview-cemetery-fallback';
+    record.game.parts.global.extensions[key] = {levels:['level:1']};
+    record.game.parts.global.knowledge.levelOverview['level:1'].finalRestingPlaces = [];
+    record.game.manifest.requirements.push(key);
+    const {session} = await importLivesnap(record);
+    try {
+        const saved = await session.exportLivesnap();
+        assert.deepEqual(saved.game.manifest.requirements, quendor.game.manifest.requirements);
+        const copy = await importLivesnap(saved);
+        await copy.session.close();
+    } finally { await session.close(); }
+}
 for (const change of [{generationProbability:1}, {material:'plastic'}, {descriptionSource:'sack'}, {unidentifiedDescription:'bag'}]) {
     const record = structuredClone(quendor);
     Object.assign(record.game.parts.global.staticOverlays.objectDefinitions['mod:quendor:jeweled_egg'],change);
