@@ -13,7 +13,7 @@ import { decodeNativeText, encodeNativeText, delayedShapeChanges, enumIndex, enu
 import { cemeteryBytesExtension, levelFlags, writeLevelFeatures, writeMap } from './livesnap-level.js';
 import { transferHero } from './livesnap-hero.js';
 import { messageBytesExtension, restoreUtf8Shadow, wishBytesExtension, writePresentation } from './livesnap-presentation.js';
-import { ttyOptionsExtension, mapOptionsExtension, wizardOptionFields, wizardOptionsExtension, writeOptions } from './livesnap-options.js';
+import { crashOptionsExtension, writeCrashOptions, ttyOptionsExtension, mapOptionsExtension, wizardOptionFields, wizardOptionsExtension, writeOptions } from './livesnap-options.js';
 import { tutorialAlignmentCache, writeContext } from './livesnap-context.js';
 import { annotationBytesExtension, fruitBytesExtension, nativeSpelling, overviewFallbackExtension, transferWorld, typeNameBytesExtension } from './livesnap-world.js';
 import { validateDocuments, validateReferences } from './livesnap-validation.js';
@@ -655,6 +655,8 @@ export function restoreLivesnap(program,saved,record,resumeModuleLoad=false) {
             }
         }
     }
+    const crashOptions=saved.global.extensions?.[crashOptionsExtension];
+    if (crashOptions) writeCrashOptions(env,crashOptions);
     const ttyOptions=saved.global.extensions?.[ttyOptionsExtension];
     if (ttyOptions) gameGlobals(env)('flags','struct flag').null=Number(ttyOptions.nullPadding);
     const mapOptions=saved.global.extensions?.[mapOptionsExtension];

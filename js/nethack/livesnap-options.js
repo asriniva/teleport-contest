@@ -4,8 +4,27 @@ import { decodeNativeText, encodeNativeText, enumKey, enumIndex, enums, gameGlob
 
 // Option names from optlist.h and their fields in struct instance_flags.
 export const wizardOptionsExtension = 'org.nethack.wizard-options';
+export const crashOptionsExtension = 'org.nethack.crash-options';
 export const ttyOptionsExtension = 'org.nethack.tty-options';
 export const mapOptionsExtension = 'org.nethack.map-options';
+const crashTextOptions = ['crash_email','crash_name'];
+
+export function readCrashOptions(env) {
+    const gc=gameGlobals(env)('gc'), state={crash_urlmax:gc.crash_urlmax};
+    for (const key of crashTextOptions) state[key]=gc[key] ? env.memory.readString(Number(gc[key])) : null;
+    return state;
+}
+
+export function writeCrashOptions(env, state) {
+    const gc=gameGlobals(env)('gc');
+    for (const key of crashTextOptions) {
+        if (!Object.hasOwn(state,key)) continue;
+        if (gc[key]) env.memory.free(Number(gc[key]));
+        gc[key]=state[key]===null ? 0 : env.memory.cstring(state[key]);
+    }
+    if (Object.hasOwn(state,'crash_urlmax')) gc.crash_urlmax=state.crash_urlmax;
+}
+
 export function readMapOptionState(env) {
     const G=gameGlobals(env), options=G('go');
     return {backgroundColors:Boolean(G('iflags','struct instance_flags').bgcolors),

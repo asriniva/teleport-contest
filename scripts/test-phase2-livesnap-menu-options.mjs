@@ -3,6 +3,26 @@ import { readFile } from 'node:fs/promises';
 import { createSession, importLivesnap } from '../phase2-adapter.mjs';
 
 const base=JSON.parse(await readFile(new URL('../phase2/example/base.livesnap.json',import.meta.url)));
+{
+    const config={...base.config,nethackrc:base.config.nethackrc+'\nOPTIONS=crash_name:Launch,crash_urlmax:75\n'};
+    const {session}=await createSession(config), key='org.nethack.crash-options', menu='#optionsfull\n>>>>>';
+    async function play(s,keys) { let o; for (const k of keys) o=await s.step(k); return o; }
+    try {
+        await play(session,' ');
+        assert.equal((await session.exportLivesnap()).game.parts.global.extensions[key],undefined);
+        for (const [item,value] of [['c','runner@example.invalid'],['d','Rowan'],['e','180']])
+            await play(session,menu+item+'\n'+value+'\n');
+        await play(session,'s');
+        const saved=await session.exportLivesnap(), copy=await importLivesnap(saved);
+        try {
+            assert.deepEqual(saved.game.parts.global.extensions[key],{crash_email:'runner@example.invalid',crash_name:'Rowan',crash_urlmax:180});
+            for (const k of menu+'\x1b\x1a#redo\n') assert.deepEqual(await copy.session.step(k),await session.step(k));
+            assert.deepEqual(await copy.session.exportLivesnap(),await session.exportLivesnap());
+        } finally { await copy.session.close(); }
+        saved.game.parts.global.extensions[key].crash_urlmax=74;
+        await assert.rejects(importLivesnap(saved),/Invalid Livesnap crash options/);
+    } finally { await session.close(); }
+}
 for (const enabled of [true,false]) {
     const config={...base.config,nethackrc:base.config.nethackrc+'\nOPTIONS='+(enabled?'':'!')+'null\nBIND=~:toggle(null)\n'};
     const {session}=await createSession(config), key='org.nethack.tty-options';

@@ -1,7 +1,7 @@
 import { createNativeMessageFilter } from './native/message-filter.js';
 import { nativeStateFor } from './native/state-bridge.js';
 import { createNativeRecordViews } from './native/record-views.js';
-import { readMapOptionState, readWizardOptions } from './livesnap-options.js';
+import { readCrashOptions, readMapOptionState, readWizardOptions } from './livesnap-options.js';
 // Unchanged OPTIONS adapter owns its initializer tables and option policies.
 import abi from './options-abi.json' with { type: 'json' };
 import records from './records.json' with { type: 'json' };
@@ -225,6 +225,7 @@ export function enableOptions(environment, layouts) {
             initialize();
             if (environment.phase2) {
                 environment.configuredWizardOptions = readWizardOptions(environment);
+                environment.configuredCrashOptions = readCrashOptions(environment);
                 environment.configuredNullPadding = Boolean(nativeViews.record('struct flag', environment.requireGlobal('flags')).null);
                 environment.configuredMapOptions = readMapOptionState(environment);
                 const fruit = nativeViews.record('struct instance_globals_f', environment.requireGlobal('gf')).ffruit;

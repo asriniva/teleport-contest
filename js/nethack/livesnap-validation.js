@@ -1,7 +1,7 @@
 // Compile the assertions actually used by the version-1 interchange schema.
 // The supplied module catalogue extends object and monster enums by base type.
 import { reflectionBacking } from './livesnap-glyph.js';
-import { ttyOptionsExtension, mapOptionsExtension, wizardOptionFields, wizardOptionsExtension } from './livesnap-options.js';
+import { crashOptionsExtension, ttyOptionsExtension, mapOptionsExtension, wizardOptionFields, wizardOptionsExtension } from './livesnap-options.js';
 import { mapDescriptionExtension } from './map-descriptions.js';
 import { cemeteryBytesExtension, engravingBytesExtension, validateEngravingBytes } from './livesnap-level.js';
 import { customerNameBytes, monsterNameBytes, objectNameBytes, saddleHistory } from './livesnap-entities.js';
@@ -221,6 +221,18 @@ export function validateReferences(manifest,parts) {
     for(const timer of Object.values(parts.global.entities.timers??{}))
         if(timer.kind==='level' && !onMap(timer.target.position))throw TypeError('Invalid Livesnap timer position '+timer.id);
     function checkKitExtensionOwner(value,owner,part) {
+        if (Object.hasOwn(value,crashOptionsExtension)) {
+            const state=value[crashOptionsExtension];
+            if (owner!==global || !state || typeof state!=='object' || !Object.keys(state).length)
+                throw TypeError('Invalid Livesnap crash options');
+            for (const [key,v] of Object.entries(state)) {
+                if (key==='crash_urlmax' && Number.isInteger(v) && (v===-1 || (v>=75 && v<=2147483647))) continue;
+                // parseoptions accepts at most BUFSZ/2 native bytes in one option.
+                if ((key==='crash_email' || key==='crash_name') &&
+                    (v===null || (typeof v==='string' && v.length<=128 && !/[^\x01-\xff]/.test(v)))) continue;
+                throw TypeError('Invalid Livesnap crash options');
+            }
+        }
         if (Object.hasOwn(value,ttyOptionsExtension)) {
             const state = value[ttyOptionsExtension];
             if (owner !== global || typeof state?.nullPadding !== 'boolean' || Object.keys(state).length !== 1)
