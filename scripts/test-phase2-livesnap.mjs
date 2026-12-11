@@ -115,6 +115,11 @@ for (const n of [-2147483649,2147483648]) {
     context.makeObjectTrapWarningCount = n;
     await assert.rejects(importLivesnap(record), /makeObjectTrapWarningCount outside native range/);
 }
+{
+    const record = structuredClone(base);
+    record.game.parts.global.hero.conduct.reserved1 = -1;
+    await assert.rejects(() => importLivesnap(record), /negative undo count/);
+}
 for (const field of ['reserved2', 'reserved3', 'reserved4']) {
     const record = structuredClone(base);
     record.game.parts.global.hero.conduct[field] = 17;

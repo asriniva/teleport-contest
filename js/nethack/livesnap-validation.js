@@ -18,7 +18,8 @@ const punishmentMask = ballBit | chainBit;
 const weaponBit = maskFor(['primary weapon']), monsterMask = maskFor(monsterAggregateFlags);
 
 function validateHero(hero, objects, travel) {
-    const {reserved2, reserved3, reserved4} = hero.conduct;
+    const {reserved1, reserved2, reserved3, reserved4} = hero.conduct;
+    if (reserved1 < 0) throw TypeError('Invalid Livesnap negative undo count');
     if (reserved2 || reserved3 || reserved4) throw TypeError('Invalid Livesnap reserved conduct counter');
     const transition = hero.destinationType;
     const pending = transition.mechanism !== 'ordinary' || transition.removePortal || transition.deferred;
