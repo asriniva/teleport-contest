@@ -67,7 +67,7 @@ export function installExtensions(choices, namespaces, host, recordStateWrite, o
         const ns = namespaces.get(id);
         if (typeof ns?.install !== 'function') throw new TypeError(id + ': missing install(api)');
         const namespace = ns.content?.namespace ?? null;
-        if (namespace !== null && (!segments.test(namespace) || owners.has(namespace)))
+        if (namespace !== null && (typeof namespace !== 'string' || !segments.test(namespace) || owners.has(namespace)))
             throw new TypeError(id + ': invalid or duplicate namespace');
         if (namespace !== null) owners.add(namespace);
         modules.push({id, version, namespace});
