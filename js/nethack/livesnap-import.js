@@ -75,7 +75,7 @@ export function sameModule(installed, saved) {
             typeof saved.files[name] === 'string' && installed.files[name] === saved.files[name]);
 }
 
-export function validateLivesnap(record, config = record?.config, {ownedLevels = false} = {}) {
+export function validateLivesnap(record, config = record?.config, {ownedLevels = false, privateLevelSchemas} = {}) {
     requireValue(closed(record, ['format', 'config', 'settings', 'game']) &&
         record.format === 'mazes-phase2-session-3', 'session envelope');
     const saved = record.config;
@@ -141,7 +141,7 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
     const presentation = own(manifest, 'presentation')
         ? part(manifest.presentation, 'presentation', 'nethack-livesnap-presentation-1') : undefined;
     requireValue(Object.keys(parts).length === seen.size, 'unlisted parts');
-    validateDocuments(manifest,global,levels,presentation);
+    validateDocuments(manifest,global,levels,presentation,privateLevelSchemas);
     requireValue(global.player.gameSeed === String(saved.seed), 'player game seed');
     const lua = global.rng.lua;
     requireValue(Object.entries(reservedLuaStream(saved.seed)).every(([key,value]) => Array.isArray(value)

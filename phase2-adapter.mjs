@@ -263,7 +263,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     let redoEditor, editorFrames, tipCounts, parked = false;
     let replayPoints = [], nextDeparture = 0, nextPeriodic;
     // Charge a shared config or level document once, including after a checkpoint is evicted.
-    const sharedSizes = new WeakMap();
+    const sharedSizes = new WeakMap(), privateLevelSchemas = new WeakMap();
     function retainedSize(points) {
         let size = 0;
         const seen = new Set();
@@ -356,7 +356,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                     sharedSizes.set(previous, levelText.length);
                 }
             }
-            const parts = validateLivesnap(record, config, {ownedLevels:true});
+            const parts = validateLivesnap(record, config, {ownedLevels:true, privateLevelSchemas});
             parts.messageWriteSlot = messageHistoryWriteSlot(env);
             parts.utf8Shadow = utf8Shadow;
             if (env.memory.HEAPU8[env.requireGlobal('clipping')])

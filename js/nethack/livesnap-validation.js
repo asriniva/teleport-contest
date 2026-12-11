@@ -134,7 +134,7 @@ function compile(modules) {
     return Object.fromEntries(['manifest','globalDocument','levelDocument','presentationDocument'].map(key=>[key,validator(schema.$defs[key])]));
 }
 let standard, lastModuleSchema;
-export function validateDocuments(manifest, global, levels, presentation) {
+export function validateDocuments(manifest, global, levels, presentation, privateLevelSchemas) {
     const modules=global.extensions?.['ai.mazesofmenace.phase2.modules.v1'];
     let checks;
     if (modules) {
@@ -143,7 +143,11 @@ export function validateDocuments(manifest, global, levels, presentation) {
         checks=lastModuleSchema.checks;
     } else checks=standard??=compile();
     for(const [kind,doc] of [['manifest',manifest],['globalDocument',global],...levels.map(level=>['levelDocument',level])]){
-        if(!checks[kind](doc))throw TypeError('Invalid Livesnap schema for '+(doc.partId??kind));
+        const check=checks[kind];
+        // Private checkpoints share level documents only after comparing their serialized contents.
+        if(kind==='levelDocument' && privateLevelSchemas?.get(doc)===check)continue;
+        if(!check(doc))throw TypeError('Invalid Livesnap schema for '+(doc.partId??kind));
+        if(kind==='levelDocument')privateLevelSchemas?.set(doc,check);
     }
     if(presentation && !checks.presentationDocument(presentation))throw TypeError('Invalid Livesnap schema for presentation');
 }
