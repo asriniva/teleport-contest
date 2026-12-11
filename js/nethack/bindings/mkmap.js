@@ -49,19 +49,18 @@ export function createMkmapEnvironment(services, layout) {
         }
         return result;
     }
+    class Terrain {
+        constructor(at) { this.address = at; }
+        get typ() { return view().getInt8(this.address + layout.terrainType); }
+        set typ(value) { view().setInt8(this.address + layout.terrainType, value); }
+    }
+    for (const [index, field] of ['roomno', 'lit', 'edge', 'icedpool'].entries())
+        Object.defineProperty(Terrain.prototype, field, {
+            get() { return services.terrainBit(this.address, index); },
+            set(value) { services.setTerrainBit(this.address, index, value); },
+        });
     function terrain(x, y) {
-        const at = global(0) + layout.levlOffset + (x * layout.ROWNO + y) * layout.terrainSize;
-        const result = {
-            address: at,
-            get typ() { return view().getInt8(at + layout.terrainType); },
-            set typ(value) { view().setInt8(at + layout.terrainType, value); },
-        };
-        for (const [index, field] of ['roomno', 'lit', 'edge', 'icedpool'].entries())
-            Object.defineProperty(result, field, {
-                get() { return services.terrainBit(at, index); },
-                set(value) { services.setTerrainBit(at, index, value); },
-            });
-        return result;
+        return new Terrain(global(0) + layout.levlOffset + (x * layout.ROWNO + y) * layout.terrainSize);
     }
     function coord(value) {
         const at = address(value);
