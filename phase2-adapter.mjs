@@ -7,7 +7,7 @@ import { canonicalRng, decodeFrame } from './js/phase2-observation.js';
 import { enableLevelCapture, serializeLivesnap } from './js/nethack/livesnap-export.js';
 import { captureUtf8Shadow, captureUndoStatus, messageHistoryWriteSlot } from './js/nethack/livesnap-presentation.js';
 import { undoLightState } from './js/nethack/livesnap-queues.js';
-import { isLevelTravelKey, undoKeyBindings } from './js/nethack/livesnap-options.js';
+import { mayStartLevelTravel, undoKeyBindings } from './js/nethack/livesnap-options.js';
 import { gameGlobals } from './js/nethack/livesnap-state.js';
 
 import { createCallbackHistory, canReplayEffect } from './js/nethack/extension-callback-history.js';
@@ -261,7 +261,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             if (!history[position].options.enabled) return;
             // On the first level, wait for a possible departure before serializing a periodic checkpoint.
             const env = opened.program.environment;
-            if (!exportedText && !env.livesnapLevels.size && (!key || !isLevelTravelKey(env, recorderKey(key.charCodeAt(0))))) return;
+            if (!exportedText && !env.livesnapLevels.size && (!key || !mayStartLevelTravel(env, recorderKey(key.charCodeAt(0))))) return;
         }
         if (!exportedText) {
             nextDeparture = nextKey + 96;

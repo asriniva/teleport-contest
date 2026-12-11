@@ -23,7 +23,7 @@ export function optionLines(env,counter,writer) {
     });
 }
 
-export function isLevelTravelKey(env, byte) {
+export function mayStartLevelTravel(env, byte) {
     const fields = cmdAbi.records.Cmd_bind.fields, view = env.memory.view;
     const pointer = at => Number(view.getBigUint64(at, true));
     for (let at = Number(gameGlobals(env)('gc').Cmd.cmdbinds); at; at = pointer(at + fields.next.offset)) {
@@ -31,7 +31,7 @@ export function isLevelTravelKey(env, byte) {
         const command = pointer(at + fields.cmd.offset);
         if (!command) return false;
         const name = env.memory.readString(pointer(command + cmdAbi.records.ext_func_tab.fields.ef_txt.offset));
-        return name === 'up' || name === 'down' || name === 'wizlevelport';
+        return name === '#' || name === 'up' || name === 'down' || name === 'wizlevelport';
     }
     return false;
 }
