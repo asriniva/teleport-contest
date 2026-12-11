@@ -713,6 +713,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         env.lineInputExhausted = waiting;
         let restoringReplayPoint = false;
         env.replayingPastFrame = () => !restoringReplayPoint && nextKey < keys.length && !(checkedRead && nextKey === (checkedRead.offset ?? keys.length - 1));
+        env.state('rnd').discardHistoricalLog = env.replayingPastFrame;
         env.positionInputOffset = () => nextKey;
         env.onHistoryCommand = onHistoryCommand;
         files = undefined;
