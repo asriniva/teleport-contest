@@ -418,6 +418,24 @@ for (const [configured, saved, shown] of [
     }finally{await session.close();}
 }
 {
+    // The shop stores the hero's 31-byte name even when UTF-8 ends mid-character.
+    const path = new URL('../tests/recordings/native/shop-billing.session.json',import.meta.url);
+    const [{moves,steps,...config}] = JSON.parse(await readFile(path)).segments;
+    const name = 'N'.repeat(30)+'é';
+    const {session} = await createSession({...config,nethackrc:config.nethackrc+'OPTIONS=name:'+name+'\n'});
+    try {
+        const keys = moves.slice('David\r'.length);
+        await advance(session,keys.slice(0,340));
+        const record = await session.exportLivesnap(), level = record.game.parts[record.game.manifest.currentLevel];
+        const shop = Object.values(level.entities.monsters).find(mon => mon.extra.shopkeeper)?.extra.shopkeeper;
+        assert.equal(shop?.customerName,'N'.repeat(30)+'\uFFFD');
+        const copy = await importLivesnap(record);
+        try {
+            for (const key of keys.slice(340)) assert.deepEqual(await copy.session.step(key),await session.step(key));
+        } finally { await copy.session.close(); }
+    } finally { await session.close(); }
+}
+{
     for(const change of [
         level=>level.roomOrder.pop(),
         level=>level.roomOrder.reverse(),

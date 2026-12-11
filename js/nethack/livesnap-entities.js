@@ -1,4 +1,5 @@
 import { createNativeRecordViews } from './native/record-views.js';
+import { nativeSpelling } from './livesnap-world.js';
 import { readSavedTerrain, writeSavedTerrain } from './livesnap-level.js';
 import { enums, enumIndex, enumKey, gameGlobals, decodeNativeText, encodeNativeText, savedLedger } from './livesnap-state.js';
 
@@ -414,7 +415,8 @@ function monsterExtra(env,c,row,writing,allocate,commandContext){
         transfer(p,r,{breakSequence:'break_seq',visitCount:'visitct'},writing);
         for(const [name,f] of [['customerName','customer'],['shopkeeperName','shknam']]){
             if(writing){
-                const bytes=encodeNativeText(r[name]);
+                const player = name === 'customerName' ? env.memory.readString(gameGlobals(env)('svp').plname.address) : undefined;
+                const bytes=nativeSpelling(r[name],player);
                 if(bytes.includes('\0'))throw Error('Invalid Livesnap '+name);
                 if(bytes.length>=p[f].length)throw Error('Shopkeeper name too long');
                 env.memory.writeString(p[f].address,bytes);
