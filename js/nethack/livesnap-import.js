@@ -13,7 +13,7 @@ import { levelFlags, writeLevelFeatures, writeMap } from './livesnap-level.js';
 import { transferHero } from './livesnap-hero.js';
 import { restoreUtf8Shadow, writePresentation } from './livesnap-presentation.js';
 import { writeOptions } from './livesnap-options.js';
-import { writeContext } from './livesnap-context.js';
+import { tutorialAlignmentCache, writeContext } from './livesnap-context.js';
 import { overviewFallbackExtension, transferWorld } from './livesnap-world.js';
 import { validateDocuments, validateReferences } from './livesnap-validation.js';
 import { installQueues, savedLevelQueues, validateTimers, validateLights } from './livesnap-queues.js';
@@ -180,6 +180,18 @@ export function validateLivesnap(record, config = record?.config) {
     }
     let emptyEntityExtras;
     for (const part of Object.values(parts)) {
+        if (own(part.extensions ?? {}, tutorialAlignmentCache)) {
+            const cache = part.extensions[tutorialAlignmentCache], context = global.commandContext;
+            requireValue(part === global && closed(cache, ['monsterAlignmentCacheMove'], ['monsterAlignmentCacheSpecialLevel'])
+                && typeof cache.monsterAlignmentCacheMove === 'string' && /^[1-9][0-9]{0,18}$/.test(cache.monsterAlignmentCacheMove)
+                && (!own(cache, 'monsterAlignmentCacheSpecialLevel') || Object.values(global.dungeon.specialLevels ?? {})
+                    .some(level => level.level === cache.monsterAlignmentCacheSpecialLevel))
+                && !BigInt(context.monsterAlignmentCacheMove ?? 0) && !context.monsterAlignmentCacheSpecialLevel,
+                'tutorial alignment cache');
+            const cached = BigInt(cache.monsterAlignmentCacheMove), move = BigInt(global.time.moves), suspension = global.tutorial?.suspension;
+            requireValue(cached <= 0x7fffffffffffffffn && cached !== move && (cached > move || (suspension && cached >= BigInt(suspension.moves))),
+                'unreachable tutorial alignment cache move');
+        }
         if (own(part.extensions ?? {}, emptyExtrasExtension)) {
             const value = part.extensions[emptyExtrasExtension];
             requireValue(part === global && closed(value,['entities']) && Array.isArray(value.entities) &&
@@ -526,7 +538,7 @@ export function restoreLivesnap(program,saved,record,resumeModuleLoad=false) {
     }
     program.commandState.turn.mvl_change=delayedShapeChanges.indexOf(saved.global.history.pendingDelayedShapeChange ?? 'none');
     writeOptions(env,saved.global.gameplayFlags);
-    writeContext(env,saved.global.commandContext,actors);
+    writeContext(env,saved.global.commandContext,actors,saved.global.extensions?.[tutorialAlignmentCache]);
     env.memory.HEAPU8[env.requireGlobal('options.undo')]=Number(record.settings.historyEnabled);
     const notices = gameGlobals(env)('a11y','struct accessibility_data');
     const hero = saved.displayedPower === undefined ? null : gameGlobals(env)('u','struct you');

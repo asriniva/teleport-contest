@@ -1396,7 +1396,11 @@ assert.ok(suspended.hero.inventory.length && suspended.hero.equipment.primaryWea
 for(const id of suspended.hero.inventory)assert.equal(tutorialRecord.game.parts.global.entities.objects[id].placement.kind,'free');
 const tutorialCopy=await importLivesnap(tutorialRecord);
 assert.deepEqual((await tutorialCopy.session.exportLivesnap()).game.parts.global.tutorial,tutorialRecord.game.parts.global.tutorial);
-for(const key of '#quit\ny    i\x1b...')assert.deepEqual(await tutorialCopy.session.step(key),await tutorial.session.step(key));
+for(const key of '#quit\ny ')assert.deepEqual(await tutorialCopy.session.step(key),await tutorial.session.step(key));
+// Returning to move 1 makes the tutorial's earlier monster alignment cache current again.
+const returnedContext=async session=>(await session.exportLivesnap()).game.parts.global.commandContext;
+assert.deepEqual(await returnedContext(tutorialCopy.session),await returnedContext(tutorial.session));
+for(const key of '   i\x1b...')assert.deepEqual(await tutorialCopy.session.step(key),await tutorial.session.step(key));
 const afterTutorial=await tutorialCopy.session.exportLivesnap();
 assert.equal(afterTutorial.game.parts.global.player.preferredPet,'pony');
 assert.deepEqual(afterTutorial.game.manifest.levels.map(level=>level.levelId),['level:1']);
