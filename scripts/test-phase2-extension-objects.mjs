@@ -11,6 +11,8 @@ for(const [from,to,error] of [
     ["name: 'grue'","name: 'PRIEST'",/Invalid extension name PRIEST/],
     ["killer: 'grue'","killer: 'bad:name'",/Invalid monster killer name/],
     ["sound: 'silent'","sound: null",/Invalid extension type value/],
+    ["attacks: []","attacks: null",/Invalid monster attack list/],
+    ["attacks: []","attacks: [null]",/Invalid monster attack record/],
     ["color: 'black'","color: '7garbage'",/Invalid monster color/],
 ]){
     const config=structuredClone(saved.config), module=config.jsModules[0];

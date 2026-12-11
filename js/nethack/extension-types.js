@@ -35,10 +35,12 @@ function modifyMonster(mon, spec) {
         if(new Set(spec.resistances).size!==spec.resistances.length)throw Error('Duplicate monster resistance');
         mon.mresists=spec.resistances.reduce((bits,key)=>bits | 1<<indexOf(resist,key),0);
     }
-    if(spec.attacks){
+    if(spec.attacks!==undefined){
+        if(!Array.isArray(spec.attacks))throw Error('Invalid monster attack list');
         number(spec.attacks.length,0,mon.mattk.length);
         for(let i=0;i<mon.mattk.length;i++){
             const a=spec.attacks[i];
+            if(i<spec.attacks.length && (!a || typeof a!=='object' || Array.isArray(a)))throw Error('Invalid monster attack record');
             Object.assign(mon.mattk[i],{aatyp:a?number(attacks[a.type],0,255):0,
                 adtyp:a?number(damage[a.damage??'physical'],0,255):0,
                 damn:a?number(a.dice,0,100):0,damd:a?number(a.sides,0,100):0});
