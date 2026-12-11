@@ -80,7 +80,10 @@ function compile(modules) {
         const match=value=>check(value);
         cache.set(node,match);
         const tests=[];
-        if(node.type==='number')tests.push(Number.isFinite);
+        if(node.type==='integer'){
+            const min=node.minimum??-Infinity, max=node.maximum??Infinity;
+            tests.push(v=>Number.isInteger(v) && v>=min && v<=max);
+        }else if(node.type==='number')tests.push(Number.isFinite);
         else if(node.type){
             const types=Array.isArray(node.type)?node.type:[node.type];
             tests.push(v=>types.includes(jsonType(v)) || (types.includes('integer') && Number.isInteger(v)));
@@ -113,7 +116,7 @@ function compile(modules) {
             (v.length===decimalMax.length && v<=decimalMax));
         if(node.minLength!==undefined||node.maxLength!==undefined)tests.push(v=>typeof v!=='string'||
             ([...v].length>=(node.minLength??0) && [...v].length<=(node.maxLength??Infinity)));
-        if(node.minimum!==undefined||node.maximum!==undefined)tests.push(v=>typeof v!=='number'||
+        if(node.type!=='integer' && (node.minimum!==undefined||node.maximum!==undefined))tests.push(v=>typeof v!=='number'||
             (v>=(node.minimum??-Infinity) && v<=(node.maximum??Infinity)));
         if(node.items || node.minItems!==undefined || node.maxItems!==undefined || node.uniqueItems){
             const item=node.items?validator(node.items):()=>true;
