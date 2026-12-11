@@ -5,7 +5,7 @@ import { captureCommand } from './js/nethack/command-checkpoint.js';
 import { CExit } from './js/nethack/functions.js';
 import { canonicalRng, decodeFrame } from './js/phase2-observation.js';
 import { enableLevelCapture, serializeLivesnap } from './js/nethack/livesnap-export.js';
-import { captureUndoStatus, messageHistoryWriteSlot } from './js/nethack/livesnap-presentation.js';
+import { captureUtf8Shadow, captureUndoStatus, messageHistoryWriteSlot } from './js/nethack/livesnap-presentation.js';
 import { gameGlobals } from './js/nethack/livesnap-state.js';
 
 import { createCallbackHistory, canReplayEffect } from './js/nethack/extension-callback-history.js';
@@ -273,7 +273,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 inputSequence:BigInt(checkpoint?.game.manifest.checkpoint.inputSequence ?? 0) + BigInt(nextKey)});
             const crash = gameGlobals(env)('gc');
             const crashText = crashTextOptions.map(name => crash[name] ? env.memory.readString(crash[name]) : null);
-            const booleanOptions = env.booleanOptionValues(), size = text.length + disk.length + 2 * booleanOptions.length
+            const utf8Shadow = captureUtf8Shadow(env);
+            const booleanOptions = env.booleanOptionValues(), size = text.length + disk.length + (utf8Shadow?.byteLength ?? 0) + 2 * booleanOptions.length
                 + crashText.reduce((length, value) => length + (value?.length ?? 0), 0);
             if (size > exportBudget || (exportedText && replayPoints.length && replayPoints[0].size + size > exportBudget)) return;
             const record = JSON.parse(text), previousConfig = replayPoints[0]?.record.config;
@@ -283,6 +284,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             // A public cemetery fallback can precede NetHack's own overview allocation.
             parts.overviewFallbacks = overviewFallbacks;
             parts.messageWriteSlot = messageHistoryWriteSlot(env);
+            parts.utf8Shadow = utf8Shadow;
             if (env.memory.HEAPU8[env.requireGlobal('clipping')])
                 parts.mapClip = Object.fromEntries(clipBounds.map(name => [name,env.memory.view.getInt32(env.requireGlobal(name),true)]));
             captureUndoStatus(env, parts);

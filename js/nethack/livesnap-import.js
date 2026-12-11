@@ -11,7 +11,7 @@ import { createNativeRecordViews } from './native/record-views.js';
 import { decodeNativeText, delayedShapeChanges, enumIndex, enums, gameGlobals, writeRng, savedLedger } from './livesnap-state.js';
 import { levelFlags, writeLevelFeatures, writeMap } from './livesnap-level.js';
 import { transferHero } from './livesnap-hero.js';
-import { writePresentation } from './livesnap-presentation.js';
+import { restoreUtf8Shadow, writePresentation } from './livesnap-presentation.js';
 import { writeOptions } from './livesnap-options.js';
 import { writeContext } from './livesnap-context.js';
 import { transferWorld } from './livesnap-world.js';
@@ -461,9 +461,11 @@ export function restoreLivesnap(program,saved,record,resumeModuleLoad=false) {
     const hero = saved.displayedPower === undefined ? null : gameGlobals(env)('u','struct you');
     notices.mon_notices_blocked++;
     try {
+        if (saved.utf8Shadow) env.restoreUtf8ShadowCell = restoreUtf8Shadow(env, saved.utf8Shadow);
         if (hero) hero.uen = saved.displayedPower;
         writePresentation(env,saved.presentation,saved.global,saved.messageWriteSlot,saved.statusHighlights);
     } finally {
+        env.restoreUtf8ShadowCell = undefined;
         if (hero) hero.uen = saved.global.hero.energy.current;
         notices.mon_notices_blocked--;
     }

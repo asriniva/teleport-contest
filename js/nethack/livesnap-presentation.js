@@ -79,6 +79,23 @@ export function messageHistoryWriteSlot(env) {
     return Number(tty(env).window.maxrow);
 }
 
+// g_pututf8 writes to the tty without updating the recorder's four-byte cell.
+export function captureUtf8Shadow(env) {
+    const G = gameGlobals(env);
+    if (G('gs').symset[G('gc').currentgraphics].handling !== layouts.wintty.H_UTF8) return;
+    const at = env.requireGlobal('nomux_buf');
+    return env.memory.HEAPU8.slice(at, at + 24 * 80 * 4);
+}
+
+export function restoreUtf8Shadow(env, bytes) {
+    const at = env.requireGlobal('nomux_buf');
+    return ({curx, cury}) => {
+        if (curx < 0 || curx >= 80 || cury < 0 || cury >= 24) return;
+        const offset = (cury * 80 + curx) * 4;
+        env.memory.HEAPU8.set(bytes.subarray(offset, offset + 4), at + offset);
+    };
+}
+
 export function captureUndoStatus(env, saved) {
     const G = gameGlobals(env);
     const power = G('gb').blstats[G('gn').now_or_before_idx][layouts.botl.BL_ENE].rawval.a_int;

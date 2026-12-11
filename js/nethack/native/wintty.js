@@ -2957,6 +2957,7 @@ function tty_print_glyph(window, x, y, glyphinfo, bkglyphinfo, frameColor = unde
         && C.currentGraphicsHandling() === C.H_UTF8 && (utf8 = C.glyphUtf8(glyphinfo))) {
 /* we have a sequence to do */
         g_pututf8(utf8);
+        C.moduleKey?.restoreUtf8ShadowCell?.(C.ttyDisplay);
         (glyphdone = C.TRUE);
     }
     if (Number(!(glyphdone))) g_putch(ch);

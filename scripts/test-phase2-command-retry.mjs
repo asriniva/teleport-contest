@@ -7,7 +7,7 @@ import {captureCommand} from '../js/nethack/command-checkpoint.js';
 import {captureMapDescriptions, forgetMapDescriptions, getMapDescription, setMapDescription} from '../js/nethack/map-descriptions.js';
 import {exportLivesnap} from '../js/nethack/livesnap-export.js';
 import {restoreLivesnap,validateLivesnap} from '../js/nethack/livesnap-import.js';
-import {readHistory} from '../js/nethack/livesnap-presentation.js';
+import {captureUtf8Shadow,readHistory} from '../js/nethack/livesnap-presentation.js';
 import {writeOptions} from '../js/nethack/livesnap-options.js';
 import {readContext} from '../js/nethack/livesnap-context.js';
 import {eatContext} from '../js/nethack/bindings/eat.js';
@@ -262,3 +262,20 @@ assert.ok(stopping());
 assert.deepEqual(matching(), [0, 3]);
 assert.ok(hiding());
 assert.deepEqual(matching(), [2, 0]);
+
+// Enhanced1 writes the room floor through UTF-8. The adjacent hero uses the recorder.
+{
+    assert.equal(captureUtf8Shadow(env), undefined);
+    const enhanced = structuredClone(record);
+    enhanced.game.parts.presentation.displayOptions.primarySymbolSet = 'Enhanced1';
+    const saved = validateLivesnap(enhanced);
+    const {program: original} = launch(()=>32), {program: copy} = launch(()=>32);
+    restoreLivesnap(original,saved,enhanced);
+    const cells = runtime => runtime.environment.memory.HEAPU8.subarray(runtime.terminal.global('nomux_buf'));
+    const floor = (5*80+3)*4, hero = (6*80+3)*4;
+    for (const offset of [floor,hero]) cells(original).set([72,5,0,0],offset);
+    saved.utf8Shadow = captureUtf8Shadow(original.environment);
+    restoreLivesnap(copy,saved,enhanced);
+    assert.deepEqual([...cells(copy).subarray(floor,floor+4)], [72,5,0,0]);
+    assert.equal(cells(copy)[hero], '@'.charCodeAt(0));
+}
