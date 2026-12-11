@@ -3,6 +3,19 @@ import { readFile } from 'node:fs/promises';
 import { createSession, importLivesnap } from '../phase2-adapter.mjs';
 
 const base=JSON.parse(await readFile(new URL('../phase2/example/base.livesnap.json',import.meta.url)));
+{
+    const {session} = await createSession(base.config);
+    let copy;
+    try {
+        for (const key of ' #optionsfull\n>q\n') await session.step(key);
+        const save = await session.exportLivesnap();
+        assert.equal(save.game.parts.global.history.pendingMessage.text,"'debug_hunger' option toggled on.");
+        ({session:copy} = await importLivesnap(save));
+        for (const key of '...') assert.deepEqual(await copy.step(key),await session.step(key));
+        const hunger = save.game.parts.global.hero.hunger;
+        for (const game of [session,copy]) assert.deepEqual((await game.exportLivesnap()).game.parts.global.hero.hunger,hunger);
+    } finally { await session.close(); await copy?.close(); }
+}
 for (const enabled of [true,false]) {
     const {session} = await createSession({...base.config,
         nethackrc:base.config.nethackrc+'\nOPTIONS='+(enabled?'wizweight':'!wizweight')+'\n'});

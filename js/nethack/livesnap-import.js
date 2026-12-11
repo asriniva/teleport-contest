@@ -13,7 +13,7 @@ import { decodeNativeText, encodeNativeText, delayedShapeChanges, enumIndex, enu
 import { cemeteryBytesExtension, levelFlags, writeLevelFeatures, writeMap } from './livesnap-level.js';
 import { transferHero } from './livesnap-hero.js';
 import { messageBytesExtension, restoreUtf8Shadow, wishBytesExtension, writePresentation } from './livesnap-presentation.js';
-import { writeOptions } from './livesnap-options.js';
+import { wizardOptionFields, writeOptions } from './livesnap-options.js';
 import { tutorialAlignmentCache, writeContext } from './livesnap-context.js';
 import { annotationBytesExtension, fruitBytesExtension, nativeSpelling, overviewFallbackExtension, transferWorld, typeNameBytesExtension } from './livesnap-world.js';
 import { validateDocuments, validateReferences } from './livesnap-validation.js';
@@ -634,9 +634,9 @@ export function restoreLivesnap(program,saved,record,resumeModuleLoad=false) {
         && (entry.command === 'options' || entry.command === 'optionsfull'))) {
         const options = gameGlobals(env)('go');
         options.opt_need_redraw = options.opt_need_glyph_reset = 0;
-        const weight = /^'wizweight' option toggled (on|off)\.$/.exec(saved.global.history.pendingMessage?.text ?? '');
-        if (weight && !saved.wizardFlags)
-            gameGlobals(env)('iflags','struct instance_flags').wizweight = Number(weight[1] === 'on');
+        const toggle = /^'([a-z_]+)' option toggled (on|off)\.$/.exec(saved.global.history.pendingMessage?.text ?? '');
+        if (toggle && saved.global.gameplayFlags.debugMode && !saved.wizardFlags && Object.hasOwn(wizardOptionFields,toggle[1]))
+            gameGlobals(env)('iflags','struct instance_flags')[wizardOptionFields[toggle[1]]] = Number(toggle[2] === 'on');
     }
     writeContext(env,saved.global.commandContext,actors,saved.global.extensions?.[tutorialAlignmentCache]);
     env.memory.HEAPU8[env.requireGlobal('options.undo')]=Number(record.settings.historyEnabled);

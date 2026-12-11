@@ -2,6 +2,13 @@ import cmdAbi from './command-abi.json' with {type:'json'};
 import { createNativeRecordViews } from './native/record-views.js';
 import { decodeNativeText, encodeNativeText, enumKey, enumIndex, enums, gameGlobals } from './livesnap-state.js';
 
+// Option names from optlist.h and their fields in struct instance_flags.
+export const wizardOptionFields = {
+    debug_hunger:'debug_hunger', debug_mongen:'debug_mongen', debug_overwrite_stairs:'debug_overwrite_stairs',
+    menu_tab_sep:'menu_tab_sep', monpolycontrol:'mon_polycontrol', montelecontrol:'mon_telecontrol',
+    sanity_check:'sanity_check', travel_debug:'trav_debug', wizmgender:'wizmgender', wizweight:'wizweight'
+};
+
 function booleans(record, output, writing, mapping) {
     for (const [key,field] of Object.entries(mapping)) {
         if (!(field in record)) throw Error('Missing option '+field);

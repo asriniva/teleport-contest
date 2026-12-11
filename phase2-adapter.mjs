@@ -7,7 +7,7 @@ import { canonicalRng, decodeFrame } from './js/phase2-observation.js';
 import { enableLevelCapture, serializeLivesnap } from './js/nethack/livesnap-export.js';
 import { captureUtf8Shadow, captureUndoStatus, messageHistoryWriteSlot } from './js/nethack/livesnap-presentation.js';
 import { undoLightState } from './js/nethack/livesnap-queues.js';
-import { mayStartLevelTravel, undoKeyBindings } from './js/nethack/livesnap-options.js';
+import { mayStartLevelTravel, undoKeyBindings, wizardOptionFields } from './js/nethack/livesnap-options.js';
 import { gameGlobals } from './js/nethack/livesnap-state.js';
 
 import { createCallbackHistory, canReplayEffect } from './js/nethack/extension-callback-history.js';
@@ -18,8 +18,6 @@ import { validateLivesnap, restoreLivesnap } from './js/nethack/livesnap-import.
 // NetHack consults these generator flags again when a gameplay callback places ice.
 const terrainBuilderFlags = ['sp_lev.splev_init_present','sp_lev.icedpools'];
 const clipBounds = ['clipx','clipy','clipxmax','clipymax'];
-const wizardOptionFields = ['debug_hunger','debug_mongen','debug_overwrite_stairs','menu_tab_sep','mon_polycontrol',
-    'mon_telecontrol','sanity_check','trav_debug','wizmgender','wizweight'];
 const crashTextOptions = ['crash_name','crash_email'];
 const stateKey = 'vfs:/teleport-standalone-state.json';
 const resumableEndTurnActions = new Set(['stateWrite', 'rn2', 'displayRn2', 'step', 'shove', 'pline', 'reflect', 'unreflect', 'setDescription', 'reveal', 'setStructure']);
@@ -368,7 +366,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             // Public saves canonicalize this host marker even if the module changed it.
             const markers = parts.enabledModules.map(id => [id, structuredClone(store.readState(id, '__host_enabled'))]);
             const flags = gameGlobals(env)('iflags','struct instance_flags');
-            parts.wizardFlags = Object.fromEntries(wizardOptionFields.map(name => [name,flags[name]]));
+            parts.wizardFlags = Object.fromEntries(Object.values(wizardOptionFields).map(name => [name,flags[name]]));
             const {opt_need_redraw, opt_need_glyph_reset} = gameGlobals(env)('go');
             const point = {record, parts, size, disk, optionsFile, exportToken:history[position].exportToken ??= Symbol(),
                 pendingVisuals:{opt_need_redraw, opt_need_glyph_reset},
