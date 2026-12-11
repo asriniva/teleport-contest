@@ -974,6 +974,31 @@ await restored.session.close();
         const copy = await importLivesnap(save);
         try { assert.deepEqual(saddle(await copy.session.exportLivesnap()), item); }
         finally { await copy.session.close(); }
+        for (const edit of [
+            obj => { obj.extensions[history].formerCarrier = 'monster:777'; },
+            obj => { obj.extensions[history].ignored = true; },
+            obj => { obj.unmodeledState = {corpsenm:777}; },
+            (obj,record) => { record.game.parts.global.extensions = {...record.game.parts.global.extensions,...obj.extensions}; },
+        ]) {
+            const invalid = structuredClone(save);
+            edit(saddle(invalid),invalid);
+            await assert.rejects(importLivesnap(invalid),/saddle carrier/);
+        }
+        const bones = structuredClone(save);
+        delete saddle(bones).extensions;
+        saddle(bones).unmodeledState = {corpsenm:777};
+        bones.game.manifest.requirements = bones.game.manifest.requirements.filter(key => key !== history);
+        const recovered = await importLivesnap(bones);
+        try {
+            const before = await recovered.session.exportLivesnap();
+            assert.deepEqual(saddle(before),saddle(bones));
+            await advance(recovered.session,'\x12');
+            const after = await recovered.session.exportLivesnap();
+            await advance(recovered.session,'\x1a');
+            assert.deepEqual(await recovered.session.exportLivesnap(),before);
+            await advance(recovered.session,'#redo\n');
+            assert.deepEqual(await recovered.session.exportLivesnap(),after);
+        } finally { await recovered.session.close(); }
     } finally { await session.close(); }
 }
 

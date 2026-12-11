@@ -37,7 +37,7 @@ const monId = node => 'monster:' + node.m_id;
 export const emptyExtrasExtension = 'org.nethack.empty-entity-extras';
 export const monsterNameBytes = 'org.nethack.monster-name-bytes';
 export const objectNameBytes = 'org.nethack.object-name-bytes';
-const saddleHistory = 'org.nethack.saddle-carrier-history';
+export const saddleHistory = 'org.nethack.saddle-carrier-history';
 function numericId(id, prefix) {
     if (!new RegExp('^' + prefix + ':[1-9][0-9]*$').test(id)) throw Error('Invalid Livesnap entity ID ' + id);
     const number = Number(id.slice(prefix.length + 1));
@@ -203,8 +203,9 @@ function objectState(env, c, row, placement, writing, commandContext) {
         if(c.bypass)residual('bypass',1);
         if(c.usecount && kind!=='novel' && kind!=='spellbook study')residual('usecount',c.usecount);
     }
+    const baseType = def.baseIndex == null ? def.key : enumKey('object',def.baseIndex);
     for(const [name,field,meaningful] of [
-        ['locked','olocked',['large box','chest','ice box'].includes(def.baseIndex == null ? def.key : enumKey('object',def.baseIndex))],
+        ['locked','olocked',['large box','chest','ice box'].includes(baseType)],
         ['broken','obroken',def.conditionSemantics.broken !== 'none'],
         ['hazardActive','otrapped',def.conditionSemantics.hazard !== 'none'],
     ]){
@@ -279,16 +280,21 @@ function objectState(env, c, row, placement, writing, commandContext) {
     } else if (kind !== 'none') unsupported('object state ' + kind);
     else if(!writing && c.spe)residual('spe',c.spe);
     if (writing && (row.type === 'loadstone' || row.type === 'boulder')) c.corpsenm = 0;
-    if (row.type === 'saddle' && placement.kind !== 'migrating') {
-        if (writing) {
-            const history = row.extensions?.[saddleHistory];
-            if (history) c.corpsenm = numericId(history.formerCarrier,'monster');
-        } else if (c.corpsenm !== -1) {
-            const formerCarrier = 'monster:' + (c.corpsenm >>> 0);
-            if (c.corpsenm === 0 || (placement.kind === 'monster-inventory' && (c.owornmask & 0x100000n)
-                && placement.monster.$ref !== '#/entities/monsters/' + formerCarrier)) residual('corpsenm',c.corpsenm);
-            else (row.extensions??={})[saddleHistory]={formerCarrier};
-        }
+    const saddle = baseType === 'saddle' && placement.kind !== 'migrating';
+    const wornBy = saddle && placement.kind === 'monster-inventory' && (c.owornmask & 0x100000n) && placement.monster.$ref;
+    if (writing && Object.hasOwn(row.extensions ?? {}, saddleHistory)) {
+        const history = row.extensions[saddleHistory];
+        if (!saddle || !history?.formerCarrier || Object.keys(history).length !== 1 ||
+            row.unmodeledState?.corpsenm != null || (wornBy && wornBy !== '#/entities/monsters/' + history.formerCarrier))
+            unsupported('saddle carrier history');
+        const carrier = numericId(history.formerCarrier,'monster');
+        if (carrier === 0xffffffff) unsupported('saddle carrier history');
+        c.corpsenm = carrier;
+    } else if (!writing && saddle && c.corpsenm !== -1) {
+        const formerCarrier = 'monster:' + (c.corpsenm >>> 0);
+        if (c.corpsenm === 0 || (wornBy && wornBy !== '#/entities/monsters/' + formerCarrier))
+            residual('corpsenm',c.corpsenm);
+        else (row.extensions??={})[saddleHistory]={formerCarrier};
     }
     if (writing) {
         const residue = row.unmodeledState ?? {};

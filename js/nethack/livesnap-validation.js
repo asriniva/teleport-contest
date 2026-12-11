@@ -2,7 +2,7 @@
 // The supplied module catalogue extends object and monster enums by base type.
 import { mapDescriptionExtension } from './map-descriptions.js';
 import { engravingBytesExtension, validateEngravingBytes } from './livesnap-level.js';
-import { monsterNameBytes, objectNameBytes } from './livesnap-entities.js';
+import { monsterNameBytes, objectNameBytes, saddleHistory } from './livesnap-entities.js';
 import schema from '../../phase2/state/livesnap.schema.json' with {type:'json'};
 import ruleset from '../../phase2/state/nethack-5.0.0.json' with {type:'json'};
 
@@ -219,6 +219,8 @@ export function validateReferences(manifest,parts) {
                     throw TypeError('Invalid Livesnap engraving text bytes owner');
                 validateEngravingBytes(owner);
             }
+            if (Object.hasOwn(value,saddleHistory) && parts[part].entities?.objects?.[owner.id]!==owner)
+                throw TypeError('Invalid Livesnap saddle carrier history owner');
             if (Object.hasOwn(value,objectNameBytes) && parts[part].entities?.objects?.[owner.id]!==owner)
                 throw TypeError('Invalid Livesnap object name bytes owner');
             if (Object.hasOwn(value,monsterNameBytes) && parts[part].entities?.monsters?.[owner.id]!==owner
