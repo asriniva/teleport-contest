@@ -92,6 +92,11 @@ for (const namespace of [true, ['fixture']]) {
     const invalid = new Map([['simple', {...namespaces.get('simple'), content:{namespace, objects:[], monsters:[]}}]]);
     assert.throws(() => createExtensionCatalogue([simple]).install(invalid, {}), /namespace/);
 }
+for (const group of ['objects','monsters','artifacts']) {
+    const content = {namespace:'fixture', [group]:[{id:['fixture:sample']}]};
+    const invalid = new Map([['simple', {...namespaces.get('simple'), content}]]);
+    assert.throws(() => createExtensionCatalogue([simple]).install(invalid, {}), /invalid or duplicate .* id/);
+}
 for (const notices of [null, [{title:'', text:''}], [{title:'License', text:'x'.repeat(80)}],
     [{title:'License', text:'ok\nnot printable\t'}]]) {
     const invalid = new Map([['simple', {...namespaces.get('simple'), notices}]]);

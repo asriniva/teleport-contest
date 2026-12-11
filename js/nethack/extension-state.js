@@ -73,7 +73,7 @@ export function installExtensions(choices, namespaces, host, recordStateWrite, o
         modules.push({id, version, namespace});
         for (const [kind, records] of [['objects',objectTypes],['monsters',monsterTypes],['artifacts',artifactTypes]]) {
             for (const type of ns.content?.[kind] ?? []) {
-                const [prefix, name, extra] = String(type.id).split(':');
+                const [prefix, name, extra] = typeof type.id === 'string' ? type.id.split(':') : [];
                 if (prefix !== namespace || !segments.test(name ?? '') || extra !== undefined ||
                     records.some(record => record.key === 'mod:' + type.id))
                     throw new TypeError(id + ': invalid or duplicate ' + kind + ' id ' + type.id);
