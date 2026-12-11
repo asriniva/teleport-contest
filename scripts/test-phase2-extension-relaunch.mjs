@@ -4,6 +4,21 @@ import { createSession, importLivesnap } from '../phase2-adapter.mjs';
 
 const record = JSON.parse(fs.readFileSync('phase2/example/quendor.livesnap.json'));
 const mod = record.config.jsModules[0];
+{
+    const config = structuredClone(record.config), files = config.jsModules[0].files;
+    const manifest = JSON.parse(files['module.json']);
+    manifest.description = 'a'.repeat(68) + ' ' + 'b'.repeat(78) + ' tail';
+    files['module.json'] = JSON.stringify(manifest);
+    const {session, observation} = await createSession(config);
+    try {
+        const menu = await session.step('?');
+        const rows = menu.screen.cells.map(row => row.map(cell => cell.ch).join('').trim());
+        const first = rows.indexOf('a'.repeat(68));
+        assert.ok(first >= 0);
+        assert.deepEqual(rows.slice(first + 1, first + 3), ['b'.repeat(72), 'bbbbbb tail']);
+        assert.deepEqual((await session.step('\x1b')).screen, observation.screen);
+    } finally { await session.close(); }
+}
 mod.files[mod.entry] = mod.files[mod.entry].replace('export function install(api) {', `export function install(api) {
     let climbs = 0, arrivals = 0;
     const { hero, yn, createObject } = api;
