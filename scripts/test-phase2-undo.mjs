@@ -268,6 +268,18 @@ async function navigate(session, keys) {
     } finally { await session.close(); await control.close(); }
 }
 {
+    const {session} = await importLivesnap(quendor), {session:control} = await importLivesnap(quendor);
+    try {
+        for (const game of [session, control]) {
+            await navigate(game, '#optionsfull\n:statuslines\n\n3\ns');
+            assert.equal((await game.exportLivesnap()).game.parts.presentation.displayOptions.statusLines,'three');
+        }
+        await navigate(session,'\x162\n'+'\x12'.repeat(29)+'30'+ctrlZ);
+        for (const key of ';    '+'j'.repeat(20)+'\x1b')
+            assert.deepEqual(await session.step(key),await control.step(key));
+    } finally { await session.close(); await control.close(); }
+}
+{
     const record = structuredClone(quendor);
     const path = record.config.configfile_path = '/nethack/options.rc';
     let files;

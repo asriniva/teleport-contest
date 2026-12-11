@@ -449,6 +449,10 @@ export function installLivesnapCore(program, saved, resumeModuleLoad = false) {
 export function restoreLivesnap(program,saved,record,resumeModuleLoad=false) {
     const env=program.environment;
     const actors=installLivesnapCore(program,saved,resumeModuleLoad);
+    if(saved.mapClip){
+        env.memory.HEAPU8[env.requireGlobal('clipping')]=1;
+        for(const [name,value] of Object.entries(saved.mapClip))env.memory.view.setInt32(env.requireGlobal(name),value,true);
+    }
     program.commandState.turn.mvl_change=delayedShapeChanges.indexOf(saved.global.history.pendingDelayedShapeChange ?? 'none');
     writeOptions(env,saved.global.gameplayFlags);
     writeContext(env,saved.global.commandContext,actors);

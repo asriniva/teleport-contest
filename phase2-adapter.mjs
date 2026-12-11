@@ -15,6 +15,7 @@ import { validateLivesnap, restoreLivesnap } from './js/nethack/livesnap-import.
 
 // NetHack consults these generator flags again when a gameplay callback places ice.
 const terrainBuilderFlags = ['sp_lev.splev_init_present','sp_lev.icedpools'];
+const clipBounds = ['clipx','clipy','clipxmax','clipymax'];
 const wizardOptionFields = ['debug_hunger','debug_mongen','debug_overwrite_stairs','menu_tab_sep','mon_polycontrol',
     'mon_telecontrol','sanity_check','trav_debug','wizmgender','wizweight'];
 const crashTextOptions = ['crash_name','crash_email'];
@@ -279,6 +280,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             // A public cemetery fallback can precede NetHack's own overview allocation.
             parts.overviewFallbacks = overviewFallbacks;
             parts.messageWriteSlot = messageHistoryWriteSlot(env);
+            if (env.memory.HEAPU8[env.requireGlobal('clipping')])
+                parts.mapClip = Object.fromEntries(clipBounds.map(name => [name,env.memory.view.getInt32(env.requireGlobal(name),true)]));
             if (parts.presentation?.displayOptions?.statusHighlightTurns) parts.statusHighlights = captureStatusHighlights(env);
             const optionMarkers = env.requireGlobal('options.opt_set_in_config');
             // Public saves canonicalize this host marker even if the module changed it.
