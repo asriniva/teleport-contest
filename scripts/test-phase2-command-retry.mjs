@@ -279,3 +279,19 @@ assert.deepEqual(matching(), [2, 0]);
     assert.deepEqual([...cells(copy).subarray(floor,floor+4)], [72,5,0,0]);
     assert.equal(cells(copy)[hero], '@'.charCodeAt(0));
 }
+
+// The worm's first two segments block the diagonal between their neighboring squares.
+{
+    const snapshot = structuredClone(record), level = snapshot.game.parts['level:1'];
+    const monster = level.entities.monsters['monster:14'];
+    Object.assign(monster, {species:'long worm',position:[6,5],wormState:{kind:'level worm',wormId:'worm:1'}});
+    level.entities.worms = {'worm:1':{id:'worm:1',monster:{$ref:'#/entities/monsters/monster:14'},
+        segments:[[4,6],[5,5],[6,5]],nextGrowthMove:'19'}};
+    level.ordering.worms = ['worm:1'];
+    const {program: game} = launch(()=>32);
+    restoreLivesnap(game,validateLivesnap(snapshot),snapshot);
+    const cross = game.environment.resolve('worm_cross');
+    assert.equal(cross(4,5,5,6),1);
+    assert.equal(cross(5,6,4,5),1);
+    assert.equal(cross(4,5,4,6),0);
+}
