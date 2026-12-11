@@ -78,6 +78,7 @@ export async function prepareRecorderLaunch(input, profile, epoch) {
             directories: [profile.home, '/nethack/save'],
             runtime: {
                 extensionTypeCounts,
+                pointerPlaceholders: profile.phase2 === true,
                 libc: { consumeIncompleteHexPrefix: profile.phase2 === true },
                 regexDialect: profile.phase2 ? 'linux' : 'native',
                 randomDevice: profile.randomDevice,
