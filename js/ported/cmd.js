@@ -655,7 +655,7 @@ export function doextlist()
                 }
                 /* longest ef_txt at present is "wizrumorcheck" (13 chars);
                    2nd field will be "    " or " [A]" or " [m]" or "[mA]" */
-                C.variadic(6, buf, C.literal(" %-14s %4s %s"), C.field(efp, "ext_func_tab", "ef_txt").value, doc_extcmd_flagstr(menuwin, efp), cmd_desc);
+                C.variadic(6, buf, C.literal(C.menuTabSeparated() ? " %s\t%s\t%s" : " %-14s %4s %s"), C.field(efp, "ext_func_tab", "ef_txt").value, doc_extcmd_flagstr(menuwin, efp), cmd_desc);
                 C.add_menu_str(menuwin, buf);
                 (n = C.i32((n + 1)));
             }
