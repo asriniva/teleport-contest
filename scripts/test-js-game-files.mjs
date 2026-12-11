@@ -22,16 +22,18 @@ for (const FS of [independent, memfs]) {
     FS.writeFile('/nethack/asset', bytes(100));
     FS.writeFile('/nethack/deleted', bytes(7));
     FS.writeFile('/nethack/changed', bytes(300));
+    FS.writeFile('/nethack/lock', bytes(11));
+    FS.writeFile('/nethack/transient', bytes(9));
     const baseline = filesUnder(FS, '/nethack');
     FS.unlink('/nethack/deleted');
     FS.writeFile('/nethack/changed', bytes(301));
     FS.writeFile('/nethack/save/player.Z', bytes(1024 * 1024));
     FS.writeFile('/nethack/bonD0.1', bytes(25000));
     FS.writeFile('/nethack/empty', new Uint8Array());
-    FS.writeFile('/nethack/transient', bytes(9));
-    FS.writeFile('/nethack/lock', bytes(11));
+    FS.unlink('/nethack/lock');
+    FS.writeFile('/nethack/transient', bytes(19));
     const state = captureGameFiles(FS, baseline, persist);
-    assert.deepEqual(state.deleted, ['/nethack/deleted']);
+    assert.deepEqual(state.deleted.slice().sort(), ['/nethack/deleted', '/nethack/lock']);
     assert.deepEqual(Object.keys(state.files).sort(), [
         '/nethack/bonD0.1', '/nethack/changed', '/nethack/empty', '/nethack/save/player.Z',
     ]);
@@ -49,6 +51,7 @@ for (const state of states) {
         restoreGameFiles(destination, serialized);
         const expected = { ...state.baseline };
         delete expected['/nethack/deleted'];
+        delete expected['/nethack/lock'];
         for (const [path, text] of Object.entries(state.state.files)) expected[path] = decodeFileBytes(text);
         sameFiles(filesUnder(destination, '/nethack'), expected);
         // Repeated restoration, including an already absent deletion, is stable.
