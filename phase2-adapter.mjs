@@ -350,7 +350,9 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             const markers = parts.enabledModules.map(id => [id, structuredClone(store.readState(id, '__host_enabled'))]);
             const flags = gameGlobals(env)('iflags','struct instance_flags');
             parts.wizardFlags = Object.fromEntries(wizardOptionFields.map(name => [name,flags[name]]));
+            const {opt_need_redraw, opt_need_glyph_reset} = gameGlobals(env)('go');
             const point = {record, parts, size, disk, exportToken:history[position].exportToken ??= Symbol(),
+                pendingVisuals:{opt_need_redraw, opt_need_glyph_reset},
                 prefix:keys.slice(0,nextKey), frame:history[position].frame, rng:history[position].rng, markers,
                 configuredOptions:env.memory.HEAPU8.slice(optionMarkers, optionMarkers + booleanOptions.length),
                 keyBindings, lightState, booleanOptions, crashText, crashUrlMax:crash.crash_urlmax, travelMode:flags.getloc_travelmode,
@@ -694,6 +696,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 }
                 undoKeyBindings(env, pointBeforeWrite.keyBindings);
                 undoLightState(env, pointBeforeWrite.lightState);
+                Object.assign(gameGlobals(env)('go'), pointBeforeWrite.pendingVisuals);
                 files = pointBeforeWrite.disk;
                 env.state('rnd').rng_call_count = pointBeforeWrite.rng;
                 for (const [id, value] of pointBeforeWrite.markers)

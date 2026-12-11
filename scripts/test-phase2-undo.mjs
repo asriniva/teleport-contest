@@ -868,6 +868,31 @@ try {
     } finally { await session.close(); }
 }
 
+// Redrawing for the first option toggle pauses for acknowledgement, even after Undo.
+for (const toggled of [false,true]) {
+    const manifest = {id:'probe',entry:'index.mjs',version:1,name:'Probe',description:'',defaultEnabled:true};
+    const game = await createSession({...config, nethackrc:config.nethackrc+'\nOPTIONS=mods:probe\nBIND=~:toggle(verbose)\n',
+        jsModules:[{id:manifest.id,entry:manifest.entry,files:{'module.json':JSON.stringify(manifest),
+            'index.mjs':"export function install(api){api.on('level_leave',()=>{})}"}}]});
+    const {session} = game;
+    try {
+        let view = game.observation;
+        while (view.phase === 'prompt') view = await session.step(' ');
+        if (toggled) {
+            assert.equal((await session.step('~')).phase, 'prompt');
+            view = await session.step(' ');
+        }
+        await session.exportLivesnap();
+        let arrival = await navigate(session,'\x162\n');
+        while (arrival.phase === 'prompt') arrival = await session.step(' ');
+        restored(await navigate(session,'\x12'.repeat(20)+'21'+ctrlZ), view);
+        const branch = await session.step('~');
+        const message = branch.screen.cells[0].map(cell=>cell.ch).join('').trimEnd();
+        assert.equal(message, toggled ? "'verbose' option toggled on." : "'verbose' option toggled off.--More--");
+        assert.equal(branch.phase, toggled ? 'command' : 'prompt');
+    } finally { await session.close(); }
+}
+
 // Options toggled before a level departure still belong in the saved config after Undo.
 {
     const record = structuredClone(quendor);
