@@ -504,7 +504,11 @@ function monsterState(env, c, row, writing, chainKind='floor', commandContext) {
     }
     if(writing ? row.wormState.kind!=='none' : c.wormno){
         if(['migrating','following','limbo'].includes(row.placement)){
-            if(writing)c.wormno=row.wormState.segmentCount;else row.wormState={kind:'detached segments',segmentCount:c.wormno};
+            if(writing){
+                if(row.wormState.kind!=='detached segments')throw Error('Invalid Livesnap detached worm');
+                c.wormno=row.wormState.segmentCount;
+                if(c.wormno!==row.wormState.segmentCount)throw Error('Invalid Livesnap detached worm length');
+            }else row.wormState={kind:'detached segments',segmentCount:c.wormno};
         }else if(writing){
             if(row.wormState.kind!=='level worm')throw Error('Invalid Livesnap level worm');
             const slot=numericId(row.wormState.wormId,'worm');

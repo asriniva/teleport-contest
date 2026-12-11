@@ -180,6 +180,13 @@ export function validateReferences(manifest,parts) {
             }
         }
         const occupied = new Set();
+        function occupy(position,id,steed=false){
+            if(!onMap(position))throw TypeError('Invalid Livesnap entity position '+id);
+            if(steed)return;
+            const cell = position[1]*80 + position[0];
+            if(occupied.has(cell))throw TypeError('Duplicate Livesnap monster position '+id);
+            occupied.add(cell);
+        }
         for(const kind of ['objects','monsters']){
             for(const [id,row] of Object.entries(doc.entities?.[kind]??{})){
                 const worn = BigInt(row.wornMask), allowed = kind === 'objects' ? objectMask : monsterMask;
@@ -216,15 +223,22 @@ export function validateReferences(manifest,parts) {
                     if(onLevel ? row.placement.level!==part || !onMap(row.position) : row.position!=null)
                         throw TypeError('Invalid Livesnap object placement for '+id);
                 }else if(row.position && row.placement==='floor'){
-                    if(!onMap(row.position))throw TypeError('Invalid Livesnap entity position '+id);
-                    if(parts.global.hero.riding?.steed?.$ref !== part+'#/entities/monsters/'+id){
-                        const cell = row.position[1]*80 + row.position[0];
-                        if(occupied.has(cell))throw TypeError('Duplicate Livesnap monster position '+id);
-                        occupied.add(cell);
-                    }
+                    occupy(row.position,id,parts.global.hero.riding?.steed?.$ref === part+'#/entities/monsters/'+id);
                 }
                 if(ids.has(id))throw TypeError('Livesnap identity appears in multiple parts: '+id);
                 ids.add(id);
+            }
+        }
+        for(const [id,worm] of Object.entries(doc.entities?.worms??{})){
+            const owner = doc.entities.monsters?.[worm.monster.$ref.split('/').at(-1)];
+            if(owner?.wormState.wormId!==id)throw TypeError('Invalid Livesnap worm owner '+id);
+            const growth = BigInt(worm.nextGrowthMove);
+            if(BigInt.asIntN(64,growth)!==growth)throw TypeError('Invalid Livesnap worm growth deadline '+id);
+            if(owner.placement==='floor'){
+                const head = worm.segments.at(-1);
+                if(!onMap(head) || head[0]!==owner.position?.[0] || head[1]!==owner.position?.[1])
+                    throw TypeError('Invalid Livesnap worm head '+id);
+                for(let i=0;i<worm.segments.length-1;i++)occupy(worm.segments[i],id);
             }
         }
         visit(part,'',doc);

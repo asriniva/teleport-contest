@@ -57,6 +57,36 @@ const base = await load('base.livesnap.json');
         await assert.rejects(importLivesnap(record), /novel passage/);
     }
 }
+{
+    const record = structuredClone(base), level = record.game.parts['level:1'];
+    const monster = level.entities.monsters['monster:14'], id = 'worm:1';
+    monster.species = 'long worm';
+    monster.wormState = {kind:'level worm',wormId:id};
+    const body = [monster.position[0]-1,monster.position[1]];
+    const worm = {id,monster:{$ref:'#/entities/monsters/monster:14'},segments:[body,monster.position],nextGrowthMove:'19'};
+    level.entities.worms = {[id]:worm};
+    level.ordering.worms = [id];
+    const {session} = await importLivesnap(record);
+    try { assert.deepEqual((await session.exportLivesnap()).game.parts['level:1'].entities.worms[id],worm); }
+    finally { await session.close(); }
+    for(const segments of [[body,body], [body,body,monster.position], [level.entities.monsters['monster:46'].position,monster.position]]){
+        worm.segments = segments;
+        await assert.rejects(importLivesnap(record), /Livesnap (worm head|monster position)/);
+    }
+    worm.segments = [monster.position];
+    worm.nextGrowthMove = '9223372036854775808';
+    await assert.rejects(importLivesnap(record), /worm growth deadline/);
+    const global = record.game.parts.global;
+    delete level.entities.worms;
+    delete level.ordering.worms;
+    delete level.entities.monsters[monster.id];
+    level.ordering.monsters = level.ordering.monsters.filter(id=>id!==monster.id);
+    (global.entities.monsters??={})[monster.id] = monster;
+    global.ordering.followersInTransit = [monster.id];
+    monster.placement = 'following';
+    monster.wormState = {kind:'detached segments',segmentCount:33};
+    await assert.rejects(importLivesnap(record), /detached worm length/);
+}
 for (const fields of [
     {type:'egg', laidByHero:true, royalJellyUpgraded:true},
     {type:'tin', tinContents:'monster'}, {type:'tin', tinContents:'empty', species:'kitten'},
