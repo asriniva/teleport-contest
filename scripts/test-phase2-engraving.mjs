@@ -21,6 +21,14 @@ for (const wand of ['teleportation', 'cancellation']) {
 console.log('Floor engraving clears at the disappearance prompt for both wands.');
 
 const base = JSON.parse(readFileSync(new URL('../phase2/example/base.livesnap.json', import.meta.url)));
+for (const [section,field,value] of [
+    ['engraving','actionCount',2147483648], ['engraving','actionCount',-2147483649],
+    ['engraving','position',[0,32768]], ['digging','position',[-32769,0]],
+]) {
+    const malformed = structuredClone(base);
+    malformed.game.parts.global.commandContext[section][field] = value;
+    await assert.rejects(importLivesnap(malformed), /outside native range/);
+}
 const game = await importLivesnap(base);
 try {
     for (const key of 'E- silver ' + Buffer.from('☾').toString('latin1') + ' mark\n') await game.session.step(key);
