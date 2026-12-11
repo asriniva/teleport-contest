@@ -49,6 +49,14 @@ const base = await load('base.livesnap.json');
         assert.equal(saved.lastStethoscopeMove, context.lastStethoscopeMove);
     } finally { await session.close(); }
 }
+{
+    const record = structuredClone(base), novel = record.game.parts.global.commandContext.novel;
+    for (const [count, indices] of [[3,[1,2]], [1,[1,2]], [31,Array(31).fill(1)], [1,[65537]]]) {
+        novel.passageCount = count;
+        novel.passageIndices = indices;
+        await assert.rejects(importLivesnap(record), /novel passage/);
+    }
+}
 for (const fields of [
     {type:'egg', laidByHero:true, royalJellyUpgraded:true},
     {type:'tin', tinContents:'monster'}, {type:'tin', tinContents:'empty', species:'kitten'},
