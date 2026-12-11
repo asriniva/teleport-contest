@@ -8392,6 +8392,7 @@ export function set_wc_option_mod_status(optmask, status)
 export function is_wc_option(optnam)
 {
     optnam = C.ptr(optnam);
+    if (Object.hasOwn(C, "isWindowOption")) return C.isWindowOption("wc_options", optnam);
     let k = 0;
     while (C.field((C.staticAddress("wc_options") + Number(k) * C.sizes["struct wc_Opt"]), "wc_Opt", "wc_name").value) {
         if (Number(C.strcmp(C.field((C.staticAddress("wc_options") + Number(k) * C.sizes["struct wc_Opt"]), "wc_Opt", "wc_name").value, optnam) == 0)) return (C.i8(1));
@@ -8440,6 +8441,7 @@ export function set_wc2_option_mod_status(optmask, status)
 export function is_wc2_option(optnam)
 {
     optnam = C.ptr(optnam);
+    if (Object.hasOwn(C, "isWindowOption")) return C.isWindowOption("wc2_options", optnam);
     let k = 0;
     while (C.field((C.staticAddress("wc2_options") + Number(k) * C.sizes["struct wc_Opt"]), "wc_Opt", "wc_name").value) {
         if (Number(C.strcmp(C.field((C.staticAddress("wc2_options") + Number(k) * C.sizes["struct wc_Opt"]), "wc_Opt", "wc_name").value, optnam) == 0)) return (C.i8(1));
