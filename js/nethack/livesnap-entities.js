@@ -641,7 +641,13 @@ export function readEntities(env, levelId, {levelOnly=false}={}) {
         const ref=obj.leashedMonster;
         if (ref && levelEntities.monsters?.[ref.$ref.split('/').at(-1)]) ref.$ref=levelId+ref.$ref;
     }
-    for (let y=0;y<21;y++) for (let x=0;x<80;x++) {
+    const pileCells = new Set();
+    for (const id of levelOrdering.floorObjects ?? []) {
+        const [x,y] = levelEntities.objects[id].position;
+        pileCells.add(y*80+x);
+    }
+    for (const cell of [...pileCells].sort((a,b)=>a-b)) {
+        const x = cell%80, y = Math.floor(cell/80);
         const head = level.objects[x][y];
         if (head) (levelOrdering.piles ??= []).push({at:[x,y],objects:chain(head,o=>o.v.v_nexthere).map(objId)});
     }
