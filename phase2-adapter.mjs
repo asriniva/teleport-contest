@@ -422,15 +422,27 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         }
         keys = timeline.slice(0, point.end);
         branchStart = null;
+        const keepTip = knownSelection && origin === history.at(-1) && origin.end - point.end >= 128
+            && !rebuildSave && !rebuildingScope && !moduleScope.dynamicRegistration
+            && retry && retryOffset === origin.end && retryExtensionIndex === extensionIndex;
         retry = checkedRead = undefined;
         let restored;
         let candidates = new Map([...spacedCommands,...recentCommands]);
         const alternate = alternateRuntime;
-        const switchRuntime = alternate && !knownSelection && alternate.point.end <= point.end
-            && ![...candidates.keys()].some(prior => prior.end <= point.end && prior.end >= alternate.point.end);
+        const resumeTip = alternate?.scope && alternate.point === point && alternate.scope === moduleScope
+            && !rebuildSave && !rebuildingScope && !moduleScope.dynamicRegistration
+            && alternate.last === extensionCalls[alternate.command.extensionIndex - 1];
+        const switchRuntime = alternate && (knownSelection ? resumeTip : alternate.point.end <= point.end
+            && ![...candidates.keys()].some(prior => prior.end <= point.end && prior.end >= alternate.point.end));
         if (switchRuntime) {
             alternateRuntime = retainRuntime(candidates, origin.end);
             opened = alternate.opened;
+            if (resumeTip) {
+                // The module's saved API wrappers route through the current native host.
+                moduleScope.hosts = alternate.hosts;
+                moduleScope.recordStateWrite = alternate.recordStateWrite;
+                opened.program.environment.extensions.useScope(moduleScope);
+            }
             recentCommands = new Map([[alternate.point, alternate.command]]);
             spacedCommands = new Map();
             candidates = recentCommands;
@@ -460,7 +472,14 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         }
         parked = !!opened && redoEditor?.point === point;
         if (!restored && (switchRuntime || !parked)) {
+            const tip = keepTip && recentCommands.get(origin);
             if (switchRuntime) alternateRuntime = undefined;
+            else if (tip) {
+                alternateRuntime = {opened, point:origin, command:tip, scope:moduleScope, hosts:moduleScope.hosts,
+                    recordStateWrite:moduleScope.recordStateWrite, last:extensionCalls[tip.extensionIndex - 1]};
+                recentCommands = new Map();
+                spacedCommands = new Map();
+            }
             else if (!knownSelection) {
                 alternateRuntime = retainRuntime(candidates, origin.end) ?? alternateRuntime;
                 recentCommands = new Map();
@@ -617,6 +636,9 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     function restartNative(tryEarlierPoint = true) {
         // A binary-save rebuild must start from the original storage image.
         if (rebuildSave) replayPoints = [];
+        // A provisional branch can need its own redo runtime. Drop the extra module tip before launching another game.
+        if (alternateRuntime?.scope && redoRuntime?.opened && alternateRuntime.opened !== redoRuntime.opened)
+            alternateRuntime = undefined;
         opened = retry = checkedRead = undefined;
         invalidateRetry();
         const point = history[position];

@@ -428,7 +428,15 @@ async function navigate(session, keys) {
 }
 {
     const files = new Map(), storage = {getItem:key => files.get(key) ?? null, setItem:(key,value) => files.set(key,value)};
-    const {session, observation} = await importLivesnap(quendor, {...quendor.config, historyLimit:250}, {storage});
+    const record = structuredClone(quendor), mod = record.config.jsModules[0];
+    mod.files[mod.entry] = mod.files[mod.entry].replace('export function install(api) {', `export function install(api) {
+        api.on('cmd_before', name => {
+            if (name === 'search') {
+                const {x,y} = api.hero();
+                api.state.set('searchSquare', [x,y,api.map.getmap(x,y).typ_name]);
+            }
+        });`);
+    const {session, observation} = await importLivesnap(record, {...record.config, historyLimit:250}, {storage});
     let control;
     try {
         await navigate(session, '\x12'.repeat(126));
@@ -447,6 +455,12 @@ async function navigate(session, keys) {
         assert.deepEqual(await session.step('3'), thirteen);
         restored(await navigate(session, '1' + ctrlZ), observation);
         restored(await navigate(session, '#redo 131\n'), arrival);
+        const tip = (await importLivesnap(await session.exportLivesnap())).session;
+        try {
+            assert.deepEqual(await session.step('s'), await tip.step('s'));
+            assert.deepEqual(await session.exportLivesnap(), await tip.exportLivesnap());
+            restored(await session.step(ctrlZ), arrival);
+        } finally { tip.close(); }
         assert.notEqual((await session.exportLivesnap()).game.manifest.currentLevel, before.game.manifest.currentLevel);
         await navigate(session, '\x12'.repeat(128));
         assert.equal((await navigate(session, '\x166\n')).phase, 'command');
