@@ -8,7 +8,7 @@ import { transferCallbacks } from './livesnap-callbacks.js';
 import { installNativeTypes } from './extension-types.js';
 import { installMapDescriptions, mapDescriptionExtension } from './map-descriptions.js';
 import { createNativeRecordViews } from './native/record-views.js';
-import { decodeNativeText, delayedShapeChanges, enumIndex, enums, gameGlobals, writeRng, savedLedger } from './livesnap-state.js';
+import { decodeNativeText, delayedShapeChanges, enumIndex, enums, gameGlobals, writeRng, reservedLuaStream, savedLedger } from './livesnap-state.js';
 import { levelFlags, writeLevelFeatures, writeMap } from './livesnap-level.js';
 import { transferHero } from './livesnap-hero.js';
 import { restoreUtf8Shadow, writePresentation } from './livesnap-presentation.js';
@@ -142,6 +142,9 @@ export function validateLivesnap(record, config = record?.config) {
     requireValue(Object.keys(parts).length === seen.size, 'unlisted parts');
     validateDocuments(manifest,global,levels,presentation);
     requireValue(global.player.gameSeed === String(saved.seed), 'player game seed');
+    const lua = global.rng.lua;
+    requireValue(Object.entries(reservedLuaStream(saved.seed)).every(([key,value]) => Array.isArray(value)
+        ? value.every((word,i) => word === lua[key][i]) : value === lua[key]), 'reserved Lua RNG stream');
     const birth = global.time.birthDatetime;
     requireValue(new Date(birth).toJSON() === birth.replace('Z', '.000Z'), 'birth datetime');
     function checkLevelAddress(address) {

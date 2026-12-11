@@ -7,6 +7,12 @@ const load = async path => JSON.parse(await readFile(new URL('../phase2/example/
 const example = await load('session.json');
 const base = await load('base.livesnap.json');
 {
+    const record = structuredClone(base);
+    const words = record.game.parts.global.rng.lua.results;
+    words[255] = words[255] === '0000000000000000' ? '0000000000000001' : '0000000000000000';
+    await assert.rejects(() => importLivesnap(record), /reserved Lua RNG stream/);
+}
+{
     const record = structuredClone(base), {progress, knowledge} = record.game.parts.global;
     for (const [row,key,value] of [[progress.monsterVitality.kitten,'born',256],
         [progress.quest,'goalVisits',8], [knowledge.levelOverview['level:1'].features,'fountains',4]]) {
