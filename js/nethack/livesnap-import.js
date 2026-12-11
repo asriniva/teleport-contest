@@ -13,7 +13,7 @@ import { decodeNativeText, encodeNativeText, delayedShapeChanges, enumIndex, enu
 import { cemeteryBytesExtension, levelFlags, writeLevelFeatures, writeMap } from './livesnap-level.js';
 import { transferHero } from './livesnap-hero.js';
 import { messageBytesExtension, restoreUtf8Shadow, wishBytesExtension, writePresentation } from './livesnap-presentation.js';
-import { mapOptionsExtension, wizardOptionFields, wizardOptionsExtension, writeOptions } from './livesnap-options.js';
+import { ttyOptionsExtension, mapOptionsExtension, wizardOptionFields, wizardOptionsExtension, writeOptions } from './livesnap-options.js';
 import { tutorialAlignmentCache, writeContext } from './livesnap-context.js';
 import { annotationBytesExtension, fruitBytesExtension, nativeSpelling, overviewFallbackExtension, transferWorld, typeNameBytesExtension } from './livesnap-world.js';
 import { validateDocuments, validateReferences } from './livesnap-validation.js';
@@ -648,12 +648,15 @@ export function restoreLivesnap(program,saved,record,resumeModuleLoad=false) {
         if (confirmed) {
             const flags = gameGlobals(env)('iflags','struct instance_flags');
             for (const [,name,value] of toggles) {
-                if (name==='bgcolors') flags.bgcolors=Number(value==='on');
+                if (name==='null') gameGlobals(env)('flags','struct flag').null=Number(value==='on');
+                else if (name==='bgcolors') flags.bgcolors=Number(value==='on');
                 else if (saved.global.gameplayFlags.debugMode && !saved.wizardFlags && !saved.global.extensions?.[wizardOptionsExtension]
                     && Object.hasOwn(wizardOptionFields,name)) flags[wizardOptionFields[name]] = Number(value === 'on');
             }
         }
     }
+    const ttyOptions=saved.global.extensions?.[ttyOptionsExtension];
+    if (ttyOptions) gameGlobals(env)('flags','struct flag').null=Number(ttyOptions.nullPadding);
     const mapOptions=saved.global.extensions?.[mapOptionsExtension];
     if(mapOptions){
         const G=gameGlobals(env), options=G('go');

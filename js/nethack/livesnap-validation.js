@@ -1,7 +1,7 @@
 // Compile the assertions actually used by the version-1 interchange schema.
 // The supplied module catalogue extends object and monster enums by base type.
 import { reflectionBacking } from './livesnap-glyph.js';
-import { mapOptionsExtension, wizardOptionFields, wizardOptionsExtension } from './livesnap-options.js';
+import { ttyOptionsExtension, mapOptionsExtension, wizardOptionFields, wizardOptionsExtension } from './livesnap-options.js';
 import { mapDescriptionExtension } from './map-descriptions.js';
 import { cemeteryBytesExtension, engravingBytesExtension, validateEngravingBytes } from './livesnap-level.js';
 import { customerNameBytes, monsterNameBytes, objectNameBytes, saddleHistory } from './livesnap-entities.js';
@@ -221,6 +221,11 @@ export function validateReferences(manifest,parts) {
     for(const timer of Object.values(parts.global.entities.timers??{}))
         if(timer.kind==='level' && !onMap(timer.target.position))throw TypeError('Invalid Livesnap timer position '+timer.id);
     function checkKitExtensionOwner(value,owner,part) {
+        if (Object.hasOwn(value,ttyOptionsExtension)) {
+            const state = value[ttyOptionsExtension];
+            if (owner !== global || typeof state?.nullPadding !== 'boolean' || Object.keys(state).length !== 1)
+                throw TypeError('Invalid Livesnap tty options');
+        }
         if (Object.hasOwn(value,mapOptionsExtension)) {
             const state=value[mapOptionsExtension];
             if (owner!==global || !state || Object.keys(state).length!==3 ||

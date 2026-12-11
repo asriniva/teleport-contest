@@ -3,6 +3,32 @@ import { readFile } from 'node:fs/promises';
 import { createSession, importLivesnap } from '../phase2-adapter.mjs';
 
 const base=JSON.parse(await readFile(new URL('../phase2/example/base.livesnap.json',import.meta.url)));
+for (const enabled of [true,false]) {
+    const config={...base.config,nethackrc:base.config.nethackrc+'\nOPTIONS='+(enabled?'':'!')+'null\nBIND=~:toggle(null)\n'};
+    const {session}=await createSession(config), key='org.nethack.tty-options';
+    try {
+        await session.step(' ');
+        assert.equal((await session.exportLivesnap()).game.parts.global.extensions[key],undefined);
+        let toggle=await session.step('~');
+        while (toggle.phase==='prompt') toggle=await session.step(' ');
+        const legacy=await session.exportLivesnap();
+        assert.deepEqual(legacy.game.parts.global.extensions[key],{nullPadding:!enabled});
+        delete legacy.game.parts.global.extensions[key];
+        legacy.game.manifest.requirements=legacy.game.manifest.requirements.filter(name=>name!==key);
+        const recovered=await importLivesnap(legacy);
+        try { assert.deepEqual((await recovered.session.exportLivesnap()).game.parts.global.extensions[key],{nullPadding:!enabled}); }
+        finally { await recovered.session.close(); }
+        await session.step('s');
+        const saved=await session.exportLivesnap(), copy=await importLivesnap(saved);
+        try {
+            for (const k of '#optionsfull\n>>>\x1b\x1a#redo\n~')
+                assert.deepEqual(await copy.session.step(k),await session.step(k));
+            assert.equal((await copy.session.exportLivesnap()).game.parts.global.extensions[key],undefined);
+        } finally { await copy.session.close(); }
+        saved.game.parts.global.extensions[key].nullPadding=1;
+        await assert.rejects(importLivesnap(saved),/Invalid Livesnap tty options/);
+    } finally { await session.close(); }
+}
 for(const enabled of [true,false]){
     const config={...base.config,nethackrc:base.config.nethackrc+'\nOPTIONS='+(enabled?'':'!')+'bgcolors\nBIND=~:toggle(bgcolors)\n'};
     const {session}=await createSession(config);

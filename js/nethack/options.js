@@ -225,6 +225,7 @@ export function enableOptions(environment, layouts) {
             initialize();
             if (environment.phase2) {
                 environment.configuredWizardOptions = readWizardOptions(environment);
+                environment.configuredNullPadding = Boolean(nativeViews.record('struct flag', environment.requireGlobal('flags')).null);
                 environment.configuredMapOptions = readMapOptionState(environment);
                 const fruit = nativeViews.record('struct instance_globals_f', environment.requireGlobal('gf')).ffruit;
                 if (fruit) environment.configuredFruit = {id:'fruit:'+fruit.fid, bytes:memory.readString(fruit.fname.address)};

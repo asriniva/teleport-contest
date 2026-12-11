@@ -4,6 +4,7 @@ import { decodeNativeText, encodeNativeText, enumKey, enumIndex, enums, gameGlob
 
 // Option names from optlist.h and their fields in struct instance_flags.
 export const wizardOptionsExtension = 'org.nethack.wizard-options';
+export const ttyOptionsExtension = 'org.nethack.tty-options';
 export const mapOptionsExtension = 'org.nethack.map-options';
 export function readMapOptionState(env) {
     const G=gameGlobals(env), options=G('go');
