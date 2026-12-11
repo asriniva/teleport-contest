@@ -654,6 +654,43 @@ console.log('Reservoir boarding, paddling and disembarking survive an afloat Liv
     } finally { await session.close(); }
 }
 
+// Both a monster's own light and a lamp in its pack follow extension movement.
+for (const carriesLamp of [false,true]) {
+    const record = structuredClone(initial), mod = record.config.jsModules[0];
+    const id = carriesLamp ? 'quendor:company_mason' : 'quendor:canary', radius = carriesLamp ? 3 : 1;
+    if (!carriesLamp) {
+        mod.files[mod.entry] = mod.files[mod.entry].replace("id: 'quendor:canary', like: 'chickatrice'",
+            "id: 'quendor:canary', like: 'yellow light'");
+        record.game.parts.global.extensions[moduleState].monsterTypes.find(m=>m.key==='mod:'+id).like='yellow light';
+    }
+    mod.files[mod.entry] = mod.files[mod.entry].replace('export function install(api) {', `export function install(api) {
+        api.on('cmd_before', async cmd => {
+            if (cmd !== 'search') return;
+            const lights = () => [28-${radius},29+${radius},42].map(x => api.map.isLit(x,5));
+            const mid = api.state.get('moving_light');
+            if (!mid) {
+                await api.des.region({region:[21,1,48,10],lit:0});
+                const monster = await api.des.monster({id:'${id}',x:28,y:5,peaceful:true,asleep:1,
+                    ${carriesLamp ? "inventory:async () => { await api.des.object({id:'oil lamp',lit:true}); }" : ''}});
+                api.state.set('moving_light',monster.mid);
+            } else {
+                const stayed = await api.step(mid,28,5), refused = await api.shove(mid,32,9);
+                const before = lights();
+                const stepped = await api.step(mid,42,5), afterStep = lights();
+                const shoved = await api.shove(mid,42,5);
+                api.state.set('light_moves',[stayed,refused,stepped,shoved,before,afterStep,lights()]);
+            }
+            return false;
+        });`);
+    const {session} = await importLivesnap(record);
+    try {
+        await session.step('s');
+        assert.deepEqual((await session.step('s')).rng,[]);
+        const state = (await session.exportLivesnap()).game.parts.global.extensions[moduleState].moduleState.quendor;
+        assert.deepEqual(state.light_moves,[false,false,true,true,[true,false,false],[false,true,false],[false,false,true]]);
+    } finally { await session.close(); }
+}
+
 // The grue reacts to the lamp's light independently of the hero's sight.
 const darkRoom = structuredClone(reservoir), explorer = darkRoom.game.parts.global;
 explorer.hero.position = explorer.hero.previousPosition = [74,2];

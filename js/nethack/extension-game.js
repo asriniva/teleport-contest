@@ -97,6 +97,11 @@ export function extensionGame(env, scope = {}) {
             if ((ox===x&&oy===y)||(u.ux===x&&u.uy===y)||!call('goodpos',x,y,Number(m),0))return false;
             call('rloc_to',Number(m),x,y);
         }
+        const lights = G('gl').light_base;
+        if (lights && (chain(m.minvent,'nobj').some(item => item.lamplit)
+            || chain(lights,'next').some(light => light.type === layouts.light.LS_MONSTER
+                && env.address(light.id.a_void) === Number(m))))
+            G('gv').vision_full_recalc = 1;
         return true;
     }
     const reflections = new Map();
