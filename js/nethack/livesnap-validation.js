@@ -38,7 +38,20 @@ function compile(modules) {
     const cache=new WeakMap();
     const additions=Object.fromEntries(groups.map(group=>[group,modules?.[group+'Types']??[]]));
     function validator(node) {
-        if(node.$ref)return validator(schema.$defs[node.$ref.split('/').at(-1)]);
+        if(node.$ref){
+            const check=validator(schema.$defs[node.$ref.split('/').at(-1)]);
+            const kinds=node['x-livesnap-targetKinds'];
+            if(kinds)return value=>check(value) && kinds.includes(value.$ref.split('/')[2]);
+            const historical=node['x-livesnap-historicalKind'];
+            if(historical){
+                const pattern=new RegExp('^'+historical.slice(0,-1)+':([1-9][0-9]{0,9})$');
+                return value=>{
+                    const match=typeof value==='string' && pattern.exec(value);
+                    return !!match && Number(match[1])<=0xffffffff && check(value);
+                };
+            }
+            return check;
+        }
         if(cache.has(node))return cache.get(node);
         // Recursive schemas (notably JSON extension values) resolve through this closure.
         let check;

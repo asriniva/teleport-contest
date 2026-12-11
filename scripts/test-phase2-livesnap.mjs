@@ -15,6 +15,25 @@ const base = await load('base.livesnap.json');
         assert.match(status, /nethack/i);
     } finally { await session.close(); }
 }
+{
+    const record = structuredClone(base), room = record.game.parts['level:1'].rooms['room:0'];
+    room.resident = {$ref:'global#/entities/objects/object:51'};
+    await assert.rejects(importLivesnap(record), /Invalid Livesnap schema/);
+    room.resident = {$ref:'#/entities/monsters/monster:14'};
+    const context = record.game.parts.global.commandContext;
+    for (const id of ['object:51', 'monster:4294967296', 'monster:0', 'monster:099']) {
+        context.startingPet = id;
+        await assert.rejects(importLivesnap(record), /Invalid Livesnap schema/);
+    }
+    context.startingPet = 'monster:99';
+    const {session} = await importLivesnap(record);
+    try {
+        const {parts} = (await session.exportLivesnap()).game;
+        assert.deepEqual(parts['level:1'].rooms['room:0'].resident, room.resident);
+        assert.equal(parts.global.commandContext.startingPet, context.startingPet);
+    }
+    finally { await session.close(); }
+}
 for (const fields of [
     {type:'egg', laidByHero:true, royalJellyUpgraded:true},
     {type:'tin', tinContents:'monster'}, {type:'tin', tinContents:'empty', species:'kitten'},
