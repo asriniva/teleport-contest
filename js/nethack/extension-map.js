@@ -59,10 +59,12 @@ export function extensionMap(env) {
         const terrain = level.locations[x][y].typ;
         return !level.monsters[x][y] && (terrain >= door || ((terrain === pool || terrain === moat) && floatingAt(x, y)));
     };
+    const mapCharacters=[];
     function getmap(x,y) {
         checkPosition(x,y);
-        const tile = level.locations[x][y], flags = {};
-        const typ_name = enumKey('terrain',tile.typ);
+        const tile = level.locations[x][y], typ = tile.typ, flags = {};
+        const typ_name = enumKey('terrain',typ);
+        const mapchr = mapCharacters[typ] ??= String.fromCharCode(call('splev_typ2chr',typ));
         if (typ_name==='door') Object.assign(flags,{nodoor:!tile.flags,broken:!!(tile.flags&1),
             isopen:!!(tile.flags&2),closed:!!(tile.flags&4),locked:!!(tile.flags&8),trapped:!!(tile.flags&16)});
         else if (typ_name==='stairs' || typ_name==='ladder') {
@@ -72,7 +74,7 @@ export function extensionMap(env) {
             for (const [field,mask] of Object.entries(terrainFlagBits[typ_name] ?? {}))
                 flags[field] = !!(tile.flags & mask);
         }
-        return {typ:tile.typ, typ_name, mapchr:String.fromCharCode(call('splev_typ2chr',tile.typ)),
+        return {typ, typ_name, mapchr,
             glyph:tile.glyph,seenv:tile.seenv,horizontal:!!tile.horizontal,lit:!!tile.lit,waslit:!!tile.waslit,
             roomno:tile.roomno,edge:!!tile.edge,candig:!!tile.candig,has_trap:!!call('t_at',x,y),flags};
     }
