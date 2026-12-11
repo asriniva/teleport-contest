@@ -210,8 +210,13 @@ export function validateReferences(manifest,parts) {
                             throw TypeError('Invalid Livesnap shop bill for '+entry.objectId);
                     }
                 }
-                if(row.position && (kind==='objects' || row.placement==='floor') && !onMap(row.position))
+                if(kind==='objects'){
+                    const onLevel=row.placement.kind==='floor' || row.placement.kind==='buried';
+                    if(onLevel ? row.placement.level!==part || !onMap(row.position) : row.position!=null)
+                        throw TypeError('Invalid Livesnap object placement for '+id);
+                }else if(row.position && row.placement==='floor' && !onMap(row.position)){
                     throw TypeError('Invalid Livesnap entity position '+id);
+                }
                 if(ids.has(id))throw TypeError('Livesnap identity appears in multiple parts: '+id);
                 ids.add(id);
             }

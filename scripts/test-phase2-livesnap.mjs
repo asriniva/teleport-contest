@@ -873,6 +873,9 @@ await resumedScript.session.close();
 }
 
 for (const damage of [
+    record => { record.game.parts['level:1'].entities.objects['object:11'].placement.level = 'level:2'; },
+    record => { delete record.game.parts['level:1'].entities.objects['object:39'].position; },
+    record => { record.game.parts.global.entities.objects['object:51'].position = [4,5]; },
     record => { Object.assign(record.game.parts.global.identity, {nextEntity:'4294967296', nextLightSource:'4294967296'}); },
     record => { record.game.parts.global.hero.achievements = [{achievement:'attained rank 2'}]; },
     record => { record.game.parts.global.hero.achievements = [{achievement:'entered Sokoban', gender:'female'}]; },
