@@ -98,11 +98,13 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         while (recentCommands.size > recentLimit) {
             const entries = recentCommands.keys(), oldest = entries.next().value;
             // Keep one redone boundary alongside the usual recent commands while history can still reach it.
-            if (moduleSession && oldest.end === lastRedoEnd && oldest.end >= history[0].end) {
+            if (moduleSession && oldest.end === lastRedoEnd && oldest.end >= history[0].end && !spacedCommands.has(oldest)) {
                 if (recentCommands.size <= recentLimit + 1) break;
                 recentCommands.delete(entries.next().value);
             } else recentCommands.delete(oldest);
         }
+        const spaced = spacedCommands.get(point);
+        if (spaced) spacedCommands.set(point, { ...captured, extra:spaced.extra });
         // Counts and prompts change how often we capture. Keep the older
         // checkpoints spread across the retained moves regardless of that rate.
         const intervals = moduleSession ? Math.min(25, Math.max(12, Math.ceil(limit / 7))) : 6;
