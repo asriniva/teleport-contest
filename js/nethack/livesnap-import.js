@@ -622,6 +622,12 @@ export function restoreLivesnap(program,saved,record,resumeModuleLoad=false) {
     }
     program.commandState.turn.mvl_change=delayedShapeChanges.indexOf(saved.global.history.pendingDelayedShapeChange ?? 'none');
     writeOptions(env,saved.global.gameplayFlags);
+    // Both options menus finish by applying and clearing their pending visual changes.
+    if (saved.global.commandContext.repeatCommand?.some(entry => entry.kind === 'command'
+        && (entry.command === 'options' || entry.command === 'optionsfull'))) {
+        const options = gameGlobals(env)('go');
+        options.opt_need_redraw = options.opt_need_glyph_reset = 0;
+    }
     writeContext(env,saved.global.commandContext,actors,saved.global.extensions?.[tutorialAlignmentCache]);
     env.memory.HEAPU8[env.requireGlobal('options.undo')]=Number(record.settings.historyEnabled);
     const notices = gameGlobals(env)('a11y','struct accessibility_data');

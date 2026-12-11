@@ -7,6 +7,26 @@ const load = async path => JSON.parse(await readFile(new URL('../phase2/example/
 const example = await load('session.json');
 const base = await load('base.livesnap.json');
 {
+    const config = {seed:5101, datetime:'20260502120000', tzOffset:0,
+        nethackrc:'OPTIONS=name:wizard,role:Wizard,race:human,gender:male,align:neutral\n'
+            + 'OPTIONS=!autopickup,!legacy,!tutorial,symset:DECgraphics\n'
+            + 'OPTIONS=disclose:-i -a -v -g -c -o\nOPTIONS=!tips\nBIND=t:toggle(time)\n'};
+    for (const menu of ['', 'O\x1b', '#optionsfull\n\x1b', 'mO\x1b']) {
+        const {session} = await createSession(config);
+        let restored;
+        try {
+            for (const key of ' '+menu) await session.step(key);
+            restored = (await importLivesnap(await session.exportLivesnap())).session;
+            const expected = await session.step('t');
+            assert.equal(expected.phase, menu ? 'command' : 'prompt');
+            assert.deepEqual(await restored.step('t'), expected);
+        } finally {
+            await restored?.close();
+            await session.close();
+        }
+    }
+}
+{
     const record = structuredClone(base), dungeon = record.game.parts.global.dungeon;
     for (const position of [[0,0],[65543,5],[7,21],[7,-1]]) {
         dungeon.invocationPosition = position;
