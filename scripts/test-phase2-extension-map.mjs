@@ -678,7 +678,9 @@ for (const carriesLamp of [false,true]) {
                 const before = lights();
                 const stepped = await api.step(mid,42,5), afterStep = lights();
                 const shoved = await api.shove(mid,42,5);
-                api.state.set('light_moves',[stayed,refused,stepped,shoved,before,afterStep,lights()]);
+                const afterShove = lights();
+                const sent = await api.monster.transfer(mid,'white-house',42,5);
+                api.state.set('light_moves',[stayed,refused,stepped,shoved,sent,before,afterStep,afterShove,lights()]);
             }
             return false;
         });`);
@@ -687,8 +689,37 @@ for (const carriesLamp of [false,true]) {
         await session.step('s');
         assert.deepEqual((await session.step('s')).rng,[]);
         const state = (await session.exportLivesnap()).game.parts.global.extensions[moduleState].moduleState.quendor;
-        assert.deepEqual(state.light_moves,[false,false,true,true,[true,false,false],[false,true,false],[false,false,true]]);
+        assert.deepEqual(state.light_moves,[false,false,true,true,true,[true,false,false],[false,true,false],[false,false,true],[false,false,false]]);
     } finally { await session.close(); }
+}
+
+// A lamp stops lighting the floor when taken, enclosed in a sack, or sent away.
+{
+    const record = structuredClone(initial), mod = record.config.jsModules[0];
+    mod.files[mod.entry] = mod.files[mod.entry].replace('export function install(api) {', `export function install(api) {
+        api.on('cmd_before', async cmd => {
+            if (cmd !== 'search') return;
+            await api.des.region({region:[21,1,48,10],lit:0});
+            const mason = await api.des.monster({id:'quendor:company_mason',x:42,y:5,peaceful:true,asleep:1,
+                inventory:async () => { await api.des.object({id:'sack'}); }});
+            const sack = api.monster.inventory(mason.mid).find(item => item.id === 'sack');
+            const lamp = await api.des.object({id:'oil lamp',x:28,y:5,lit:true});
+            const lighting = () => [28,42].map(x => api.map.isLit(x,5));
+            const seen = [lighting()];
+            await api.monster.take(mason.mid,lamp.oid);
+            seen.push(lighting());
+            await api.monster.stow(mason.mid,lamp.oid,sack.oid);
+            seen.push(lighting());
+            const other = await api.des.object({id:'oil lamp',x:28,y:5,lit:true});
+            seen.push(lighting());
+            await api.sendObject(other.oid,'white-house');
+            seen.push(lighting());
+            api.state.set('lamp_locations',seen);
+            return false;
+        });`);
+    const save = await command(record,'s');
+    assert.deepEqual(save.game.parts.global.extensions[moduleState].moduleState.quendor.lamp_locations,
+        [[true,false],[false,true],[false,false],[true,false],[false,false]]);
 }
 
 // The grue reacts to the lamp's light independently of the hero's sight.

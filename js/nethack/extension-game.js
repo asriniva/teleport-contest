@@ -76,6 +76,13 @@ export function extensionGame(env, scope = {}) {
             level:floorId(def),dungeon:name,
             place:`dungeon:${dnum}:${dlevel}`,zone, ...(oid!=null&&{carries:carries(inventory)})};
     }
+    function refreshMovedLight(m) {
+        const lights = G('gl').light_base;
+        if (lights && (chain(m.minvent,'nobj').some(item => item.lamplit)
+            || chain(lights,'next').some(light => light.type === layouts.light.LS_MONSTER
+                && env.address(light.id.a_void) === Number(m))))
+            G('gv').vision_full_recalc = 1;
+    }
     function moveMonster(id,x,y,step) {
         const m = monByID(id);
         if (!m || !inMap(x,y) || m.wormno || m.mtrapped || Number(u.usteed)===Number(m) || Number(u.ustuck)===Number(m)) return false;
@@ -97,11 +104,7 @@ export function extensionGame(env, scope = {}) {
             if ((ox===x&&oy===y)||(u.ux===x&&u.uy===y)||!call('goodpos',x,y,Number(m),0))return false;
             call('rloc_to',Number(m),x,y);
         }
-        const lights = G('gl').light_base;
-        if (lights && (chain(m.minvent,'nobj').some(item => item.lamplit)
-            || chain(lights,'next').some(light => light.type === layouts.light.LS_MONSTER
-                && env.address(light.id.a_void) === Number(m))))
-            G('gv').vision_full_recalc = 1;
+        refreshMovedLight(m);
         return true;
     }
     const reflections = new Map();
@@ -254,6 +257,7 @@ export function extensionGame(env, scope = {}) {
                     cc.x=x; cc.y=y;
                     call('migrate_to_level',Number(mon),ledger,exact,Number(cc));
                 });
+                refreshMovedLight(mon);
             } else {
                 mon.mux=dest.dnum; mon.muy=dest.dlevel;
                 mon.mtrack[0].x=exact;
