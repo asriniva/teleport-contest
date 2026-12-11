@@ -365,6 +365,14 @@ for (const [type, field] of [['dagger','enchantment'], ['wand of light','charges
         await assert.rejects(importLivesnap(record), /birth datetime/);
     }
     time.birthDatetime = base.game.parts.global.time.birthDatetime;
+    for (const value of ['9223372036854775808', '-9223372036854775809']) {
+        const invalid = structuredClone(record);
+        invalid.game.parts.global.identity.heroSequence = value;
+        await assert.rejects(importLivesnap(invalid), /turn counter outside native range/);
+        invalid.game.parts.global.identity.heroSequence = record.game.parts.global.identity.heroSequence;
+        invalid.game.manifest.checkpoint.moves = invalid.game.parts.global.time.moves = value;
+        await assert.rejects(importLivesnap(invalid), /turn counter outside native range/);
+    }
     for (const field of ['elapsedSimulationSeconds', 'realTimeSeconds']) {
         for (const seconds of ['1', '-1', '18446744073709551616']) {
             time[field] = seconds;

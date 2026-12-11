@@ -146,6 +146,10 @@ export function validateLivesnap(record, config = record?.config) {
     const lua = global.rng.lua;
     requireValue(Object.entries(reservedLuaStream(saved.seed)).every(([key,value]) => Array.isArray(value)
         ? value.every((word,i) => word === lua[key][i]) : value === lua[key]), 'reserved Lua RNG stream');
+    for (const counter of [global.time.moves, global.identity.heroSequence]) {
+        const value = BigInt(counter);
+        requireValue(BigInt.asIntN(64, value) === value, 'turn counter outside native range');
+    }
     const birth = global.time.birthDatetime;
     requireValue(new Date(birth).toJSON() === birth.replace('Z', '.000Z'), 'birth datetime');
     requireValue(global.time.elapsedSimulationSeconds === '0' && global.time.realTimeSeconds === '0', 'pinned clock counters');
