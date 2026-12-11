@@ -230,6 +230,12 @@ export function writePresentation(env, presentation, global, writeSlot, highligh
     hints.A_second_hint=h.autoSelectHintWithConfirmationCount??0;
     env.lastCannibalismCheckMove.value=BigInt(h.lastCannibalismCheckMove??0);
     const cap=Number(w.rows), ring=h.messages??[];
+    const lines=presentation?.messageWindow?.currentMessages??[];
+    if (!lines.length && presentation?.messageWindow?.requiresAcknowledgement)
+        throw Error('Invalid Livesnap acknowledgement without a visible message');
+    if (ring.some(entry => entry.text.includes('\0')) || h.pendingMessage?.text.includes('\0')
+        || h.repeatSuppressionMessage?.includes('\0') || lines.some(line => line.includes('\0')))
+        throw Error('Invalid Livesnap NUL in tty message');
     if(ring.length>cap)throw Error('Message history exceeds tty capacity');
     if (h.oldestAtNextWrite ? !ring.length : ring.length === cap)
         throw Error('Invalid Livesnap message history replacement flag');
@@ -336,7 +342,6 @@ export function writePresentation(env, presentation, global, writeSlot, highligh
     const id=m.view.getInt32(env.requireGlobal('WIN_MESSAGE'),true);
     call('tty_clear_nhwindow',id);
     w.curx=w.cury=0n;
-    const lines=presentation?.messageWindow?.currentMessages??[];
     if(lines.length){
         const text=lines.join('\n').replace(/ +(?=\n|$)/g,'');
         for(const run of text.split(decRuns)){

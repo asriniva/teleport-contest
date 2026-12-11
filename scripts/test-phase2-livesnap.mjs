@@ -211,6 +211,15 @@ for (const [type, field] of [['dagger','enchantment'], ['wand of light','charges
     }
 }
 {
+    const record = structuredClone(base);
+    const window = record.game.parts.presentation.messageWindow;
+    window.requiresAcknowledgement = true;
+    await assert.rejects(importLivesnap(record), /acknowledgement without a visible message/);
+    delete window.requiresAcknowledgement;
+    record.game.parts.global.history.messages[0].text = 'left\0right';
+    await assert.rejects(importLivesnap(record), /NUL in tty message/);
+}
+{
     const record = structuredClone(base), history = record.game.parts.global.history;
     history.messages = Array(record.game.parts.global.gameplayFlags.messageHistoryLimit).fill({text: 'hello'});
     delete history.oldestAtNextWrite;
