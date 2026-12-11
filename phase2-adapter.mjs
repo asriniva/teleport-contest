@@ -257,7 +257,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             || parked || branchStart !== null || nextKey !== history[position]?.end) return;
         if (config.jsModules?.length) {
             if (!knownSelection || !moduleScope.installed) return;
-        } else if (!history[position].options.enabled || !opened.program.environment.livesnapLevels.size) return;
+        } else if (!history[position].options.enabled || (!exportedText && !opened.program.environment.livesnapLevels.size)) return;
         if (!exportedText) {
             nextDeparture = nextKey + 96;
             nextPeriodic = nextKey + checkpointInterval;
