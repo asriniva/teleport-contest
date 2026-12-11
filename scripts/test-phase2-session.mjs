@@ -14,6 +14,15 @@ assert.equal(decFrame.cells[0].slice(0, 10).map(cell => cell.ch).join(''), 'â‰â
 const example = JSON.parse(readFileSync(new URL('../phase2/example/session.json', import.meta.url)));
 const { config, keys } = example.segments[0];
 {
+    const {session} = await createSession({...config, seed:5101, nethackrc:
+        'OPTIONS=name:wizard,role:Wizard,race:human,gender:male,align:neutral\nOPTIONS=reroll,!legacy,!tutorial,!tips\n'});
+    try {
+        assert.equal((await session.step('p')).phase, 'command');
+        const view = await session.step('\\');
+        assert.ok(view.screen.cells.some(row => row.map(cell => cell.ch).join('').includes('spellbook of detect monsters')));
+    } finally { await session.close(); }
+}
+{
     const {session} = await createSession({...config, nethackrc:config.nethackrc + '\nOPTIONS=!legacy\n'});
     try {
         let result;
