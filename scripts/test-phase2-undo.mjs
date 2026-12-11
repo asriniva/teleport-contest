@@ -427,7 +427,8 @@ async function navigate(session, keys) {
     assert.match(Buffer.from(files[path], 'base64').toString(), /OPTIONS=mods:quendor/);
 }
 {
-    const {session} = await importLivesnap(quendor, {...quendor.config, historyLimit:250});
+    const files = new Map(), storage = {getItem:key => files.get(key) ?? null, setItem:(key,value) => files.set(key,value)};
+    const {session, observation} = await importLivesnap(quendor, {...quendor.config, historyLimit:250}, {storage});
     let control;
     try {
         await navigate(session, '\x12'.repeat(126));
@@ -438,6 +439,14 @@ async function navigate(session, keys) {
         const departure = await navigate(session, '\x12\x12\x12');
         const arrival = await navigate(session, '\x165\n');
         assert.equal(arrival.phase, 'command');
+        const one = await session.step('1'), thirteen = await session.step('3');
+        await navigate(session, '0' + ctrlZ);
+        await session.exportLivesnap();
+        restored(await navigate(session, '#redo 130\n'), arrival);
+        assert.deepEqual(await session.step('1'), one);
+        assert.deepEqual(await session.step('3'), thirteen);
+        restored(await navigate(session, '1' + ctrlZ), observation);
+        restored(await navigate(session, '#redo 131\n'), arrival);
         assert.notEqual((await session.exportLivesnap()).game.manifest.currentLevel, before.game.manifest.currentLevel);
         await navigate(session, '\x12'.repeat(128));
         assert.equal((await navigate(session, '\x166\n')).phase, 'command');

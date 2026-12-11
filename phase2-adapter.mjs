@@ -246,7 +246,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
 
     // A previously entered redo has the same editor frames at the same history
     // point. Keep the current runtime parked until the input follows or leaves it.
-    let redoEditor, editorFrames, parked = false;
+    let redoEditor, editorFrames, tipCounts, parked = false;
     let replayPoints = [], nextDeparture = 0, nextPeriodic;
     // Charge a shared config or level document once, including after a checkpoint is evicted.
     const sharedSizes = new WeakMap();
@@ -494,13 +494,13 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         throw navigation;
     }
 
-    function controlUndo(key) {
+    function controlUndo(key, savedCount = false) {
         if (position < 0) return 0;
         const point = history[position];
         const { enabled, numberPad, swapYZ } = point.options;
         if (!enabled || key !== (swapYZ ? '\x19' : '\x1a')) return 0;
         if (phase === 'command') return 1;
-        if (!opened?.program.environment.resumeCountInput) return 0;
+        if (!savedCount && !opened?.program.environment.resumeCountInput) return 0;
         const prefix = keys.slice(point.end);
         if (numberPad && prefix === 'n') return 1;
         const match = (numberPad ? /^n([0-9]+)$/ : /^([0-9]+)$/).exec(prefix);
@@ -845,6 +845,19 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         const screen = decodeFrame(frame);
         const turn = Number(ctypes.getField('struct instance_globals_saved_m',
             program.environment.requireGlobal('svm'), 'moves', 'long'));
+        const tip = history[position];
+        if (!preview && phase === 'prompt' && knownSelection && position === history.length - 1
+            && branchStart === null && tip?.options.enabled && !tip.options.numberPad && program.environment.resumeCountInput
+            && retry && retryOffset === tip.end && extensionIndex === retryExtensionIndex && turn === tip.turn
+            && !bytes.length && !frames.some(entry => entry.animation) && program.environment.state('rnd').rng_call_count === tip.rng
+            && (!storage || (files ??= JSON.stringify(program.environment.captureFiles(opened.baseline))) === tip.files)) {
+            const prefix = keys.slice(tip.end), last = extensionCalls[extensionIndex - 1];
+            if (/^[1-9][0-9]{0,8}$/.test(prefix)) {
+                if (tipCounts?.point !== tip || tipCounts.scope !== moduleScope || tipCounts.index !== extensionIndex || tipCounts.last !== last)
+                    tipCounts = {point:tip, scope:moduleScope, index:extensionIndex, last, frames:new Map()};
+                if (tipCounts.frames.size < 16) tipCounts.frames.set(prefix, frame);
+            }
+        }
         if (editorFrames) {
             const point = history[position], length = keys.length - point.end;
             if (phase === 'prompt' && !preview && length === editorFrames.length + 1 && length <= 20
@@ -855,6 +868,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             else editorFrames = undefined;
         }
         if (phase === 'command') {
+            tipCounts = undefined;
             if (branchStart !== null) {
                 if (replayPoints[0]?.prefix.length > branchStart) {
                     replayPoints = replayPoints.filter(point => point.prefix.length <= branchStart);
@@ -893,6 +907,23 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             step(key) {
                 if (closed || phase === 'terminal') throw Error('NetHack session has ended');
                 if (typeof key !== 'string' || key.length !== 1) throw TypeError('Expected one key');
+                // A repeated count at the same tip can navigate without materializing the discarded command.
+                const tip = history[position];
+                if (tipCounts && tipCounts.point === tip && position === history.length - 1 && tipCounts.scope === moduleScope
+                    && tipCounts.last === extensionCalls[tipCounts.index - 1] && branchStart === null && !parked
+                    && checkedRead?.park && checkedRead.offset === tip.end && tip.end - nextKey >= 128) {
+                    const prefix = keys.slice(tip.end), frame = tipCounts.frames.get(prefix + key);
+                    if (frame) {
+                        keys += key;
+                        phase = 'prompt';
+                        return {phase, turn:tip.turn, screen:decodeFrame(frame), rng:[], animationFrames:[]};
+                    }
+                    if (prefix && tipCounts.frames.has(prefix)) {
+                        const undo = controlUndo(key, true);
+                        if (undo) return restore(Math.max(0, position - undo));
+                        phase = 'command'; // Native replay consumes the recorded digits and the new key together.
+                    }
+                }
                 rememberReplayPoint({key});
                 if (pendingSpaces.length) {
                     const head = pendingSpaces[0], offset = keys.length - pendingSpaces.length;
@@ -1059,7 +1090,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 replayPoints = [];
                 conductMarks.clear();
                 extensionCalls.length = 0;
-                alternateRuntime = redoRuntime = redoScope = redoCalls = redoEditor = editorFrames = undefined;
+                alternateRuntime = redoRuntime = redoScope = redoCalls = redoEditor = editorFrames = tipCounts = undefined;
                 moduleScope = opened = knownSelection = preparedModules = pendingModuleRestore = launch = initialFiles = storage = files = retry = lastRead = checkedRead = undefined;
                 timeline = keys = '';
             }
