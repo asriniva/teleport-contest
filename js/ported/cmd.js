@@ -5332,7 +5332,7 @@ export function act_on_act(act, dx, dy)
         /* "There is foo here; eat it?" */
         break;
         case (C.MCMD_DROP):
-            cmdq_add_ec(C.CQ_CANNED, C.functionPointer("dodrop"));
+            cmdq_add_ec(C.CQ_CANNED, C.functionPointer("doddrop"));
         break;
         case (C.MCMD_INVENTORY):
             cmdq_add_ec(C.CQ_CANNED, C.functionPointer("ddoinv"));
