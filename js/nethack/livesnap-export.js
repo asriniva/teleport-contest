@@ -61,7 +61,8 @@ export function serializeLivesnap(program,config,{inputSequence=0,screen}={}) {
     const emptyEntityExtras = [];
     const env=program.environment,G=gameGlobals(env), f=G('flags','struct flag');
     const text=p=>decodeNativeText(env.memory.readString(p.address));
-    const {level,data,queues}=collectLevel(env,false,emptyEntityExtras),levelId=level.levelId, world=transferWorld(env);
+    const extensions={};
+    const {level,data,queues}=collectLevel(env,false,emptyEntityExtras),levelId=level.levelId, world=transferWorld(env,undefined,extensions);
     const parts=new Map(env.livesnapLevels);
     parts.set(levelId,level);
     for(const part of parts.values())if(part instanceof Error)throw part;
@@ -89,7 +90,6 @@ export function serializeLivesnap(program,config,{inputSequence=0,screen}={}) {
     if(preference===99)player.preferredPet='kitten';
     if(preference===100)player.preferredPet='little dog';
     if(preference===104)player.preferredPet='pony';
-    const extensions={};
     const global={...partRef('global','global'),schemaVersion:1,ruleset,...world,hero,entities:data.globalEntities,ordering:data.globalOrdering,
         player,rng:readRng(env,config.seed),history,gameplayFlags:readOptions(env),commandContext:readContext(env,extensions),scheduler:{},
         scriptState:{kind:'upstream-5.0.0',data:{...transferCallbacks(env),...questTextLoaded(env,layouts.questpgr)&&{questTextLoaded:true}}},

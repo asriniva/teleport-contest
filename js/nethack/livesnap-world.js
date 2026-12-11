@@ -58,7 +58,14 @@ export function transferVitality(environment,vitals,progress,knowledge,writing) 
 
 export const overviewFallbackExtension = 'org.nethack.overview-cemetery-fallback';
 
-export function transferWorld(environment, saved) {
+export const fruitBytesExtension = 'org.nethack.fruit-name-bytes';
+
+// A launch spelling can already reproduce a truncated native UTF-8 string.
+export function fruitSpelling(name, original) {
+    return original !== undefined && decodeNativeText(original) === name ? original : encodeNativeText(name);
+}
+
+export function transferWorld(environment, saved, extensions) {
     const { ctypes, memory, requireGlobal } = environment;
     const views = createNativeRecordViews(environment);
     const global = name => views.record('struct instance_globals_' +
@@ -250,20 +257,36 @@ export function transferWorld(environment, saved) {
     const tune=global('svt').tune;
     if(writing)storeText(tune,progress.castleTune); else progress.castleTune=text(tune);
     const gf=global('gf');
+    const preferred=text(global('svp').pl_fruit);
     if(writing) {
-        const preferred=text(global('svp').pl_fruit), launchNames=new Map();
+        const launchNames=new Map(), spellings=saved.extensions?.[fruitBytesExtension];
         for(let fruit=gf.ffruit;fruit;fruit=fruit.nextf)launchNames.set(fruit.fid,text(fruit.fname));
         gf.ffruit=0;
-        for(const fruit of [...overlays.fruits].reverse()){
+        for(const fruit of [...(overlays.fruits ?? [])].reverse()){
             const rec=views.record('struct fruit',memory.calloc(1,ctypes.size('struct fruit')));
             rec.fid=Number(fruit.id.slice(6));
             if(fruit.name.includes('\0'))throw Error('Invalid Livesnap fruit name');
             const original=fruit.id===saved.commandContext.currentFruit?preferred:launchNames.get(rec.fid);
-            if(original!==undefined && fruit.name===decodeNativeText(original))memory.writeString(rec.fname.address,original);
-            else storeText(rec.fname,fruit.name);
+            const fallback=fruitSpelling(fruit.name,original), override=spellings?.[fruit.id];
+            const bytes=override ? String.fromCharCode(...override) : fallback;
+            if(bytes.length>=rec.fname.length || (override && bytes===fallback))throw Error('Invalid Livesnap fruit name bytes');
+            memory.writeString(rec.fname.address,bytes);
             rec.nextf=gf.ffruit;gf.ffruit=rec;
         }
-    } else for(let fruit=gf.ffruit;fruit;fruit=fruit.nextf)overlays.fruits.push({id:'fruit:'+fruit.fid,name:decodeNativeText(text(fruit.fname))});
+    } else {
+        const configured=environment.configuredFruit, current=global('svc').context.current_fruit;
+        function portableName(key,bytes,original) {
+            const name=decodeNativeText(bytes);
+            if (name.includes('\uFFFD') && bytes!==fruitSpelling(name,original))
+                (extensions[fruitBytesExtension] ??= {})[key]=Array.from(bytes,ch=>ch.charCodeAt(0));
+            return name;
+        }
+        portableName('preferred',preferred,configured?.bytes);
+        for(let fruit=gf.ffruit;fruit;fruit=fruit.nextf) {
+            const id='fruit:'+fruit.fid, original=fruit.fid===current ? preferred : id===configured?.id ? configured.bytes : undefined;
+            overlays.fruits.push({id,name:portableName(id,text(fruit.fname),original)});
+        }
+    }
     const topology = svd.dungeon_topology;
     const count = global('svn');
     const dungeonFields={entryLevelNumber:'entry_lev',reachedLevelNumber:'dunlev_ureached',levelCount:'num_dunlevs',

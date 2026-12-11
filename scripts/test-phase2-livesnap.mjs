@@ -22,6 +22,23 @@ const base = await load('base.livesnap.json');
         row[key] = original;
     }
 }
+{
+    const record = structuredClone(base), g = record.game.parts.global;
+    const fruit = g.staticOverlays.fruits[0];
+    for (const id of ['fruit:128', 'pear:13', 'fruit:01']) {
+        fruit.id = id;
+        await assert.rejects(importLivesnap(record), /fruit identity/);
+    }
+    fruit.id = g.commandContext.currentFruit;
+    g.staticOverlays.fruits.push({...fruit});
+    await assert.rejects(importLivesnap(record), /fruit identity/);
+    delete g.staticOverlays.fruits;
+    await assert.rejects(importLivesnap(record), /Unknown Livesnap fruit/);
+    delete g.commandContext.currentFruit;
+    const {session} = await importLivesnap(record);
+    try { assert.deepEqual((await session.exportLivesnap()).game.parts.global.staticOverlays.fruits, []); }
+    finally { await session.close(); }
+}
 for (const field of ['reserved2', 'reserved3', 'reserved4']) {
     const record = structuredClone(base);
     record.game.parts.global.hero.conduct[field] = 17;
@@ -551,6 +568,8 @@ for (const fruit of ['pâté', 'x'.repeat(30) + 'é']) {
     try {
         await advance(session, ' ');
         const saved = await session.exportLivesnap();
+        const rawFruit = 'org.nethack.fruit-name-bytes';
+        assert.equal(saved.game.parts.global.extensions[rawFruit], undefined);
         assert.equal(saved.game.parts.global.staticOverlays.fruits[0].name, bytes.toString());
         copy = (await importLivesnap(saved)).session;
         const wish = '\x17' + bytes.toString('latin1') + '\n';
@@ -559,11 +578,29 @@ for (const fruit of ['pâté', 'x'.repeat(30) + 'é']) {
         if (bytes.length === 31) {
             await advance(session, 'O:fruit\npear\n\x1b');
             const changed = await session.exportLivesnap();
+            assert.equal(changed.game.parts.global.extensions[rawFruit], undefined);
             assert.equal(changed.game.parts.global.staticOverlays.fruits.length, 2);
             await copy.close();
             copy = (await importLivesnap(changed)).session;
             assert.deepEqual(await copy.exportLivesnap(), changed);
             assert.deepEqual(await copy.step('i'), await session.step('i'));
+        } else {
+            const spelling = 'x'.repeat(30) + '\xc3';
+            await advance(session, 'O:fruit\n' + spelling + '\n\x1b');
+            const preferred = await session.exportLivesnap();
+            const nativeBytes = [...Buffer.from(spelling, 'latin1')];
+            assert.deepEqual(preferred.game.parts.global.extensions[rawFruit], {preferred:nativeBytes});
+            await copy.close();
+            copy = (await importLivesnap(preferred)).session;
+            for (const key of '\x17'+spelling+'\nO:fruit\npear\n\x1b')
+                assert.deepEqual(await copy.step(key), await session.step(key));
+            const historical = await session.exportLivesnap();
+            assert.deepEqual(historical.game.parts.global.extensions[rawFruit], {'fruit:2':nativeBytes});
+            await copy.close();
+            copy = (await importLivesnap(historical)).session;
+            assert.deepEqual(await copy.exportLivesnap(), historical);
+            historical.game.parts.global.extensions[rawFruit]['fruit:2'] = [0];
+            await assert.rejects(importLivesnap(historical), /fruit name bytes/);
         }
     } finally { await copy?.close(); await session.close(); }
 }

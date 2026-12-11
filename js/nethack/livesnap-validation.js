@@ -168,6 +168,19 @@ export function validateReferences(manifest,parts) {
         }
     }
     const global = parts.global;
+    const fruitIds = new Set();
+    for (const {id} of global.staticOverlays.fruits ?? []) {
+        const number = Number(id.slice(6));
+        if (!Number.isInteger(number) || number < 1 || number > 127 || id !== 'fruit:' + number || fruitIds.has(id))
+            throw TypeError('Invalid Livesnap fruit identity ' + id);
+        fruitIds.add(id);
+    }
+    function checkFruit(id) {
+        if (id != null && !fruitIds.has(id)) throw TypeError('Unknown Livesnap fruit ' + id);
+    }
+    checkFruit(global.commandContext.currentFruit);
+    checkFruit(global.hero.polymorph.appearance?.fruit);
+    checkFruit(global.tutorial?.suspension?.hero.polymorph.appearance?.fruit);
     for (const memory of Object.values(global.knowledge.levelOverview ?? {})) validateCemetery(memory.finalRestingPlaces);
     validateBoundaryStreams(global.rng.boundaryReseeding);
     validateHero(global.hero, global.entities.objects, global.commandContext.travel);
@@ -244,6 +257,8 @@ export function validateReferences(manifest,parts) {
         }
         for(const kind of ['objects','monsters']){
             for(const [id,row] of Object.entries(doc.entities?.[kind]??{})){
+                checkFruit(row.fruit ?? row.appearance?.fruit);
+                checkFruit(row.extra?.attachedMonster?.appearance?.fruit);
                 const worn = BigInt(row.wornMask), allowed = kind === 'objects' ? objectMask : monsterMask;
                 if (kind === 'objects' && (worn & punishmentMask) && !attached.has(id))
                     throw TypeError('Unattached Livesnap punishment object '+id);

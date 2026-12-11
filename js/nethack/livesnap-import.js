@@ -14,7 +14,7 @@ import { transferHero } from './livesnap-hero.js';
 import { restoreUtf8Shadow, writePresentation } from './livesnap-presentation.js';
 import { writeOptions } from './livesnap-options.js';
 import { tutorialAlignmentCache, writeContext } from './livesnap-context.js';
-import { overviewFallbackExtension, transferWorld } from './livesnap-world.js';
+import { fruitBytesExtension, fruitSpelling, overviewFallbackExtension, transferWorld } from './livesnap-world.js';
 import { validateDocuments, validateReferences } from './livesnap-validation.js';
 import { installQueues, savedLevelQueues, validateTimers, validateLights } from './livesnap-queues.js';
 import { emptyExtrasExtension, partitionBillObjects, writeEntities } from './livesnap-entities.js';
@@ -184,6 +184,15 @@ export function validateLivesnap(record, config = record?.config) {
     }
     let emptyEntityExtras;
     for (const part of Object.values(parts)) {
+        if (own(part.extensions ?? {}, fruitBytesExtension)) {
+            const raw=part.extensions[fruitBytesExtension];
+            requireValue(part===global && object(raw) && Object.keys(raw).length, 'fruit name bytes');
+            for (const [key,bytes] of Object.entries(raw)) {
+                const name=key==='preferred' ? global.player.fruitName : global.staticOverlays.fruits?.find(fruit=>fruit.id===key)?.name;
+                requireValue(name?.includes('\uFFFD') && !name.includes('\0') && Array.isArray(bytes) && bytes.length>0 && bytes.length<32
+                    && bytes.every(n=>Number.isInteger(n) && n>0 && n<=255) && decodeNativeText(String.fromCharCode(...bytes))===name, 'fruit name bytes');
+            }
+        }
         if (own(part.extensions ?? {}, tutorialAlignmentCache)) {
             const cache = part.extensions[tutorialAlignmentCache], context = global.commandContext;
             requireValue(part === global && closed(cache, ['monsterAlignmentCacheMove'], ['monsterAlignmentCacheSpecialLevel'])
@@ -309,7 +318,12 @@ function installPlayer(env, global) {
     flags.friday13 = env.resolve('friday_13th')();
     const ident = G('svp');
     setString(env,ident.plname,p.name);
-    setString(env,ident.pl_fruit,p.fruitName);
+    const fruitBytes=global.extensions?.[fruitBytesExtension]?.preferred;
+    if (fruitBytes) {
+        const bytes=String.fromCharCode(...fruitBytes);
+        requireValue(bytes!==fruitSpelling(p.fruitName,env.memory.readString(ident.pl_fruit.address)), 'redundant fruit name bytes');
+        env.memory.writeString(ident.pl_fruit.address,bytes);
+    } else setString(env,ident.pl_fruit,p.fruitName);
     for (const [target,value] of [[G('gd').dogname,p.dogName],[G('gc').catname,p.catName],
         [G('gh').horsename,p.horseName]]) setString(env,target,value);
     env.resolve('role_init')({leader:enumIndex('gender',global.progress.quest.leaderGender),
