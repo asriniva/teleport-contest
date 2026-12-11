@@ -92,7 +92,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         recentCommands.delete(point);
         recentCommands.set(point, captured);
         const moduleSession = usesExtensions();
-        if (recentCommands.size > (moduleSession ? 4 : 8)) recentCommands.delete(recentCommands.keys().next().value);
+        if (recentCommands.size > Math.min(limit + 1, moduleSession ? 4 : 8)) recentCommands.delete(recentCommands.keys().next().value);
         // Counts and prompts change how often we capture. Keep the older
         // checkpoints spread across the retained moves regardless of that rate.
         const intervals = moduleSession ? Math.min(25, Math.max(12, Math.ceil(limit / 10))) : 6;
@@ -112,7 +112,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             for (const prior of spacedCommands.keys()) if (prior.end > cutoff.end) return;
         }
         spacedCommands.set(point, captured);
-        if (spacedCommands.size > intervals + 1) spacedCommands.delete(oldestExtra ?? spacedCommands.keys().next().value);
+        if (spacedCommands.size > Math.min(limit, intervals) + 1) spacedCommands.delete(oldestExtra ?? spacedCommands.keys().next().value);
     }
     let pendingPhase, insideEditor = false, allowPreview = true;
     function discardPending() {
