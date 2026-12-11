@@ -112,19 +112,30 @@ const opened = await useItem('wand of opening', 'zd>', (wand, global, level) => 
     placeMailbox(global, level);
 });
 assert.match(opened.messages, /Klick!/);
-const probed = await useItem('wand of probing', 'zd> ', (wand, global, level) => {
-    wand.charges = 2;
+function fillMailbox(global, level, type) {
     const box = placeMailbox(global, level);
-    box.knownTrap = box.condition.hazardActive = true;
     const id = 'object:' + global.identity.nextEntity;
     global.identity.nextLightSource = global.identity.nextEntity = String(Number(global.identity.nextEntity) + 1);
-    const apple = {...structuredClone(box), id, type:'apple', placement:{kind:'contained', container:{$ref:'#/entities/objects/'+box.id}}};
-    delete apple.position;
-    delete apple.knownTrap;
-    delete apple.condition.locked;
-    delete apple.condition.hazardActive;
-    level.entities.objects[id] = apple;
+    const item = {...structuredClone(box), id, type, placement:{kind:'contained', container:{$ref:'#/entities/objects/'+box.id}}};
+    delete item.position;
+    delete item.condition.locked;
+    level.entities.objects[id] = item;
     box.contents = [id];
+    return box;
+}
+const kickBox = type => useItem(null, '\x04h', (_,global,level) => {
+    const box = fillMailbox(global,level,'mirror');
+    box.type = type;
+    box.weight = 5013; // Quendor mailbox and the mirror inside.
+    global.hero.position = [box.position[0]+1,box.position[1]];
+});
+const boxKick = await kickBox('large box'), mailboxKick = await kickBox('mod:quendor:mailbox');
+assert(boxKick.rng.some(draw => draw.startsWith('rn2(100)=')));
+assert.deepEqual(mailboxKick.rng,boxKick.rng);
+const probed = await useItem('wand of probing', 'zd> ', (wand, global, level) => {
+    wand.charges = 2;
+    const box = fillMailbox(global,level,'apple');
+    box.knownTrap = box.condition.hazardActive = true;
 });
 assert.match(probed.messages, /Contents of a trapped locked mailbox containing 1 item/);
 const identified = await useItem('mod:quendor:mailbox', '\t\t\n', item => {
