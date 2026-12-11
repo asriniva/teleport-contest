@@ -594,6 +594,20 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         return resumeCommand();
     }
 
+    function replayPointForInput() {
+        // Base prompt retries at the tip still reconstruct from the original runtime inputs.
+        if (rebuildingScope || !(knownSelection ? moduleScope.installed : position < history.length - 1)) return;
+        return replayPoints.find(point => keys.startsWith(point.prefix)
+            && (branchStart === null || branchStart >= point.prefix.length)
+            && extensionCalls[point.extensionIndex - 1] === point.last);
+    }
+
+    function preferReplayPoint(target) {
+        const point = replayPointForInput();
+        return point && point.prefix.length <= target && (point.exportToken === history[position].exportToken
+            || (knownSelection && point.prefix.length - nextKey >= 256));
+    }
+
     function restart() { return runHistoricalCommands(restartNative); }
     function restartNative(tryEarlierPoint = true) {
         // A binary-save rebuild must start from the original storage image.
@@ -625,12 +639,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 return enterCheckpoint(true);
             }
         }
-        // Base prompt retries at the tip still reconstruct from the original runtime inputs.
-        const canResumePoint = knownSelection ? moduleScope.installed : position < history.length - 1;
-        const pointBeforeWrite = !rebuildingScope && canResumePoint
-            && replayPoints.find(point => keys.startsWith(point.prefix)
-                && (branchStart === null || branchStart >= point.prefix.length)
-                && extensionCalls[point.extensionIndex - 1] === point.last);
+        const pointBeforeWrite = replayPointForInput();
         // A checkpoint may already have consumed a bones file present at launch.
         const disk = pointBeforeWrite?.disk ?? initialFiles;
         const reserve = !preparedModules && savedTableSizes;
@@ -732,10 +741,9 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             if (!finishTurn && !resumingHook && previousPhase === 'prompt' && !retry && cursor?.finishTravel && !usesExtensions())
                 finishTurn = cursor.finishTravel(recorderKey(keys.charCodeAt(keys.length - 1)));
             if (finishTurn) status = runHistoricalCommands(finishTurn);
-            // After Undo, an exact portable save can avoid replaying many inputs from an older in-memory checkpoint.
-            else if (!resumingHook && previousPhase === 'command' && !knownSelection && !rebuildSave
-                && position < history.length - 1 && checkedRead?.park && checkedRead.offset - nextKey >= 128
-                && replayPoints.some(point => point.exportToken === history[position].exportToken)) status = restart();
+            // A newer portable checkpoint can skip a long replay from the retained native command.
+            else if (!resumingHook && previousPhase === 'command' && !rebuildSave && checkedRead?.park
+                && checkedRead.offset - nextKey >= 128 && preferReplayPoint(checkedRead.offset)) status = restart();
             else if (resumingHook || (previousPhase === 'command' && opened)) {
                 const point = history[position];
                 const beginsCount = point?.options.enabled && nextKey === point.end && keys.length === nextKey + 1
