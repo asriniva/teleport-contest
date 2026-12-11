@@ -987,6 +987,10 @@ levelFacts.cemetery = [
 ];
 {
     const arrival = structuredClone(base), key = 'org.nethack.overview-cemetery-fallback';
+    for (const field of [{position:[65543,5]}, {who:'Ada\0other'}, {deathReason:'fox\0other'}, {deathDatetime:'2026'}]) {
+        arrival.game.parts['level:1'].entities.cemetery = [{...levelFacts.cemetery[0], ...field}];
+        await assert.rejects(async () => importLivesnap(arrival), /cemetery entry/);
+    }
     arrival.game.parts['level:1'].entities.cemetery = structuredClone(levelFacts.cemetery);
     const {session} = await importLivesnap(arrival);
     try {
@@ -998,6 +1002,13 @@ levelFacts.cemetery = [
         save.game.parts.global.knowledge.levelOverview['level:1'].finalRestingPlaces[0].known = true;
         await assert.rejects(importLivesnap(save), /overview cemetery fallback/);
     } finally { await session.close(); }
+}
+{
+    const arrival = structuredClone(base);
+    delete arrival.game.parts.global.knowledge.levelOverview;
+    const {session} = await importLivesnap(arrival);
+    try { assert.deepEqual((await session.exportLivesnap()).game.parts.global.knowledge.levelOverview ?? {}, {}); }
+    finally { await session.close(); }
 }
 const remembered = global.knowledge.levelOverview['level:1'].finalRestingPlaces = structuredClone(levelFacts.cemetery);
 remembered[0].known = true;

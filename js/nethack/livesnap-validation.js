@@ -160,7 +160,15 @@ export function validateReferences(manifest,parts) {
     function onMap(position){
         return position && position[0]>=1 && position[0]<80 && position[1]>=0 && position[1]<21;
     }
+    function validateCemetery(entries) {
+        for (const grave of entries ?? []) {
+            if (!onMap(grave.position) || !/^\d{14}$/.test(grave.deathDatetime)
+                || grave.who.includes('\0') || grave.deathReason.includes('\0'))
+                throw TypeError('Invalid Livesnap cemetery entry');
+        }
+    }
     const global = parts.global;
+    for (const memory of Object.values(global.knowledge.levelOverview ?? {})) validateCemetery(memory.finalRestingPlaces);
     validateBoundaryStreams(global.rng.boundaryReseeding);
     validateHero(global.hero, global.entities.objects, global.commandContext.travel);
     if (global.tutorial?.suspension) validateHero(global.tutorial.suspension.hero, global.entities.objects, false);
@@ -203,6 +211,7 @@ export function validateReferences(manifest,parts) {
     }
     for(const [part,doc] of Object.entries(parts)){
         if(doc.format==='nethack-livesnap-level-1'){
+            validateCemetery(doc.entities.cemetery);
             for(const damage of doc.entities.shopDamage??[])
                 if(!onMap(damage.position))throw TypeError('Invalid Livesnap shop damage position in '+part);
             let lastPile = -1;

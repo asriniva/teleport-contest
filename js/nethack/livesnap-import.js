@@ -154,7 +154,7 @@ export function validateLivesnap(record, config = record?.config) {
             address.levelId === 'level:' + address.ledger && address.depth === dungeon.depthStart + local - 1,
             'inconsistent level address ' + address.levelId);
     }
-    const generated = global.dungeon.generatedLevels, overview = global.knowledge.levelOverview;
+    const generated = global.dungeon.generatedLevels, overview = global.knowledge.levelOverview ?? {};
     for (const level of levels) {
         checkLevelAddress(level.identity);
         requireValue(generated[level.levelId]?.partExists, 'missing generated level ' + level.levelId);
