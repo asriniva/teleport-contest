@@ -7,6 +7,18 @@ const load = async path => JSON.parse(await readFile(new URL('../phase2/example/
 const example = await load('session.json');
 const base = await load('base.livesnap.json');
 {
+    const record = structuredClone(base), flags = record.game.parts['level:1'].flags;
+    for (const [key, invalid, valid] of [['fountainCount',256,255], ['sinkCount',256,255],
+        ['temperature',128,127], ['temperature',-129,-128]]) {
+        flags[key] = invalid;
+        await assert.rejects(importLivesnap(record), /level flags outside native byte range/);
+        flags[key] = valid;
+        const {session} = await importLivesnap(record);
+        try { assert.equal((await session.exportLivesnap()).game.parts['level:1'].flags[key], valid); }
+        finally { await session.close(); }
+    }
+}
+{
     const config = {seed:5101, datetime:'20260502120000', tzOffset:0,
         nethackrc:'OPTIONS=name:wizard,role:Wizard,race:human,gender:male,align:neutral\n'
             + 'OPTIONS=!autopickup,!legacy,!tutorial,symset:DECgraphics\n'
