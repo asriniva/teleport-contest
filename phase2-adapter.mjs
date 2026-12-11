@@ -1130,6 +1130,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 history.length = 0;
                 exportedPoints.clear();
                 replayPoints = [];
+                checkpoint = saved = undefined;
                 conductMarks.clear();
                 extensionCalls.length = 0;
                 alternateRuntime = redoRuntime = redoScope = redoCalls = redoEditor = editorFrames = tipCounts = undefined;
