@@ -6,6 +6,11 @@ import { createSession, importLivesnap } from '../phase2-adapter.mjs';
 const load = async path => JSON.parse(await readFile(new URL('../phase2/example/'+path, import.meta.url)));
 const example = await load('session.json');
 const base = await load('base.livesnap.json');
+for (const field of ['reserved2', 'reserved3', 'reserved4']) {
+    const record = structuredClone(base);
+    record.game.parts.global.hero.conduct[field] = 17;
+    await assert.rejects(() => importLivesnap(record), /reserved conduct counter/);
+}
 // C stores a leashed pet's unsigned monster ID in a signed object field.
 {
     const id = 'monster:2147483648';
