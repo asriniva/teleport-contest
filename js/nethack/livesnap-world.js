@@ -96,6 +96,13 @@ export function transferWorld(environment, saved, overviewFallbacks) {
         const directions = spell ? spellDirections : weapon ? weaponDirections : ['none'];
         if (writing) {
             const source = overlay.descriptionSource;
+            if (slot.baseIndex != null) {
+                const {material} = environment.extensions.installed.type('object',slot.key);
+                if (overlay.generationProbability !== 0 || source != null || overlay.unidentifiedDescription != null
+                    || (material != null && overlay.material !== material)
+                    || (slot.class === 'wand' && !['non-directional','none'].includes(overlay.directionBehavior)))
+                    throw Error('Invalid Livesnap added object definition for '+slot.key);
+            }
             obj.oc_name_idx = slot.cIndex;
             obj.oc_descr_idx = source ? allObjects.find(other=>other.key===source).cIndex : slot.cIndex;
             obj.oc_color = enumIndex('color',overlay.color);

@@ -1108,6 +1108,11 @@ for (const damage of [
 // An imported landmark changes the native map display at its square while
 // preserving the underlying memory glyph. Exercise the normal public adapter.
 const quendor = await load('quendor.livesnap.json');
+for (const change of [{generationProbability:1}, {material:'plastic'}, {descriptionSource:'sack'}, {unidentifiedDescription:'bag'}]) {
+    const record = structuredClone(quendor);
+    Object.assign(record.game.parts.global.staticOverlays.objectDefinitions['mod:quendor:jeweled_egg'],change);
+    await assert.rejects(importLivesnap(record), /Invalid Livesnap added object definition/);
+}
 // Warm the validator, then withdraw a type that the saved level still uses.
 for (const [group, suffix] of [['objectTypes', ':visitor_guide'], ['monsterTypes', ':stone_guardian']]) {
     const record = structuredClone(quendor);
