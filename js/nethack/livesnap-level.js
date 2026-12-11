@@ -132,9 +132,11 @@ export function writeMap(level, lastSeen, map) {
         tile.candig=Number(val(typ===14?'arborealSecretDoor':'digDownAllowed',false));
         tile.lit=Number(val('lit',false));tile.waslit=Number(val('wasLit',false));
         tile.seenv=val('seenDirections',0);tile.edge=Number(val('roomEdge',false));
-        if(val('room') && val('roomMembershipSearch'))throw TypeError('Conflicting Livesnap room membership');
-        tile.roomno=val('room')?Number(val('room').slice(5))+3:
+        const room=val('room');
+        if(room && val('roomMembershipSearch'))throw TypeError('Conflicting Livesnap room membership');
+        tile.roomno=room?Number(room.slice(5))+3:
             val('roomMembershipSearch')?enumIndex('roomMembershipSearch',val('roomMembershipSearch')):0;
+        if(room && (tile.roomno<3 || room!=='room:'+(tile.roomno-3)))throw TypeError('Invalid Livesnap tile room ID');
         lastSeen[x][y]=enumIndex('terrain',map.memory.lastSeenTerrain?.[j]??'stone');
         tile.glyph=glyphNumber(map.memory.rememberedGlyph?.[j]??{kind:'unexplored'});
     }

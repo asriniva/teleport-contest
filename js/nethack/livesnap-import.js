@@ -131,8 +131,8 @@ export function validateLivesnap(record, config = record?.config) {
             levelId === 'level:' + level.identity.ledger && JSON.stringify(roomOrder) === JSON.stringify(level.roomOrder ?? []),
             'level identity or room order ' + levelId);
         requireValue(level.map?.width === 80 && level.map.height === 21 && level.map.cellOrder === 'row-major-yx' &&
-            object(level.map.columns), 'level geometry');
-        for (const column of Object.values(level.map.columns))
+            object(level.map.columns) && object(level.map.memory), 'level geometry');
+        for (const column of [...Object.values(level.map.columns), ...Object.values(level.map.memory)])
             requireValue(Array.isArray(column) && column.length === 1680, 'level column length');
         return level;
     });

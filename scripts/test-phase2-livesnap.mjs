@@ -306,10 +306,17 @@ for (const [configured, saved, shown] of [
 }
 {
     const columns=base.game.parts['level:1'].map.columns;
+    for (const [key, values] of [['rememberedGlyph', []], ['lastSeenTerrain', Array(1681).fill('stone')]]) {
+        const record = structuredClone(base);
+        record.game.parts['level:1'].map.memory[key] = values;
+        await assert.rejects(() => importLivesnap(record), /level column length/);
+    }
     const room=columns.terrain.findIndex((t,i)=>t==='room' && columns.room[i]);
     const door=columns.terrain.indexOf('door');
     for(const [i,key,value,error] of [
         [room,'roomMembershipSearch','all neighbors',/room membership/],
+        [room,'room','trap:0',/tile room ID/],
+        [room,'room','room:61',/tile room ID/],
         [room,'orientation','vertical',/orientation/],
         [room,'sinkLootedRing',true,/terrain field/],
         [room,'iceOrigin','pool',/terrain field/],
