@@ -123,7 +123,7 @@ function compile(modules) {
             const extra=typeof node.additionalProperties==='object'?validator(node.additionalProperties):()=>node.additionalProperties!==false;
             const allowed=node.propertyNames?validator(node.propertyNames):()=>true;
             tests.push(v=>jsonType(v)!=='object'||((node.required??[]).every(k=>Object.hasOwn(v,k)) &&
-                Object.entries(v).every(([k,value])=>allowed(k)&&(props.get(k)??extra)(value))));
+                Object.keys(v).every(k=>allowed(k)&&(props.get(k)??extra)(v[k]))));
         }
         check=tests.length===1 ? tests[0] : v=>tests.every(test=>test(v));
         cache.set(node,check);
