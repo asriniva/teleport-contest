@@ -3,6 +3,32 @@ import { readFile } from 'node:fs/promises';
 import { createSession, importLivesnap } from '../phase2-adapter.mjs';
 
 const base=JSON.parse(await readFile(new URL('../phase2/example/base.livesnap.json',import.meta.url)));
+for(const enabled of [true,false]){
+    const config={...base.config,nethackrc:base.config.nethackrc+'\nOPTIONS='+(enabled?'':'!')+'bgcolors\nBIND=~:toggle(bgcolors)\n'};
+    const {session}=await createSession(config);
+    const key='org.nethack.map-options';
+    try{
+        let o=session.step(' ');
+        while(o.phase==='prompt')o=session.step(' ');
+        assert.equal((await session.exportLivesnap()).game.parts.global.extensions[key],undefined);
+        o=session.step('~');
+        while(o.phase==='prompt')o=session.step(' ');
+        const legacy=await session.exportLivesnap();
+        assert.deepEqual(legacy.game.parts.global.extensions[key],{backgroundColors:!enabled,pendingRedraw:false,pendingGlyphReset:false});
+        const invalid=structuredClone(legacy);
+        delete invalid.game.parts.global.extensions[key].pendingRedraw;
+        await assert.rejects(importLivesnap(invalid),/Invalid Livesnap map options/);
+        delete legacy.game.parts.global.extensions[key];
+        legacy.game.manifest.requirements=legacy.game.manifest.requirements.filter(name=>name!==key);
+        const copy=await importLivesnap(legacy);
+        try{assert.deepEqual(await copy.session.exportLivesnap(),await session.exportLivesnap());}
+        finally{await copy.session.close();}
+        session.step('.');
+        const delayed=await importLivesnap(await session.exportLivesnap());
+        try{assert.deepEqual(delayed.session.step('~'),session.step('~'));}
+        finally{await delayed.session.close();}
+    }finally{await session.close();}
+}
 {
     const {session} = await createSession(base.config);
     let copy;

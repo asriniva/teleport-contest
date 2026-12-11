@@ -13,7 +13,7 @@ import { decodeNativeText, encodeNativeText, delayedShapeChanges, enumIndex, enu
 import { cemeteryBytesExtension, levelFlags, writeLevelFeatures, writeMap } from './livesnap-level.js';
 import { transferHero } from './livesnap-hero.js';
 import { messageBytesExtension, restoreUtf8Shadow, wishBytesExtension, writePresentation } from './livesnap-presentation.js';
-import { wizardOptionFields, wizardOptionsExtension, writeOptions } from './livesnap-options.js';
+import { mapOptionsExtension, wizardOptionFields, wizardOptionsExtension, writeOptions } from './livesnap-options.js';
 import { tutorialAlignmentCache, writeContext } from './livesnap-context.js';
 import { annotationBytesExtension, fruitBytesExtension, nativeSpelling, overviewFallbackExtension, transferWorld, typeNameBytesExtension } from './livesnap-world.js';
 import { validateDocuments, validateReferences } from './livesnap-validation.js';
@@ -633,20 +633,29 @@ export function restoreLivesnap(program,saved,record,resumeModuleLoad=false) {
     }
     program.commandState.turn.mvl_change=delayedShapeChanges.indexOf(saved.global.history.pendingDelayedShapeChange ?? 'none');
     writeOptions(env,saved.global.gameplayFlags);
-    // Both options menus finish by applying and clearing their pending visual changes.
+    // Options menus and bound toggles finish by applying and clearing pending visual changes.
+    const toggles = saved.global.history.pendingMessage?.text.split('  ')
+        .map(message => /^'([a-z_]+)' option toggled (on|off)\.$/.exec(message));
+    const confirmed = toggles?.every(Boolean);
     if (saved.global.commandContext.repeatCommand?.some(entry => entry.kind === 'command'
-        && (entry.command === 'options' || entry.command === 'optionsfull'))) {
+        && (entry.command==='options' || entry.command==='optionsfull' || (confirmed && entry.command==='toggle')))) {
         const options = gameGlobals(env)('go');
         options.opt_need_redraw = options.opt_need_glyph_reset = 0;
-        if (saved.global.gameplayFlags.debugMode && !saved.wizardFlags && !saved.global.extensions?.[wizardOptionsExtension]) {
-            const toggles = saved.global.history.pendingMessage?.text.split('  ')
-                .map(message => /^'([a-z_]+)' option toggled (on|off)\.$/.exec(message));
-            if (toggles?.every(Boolean)) {
-                const flags = gameGlobals(env)('iflags','struct instance_flags');
-                for (const [,name,value] of toggles)
-                    if (Object.hasOwn(wizardOptionFields,name)) flags[wizardOptionFields[name]] = Number(value === 'on');
+        if (confirmed) {
+            const flags = gameGlobals(env)('iflags','struct instance_flags');
+            for (const [,name,value] of toggles) {
+                if (name==='bgcolors') flags.bgcolors=Number(value==='on');
+                else if (saved.global.gameplayFlags.debugMode && !saved.wizardFlags && !saved.global.extensions?.[wizardOptionsExtension]
+                    && Object.hasOwn(wizardOptionFields,name)) flags[wizardOptionFields[name]] = Number(value === 'on');
             }
         }
+    }
+    const mapOptions=saved.global.extensions?.[mapOptionsExtension];
+    if(mapOptions){
+        const G=gameGlobals(env), options=G('go');
+        G('iflags','struct instance_flags').bgcolors=Number(mapOptions.backgroundColors);
+        options.opt_need_redraw=Number(mapOptions.pendingRedraw);
+        options.opt_need_glyph_reset=Number(mapOptions.pendingGlyphReset);
     }
     writeContext(env,saved.global.commandContext,actors,saved.global.extensions?.[tutorialAlignmentCache]);
     env.memory.HEAPU8[env.requireGlobal('options.undo')]=Number(record.settings.historyEnabled);

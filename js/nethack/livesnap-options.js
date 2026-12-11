@@ -4,6 +4,12 @@ import { decodeNativeText, encodeNativeText, enumKey, enumIndex, enums, gameGlob
 
 // Option names from optlist.h and their fields in struct instance_flags.
 export const wizardOptionsExtension = 'org.nethack.wizard-options';
+export const mapOptionsExtension = 'org.nethack.map-options';
+export function readMapOptionState(env) {
+    const G=gameGlobals(env), options=G('go');
+    return {backgroundColors:Boolean(G('iflags','struct instance_flags').bgcolors),
+        pendingRedraw:Boolean(options.opt_need_redraw), pendingGlyphReset:Boolean(options.opt_need_glyph_reset)};
+}
 export const wizardOptionFields = {
     debug_hunger:'debug_hunger', debug_mongen:'debug_mongen', debug_overwrite_stairs:'debug_overwrite_stairs',
     menu_tab_sep:'menu_tab_sep', monpolycontrol:'mon_polycontrol', montelecontrol:'mon_telecontrol',

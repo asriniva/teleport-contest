@@ -14,7 +14,7 @@ import { decodeNativeText,delayedShapeChanges,enums,enumKey,gameGlobals,readRng 
 import { overviewFallbackExtension, transferWorld } from './livesnap-world.js';
 import { readQueues } from './livesnap-queues.js';
 import { readContext } from './livesnap-context.js';
-import { readOptions, readWizardOptions, wizardOptionsExtension } from './livesnap-options.js';
+import { mapOptionsExtension, readMapOptionState, readOptions, readWizardOptions, wizardOptionsExtension } from './livesnap-options.js';
 import { readHistory,readPresentation } from './livesnap-presentation.js';
 
 const ruleset={name:'NetHack',variant:'upstream',version:'5.0.0'};
@@ -63,6 +63,10 @@ export function serializeLivesnap(program,config,{inputSequence=0,screen}={}) {
     const env=program.environment,G=gameGlobals(env), f=G('flags','struct flag');
     const text=p=>decodeNativeText(env.memory.readString(p.address));
     const extensions={};
+    if(env.configuredMapOptions){
+        const state=readMapOptionState(env);
+        if(Object.keys(state).some(k=>state[k]!==env.configuredMapOptions[k]))extensions[mapOptionsExtension]=state;
+    }
     if (f.debug && env.configuredWizardOptions) {
         const overrides = Object.entries(readWizardOptions(env)).filter(([name,value]) => value !== env.configuredWizardOptions[name]);
         if (overrides.length) extensions[wizardOptionsExtension] = Object.fromEntries(overrides);
