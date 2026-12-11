@@ -7,9 +7,10 @@ const base=JSON.parse(await readFile(new URL('../phase2/example/base.livesnap.js
     const {session} = await createSession(base.config);
     let copy;
     try {
-        for (const key of ' #optionsfull\n>q\n') await session.step(key);
+        for (const key of ' #optionsfull\n>qr\n') await session.step(key);
         const save = await session.exportLivesnap();
-        assert.equal(save.game.parts.global.history.pendingMessage.text,"'debug_hunger' option toggled on.");
+        assert.equal(save.game.parts.global.history.pendingMessage.text,
+            "'debug_hunger' option toggled on.  'debug_mongen' option toggled on.");
         ({session:copy} = await importLivesnap(save));
         for (const key of '...') assert.deepEqual(await copy.step(key),await session.step(key));
         const hunger = save.game.parts.global.hero.hunger;

@@ -634,9 +634,15 @@ export function restoreLivesnap(program,saved,record,resumeModuleLoad=false) {
         && (entry.command === 'options' || entry.command === 'optionsfull'))) {
         const options = gameGlobals(env)('go');
         options.opt_need_redraw = options.opt_need_glyph_reset = 0;
-        const toggle = /^'([a-z_]+)' option toggled (on|off)\.$/.exec(saved.global.history.pendingMessage?.text ?? '');
-        if (toggle && saved.global.gameplayFlags.debugMode && !saved.wizardFlags && Object.hasOwn(wizardOptionFields,toggle[1]))
-            gameGlobals(env)('iflags','struct instance_flags')[wizardOptionFields[toggle[1]]] = Number(toggle[2] === 'on');
+        if (saved.global.gameplayFlags.debugMode && !saved.wizardFlags) {
+            const toggles = saved.global.history.pendingMessage?.text.split('  ')
+                .map(message => /^'([a-z_]+)' option toggled (on|off)\.$/.exec(message));
+            if (toggles?.every(Boolean)) {
+                const flags = gameGlobals(env)('iflags','struct instance_flags');
+                for (const [,name,value] of toggles)
+                    if (Object.hasOwn(wizardOptionFields,name)) flags[wizardOptionFields[name]] = Number(value === 'on');
+            }
+        }
     }
     writeContext(env,saved.global.commandContext,actors,saved.global.extensions?.[tutorialAlignmentCache]);
     env.memory.HEAPU8[env.requireGlobal('options.undo')]=Number(record.settings.historyEnabled);
