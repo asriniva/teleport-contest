@@ -39,6 +39,14 @@ const base = await load('base.livesnap.json');
     try { assert.deepEqual((await session.exportLivesnap()).game.parts.global.staticOverlays.fruits, []); }
     finally { await session.close(); }
 }
+for (const n of [-2147483649,2147483648]) {
+    const record = structuredClone(base), context = record.game.parts.global.commandContext;
+    context.lockAttempt = {usedTurns:1,successChance:n,method:{kind:'forcing',force:'blunt'}};
+    await assert.rejects(importLivesnap(record), /successChance outside native range/);
+    delete context.lockAttempt;
+    context.makeObjectTrapWarningCount = n;
+    await assert.rejects(importLivesnap(record), /makeObjectTrapWarningCount outside native range/);
+}
 for (const field of ['reserved2', 'reserved3', 'reserved4']) {
     const record = structuredClone(base);
     record.game.parts.global.hero.conduct[field] = 17;

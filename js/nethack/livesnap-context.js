@@ -150,7 +150,7 @@ export function writeContext(env, s, entities, historicalCache) {
     lock.box=resolve('objects',box);
     lock.door=door?G('svl').level.locations[door[0]][door[1]]:0;
     lock.usedtime=attempt?.usedTurns??0;
-    lock.chance=attempt?.successChance??0;
+    scalars(lock,attempt??{},{successChance:'chance'});
     lock.magic_key=Number(!!attempt?.magicKey);
     lock.picktyp=attempt?.method.kind==='picking'?typeIndex(env,'object',attempt.method.tool):
         Number(attempt?.method.force==='blade');
@@ -213,7 +213,7 @@ export function writeContext(env, s, entities, historicalCache) {
             enums.object.find(a=>a.key===prizeType)).cIndex : 0;
     }
     scalars(c.lifelist,s.lifeLists,{seenUpClose:'total_seen_upclose',photographed:'total_photographed'});
-    G('gm').mkot_trap_warn_count=s.makeObjectTrapWarningCount;
+    scalars(G('gm'),s,{makeObjectTrapWarningCount:'mkot_trap_warn_count'});
     b.bldrpush_oid=id(s.lastPushedBoulder);b.bldrpushtime=BigInt(s.lastBoulderPushMessageMove);
     G('gn').noisetime=BigInt(s.lastMonsterCombatNoiseMove);G('gf').far_noise=Number(!!s.lastMonsterCombatNoiseWasFar);
     G('gw').wailmsg=BigInt(s.lastWarningWailMove);G('gf').followmsg=BigInt(s.lastShopkeeperFollowMessageMove);
