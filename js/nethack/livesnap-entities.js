@@ -565,7 +565,7 @@ export function restoreStashTree(env, rows, root) {
     return restore(root);
 }
 
-export function readEntities(env, levelId, {levelOnly=false}={}) {
+export function readEntities(env, levelId, {levelOnly=false,emptyObjectExtras}={}) {
     const globals = gameGlobals(env), views = createNativeRecordViews(env);
     const level = globals('svl').level, globalEntities = {}, levelEntities = {}, equipment = {};
     const globalOrdering = {}, levelOrdering = {};
@@ -578,6 +578,8 @@ export function readEntities(env, levelId, {levelOnly=false}={}) {
             seenObjects.add(id);
             (entities.objects ??= {})[id] = row;
             objectState(env,obj,row,typeof placement==='function'?placement(obj):placement,false);
+            const extra = emptyObjectExtras && obj.oextra;
+            if (extra && !extra.oname && !extra.omonst && !extra.omailcmd && !extra.omid) emptyObjectExtras.push(obj.o_id);
             if (obj.cobj) row.contents = objects(obj.cobj,{kind:'contained',container:equipmentRef(id)},entities);
         }
         return nodes.map(objId);

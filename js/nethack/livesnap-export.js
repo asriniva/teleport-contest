@@ -19,17 +19,18 @@ import { readHistory,readPresentation } from './livesnap-presentation.js';
 const ruleset={name:'NetHack',variant:'upstream',version:'5.0.0'};
 const partRef=(id,format)=>({partId:id,format:'nethack-livesnap-'+format+'-1'});
 
-function collectLevel(env, levelOnly) {
+function collectLevel(env, levelOnly, emptyObjectExtras = levelOnly ? [] : undefined) {
     const G=gameGlobals(env), u=G('u','struct you'), ledger=Number(env.resolve('ledger_no')(u.uz.address));
     const levelId='level:'+ledger;
     const identity={levelId,ledger,depth:Number(env.resolve('depth')(u.uz.address)),
         dungeon:env.memory.readString(G('svd').dungeons[u.uz.dnum].dname.address)};
-    const level=readCurrentLevel(env,ruleset,identity,levelOnly), data=readEntities(env,levelId,{levelOnly});
+    const level=readCurrentLevel(env,ruleset,identity,levelOnly), data=readEntities(env,levelId,{levelOnly,emptyObjectExtras});
     const descriptions=readMapDescriptions(env,levelId);
     if(descriptions)(level.extensions??={})[mapDescriptionExtension]=descriptions;
     const queues=readQueues(env,levelId,data,levelOnly);
     Object.assign(level.entities,data.levelEntities);
     Object.assign(level.ordering,data.levelOrdering);
+    if(levelOnly && emptyObjectExtras.length)queues.emptyObjectExtras=Uint32Array.from(emptyObjectExtras);
     if(levelOnly)Object.assign(queues,{billObjects:data.billObjects,billRecords:data.billRecords});
     return {level,data,queues};
 }
@@ -56,10 +57,10 @@ export function exportLivesnap(program,config,options) {
     return JSON.parse(serializeLivesnap(program,config,options));
 }
 
-export function serializeLivesnap(program,config,{inputSequence=0,screen,overviewFallbacks}={}) {
+export function serializeLivesnap(program,config,{inputSequence=0,screen,overviewFallbacks,emptyObjectExtras}={}) {
     const env=program.environment,G=gameGlobals(env), f=G('flags','struct flag');
     const text=p=>decodeNativeText(env.memory.readString(p.address));
-    const {level,data,queues}=collectLevel(env,false),levelId=level.levelId, world=transferWorld(env);
+    const {level,data,queues}=collectLevel(env,false,emptyObjectExtras),levelId=level.levelId, world=transferWorld(env);
     const parts=new Map(env.livesnapLevels);
     parts.set(levelId,level);
     for(const part of parts.values())if(part instanceof Error)throw part;
@@ -99,6 +100,7 @@ export function serializeLivesnap(program,config,{inputSequence=0,screen,overvie
     const batches=[queues,...[...parts.values()].filter(p=>p.levelId!==levelId)
         .sort((a,b)=>a.identity.ledger-b.identity.ledger).map(p=>env.livesnapQueues?.get(p.levelId)).filter(Boolean)];
     for(const batch of batches){
+        if(emptyObjectExtras && batch.emptyObjectExtras)for(const id of batch.emptyObjectExtras)emptyObjectExtras.push(id);
         if(batch.billObjects?.length){
             Object.assign(global.entities.objects??={},batch.billRecords);
             (global.ordering.billObjects??=[]).push(...batch.billObjects);

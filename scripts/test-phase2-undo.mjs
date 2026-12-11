@@ -256,6 +256,26 @@ async function navigate(session, keys) {
         assert.deepEqual(await session.step('h'),await control.step('h'));
     } finally { await session.close(); await control.close(); }
 }
+// Removing a name retains an empty block on carried and contained items.
+{
+    const record = structuredClone(quendor), g = record.game.parts.global;
+    Object.assign(g.entities.objects['object:35'],{type:'sack',wornMask:'0'});
+    delete g.entities.objects['object:35'].enchantment;
+    delete g.hero.equipment.shield;
+    const {session} = await importLivesnap(record);
+    try {
+        for (const letter of ['a','d']) await navigate(session,'#name\ni'+letter+'Spike\n#name\ni'+letter+' \n');
+        await navigate(session,'acsddc'); // stash the ration, then drop the sack
+        const rows = async () => (await navigate(session,'#stats\n')).screen.cells.map(row=>row.map(c=>c.ch).join(''));
+        const before = await rows();
+        assert.ok(before.some(row=>/contained\s+1\s+144/.test(row)));
+        await navigate(session,'   \x165\n'+'\x12'.repeat(20)+'21'+ctrlZ);
+        assert.deepEqual(await rows(),before);
+        // Keep the sack on level 9 while the next checkpoint is taken on level 5.
+        await navigate(session,'   \x165\n'+'\x12'.repeat(110)+'\x166\n'+'\x12'.repeat(20)+'21'+ctrlZ+'\x169\n');
+        assert.ok((await rows()).some(row=>/contained\s+1\s+144/.test(row)));
+    } finally { await session.close(); }
+}
 // A level's cemetery can be present before the overview allocates its own copy.
 {
     const {segments} = JSON.parse(readFileSync(new URL('../tests/recordings/native/wizard-bones-pair.session.json',import.meta.url)));
