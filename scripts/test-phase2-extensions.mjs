@@ -12,6 +12,9 @@ import { callbackArguments, callbackPlayback, createCallbackHistory } from '../j
     history.begin(entry, {});
     for (const result of [[], [], [{contents:[1]}], [{contents:[1]}], null, undefined])
         history.host('fixture', 'objects_at', square, result);
+    const hero = {x: 2, inventory: [{oid: 1, called: 'egg'}]};
+    history.host('fixture', 'hero', [], hero);
+    history.host('fixture', 'hero', [], hero);
     history.end(entry);
     playback.start(entry);
     const next = () => playback.consume('fixture', 'objects_at', '[17,4]');
@@ -21,6 +24,11 @@ import { callbackArguments, callbackPlayback, createCallbackHistory } from '../j
     assert.deepEqual(next(), [{contents:[1]}]);
     assert.equal(next(), null);
     assert.equal(next(), undefined);
+    const seen = playback.consume('fixture', 'hero', '');
+    seen.x = 9;
+    seen.inventory[0].called = null;
+    seen.inventory.push({});
+    assert.deepEqual(playback.consume('fixture', 'hero', ''), hero);
     playback.finish();
 }
 
