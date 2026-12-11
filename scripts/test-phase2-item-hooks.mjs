@@ -176,16 +176,20 @@ try {
     house = await arrival.session.exportLivesnap();
 } finally { await arrival.session.close(); }
 
-{
+for (const [position, direction, description] of [
+    [[32,7], 'k', 'a window, freshly barred'], [[16,10], 'k', 'a mailbox'],
+    [[36,12], 'j', 'a trophy case'],
+]) {
     const save = structuredClone(house);
-    save.game.parts.global.hero.position = [32,7];
+    save.game.parts.global.hero.position = position;
     const {session} = await importLivesnap(save);
     try {
         await session.step('\x12');
         await session.step(';');
-        for (const key of ['k','.']) {
+        for (const key of [direction,'.']) {
             const look = await session.step(key);
-            assert.match(look.screen.cells[0].map(c => c.ch).join(''), /a window, freshly barred/);
+            assert.ok(look.screen.cells[0].map(c => c.ch).join('').includes(description));
+            assert.deepEqual(look.rng, []);
         }
     } finally { await session.close(); }
 }

@@ -240,8 +240,16 @@ export function object_from_map(glyph, x, y, obj_p)
     if (mtmp && C.is_obj_mappear(mtmp, (glyphotyp >>> 0))) {
         otmp = 0;
         mimic_obj = C.TRUE;
-    } else
+    } else {
         mtmp = 0;
+        const type = C.moduleFloorType?.(x, y, glyphotyp);
+        if (type !== undefined && !C.Hallucination && C.cansee(x, y) && C.glyph_is_object(glyph)
+            && !(C.is_pool(x, y) && !C.Underwater)
+            && C.levl[x][y].typ !== C.LAVAPOOL && C.levl[x][y].typ !== C.LAVAWALL) {
+            glyphotyp = type;
+            otmp = C.sobj_at(type, x, y);
+        }
+    }
 
     if (!otmp || otmp.otyp != glyphotyp) {
         /* this used to exclude STRANGE_OBJECT; now caller deals with it */
