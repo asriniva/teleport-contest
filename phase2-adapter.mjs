@@ -114,6 +114,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         spacedCommands.set(point, captured);
         if (spacedCommands.size > Math.min(limit, intervals) + 1) spacedCommands.delete(oldestExtra ?? spacedCommands.keys().next().value);
     }
+    const deferredCallback = Symbol();
     let pendingPhase, insideEditor = false, allowPreview = true;
     function discardPending() {
         alternateRuntime = undefined;
@@ -174,8 +175,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         };
         env.isExtensionSuspension = error => error === waiting || error instanceof ExtensionWait;
         env.runExtensionBoundary = (key, execute, replay) => {
-            // Retry without speculative input before invoking a module.
-            if (pendingSpaces.length) throw Error('Extension callback requires confirmed input');
+            if (pendingSpaces.length) throw deferredCallback;
             const index = extensionIndex++;
             let entry = extensionCalls[index];
             const first = !entry || entry.key !== key || entry.offset !== nextKey;
@@ -738,6 +738,12 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             }
             if (status) throw Error('NetHack exited with status ' + status);
         } catch (error) {
+            if (error === deferredCallback) {
+                // Keep the preceding prompt frames. Run the callback only after the player accepts them.
+                pendingPhase = deferredCallback;
+                phase = 'prompt';
+                return pendingSpaces[0].observation;
+            }
             if (error === reachedRestoredCommand) {
                 // The restored boundary now has an unwound command stack.
                 // Capture it before the next key can enter a prompt or hook.
@@ -878,6 +884,10 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                     if (sameKey || closedPage || acknowledged) {
                         pendingSpaces.shift();
                         if (pendingSpaces.length) return pendingSpaces[0].observation;
+                        if (pendingPhase === deferredCallback) {
+                            opened = undefined;
+                            return advance();
+                        }
                         phase = pendingPhase;
                         return observationAtBoundary();
                     }

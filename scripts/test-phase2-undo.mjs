@@ -584,6 +584,29 @@ try {
 } finally { await helpGame.session.close(); }
 console.log('Verified Quendor retained counts, redo and cancellation, restored game parts, branch conduct and empty imported history.');
 
+// The Valley's three arrival messages precede the module's level_travel callback.
+{
+    const record = structuredClone(quendor), mod = record.config.jsModules[0];
+    mod.files[mod.entry] = mod.files[mod.entry].replace('export function install(api) {', `export function install(api) {
+        api.on('level_travel', () => api.state.set('arrivalCount', (api.state.get('arrivalCount') ?? 0) + 1));`);
+    const {session, observation} = await importLivesnap(record);
+    try {
+        const first = await navigate(session, '\x16valley\n');
+        assert.match(first.screen.cells[0].map(cell => cell.ch).join(''), /materialize.*--More--/);
+        const rejected = await navigate(session, 'xx');
+        assert.deepEqual(rejected.screen, first.screen);
+        const next = await session.step('\r');
+        assert.match(next.screen.cells[0].map(cell => cell.ch).join(''), /Valley of the Dead.*--More--/);
+        const arrived = await session.step('\x1b');
+        assert.equal(arrived.phase, 'command');
+        const save = await session.exportLivesnap();
+        assert.equal(save.game.parts.global.extensions['ai.mazesofmenace.phase2.modules.v1'].moduleState.quendor.arrivalCount, 1);
+        restored(await session.step(ctrlZ), observation);
+        restored(await navigate(session, '#redo\n'), arrived);
+        assert.deepEqual(await session.exportLivesnap(), save);
+    } finally { session.close(); }
+}
+
 const windowSave = structuredClone(quendor), windowModule = windowSave.config.jsModules[0];
 windowModule.files[windowModule.entry] = windowModule.files[windowModule.entry].replace('export function install(api) {', `export function install(api) {
     api.on('end_turn', async () => {
