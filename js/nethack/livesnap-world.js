@@ -30,8 +30,10 @@ function flags(raw, wire, fields, writing) {
 }
 function numbers(raw, wire, fields, writing) {
     for (const [key,field] of Object.entries(fields)) {
-        if (writing) raw[field] = wire[key];
-        else wire[key] = Number(raw[field]);
+        if (writing) {
+            raw[field] = wire[key];
+            if (Number(raw[field]) !== wire[key]) throw Error('Livesnap '+key+' outside native range');
+        } else wire[key] = Number(raw[field]);
     }
 }
 

@@ -6,6 +6,16 @@ import { createSession, importLivesnap } from '../phase2-adapter.mjs';
 const load = async path => JSON.parse(await readFile(new URL('../phase2/example/'+path, import.meta.url)));
 const example = await load('session.json');
 const base = await load('base.livesnap.json');
+{
+    const record = structuredClone(base), {progress, knowledge} = record.game.parts.global;
+    for (const [row,key,value] of [[progress.monsterVitality.kitten,'born',256],
+        [progress.quest,'goalVisits',8], [knowledge.levelOverview['level:1'].features,'fountains',4]]) {
+        const original = row[key];
+        row[key] = value;
+        await assert.rejects(() => importLivesnap(record), new RegExp(key + ' outside native range'));
+        row[key] = original;
+    }
+}
 for (const field of ['reserved2', 'reserved3', 'reserved4']) {
     const record = structuredClone(base);
     record.game.parts.global.hero.conduct[field] = 17;
