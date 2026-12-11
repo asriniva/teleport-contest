@@ -1,5 +1,6 @@
 // Compile the assertions actually used by the version-1 interchange schema.
 // The supplied module catalogue extends object and monster enums by base type.
+import { reflectionBacking } from './livesnap-glyph.js';
 import { mapDescriptionExtension } from './map-descriptions.js';
 import { cemeteryBytesExtension, engravingBytesExtension, validateEngravingBytes } from './livesnap-level.js';
 import { customerNameBytes, monsterNameBytes, objectNameBytes, saddleHistory } from './livesnap-entities.js';
@@ -207,6 +208,9 @@ export function validateReferences(manifest,parts) {
     function checkKitExtensionOwner(value,owner,part) {
         if (Object.hasOwn(value,'ai.mazesofmenace.phase2.modules.v1') && owner!==global)
             throw TypeError('Invalid Livesnap module extension owner');
+        if (Object.hasOwn(value,reflectionBacking) && (owner!==parts[manifest.currentLevel]
+            || !global.extensions?.['ai.mazesofmenace.phase2.modules.v1']))
+            throw TypeError('Invalid Livesnap reflection backing owner');
         if (Object.hasOwn(value,cemeteryBytesExtension) && owner!==global && (owner!==part || owner.format!=='nethack-livesnap-level-1'))
             throw TypeError('Invalid Livesnap cemetery text bytes owner');
         if (Object.hasOwn(value,mapDescriptionExtension) && (owner!==part || owner.format!=='nethack-livesnap-level-1'))

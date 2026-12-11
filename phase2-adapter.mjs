@@ -551,7 +551,6 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
 
     function enterCheckpoint(resumeModuleLoad = false) {
         restoreLivesnap(opened.program, saved, checkpoint, resumeModuleLoad);
-        if (saved.enabledModules.length) opened.program.environment.restoreReflections();
         if (!keys.length) {
             phase = 'command';
             throw waiting;

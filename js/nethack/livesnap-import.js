@@ -1,3 +1,4 @@
+import { reflectionBacking } from './livesnap-glyph.js';
 import ruleset from '../../phase2/state/nethack-5.0.0.json' with {type:'json'};
 import { installPendingTransfer, pendingTransferExtension } from './extension-travel.js';
 import { transferTutorialWarning } from './livesnap-tutorial-warning.js';
@@ -616,5 +617,6 @@ export function restoreLivesnap(program,saved,record,resumeModuleLoad=false) {
         writeRng(env,saved.global.rng);
     }
     env.resolve('nomux_capture_write_input_boundary')();
+    if (saved.enabledModules.length) env.restoreReflections(undefined,saved.currentLevel.extensions?.[reflectionBacking]);
     return program.terminal.frames.at(-1);
 }

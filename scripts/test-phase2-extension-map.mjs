@@ -393,22 +393,42 @@ const zombie = Object.values(actors.game.parts[actors.game.manifest.currentLevel
 zombie.position = [31,9];
 zombie.frozenTurns = 24;
 zombie.statuses.canMove = false;
-const live = await importLivesnap(actors);
-try {
-    await live.session.step('\x12');
-    const image = await live.session.step('<');
-    const glyphs = observation => observation.screen.cells[10].slice(30,32).map(cell => cell.ch).join('');
-    assert.equal(glyphs(image), '$$');
-    const handoff = await importLivesnap(await live.session.exportLivesnap());
+for (const hallucinating of [false,true]) {
+    if (hallucinating) actors.game.parts.global.hero.properties.hallucination.intrinsic='100';
+    const live = await importLivesnap(actors);
     try {
-        for (const key of '<y.') {
-            const expected = await live.session.step(key);
-            assert.equal(glyphs(expected), 'Z@');
-            assert.deepEqual(await handoff.session.step(key), expected);
+        await live.session.step('\x12');
+        const image = await live.session.step('<');
+        const glyphs = observation => observation.screen.cells[10].slice(30,32).map(cell => cell.ch).join('');
+        assert.equal(glyphs(image), hallucinating ? ')%' : '$$');
+        const saved = await live.session.exportLivesnap(), key = 'org.nethack.reflection-backing-glyphs';
+        const level = saved.game.parts[saved.game.manifest.currentLevel];
+        assert.equal(saved.game.manifest.requirements.includes(key),hallucinating);
+        if (hallucinating) {
+            const rows = level.extensions[key];
+            assert.equal(rows.length,2);
+            for (const bad of [[], [rows[0],rows[0]], [[1,1,...rows[0].slice(2)]],
+                [[...rows[0].slice(0,4),{kind:'unknown'}]]]) {
+                level.extensions[key] = bad;
+                await assert.rejects(importLivesnap(saved),/reflection backing|remembered glyph/);
+            }
+            delete level.extensions[key];
+            (saved.game.parts.presentation.extensions ??= {})[key] = rows;
+            await assert.rejects(importLivesnap(saved),/reflection backing owner/);
+            delete saved.game.parts.presentation.extensions[key];
+            level.extensions[key] = rows;
         }
-        assert.deepEqual((await handoff.session.exportLivesnap()).game.parts, (await live.session.exportLivesnap()).game.parts);
-    } finally { await handoff.session.close(); }
-} finally { await live.session.close(); }
+        const handoff = await importLivesnap(saved);
+        try {
+            for (const key of '<y.') {
+                const expected = await live.session.step(key);
+                if (!hallucinating || key === '<') assert.equal(glyphs(expected), hallucinating ? 'D@' : 'Z@');
+                assert.deepEqual(await handoff.session.step(key), expected);
+            }
+            assert.deepEqual((await handoff.session.exportLivesnap()).game.parts, (await live.session.exportLivesnap()).game.parts);
+        } finally { await handoff.session.close(); }
+    } finally { await live.session.close(); }
+}
 let record = await command(initial, '\x168\n');
 assert.equal(record.game.manifest.currentLevel, quarry);
 assert.equal(record.game.parts[quarry].map.columns.terrain[seam], 'secret door');
