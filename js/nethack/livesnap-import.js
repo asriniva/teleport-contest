@@ -14,7 +14,7 @@ import { transferHero } from './livesnap-hero.js';
 import { messageBytesExtension, restoreUtf8Shadow, wishBytesExtension, writePresentation } from './livesnap-presentation.js';
 import { writeOptions } from './livesnap-options.js';
 import { tutorialAlignmentCache, writeContext } from './livesnap-context.js';
-import { fruitBytesExtension, fruitSpelling, overviewFallbackExtension, transferWorld } from './livesnap-world.js';
+import { annotationBytesExtension, fruitBytesExtension, nativeSpelling, overviewFallbackExtension, transferWorld } from './livesnap-world.js';
 import { validateDocuments, validateReferences } from './livesnap-validation.js';
 import { installQueues, savedLevelQueues, validateTimers, validateLights } from './livesnap-queues.js';
 import { emptyExtrasExtension, partitionBillObjects, writeEntities } from './livesnap-entities.js';
@@ -184,16 +184,19 @@ export function validateLivesnap(record, config = record?.config) {
     }
     let emptyEntityExtras;
     for (const part of Object.values(parts)) {
-        for (const key of [fruitBytesExtension,wishBytesExtension,messageBytesExtension]) {
+        for (const [key,label] of [[fruitBytesExtension,'fruit name bytes'],[wishBytesExtension,'wish history bytes'],
+            [messageBytesExtension,'message history bytes'],[annotationBytesExtension,'level annotation bytes']]) {
             if (!own(part.extensions ?? {},key)) continue;
             const raw=part.extensions[key], fruit=key===fruitBytesExtension;
-            const label=fruit ? 'fruit name bytes' : key===wishBytesExtension ? 'wish history bytes' : 'message history bytes';
             requireValue(part===global && object(raw) && Object.keys(raw).length, label);
             for (const [id,bytes] of Object.entries(raw)) {
                 let name, limit;
                 if (fruit) {
                     name=id==='preferred' ? global.player.fruitName : global.staticOverlays.fruits?.find(f=>f.id===id)?.name;
                     limit=32;
+                } else if (key===annotationBytesExtension) {
+                    name=overview[id]?.customName;
+                    limit=256;
                 } else if (key===wishBytesExtension) {
                     name=/^(0|[1-9][0-9]?)$/.test(id) && global.history.wishHistory?.[id];
                     limit=256;
@@ -339,7 +342,7 @@ function installPlayer(env, global) {
     const fruitBytes=global.extensions?.[fruitBytesExtension]?.preferred;
     if (fruitBytes) {
         const bytes=String.fromCharCode(...fruitBytes);
-        requireValue(bytes!==fruitSpelling(p.fruitName,env.memory.readString(ident.pl_fruit.address)), 'redundant fruit name bytes');
+        requireValue(bytes!==nativeSpelling(p.fruitName,env.memory.readString(ident.pl_fruit.address)), 'redundant fruit name bytes');
         env.memory.writeString(ident.pl_fruit.address,bytes);
     } else setString(env,ident.pl_fruit,p.fruitName);
     for (const [target,value] of [[G('gd').dogname,p.dogName],[G('gc').catname,p.catName],

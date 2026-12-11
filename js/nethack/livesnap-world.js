@@ -58,10 +58,11 @@ export function transferVitality(environment,vitals,progress,knowledge,writing) 
 
 export const overviewFallbackExtension = 'org.nethack.overview-cemetery-fallback';
 
+export const annotationBytesExtension = 'org.nethack.level-annotation-bytes';
 export const fruitBytesExtension = 'org.nethack.fruit-name-bytes';
 
 // A launch spelling can already reproduce a truncated native UTF-8 string.
-export function fruitSpelling(name, original) {
+export function nativeSpelling(name, original) {
     return original !== undefined && decodeNativeText(original) === name ? original : encodeNativeText(name);
 }
 
@@ -256,6 +257,12 @@ export function transferWorld(environment, saved, extensions) {
     else if(q.leader_m_id)progress.quest.leader='monster:'+q.leader_m_id;
     const tune=global('svt').tune;
     if(writing)storeText(tune,progress.castleTune); else progress.castleTune=text(tune);
+    function portableName(extension,key,bytes,original) {
+        const name=decodeNativeText(bytes);
+        if (name.includes('\uFFFD') && bytes!==nativeSpelling(name,original))
+            (extensions[extension] ??= {})[key]=Array.from(bytes,ch=>ch.charCodeAt(0));
+        return name;
+    }
     const gf=global('gf');
     const preferred=text(global('svp').pl_fruit);
     if(writing) {
@@ -267,7 +274,7 @@ export function transferWorld(environment, saved, extensions) {
             rec.fid=Number(fruit.id.slice(6));
             if(fruit.name.includes('\0'))throw Error('Invalid Livesnap fruit name');
             const original=fruit.id===saved.commandContext.currentFruit?preferred:launchNames.get(rec.fid);
-            const fallback=fruitSpelling(fruit.name,original), override=spellings?.[fruit.id];
+            const fallback=nativeSpelling(fruit.name,original), override=spellings?.[fruit.id];
             const bytes=override ? String.fromCharCode(...override) : fallback;
             if(bytes.length>=rec.fname.length || (override && bytes===fallback))throw Error('Invalid Livesnap fruit name bytes');
             memory.writeString(rec.fname.address,bytes);
@@ -275,16 +282,10 @@ export function transferWorld(environment, saved, extensions) {
         }
     } else {
         const configured=environment.configuredFruit, current=global('svc').context.current_fruit;
-        function portableName(key,bytes,original) {
-            const name=decodeNativeText(bytes);
-            if (name.includes('\uFFFD') && bytes!==fruitSpelling(name,original))
-                (extensions[fruitBytesExtension] ??= {})[key]=Array.from(bytes,ch=>ch.charCodeAt(0));
-            return name;
-        }
-        portableName('preferred',preferred,configured?.bytes);
+        portableName(fruitBytesExtension,'preferred',preferred,configured?.bytes);
         for(let fruit=gf.ffruit;fruit;fruit=fruit.nextf) {
             const id='fruit:'+fruit.fid, original=fruit.fid===current ? preferred : id===configured?.id ? configured.bytes : undefined;
-            overlays.fruits.push({id,name:portableName(id,text(fruit.fname),original)});
+            overlays.fruits.push({id,name:portableName(fruitBytesExtension,id,text(fruit.fname),original)});
         }
     }
     const topology = svd.dungeon_topology;
@@ -432,7 +433,8 @@ export function transferWorld(environment, saved, extensions) {
             writeLevel(item.lev,id);
             item.final_resting_place=saved.extensions?.[overviewFallbackExtension]?.levels.includes(id)?0:writeCemetery(environment,wire.finalRestingPlaces);
             item.br=branchPointers.get(wire.knownBranch)??0;
-            const annotation=encodeNativeText(wire.customName??'');
+            const spelling=saved.extensions?.[annotationBytesExtension]?.[id];
+            const annotation=spelling ? String.fromCharCode(...spelling) : encodeNativeText(wire.customName??'');
             item.custom=annotation?memory.cstring(annotation):0;
             item.custom_lth=annotation.length;
             item.feat.msalign=altar.indexOf(wire.features.altarAlignment??null);
@@ -441,7 +443,7 @@ export function transferWorld(environment, saved, extensions) {
         } else {
             if(item.final_resting_place)wire.finalRestingPlaces=readCemetery(environment,item.final_resting_place);
             if(item.br)wire.knownBranch='branch:'+item.br.id;
-            if(item.custom)wire.customName=decodeNativeText(text(item.custom));
+            if(item.custom)wire.customName=portableName(annotationBytesExtension,id,text(item.custom));
             if(item.feat.msalign)wire.features.altarAlignment=altar[item.feat.msalign];
             if(item.feat.shoptype)wire.features.shopType=item.feat.shoptype===13?'untended':enumKey('roomType',item.feat.shoptype);
             for(let i=0;i<item.msrooms.length;i++)if(item.msrooms[i].seen||item.msrooms[i].untended){

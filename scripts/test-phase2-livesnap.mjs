@@ -751,10 +751,12 @@ for (const drawn of [undefined, null, []]) {
     try {
         const name = 'silver ☾ marker';
         await advance(session, '#annotate\n' + Buffer.from(name).toString('latin1') + '\n');
-        await advance(session, '\x1610\n#annotate\ntenth floor\n\x162\n#annotate\nsecond floor\n');
+        await advance(session, '\x1610\n#annotate\ntenth\xc3floor\n\x162\n#annotate\nsecond floor\n');
         const saved = await session.exportLivesnap(), world = saved.game.parts.global;
         assert.equal(world.knowledge.levelOverview['level:1'].customName, name);
         assert.equal(world.dungeon.generatedLevels['level:1'].annotation, name);
+        const extension='org.nethack.level-annotation-bytes';
+        assert.deepEqual(world.extensions[extension],{'level:10':[...Buffer.from('tenth\xc3floor','latin1')]});
         world.knowledge.levelOverview=Object.fromEntries(Object.entries(world.knowledge.levelOverview).reverse());
         copy = (await importLivesnap(saved)).session;
         for (const key of '#overview\n ') assert.deepEqual(await copy.step(key), await session.step(key));
