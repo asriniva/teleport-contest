@@ -232,6 +232,8 @@ export function validateLivesnap(record, config = record?.config) {
     requireValue(BigInt(nextDungeonBranch) === BigInt(branchCount), 'dungeon branch counter');
     requireValue(branchOrder.length === branchCount && branchOrder.every((id,i) =>
         branches[id]?.id === id && own(branches,'branch:'+i)), 'dungeon branch directory');
+    for (const {endpointA,endpointB} of Object.values(branches))
+        requireValue(endpointA.position == null && endpointB.position == null, 'dungeon branch endpoint position');
     requireValue(specialLevelOrder.length === Object.keys(specialLevels).length && specialLevelOrder.every((id,i) =>
         id === 'special:'+(i+1) && own(specialLevels,id)), 'special level directory');
     for (const level of Object.values(specialLevels))

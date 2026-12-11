@@ -1010,6 +1010,17 @@ levelFacts.cemetery = [
     try { assert.deepEqual((await session.exportLivesnap()).game.parts.global.knowledge.levelOverview ?? {}, {}); }
     finally { await session.close(); }
 }
+{
+    const arrival = structuredClone(base), {dungeon,identity} = arrival.game.parts.global;
+    for (const key of ['branches','branchOrder','specialLevels','specialLevelOrder']) delete dungeon[key];
+    identity.nextDungeonBranch = '0';
+    const {session} = await importLivesnap(arrival);
+    try {
+        const saved = (await session.exportLivesnap()).game.parts.global.dungeon;
+        assert.deepEqual(saved.branchOrder ?? [], []);
+        assert.deepEqual(saved.specialLevelOrder ?? [], []);
+    } finally { await session.close(); }
+}
 const remembered = global.knowledge.levelOverview['level:1'].finalRestingPlaces = structuredClone(levelFacts.cemetery);
 remembered[0].known = true;
 // A distant gas cloud expires on the first turn. Its roster still reserves
@@ -1180,6 +1191,7 @@ for (const damage of [
     record => { Object.values(record.game.parts.global.entities.objects)[0].nameSource = 'bones'; },
     record => { record.game.parts.global.identity.nextLightSource = '1'; },
     record => { record.game.parts.global.identity.nextDungeonBranch = '8'; },
+    ...['endpointA','endpointB'].map(key => record => { record.game.parts.global.dungeon.branches['branch:0'][key].position = [7,5]; }),
     record => { record.game.parts.global.commandContext.repeatCommand = [{kind:'key',character:'Ā'}]; },
     record => { record.game.parts.global.commandContext.repeatCommand = [{kind:'integer',value:2147483648}]; },
     record => { record.game.parts.global.commandContext.tipsShown = '-1'; },

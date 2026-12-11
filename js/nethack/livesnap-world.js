@@ -359,7 +359,7 @@ export function transferWorld(environment, saved) {
     function chain(group,field,type,ids,transfer){
         if(writing){
             group[field]=0;
-            for(const id of [...ids].reverse()){
+            for(const id of (ids ?? []).toReversed()){
                 const item=views.record(type,memory.calloc(1,ctypes.size(type)));
                 item.next=group[field];group[field]=item;transfer(item,id);
             }
