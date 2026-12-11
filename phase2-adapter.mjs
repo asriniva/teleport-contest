@@ -18,7 +18,6 @@ import { validateLivesnap, restoreLivesnap } from './js/nethack/livesnap-import.
 // NetHack consults these generator flags again when a gameplay callback places ice.
 const terrainBuilderFlags = ['sp_lev.splev_init_present','sp_lev.icedpools'];
 const clipBounds = ['clipx','clipy','clipxmax','clipymax'];
-const crashTextOptions = ['crash_name','crash_email'];
 const stateKey = 'vfs:/teleport-standalone-state.json';
 const resumableEndTurnActions = new Set(['stateWrite', 'rn2', 'displayRn2', 'step', 'shove', 'pline', 'reflect', 'unreflect', 'setDescription', 'reveal', 'setStructure']);
 
@@ -338,14 +337,11 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             const supplied = exportedText ?? exportedPoints.get(history[position].exportToken);
             const text = supplied ?? serializeLivesnap(opened.program, config, {omitInactive,screen:decodeFrame(history[position].frame),
                 inputSequence:BigInt(checkpoint?.game.manifest.checkpoint.inputSequence ?? 0) + BigInt(nextKey)});
-            const crash = gameGlobals(env)('gc');
-            const crashText = crashTextOptions.map(name => crash[name] ? env.memory.readString(crash[name]) : null);
             const utf8Shadow = captureUtf8Shadow(env);
             const keyBindings = undoKeyBindings(env), lightState = undoLightState(env);
             // Each tracked binding retains a key, two command addresses, its layout and JS entry storage.
             const bindingSize = keyBindings.directions.byteLength + keyBindings.order.byteLength + 25 + 96 * keyBindings.changes.length;
-            const booleanOptions = env.booleanOptionValues(), size = text.length + omittedSize + disk.length + (optionsFile?.byteLength ?? 0) + bindingSize + lightState.byteLength + (utf8Shadow?.byteLength ?? 0) + 2 * booleanOptions.length
-                + crashText.reduce((length, value) => length + (value?.length ?? 0), 0);
+            const booleanOptions = env.booleanOptionValues(), size = text.length + omittedSize + disk.length + (optionsFile?.byteLength ?? 0) + bindingSize + lightState.byteLength + (utf8Shadow?.byteLength ?? 0) + 2 * booleanOptions.length;
             if (size > exportBudget) return;
             const record = JSON.parse(text), previousConfig = replayPoints[0]?.record.config;
             for (const [id,part] of reused) record.game.parts[id] = part;
@@ -392,7 +388,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 pendingVisuals:{opt_need_redraw, opt_need_glyph_reset},
                 prefix:keys.slice(0,nextKey), frame:history[position].frame, rng:history[position].rng, markers,
                 configuredOptions:env.memory.HEAPU8.slice(optionMarkers, optionMarkers + booleanOptions.length),
-                keyBindings, lightState, booleanOptions, crashText, crashUrlMax:crash.crash_urlmax, travelMode:flags.getloc_travelmode,
+                keyBindings, lightState, booleanOptions, travelMode:flags.getloc_travelmode,
                 terrainFlags:terrainBuilderFlags.map(name=>env.memory.HEAPU8[env.requireGlobal(name)]),
                 reflections:env.captureReflections?.(), extensionIndex, last:extensionCalls[extensionIndex - 1]};
             if (exportedText && replayPoints.length && retainedSize([point, replayPoints[0]]) > exportBudget) return;
@@ -788,14 +784,6 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 for (const [id, value] of pointBeforeWrite.markers)
                     moduleScope.installed.writeState(id, '__host_enabled', value);
                 env.restoreReflections?.(pointBeforeWrite.reflections);
-                const crash = gameGlobals(env)('gc');
-                crash.crash_urlmax = pointBeforeWrite.crashUrlMax;
-                crashTextOptions.forEach((name, i) => {
-                    const value = pointBeforeWrite.crashText[i], previous = crash[name];
-                    if (value === (previous ? env.memory.readString(previous) : null)) return;
-                    crash[name] = value === null ? 0 : env.memory.cstring(value);
-                    if (previous) env.memory.free(previous);
-                });
                 env.memory.HEAPU8.set(pointBeforeWrite.configuredOptions, env.requireGlobal('options.opt_set_in_config'));
                 terrainBuilderFlags.forEach((name,i)=>{env.memory.HEAPU8[env.requireGlobal(name)]=pointBeforeWrite.terrainFlags[i];});
                 gameGlobals(env)('iflags','struct instance_flags').getloc_travelmode = pointBeforeWrite.travelMode;
