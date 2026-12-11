@@ -279,7 +279,7 @@ function objectState(env, c, row, placement, writing, commandContext) {
         if(writing)c.spe=index(values,row[key]??values[0]);else if(spe)row[key]=values[spe];
     } else if (kind !== 'none') unsupported('object state ' + kind);
     else if(!writing && c.spe)residual('spe',c.spe);
-    if (writing && (row.type === 'loadstone' || row.type === 'boulder')) c.corpsenm = 0;
+    if (writing && (baseType === 'loadstone' || baseType === 'boulder')) c.corpsenm = 0;
     const saddle = baseType === 'saddle' && placement.kind !== 'migrating';
     const wornBy = saddle && placement.kind === 'monster-inventory' && (c.owornmask & 0x100000n) && placement.monster.$ref;
     if (writing && Object.hasOwn(row.extensions ?? {}, saddleHistory)) {
@@ -299,14 +299,14 @@ function objectState(env, c, row, placement, writing, commandContext) {
     if (writing) {
         const residue = row.unmodeledState ?? {};
         for (const key of Object.keys(residue)) {
-            if (key === 'corpsenm' && row.type === 'boulder' && residue[key]) unsupported('boulder push flag');
+            if (key === 'corpsenm' && baseType === 'boulder' && residue[key]) unsupported('boulder push flag');
             if (!['spe','otrapped','obroken','olocked','bypass','usecount','corpsenm'].includes(key)) unsupported('object residue ' + key);
             c[key] = residue[key];
             if (c[key] !== residue[key]) unsupported('object residue ' + key + ' outside native range');
         }
     }
     if(writing && placement.kind==='migrating')migrateObject(env,c,placement,true);
-    if (!writing && row.type === 'loadstone' && !placement.toSpecies && c.corpsenm)
+    if (!writing && baseType === 'loadstone' && !placement.toSpecies && c.corpsenm)
         residual('corpsenm', c.corpsenm);
 
 }

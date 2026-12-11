@@ -73,6 +73,28 @@ for(const [from,to,error] of [
     } finally { await session.close(); }
 }
 
+// Stone prototypes inherit the portable meaning of the native corpsenm field.
+{
+    const config = structuredClone(saved.config), mod = config.jsModules[0];
+    mod.files[mod.entry] = mod.files[mod.entry].replace('objects: freezeRecords([', `objects: freezeRecords([
+        {id:'quendor:stone',like:'loadstone',name:'test stone'},
+        {id:'quendor:rock',like:'boulder',name:'test boulder'},`);
+    const {session} = await createSession(config);
+    try {
+        for (const key of '?\nnny ') await session.step(key);
+        const record = await session.exportLivesnap();
+        const obj = Object.values(record.game.parts.global.entities.objects).find(o => o.type === 'food ration');
+        Object.assign(obj,{type:'mod:quendor:stone',unmodeledState:{corpsenm:3}});
+        const resumed = await importLivesnap(record);
+        try {
+            for (const key of '\x12\x1a') await resumed.session.step(key);
+            assert.deepEqual((await resumed.session.exportLivesnap()).game.parts.global.entities.objects[obj.id],obj);
+        } finally { await resumed.session.close(); }
+        obj.type = 'mod:quendor:rock';
+        await assert.rejects(importLivesnap(record),/boulder push flag/);
+    } finally { await session.close(); }
+}
+
 // Water changes the leaflet's type in place, keeping its object ID.
 {
     const record = structuredClone(saved), {hero, entities} = record.game.parts.global;
