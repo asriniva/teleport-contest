@@ -33,6 +33,7 @@ const initial = JSON.parse(await readFile(fixture, 'utf8'));
     mod.files[mod.entry] = mod.files[mod.entry].replace('export function install(api) {', `export function install(api) {
         api.on('cmd_before', async command => {
             if (command !== 'search') return;
+            await api.des.map({x:20,y:5,map:'FF\\nT#',lit:true});
             const x=24, y=5, area=api.selection.area(x,y,x+1,y+1);
             const results = [await api.des.terrain({selection:area,typ:'F',lit:1})];
             const cell = (x,y) => api.map.getmap(x,y);
@@ -87,6 +88,9 @@ const initial = JSON.parse(await readFile(fixture, 'utf8'));
         assert.deepEqual(changed.game.parts.global.extensions[moduleState].moduleState.quendor.placements,[true,true,true,true]);
         assert.deepEqual(changed.game.parts.global.extensions[moduleState].moduleState.quendor.regionLights,
             [['00000','01110','01110','01110','00000'],['00000','01110','01010','01110','00000']]);
+        assert.deepEqual(columns.terrain.slice(420,422),['iron bars','iron bars']);
+        assert.deepEqual(columns.terrain.slice(500,502),['tree','corridor']);
+        assert.ok([420,421,500,501].every(i => columns.lit[i]));
         assert.deepEqual(columns.terrain.slice(426,430),['door','sink','stairs','ladder']);
         const engraving = Object.values(entities.engravings).find(e=>e.position[0]===30 && e.position[1]===5);
         assert.equal(engraving.actualText,'Elbereth');
