@@ -241,7 +241,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     let redoEditor, editorFrames, parked = false;
     const checkpointInterval = config.jsModules?.length ? 256 : 128;
     let replayPoints = [], nextDeparture = 0, nextPeriodic = checkpointInterval;
-    function rememberReplayPoint(leaving = false, exportedText, overviewFallbacks = [], emptyObjectExtras = []) {
+    function rememberReplayPoint(leaving = false, exportedText, overviewFallbacks = [], emptyEntityExtras = []) {
         if (exportedText) {
             // Keep the first verified export, or one reached by undoing past the oldest checkpoint.
             if (replayPoints.length && (position === history.length - 1 || replayPoints[0].size + exportedText.length > exportBudget
@@ -272,7 +272,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             // Portable saves omit host files. Keep the persistent game files alongside the record.
             if (env.changedExternalFile) return;
             const disk = history[position].files ?? JSON.stringify(env.captureFiles(opened.baseline));
-            const text = exportedText ?? serializeLivesnap(opened.program, config, {overviewFallbacks, emptyObjectExtras, screen:decodeFrame(history[position].frame),
+            const text = exportedText ?? serializeLivesnap(opened.program, config, {overviewFallbacks, emptyEntityExtras, screen:decodeFrame(history[position].frame),
                 inputSequence:BigInt(checkpoint?.game.manifest.checkpoint.inputSequence ?? 0) + BigInt(nextKey)});
             const crash = gameGlobals(env)('gc');
             const crashText = crashTextOptions.map(name => crash[name] ? env.memory.readString(crash[name]) : null);
@@ -280,7 +280,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             const keyBindings = undoKeyBindings(env), lightState = undoLightState(env);
             // Each tracked binding retains a key, two command addresses, its layout and JS entry storage.
             const bindingSize = keyBindings.directions.byteLength + 24 + 96 * keyBindings.changes.length;
-            const booleanOptions = env.booleanOptionValues(), size = text.length + disk.length + 4 * emptyObjectExtras.length + bindingSize + lightState.byteLength + (utf8Shadow?.byteLength ?? 0) + 2 * booleanOptions.length
+            const booleanOptions = env.booleanOptionValues(), size = text.length + disk.length + 8 * emptyEntityExtras.length + bindingSize + lightState.byteLength + (utf8Shadow?.byteLength ?? 0) + 2 * booleanOptions.length
                 + crashText.reduce((length, value) => length + (value?.length ?? 0), 0);
             if (size > exportBudget || (exportedText && replayPoints.length && replayPoints[0].size + size > exportBudget)) return;
             const record = JSON.parse(text), previousConfig = replayPoints[0]?.record.config;
@@ -289,7 +289,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             const parts = validateLivesnap(record, config);
             // A public cemetery fallback can precede NetHack's own overview allocation.
             parts.overviewFallbacks = overviewFallbacks;
-            if (emptyObjectExtras.length) parts.emptyObjectExtras = Uint32Array.from(emptyObjectExtras);
+            if (emptyEntityExtras.length) parts.emptyEntityExtras = Float64Array.from(emptyEntityExtras);
             parts.messageWriteSlot = messageHistoryWriteSlot(env);
             parts.utf8Shadow = utf8Shadow;
             if (env.memory.HEAPU8[env.requireGlobal('clipping')])
@@ -942,8 +942,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                         } else if (error !== waiting) throw error;
                     }
                 }
-                const overviewFallbacks = [], emptyObjectExtras = [];
-                const serialized = serializeLivesnap(opened.program, config, { overviewFallbacks, emptyObjectExtras, inputSequence: BigInt(checkpoint?.game.manifest.checkpoint.inputSequence ?? 0) + BigInt(keys.length),
+                const overviewFallbacks = [], emptyEntityExtras = [];
+                const serialized = serializeLivesnap(opened.program, config, { overviewFallbacks, emptyEntityExtras, inputSequence: BigInt(checkpoint?.game.manifest.checkpoint.inputSequence ?? 0) + BigInt(keys.length),
                     screen: decodeFrame(point.frame) });
                 if (serialized.length <= exportBudget) {
                     for (const [prior, text] of exportedPoints) {
@@ -951,7 +951,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                         exportedPoints.delete(prior);
                         exportSize -= text.length;
                     }
-                    rememberReplayPoint(false, serialized, overviewFallbacks, emptyObjectExtras);
+                    rememberReplayPoint(false, serialized, overviewFallbacks, emptyEntityExtras);
                     exportedPoints.set(token, serialized);
                     exportSize += serialized.length;
                 }

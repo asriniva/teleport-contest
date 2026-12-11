@@ -565,7 +565,7 @@ export function restoreStashTree(env, rows, root) {
     return restore(root);
 }
 
-export function readEntities(env, levelId, {levelOnly=false,emptyObjectExtras}={}) {
+export function readEntities(env, levelId, {levelOnly=false,emptyEntityExtras}={}) {
     const globals = gameGlobals(env), views = createNativeRecordViews(env);
     const level = globals('svl').level, globalEntities = {}, levelEntities = {}, equipment = {};
     const globalOrdering = {}, levelOrdering = {};
@@ -578,8 +578,8 @@ export function readEntities(env, levelId, {levelOnly=false,emptyObjectExtras}={
             seenObjects.add(id);
             (entities.objects ??= {})[id] = row;
             objectState(env,obj,row,typeof placement==='function'?placement(obj):placement,false);
-            const extra = emptyObjectExtras && obj.oextra;
-            if (extra && !extra.oname && !extra.omonst && !extra.omailcmd && !extra.omid) emptyObjectExtras.push(obj.o_id);
+            const extra = emptyEntityExtras && obj.oextra;
+            if (extra && !extra.oname && !extra.omonst && !extra.omailcmd && !extra.omid) emptyEntityExtras.push(obj.o_id);
             if (obj.cobj) row.contents = objects(obj.cobj,{kind:'contained',container:equipmentRef(id)},entities);
         }
         return nodes.map(objId);
@@ -609,6 +609,9 @@ export function readEntities(env, levelId, {levelOnly=false,emptyObjectExtras}={
         for(const mon of mons){
             const row={};
             monsterState(env,mon,row,false,placement);
+            // Negative entries distinguish monsters from objects throughout their unsigned 32-bit ID ranges.
+            if (emptyEntityExtras && mon.mextra && mon.mextra.mcorpsenm === -1 && !Object.keys(row.extra).length)
+                emptyEntityExtras.push(-1 - mon.m_id);
             (entities.monsters??={})[row.id]=row;
             if(row.wormState.kind==='level worm'){
                 const id=row.wormState.wormId,slot=mon.wormno;

@@ -256,24 +256,35 @@ async function navigate(session, keys) {
         assert.deepEqual(await session.step('h'),await control.step('h'));
     } finally { await session.close(); await control.close(); }
 }
-// Removing a name retains an empty block on carried and contained items.
+// Naming and then clearing leaves extra blocks on objects and monsters.
 {
     const record = structuredClone(quendor), g = record.game.parts.global;
+    g.hero.position = g.hero.previousPosition = [7,5];
+    g.hero.properties['monster detection'].intrinsic = '100';
     Object.assign(g.entities.objects['object:35'],{type:'sack',wornMask:'0'});
     delete g.entities.objects['object:35'].enchantment;
     delete g.hero.equipment.shield;
     const {session} = await importLivesnap(record);
     try {
+        const monsters = async () => Object.values((await session.exportLivesnap()).game.parts[record.game.manifest.currentLevel].entities.monsters);
+        await navigate(session,'\x07peaceful newt\n#name\nmh.Bob\n');
+        assert.equal((await monsters()).find(m=>m.species==='newt').extra.givenName,'Bob');
+        await navigate(session,'#name\nmh. \n\x07tame floating eye\n');
         for (const letter of ['a','d']) await navigate(session,'#name\ni'+letter+'Spike\n#name\ni'+letter+' \n');
         await navigate(session,'acsddc'); // stash the ration, then drop the sack
         const rows = async () => (await navigate(session,'#stats\n')).screen.cells.map(row=>row.map(c=>c.ch).join(''));
+        const pet = (await monsters()).find(m=>m.species==='floating eye');
+        assert.equal(pet.extra.pet.parentMonster,pet.id);
         const before = await rows();
         assert.ok(before.some(row=>/contained\s+1\s+144/.test(row)));
         await navigate(session,'   \x165\n'+'\x12'.repeat(20)+'21'+ctrlZ);
+        assert.deepEqual((await monsters()).find(m=>m.id===pet.id).extra,pet.extra);
         assert.deepEqual(await rows(),before);
         // Keep the sack on level 9 while the next checkpoint is taken on level 5.
         await navigate(session,'   \x165\n'+'\x12'.repeat(110)+'\x166\n'+'\x12'.repeat(20)+'21'+ctrlZ+'\x169\n');
-        assert.ok((await rows()).some(row=>/contained\s+1\s+144/.test(row)));
+        const returned = await rows();
+        assert.ok(returned.some(row=>/contained\s+1\s+144/.test(row)));
+        assert.equal(returned.find(row=>row.startsWith('fmon')),before.find(row=>row.startsWith('fmon')));
     } finally { await session.close(); }
 }
 // A level's cemetery can be present before the overview allocates its own copy.

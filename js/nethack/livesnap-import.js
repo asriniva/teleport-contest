@@ -375,11 +375,16 @@ function installScripts(env, global) {
     } finally { filesystem.writeFile(path,original); }
 }
 
-// Removing a name leaves the native oextra allocated and counted by #stats.
-function restoreEmptyObjectExtras(env, actors, ids) {
+// Removing a name leaves the native extra allocated and counted by #stats.
+function restoreEmptyEntityExtras(env, actors, ids) {
     return ids?.filter(id => {
+        if (id < 0) {
+            const mon = actors.monsters.get('monster:'+(-1 - id));
+            if (mon && !mon.mextra) mon.mextra = env.resolve('newmextra')();
+            return !!mon;
+        }
         const obj = actors.objects.get('object:'+id);
-        if (obj) obj.oextra = env.memory.calloc(1,env.ctypes.size('struct oextra'));
+        if (obj && !obj.oextra) obj.oextra = env.memory.calloc(1,env.ctypes.size('struct oextra'));
         return !!obj;
     });
 }
@@ -397,7 +402,7 @@ function installInactiveLevels(env,saved) {
         G('svm').moves=BigInt(level.lastActiveMove);
         const inventory=partitionBillObjects(saved.global,level.levelId,false);
         const actors=writeEntities(env,inventory,level);
-        const emptyObjectExtras=restoreEmptyObjectExtras(env,actors,saved.emptyObjectExtras);
+        const emptyEntityExtras=restoreEmptyEntityExtras(env,actors,saved.emptyEntityExtras);
         installQueues(env,saved.global,level,actors,false);
         installLevel(env,saved.global,level,actors);
         const file=env.resolve('create_levelfile')(ledger,0);
@@ -410,7 +415,7 @@ function installInactiveLevels(env,saved) {
         } finally { env.resolve('close_nhfile')(file); }
         env.livesnapLevels.set(level.levelId,structuredClone(level));
         env.livesnapQueues.set(level.levelId,{...savedLevelQueues(saved.global,level.levelId),
-            emptyObjectExtras,billObjects:inventory.ordering.billObjects,billRecords:inventory.entities.objects});
+            emptyEntityExtras,billObjects:inventory.ordering.billObjects,billRecords:inventory.entities.objects});
     }
     G('svm').moves=BigInt(saved.global.time.moves);
 }
@@ -485,7 +490,7 @@ export function installLivesnapCore(program, saved, resumeModuleLoad = false) {
 export function restoreLivesnap(program,saved,record,resumeModuleLoad=false) {
     const env=program.environment;
     const actors=installLivesnapCore(program,saved,resumeModuleLoad);
-    restoreEmptyObjectExtras(env,actors,saved.emptyObjectExtras);
+    restoreEmptyEntityExtras(env,actors,saved.emptyEntityExtras);
     if(saved.mapClip){
         env.memory.HEAPU8[env.requireGlobal('clipping')]=1;
         for(const [name,value] of Object.entries(saved.mapClip))env.memory.view.setInt32(env.requireGlobal(name),value,true);
