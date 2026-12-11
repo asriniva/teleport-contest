@@ -179,6 +179,7 @@ export function validateReferences(manifest,parts) {
                 if(unlinked.size)throw TypeError('Incomplete Livesnap '+kind+' order in '+part);
             }
         }
+        const occupied = new Set();
         for(const kind of ['objects','monsters']){
             for(const [id,row] of Object.entries(doc.entities?.[kind]??{})){
                 const worn = BigInt(row.wornMask), allowed = kind === 'objects' ? objectMask : monsterMask;
@@ -214,8 +215,13 @@ export function validateReferences(manifest,parts) {
                     const onLevel=row.placement.kind==='floor' || row.placement.kind==='buried';
                     if(onLevel ? row.placement.level!==part || !onMap(row.position) : row.position!=null)
                         throw TypeError('Invalid Livesnap object placement for '+id);
-                }else if(row.position && row.placement==='floor' && !onMap(row.position)){
-                    throw TypeError('Invalid Livesnap entity position '+id);
+                }else if(row.position && row.placement==='floor'){
+                    if(!onMap(row.position))throw TypeError('Invalid Livesnap entity position '+id);
+                    if(parts.global.hero.riding?.steed?.$ref !== part+'#/entities/monsters/'+id){
+                        const cell = row.position[1]*80 + row.position[0];
+                        if(occupied.has(cell))throw TypeError('Duplicate Livesnap monster position '+id);
+                        occupied.add(cell);
+                    }
                 }
                 if(ids.has(id))throw TypeError('Livesnap identity appears in multiple parts: '+id);
                 ids.add(id);
