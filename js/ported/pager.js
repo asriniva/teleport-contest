@@ -1824,7 +1824,14 @@ export function do_look(mode, click_cc)
                 else
                     C.pline("Pick %s.", C.what_is_a_location);
 
-                ans = C.getpos(cc, quick, C.what_is_a_location);
+                try { ans = C.getpos(cc, quick, C.what_is_a_location); }
+                catch (error) {
+                    if (quick && error?.travelCursor) {
+                        const flags = C.flags, result = C.ECMD_OK;
+                        error.travelCursor.cancelLook = () => { flags.verbose = save_verbose; return result; };
+                    }
+                    throw error;
+                }
                 if (ans < 0 || cc.x < 0)
                     break; /* done */
                 C.flags.verbose = C.FALSE; /* only print long question once */

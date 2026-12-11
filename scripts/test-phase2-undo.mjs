@@ -58,6 +58,23 @@ try {
         .map(row => row.map(cell => cell.ch).join('')).join('\n').includes('You have used undo once.'), true);
 } finally { session.close(); }
 
+// Cancelling the quick-look cursor restores verbose mode and completes one move.
+{
+    const {session, first} = await start();
+    try {
+        const initial = await session.exportLivesnap();
+        assert.equal(play(session,';\x1b\x1bh').phase,'prompt');
+        const cancelled = session.step('\x1b');
+        assert.equal(cancelled.phase,'command');
+        assert.deepEqual(cancelled.screen.cursor,first.screen.cursor);
+        const after = await session.exportLivesnap();
+        assert.equal(after.game.parts.global.gameplayFlags.verboseCombat,initial.game.parts.global.gameplayFlags.verboseCombat);
+        restored(session.step(ctrlZ),first);
+        restored(play(session,'#redo\n'),cancelled);
+        assert.deepEqual(await session.exportLivesnap(),after);
+    } finally { session.close(); }
+}
+
 for (const [setting, count, undo] of [['number_pad:1', 'n2', ctrlZ], ['number_pad:-1', '2', '\x19']]) {
     const game = await start({ nethackrc: config.nethackrc + '\nOPTIONS=' + setting + '\n' });
     try {

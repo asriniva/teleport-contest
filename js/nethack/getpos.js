@@ -141,6 +141,7 @@ export function enableGetpos(environment, layouts) {
             resume.finishTravel = code => {
                 if (!cursor.finishTurn) return;
                 const keys = context.gc.Cmd.spkeys;
+                if (cursor.cancelLook && keys[context.NHKF_ESC] !== code) return;
                 if (![context.NHKF_ESC, context.NHKF_GETPOS_PICK, context.NHKF_GETPOS_PICK_Q,
                     context.NHKF_GETPOS_PICK_O, context.NHKF_GETPOS_PICK_V].some(index => keys[index] === code)) return;
                 environment.resumePositionInput = undefined;
