@@ -74,6 +74,14 @@ const base = await load('base.livesnap.json');
     }
     finally { await session.close(); }
 }
+for (const [group, field, value] of [
+    ['polymorph', 'remainingTurns', 4294967297],
+    ['savedHumanCurrentAttributes', 'strength', 261],
+]) {
+    const record = structuredClone(base), hero = record.game.parts.global.hero;
+    (hero[group] ?? hero.polymorph[group])[field] = value;
+    await assert.rejects(importLivesnap(record), /outside native range/);
+}
 {
     const record = structuredClone(base), context = record.game.parts.global.commandContext;
     context.spellbook.remainingDelay = 4294967299;

@@ -19,12 +19,18 @@ function scalars(c, out, mapping, writing) {
         const mode = field[0];
         if (mode === '?' || mode === '$') field = field.slice(1);
         if (!(field in c)) throw Error('Missing NetHack hero field ' + field);
-        if (writing) c[field] = mode === '?' ? Number(!!out[key]) : nativeNumber(c[field],out[key]);
-        else if (mode === '?') { if (c[field]) out[key] = true; }
+        if (writing) {
+            if (mode === '?') c[field] = Number(!!out[key]);
+            else writeNumber(c, field, out[key] ?? 0, key);
+        } else if (mode === '?') { if (c[field]) out[key] = true; }
         else out[key] = mode === '$' ? String(c[field]) : Number(c[field]);
     }
 }
-function nativeNumber(old, value) { return typeof old === 'bigint' ? BigInt(value) : Number(value); }
+function writeNumber(c, field, value, key) {
+    c[field] = typeof c[field] === 'bigint' ? BigInt(value) : Number(value);
+    if (typeof value === 'string' ? BigInt(c[field]) !== BigInt(value) : Number(c[field]) !== value)
+        throw Error('Invalid Livesnap hero ' + key + ' outside native range');
+}
 
 export function transferHero(environment, saved, entities, suspended) {
     const { ctypes, memory, requireGlobal } = environment;
@@ -43,7 +49,7 @@ export function transferHero(environment, saved, entities, suspended) {
         else out[key] = [c[x],c[y]];
     }
     function list(c, out, key, count = c.length) {
-        if (writing) for(let i=0;i<c.length;i++) c[i]=out[key]?.[i] ?? 0;
+        if (writing) for(let i=0;i<c.length;i++) writeNumber(c, i, out[key]?.[i] ?? 0, key);
         else out[key]=Array.from({length:count},(_,i)=>Number(c[i]));
     }
     function choice(c,field,out,key,values) {
@@ -110,10 +116,10 @@ export function transferHero(environment, saved, entities, suspended) {
     for(const [i,key] of attributes.entries()){
         const values=hero.attributes[key] ??= {};
         for(const [name,field] of Object.entries({current:'acurr',maximum:'amax',bonus:'abon',exercise:'aexe',temporary:'atemp',temporaryTimeout:'atime'})){
-            if(writing)u[field].a[i]=values[name];else values[name]=u[field].a[i];
+            if(writing)writeNumber(u[field].a, i, values[name], name);else values[name]=u[field].a[i];
         }
         for(const [name,field] of [['savedHumanCurrentAttributes','macurr'],['savedHumanMaximumAttributes','mamax']]){
-            if(writing)u[field].a[i]=pol[name][key];else pol[name][key]=u[field].a[i];
+            if(writing)writeNumber(u[field].a, i, pol[name][key], name);else pol[name][key]=u[field].a[i];
         }
     }
     const properties=hero.properties ??= {};
