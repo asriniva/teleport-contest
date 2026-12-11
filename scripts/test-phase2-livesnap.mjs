@@ -682,6 +682,11 @@ for (const drawn of [undefined, null, []]) {
         world.knowledge.levelOverview=Object.fromEntries(Object.entries(world.knowledge.levelOverview).reverse());
         copy = (await importLivesnap(saved)).session;
         for (const key of '#overview\n ') assert.deepEqual(await copy.step(key), await session.step(key));
+        for (const id of ['level:2','level:1']) {
+            const invalid = structuredClone(saved), g = invalid.game.parts.global;
+            g.knowledge.levelOverview[id].customName = g.dungeon.generatedLevels[id].annotation = 'east\0vault';
+            await assert.rejects(importLivesnap(invalid), /level annotation contains NUL/);
+        }
     } finally { await copy?.close(); await session.close(); }
 }
 

@@ -161,6 +161,7 @@ export function validateLivesnap(record, config = record?.config) {
     }
     for (const [id, row] of Object.entries(overview)) {
         requireValue(own(generated,id) && row.level === id, 'inconsistent overview level ' + id);
+        requireValue(!row.customName?.includes('\0'), 'level annotation contains NUL');
         if (row.knownBranch != null)
             requireValue(global.dungeon.branches?.[row.knownBranch]?.endpointA?.level === id, 'inconsistent overview branch ' + id);
     }
