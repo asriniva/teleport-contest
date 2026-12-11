@@ -298,8 +298,13 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             if (size > exportBudget || (exportedText && replayPoints.length && replayPoints[0].size + size > exportBudget)) return;
             const record = JSON.parse(text), previousConfig = replayPoints[0]?.record.config;
             const configText = JSON.stringify(record.config);
-            // In game data a replacement character can stand for malformed native bytes with a different tty width.
-            if (text.includes('\uFFFD') && (!configText.includes('\uFFFD') || JSON.stringify(record.game).includes('\uFFFD'))) return;
+            if (text.includes('\uFFFD')) {
+                // Config and module JSON preserve their JS strings. Native text can lose the original bytes and tty width.
+                const state = record.game.parts.global.extensions?.['ai.mazesofmenace.phase2.modules.v1']?.moduleState;
+                if (!state && !configText.includes('\uFFFD')) return;
+                const nativeText = JSON.stringify(record.game, (key, value) => value === state ? undefined : value);
+                if (nativeText.includes('\uFFFD')) return;
+            }
             if (previousConfig && JSON.stringify(previousConfig) === configText) record.config = previousConfig;
             const parts = validateLivesnap(record, config);
             parts.messageWriteSlot = messageHistoryWriteSlot(env);
