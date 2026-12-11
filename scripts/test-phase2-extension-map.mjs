@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { importLivesnap } from '../phase2-adapter.mjs';
+import { createSession, importLivesnap } from '../phase2-adapter.mjs';
 
 const fixture = new URL('../phase2/example/quendor.livesnap.json', import.meta.url);
 const moduleState = 'ai.mazesofmenace.phase2.modules.v1';
@@ -28,6 +28,48 @@ async function command(record, keys, messages = []) {
 // Enter through native wizard level teleport so both native generation and the
 // Quarry builder must work after importing the supplied checkpoint.
 const initial = JSON.parse(await readFile(fixture, 'utf8'));
+// Native Oracle arrivals after declaring each region on dungeon level 1.
+for (const [operation, landing, upStairs] of [
+    ["teleport_region({region:[16,13,16,13],region_islev:true,dir:'down'})", [16,13], 1],
+    ["levregion({region:[1,0,79,20],region_islev:true,type:'stair-up'})", [64,12], 2]
+]) {
+    const id = 'probe', entry = 'index.mjs';
+    const files = {'module.json':JSON.stringify({id,entry,name:'Probe',version:1,description:'',defaultEnabled:true}),
+        [entry]:`export function install(api) { api.on('cmd_before', async cmd => {
+            if (cmd !== 'search') return;
+            api.rn2(3); api.rn2(2); // Native wizard Lua startup draws.
+            await api.des.${operation};
+            return false;
+        }); }`};
+    const config = {seed:5064,datetime:'20260502120000',tzOffset:0,jsModules:[{id,entry,files}],
+        nethackrc:'OPTIONS=name:wizard,role:Wizard,race:human,gender:male,align:neutral,playmode:debug\n'
+            + 'OPTIONS=!autopickup,!legacy,!tutorial,symset:DECgraphics,mods:probe\n'
+            + 'OPTIONS=disclose:-i -a -v -g -c -o,whatis_filter:view\n'};
+    const original = await createSession(config);
+    let fork;
+    try {
+        let obs = original.observation;
+        for (let i=0; i<12 && obs.phase==='prompt'; i++) obs = await original.session.step(' ');
+        assert.equal(obs.phase,'command');
+        await original.session.step('s');
+        const queued = await original.session.exportLivesnap();
+        const extension = 'org.nethack.pending-level-regions';
+        assert.equal(queued.game.parts.global.extensions[extension].regions.length,1);
+        await original.session.step('\x1a');
+        for (const key of '#redo\n') await original.session.step(key);
+        fork = await importLivesnap(queued);
+        for (const session of [original.session,fork.session]) {
+            for (const key of '\x16oracle\n') obs = await session.step(key);
+            for (let i=0; i<12 && obs.phase==='prompt'; i++) obs = await session.step(' ');
+            assert.equal(obs.phase,'command');
+            const {game} = await session.exportLivesnap();
+            assert.equal(game.parts.global.extensions[extension],undefined);
+            assert.deepEqual(game.parts.global.hero.position, landing);
+            const stairs = Object.values(game.parts[game.manifest.currentLevel].entities.stairs);
+            assert.equal(stairs.filter(stair => stair.up).length, upStairs);
+        }
+    } finally { await original.session.close(); await fork?.session.close(); }
+}
 {
     const record = structuredClone(initial), mod = record.config.jsModules[0];
     mod.files[mod.entry] = mod.files[mod.entry].replace('export function install(api) {', `export function install(api) {

@@ -1,3 +1,4 @@
+import { pendingRegionExtension, readPendingRegions } from './livesnap-regions.js';
 import { readPendingTransfer, pendingTransferExtension } from './extension-travel.js';
 import { transferTutorialWarning } from './livesnap-tutorial-warning.js';
 import { transferTutorialSuspension } from './livesnap-tutorial.js';
@@ -117,6 +118,8 @@ export function serializeLivesnap(program,config,{inputSequence=0,screen,overvie
     const extensionState=env.extensions?.exportState();
     if(extensionState)global.extensions['ai.mazesofmenace.phase2.modules.v1']=extensionState;
     if (env.pendingExtensionTransfer) global.extensions[pendingTransferExtension] = readPendingTransfer(env);
+    const pendingRegions = readPendingRegions(env,G);
+    if (pendingRegions) global.extensions[pendingRegionExtension] = pendingRegions;
     const requirements=new Set();
     for(const part of [global,...parts.values()]){
         for(const key of Object.keys(part.extensions??{}))requirements.add(key);

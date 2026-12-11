@@ -3,7 +3,7 @@ import { installPendingTransfer, pendingTransferExtension } from './extension-tr
 import { transferTutorialWarning } from './livesnap-tutorial-warning.js';
 import { transferTutorialSuspension } from './livesnap-tutorial.js';
 import { writeBubbles } from './livesnap-bubbles.js';
-import { writeRegions } from './livesnap-regions.js';
+import { installPendingRegions, pendingRegionExtension, pendingRegionTypes, writeRegions } from './livesnap-regions.js';
 import { transferCallbacks } from './livesnap-callbacks.js';
 import { installNativeTypes } from './extension-types.js';
 import { installMapDescriptions, mapDescriptionExtension } from './map-descriptions.js';
@@ -30,6 +30,22 @@ function object(value) {
 function closed(value, required, optional = []) {
     return object(value) && required.every(key => own(value, key)) &&
         Object.keys(value).every(key => required.includes(key) || optional.includes(key));
+}
+
+function validatePendingRegions(part) {
+    if (!own(part.extensions ?? {}, pendingRegionExtension)) return;
+    const saved = part.extensions[pendingRegionExtension];
+    requireValue(part.format === 'nethack-livesnap-global-1' && closed(saved,['regions']) &&
+        Array.isArray(saved.regions) && saved.regions.length > 0, 'pending level regions');
+    // levregion_add retains signed coordxy values. Placement clamps them only when the level is built.
+    const coordxy = n => Number.isInteger(n) && n >= -32768 && n <= 32767;
+    const bounds = r => Array.isArray(r) && r.length === 4 && [...r].every(coordxy);
+    for (const row of saved.regions) {
+        requireValue(closed(row,['type','region'],['exclude','name','padding']) &&
+            pendingRegionTypes.includes(row.type) && bounds(row.region) && (!own(row,'exclude') || bounds(row.exclude)) &&
+            (!own(row,'padding') || coordxy(row.padding)) &&
+            (!own(row,'name') || (typeof row.name === 'string' && !row.name.includes('\0'))), 'pending level region');
+    }
 }
 
 function validateMapDescriptions(part, isLevel) {
@@ -158,7 +174,10 @@ export function validateLivesnap(record, config = record?.config) {
         if (placement.destination) checkLevelAddress(placement.destination);
         checkLevelAddress(placement.migrationOrigin);
     }
-    for (const part of Object.values(parts)) validateMapDescriptions(part, part.format === 'nethack-livesnap-level-1');
+    for (const part of Object.values(parts)) {
+        validateMapDescriptions(part, part.format === 'nethack-livesnap-level-1');
+        validatePendingRegions(part);
+    }
     const {nextEntity, nextLightSource, nextDungeonBranch} = global.identity;
     requireValue(BigInt(nextEntity) > 0n && BigInt(nextEntity) <= 0xffffffffn, 'entity allocation counter');
     requireValue(nextLightSource === nextEntity, 'light allocation counter');
@@ -412,6 +431,7 @@ export function installLivesnapCore(program, saved, resumeModuleLoad = false) {
     installQueues(env,global,currentLevel,actors,true);
     installLevel(env,global,currentLevel,actors);
     transferHero(env,global.hero,actors);
+    if (global.extensions?.[pendingRegionExtension]) installPendingRegions(env,G,global.extensions[pendingRegionExtension]);
     if (global.extensions?.[pendingTransferExtension]) {
         requireValue(global.hero.destinationType.deferred && global.hero.destinationLevel, 'pending hero transfer destination');
         installPendingTransfer(env, global.extensions[pendingTransferExtension]);
