@@ -1318,6 +1318,13 @@ levelFacts.shopDamage = [
         await assert.rejects(async()=>importLivesnap(bad),/shop damage position/);
     }
     damage.position=[14,6];
+    for(const field of ['createdMove','repairCost']){
+        for(const value of ['9223372036854775808','-9223372036854775809']){
+            damage[field]=value;
+            await assert.rejects(()=>importLivesnap(bad),/shop damage outside native range/);
+        }
+        damage[field]=levelFacts.shopDamage[0][field];
+    }
     const savedDoor=damage.originalTerrain;
     savedDoor.terrainTransitionResidue=8;
     await assert.rejects(()=>importLivesnap(bad),/overlaps named terrain flags/);
