@@ -4,6 +4,20 @@ import {importLivesnap} from '../phase2-adapter.mjs';
 
 const fixture = JSON.parse(await readFile(new URL('../phase2/example/quendor.livesnap.json',import.meta.url)));
 {
+    const save = structuredClone(fixture), level = save.game.parts[save.game.manifest.currentLevel];
+    const potion = Object.values(save.game.parts.global.entities.objects).find(o => o.inventoryLetter === 'd');
+    potion.type = 'potion of monster detection';
+    const guardians = Object.values(level.entities.monsters).filter(m => m.species === 'mod:quendor:stone_guardian');
+    assert.ok(guardians.length);
+    const {session} = await importLivesnap(save);
+    try {
+        await session.step('q');
+        const look = await session.step('d');
+        assert.match(look.screen.cells[0].map(c => c.ch).join(''), /sense the presence of monsters/);
+        for (const {position:[x,y]} of guardians) assert.equal(look.screen.cells[y+1][x-1].ch,'H');
+    } finally { await session.close(); }
+}
+{
     const {session} = await importLivesnap(fixture);
     try {
         for (const key of 's\x14kk.\x17leaflet\n') await session.step(key);

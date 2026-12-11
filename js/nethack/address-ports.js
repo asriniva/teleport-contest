@@ -83,11 +83,12 @@ export function enableAddressPort(environment,name,{only,definition:providedDefi
         local.glyphInfoSize = ctypes.size('struct glyphinfo');
         local.map_glyphinfo = (...args) => environment.resolve('map_glyphinfo')(...args);
     }
+    if(name==='display' || name==='detect')
+        local.extensionGlyphIndex=(group,index)=>environment.extensionTypes?.find(group,index)?.baseIndex ?? index;
     if(name==='display'){
         local.isVaultGuard = mon => ctypes.getField('struct monst', environment.address(mon), 'isgd', 'unsigned int');
         local.extensionReflection = (x,y,glyph) => environment.extensionReflection?.(x,y,glyph) ?? glyph;
         local.refreshReflections = () => environment.refreshReflections?.();
-        local.extensionGlyphIndex=(group,index)=>environment.extensionTypes?.find(group,index)?.baseIndex ?? index;
         if(environment.extensionTableLengths.has(environment.requireGlobal('mons')))local.extensionMonsterColor=(x,y,glyphIndex)=>{
             const types=environment.extensionTypes;
             if(!types)return undefined;
