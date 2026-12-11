@@ -697,6 +697,10 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             if (!finishTurn && !resumingHook && previousPhase === 'prompt' && !retry && cursor?.finishTravel && !usesExtensions())
                 finishTurn = cursor.finishTravel(recorderKey(keys.charCodeAt(keys.length - 1)));
             if (finishTurn) status = runHistoricalCommands(finishTurn);
+            // After Undo, an exact portable save can avoid replaying many inputs from an older in-memory checkpoint.
+            else if (!resumingHook && previousPhase === 'command' && !knownSelection && !rebuildSave
+                && position < history.length - 1 && checkedRead?.park && checkedRead.offset - nextKey >= 128
+                && replayPoints.some(point => point.exportToken === history[position].exportToken)) status = restart();
             else if (resumingHook || (previousPhase === 'command' && opened)) {
                 const point = history[position];
                 const beginsCount = point?.options.enabled && nextKey === point.end && keys.length === nextKey + 1
