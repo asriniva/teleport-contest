@@ -163,6 +163,9 @@ export function validateLivesnap(record, config = record?.config) {
     const generated = global.dungeon.generatedLevels, overview = global.knowledge.levelOverview ?? {};
     for (const level of levels) {
         checkLevelAddress(level.identity);
+        const memory = level.map.memory;
+        requireValue(!memory.objectColor?.some((color, i) => color !== null && memory.object?.[i] == null),
+            'remembered object color without an object');
         const {capacity,count,nextIndex,slots} = level.heroTrack;
         requireValue(capacity === 100 && slots.length === capacity && count <= capacity && nextIndex <= capacity,
             'hero track bounds');
@@ -525,7 +528,11 @@ function installInactiveLevels(env,saved) {
             nhfp.mode=6; // WRITING | FREEING, as in a level change
             env.resolve('savelev')(file,ledger);
         } finally { env.resolve('close_nhfile')(file); }
-        env.livesnapLevels.set(level.levelId,structuredClone(level));
+        const cached = structuredClone(level);
+        // NetHack 5.0 stores the remembered glyph and last-seen terrain on each square.
+        for (const key of ['background','object','objectColor','trap','invisibleMonster'])
+            delete cached.map.memory[key];
+        env.livesnapLevels.set(level.levelId,cached);
         env.livesnapQueues.set(level.levelId,{...savedLevelQueues(saved.global,level.levelId),
             emptyEntityExtras,billObjects:inventory.ordering.billObjects,billRecords:inventory.entities.objects});
     }

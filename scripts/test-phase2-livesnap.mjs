@@ -560,6 +560,12 @@ for (const [configured, saved, shown] of [
         record.game.parts['level:1'].map.memory[key] = values;
         await assert.rejects(() => importLivesnap(record), /level column length/);
     }
+    const record = structuredClone(base), memory = record.game.parts['level:1'].map.memory;
+    memory.objectColor = Array(1680).fill(null);
+    memory.objectColor[1679] = 'red';
+    await assert.rejects(importLivesnap(record), /object color without an object/);
+    memory.object = Array(1680).fill(null);
+    await assert.rejects(importLivesnap(record), /object color without an object/);
     const room=columns.terrain.findIndex((t,i)=>t==='room' && columns.room[i]);
     const door=columns.terrain.indexOf('door');
     for(const [i,key,value,error] of [
@@ -1068,7 +1074,15 @@ assert.deepEqual(record.game.manifest.levels.map(level=>level.levelId), ['level:
 const nullableArrival = structuredClone(record);
 nullableArrival.game.parts['level:1'].arrival = {upDestination:null};
 nullableArrival.game.parts['level:2'].arrival = {downDestination:null};
+const legacyMemory = nullableArrival.game.parts['level:1'].map.memory;
+for (const [key,empty,value] of [['background','unexplored','tree'], ['object',null,'dagger'],
+    ['objectColor',null,'red'], ['trap',null,'pit'], ['invisibleMonster',false,true]]) {
+    legacyMemory[key] = Array(1680).fill(empty);
+    legacyMemory[key][1679] = value;
+}
 const alternate = await importLivesnap(nullableArrival);
+assert.deepEqual((await alternate.session.exportLivesnap()).game.parts['level:1'].map.memory,
+    record.game.parts['level:1'].map.memory);
 const restored = await importLivesnap(record);
 assert.deepEqual(restored.observation, {...entered, rng:[], animationFrames:[]});
 for (const key of '.\x161\n.') {
