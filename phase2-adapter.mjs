@@ -344,8 +344,10 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             }
             if (previousConfig && JSON.stringify(previousConfig) === configText) record.config = previousConfig;
             sharedSizes.set(record.config, configText.length);
+            // An export behind the tip can share unchanged levels with its nearest later checkpoint.
+            const neighbor = (exportedText && replayPoints.findLast(point => point.prefix.length >= nextKey)) || replayPoints[0];
             for (const {levelId} of record.game.manifest.levels) {
-                const previous = replayPoints[0]?.record.game.parts[levelId];
+                const previous = neighbor?.record.game.parts[levelId];
                 if (!previous) continue;
                 const levelText = JSON.stringify(record.game.parts[levelId]);
                 if (JSON.stringify(previous) === levelText) {
