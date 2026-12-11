@@ -239,7 +239,8 @@ async function navigate(session, keys) {
     const record = structuredClone(quendor);
     Object.assign(record.game.parts.global.gameplayFlags, {directionKeyLayout:'numeric keypad',
         commandBindings:[{key:'h',command:'inventory'}, {key:'j',command:'nothing'},
-            {key:'<space>',command:'search'}, {key:'v',command:'toggle(rest_on_space)'}]});
+            {key:'<space>',command:'search'}, {key:'v',command:'toggle(rest_on_space)'},
+            {key:'~',command:'#'}, {key:'#',command:'nothing'}]});
     const {session} = await importLivesnap(record), {session:control} = await importLivesnap(record);
     try {
         for (const game of [session,control]) {
@@ -249,7 +250,10 @@ async function navigate(session, keys) {
             await navigate(game,'\x12'.repeat(30));
         }
         await navigate(session,'\x165\n'+'\x12'.repeat(30)+'31'+ctrlZ);
-        for (const key of 'Obd\x1bvj ')
+        const prompt = await control.step('~');
+        assert.equal(prompt.screen.cells[0][0].ch,'~');
+        assert.deepEqual(await session.step('~'),prompt);
+        for (const key of 'unknown\nObd\x1bvj ')
             assert.deepEqual(await session.step(key),await control.step(key));
         const bindings = async game => (await game.exportLivesnap()).game.parts.global.gameplayFlags.commandBindings;
         assert.deepEqual(await bindings(session),await bindings(control));

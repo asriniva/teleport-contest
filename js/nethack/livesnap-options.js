@@ -28,8 +28,10 @@ export function undoKeyBindings(env, saved) {
     const base = env.requireGlobal('extcmdlist'), space = env.requireGlobal('cmd.update_rest_on_space.restonspace');
     const directions = new BigUint64Array(env.memory.buffer, env.requireGlobal('cmd.reset_commands.back_dir_cmd'), 24);
     const underSpace = env.requireGlobal('cmd.update_rest_on_space.unrestonspace');
-    if (!saved) return {base, space, directions: directions.slice(),
+    const cmd = gameGlobals(env)('gc').Cmd;
+    if (!saved) return {base, space, initiator: cmd.extcmd_char, directions: directions.slice(),
         underSpace: Number(env.memory.view.getBigUint64(underSpace, true)), changes: [...(env.commandBindingChanges ?? [])]};
+    cmd.extcmd_char = saved.initiator;
     const relocate = p => !p ? 0 : p === saved.space ? space : base + (p - saved.base);
     directions.set(saved.directions.map(p => BigInt(relocate(Number(p)))));
     env.memory.view.setBigUint64(underSpace, BigInt(relocate(saved.underSpace)), true);
