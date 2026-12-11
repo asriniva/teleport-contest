@@ -192,6 +192,8 @@ export function validateLivesnap(record, config = record?.config) {
         branches[id]?.id === id && own(branches,'branch:'+i)), 'dungeon branch directory');
     requireValue(specialLevelOrder.length === Object.keys(specialLevels).length && specialLevelOrder.every((id,i) =>
         id === 'special:'+(i+1) && own(specialLevels,id)), 'special level directory');
+    for (const level of Object.values(specialLevels))
+        requireValue(level.variantCount <= 255, 'special level variant count');
     requireValue((BigInt(global.commandContext.tipsShown) & ~BigInt(ruleset.bitsets.tipsShown.allowedMask)) === 0n, 'unknown tutorial tip bits');
     const options = global.gameplayFlags;
     for (const field of ['pileLimit','scoreListTop','scoreListAround'])

@@ -861,6 +861,7 @@ global.progress.delayedKillers = [{property:'petrification',format:'killed by',n
 global.dungeon.dungeons['Fort Ludios'].prototype = 'café';
 global.dungeon.specialLevels['special:1'].key = 'îlot';
 global.dungeon.specialLevels['special:1'].bonesKey = 'ÿ';
+global.dungeon.specialLevels['special:1'].variantCount = 255;
 global.hero.health.current = 6;
 global.gameplayFlags.terrainStatus = true;
 for (const key of ['wand of light','spellbook of blank paper'])
@@ -918,6 +919,7 @@ const reexport = await edited.session.exportLivesnap();
 assert.equal(reexport.game.parts.global.dungeon.dungeons['Fort Ludios'].prototype, 'café');
 assert.equal(reexport.game.parts.global.dungeon.specialLevels['special:1'].key, 'îlot');
 assert.equal(reexport.game.parts.global.dungeon.specialLevels['special:1'].bonesKey, 'ÿ');
+assert.equal(reexport.game.parts.global.dungeon.specialLevels['special:1'].variantCount, 255);
 assert.deepEqual(reexport.game.parts.global.progress.immediateKiller,global.progress.immediateKiller);
 assert.deepEqual(reexport.game.parts.global.progress.delayedKillers,global.progress.delayedKillers);
 for (const key of ['wand of light','spellbook of blank paper'])
@@ -1086,6 +1088,7 @@ for (const damage of [
     record => { record.game.parts.global.dungeon.dungeons['Fort Ludios'].bonesKey = 'AB'; },
     record => { record.game.parts.global.dungeon.specialLevels['special:1'].bonesKey = 'Ā'; },
     record => { record.game.parts.global.dungeon.branchOrder.pop(); },
+    record => { record.game.parts.global.dungeon.specialLevels['special:1'].variantCount = 256; },
     record => { record.game.parts.global.dungeon.specialLevelOrder.pop(); },
     record => { record.game.parts.global.dungeon.specialLevelOrder.reverse(); },
     record => { record.game.parts.global.dungeon.branches['branch:0'].id = 'branch:77'; },
