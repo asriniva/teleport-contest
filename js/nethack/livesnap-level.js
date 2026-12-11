@@ -117,8 +117,11 @@ export function readMap(level, lastSeen) {
 export function writeMap(level, lastSeen, map) {
     if (map.width !== 80 || map.height !== 21 || map.cellOrder !== 'row-major-yx')
         throw Error('Unsupported NetHack map dimensions or cell order');
+    const locations=level.locations;
+    const tiles=Array.from({length:map.width},(_,x)=>locations[x]);
+    const seen=Array.from({length:map.width},(_,x)=>lastSeen[x]);
     for(let y=0;y<21;y++)for(let x=0;x<80;x++){
-        const j=80*y+x,tile=level.locations[x][y];
+        const j=80*y+x,tile=tiles[x][y];
         const val=(key,zero)=>map.columns[key]?.[j]??zero;
         const typ=enumIndex('terrain',val('terrain','stone'));
         tile.typ=typ;
@@ -137,7 +140,7 @@ export function writeMap(level, lastSeen, map) {
         tile.roomno=room?Number(room.slice(5))+3:
             val('roomMembershipSearch')?enumIndex('roomMembershipSearch',val('roomMembershipSearch')):0;
         if(room && (tile.roomno<3 || room!=='room:'+(tile.roomno-3)))throw TypeError('Invalid Livesnap tile room ID');
-        lastSeen[x][y]=enumIndex('terrain',map.memory.lastSeenTerrain?.[j]??'stone');
+        seen[x][y]=enumIndex('terrain',map.memory.lastSeenTerrain?.[j]??'stone');
         tile.glyph=glyphNumber(map.memory.rememberedGlyph?.[j]??{kind:'unexplored'});
     }
 }
