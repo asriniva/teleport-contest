@@ -458,9 +458,15 @@ export function restoreLivesnap(program,saved,record,resumeModuleLoad=false) {
     writeContext(env,saved.global.commandContext,actors);
     env.memory.HEAPU8[env.requireGlobal('options.undo')]=Number(record.settings.historyEnabled);
     const notices = gameGlobals(env)('a11y','struct accessibility_data');
+    const hero = saved.displayedPower === undefined ? null : gameGlobals(env)('u','struct you');
     notices.mon_notices_blocked++;
-    try { writePresentation(env,saved.presentation,saved.global,saved.messageWriteSlot,saved.statusHighlights); }
-    finally { notices.mon_notices_blocked--; }
+    try {
+        if (hero) hero.uen = saved.displayedPower;
+        writePresentation(env,saved.presentation,saved.global,saved.messageWriteSlot,saved.statusHighlights);
+    } finally {
+        if (hero) hero.uen = saved.global.hero.energy.current;
+        notices.mon_notices_blocked--;
+    }
     if (saved.presentation?.drawnGlyphs == null) {
         // A full redraw can remember hallucinated objects and advance display RNG.
         const levelState = gameGlobals(env)('svl');

@@ -675,10 +675,12 @@ try {
         while (start.phase === 'prompt') start = await game.session.step(' ');
         const before = await navigate(game.session, '#wizcast\n t');
         assert.match(status(before), /Pw:8\(8\)/);
+        assert.equal((await game.session.exportLivesnap()).game.parts.global.hero.energy.current, 7);
         assert.match(status(await navigate(game.session, '\x162\n')), /Pw:7\(8\)/);
         restored(await game.session.step(ctrlZ), before);
         for (const keys of ['#', '\x1b', 's', '#redo\n'])
             assert.equal(status(await navigate(game.session, keys)), status(before));
+        assert.equal((await game.session.exportLivesnap()).game.parts.global.hero.energy.current, 7);
     } finally { await game.session.close(); }
 }
 

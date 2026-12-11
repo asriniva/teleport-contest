@@ -5,7 +5,7 @@ import { captureCommand } from './js/nethack/command-checkpoint.js';
 import { CExit } from './js/nethack/functions.js';
 import { canonicalRng, decodeFrame } from './js/phase2-observation.js';
 import { enableLevelCapture, serializeLivesnap } from './js/nethack/livesnap-export.js';
-import { captureStatusHighlights, messageHistoryWriteSlot } from './js/nethack/livesnap-presentation.js';
+import { captureUndoStatus, messageHistoryWriteSlot } from './js/nethack/livesnap-presentation.js';
 import { gameGlobals } from './js/nethack/livesnap-state.js';
 
 import { createCallbackHistory, canReplayEffect } from './js/nethack/extension-callback-history.js';
@@ -282,7 +282,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             parts.messageWriteSlot = messageHistoryWriteSlot(env);
             if (env.memory.HEAPU8[env.requireGlobal('clipping')])
                 parts.mapClip = Object.fromEntries(clipBounds.map(name => [name,env.memory.view.getInt32(env.requireGlobal(name),true)]));
-            if (parts.presentation?.displayOptions?.statusHighlightTurns) parts.statusHighlights = captureStatusHighlights(env);
+            captureUndoStatus(env, parts);
             const optionMarkers = env.requireGlobal('options.opt_set_in_config');
             // Public saves canonicalize this host marker even if the module changed it.
             const markers = parts.enabledModules.map(id => [id, structuredClone(store.readState(id, '__host_enabled'))]);

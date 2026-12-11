@@ -79,6 +79,13 @@ export function messageHistoryWriteSlot(env) {
     return Number(tty(env).window.maxrow);
 }
 
+export function captureUndoStatus(env, saved) {
+    const G = gameGlobals(env);
+    const power = G('gb').blstats[G('gn').now_or_before_idx][layouts.botl.BL_ENE].rawval.a_int;
+    if (power !== saved.global.hero.energy.current) saved.displayedPower = power;
+    if (saved.presentation?.displayOptions?.statusHighlightTurns) saved.statusHighlights = captureStatusHighlights(env);
+}
+
 export function captureStatusHighlights(env) {
     const gb=gameGlobals(env)('gb'), fields=[];
     for (let index=0;index<layouts.botl.MAXBLSTATS;index++) {
