@@ -14,7 +14,7 @@ import { transferHero } from './livesnap-hero.js';
 import { restoreUtf8Shadow, writePresentation } from './livesnap-presentation.js';
 import { writeOptions } from './livesnap-options.js';
 import { writeContext } from './livesnap-context.js';
-import { transferWorld } from './livesnap-world.js';
+import { overviewFallbackExtension, transferWorld } from './livesnap-world.js';
 import { validateDocuments, validateReferences } from './livesnap-validation.js';
 import { installQueues, savedLevelQueues, validateTimers, validateLights } from './livesnap-queues.js';
 import { partitionBillObjects, writeEntities } from './livesnap-entities.js';
@@ -181,6 +181,18 @@ export function validateLivesnap(record, config = record?.config) {
     for (const part of Object.values(parts)) {
         validateMapDescriptions(part, part.format === 'nethack-livesnap-level-1');
         validatePendingRegions(part);
+        if (own(part.extensions ?? {}, overviewFallbackExtension)) {
+            const value = part.extensions[overviewFallbackExtension];
+            requireValue(part === global && closed(value,['levels']) && Array.isArray(value.levels) &&
+                value.levels.length && new Set(value.levels).size === value.levels.length, 'overview cemetery levels');
+            for (const id of value.levels) {
+                const graves = parts[id]?.entities?.cemetery, places = overview[id]?.finalRestingPlaces;
+                requireValue(typeof id === 'string' && graves?.length && places?.length === graves.length &&
+                    graves.every((g,i) => g.who === places[i].who && g.deathReason === places[i].deathReason &&
+                        g.deathDatetime === places[i].deathDatetime && !!g.known === !!places[i].known &&
+                        g.position.every((n,j) => n === places[i].position[j])), 'overview cemetery fallback');
+            }
+        }
     }
     const {nextEntity, nextLightSource, nextDungeonBranch} = global.identity;
     requireValue(BigInt(nextEntity) > 0n && BigInt(nextEntity) <= 0xffffffffn, 'entity allocation counter');
@@ -448,7 +460,7 @@ export function installLivesnapCore(program, saved, resumeModuleLoad = false) {
     env.resolve('getlock')();
     env.resolve('set_savefile_name')(1);
     installScripts(env,global);
-    transferWorld(env,global,saved.overviewFallbacks);
+    transferWorld(env,global);
     installInactiveLevels(env,saved);
     const actors=writeEntities(env,partitionBillObjects(global,currentLevel.levelId,true),currentLevel);
     installLevel(env,global,currentLevel,actors);

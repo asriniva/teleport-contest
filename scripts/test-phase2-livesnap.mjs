@@ -949,6 +949,20 @@ levelFacts.cemetery = [
     {who:'Renée-Wiz-Elf-Mal-Cha',deathReason:'killed by a fox called Snow ☾',deathDatetime:'20260201000001',position:[7,5]},
     {who:'Other-Mon-Hum-Fem-Law',deathReason:'killed by a gnome',deathDatetime:'20260101000000',position:[3,11],known:true},
 ];
+{
+    const arrival = structuredClone(base), key = 'org.nethack.overview-cemetery-fallback';
+    arrival.game.parts['level:1'].entities.cemetery = structuredClone(levelFacts.cemetery);
+    const {session} = await importLivesnap(arrival);
+    try {
+        const save = await session.exportLivesnap();
+        assert.deepEqual(save.game.parts.global.extensions[key], {levels:['level:1']});
+        const copy = await importLivesnap(save);
+        try { assert.deepEqual(await copy.session.exportLivesnap(), save); }
+        finally { await copy.session.close(); }
+        save.game.parts.global.knowledge.levelOverview['level:1'].finalRestingPlaces[0].known = true;
+        await assert.rejects(importLivesnap(save), /overview cemetery fallback/);
+    } finally { await session.close(); }
+}
 const remembered = global.knowledge.levelOverview['level:1'].finalRestingPlaces = structuredClone(levelFacts.cemetery);
 remembered[0].known = true;
 // A distant gas cloud expires on the first turn. Its roster still reserves

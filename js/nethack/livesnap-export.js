@@ -10,7 +10,7 @@ import { transferHero } from './livesnap-hero.js';
 import { readCurrentLevel } from './livesnap-level.js';
 import { readEntities } from './livesnap-entities.js';
 import { decodeNativeText,delayedShapeChanges,enums,enumKey,gameGlobals,readRng } from './livesnap-state.js';
-import { transferWorld } from './livesnap-world.js';
+import { overviewFallbackExtension, transferWorld } from './livesnap-world.js';
 import { readQueues } from './livesnap-queues.js';
 import { readContext } from './livesnap-context.js';
 import { readOptions } from './livesnap-options.js';
@@ -57,17 +57,18 @@ export function exportLivesnap(program,config,options) {
     return JSON.parse(serializeLivesnap(program,config,options));
 }
 
-export function serializeLivesnap(program,config,{inputSequence=0,screen,overviewFallbacks,emptyEntityExtras}={}) {
+export function serializeLivesnap(program,config,{inputSequence=0,screen,emptyEntityExtras}={}) {
     const env=program.environment,G=gameGlobals(env), f=G('flags','struct flag');
     const text=p=>decodeNativeText(env.memory.readString(p.address));
     const {level,data,queues}=collectLevel(env,false,emptyEntityExtras),levelId=level.levelId, world=transferWorld(env);
     const parts=new Map(env.livesnapLevels);
     parts.set(levelId,level);
     for(const part of parts.values())if(part instanceof Error)throw part;
+    const overviewFallbacks = [];
     for(const part of parts.values()){
         const memory=world.knowledge.levelOverview[part.levelId];
         if(memory && part.entities.cemetery && memory.finalRestingPlaces==null){
-            overviewFallbacks?.push(part.levelId);
+            overviewFallbacks.push(part.levelId);
             memory.finalRestingPlaces=structuredClone(part.entities.cemetery);
         }
     }
@@ -94,6 +95,7 @@ export function serializeLivesnap(program,config,{inputSequence=0,screen,overvie
             birthDatetime:new Date(Number(born)*1000).toISOString().replace('.000Z','Z')},
         identity:{gameId,nextEntity,nextLightSource:nextEntity,nextTimer:String(G('svt').timer_id),
             nextDungeonBranch:String(Object.keys(world.dungeon.branches).length),heroSequence:String(G('gh').hero_seq)}};
+    if (overviewFallbacks.length) global.extensions[overviewFallbackExtension] = {levels:overviewFallbacks.sort()};
     const suspension=transferTutorialSuspension(env);
     const hungerWarningCompleted=transferTutorialWarning(env);
     if(suspension || hungerWarningCompleted)global.tutorial={hungerWarningCompleted,suspension};

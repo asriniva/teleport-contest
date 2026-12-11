@@ -240,7 +240,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     // point. Keep the current runtime parked until the input follows or leaves it.
     let redoEditor, editorFrames, parked = false;
     let replayPoints = [], nextDeparture = 0, nextPeriodic;
-    function rememberReplayPoint({leaving = false, key, exportedText, overviewFallbacks = [], emptyEntityExtras = []}) {
+    function rememberReplayPoint({leaving = false, key, exportedText, emptyEntityExtras = []}) {
         const checkpointInterval = knownSelection ? 256 : 128;
         if (exportedText) {
             // Keep the first verified export, or one reached by undoing past the oldest checkpoint.
@@ -277,7 +277,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             // Portable saves omit host files. Keep the persistent game files alongside the record.
             if (env.changedExternalFile) return;
             const disk = history[position].files ?? JSON.stringify(env.captureFiles(opened.baseline));
-            const text = exportedText ?? serializeLivesnap(opened.program, config, {overviewFallbacks, emptyEntityExtras, screen:decodeFrame(history[position].frame),
+            const text = exportedText ?? serializeLivesnap(opened.program, config, {emptyEntityExtras, screen:decodeFrame(history[position].frame),
                 inputSequence:BigInt(checkpoint?.game.manifest.checkpoint.inputSequence ?? 0) + BigInt(nextKey)});
             // A replacement character may stand for malformed native bytes. Replay preserves their tty width.
             if (text.includes('\uFFFD')) return;
@@ -294,8 +294,6 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             const configText = JSON.stringify(record.config);
             if (previousConfig && JSON.stringify(previousConfig) === configText) record.config = previousConfig;
             const parts = validateLivesnap(record, config);
-            // A public cemetery fallback can precede NetHack's own overview allocation.
-            parts.overviewFallbacks = overviewFallbacks;
             if (emptyEntityExtras.length) parts.emptyEntityExtras = Float64Array.from(emptyEntityExtras);
             parts.messageWriteSlot = messageHistoryWriteSlot(env);
             parts.utf8Shadow = utf8Shadow;
@@ -949,8 +947,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                         } else if (error !== waiting) throw error;
                     }
                 }
-                const overviewFallbacks = [], emptyEntityExtras = [];
-                const serialized = serializeLivesnap(opened.program, config, { overviewFallbacks, emptyEntityExtras, inputSequence: BigInt(checkpoint?.game.manifest.checkpoint.inputSequence ?? 0) + BigInt(keys.length),
+                const emptyEntityExtras = [];
+                const serialized = serializeLivesnap(opened.program, config, { emptyEntityExtras, inputSequence: BigInt(checkpoint?.game.manifest.checkpoint.inputSequence ?? 0) + BigInt(keys.length),
                     screen: decodeFrame(point.frame) });
                 if (serialized.length <= exportBudget) {
                     for (const [prior, text] of exportedPoints) {
@@ -958,7 +956,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                         exportedPoints.delete(prior);
                         exportSize -= text.length;
                     }
-                    rememberReplayPoint({exportedText:serialized, overviewFallbacks, emptyEntityExtras});
+                    rememberReplayPoint({exportedText:serialized, emptyEntityExtras});
                     exportedPoints.set(token, serialized);
                     exportSize += serialized.length;
                 }

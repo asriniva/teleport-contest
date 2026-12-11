@@ -54,7 +54,9 @@ export function transferVitality(environment,vitals,progress,knowledge,writing) 
     }
 }
 
-export function transferWorld(environment, saved, overviewFallbacks) {
+export const overviewFallbackExtension = 'org.nethack.overview-cemetery-fallback';
+
+export function transferWorld(environment, saved) {
     const { ctypes, memory, requireGlobal } = environment;
     const views = createNativeRecordViews(environment);
     const global = name => views.record('struct instance_globals_' +
@@ -403,7 +405,7 @@ export function transferWorld(environment, saved, overviewFallbacks) {
         const altar=[null,'chaotic','neutral','lawful'];
         if(writing){
             writeLevel(item.lev,id);
-            item.final_resting_place=overviewFallbacks?.includes(id)?0:writeCemetery(environment,wire.finalRestingPlaces);
+            item.final_resting_place=saved.extensions?.[overviewFallbackExtension]?.levels.includes(id)?0:writeCemetery(environment,wire.finalRestingPlaces);
             item.br=branchPointers.get(wire.knownBranch)??0;
             const annotation=encodeNativeText(wire.customName??'');
             item.custom=annotation?memory.cstring(annotation):0;
