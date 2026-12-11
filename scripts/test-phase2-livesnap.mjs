@@ -595,13 +595,27 @@ for (const drawn of [undefined, null, []]) {
     item.type = 'egg';
     item.weight = 1;
     item.placement = {kind:'migrating', destination:null, migrationOrigin:origin, arrival:'random location',
-        toSpecies:true, migrationTraits:['giant']};
+        toSpecies:true, migrationTraits:['orc','giant']};
     async function roundTrip() {
         const {session} = await importLivesnap(save);
-        try { assert.deepEqual((await session.exportLivesnap()).game.parts.global.entities.objects[item.id], item); }
+        try {
+            for (const keys of ['\x12','\x1a','#redo\n']) {
+                await advance(session,keys);
+                assert.deepEqual((await session.exportLivesnap()).game.parts.global.entities.objects[item.id], item);
+            }
+        }
         finally { await session.close(); }
     }
     await roundTrip();
+    item.wornMask = '256';
+    await assert.rejects(() => importLivesnap(save), /migrating object has equipment bits/);
+    item.wornMask = '0';
+    for (const bad of [{toSpecies:true,migrationTraits:[]}, {toSpecies:false,migrationTraits:['orc']},
+        {toSpecies:true,migrationTraits:['giant','orc']}]) {
+        const invalid = structuredClone(save);
+        Object.assign(invalid.game.parts.global.entities.objects[item.id].placement,bad);
+        await assert.rejects(() => importLivesnap(invalid), /migration traits/);
+    }
     item.species = 'cockatrice';
     await assert.rejects(() => importLivesnap(save), /species-targeted migration/);
     delete item.placement.toSpecies;

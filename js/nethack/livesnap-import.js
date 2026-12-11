@@ -169,8 +169,12 @@ export function validateLivesnap(record, config = record?.config) {
     }
     for (const actor of Object.values(global.entities?.monsters ?? {}))
         if (actor.originLevel) checkLevelAddress(actor.originLevel);
-    for (const {placement} of Object.values(global.entities?.objects ?? {})) {
+    for (const {placement,wornMask} of Object.values(global.entities?.objects ?? {})) {
         if (placement.kind !== 'migrating') continue;
+        requireValue(wornMask === '0', 'migrating object has equipment bits');
+        const traits = placement.migrationTraits ?? [];
+        requireValue(!!placement.toSpecies === (traits.length > 0) && traits.every((key,i) =>
+            i === 0 || enumIndex('migrationTrait',key) > enumIndex('migrationTrait',traits[i-1])), 'migration traits');
         if (placement.destination) checkLevelAddress(placement.destination);
         checkLevelAddress(placement.migrationOrigin);
     }
