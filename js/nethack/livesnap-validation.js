@@ -282,6 +282,8 @@ export function validateReferences(manifest,parts) {
                     const row=rows[id];
                     if(!unlinked.delete(id) || row.id!==id || !onMap(row.position) || id!==prefix+':'+row.position.join(':'))
                         throw TypeError('Invalid Livesnap '+kind+' entry '+id+' in '+part);
+                    if(kind==='engravings' && BigInt.asIntN(64,BigInt(row.completionMove)).toString()!==row.completionMove)
+                        throw TypeError('Livesnap engraving completion move outside native range in '+part);
                     if(kind==='traps' && ((row.destinationLevel!=null && !['hole','trap door','level teleporter','magic portal'].includes(row.type))
                         || (row.destinationPosition && !onMap(row.destinationPosition))
                         || (row.type==='rolling boulder trap' && (!onMap(row.launchPosition) || !onMap(row.secondaryLaunchPosition)))))

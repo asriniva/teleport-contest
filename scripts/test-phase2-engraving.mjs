@@ -28,6 +28,11 @@ try {
     const level = saved.game.parts[saved.game.manifest.currentLevel];
     const entry = level.entities.engravings['engraving:' + saved.game.parts.global.hero.position.join(':')];
     for (const key of ['actualText','rememberedText','pristineText']) assert.equal(entry[key], 'silver ☾ mark');
+    for (const completionMove of ['9223372036854775808','-9223372036854775809']) {
+        const malformed = structuredClone(saved);
+        malformed.game.parts[level.levelId].entities.engravings[entry.id].completionMove = completionMove;
+        await assert.rejects(importLivesnap(malformed), /engraving completion move outside native range/);
+    }
     entry.recoverableText = '  ' + entry.actualText;
     entry.recoverableRememberedText = ' ' + entry.rememberedText;
     for (const key of ['actualText','rememberedText','pristineText','recoverableText','recoverableRememberedText']) {
