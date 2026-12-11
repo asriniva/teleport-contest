@@ -1396,7 +1396,7 @@ function process_menu_window(window, cw, resume) {
 /* count = (10 * count) + (morc - '0'); */
                 (count = ((((Number(!!(Number((count) < C.long((9223372036854775807n / 10n))) || (Number(!!(Number((count) == C.long((9223372036854775807n / 10n))) && Number((dgt) <= C.long((9223372036854775807n % 10n)))))))))) ? C.long((C.long(((count) * 10n)) + (dgt))) : C.long((-1n)))));
                 if (Number(count < 0n)) /* overflow */
-                continue;
+                break menu_dispatch;
 /* reset_count is True */
             }
 /*

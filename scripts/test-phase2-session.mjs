@@ -13,6 +13,15 @@ assert.equal(decFrame.cells[0].slice(0, 10).map(cell => cell.ch).join(''), 'â‰â
 
 const example = JSON.parse(readFileSync(new URL('../phase2/example/session.json', import.meta.url)));
 const { config, keys } = example.segments[0];
+{
+    const {session} = await createSession({...config, nethackrc:config.nethackrc + '\nOPTIONS=!legacy\n'});
+    try {
+        let result;
+        for (const key of ' #wizintrinsic\n' + '9223372036854775808' + '2a\n')
+            result = await session.step(key);
+        assert.match(result.screen.cells[0].map(cell => cell.ch).join(''), /Timeout for invulnerable set to 2\./);
+    } finally { await session.close(); }
+}
 const game = await createSession({...config,nethackrc:config.nethackrc+'\nOPTIONS=map_mode:ascii8x8\nOPTIONS=map_mode:ascii6x8\n'});
 let observation = game.observation;
 let draws = 0;
