@@ -203,6 +203,7 @@ export function writeContext(env, s, entities) {
             ['castle','castle_prize_old','castle_prize_otyp']]){
         c.achieveo[field]=id(s.achievementTracking[key+'Prize']);
         const prizeType = s.achievementTracking[key+'PrizeType'];
+        if (!c.achieveo[field] && prizeType != null) throw TypeError('Livesnap '+key+' prize type without an object identity');
         c.achieveo[type]=c.achieveo[field] ? (env.extensionTypes?.find('object',prizeType) ??
             enums.object.find(a=>a.key===prizeType)).cIndex : 0;
     }
