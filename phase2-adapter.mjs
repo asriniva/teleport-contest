@@ -258,6 +258,9 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         if (!exportedText) {
             nextDeparture = nextKey + 96;
             nextPeriodic = nextKey + checkpointInterval;
+            // A public export can already have retained this pre-departure boundary.
+            if (replayPoints.some(point => point.exportToken === history[position].exportToken
+                && point.extensionIndex === extensionIndex && point.last === extensionCalls[extensionIndex - 1])) return;
         }
         // Level-file writes invalidate heap checkpoints. Keep recent portable
         // checkpoints in descending input order within the shared size budget.
