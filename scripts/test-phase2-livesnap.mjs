@@ -243,6 +243,9 @@ for (const [group, field, value] of [
 }
 {
     const record = structuredClone(base), context = record.game.parts.global.commandContext;
+    context.takeoff.verb = 'wear';
+    await assert.rejects(importLivesnap(record), /takeoff verb/);
+    context.takeoff.verb = 'disarming';
     context.spellbook.remainingDelay = 4294967299;
     await assert.rejects(importLivesnap(record), /remainingDelay outside native range/);
     context.spellbook.remainingDelay = -128;
@@ -252,6 +255,7 @@ for (const [group, field, value] of [
     const {session} = await importLivesnap(record);
     try {
         const saved = (await session.exportLivesnap()).game.parts.global.commandContext;
+        assert.equal(saved.takeoff.verb, context.takeoff.verb);
         assert.equal(saved.spellbook.remainingDelay, context.spellbook.remainingDelay);
         assert.equal(saved.lastStethoscopeMove, context.lastStethoscopeMove);
     } finally { await session.close(); }
@@ -419,6 +423,13 @@ for (const [type, field] of [['dagger','enchantment'], ['wand of light','charges
     time.birthDatetime = base.game.parts.global.time.birthDatetime;
     for (const value of ['9223372036854775808', '-9223372036854775809']) {
         const invalid = structuredClone(record);
+        for (const field of ['lastBoulderPushMessageMove','lastMonsterCombatNoiseMove','lastWarningWailMove',
+            'lastShopkeeperFollowMessageMove','lastShopkeeperPickComplaintMove']) {
+            const context = {...record.game.parts.global.commandContext, [field]:value};
+            invalid.game.parts.global.commandContext = context;
+            await assert.rejects(importLivesnap(invalid), /turn counter outside native range/);
+        }
+        invalid.game.parts.global.commandContext = record.game.parts.global.commandContext;
         invalid.game.parts.global.identity.heroSequence = value;
         await assert.rejects(importLivesnap(invalid), /turn counter outside native range/);
         invalid.game.parts.global.identity.heroSequence = record.game.parts.global.identity.heroSequence;

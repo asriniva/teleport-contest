@@ -173,6 +173,7 @@ export function writeContext(env, s, entities, historicalCache) {
     scalars(c.spbook,s.spellbook,{remainingDelay:'delay'});c.spbook.book=resolve('objects',s.spellbook.object);
     c.spbook.o_id=c.spbook.book?.o_id??0;
     scalars(c.takeoff,s.takeoff,{remainingMask:'mask',currentMask:'what',remainingDelay:'delay',cancelledPuttingOn:'cancelled_don'});
+    if (!['', 'disrobing', 'disarming'].includes(s.takeoff.verb)) throw Error('Invalid Livesnap takeoff verb');
     env.memory.writeString(c.takeoff.disrobing.address,s.takeoff.verb);
     scalars(c.victual,s.meal,{usedTurns:'usedtime',requiredTurns:'reqtime',nutritionPerTurnCode:'nmod',couldChoke:'canchoke',
         fullWarningGiven:'fullwarn',eating:'eating',resetAtTurnEnd:'doreset'});
