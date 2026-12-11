@@ -14,7 +14,7 @@ import { transferHero } from './livesnap-hero.js';
 import { messageBytesExtension, restoreUtf8Shadow, wishBytesExtension, writePresentation } from './livesnap-presentation.js';
 import { writeOptions } from './livesnap-options.js';
 import { tutorialAlignmentCache, writeContext } from './livesnap-context.js';
-import { annotationBytesExtension, fruitBytesExtension, nativeSpelling, overviewFallbackExtension, transferWorld } from './livesnap-world.js';
+import { annotationBytesExtension, fruitBytesExtension, nativeSpelling, overviewFallbackExtension, transferWorld, typeNameBytesExtension } from './livesnap-world.js';
 import { validateDocuments, validateReferences } from './livesnap-validation.js';
 import { installQueues, savedLevelQueues, validateTimers, validateLights } from './livesnap-queues.js';
 import { emptyExtrasExtension, partitionBillObjects, writeEntities } from './livesnap-entities.js';
@@ -185,7 +185,8 @@ export function validateLivesnap(record, config = record?.config) {
     let emptyEntityExtras;
     for (const part of Object.values(parts)) {
         for (const [key,label] of [[fruitBytesExtension,'fruit name bytes'],[wishBytesExtension,'wish history bytes'],
-            [messageBytesExtension,'message history bytes'],[annotationBytesExtension,'level annotation bytes']]) {
+            [messageBytesExtension,'message history bytes'],[annotationBytesExtension,'level annotation bytes'],
+            [typeNameBytesExtension,'object type name bytes']]) {
             if (!own(part.extensions ?? {},key)) continue;
             const raw=part.extensions[key], fruit=key===fruitBytesExtension;
             requireValue(part===global && object(raw) && Object.keys(raw).length, label);
@@ -194,6 +195,9 @@ export function validateLivesnap(record, config = record?.config) {
                 if (fruit) {
                     name=id==='preferred' ? global.player.fruitName : global.staticOverlays.fruits?.find(f=>f.id===id)?.name;
                     limit=32;
+                } else if (key===typeNameBytesExtension) {
+                    name=global.knowledge.objectTypeKnowledge[id]?.userName;
+                    limit=63;
                 } else if (key===annotationBytesExtension) {
                     name=overview[id]?.customName;
                     limit=256;

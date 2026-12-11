@@ -58,6 +58,7 @@ export function transferVitality(environment,vitals,progress,knowledge,writing) 
 
 export const overviewFallbackExtension = 'org.nethack.overview-cemetery-fallback';
 
+export const typeNameBytesExtension = 'org.nethack.object-type-name-bytes';
 export const annotationBytesExtension = 'org.nethack.level-annotation-bytes';
 export const fruitBytesExtension = 'org.nethack.fruit-name-bytes';
 
@@ -81,6 +82,12 @@ export function transferWorld(environment, saved, extensions) {
     };
     const {knowledge, progress, staticOverlays: overlays, dungeon} = world;
     const text = p => p ? memory.readString(Number(p.address ?? p)) : '';
+    function portableName(extension,key,bytes,original) {
+        const name=decodeNativeText(bytes);
+        if (name.includes('\uFFFD') && bytes!==nativeSpelling(name,original))
+            (extensions[extension] ??= {})[key]=Array.from(bytes,ch=>ch.charCodeAt(0));
+        return name;
+    }
     const readChar = n => n ? String.fromCharCode(n & 255) : '';
     const bonesByte = key => {
         const byte = key.charCodeAt(0) || 0;
@@ -147,8 +154,9 @@ export function transferWorld(environment, saved, extensions) {
         flags(obj,known,{nameKnown:'oc_name_known',encountered:'oc_encountered'},writing);
         if (writing) {
             if (known.userName?.includes('\0')) throw Error('Invalid Livesnap object type name');
-            obj.oc_uname=known.userName == null ? 0 : memory.cstring(encodeNativeText(known.userName));
-        } else if (obj.oc_uname) known.userName=decodeNativeText(text(obj.oc_uname));
+            const spelling=saved.extensions?.[typeNameBytesExtension]?.[slot.key];
+            obj.oc_uname=known.userName == null ? 0 : memory.cstring(spelling ? String.fromCharCode(...spelling) : encodeNativeText(known.userName));
+        } else if (obj.oc_uname) known.userName=portableName(typeNameBytesExtension,slot.key,text(obj.oc_uname));
         for (const kind of ['buy','sell']) {
             const min = 'oc_'+kind+'_minseen', max = 'oc_'+kind+'_maxseen';
             const low = kind+'PriceMinimumSeen', high = kind+'PriceMaximumSeen';
@@ -257,12 +265,6 @@ export function transferWorld(environment, saved, extensions) {
     else if(q.leader_m_id)progress.quest.leader='monster:'+q.leader_m_id;
     const tune=global('svt').tune;
     if(writing)storeText(tune,progress.castleTune); else progress.castleTune=text(tune);
-    function portableName(extension,key,bytes,original) {
-        const name=decodeNativeText(bytes);
-        if (name.includes('\uFFFD') && bytes!==nativeSpelling(name,original))
-            (extensions[extension] ??= {})[key]=Array.from(bytes,ch=>ch.charCodeAt(0));
-        return name;
-    }
     const gf=global('gf');
     const preferred=text(global('svp').pl_fruit);
     if(writing) {

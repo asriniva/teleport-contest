@@ -670,6 +670,11 @@ for (const drawn of [undefined, null, []]) {
     const record = structuredClone(base);
     const type = 'potion of sickness', name = 'silver ☾ label';
     record.game.parts.global.knowledge.objectTypeKnowledge[type].userName = name;
+    const extension = 'org.nethack.object-type-name-bytes', raw = {'ring of hunger':[114,195,122]};
+    record.game.parts.global.knowledge.objectTypeKnowledge['ring of hunger'].userName = 'r\uFFFDz';
+    record.game.parts.global.extensions[extension] = raw;
+    (record.game.manifest.requirements ??= []).push(extension);
+    record.game.manifest.requirements.sort();
     const wand = record.game.parts.global.knowledge.objectTypeKnowledge['wand of light'];
     Object.assign(wand, {userName:'', buyPriceMinimumSeen:'7', buyPriceMaximumSeen:'9007199254740993'});
     const item = Object.values(record.game.parts.global.entities.objects).find(obj => !obj.artifact);
@@ -683,6 +688,7 @@ for (const drawn of [undefined, null, []]) {
         const {knowledge, entities} = parts.global;
         assert.equal(parts['level:1'].entities.monsters[monster.id].extra.givenName, '');
         assert.deepEqual(entities.objects[item.id], item);
+        assert.deepEqual(parts.global.extensions[extension],raw);
         assert.equal(knowledge.objectTypeKnowledge[type].userName, name);
         assert.deepEqual(knowledge.objectTypeKnowledge['wand of light'], wand);
     } finally { await session.close(); }
