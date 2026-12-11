@@ -274,6 +274,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             const disk = history[position].files ?? JSON.stringify(env.captureFiles(opened.baseline));
             const text = exportedText ?? serializeLivesnap(opened.program, config, {overviewFallbacks, emptyEntityExtras, screen:decodeFrame(history[position].frame),
                 inputSequence:BigInt(checkpoint?.game.manifest.checkpoint.inputSequence ?? 0) + BigInt(nextKey)});
+            // A replacement character may stand for malformed native bytes. Replay preserves their tty width.
+            if (text.includes('\uFFFD')) return;
             const crash = gameGlobals(env)('gc');
             const crashText = crashTextOptions.map(name => crash[name] ? env.memory.readString(crash[name]) : null);
             const utf8Shadow = captureUtf8Shadow(env);

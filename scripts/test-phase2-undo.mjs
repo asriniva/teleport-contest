@@ -260,6 +260,23 @@ async function navigate(session, keys) {
         assert.deepEqual(await session.step('h'),await control.step('h'));
     } finally { await session.close(); await control.close(); }
 }
+// A raw tty byte in an item name must occupy the same cells after cross-level Undo.
+{
+    const {session} = await importLivesnap(quendor), {session:control} = await importLivesnap(quendor);
+    try {
+        for (const game of [session,control]) {
+            let wish = await navigate(game,'\x17dagger named silver \xe9 marker\n');
+            while (wish.phase === 'prompt') wish = await game.step(' ');
+            await navigate(game,'\x12'.repeat(8));
+        }
+        const original = await session.exportLivesnap();
+        assert.deepEqual(original.game.parts.global.history.wishHistory,['dagger named silver � marker']);
+        await navigate(session,'\x165\n'+'\x12'.repeat(16)+'17'+ctrlZ);
+        assert.equal((await session.exportLivesnap()).game.manifest.currentLevel,original.game.manifest.currentLevel);
+        for (const key of 'i\x1b#chronicle\n m\x17')
+            assert.deepEqual(await session.step(key),await control.step(key));
+    } finally { await session.close(); await control.close(); }
+}
 // Naming and then clearing leaves extra blocks on objects and monsters.
 {
     const record = structuredClone(quendor), g = record.game.parts.global;
