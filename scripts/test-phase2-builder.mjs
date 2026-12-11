@@ -4,7 +4,12 @@ import {createSession, importLivesnap} from '../phase2-adapter.mjs';
 
 const fixture = JSON.parse(await readFile(new URL('../phase2/example/quendor.livesnap.json', import.meta.url)));
 async function generate(depth) {
-    const {session} = await importLivesnap(fixture);
+    let files;
+    const storage = {
+        getItem: () => null,
+        setItem: (_, value) => { files = JSON.parse(value).files; }
+    };
+    const {session} = await importLivesnap(fixture, fixture.config, {storage});
     try {
         let observation;
         for (const key of '\x16' + depth + '\n') observation = await session.step(key);
@@ -16,6 +21,7 @@ async function generate(depth) {
         return level.entities;
     } finally {
         await session.close();
+        assert.equal(files['/nethack/paniclog'], undefined, 'level generation wrote a paniclog');
     }
 }
 const house = await generate(5);
