@@ -322,9 +322,11 @@ export function writePresentation(env, presentation, global, writeSlot, highligh
     }
     call('flush_screen',1);
     if(presentation?.statusTimeShown!=null){
+        const shown = BigInt(presentation.statusTimeShown);
+        if (BigInt.asIntN(64, shown) !== shown) throw Error('Invalid Livesnap statusTimeShown outside native range');
         const svm=G('svm'),gu=G('gu'),moves=svm.moves,update=gu.update_all;
         try {
-            gu.update_all=1;svm.moves=BigInt(presentation.statusTimeShown);
+            gu.update_all=1;svm.moves=shown;
             call('timebot');
         } finally {svm.moves=moves;gu.update_all=update;}
     }

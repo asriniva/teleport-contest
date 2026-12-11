@@ -75,6 +75,11 @@ const base = await load('base.livesnap.json');
     finally { await session.close(); }
 }
 {
+    const record = structuredClone(base);
+    record.game.parts.presentation.statusTimeShown = '18446744073709551618';
+    await assert.rejects(importLivesnap(record), /statusTimeShown outside native range/);
+}
+{
     const spell = {spell: 'spellbook of force bolt', level: 1, knowledge: 20000};
     for (const [spells, error] of [
         [[{...spell, knowledge: 4294967297}], /spell knowledge outside native range/],
