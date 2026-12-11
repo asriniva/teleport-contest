@@ -634,6 +634,9 @@ export function restoreLivesnap(program,saved,record,resumeModuleLoad=false) {
         && (entry.command === 'options' || entry.command === 'optionsfull'))) {
         const options = gameGlobals(env)('go');
         options.opt_need_redraw = options.opt_need_glyph_reset = 0;
+        const weight = /^'wizweight' option toggled (on|off)\.$/.exec(saved.global.history.pendingMessage?.text ?? '');
+        if (weight && !saved.wizardFlags)
+            gameGlobals(env)('iflags','struct instance_flags').wizweight = Number(weight[1] === 'on');
     }
     writeContext(env,saved.global.commandContext,actors,saved.global.extensions?.[tutorialAlignmentCache]);
     env.memory.HEAPU8[env.requireGlobal('options.undo')]=Number(record.settings.historyEnabled);

@@ -3,6 +3,19 @@ import { readFile } from 'node:fs/promises';
 import { createSession, importLivesnap } from '../phase2-adapter.mjs';
 
 const base=JSON.parse(await readFile(new URL('../phase2/example/base.livesnap.json',import.meta.url)));
+for (const enabled of [true,false]) {
+    const {session} = await createSession({...base.config,
+        nethackrc:base.config.nethackrc+'\nOPTIONS='+(enabled?'wizweight':'!wizweight')+'\n'});
+    let copy;
+    try {
+        for (const key of ' #optionsfull\n>>>>n\n') await session.step(key);
+        const save = await session.exportLivesnap();
+        assert.equal(save.game.parts.global.history.pendingMessage.text,
+            "'wizweight' option toggled "+(enabled?'off':'on')+'.');
+        ({session:copy} = await importLivesnap(save));
+        assert.deepEqual(await copy.step('i'),await session.step('i'));
+    } finally { await session.close(); await copy?.close(); }
+}
 const rules=[{pattern:'spear|dagger|☾',colorSpec:'red'},{pattern:'spear',colorSpec:'light blue&bold'}];
 const rc='\nOPTIONS=menu_objsyms:3,menu_headings:light green&underline\n'+
     'MENUCOLOR="spear|dagger|☾"=red\nMENUCOLOR="spear"=bright blue&bold\n'+
