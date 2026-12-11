@@ -35,6 +35,7 @@ const equipmentRef = id => ({ $ref: '#/entities/objects/' + id });
 const objId = node => 'object:' + node.o_id;
 const monId = node => 'monster:' + node.m_id;
 export const emptyExtrasExtension = 'org.nethack.empty-entity-extras';
+export const monsterNameBytes = 'org.nethack.monster-name-bytes';
 export const objectNameBytes = 'org.nethack.object-name-bytes';
 const saddleHistory = 'org.nethack.saddle-carrier-history';
 function numericId(id, prefix) {
@@ -66,6 +67,21 @@ function index(labels, value) {
     return i;
 }
 function unsupported(name) { throw Error('Unsupported Livesnap ' + name); }
+function givenNameSource(env, row, key, label) {
+    if (!Object.hasOwn(row.extensions ?? {},key)) return;
+    const spelling = row.extensions[key], bytes = spelling?.bytes, name = row.extra.givenName;
+    if (name == null || !Array.isArray(bytes) || Object.keys(spelling).length!==1 || bytes.length < 1 || bytes.length >= 63
+        || !bytes.every(byte=>Number.isInteger(byte) && byte>0 && byte<=255)) unsupported(label);
+    const raw = String.fromCharCode(...bytes);
+    if (decodeNativeText(raw)!==name || raw===encodeNativeText(name)) unsupported(label);
+    return env.services.literal(raw);
+}
+function exportGivenName(env, row, pointer, key) {
+    const bytes=env.memory.readString(pointer), name=decodeNativeText(bytes);
+    row.extra.givenName=name;
+    if(name.includes('\uFFFD') && bytes!==encodeNativeText(name))
+        (row.extensions??={})[key]={bytes:Array.from(bytes,ch=>ch.charCodeAt(0))};
+}
 function importGivenName(env, name, source) {
     if (name.includes('\0')) unsupported('given name containing NUL');
     return env.resolve('dupstr')(source ?? env.services.literal(encodeNativeText(name)));
@@ -133,15 +149,7 @@ function objectState(env, c, row, placement, writing, commandContext) {
         const named = extra.givenName != null;
         if (row.nameSource !== (named ? row.artifact ? 'artifact' : row.ghostly ? 'bones' : 'player' : 'none'))
             unsupported('object name source');
-        let rawNamePointer;
-        if (Object.hasOwn(row.extensions ?? {},objectNameBytes)) {
-            const spelling = row.extensions[objectNameBytes], bytes = spelling?.bytes;
-            if (!named || !Array.isArray(bytes) || Object.keys(spelling).length!==1 || bytes.length < 1 || bytes.length >= 63
-                || !bytes.every(byte=>Number.isInteger(byte) && byte>0 && byte<=255)) unsupported('object name bytes');
-            const raw = String.fromCharCode(...bytes);
-            if (decodeNativeText(raw)!==extra.givenName || raw===encodeNativeText(extra.givenName)) unsupported('object name bytes');
-            rawNamePointer = env.services.literal(raw);
-        }
+        const rawNamePointer = givenNameSource(env,row,objectNameBytes,'object name bytes');
         if(named || extra.associatedIdentity || extra.billingWeight || extra.attachedMonster){
             c.oextra=env.memory.calloc(1,env.ctypes.size('struct oextra'));
             if(extra.attachedMonster){
@@ -161,10 +169,7 @@ function objectState(env, c, row, placement, writing, commandContext) {
             monsterState(env,c.oextra.omonst,row.extra.attachedMonster,false,'remnant');
         }
         if(c.oextra?.oname){
-            const bytes=env.memory.readString(c.oextra.oname), name=decodeNativeText(bytes);
-            row.extra.givenName=name;
-            if(name.includes('\uFFFD') && bytes!==encodeNativeText(name))
-                (row.extensions??={})[objectNameBytes]={bytes:Array.from(bytes,ch=>ch.charCodeAt(0))};
+            exportGivenName(env,row,c.oextra.oname,objectNameBytes);
             row.nameSource=row.artifact?'artifact':c.ghostly?'bones':'player';
         }
         if(c.oextra?.omid){
@@ -317,18 +322,18 @@ function monsterExtra(env,c,row,writing,allocate,commandContext){
         return c.mextra;
     }
     const extra=row.extra;
-    if(writing && extra.givenName != null){
-        let source;
-        if(row.id===commandContext?.startingPet && extra.givenName.includes('\uFFFD')){
+    if(writing){
+        let source=givenNameSource(env,row,monsterNameBytes,'monster name bytes');
+        if(!source && row.id===commandContext?.startingPet && extra.givenName?.includes('\uFFFD')){
             const G=gameGlobals(env), species=commandContext.startingPetSpecies;
             const name=species==='kitten' ? G('gc').catname
                 : species==='little dog' ? G('gd').dogname
                 : species==='pony' ? G('gh').horsename : null;
             if(name && decodeNativeText(env.memory.readString(name.address))===extra.givenName)source=name.address;
         }
-        ensure().mgivenname=importGivenName(env,extra.givenName,source);
+        if(extra.givenName != null)ensure().mgivenname=importGivenName(env,extra.givenName,source);
     }
-    if(!writing&&c.mextra?.mgivenname)extra.givenName=decodeNativeText(env.memory.readString(c.mextra.mgivenname));
+    if(!writing&&c.mextra?.mgivenname)exportGivenName(env,row,c.mextra.mgivenname,monsterNameBytes);
     function level(p,r,key){
         if(writing){
             const ledger=savedLedger(env,r[key]);

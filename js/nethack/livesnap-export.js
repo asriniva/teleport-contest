@@ -132,8 +132,12 @@ export function serializeLivesnap(program,config,{inputSequence=0,screen}={}) {
     const requirements=new Set();
     for(const part of [global,...parts.values()]){
         for(const key of Object.keys(part.extensions??{}))requirements.add(key);
-        for(const object of Object.values(part.entities.objects??{}))
+        for(const object of Object.values(part.entities.objects??{})){
             for(const key of Object.keys(object.extensions??{}))requirements.add(key);
+            for(const key of Object.keys(object.extra.attachedMonster?.extensions??{}))requirements.add(key);
+        }
+        for(const monster of Object.values(part.entities.monsters??{}))
+            for(const key of Object.keys(monster.extensions??{}))requirements.add(key);
     }
     if(requirements.size)manifest.requirements=[...requirements].sort();
     const launch={seed:config.seed,datetime:config.datetime,nethackrc:config.nethackrc,tzOffset:config.tzOffset??0};

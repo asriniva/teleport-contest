@@ -558,6 +558,16 @@ for (const [configured, portable] of [['Hero🌙', 'Hero🌙'], ['N'.repeat(28)+
             assert.match(original.screen.cells[0].map(c => c.ch).join(''), /mews/);
             assert.deepEqual(await advance(copy, '#chat\nj'), original);
         } finally { await copy.close(); }
+        await advance(session,'#name\nm  j.Br\xc3mble\n');
+        const saved = await session.exportLivesnap();
+        const fresh = await importLivesnap(saved);
+        try {
+            assert.deepEqual(await advance(fresh.session,'#chat\nj'),await advance(session,'#chat\nj'));
+            const {entities}=saved.game.parts[saved.game.manifest.currentLevel];
+            const pet=Object.values(entities.monsters).find(mon=>mon.extra.givenName==='Br\uFFFDmble');
+            pet.extensions['org.nethack.monster-name-bytes'].bytes=[0];
+            await assert.rejects(importLivesnap(saved), /monster name bytes/);
+        } finally { await fresh.session.close(); }
     } finally { await session.close(); }
 }
 for (const fruit of ['pâté', 'x'.repeat(30) + 'é']) {
