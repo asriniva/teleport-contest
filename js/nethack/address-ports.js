@@ -58,6 +58,7 @@ export function enableAddressPort(environment,name,{only,definition:providedDefi
     });
     const local=binding.services,keys=binding.layout,resolve=binding.resolve;
     if(name==='dothrow') {
+        local.moduleProjectileGlyph = obj => environment.moduleProjectileGlyph?.(obj);
         local.extensionWaterSupport = (x,y) => environment.extensionWaterSupport?.(x,y);
         local.moduleProjectileHit = mon => nativeState.extensionAttackMonster?.(mon,'projectile',false);
     }

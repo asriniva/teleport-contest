@@ -189,6 +189,23 @@ try {
         }
     } finally { await session.close(); }
 }
+{
+    const save = structuredClone(house);
+    const global = save.game.parts.global;
+    global.hero.position = global.hero.previousPosition = [20,10];
+    const item = Object.values(global.entities.objects).find(obj => obj.inventoryLetter === 'd');
+    Object.assign(item, {type:'mod:quendor:folded_raft', quantity:'1', weight:40});
+    const {session} = await importLivesnap(save);
+    try {
+        let thrown;
+        for (const key of '\x12tdl') thrown = await session.step(key);
+        assert.equal(thrown.animationFrames.length, 7);
+        for (const [i, frame] of thrown.animationFrames.entries())
+            assert.equal(frame.cells[11][20 + i].ch, '(');
+        const after = (await session.exportLivesnap()).game;
+        assert.deepEqual(after.parts[after.manifest.currentLevel].entities.objects[item.id].position, [27,10]);
+    } finally { await session.close(); }
+}
 for (const [x, direction, wording] of [[53, 'h', 'entry'], [51, 'l', 'egress']]) {
     const save = structuredClone(house);
     save.game.parts.global.hero.position = [x, 10];
