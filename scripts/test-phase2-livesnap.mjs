@@ -727,10 +727,15 @@ for (const drawn of [undefined, null, []]) {
         for (const spelling of ['\xc3','\xc2']) await wish(session,spelling);
         const saved = await session.exportLivesnap();
         copy = (await importLivesnap(saved)).session;
+        for (const key of '\x10\x10\x10 \x1b#chronicle\n \x1b')
+            assert.deepEqual(await copy.step(key), await session.step(key));
         assert.deepEqual(await wish(copy,'\xef\xbf\xbd'),await wish(session,'\xef\xbf\xbd'));
         const end = await copy.exportLivesnap();
         assert.deepEqual(end.game.parts.global.history.wishHistory,Array(3).fill('dagger named r\uFFFD'));
         assert.deepEqual(end,await session.exportLivesnap());
+        const malformed = structuredClone(saved);
+        malformed.game.parts.global.extensions['org.nethack.message-history-bytes']['messages:999'] = [195];
+        await assert.rejects(importLivesnap(malformed), /message history bytes/);
         saved.game.parts.global.extensions['org.nethack.wish-history-bytes'][0] = [0];
         await assert.rejects(importLivesnap(saved), /wish history bytes/);
     } finally { await copy?.close(); await session.close(); }
