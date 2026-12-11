@@ -456,6 +456,13 @@ for (const [configured, saved, shown] of [
             assert.deepEqual(await copy.session.step('s'),await session.step('s'));
         }finally{await copy.session.close();}
         const shop=monsters[monster].extra.shopkeeper;
+        for (const [field,value] of [['shopRoom','trap:7'],['shopRoom','room:263'],
+            ['homePosition',[65609,16]],['doorPosition',[73,-65521]]]) {
+            const original=shop[field];
+            shop[field]=value;
+            await assert.rejects(importLivesnap(record),new RegExp(field+' outside native'));
+            shop[field]=original;
+        }
         for(const field of ['customerName','shopkeeperName']){
             const original=shop[field];
             shop[field]=original+'\0extra';
