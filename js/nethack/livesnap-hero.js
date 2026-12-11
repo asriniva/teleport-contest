@@ -132,8 +132,12 @@ export function transferHero(environment, saved, entities, suspended) {
     for(const {key,cIndex} of enums.skill){
         scalars(u.weapon_skills[cIndex],skills.skills[key] ??= {},'current:skill maximum:max_skill advance',writing);
     }
-    if(writing)u.skill_record && (skills.advancementHistory??[]).forEach((key,i)=>u.skill_record[i]=enumIndex('skill',key));
-    else if(u.skills_advanced)skills.advancementHistory=Array.from({length:u.skills_advanced},(_,i)=>enumKey('skill',u.skill_record[i]));
+    if (writing) {
+        const history = skills.advancementHistory ?? [];
+        if (history.length !== skills.advances || history.length > u.skill_record.length)
+            throw Error('Invalid Livesnap skill advancement history');
+        history.forEach((key, i) => u.skill_record[i] = enumIndex('skill', key));
+    } else if(u.skills_advanced)skills.advancementHistory=Array.from({length:u.skills_advanced},(_,i)=>enumKey('skill',u.skill_record[i]));
     const t=group('trap',u,'remainingTurns:utrap');
     if(!writing&&!u.utrap)t.kind='none';else choice(u,'utraptype',t,'kind',traps);
     group('riding',u,'gallopTurns:ugallop totalRidingTurns:$urideturns');

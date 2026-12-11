@@ -74,6 +74,11 @@ const base = await load('base.livesnap.json');
     }
     finally { await session.close(); }
 }
+for (const [advances, history] of [[1, []], [0, ['dagger']], [61, Array(61).fill('dagger')]]) {
+    const record = structuredClone(base);
+    Object.assign(record.game.parts.global.hero.skills, {advances, advancementHistory: history});
+    await assert.rejects(importLivesnap(record), /skill advancement history/);
+}
 for (const [group, field, value] of [
     ['polymorph', 'remainingTurns', 4294967297],
     ['savedHumanCurrentAttributes', 'strength', 261],
