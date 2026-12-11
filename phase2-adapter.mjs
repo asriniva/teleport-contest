@@ -255,7 +255,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             const priorLevels = replayPoints[0]?.record.game.manifest.levels.length;
             // Shorten the interval after another four levels have accumulated since the last retained save.
             const intervalReduction = !knownSelection && priorLevels && inactiveLevels + 1 >= priorLevels + 4 ? checkpointInterval - 24 : 0;
-            const periodic = nextPeriodic === undefined ? (!knownSelection && inactiveLevels >= 8 ? 0 : checkpointInterval)
+            const firstInterval = !knownSelection && !inactiveLevels ? checkpointInterval / 2 : checkpointInterval;
+            const periodic = nextPeriodic === undefined ? (!knownSelection && inactiveLevels >= 8 ? 0 : firstInterval)
                 : nextPeriodic - intervalReduction;
             if (!nextKey || nextKey < (leaving ? nextDeparture : periodic) || position !== history.length - 1) return;
             if (!leaving && (phase !== 'command' || nextKey !== keys.length)) return;
@@ -268,7 +269,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             if (!history[position].options.enabled) return;
             // On the first level, wait for a possible departure before serializing a periodic checkpoint.
             const env = opened.program.environment;
-            if (!exportedText && !env.livesnapLevels.size && (!key || !mayStartLevelTravel(env, recorderKey(key.charCodeAt(0))))) return;
+            if (!exportedText && !env.livesnapLevels.size && (!key || !mayStartLevelTravel(env, recorderKey(key.charCodeAt(0)), nextKey >= checkpointInterval))) return;
         }
         if (!exportedText) {
             nextDeparture = nextKey + (knownSelection ? 32 : 96);
