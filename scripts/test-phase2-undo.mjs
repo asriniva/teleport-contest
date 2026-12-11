@@ -240,7 +240,7 @@ async function navigate(session, keys) {
     Object.assign(record.game.parts.global.gameplayFlags, {directionKeyLayout:'numeric keypad',
         commandBindings:[{key:'h',command:'inventory'}, {key:'j',command:'nothing'},
             {key:'<space>',command:'search'}, {key:'v',command:'toggle(rest_on_space)'},
-            {key:'~',command:'#'}, {key:'#',command:'nothing'}]});
+            {key:'~',command:'#'}, {key:'#',command:'nothing'}, {key:'{',command:'movewest'}]});
     const {session} = await importLivesnap(record), {session:control} = await importLivesnap(record);
     try {
         for (const game of [session,control]) {
@@ -253,11 +253,24 @@ async function navigate(session, keys) {
         const prompt = await control.step('~');
         assert.equal(prompt.screen.cells[0][0].ch,'~');
         assert.deepEqual(await session.step('~'),prompt);
-        for (const key of 'unknown\nObd\x1bvj ')
+        for (const key of 'unknown\n;?\x1b\x1bObd\x1bvj ')
             assert.deepEqual(await session.step(key),await control.step(key));
         const bindings = async game => (await game.exportLivesnap()).game.parts.global.gameplayFlags.commandBindings;
         assert.deepEqual(await bindings(session),await bindings(control));
         assert.deepEqual(await session.step('h'),await control.step('h'));
+    } finally { await session.close(); await control.close(); }
+}
+// Changing layouts can clear a binding's user flag while keeping its command.
+{
+    const record = structuredClone(quendor);
+    Object.assign(record.game.parts.global.gameplayFlags, {directionKeyLayout:'numeric keypad',
+        commandBindings:[{key:'h',command:'inventory'}]});
+    const {session} = await importLivesnap(record), {session:control} = await importLivesnap(record);
+    try {
+        for (const game of [session,control]) await navigate(game,'Oba\x1bObc\x1b'+'\x12'.repeat(9));
+        await navigate(session,'\x165\n'+'\x12'.repeat(16)+'n17'+ctrlZ);
+        for (const key of '#optionsfull\n>>>>>>')
+            assert.deepEqual(await session.step(key),await control.step(key));
     } finally { await session.close(); await control.close(); }
 }
 // A raw tty byte in an item name must occupy the same cells after cross-level Undo.
