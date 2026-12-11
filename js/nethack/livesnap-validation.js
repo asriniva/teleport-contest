@@ -85,6 +85,9 @@ function compile(modules) {
         if(node.allOf)tests.push(...node.allOf.map(validator));
         if(node.if){const cond=validator(node.if),then=validator(node.then);tests.push(v=>!cond(v)||then(v));}
         if(node.pattern){const re=new RegExp(node.pattern,'u');tests.push(v=>typeof v!=='string'||re.test(v));}
+        const decimalMax=node['x-livesnap-maximum'];
+        if(decimalMax!==undefined)tests.push(v=>v.length<decimalMax.length ||
+            (v.length===decimalMax.length && v<=decimalMax));
         if(node.minLength!==undefined||node.maxLength!==undefined)tests.push(v=>typeof v!=='string'||
             ([...v].length>=(node.minLength??0) && [...v].length<=(node.maxLength??Infinity)));
         if(node.minimum!==undefined||node.maximum!==undefined)tests.push(v=>typeof v!=='number'||

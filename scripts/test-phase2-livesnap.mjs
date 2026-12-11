@@ -7,6 +7,19 @@ const load = async path => JSON.parse(await readFile(new URL('../phase2/example/
 const example = await load('session.json');
 const base = await load('base.livesnap.json');
 {
+    const record = structuredClone(base), limit = '18446744073709551615';
+    const streams = {derivation:'level-streams-v1', masterSeed:limit,
+        levels:[{dungeonNumber:0, levelNumber:1, state:limit}]};
+    record.game.parts.global.rng.boundaryReseeding = streams;
+    const {session} = await importLivesnap(record);
+    await session.close();
+    for (const [row, key] of [[streams, 'masterSeed'], [streams.levels[0], 'state']]) {
+        row[key] = '18446744073709551616';
+        await assert.rejects(importLivesnap(record), /Invalid Livesnap schema/);
+        row[key] = limit;
+    }
+}
+{
     const record = structuredClone(base);
     Object.assign(record.game.parts.global.gameplayFlags,{showVersion:true,versionComponents:'3'});
     const {session} = await importLivesnap(record);
