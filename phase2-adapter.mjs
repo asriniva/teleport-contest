@@ -168,7 +168,10 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
 
     function attachExtensions(env) {
         const catalogue = env.extensions = createExtensionCatalogue(config.jsModules);
-        attachExtensionSave(env);
+        attachExtensionSave(env, () => {
+            // The final save needs the original allocation layout. Replay before serializing it.
+            if (rebuildSave) throw retryFromLaunch;
+        });
         env.prepareExtensions = () => {
             if (catalogue.installed) return;
             const selected = catalogue.enabledConfig();
@@ -594,12 +597,13 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         }
         const boundary = nextKey === keys.length && { command: isCommand,
             frame: opened.program.terminal.frames.at(-1), rng: env.state('rnd').rng_call_count };
-        const startupPage = position < 0 && env.extensions.installed && !extensionCalls.length && env.waitingForSpace?.page;
+        const startupMore = position < 0 && env.extensions.installed && !extensionCalls.length
+            && (env.waitingForSpace?.page || (env.savedExtensionState && env.waitingForSpace?.message));
         if (nextKey === keys.length && !isCommand && !insideEditor
             && allowPreview && (!retry || opened.program.environment.filePagerDepth)
             && env.waitingForSpace && !rebuildSave && pendingSpaces.length < (env.waitingForSpace.page?.file ? 16 : 8)
             // A module waiting on its own prompt still needs the player's actual response.
-            && (!usesExtensions() || startupPage || (position >= 0 && branchStart === null
+            && (!usesExtensions() || startupMore || (position >= 0 && branchStart === null
                 && (env.waitingForSpace.message || (pendingSpaces.at(-1)?.wait.message && env.waitingForSpace.page?.file === false))
                 && extensionCalls.every(entry => Object.hasOwn(entry,'value'))))) {
             phase = 'prompt';
