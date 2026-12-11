@@ -88,6 +88,14 @@ export function enableLuaSandbox(environment, layouts) {
         api: (site, ...args) => {
             const call = schema.callSites[site];
             if (!call?.name) throw new Error('Unknown NHLUA call ' + site);
+            // Both NHLUA newline searches receive terminated buffers. Stop at the first matching byte.
+            if (call.name === 'strchr' && args[1] === 10) {
+                const bytes = memory.HEAPU8;
+                let p = memory.bounds(environment.address(args[0]));
+                while (bytes[p] && bytes[p] !== 10) p++;
+                if (p === bytes.length) throw new RangeError('Unterminated C string');
+                return env.cast(call.return, bytes[p] === 10 ? p : 0);
+            }
             return env.cast(call.return, resolve(call.name)(...args));
         },
         indirect: (site, p, ...args) => {
