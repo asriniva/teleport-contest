@@ -234,6 +234,23 @@ async function navigate(session, keys) {
     for (const key of keys) result = await session.step(key);
     return result;
 }
+// Returning to the Oracle reloads a room with a subroom from the native level file.
+{
+    const {session} = await importLivesnap(quendor);
+    try {
+        await navigate(session,'\x16Oracle\n');
+        const first = await session.exportLivesnap(), id = first.game.manifest.currentLevel;
+        const rooms = first.game.parts[id].rooms;
+        assert.deepEqual(rooms['room:0'].subrooms,['room:41']);
+        assert.equal(rooms['room:41'].originalType,'Delphi');
+        const away = await navigate(session,'\x162\n'), returned = await navigate(session,'\x16Oracle\n');
+        const after = await session.exportLivesnap();
+        assert.deepEqual(after.game.parts[id].rooms,rooms);
+        restored(await session.step(ctrlZ),away);
+        restored(await navigate(session,'#redo\n'),returned);
+        assert.deepEqual(await session.exportLivesnap(),after);
+    } finally { await session.close(); }
+}
 // A private checkpoint also keeps bindings temporarily hidden by native options.
 {
     const record = structuredClone(quendor);
