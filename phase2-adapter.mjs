@@ -72,6 +72,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     let alteredAllocationLayout = false, rebuildSave = false;
     const retryFromLaunch = {}, reachedRestoredCommand = {};
     const pendingSpaces = [];
+    const preferEscape = { message:false, menu:false };
     let recentCommands = new Map(), spacedCommands = new Map();
     let commandsSinceCapture = 0, alternateRuntime;
     // Before the first command the player may still select a module.
@@ -510,9 +511,11 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             if (storage && files === undefined) files = JSON.stringify(opened.program.environment.captureFiles(opened.baseline));
             const env = opened.program.environment, wait = env.waitingForSpace;
             if (wait.page) env.pendingTextPage = wait.page;
-            pendingSpaces.push({ observation: observationAtBoundary(true), files, wait, read:boundary });
+            const kind = !usesExtensions() && (wait.message ? 'message' : wait.previewKey === '\n' ? 'menu' : null);
+            const predicted = preferEscape[kind] ? '\x1b' : wait.previewKey;
+            pendingSpaces.push({ observation: observationAtBoundary(true), files, wait, read:boundary, kind, predicted });
             phase = 'terminal';
-            keys += wait.previewKey;
+            keys += predicted;
         }
         if (nextKey === keys.length) {
             delete waiting.travelCursor;
@@ -824,22 +827,24 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                         return {...head.observation,rng:[],animationFrames:[]};
                     }
                     const code = recorderKey(key.charCodeAt(0));
+                    if (head.kind && (code === 10 || code === 27 || code === 32)) preferEscape[head.kind] = code === 27;
+                    const defaultPrediction = head.predicted === head.wait.previewKey;
                     // The unobserved cancellation flag belonged to a now-destroyed
                     // read-only window. Preserve the actual tty response and input tape.
-                    const closedPage = pendingSpaces.length === 1 && pendingPhase === 'command'
+                    const closedPage = defaultPrediction && pendingSpaces.length === 1 && pendingPhase === 'command'
                         && head.wait.page?.destroyed && (code === 10 || code === 27) && head.wait.acknowledge(code);
                     // The file reader only tests for Escape between pages. The next
                     // wait in that window resets morc before reading another key.
                     const page = head.wait.page;
-                    const pageReturn = code === 10 && page?.file && page.destroyed === undefined
+                    const pageReturn = defaultPrediction && code === 10 && page?.file && page.destroyed === undefined
                         && pendingSpaces[1]?.wait.page?.window === page.window;
                     // The next message wait resets morc. At a map cursor, retain the actual menu key.
                     const cursorAfterMenu = pendingSpaces.length === 1 && pendingPhase === 'prompt' && !!waiting.travelCursor;
-                    const menuSpace = code === 32 && (pendingSpaces[1]?.wait.message || cursorAfterMenu)
+                    const menuSpace = defaultPrediction && code === 32 && (pendingSpaces[1]?.wait.message || cursorAfterMenu)
                         && head.wait.acceptMenuSpace(cursorAfterMenu);
-                    const acknowledged = menuSpace || pageReturn || head.wait.acceptMessageReturn(code);
-                    const sameKey = code === head.wait.previewKey.charCodeAt(0);
-                    if ((sameKey && key !== head.wait.previewKey) || closedPage || acknowledged) {
+                    const acknowledged = menuSpace || pageReturn || (defaultPrediction && head.wait.acceptMessageReturn(code));
+                    const sameKey = code === head.predicted.charCodeAt(0);
+                    if ((sameKey && key !== head.predicted) || closedPage || acknowledged) {
                         keys = keys.slice(0,offset) + key + keys.slice(offset+1);
                     }
                     if (sameKey || closedPage || acknowledged) {

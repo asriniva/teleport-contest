@@ -72,6 +72,14 @@ try {
         restored(session.step(ctrlZ),first);
         restored(play(session,'#redo\n'),cancelled);
         assert.deepEqual(await session.exportLivesnap(),after);
+        restored(session.step(ctrlZ),first);
+        const tip = session.step(';');
+        assert.equal(tip.phase,'prompt');
+        assert.deepEqual(session.step('q').screen,tip.screen);
+        assert.equal(session.step(' ').phase,'prompt');
+        assert.equal(session.step('\r').phase,'prompt');
+        assert.equal(session.step('\x1b').phase,'command');
+        restored(session.step(ctrlZ),first);
     } finally { session.close(); }
 }
 
