@@ -358,6 +358,17 @@ assert.equal(regex.freePosixRegex(first.handle), true);
 assert.equal(regex.freePosixRegex(first.handle), false);
 assert.equal(regex.execPosixRegex(first.handle, 'first'), regex.REG_BADPAT);
 assert.ok(regex.matchPosixRegex(second.handle, 'second'));
+for (const [pattern, text, matches] of [
+  ['wizard( |$)?', 'Hello wizard, welcome!', true], ['w(\\b)?i', 'wizard', true],
+  ['(^|a)*izard', 'wizard', true], ['(^|$)a', 'ba', false],
+  ['x(\\b|$)', 'tax!', true], ['x(\\b|$)', 'taxi', false],
+  ['a' + '(^|$)'.repeat(100), 'ba', true],
+]) {
+  const compiled = regex.compilePosixRegex(pattern, 9, 'linux');
+  assert.equal(compiled.status, regex.REG_OK);
+  assert.equal(regex.matchPosixRegex(compiled.handle, text), matches, pattern);
+  regex.freePosixRegex(compiled.handle);
+}
 const repeatedWord = regex.compilePosixRegex('^([[:alpha:]]+) \\1$', 9, 'linux');
 assert.equal(repeatedWord.status, regex.REG_OK);
 assert.ok(regex.matchPosixRegex(repeatedWord.handle, 'loot loot'));
