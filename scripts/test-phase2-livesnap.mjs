@@ -1768,6 +1768,20 @@ try {
         part(invalid).waterLevel.bounds[edge] = value;
         await assert.rejects(importLivesnap(invalid),/Invalid plane bubble bounds/);
     }
+    const positioned = structuredClone(water);
+    const bubble = part(positioned).waterLevel.bubbles[bubbles.order[0]];
+    const {lowX,highX,lowY,highY} = bubbles.bounds;
+    const right = highX - bubble.width + 1, bottom = highY - bubble.height + 1;
+    for (const origin of [[lowX-1,lowY],[right+1,lowY],[lowX,lowY-1],[lowX,bottom+1],[lowX+65536,lowY]]) {
+        bubble.origin = origin;
+        await assert.rejects(importLivesnap(positioned),/outside movement bounds/);
+    }
+    for (const origin of [[lowX,lowY],[right,bottom]]) {
+        bubble.origin = origin;
+        const edge = await importLivesnap(positioned);
+        try { assert.deepEqual(part(await edge.session.exportLivesnap()).waterLevel.bubbles[bubble.id].origin,origin); }
+        finally { await edge.session.close(); }
+    }
     const reordered = structuredClone(water);
     const order = part(reordered).waterLevel.order;
     [order[0],order[1]] = [order[1],order[0]];

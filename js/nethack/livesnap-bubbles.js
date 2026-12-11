@@ -47,8 +47,11 @@ export function writeBubbles(env, wire) {
         const row = registry[id];
         if (row?.id !== id || row.rows.length !== row.height || row.rows.some(bits => bits >= 2**row.width))
             throw Error('Invalid plane bubble ' + id);
+        const [bx,by] = row.origin;
+        if (bx < lowX || bx > highX - row.width + 1 || by < lowY || by > highY - row.height + 1)
+            throw Error('Plane bubble outside movement bounds: ' + id);
         const b = views.record('struct bubble', env.memory.calloc(1,env.ctypes.size('struct bubble')));
-        [b.x,b.y] = row.origin;
+        b.x = bx; b.y = by;
         b.dx = row.velocity.dx; b.dy = row.velocity.dy;
         b.bm[0] = row.width; b.bm[1] = row.height;
         row.rows.forEach((bits,i) => { b.bm[i+2] = bits; });
