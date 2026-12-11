@@ -1166,6 +1166,10 @@ try {
     const bubbles = part(water).waterLevel;
     assert.equal(bubbles.kind,'water bubbles');
     assert(bubbles.bubbles[bubbles.heroSteeringBubble]);
+    const reordered = structuredClone(water);
+    const order = part(reordered).waterLevel.order;
+    [order[0],order[1]] = [order[1],order[0]];
+    await assert.rejects(()=>importLivesnap(reordered),/Invalid plane bubble order/);
     const restored = await importLivesnap(water);
     try {
         assert.deepEqual(part(await restored.session.exportLivesnap()).waterLevel,bubbles);
