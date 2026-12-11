@@ -214,9 +214,9 @@ function objectState(env, c, row, placement, writing, commandContext) {
         }
         if (!writing && kind === 'corpse' && c.recharged) row.condition.onIce = true;
     } else if (kind === 'novel' || kind === 'spellbook study') {
-        if (writing) c.usecount=row.studyCount??0; else if(c.usecount)row.studyCount=c.usecount;
+        if (writing) transfer(c,row,{studyCount:'usecount'},true); else if(c.usecount)row.studyCount=c.usecount;
         if (kind==='novel'){
-            if(writing)c.corpsenm=row.novelIndex??0;else if(corpsenm)row.novelIndex=corpsenm;
+            if(writing)transfer(c,row,{novelIndex:'corpsenm'},true);else if(corpsenm)row.novelIndex=corpsenm;
         }
     } else if (kind === 'potion origin') {
         if (writing) c.corpsenm = Number(!!row.fromSink);
@@ -278,8 +278,7 @@ function objectState(env, c, row, placement, writing, commandContext) {
             if (key === 'corpsenm' && row.type === 'boulder' && residue[key]) unsupported('boulder push flag');
             if (!['spe','otrapped','obroken','olocked','bypass','usecount','corpsenm'].includes(key)) unsupported('object residue ' + key);
             c[key] = residue[key];
-            if (key === 'spe' && c.spe !== residue.spe) unsupported('object residue spe');
-            if (['olocked','obroken','otrapped'].includes(key) && c[key] !== residue[key]) unsupported('object condition bit '+key);
+            if (c[key] !== residue[key]) unsupported('object residue ' + key + ' outside native range');
         }
     }
     if(writing && placement.kind==='migrating')migrateObject(env,c,placement,true);

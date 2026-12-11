@@ -203,6 +203,15 @@ for (const fields of [
     Object.assign(record.game.parts.global.entities.objects['object:51'], fields);
     await assert.rejects(importLivesnap(record), /egg provenance|tin contents or preparation/);
 }
+for (const fields of [
+    {type:'spellbook of blank paper', studyCount:2 ** 31},
+    {type:'novel', novelIndex:-(2 ** 31) - 1},
+    {unmodeledState:{usecount:2 ** 31}}, {unmodeledState:{bypass:2}},
+]) {
+    const record = structuredClone(base);
+    Object.assign(record.game.parts.global.entities.objects['object:51'], fields);
+    await assert.rejects(importLivesnap(record), /outside native range/);
+}
 for (const [field, value] of Object.entries({hitPoints:4294967299, fleeTurns:128,
     intrinsicResistances:'65536', lastMove:'9223372036854775808'})) {
     const record = structuredClone(base);
@@ -239,7 +248,7 @@ for (const [type, field] of [['dagger','enchantment'], ['wand of light','charges
         await assert.rejects(importLivesnap(record), /object condition/);
         delete item.condition[name];
         item.unmodeledState = {[bit]:2};
-        await assert.rejects(importLivesnap(record), /object condition bit/);
+        await assert.rejects(importLivesnap(record), /object residue/);
         item.unmodeledState[bit] = 1;
         const {session} = await importLivesnap(record);
         try { assert.deepEqual((await session.exportLivesnap()).game.parts.global.entities.objects[id], item); }
