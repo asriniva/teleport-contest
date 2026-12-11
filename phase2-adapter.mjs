@@ -264,10 +264,11 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     }
     function rememberReplayPoint({leaving = false, key, exportedText}) {
         const checkpointInterval = knownSelection ? 256 : 128;
+        const exportedFloor = exportedText && knownSelection && position === 0;
         if (exportedText) {
-            // Keep the first verified export, or one reached by undoing past the oldest checkpoint.
+            // A verified export at the module history floor can replace points before it.
             if (replayPoints.length && (position === history.length - 1
-                || nextKey >= replayPoints.at(-1).prefix.length)) return;
+                || (!exportedFloor && nextKey >= replayPoints.at(-1).prefix.length))) return;
             if ((!nextKey && !replayPoints.length) || !lastRead?.frame
                 || !matchesBoundary(lastRead, true, history[position].frame, history[position].rng)) return;
         } else {
@@ -359,7 +360,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             const retained = [];
             const oldest = history[0].end;
             for (const prior of replayPoints) {
-                if (retained.length >= 2 && (exportedText || retained.at(-1).prefix.length <= oldest)) break;
+                if (exportedFloor ? prior.prefix.length <= nextKey
+                    : retained.length >= 2 && (exportedText || retained.at(-1).prefix.length <= oldest)) break;
                 retained.push(prior);
             }
             while (retained.length >= 7 || retainedSize([point, ...retained]) > exportBudget) {
