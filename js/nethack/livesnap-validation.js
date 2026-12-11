@@ -46,6 +46,14 @@ const jsonType=value=>value===null?'null':Array.isArray(value)?'array':typeof va
 const groups=['object','monster','artifact'];
 const primitiveSets=Object.fromEntries(groups.map(group=>[group,new Set(schema.$defs['enum_'+group].enum)]));
 const canonical=value=>JSON.stringify(value,(_,v)=>jsonType(v)==='object' ? Object.fromEntries(Object.entries(v).sort(([a],[b])=>a.localeCompare(b))) : v);
+function validArrayItems(values, check) {
+    let previous;
+    for (const value of values) {
+        if (value === undefined || (value !== previous && !check(value))) return false;
+        previous = value;
+    }
+    return true;
+}
 function compile(modules) {
     const cache=new WeakMap();
     const additions=Object.fromEntries(groups.map(group=>[group,modules?.[group+'Types']??[]]));
@@ -70,7 +78,8 @@ function compile(modules) {
         const match=value=>check(value);
         cache.set(node,match);
         const tests=[];
-        if(node.type){
+        if(node.type==='number')tests.push(Number.isFinite);
+        else if(node.type){
             const types=Array.isArray(node.type)?node.type:[node.type];
             tests.push(v=>types.includes(jsonType(v)) || (types.includes('integer') && Number.isInteger(v)));
         }
@@ -107,7 +116,7 @@ function compile(modules) {
         if(node.items || node.minItems!==undefined || node.maxItems!==undefined || node.uniqueItems){
             const item=node.items?validator(node.items):()=>true;
             tests.push(v=>!Array.isArray(v)||(v.length>=(node.minItems??0) && v.length<=(node.maxItems??Infinity) &&
-                Object.keys(v).length===v.length && v.every(item) && (!node.uniqueItems || new Set(v.map(canonical)).size===v.length)));
+                Object.keys(v).length===v.length && validArrayItems(v,item) && (!node.uniqueItems || new Set(v.map(canonical)).size===v.length)));
         }
         if(node.properties||node.additionalProperties!==undefined||node.required||node.propertyNames){
             const props=new Map(Object.entries(node.properties??{}).map(([k,s])=>[k,validator(s)]));

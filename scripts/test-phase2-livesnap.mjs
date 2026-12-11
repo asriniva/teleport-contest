@@ -1584,6 +1584,17 @@ for (const damage of [
 const quendor = await load('quendor.livesnap.json');
 {
     const record = structuredClone(quendor);
+    const {moduleState} = record.game.parts.global.extensions['ai.mazesofmenace.phase2.modules.v1'];
+    const values = [1, 2, 3];
+    delete values[1];
+    values.extra = true;
+    for (const invalid of [values, NaN, Infinity, -Infinity]) {
+        Object.values(moduleState)[0].values = invalid;
+        await assert.rejects(importLivesnap(record), /Invalid Livesnap schema/);
+    }
+}
+{
+    const record = structuredClone(quendor);
     record.game.parts['level:1'].entities.cemetery = [];
     const key = 'org.nethack.overview-cemetery-fallback';
     record.game.parts.global.extensions[key] = {levels:['level:1']};
