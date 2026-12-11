@@ -94,10 +94,12 @@ function register(save, handler) {
 async function blocked(check) {
     const save=structuredClone(fixture);
     register(save,check ? `
-        let rejected=false;
-        try { await api.monster.create({id:'quendor:dread_pirate',inventory:[{id:'missing'}]},at.x,at.y); }
-        catch(error) { rejected=error instanceof TypeError; }
-        if(!rejected) throw Error('Unchecked inventory');
+        for (const inventory of [[{id:'missing'}], Array(1)]) {
+            let rejected=false;
+            try { await api.monster.create({id:'quendor:dread_pirate',inventory},at.x,at.y); }
+            catch(error) { rejected=error instanceof TypeError; }
+            if(!rejected) throw Error('Unchecked inventory');
+        }
         const mon=await api.monster.create({id:'quendor:dread_pirate'},at.x,at.y);
         if(mon!==null) throw Error('Spawned on the hero');` : '');
     const {session}=await importLivesnap(save);
