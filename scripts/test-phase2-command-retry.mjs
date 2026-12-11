@@ -127,6 +127,12 @@ for (let i=0;i<2;i++) {
     assert.ok(future());
 }
 assert.ok(before());
+lua('getglobal',core);
+assert.ok(future(), 'a repeated raw read can resume the retained future');
+assert.deepEqual(inspectSize(),futureSize);
+assert.ok(middle());
+assert.equal(lua('type',-1),5);
+assert.ok(before());
 lua('getglobal',env.services.literal('different_missing_key'));
 const branchSize = inspectSize();
 assert.equal(future(),false);

@@ -102,11 +102,18 @@ export function captureCommand(program) {
             if (stream.node.type !== 'file' || (stream.flags & 3) !== 0) return false;
             readFd = fd;
         }
-        // A retained future can extend the same lookup prefix. A divergent
-        // stack or an unretained checkpoint still requires normal replay.
-        if (luaReads[readCount - 1] !== lastRead && (!retainedReads || luaReads.length >= readCount
-            || luaReads.at(-1) !== retainedReads[luaReads.length - 1])) return false;
+        // Replaying to the redo editor can recreate the same raw reads with new closures.
+        const compareReads = luaReads[readCount - 1] !== lastRead;
+        const overlap = Math.min(readCount, luaReads.length);
+        if (compareReads) {
+            if (!retainedReads) return false;
+            for (let i = 0; i < overlap; i++) {
+                const live = luaReads[i], saved = retainedReads[i];
+                if (live !== saved && live.identity.some((field,j) => field !== saved.identity[j])) return false;
+            }
+        }
         if (!restoreStack()) return false;
+        if (compareReads) for (let i = 0; i < overlap; i++) luaReads[i] = retainedReads[i];
         if (readFd !== undefined) filesystem.close(readFd);
         while (luaReads.length > readCount) luaReads.pop()();
         while (luaReads.length < readCount) {
