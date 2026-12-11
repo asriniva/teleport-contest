@@ -602,6 +602,13 @@ Object.assign(lamp, {type:'oil lamp', age:'1000', quantity:'1'});
 const applyLamp = 'a' + lamp.inventoryLetter;
 const illuminated = await command(darkRoom, applyLamp);
 assert.equal(damState(illuminated).grue_inside, false);
+const {session:inDarkRoom} = await importLivesnap(illuminated);
+try {
+    let page;
+    for (const key of '#lightsources\n') page = await inDarkRoom.step(key);
+    assert.match(page.screen.cells.map(row => row.map(c => c.ch).join('')).join('\n'),
+        /74,\s*2\s+3\s+0x[0-9a-f]+\s+obj\s+<ptr>/);
+} finally { await inDarkRoom.close(); }
 assert.equal(damState(await command(illuminated, '.')).grue_inside, false);
 assert.equal(damState(await command(illuminated, applyLamp)).grue_inside, true);
 

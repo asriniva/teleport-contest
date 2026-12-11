@@ -142,8 +142,8 @@ export function installQueues(env,global,level,actors,active) {
         const actor=light.heroAttached?G('gy').youmonst:(mon?actors.monsters:actors.objects).get(light.target.$ref.split('/').at(-1));
         if(!actor)throw Error('Missing target for '+id);
         p.type=mon?2:1;p.id.a_void=actor.address;p.range=light.radius;
-        p.x=light.heroAttached?global.hero.position[0]:mon?actor.mx:actor.ox;
-        p.y=light.heroAttached?global.hero.position[1]:mon?actor.my:actor.oy;
+        const coord=name=>env.ctypes.fieldAddress('struct ls_t',p.address,name);
+        env.resolve(mon?'get_mon_location':'get_obj_location')(actor.address,coord('x'),coord('y'),0);
         p.next=head;head=p;
     }
     G('gl').light_base=head;

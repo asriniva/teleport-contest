@@ -434,9 +434,9 @@ export function installLivesnapCore(program, saved, resumeModuleLoad = false) {
     transferWorld(env,global,saved.overviewFallbacks);
     installInactiveLevels(env,saved);
     const actors=writeEntities(env,partitionBillObjects(global,currentLevel.levelId,true),currentLevel);
-    installQueues(env,global,currentLevel,actors,true);
     installLevel(env,global,currentLevel,actors);
     transferHero(env,global.hero,actors);
+    installQueues(env,global,currentLevel,actors,true);
     if (global.extensions?.[pendingRegionExtension]) installPendingRegions(env,G,global.extensions[pendingRegionExtension]);
     if (global.extensions?.[pendingTransferExtension]) {
         requireValue(global.hero.destinationType.deferred && global.hero.destinationLevel, 'pending hero transfer destination');
