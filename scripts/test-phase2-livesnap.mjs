@@ -956,6 +956,31 @@ await resumedScript.session.close();
     }
 }
 
+// Merged scales and ordinary armor both occupy the body-armor bit.
+{
+    const save = structuredClone(base), {hero,entities} = save.game.parts.global;
+    const equipment = hero.equipment, armor = equipment.shield, skin = equipment.secondaryWeapon;
+    delete equipment.shield;
+    delete equipment.secondaryWeapon;
+    const suit = entities.objects['object:50'], scales = entities.objects['object:49'];
+    Object.assign(suit,{type:'leather armor',wornMask:'1'});
+    Object.assign(scales,{type:'red dragon scales',wornMask:'536870913'});
+    Object.assign(equipment,{armor,skin});
+    await assert.rejects(() => importLivesnap(save), /Competing Livesnap hero equipment/);
+    for (const slot of ['armor','skin']) {
+        const keepArmor = slot === 'armor';
+        delete equipment[keepArmor ? 'skin' : 'armor'];
+        equipment[slot] = keepArmor ? armor : skin;
+        suit.wornMask = keepArmor ? '1' : '0';
+        scales.wornMask = keepArmor ? '0' : '536870913';
+        const {session} = await importLivesnap(save);
+        try {
+            await session.step('\x12');
+            assert.deepEqual((await session.exportLivesnap()).game.parts.global.hero.equipment,equipment);
+        } finally { await session.close(); }
+    }
+}
+
 for (const damage of [
     record => {
         const monsters = record.game.parts['level:1'].entities.monsters;

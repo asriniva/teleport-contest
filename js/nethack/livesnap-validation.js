@@ -15,6 +15,7 @@ const weaponBit = maskFor(['primary weapon']), monsterMask = maskFor(monsterAggr
 
 function validateHeroEquipment(hero, objects) {
     const expected = new Map();
+    if (hero.equipment.armor && hero.equipment.skin) throw TypeError('Competing Livesnap hero equipment for body armor');
     for (const [slot,bits] of heroSlots) {
         const ref = hero.equipment[slot];
         if (!ref) continue;
