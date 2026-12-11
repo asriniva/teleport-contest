@@ -23,6 +23,19 @@ export function optionLines(env,counter,writer) {
     });
 }
 
+export function isLevelTravelKey(env, byte) {
+    const fields = cmdAbi.records.Cmd_bind.fields, view = env.memory.view;
+    const pointer = at => Number(view.getBigUint64(at, true));
+    for (let at = Number(gameGlobals(env)('gc').Cmd.cmdbinds); at; at = pointer(at + fields.next.offset)) {
+        if (view.getUint8(at + fields.key.offset) !== byte) continue;
+        const command = pointer(at + fields.cmd.offset);
+        if (!command) return false;
+        const name = env.memory.readString(pointer(command + cmdAbi.records.ext_func_tab.fields.ef_txt.offset));
+        return name === 'up' || name === 'down' || name === 'wizlevelport';
+    }
+    return false;
+}
+
 // Native reset_commands keeps the commands hidden by movement keys until the layout changes.
 export function undoKeyBindings(env, saved) {
     const base = env.requireGlobal('extcmdlist'), space = env.requireGlobal('cmd.update_rest_on_space.restonspace');
