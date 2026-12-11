@@ -13,7 +13,7 @@ import { decodeNativeText, encodeNativeText, delayedShapeChanges, enumIndex, enu
 import { cemeteryBytesExtension, levelFlags, writeLevelFeatures, writeMap } from './livesnap-level.js';
 import { transferHero } from './livesnap-hero.js';
 import { messageBytesExtension, restoreUtf8Shadow, wishBytesExtension, writePresentation } from './livesnap-presentation.js';
-import { wizardOptionFields, writeOptions } from './livesnap-options.js';
+import { wizardOptionFields, wizardOptionsExtension, writeOptions } from './livesnap-options.js';
 import { tutorialAlignmentCache, writeContext } from './livesnap-context.js';
 import { annotationBytesExtension, fruitBytesExtension, nativeSpelling, overviewFallbackExtension, transferWorld, typeNameBytesExtension } from './livesnap-world.js';
 import { validateDocuments, validateReferences } from './livesnap-validation.js';
@@ -605,6 +605,10 @@ export function installLivesnapCore(program, saved, resumeModuleLoad = false) {
     G('gy').youmonst.cham=hero.mcham;
     env.resolve('set_uasmon')();
     if (saved.wizardFlags) Object.assign(G('iflags','struct instance_flags'), saved.wizardFlags);
+    else if (global.extensions?.[wizardOptionsExtension]) {
+        const flags = G('iflags','struct instance_flags');
+        for (const [name,value] of Object.entries(global.extensions[wizardOptionsExtension])) flags[wizardOptionFields[name]] = Number(value);
+    }
     env.resolve('reset_glyphmap')(2);
     env.resolve('max_rank_sz')();
     env.resolve('vision_reset')();
@@ -634,7 +638,7 @@ export function restoreLivesnap(program,saved,record,resumeModuleLoad=false) {
         && (entry.command === 'options' || entry.command === 'optionsfull'))) {
         const options = gameGlobals(env)('go');
         options.opt_need_redraw = options.opt_need_glyph_reset = 0;
-        if (saved.global.gameplayFlags.debugMode && !saved.wizardFlags) {
+        if (saved.global.gameplayFlags.debugMode && !saved.wizardFlags && !saved.global.extensions?.[wizardOptionsExtension]) {
             const toggles = saved.global.history.pendingMessage?.text.split('  ')
                 .map(message => /^'([a-z_]+)' option toggled (on|off)\.$/.exec(message));
             if (toggles?.every(Boolean)) {

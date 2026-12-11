@@ -1,6 +1,7 @@
 // Compile the assertions actually used by the version-1 interchange schema.
 // The supplied module catalogue extends object and monster enums by base type.
 import { reflectionBacking } from './livesnap-glyph.js';
+import { wizardOptionFields, wizardOptionsExtension } from './livesnap-options.js';
 import { mapDescriptionExtension } from './map-descriptions.js';
 import { cemeteryBytesExtension, engravingBytesExtension, validateEngravingBytes } from './livesnap-level.js';
 import { customerNameBytes, monsterNameBytes, objectNameBytes, saddleHistory } from './livesnap-entities.js';
@@ -216,6 +217,12 @@ export function validateReferences(manifest,parts) {
     for(const timer of Object.values(parts.global.entities.timers??{}))
         if(timer.kind==='level' && !onMap(timer.target.position))throw TypeError('Invalid Livesnap timer position '+timer.id);
     function checkKitExtensionOwner(value,owner,part) {
+        if (Object.hasOwn(value,wizardOptionsExtension)) {
+            const flags = value[wizardOptionsExtension];
+            if (owner!==global || !global.gameplayFlags.debugMode || !flags || typeof flags!=='object' || Array.isArray(flags)
+                || !Object.keys(flags).length || !Object.entries(flags).every(([k,v])=>Object.hasOwn(wizardOptionFields,k) && typeof v==='boolean'))
+                throw TypeError('Invalid Livesnap wizard options');
+        }
         if (Object.hasOwn(value,'ai.mazesofmenace.phase2.modules.v1') && owner!==global)
             throw TypeError('Invalid Livesnap module extension owner');
         if (Object.hasOwn(value,reflectionBacking) && (owner!==parts[manifest.currentLevel]

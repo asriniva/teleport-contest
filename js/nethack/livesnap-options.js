@@ -3,11 +3,17 @@ import { createNativeRecordViews } from './native/record-views.js';
 import { decodeNativeText, encodeNativeText, enumKey, enumIndex, enums, gameGlobals } from './livesnap-state.js';
 
 // Option names from optlist.h and their fields in struct instance_flags.
+export const wizardOptionsExtension = 'org.nethack.wizard-options';
 export const wizardOptionFields = {
     debug_hunger:'debug_hunger', debug_mongen:'debug_mongen', debug_overwrite_stairs:'debug_overwrite_stairs',
     menu_tab_sep:'menu_tab_sep', monpolycontrol:'mon_polycontrol', montelecontrol:'mon_telecontrol',
     sanity_check:'sanity_check', travel_debug:'trav_debug', wizmgender:'wizmgender', wizweight:'wizweight'
 };
+
+export function readWizardOptions(env) {
+    const flags = gameGlobals(env)('iflags','struct instance_flags');
+    return Object.fromEntries(Object.entries(wizardOptionFields).map(([name,field]) => [name,Boolean(flags[field])]));
+}
 
 function booleans(record, output, writing, mapping) {
     for (const [key,field] of Object.entries(mapping)) {

@@ -11,10 +11,27 @@ const base=JSON.parse(await readFile(new URL('../phase2/example/base.livesnap.js
         const save = await session.exportLivesnap();
         assert.equal(save.game.parts.global.history.pendingMessage.text,
             "'debug_hunger' option toggled on.  'debug_mongen' option toggled on.");
+        // Reference saves can identify these options only through the pending confirmation.
+        const key = 'org.nethack.wizard-options';
+        assert.deepEqual(save.game.parts.global.extensions[key],{debug_hunger:true, debug_mongen:true});
+        const invalid = structuredClone(save);
+        invalid.game.parts.global.extensions[key].debug_hunger = 'on';
+        await assert.rejects(importLivesnap(invalid),/Invalid Livesnap wizard options/);
+        delete save.game.parts.global.extensions[key];
+        save.game.manifest.requirements = save.game.manifest.requirements.filter(name=>name!==key);
         ({session:copy} = await importLivesnap(save));
         for (const key of '...') assert.deepEqual(await copy.step(key),await session.step(key));
         const hunger = save.game.parts.global.hero.hunger;
         for (const game of [session,copy]) assert.deepEqual((await game.exportLivesnap()).game.parts.global.hero.hunger,hunger);
+        const later = await session.exportLivesnap();
+        const resumed = await importLivesnap(later);
+        try {
+            const waited = await resumed.session.step('.');
+            assert.deepEqual(waited,await session.step('.'));
+            assert.deepEqual((await resumed.session.exportLivesnap()).game.parts.global.hero.hunger,hunger);
+            await resumed.session.step('\x1a');
+            assert.deepEqual(await resumed.session.exportLivesnap(),later);
+        } finally { await resumed.session.close(); }
     } finally { await session.close(); await copy?.close(); }
 }
 for (const enabled of [true,false]) {
@@ -26,6 +43,7 @@ for (const enabled of [true,false]) {
         const save = await session.exportLivesnap();
         assert.equal(save.game.parts.global.history.pendingMessage.text,
             "'wizweight' option toggled "+(enabled?'off':'on')+'.');
+        assert.deepEqual(save.game.parts.global.extensions['org.nethack.wizard-options'],{wizweight:!enabled});
         ({session:copy} = await importLivesnap(save));
         assert.deepEqual(await copy.step('i'),await session.step('i'));
     } finally { await session.close(); await copy?.close(); }
