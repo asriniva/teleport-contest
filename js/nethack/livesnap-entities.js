@@ -38,6 +38,7 @@ const monId = node => 'monster:' + node.m_id;
 export const emptyExtrasExtension = 'org.nethack.empty-entity-extras';
 export const monsterNameBytes = 'org.nethack.monster-name-bytes';
 export const objectNameBytes = 'org.nethack.object-name-bytes';
+export const customerNameBytes = 'org.nethack.shop-customer-name-bytes';
 export const saddleHistory = 'org.nethack.saddle-carrier-history';
 function numericId(id, prefix) {
     if (!new RegExp('^' + prefix + ':[1-9][0-9]*$').test(id)) throw Error('Invalid Livesnap entity ID ' + id);
@@ -68,14 +69,18 @@ function index(labels, value) {
     return i;
 }
 function unsupported(name) { throw Error('Unsupported Livesnap ' + name); }
-function givenNameSource(env, row, key, label) {
+function nameBytes(row, key, label, name, limit, fallback) {
     if (!Object.hasOwn(row.extensions ?? {},key)) return;
-    const spelling = row.extensions[key], bytes = spelling?.bytes, name = row.extra.givenName;
-    if (name == null || !Array.isArray(bytes) || Object.keys(spelling).length!==1 || bytes.length < 1 || bytes.length >= 63
+    const spelling = row.extensions[key], bytes = spelling?.bytes;
+    if (name == null || !Array.isArray(bytes) || Object.keys(spelling).length!==1 || bytes.length < 1 || bytes.length >= limit
         || !bytes.every(byte=>Number.isInteger(byte) && byte>0 && byte<=255)) unsupported(label);
     const raw = String.fromCharCode(...bytes);
-    if (decodeNativeText(raw)!==name || raw===encodeNativeText(name)) unsupported(label);
-    return env.services.literal(raw);
+    if (decodeNativeText(raw)!==name || raw===(fallback ?? encodeNativeText(name))) unsupported(label);
+    return raw;
+}
+function givenNameSource(env, row, key, label) {
+    const raw = nameBytes(row,key,label,row.extra.givenName,63);
+    return raw && env.services.literal(raw);
 }
 function exportGivenName(env, row, pointer, key) {
     const bytes=env.memory.readString(pointer), name=decodeNativeText(bytes);
@@ -414,13 +419,20 @@ function monsterExtra(env,c,row,writing,allocate,commandContext){
         transfer(p,r,{following:'following',surcharge:'surcharge',dismissKops:'dismiss_kops',sequenceWasPeaceful:'seq_peaceful'},writing,'bool');
         transfer(p,r,{breakSequence:'break_seq',visitCount:'visitct'},writing);
         for(const [name,f] of [['customerName','customer'],['shopkeeperName','shknam']]){
+            const customer = name === 'customerName';
+            const player = customer ? env.memory.readString(gameGlobals(env)('svp').plname.address) : undefined;
             if(writing){
-                const player = name === 'customerName' ? env.memory.readString(gameGlobals(env)('svp').plname.address) : undefined;
-                const bytes=nativeSpelling(r[name],player);
+                let bytes=nativeSpelling(r[name],player);
+                if(customer) bytes=nameBytes(row,customerNameBytes,'shop customer name bytes',r[name],p[f].length,bytes) ?? bytes;
                 if(bytes.includes('\0'))throw Error('Invalid Livesnap '+name);
                 if(bytes.length>=p[f].length)throw Error('Shopkeeper name too long');
                 env.memory.writeString(p[f].address,bytes);
-            }else r[name]=decodeNativeText(env.memory.readString(p[f].address));
+            }else{
+                const bytes=env.memory.readString(p[f].address);
+                r[name]=decodeNativeText(bytes);
+                if(customer && r[name].includes('\uFFFD') && bytes!==nativeSpelling(r[name],player))
+                    (row.extensions??={})[customerNameBytes]={bytes:Array.from(bytes,ch=>ch.charCodeAt(0))};
+            }
         }
         const ptr=env.ctypes.locate('struct eshk',p.address,'bill_p').at;
         const view=env.memory.view;

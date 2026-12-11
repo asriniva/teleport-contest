@@ -427,12 +427,35 @@ for (const [configured, saved, shown] of [
         const keys = moves.slice('David\r'.length);
         await advance(session,keys.slice(0,340));
         const record = await session.exportLivesnap(), level = record.game.parts[record.game.manifest.currentLevel];
-        const shop = Object.values(level.entities.monsters).find(mon => mon.extra.shopkeeper)?.extra.shopkeeper;
-        assert.equal(shop?.customerName,'N'.repeat(30)+'\uFFFD');
+        const keeper = Object.values(level.entities.monsters).find(mon => mon.extra.shopkeeper);
+        assert.equal(keeper.extra.shopkeeper.customerName,'N'.repeat(30)+'\uFFFD');
         const copy = await importLivesnap(record);
         try {
             for (const key of keys.slice(340)) assert.deepEqual(await copy.session.step(key),await session.step(key));
         } finally { await copy.session.close(); }
+        // A bones shop can still remember the previous customer.
+        const key = 'org.nethack.shop-customer-name-bytes';
+        record.config.nethackrc = record.config.nethackrc.replace(name,'Second');
+        record.game.parts.global.player.name = 'Second';
+        (keeper.extensions??={})[key] = {bytes:[...Buffer.from(name).subarray(0,31)]};
+        (record.game.manifest.requirements??=[]).push(key);
+        record.game.manifest.requirements.sort();
+        const second = await importLivesnap(record);
+        try {
+            const saved = await second.session.exportLivesnap();
+            assert.deepEqual(saved.game.parts[level.levelId].entities.monsters[keeper.id],keeper);
+            assert.ok(saved.game.manifest.requirements.includes(key));
+            await advance(second.session,'kj');
+            const returned = await second.session.exportLivesnap();
+            assert.equal(returned.game.parts[level.levelId].entities.monsters[keeper.id].extra.shopkeeper.customerName,'Second');
+            assert.ok(!returned.game.manifest.requirements?.includes(key));
+            await advance(second.session,'2\x1a');
+            assert.deepEqual(await second.session.exportLivesnap(),saved);
+            await advance(second.session,'#redo 2\n');
+            assert.deepEqual(await second.session.exportLivesnap(),returned);
+        } finally { await second.session.close(); }
+        keeper.extensions[key].bytes[0] = 0;
+        await assert.rejects(importLivesnap(record),/shop customer name bytes/);
     } finally { await session.close(); }
 }
 {
