@@ -633,9 +633,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         return resumeCommand();
     }
 
-    function replayPointForInput() {
-        // Base prompt retries at the tip still reconstruct from the original runtime inputs.
-        if (rebuildingScope || !(knownSelection ? moduleScope.installed : position < history.length - 1)) return;
+    function replayPointForInput(endgamePrompt = false) {
+        if (rebuildingScope || !(knownSelection ? moduleScope.installed : endgamePrompt || position < history.length - 1)) return;
         return replayPoints.find(point => keys.startsWith(point.prefix)
             && (branchStart === null || branchStart >= point.prefix.length)
             && extensionCalls[point.extensionIndex - 1] === point.last);
@@ -651,6 +650,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     function restartNative(tryEarlierPoint = true) {
         // A binary-save rebuild must start from the original storage image.
         if (rebuildSave) replayPoints = [];
+        const endgamePrompt = !knownSelection && replayPoints.length && opened && lastRead && !lastRead.command
+            && nextKey === keys.length - 1 && gameGlobals(opened.program.environment)('program_state','struct sinfo').gameover;
         // A provisional branch can need its own redo runtime. Drop the extra module tip before launching another game.
         if (alternateRuntime?.scope && redoRuntime?.opened && alternateRuntime.opened !== redoRuntime.opened)
             alternateRuntime = undefined;
@@ -681,7 +682,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 return enterCheckpoint(true);
             }
         }
-        const pointBeforeWrite = replayPointForInput();
+        const pointBeforeWrite = replayPointForInput(endgamePrompt);
+        if (pointBeforeWrite && endgamePrompt) checkedRead = lastRead;
         // A checkpoint may already have consumed a bones file present at launch.
         const disk = pointBeforeWrite?.disk ?? initialFiles;
         const reserve = !preparedModules && savedTableSizes;
