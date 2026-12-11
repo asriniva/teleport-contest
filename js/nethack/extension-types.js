@@ -7,7 +7,7 @@ const attacks = { claw:1,bite:2,kick:3,butt:4,touch:5,sting:6,hug:7,spit:10,brea
 const damage = {physical:0,magic_missile:1,fire:2,cold:3,sleep:4,shock:6,poison:7,acid:8,blind:11,stun:12,
     slow:13,paralyze:14,drain_life:15,drain_energy:16,wound_legs:17,stick:19,rust:24,confuse:25,
     drain_dexterity:30,drain_constitution:31,disease:33,decay:34,hallucinate:36,corrode:42};
-const sound = ['silent','bark','mew','roar',null,'growl','squeak','squawk','chirp','hiss','buzz','grunt','neigh','moo','wail'];
+const sound = ['silent','bark','mew','roar',undefined,'growl','squeak','squawk','chirp','hiss','buzz','grunt','neigh','moo','wail'];
 const resist = ['fire','cold','sleep','disintegration','shock','poison','acid','stone'];
 function number(value, min, max) {
     if (!Number.isInteger(value) || value < min || value > max) throw Error('Invalid extension type value ' + value);
