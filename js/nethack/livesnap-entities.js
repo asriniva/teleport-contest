@@ -347,7 +347,7 @@ function monsterExtra(env,c,row,writing,allocate,commandContext){
         }else r[key]='level:'+env.resolve('ledger_no')(p.address);
     }
     function enumField(p,r,key,field,group){
-        if(writing)p[field]=enumIndex(group,r[key]);else r[key]=enumKey(group,p[field]);
+        if(writing)p[field]=typeIndex(env,group,r[key]);else r[key]=typeKey(env,group,p[field]);
     }
     function coord(p,r,key){if(writing)[p.x,p.y]=r[key];else r[key]=[p.x,p.y];}
     for(const [key,field] of [['shopkeeper','eshk'],['priest','epri'],['minion','emin'],['pet','edog'],['bones','ebones'],['vaultGuard','egd']]){

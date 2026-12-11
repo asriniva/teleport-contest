@@ -1391,6 +1391,18 @@ for (const change of [{generationProbability:1}, {material:'plastic'}, {descript
     Object.assign(record.game.parts.global.staticOverlays.objectDefinitions['mod:quendor:jeweled_egg'],change);
     await assert.rejects(importLivesnap(record), /Invalid Livesnap added object definition/);
 }
+{
+    const record = structuredClone(quendor);
+    const ghost = record.game.parts['level:72'].entities.monsters['monster:76'];
+    ghost.species = 'ghost';
+    ghost.extra.bones = {parentMonster:ghost.id,role:'valkyrie',race:'human',species:'mod:quendor:stone_guardian',
+        oldAlignment:{type:'neutral',record:9,abuse:0},experienceLevelAtDeath:7,luck:3};
+    const {session} = await importLivesnap(record);
+    try {
+        const saved = await session.exportLivesnap();
+        assert.deepEqual(saved.game.parts['level:72'].entities.monsters[ghost.id].extra.bones,ghost.extra.bones);
+    } finally { await session.close(); }
+}
 // Warm the validator, then withdraw a type that the saved level still uses.
 for (const [group, suffix] of [['objectTypes', ':visitor_guide'], ['monsterTypes', ':stone_guardian']]) {
     const record = structuredClone(quendor);
