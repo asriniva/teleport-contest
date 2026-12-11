@@ -297,6 +297,7 @@ class Parser {
   repetitions(node, assertionAtom = false) {
     let repeated = false;
     while ([42, 43, 63, 123].includes(this.peek())) {
+      if (this.linux && assertionAtom) fail(REG_BADRPT);
       if (this.native && !this.linux && this.peek() === 123 && !digit(this.peek(1))) break;
       const b = this.bytes[this.at++];
       let min = b === 43 ? 1 : 0, max = b === 63 ? 1 : -1;
