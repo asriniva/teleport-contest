@@ -736,11 +736,21 @@ for (const drawn of [undefined, null, []]) {
 const entered = await advance(original.session, '\x162\n');
 const record = await original.session.exportLivesnap();
 assert.deepEqual(record.game.manifest.levels.map(level=>level.levelId), ['level:1','level:2']);
+const nullableArrival = structuredClone(record);
+nullableArrival.game.parts['level:1'].arrival = {upDestination:null};
+nullableArrival.game.parts['level:2'].arrival = {downDestination:null};
+const alternate = await importLivesnap(nullableArrival);
 const restored = await importLivesnap(record);
 assert.deepEqual(restored.observation, {...entered, rng:[], animationFrames:[]});
 for (const key of '.\x161\n.') {
-    assert.deepEqual(await restored.session.step(key), await original.session.step(key));
+    const expected = await original.session.step(key);
+    assert.deepEqual(await restored.session.step(key),expected);
+    assert.deepEqual(await alternate.session.step(key),expected);
 }
+const roundTrip = await alternate.session.exportLivesnap();
+for (const id of ['level:1','level:2'])
+    assert.deepEqual(roundTrip.game.parts[id].arrival,nullableArrival.game.parts[id].arrival);
+await alternate.session.close();
 await original.session.close();
 await restored.session.close();
 

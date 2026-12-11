@@ -290,10 +290,11 @@ function installLevel(env, global, wire, actors) {
     flags.temperature = wire.flags.temperature; flags.stasis_until = BigInt(wire.flags.stasisUntilMove);
     for (const [key,name] of Object.entries(levelFlags)) flags[name] = Number(!!wire.flags[key]);
     const rect = (c,r,p='') => {
-        c[p+'lx']=r.lowX; c[p+'ly']=r.lowY; c[p+'hx']=r.highX; c[p+'hy']=r.highY;
+        c[p+'lx']=r?.lowX??0; c[p+'ly']=r?.lowY??0; c[p+'hx']=r?.highX??0; c[p+'hy']=r?.highY??0;
     };
     for (const [target,source] of [[G('svu').updest,wire.arrival.upDestination],[G('svd').dndest,wire.arrival.downDestination]]) {
-        rect(target,source.area); rect(target,source.exclusionArea,'n');
+        rect(target,source?.area); rect(target,source?.exclusionArea,'n');
+        if (source == null) env.importedArrivalDefaults.set(wire.levelId,wire.arrival);
     }
     const doors = wire.doors ?? [];
     G('svd').doors_alloc = doors.length;
@@ -376,6 +377,7 @@ function installScripts(env, global) {
 
 function installInactiveLevels(env,saved) {
     const G=gameGlobals(env),u=G('u','struct you'),V=createNativeRecordViews(env);
+    env.importedArrivalDefaults=new Map();
     env.livesnapLevels=new Map();
     env.livesnapQueues=new Map();
     for (const level of saved.levels) {

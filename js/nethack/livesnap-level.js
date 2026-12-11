@@ -319,9 +319,16 @@ export function readCurrentLevel(env, ruleset, identity, inactive = false) {
     const exclusions=[];
     for(let p=G('sve').exclusion_zones;p;p=p.next)exclusions.push({type:exclusionTypes[p.zonetype],rectangle:rect(p)});
     const waterLevel = readBubbles(env,inactive);
+    const arrival = {upDestination:dest(G('svu').updest),downDestination:dest(gd.dndest)};
+    const defaults = env.importedArrivalDefaults?.get(identity.levelId);
+    if (defaults) for (const [key,{area,exclusionArea}] of Object.entries(arrival)) {
+        if (defaults[key] != null || Object.values(area).some(Boolean) || Object.values(exclusionArea).some(Boolean)) continue;
+        if (Object.hasOwn(defaults,key)) arrival[key] = null;
+        else delete arrival[key];
+    }
     return {...waterLevel&&{waterLevel},...exclusions.length&&{exclusions},format:'nethack-livesnap-level-1',schemaVersion:1,ruleset,identity,levelId:identity.levelId,partId:identity.levelId,
         lastActiveMove:String(G('svm').moves),regionAllocationCapacity:inactive?G('svn').n_regions:G('gm').max_regions,flags,
-        arrival:{upDestination:dest(G('svu').updest),downDestination:dest(gd.dndest)},
+        arrival,
         map:readMap(level,locations.lastseentyp),doors,rooms,roomOrder,entities,ordering,
         heroTrack:{capacity:slots.length,count:track.utcnt,nextIndex:track.utpnt,slots},specialState:{kind:'none',data:{}}};
 }
