@@ -1763,6 +1763,11 @@ try {
     const bubbles = part(water).waterLevel;
     assert.equal(bubbles.kind,'water bubbles');
     assert(bubbles.bubbles[bubbles.heroSteeringBubble]);
+    for (const [edge,value] of [['lowX',3],['highX',4294967373],['lowY',8],['highY',20]]) {
+        const invalid = structuredClone(water);
+        part(invalid).waterLevel.bounds[edge] = value;
+        await assert.rejects(importLivesnap(invalid),/Invalid plane bubble bounds/);
+    }
     const reordered = structuredClone(water);
     const order = part(reordered).waterLevel.order;
     [order[0],order[1]] = [order[1],order[0]];

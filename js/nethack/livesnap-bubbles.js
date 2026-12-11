@@ -37,6 +37,8 @@ export function writeBubbles(env, wire) {
     if (order.length !== Object.keys(registry).length || order.some((id,i) => id !== 'bubble:' + (i+1)) ||
         (steering && (kind !== 'water bubbles' || !order.includes(steering)))) throw Error('Invalid plane bubble order or steering');
     const {lowX,highX,lowY,highY} = state.bounds;
+    // setup_waterlevel uses the same inclusive movement bounds on Air and Water.
+    if (lowX !== 4 || highX !== 77 || lowY !== 2 || highY !== 19) throw Error('Invalid plane bubble bounds');
     const x = G('svx'), y = G('svy');
     x.xmin = lowX-1; x.xmax = highX+1; y.ymin = lowY-1; y.ymax = highY+1;
     G('gw').wportal = 0; // movebubbles locates the portal in the restored trap chain.
