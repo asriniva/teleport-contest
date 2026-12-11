@@ -251,7 +251,12 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         } else {
             // A level-leave listener rewinds to the boundary before the file write.
             // Generating many levels can make even a short input prefix expensive to replay.
-            const periodic = nextPeriodic ?? (!knownSelection && opened?.program.environment.livesnapLevels?.size >= 8 ? 0 : checkpointInterval);
+            const inactiveLevels = opened?.program.environment.livesnapLevels?.size ?? 0;
+            const priorLevels = replayPoints[0]?.record.game.manifest.levels.length;
+            // Shorten the interval after another four levels have accumulated since the last retained save.
+            const intervalReduction = !knownSelection && priorLevels && inactiveLevels + 1 >= priorLevels + 4 ? checkpointInterval - 24 : 0;
+            const periodic = nextPeriodic === undefined ? (!knownSelection && inactiveLevels >= 8 ? 0 : checkpointInterval)
+                : nextPeriodic - intervalReduction;
             if (!nextKey || nextKey < (leaving ? nextDeparture : periodic) || position !== history.length - 1) return;
             if (!leaving && (phase !== 'command' || nextKey !== keys.length)) return;
         }
