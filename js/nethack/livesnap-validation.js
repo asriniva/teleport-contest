@@ -119,6 +119,27 @@ export function validateDocuments(manifest, global, levels, presentation) {
     if(presentation && !checks.presentationDocument(presentation))throw TypeError('Invalid Livesnap schema for presentation');
 }
 
+function validateBoundaryStreams(streams) {
+    if (!streams) return;
+    const levels = streams.levels ?? [];
+    for (let i = 1; i < levels.length; i++) {
+        const prev = levels[i-1], next = levels[i];
+        if (next.dungeonNumber < prev.dungeonNumber ||
+            (next.dungeonNumber === prev.dungeonNumber && next.levelNumber <= prev.levelNumber))
+            throw TypeError('Invalid Livesnap level-stream order');
+    }
+    const keyed = streams.keyed;
+    if (!keyed) return;
+    const events = schema.$defs.keyedEventStream.properties.key.enum;
+    if (keyed.keys.some((row,i) => row.key !== events[i]))
+        throw TypeError('Invalid Livesnap event-stream order');
+    for (const [rows,field] of [[keyed.counts,'label'], [keyed.labels,'label'], [keyed.monsters,'monsterId']])
+        if (rows?.some((row,i) => i > 0 && row[field] <= rows[i-1][field]))
+            throw TypeError('Invalid Livesnap keyed-stream order');
+    if (keyed.labels?.some(({label}) => !events.some(event => label.startsWith(event + '|'))))
+        throw TypeError('Invalid Livesnap event-stream label');
+}
+
 export function validateReferences(manifest,parts) {
     const requirements=new Set(),ids=new Set();
     const billed=new Set(parts.global.ordering.billObjects??[]);
@@ -126,6 +147,7 @@ export function validateReferences(manifest,parts) {
         return position && position[0]>=1 && position[0]<80 && position[1]>=0 && position[1]<21;
     }
     const global = parts.global;
+    validateBoundaryStreams(global.rng.boundaryReseeding);
     validateHeroEquipment(global.hero, global.entities.objects);
     if (global.tutorial?.suspension) validateHeroEquipment(global.tutorial.suspension.hero, global.entities.objects);
     const punishment = global.hero.punishment, attached = new Set();

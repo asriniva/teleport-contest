@@ -10,13 +10,40 @@ const base = await load('base.livesnap.json');
     const record = structuredClone(base), limit = '18446744073709551615';
     const streams = {derivation:'level-streams-v1', masterSeed:limit,
         levels:[{dungeonNumber:0, levelNumber:1, state:limit}]};
+    const events = 'spawn hero-melee monster-melee monster-vs-monster hero-missile missile-at-hero monster-move pet search teleport upkeep sounds prayer engrave eat'.split(' ');
+    streams.keyed = {arrivalSeed:'1', arrivalTurn:0, labelTurn:0,
+        keys:events.map(key=>({key,state:'1',births:0})), labels:[{label:'spawn|a',state:'2',births:0}],
+        counts:[{label:'a',count:1}], monsters:[{monsterId:1,label:'a'}]};
     record.game.parts.global.rng.boundaryReseeding = streams;
     const {session} = await importLivesnap(record);
-    await session.close();
+    try {
+        for (const command of ['\x12', '\x1a', '#redo\n']) {
+            let observation;
+            for (const key of command) observation = await session.step(key);
+            assert.deepEqual(observation.rng, []);
+            const save = await session.exportLivesnap();
+            assert.deepEqual(save.game.parts.global.rng.boundaryReseeding, streams);
+            const fork = await importLivesnap(save);
+            try {
+                save.game.parts.global.rng.boundaryReseeding.levels.length = 0;
+                await fork.session.step('\x12');
+                assert.deepEqual((await fork.session.exportLivesnap()).game.parts.global.rng.boundaryReseeding, streams);
+            } finally { await fork.session.close(); }
+        }
+    } finally { await session.close(); }
     for (const [row, key] of [[streams, 'masterSeed'], [streams.levels[0], 'state']]) {
         row[key] = '18446744073709551616';
         await assert.rejects(importLivesnap(record), /Invalid Livesnap schema/);
         row[key] = limit;
+    }
+    for (const damage of [
+        s => s.levels.push(s.levels[0]), s => s.keyed.keys.reverse(),
+        s => s.keyed.labels[0].label = 'unknown|a', s => s.keyed.counts.push(s.keyed.counts[0]),
+        s => s.keyed.monsters.push(s.keyed.monsters[0])
+    ]) {
+        const invalid = structuredClone(record);
+        damage(invalid.game.parts.global.rng.boundaryReseeding);
+        await assert.rejects(importLivesnap(invalid), /Invalid Livesnap .*stream/);
     }
 }
 {
