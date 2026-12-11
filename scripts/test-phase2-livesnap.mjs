@@ -455,6 +455,23 @@ for (const [configured, saved, shown] of [
             assert.deepEqual(await copy.session.exportLivesnap(),record);
             assert.deepEqual(await copy.session.step('s'),await session.step('s'));
         }finally{await copy.session.close();}
+        // Give an inactive level its own used-up bill to exercise both batches.
+        const twoLevels=structuredClone(record), parts=twoLevels.game.parts, secondGlobal=parts.global;
+        const other=Object.values(parts['level:2'].entities.monsters)[0];
+        const secondId='object:'+secondGlobal.identity.nextEntity;
+        secondGlobal.identity.nextLightSource=secondGlobal.identity.nextEntity=String(Number(secondGlobal.identity.nextEntity)+1);
+        other.statuses.shopkeeper=true;
+        other.extra.shopkeeper={...structuredClone(monsters[monster].extra.shopkeeper),parentMonster:other.id,shopLevel:'level:2'};
+        other.extra.shopkeeper.bill[0].objectId=secondId;
+        secondGlobal.entities.objects[secondId]={...secondGlobal.entities.objects[id],id:secondId,
+            placement:{kind:'shop-bill',shopkeeper:{$ref:'level:2#/entities/monsters/'+other.id}}};
+        const batch=secondGlobal.ordering.billObjects;
+        batch.push(secondId);
+        const ordered=await importLivesnap(twoLevels);
+        try{assert.deepEqual((await ordered.session.exportLivesnap()).game.parts.global.ordering.billObjects,batch);}
+        finally{await ordered.session.close();}
+        batch.reverse();
+        await assert.rejects(importLivesnap(twoLevels),/shop bill batch order/);
         const shop=monsters[monster].extra.shopkeeper;
         for (const [field,value] of [['shopRoom','trap:7'],['shopRoom','room:263'],
             ['homePosition',[65609,16]],['doorPosition',[73,-65521]]]) {

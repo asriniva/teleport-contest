@@ -345,6 +345,13 @@ export function validateReferences(manifest,parts) {
         visit(part,'',doc);
     }
     if(billed.size)throw TypeError('Missing Livesnap shop bill for '+billed.values().next().value);
+    let previousLedger = 0;
+    for (const id of global.ordering.billObjects ?? []) {
+        const level = global.entities.objects[id].placement.shopkeeper.$ref.split('#')[0];
+        const ledger = level === manifest.currentLevel ? 0 : parts[level].identity.ledger;
+        if (ledger < previousLedger) throw TypeError('Invalid Livesnap shop bill batch order');
+        previousLedger = ledger;
+    }
     if(JSON.stringify([...requirements].sort())!==JSON.stringify(manifest.requirements??[]))
         throw TypeError('Livesnap extension requirements do not match parts');
 }
