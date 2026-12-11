@@ -38,7 +38,7 @@ function drainRngLog(filesystem) {
 
 export async function importLivesnap(record, config = record?.config, context) {
     const checkpoint = structuredClone(record);
-    return openSession(config, context, checkpoint, validateLivesnap(checkpoint, config));
+    return openSession(config, context, checkpoint, validateLivesnap(checkpoint, config, {ownedLevels:true}));
 }
 
 export function createSession(config, context) {
@@ -341,7 +341,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                     sharedSizes.set(previous, levelText.length);
                 }
             }
-            const parts = validateLivesnap(record, config);
+            const parts = validateLivesnap(record, config, {ownedLevels:true});
             parts.messageWriteSlot = messageHistoryWriteSlot(env);
             parts.utf8Shadow = utf8Shadow;
             if (env.memory.HEAPU8[env.requireGlobal('clipping')])

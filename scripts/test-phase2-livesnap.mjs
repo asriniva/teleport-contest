@@ -1094,6 +1094,9 @@ for (const [key,empty,value] of [['background','unexplored','tree'], ['object',n
     legacyMemory[key][1679] = value;
 }
 const alternate = await importLivesnap(nullableArrival);
+// The caller still owns its input, including the legacy columns normalized by import.
+assert.equal(legacyMemory.object[1679], 'dagger');
+legacyMemory.rememberedGlyph[0] = {kind:'warning',level:4};
 assert.deepEqual((await alternate.session.exportLivesnap()).game.parts['level:1'].map.memory,
     record.game.parts['level:1'].map.memory);
 const restored = await importLivesnap(record);

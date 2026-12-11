@@ -75,7 +75,7 @@ export function sameModule(installed, saved) {
             typeof saved.files[name] === 'string' && installed.files[name] === saved.files[name]);
 }
 
-export function validateLivesnap(record, config = record?.config) {
+export function validateLivesnap(record, config = record?.config, {ownedLevels = false} = {}) {
     requireValue(closed(record, ['format', 'config', 'settings', 'game']) &&
         record.format === 'mazes-phase2-session-3', 'session envelope');
     const saved = record.config;
@@ -324,7 +324,7 @@ export function validateLivesnap(record, config = record?.config) {
     validateReferences(manifest,parts);
     validateTimers(global,levels,manifest.currentLevel);
     validateLights(global,levels,manifest.currentLevel);
-    return { config, enabledModules:[...enabledIds], emptyEntityExtras, global, levels, currentLevel: parts[manifest.currentLevel], presentation };
+    return { config, enabledModules:[...enabledIds], emptyEntityExtras, global, levels, ownedLevels, currentLevel: parts[manifest.currentLevel], presentation };
 }
 
 function initializeRuntime(env, saved) {
@@ -532,7 +532,9 @@ function installInactiveLevels(env,saved) {
             nhfp.mode=6; // WRITING | FREEING, as in a level change
             env.resolve('savelev')(file,ledger);
         } finally { env.resolve('close_nhfile')(file); }
-        const cached = structuredClone(level);
+        // Session-owned documents can share their untouched columns and entities with the cache.
+        const cached = saved.ownedLevels
+            ? {...level,map:{...level.map,memory:{...level.map.memory}}} : structuredClone(level);
         // NetHack 5.0 stores the remembered glyph and last-seen terrain on each square.
         for (const key of ['background','object','objectColor','trap','invisibleMonster'])
             delete cached.map.memory[key];
