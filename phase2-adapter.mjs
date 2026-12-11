@@ -250,7 +250,9 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 || !matchesBoundary(lastRead, true, history[position].frame, history[position].rng)) return;
         } else {
             // A level-leave listener rewinds to the boundary before the file write.
-            if (!nextKey || nextKey < (leaving ? nextDeparture : nextPeriodic ?? checkpointInterval) || position !== history.length - 1) return;
+            // Generating many levels can make even a short input prefix expensive to replay.
+            const periodic = nextPeriodic ?? (!knownSelection && opened?.program.environment.livesnapLevels?.size >= 8 ? 0 : checkpointInterval);
+            if (!nextKey || nextKey < (leaving ? nextDeparture : periodic) || position !== history.length - 1) return;
             if (!leaving && (phase !== 'command' || nextKey !== keys.length)) return;
         }
         if (!opened || rebuildingScope || rebuildSave
