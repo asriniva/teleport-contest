@@ -112,8 +112,9 @@ function compile(modules) {
             tests.push(v=>jsonType(v)!=='object'||((node.required??[]).every(k=>Object.hasOwn(v,k)) &&
                 Object.entries(v).every(([k,value])=>allowed(k)&&(props.get(k)??extra)(value))));
         }
-        check=v=>tests.every(test=>test(v));
-        return match;
+        check=tests.length===1 ? tests[0] : v=>tests.every(test=>test(v));
+        cache.set(node,check);
+        return check;
     }
     return Object.fromEntries(['manifest','globalDocument','levelDocument','presentationDocument'].map(key=>[key,validator(schema.$defs[key])]));
 }
