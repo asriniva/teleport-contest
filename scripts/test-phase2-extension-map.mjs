@@ -612,6 +612,43 @@ try {
 assert.equal(damState(await command(illuminated, '.')).grue_inside, false);
 assert.equal(damState(await command(illuminated, applyLamp)).grue_inside, true);
 
+// Darkness consults each lamp's last vision coordinates even after a blind hero drops it.
+{
+    const record = structuredClone(initial), g = record.game.parts.global;
+    g.hero.position = g.hero.previousPosition = [7,5];
+    for (const [id,type,slot] of [['object:33','scroll of light','primaryWeapon'],['object:34','blindfold','secondaryWeapon'],
+        ['object:35','brass lantern','shield'],['object:37','oil lamp']]) {
+        const obj = g.entities.objects[id];
+        Object.assign(obj,{type,wornMask:'0',age:'130',quantity:'1'});
+        delete obj.enchantment;
+        if (slot) delete g.hero.equipment[slot];
+    }
+    g.entities.objects['object:33'].cursed = true;
+    const {session} = await importLivesnap(record);
+    async function play(keys) {
+        let page;
+        for (const key of keys) page = await session.step(key);
+        return page;
+    }
+    const lights = page => page.screen.cells.map(row=>row.map(c=>c.ch).join('')).filter(line=>line.includes('obj  <ptr>'));
+    try {
+        for (const keys of ['ac','dc','ad','Pb', ...'l'.repeat(8),'dd']) {
+            let page = await play(keys);
+            while (page.phase === 'prompt') page = await play(' ');
+        }
+        const expected = lights(await play('#lightsources\n'));
+        assert.equal(expected.length,2);
+        assert.match(expected.join('\n'),/7,\s*5\s+3\s+0x0001/);
+        await play('\x1b\x165\n'+'\x12'.repeat(30)+'31\x1a');
+        assert.deepEqual(lights(await play('#lightsources\n')),expected);
+        await play('\x1bra \n');
+        const save = await session.exportLivesnap(), level = save.game.parts[save.game.manifest.currentLevel];
+        assert.deepEqual(save.game.parts.global.hero.position,[15,5]);
+        assert.equal(save.game.parts.global.entities.objects['object:33'],undefined);
+        assert.equal(level.entities.objects['object:37'].lit,true);
+    } finally { await session.close(); }
+}
+
 // A Sokoban-rules floor uses the branch adjective for both wall refusal and
 // the game log. Fill the last pit on the actual second branch level.
 const puzzle = structuredClone(record), puzzleLevel = puzzle.game.parts[quarry];

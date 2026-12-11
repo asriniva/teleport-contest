@@ -72,6 +72,22 @@ export function validateLights(global, levels, currentLevel) {
     }
 }
 
+// The active lights are rebuilt in their saved order. A blind hero can move
+// before vision updates a light's cached position and visibility flags.
+export function undoLightState(env, saved) {
+    const fields = [];
+    let index = 0;
+    for (let p = gameGlobals(env)('gl').light_base; p; p = p.next) {
+        if (saved === undefined) fields.push(p.x, p.y, p.flags);
+        else {
+            if (index + 3 > saved.length) throw Error('Undo checkpoint light count changed');
+            p.x = saved[index++]; p.y = saved[index++]; p.flags = saved[index++];
+        }
+    }
+    if (saved === undefined) return Int16Array.from(fields);
+    if (index !== saved.length) throw Error('Undo checkpoint light count changed');
+}
+
 export function readQueues(env,levelId,data,levelOnly) {
     const G=gameGlobals(env),V=createNativeRecordViews(env),timers={},timerQueue=[],lights=[];
     function owner(kind,id){
