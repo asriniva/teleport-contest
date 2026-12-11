@@ -8,6 +8,7 @@ export const engravingBytesExtension = 'org.nethack.engraving-text-bytes';
 const visibleTextKeys = ['actualText','rememberedText','pristineText'];
 const recoverableTextKeys = ['recoverableText','recoverableRememberedText'];
 function engravingText(row, key) {
+    if (row[key].includes('\0')) throw TypeError('Invalid Livesnap engraving text containing NUL');
     const bytes = row.extensions?.[engravingBytesExtension]?.[key];
     return bytes ? Buffer.from(bytes).toString('latin1') : encodeNativeText(row[key]);
 }

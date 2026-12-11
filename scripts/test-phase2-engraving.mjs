@@ -30,6 +30,12 @@ try {
     for (const key of ['actualText','rememberedText','pristineText']) assert.equal(entry[key], 'silver ☾ mark');
     entry.recoverableText = '  ' + entry.actualText;
     entry.recoverableRememberedText = ' ' + entry.rememberedText;
+    for (const key of ['actualText','rememberedText','pristineText','recoverableText','recoverableRememberedText']) {
+        const malformed = structuredClone(saved);
+        const row = malformed.game.parts[level.levelId].entities.engravings[entry.id];
+        row[key] = 'lost\0' + row[key];
+        await assert.rejects(importLivesnap(malformed), /engraving text containing NUL/);
+    }
     const context = saved.game.parts.global.commandContext.engraving;
     context.text = 'silver ☾ mark';
     context.nextCharacterIndex = Buffer.byteLength('silver ☾');
