@@ -966,13 +966,20 @@ for (const toggled of [false,true]) {
     let files;
     const storage = {getItem:()=>null, setItem:(_,text)=>{files=JSON.parse(text).files;}};
     const {session} = await importLivesnap(record, record.config, {storage});
+    let importedFiles;
     try {
         await navigate(session, '#optionsfull\na\n');
         for (const [key,value] of [['c','case@example.invalid'],['d','Explorer'],['e','123']])
             await navigate(session, '#optionsfull\n>>>>>'+key+'\n\x15'+value+'\n');
-        await session.exportLivesnap();
+        const saved = await session.exportLivesnap();
+        const resumed = await importLivesnap(saved, saved.config, {storage:{
+            getItem:()=>null, setItem:(_,text)=>{importedFiles=JSON.parse(text).files;}
+        }});
+        try { await navigate(resumed.session, '\x165\n'+ctrlZ+'#saveoptions\n   yes\n'); }
+        finally { await resumed.session.close(); }
         await navigate(session, '\x165\n'+ctrlZ+'#saveoptions\n   yes\n');
     } finally { await session.close(); }
+    assert.equal(importedFiles[path],files[path]);
     const lines = Buffer.from(files[path],'base64').toString().split('\n');
     for (const option of ['accessiblemsg','crash_email:case@example.invalid','crash_name:Explorer','crash_urlmax:123'])
         assert.ok(lines.includes('OPTIONS='+option), option);

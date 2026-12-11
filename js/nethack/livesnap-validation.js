@@ -1,7 +1,7 @@
 // Compile the assertions actually used by the version-1 interchange schema.
 // The supplied module catalogue extends object and monster enums by base type.
 import { reflectionBacking } from './livesnap-glyph.js';
-import { crashOptionsExtension, ttyOptionsExtension, mapOptionsExtension, wizardOptionFields, wizardOptionsExtension } from './livesnap-options.js';
+import { configOptionsExtension, crashOptionsExtension, ttyOptionsExtension, mapOptionsExtension, wizardOptionFields, wizardOptionsExtension } from './livesnap-options.js';
 import { mapDescriptionExtension } from './map-descriptions.js';
 import { cemeteryBytesExtension, engravingBytesExtension, validateEngravingBytes } from './livesnap-level.js';
 import { customerNameBytes, monsterNameBytes, objectNameBytes, saddleHistory } from './livesnap-entities.js';
@@ -221,6 +221,12 @@ export function validateReferences(manifest,parts) {
     for(const timer of Object.values(parts.global.entities.timers??{}))
         if(timer.kind==='level' && !onMap(timer.target.position))throw TypeError('Invalid Livesnap timer position '+timer.id);
     function checkKitExtensionOwner(value,owner,part) {
+        if (Object.hasOwn(value,configOptionsExtension)) {
+            const state=value[configOptionsExtension], names=state?.names;
+            if (owner!==global || !Array.isArray(names) || !names.length || Object.keys(state).length!==1 ||
+                !names.every(name=>typeof name==='string') || new Set(names).size!==names.length)
+                throw TypeError('Invalid Livesnap configured options');
+        }
         if (Object.hasOwn(value,crashOptionsExtension)) {
             const state=value[crashOptionsExtension];
             if (owner!==global || !state || typeof state!=='object' || !Object.keys(state).length)

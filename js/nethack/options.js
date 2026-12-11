@@ -225,6 +225,16 @@ export function enableOptions(environment, layouts) {
             initialize();
             if (environment.phase2) {
                 environment.configuredWizardOptions = readWizardOptions(environment);
+                const marks = environment.requireGlobal('options.opt_set_in_config');
+                const initial = memory.HEAPU8.slice(marks, marks + L.OPTCOUNT);
+                const optionNames = context.readOptionNames();
+                environment.changedConfigOptions = () => optionNames.filter((_, i) => !initial[i] && memory.HEAPU8[marks+i]);
+                environment.restoreConfigOptions = names => {
+                    const selected = new Set(names);
+                    memory.HEAPU8.set(initial, marks);
+                    for (const [i,name] of optionNames.entries()) if (selected.delete(name)) memory.HEAPU8[marks+i]=1;
+                    if (selected.size) throw TypeError('Unknown Livesnap configured option');
+                };
                 environment.configuredCrashOptions = readCrashOptions(environment);
                 environment.configuredNullPadding = Boolean(nativeViews.record('struct flag', environment.requireGlobal('flags')).null);
                 environment.configuredMapOptions = readMapOptionState(environment);

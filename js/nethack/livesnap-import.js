@@ -13,7 +13,7 @@ import { decodeNativeText, encodeNativeText, delayedShapeChanges, enumIndex, enu
 import { cemeteryBytesExtension, levelFlags, writeLevelFeatures, writeMap } from './livesnap-level.js';
 import { transferHero } from './livesnap-hero.js';
 import { messageBytesExtension, restoreUtf8Shadow, wishBytesExtension, writePresentation } from './livesnap-presentation.js';
-import { crashOptionsExtension, writeCrashOptions, ttyOptionsExtension, mapOptionsExtension, wizardOptionFields, wizardOptionsExtension, writeOptions } from './livesnap-options.js';
+import { configOptionsExtension, crashOptionsExtension, writeCrashOptions, ttyOptionsExtension, mapOptionsExtension, wizardOptionFields, wizardOptionsExtension, writeOptions } from './livesnap-options.js';
 import { tutorialAlignmentCache, writeContext } from './livesnap-context.js';
 import { annotationBytesExtension, fruitBytesExtension, nativeSpelling, overviewFallbackExtension, transferWorld, typeNameBytesExtension } from './livesnap-world.js';
 import { validateDocuments, validateReferences } from './livesnap-validation.js';
@@ -686,6 +686,7 @@ export function restoreLivesnap(program,saved,record,resumeModuleLoad=false) {
         writeMap(levelState.level,levelState.lastseentyp,saved.currentLevel.map);
         writeRng(env,saved.global.rng);
     }
+    env.restoreConfigOptions(saved.global.extensions?.[configOptionsExtension]?.names ?? []);
     env.resolve('nomux_capture_write_input_boundary')();
     if (saved.enabledModules.length) env.restoreReflections(undefined,saved.currentLevel.extensions?.[reflectionBacking]);
     return program.terminal.frames.at(-1);

@@ -341,7 +341,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             const keyBindings = undoKeyBindings(env), lightState = undoLightState(env);
             // Each tracked binding retains a key, two command addresses, its layout and JS entry storage.
             const bindingSize = keyBindings.directions.byteLength + keyBindings.order.byteLength + 25 + 96 * keyBindings.changes.length;
-            const booleanOptions = env.booleanOptionValues(), size = text.length + omittedSize + disk.length + (optionsFile?.byteLength ?? 0) + bindingSize + lightState.byteLength + (utf8Shadow?.byteLength ?? 0) + 2 * booleanOptions.length;
+            const booleanOptions = env.booleanOptionValues(), size = text.length + omittedSize + disk.length + (optionsFile?.byteLength ?? 0) + bindingSize + lightState.byteLength + (utf8Shadow?.byteLength ?? 0) + booleanOptions.length;
             if (size > exportBudget) return;
             const record = JSON.parse(text), previousConfig = replayPoints[0]?.record.config;
             for (const [id,part] of reused) record.game.parts[id] = part;
@@ -378,7 +378,6 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             if (env.memory.HEAPU8[env.requireGlobal('clipping')])
                 parts.mapClip = Object.fromEntries(clipBounds.map(name => [name,env.memory.view.getInt32(env.requireGlobal(name),true)]));
             captureUndoStatus(env, parts);
-            const optionMarkers = env.requireGlobal('options.opt_set_in_config');
             // Public saves canonicalize this host marker even if the module changed it.
             const markers = parts.enabledModules.map(id => [id, structuredClone(store.readState(id, '__host_enabled'))]);
             const flags = gameGlobals(env)('iflags','struct instance_flags');
@@ -387,7 +386,6 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             const point = {record, parts, size, disk, optionsFile, exportToken:history[position].exportToken ??= Symbol(),
                 pendingVisuals:{opt_need_redraw, opt_need_glyph_reset},
                 prefix:keys.slice(0,nextKey), frame:history[position].frame, rng:history[position].rng, markers,
-                configuredOptions:env.memory.HEAPU8.slice(optionMarkers, optionMarkers + booleanOptions.length),
                 keyBindings, lightState, booleanOptions, travelMode:flags.getloc_travelmode,
                 terrainFlags:terrainBuilderFlags.map(name=>env.memory.HEAPU8[env.requireGlobal(name)]),
                 reflections:env.captureReflections?.(), extensionIndex, last:extensionCalls[extensionIndex - 1]};
@@ -784,7 +782,6 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 for (const [id, value] of pointBeforeWrite.markers)
                     moduleScope.installed.writeState(id, '__host_enabled', value);
                 env.restoreReflections?.(pointBeforeWrite.reflections);
-                env.memory.HEAPU8.set(pointBeforeWrite.configuredOptions, env.requireGlobal('options.opt_set_in_config'));
                 terrainBuilderFlags.forEach((name,i)=>{env.memory.HEAPU8[env.requireGlobal(name)]=pointBeforeWrite.terrainFlags[i];});
                 gameGlobals(env)('iflags','struct instance_flags').getloc_travelmode = pointBeforeWrite.travelMode;
             } catch (error) {

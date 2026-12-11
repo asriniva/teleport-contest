@@ -14,7 +14,7 @@ import { decodeNativeText,delayedShapeChanges,enums,enumKey,gameGlobals,readRng 
 import { overviewFallbackExtension, transferWorld } from './livesnap-world.js';
 import { readQueues } from './livesnap-queues.js';
 import { readContext } from './livesnap-context.js';
-import { crashOptionsExtension, readCrashOptions, ttyOptionsExtension, mapOptionsExtension, readMapOptionState, readOptions, readWizardOptions, wizardOptionsExtension } from './livesnap-options.js';
+import { configOptionsExtension, crashOptionsExtension, readCrashOptions, ttyOptionsExtension, mapOptionsExtension, readMapOptionState, readOptions, readWizardOptions, wizardOptionsExtension } from './livesnap-options.js';
 import { readHistory,readPresentation } from './livesnap-presentation.js';
 
 const ruleset={name:'NetHack',variant:'upstream',version:'5.0.0'};
@@ -63,6 +63,8 @@ export function serializeLivesnap(program,config,{inputSequence=0,screen,omitIna
     const env=program.environment,G=gameGlobals(env), f=G('flags','struct flag');
     const text=p=>decodeNativeText(env.memory.readString(p.address));
     const extensions={};
+    const configOptions=env.changedConfigOptions?.();
+    if (configOptions?.length) extensions[configOptionsExtension]={names:configOptions};
     if (env.configuredCrashOptions) {
         const changes=Object.entries(readCrashOptions(env)).filter(([key,value])=>value!==env.configuredCrashOptions[key]);
         if (changes.length) extensions[crashOptionsExtension]=Object.fromEntries(changes);
