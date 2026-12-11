@@ -167,6 +167,8 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
     }
     for (const level of levels) {
         checkLevelAddress(level.identity);
+        requireValue(level.levelId === manifest.currentLevel || level.waterLevel?.heroSteeringBubble == null,
+            'steering bubble on an inactive level');
         requireValue(!level.map.columns.room?.some(id => id !== null && !own(level.rooms ?? {}, id)),
             'unresolved tile room ID');
         const {fountainCount, sinkCount, temperature} = level.flags;

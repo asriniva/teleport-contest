@@ -1772,6 +1772,19 @@ try {
         assert.deepEqual(part(await restored.session.exportLivesnap()).waterLevel,bubbles);
         for (const key of 'nm.m.') assert.deepEqual(await restored.session.step(key),await plane.session.step(key));
     } finally { await restored.session.close(); }
+    const leaving = await importLivesnap(water);
+    try {
+        await advance(leaving.session,'\x16-5\n  ');
+        const astral = await leaving.session.exportLivesnap();
+        assert.notEqual(astral.game.manifest.currentLevel,water.game.manifest.currentLevel);
+        const departed = astral.game.parts[water.game.manifest.currentLevel].waterLevel;
+        assert.equal(departed.heroSteeringBubble ?? null,null);
+        const resumed = await importLivesnap(astral);
+        try { assert.deepEqual(await resumed.session.step('s'),await leaving.session.step('s')); }
+        finally { await resumed.session.close(); }
+        departed.heroSteeringBubble = departed.order[0];
+        await assert.rejects(importLivesnap(astral),/steering bubble on an inactive level/);
+    } finally { await leaving.session.close(); }
 } finally { await plane.session.close(); }
 console.log('Water-plane bubble steering and timed movement survive a fresh import.');
 
