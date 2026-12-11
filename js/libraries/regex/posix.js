@@ -542,7 +542,12 @@ function matchBackreferences(root, bytes, flags) {
         if (count >= node.min) {
           for (const [key, state] of states) {
             if (node.max < 0 && next.has(key)) states.delete(key);
-            else next.set(key, state);
+            else if (node.child.kind === 'capture' && count > node.min && count < node.max) {
+              // glibc's partial optional copies cannot supply the repeated group's backreference.
+              const captures = state.captures.slice(), group = node.child.group;
+              captures.fill(undefined, 2 * group, 2 * group + 2);
+              add(next, state.pos, captures);
+            } else next.set(key, state);
           }
         }
         if (count === node.max || !states.size) break;
