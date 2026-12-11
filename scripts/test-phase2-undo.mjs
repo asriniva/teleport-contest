@@ -390,6 +390,7 @@ async function navigate(session, keys) {
         const expected = await control.exportLivesnap(), copy = await session.exportLivesnap();
         assert.deepEqual(copy, expected);
         copy.game.parts.global.player.name = 'edited by caller';
+        copy.game.parts[copy.game.manifest.currentLevel].map.columns.terrain.length = 0;
         copy.config.jsModules[0].files[copy.config.jsModules[0].entry] = '// edited by caller';
         assert.deepEqual(await session.exportLivesnap(), expected);
         let view;

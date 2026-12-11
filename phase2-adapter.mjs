@@ -240,11 +240,25 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     // point. Keep the current runtime parked until the input follows or leaves it.
     let redoEditor, editorFrames, parked = false;
     let replayPoints = [], nextDeparture = 0, nextPeriodic;
+    // Charge a shared config or level document once, including after a checkpoint is evicted.
+    const sharedSizes = new WeakMap();
+    function retainedSize(points) {
+        let size = 0;
+        const seen = new Set();
+        for (const point of points) {
+            size += point.size;
+            for (const part of [point.record.config, ...point.parts.levels]) {
+                if (seen.has(part)) size -= sharedSizes.get(part);
+                else seen.add(part);
+            }
+        }
+        return size;
+    }
     function rememberReplayPoint({leaving = false, key, exportedText}) {
         const checkpointInterval = knownSelection ? 256 : 128;
         if (exportedText) {
             // Keep the first verified export, or one reached by undoing past the oldest checkpoint.
-            if (replayPoints.length && (position === history.length - 1 || replayPoints[0].size + exportedText.length > exportBudget
+            if (replayPoints.length && (position === history.length - 1
                 || nextKey >= replayPoints.at(-1).prefix.length)) return;
             if ((!nextKey && !replayPoints.length) || !lastRead?.frame
                 || !matchesBoundary(lastRead, true, history[position].frame, history[position].rng)) return;
@@ -295,7 +309,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             const bindingSize = keyBindings.directions.byteLength + keyBindings.order.byteLength + 25 + 96 * keyBindings.changes.length;
             const booleanOptions = env.booleanOptionValues(), size = text.length + disk.length + bindingSize + lightState.byteLength + (utf8Shadow?.byteLength ?? 0) + 2 * booleanOptions.length
                 + crashText.reduce((length, value) => length + (value?.length ?? 0), 0);
-            if (size > exportBudget || (exportedText && replayPoints.length && replayPoints[0].size + size > exportBudget)) return;
+            if (size > exportBudget) return;
             const record = JSON.parse(text), previousConfig = replayPoints[0]?.record.config;
             const configText = JSON.stringify(record.config);
             if (text.includes('\uFFFD')) {
@@ -306,6 +320,16 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 if (nativeText.includes('\uFFFD')) return;
             }
             if (previousConfig && JSON.stringify(previousConfig) === configText) record.config = previousConfig;
+            sharedSizes.set(record.config, configText.length);
+            for (const {levelId} of record.game.manifest.levels) {
+                const previous = replayPoints[0]?.record.game.parts[levelId];
+                if (!previous) continue;
+                const levelText = JSON.stringify(record.game.parts[levelId]);
+                if (JSON.stringify(previous) === levelText) {
+                    record.game.parts[levelId] = previous;
+                    sharedSizes.set(previous, levelText.length);
+                }
+            }
             const parts = validateLivesnap(record, config);
             parts.messageWriteSlot = messageHistoryWriteSlot(env);
             parts.utf8Shadow = utf8Shadow;
@@ -323,16 +347,14 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 keyBindings, lightState, booleanOptions, crashText, crashUrlMax:crash.crash_urlmax, travelMode:flags.getloc_travelmode,
                 terrainFlags:terrainBuilderFlags.map(name=>env.memory.HEAPU8[env.requireGlobal(name)]),
                 reflections:env.captureReflections?.(), extensionIndex, last:extensionCalls[extensionIndex - 1]};
-            let retainedSize = size;
+            if (exportedText && replayPoints.length && retainedSize([point, replayPoints[0]]) > exportBudget) return;
             const retained = [];
             const oldest = history[0].end;
-            const retainedCost = prior => prior.size - (prior.record.config === record.config ? configText.length : 0);
             for (const prior of replayPoints) {
                 if (retained.length >= 2 && (exportedText || retained.at(-1).prefix.length <= oldest)) break;
-                retainedSize += retainedCost(prior);
                 retained.push(prior);
             }
-            while (retained.length >= 7 || retainedSize > exportBudget) {
+            while (retained.length >= 7 || retainedSize([point, ...retained]) > exportBudget) {
                 let drop = retained.length - 1;
                 if (!exportedText && drop > 0 && retained[drop - 1].prefix.length > oldest) {
                     // Preserve coverage of the history floor when either budget forces an eviction.
@@ -340,7 +362,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                         (i ? retained[i - 1] : point).prefix.length - retained[i + 1].prefix.length);
                     drop = gaps.lastIndexOf(Math.min(...gaps));
                 }
-                retainedSize -= retainedCost(retained.splice(drop, 1)[0]);
+                retained.splice(drop, 1);
             }
             replayPoints = retained;
             if (exportedText) replayPoints.push(point);
