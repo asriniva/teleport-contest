@@ -433,7 +433,7 @@ export function transferWorld(environment, saved, extensions) {
         const altar=[null,'chaotic','neutral','lawful'];
         if(writing){
             writeLevel(item.lev,id);
-            item.final_resting_place=saved.extensions?.[overviewFallbackExtension]?.levels.includes(id)?0:writeCemetery(environment,wire.finalRestingPlaces);
+            item.final_resting_place=saved.extensions?.[overviewFallbackExtension]?.levels.includes(id)?0:writeCemetery(environment,wire.finalRestingPlaces,saved.extensions,id);
             item.br=branchPointers.get(wire.knownBranch)??0;
             const spelling=saved.extensions?.[annotationBytesExtension]?.[id];
             const annotation=spelling ? String.fromCharCode(...spelling) : encodeNativeText(wire.customName??'');
@@ -443,7 +443,7 @@ export function transferWorld(environment, saved, extensions) {
             item.feat.shoptype=wire.features.shopType==='untended'?13:wire.features.shopType?enumIndex('roomType',wire.features.shopType):0;
             for(const room of wire.rooms??[])flags(item.msrooms[Number(room.room.slice(5))],room,{seen:'seen',untended:'untended'},true);
         } else {
-            if(item.final_resting_place)wire.finalRestingPlaces=readCemetery(environment,item.final_resting_place);
+            if(item.final_resting_place)wire.finalRestingPlaces=readCemetery(environment,item.final_resting_place,extensions,id);
             if(item.br)wire.knownBranch='branch:'+item.br.id;
             if(item.custom)wire.customName=portableName(annotationBytesExtension,id,text(item.custom));
             if(item.feat.msalign)wire.features.altarAlignment=altar[item.feat.msalign];

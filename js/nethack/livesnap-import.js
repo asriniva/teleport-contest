@@ -9,7 +9,7 @@ import { installNativeTypes } from './extension-types.js';
 import { installMapDescriptions, mapDescriptionExtension } from './map-descriptions.js';
 import { createNativeRecordViews } from './native/record-views.js';
 import { decodeNativeText, encodeNativeText, delayedShapeChanges, enumIndex, enums, gameGlobals, writeRng, reservedLuaStream, savedLedger } from './livesnap-state.js';
-import { levelFlags, writeLevelFeatures, writeMap } from './livesnap-level.js';
+import { cemeteryBytesExtension, levelFlags, writeLevelFeatures, writeMap } from './livesnap-level.js';
 import { transferHero } from './livesnap-hero.js';
 import { messageBytesExtension, restoreUtf8Shadow, wishBytesExtension, writePresentation } from './livesnap-presentation.js';
 import { writeOptions } from './livesnap-options.js';
@@ -186,13 +186,23 @@ export function validateLivesnap(record, config = record?.config) {
     for (const part of Object.values(parts)) {
         for (const [key,label] of [[fruitBytesExtension,'fruit name bytes'],[wishBytesExtension,'wish history bytes'],
             [messageBytesExtension,'message history bytes'],[annotationBytesExtension,'level annotation bytes'],
-            [typeNameBytesExtension,'object type name bytes']]) {
+            [typeNameBytesExtension,'object type name bytes'],[cemeteryBytesExtension,'cemetery text bytes']]) {
             if (!own(part.extensions ?? {},key)) continue;
             const raw=part.extensions[key], fruit=key===fruitBytesExtension;
-            requireValue(part===global && object(raw) && Object.keys(raw).length, label);
+            requireValue((part===global || (key===cemeteryBytesExtension && part.format==='nethack-livesnap-level-1'))
+                && object(raw) && Object.keys(raw).length, label);
             for (const [id,bytes] of Object.entries(raw)) {
                 let name, limit;
-                if (fruit) {
+                if (key===cemeteryBytesExtension) {
+                    const match=/^(level:[1-9]\d*):(0|[1-9]\d*):(who|deathReason)$/.exec(id);
+                    requireValue(match, label);
+                    const [,levelId,i,field]=match;
+                    const entries=part===global ? overview[levelId]?.finalRestingPlaces : part.entities.cemetery;
+                    requireValue(part===global ? !global.extensions?.[overviewFallbackExtension]?.levels?.includes(levelId)
+                        : part.levelId===levelId, label);
+                    name=entries?.[i]?.[field];
+                    limit=field==='who' ? 49 : 101;
+                } else if (fruit) {
                     name=id==='preferred' ? global.player.fruitName : global.staticOverlays.fruits?.find(f=>f.id===id)?.name;
                     limit=32;
                 } else if (key===typeNameBytesExtension) {

@@ -459,6 +459,37 @@ for (const [configured, saved, shown] of [
     } finally { await session.close(); }
 }
 {
+    // A second hero reads the first hero's bones in a depth-four armor shop.
+    const files = new Map(), storage = {getItem:key=>files.get(key)??null,setItem:(key,value)=>files.set(key,value)};
+    const config = {seed:1993,datetime:'20260502120000',tzOffset:0};
+    const options = '!autopickup,!legacy,!tutorial,symset:DECgraphics';
+    const first = await createSession({...config,nethackrc:'OPTIONS=name:'+'N'.repeat(30)+'é,role:Archeologist,'
+        +'race:human,gender:male,align:lawful,'+options+'\nOPTIONS=disclose:-i -a -v -g -c -o,!paranoid_confirmation\n'},{storage});
+    try {
+        const dig = ' lae>   ae>ae>  ae>Fhae>ae>  ae>ae>  ';
+        const enterShop = 'h'.repeat(22)+'jhjohohhhjjhjhjhhhjjjjjh ';
+        assert.equal((await advance(first.session,dig+enterShop+'Fhy h    ')).phase,'terminal');
+    } finally { await first.session.close(); }
+    const next = await createSession({...config,nethackrc:'OPTIONS=name:bones-reader,role:Wizard,race:human,gender:male,'
+        +'align:neutral,playmode:debug\nOPTIONS='+options+'\nOPTIONS=disclose:-i -a -v -g -c -o\nOPTIONS=!paranoid_confirmation\n'},{storage});
+    try {
+        await advance(next.session,' #wizlevelport\n4\nyy');
+        const saved = await next.session.exportLivesnap(), level = saved.game.parts[saved.game.manifest.currentLevel];
+        assert.equal(level.entities.cemetery[0].who,'N'.repeat(30)+'\uFFFD-Arc-Hum-Mal-Law');
+        const copy = await importLivesnap(saved);
+        try {
+            assert.deepEqual(await copy.session.exportLivesnap(),saved);
+            for (const key of 's\x12\x1a#redo\n#overview\n ') assert.deepEqual(await copy.session.step(key),await next.session.step(key));
+            const overview = await copy.session.exportLivesnap(), spelling = 'org.nethack.cemetery-text-bytes';
+            assert.deepEqual(overview,await next.session.exportLivesnap());
+            assert.deepEqual(overview.game.parts.global.extensions[spelling],level.extensions[spelling]);
+            const reopened = await importLivesnap(overview);
+            try { assert.deepEqual(await reopened.session.exportLivesnap(),overview); }
+            finally { await reopened.session.close(); }
+        } finally { await copy.session.close(); }
+    } finally { await next.session.close(); }
+}
+{
     for(const change of [
         level=>level.roomOrder.pop(),
         level=>level.roomOrder.reverse(),

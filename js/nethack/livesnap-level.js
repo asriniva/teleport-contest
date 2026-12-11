@@ -188,22 +188,30 @@ const dest=c=>({area:rect(c),exclusionArea:rect(c,'n')});
 const exclusionTypes=['down stair','up stair','portal','branch','teleport','up teleport','down teleport','monster generation'];
 const engravingTypes=['none','dust','engraving','burn','mark','blood','headstone'];
 
-export function readCemetery(env,head){
+export const cemeteryBytesExtension = 'org.nethack.cemetery-text-bytes';
+export function readCemetery(env,head,extensions,id){
     const entries=[];
     for(let p=head;p;p=p.next){
-        entries.push({who:decodeNativeText(env.memory.readString(p.who.address)),deathReason:decodeNativeText(env.memory.readString(p.how.address)),
-            deathDatetime:env.memory.readString(p.when.address),position:[p.frpx,p.frpy],...(p.bonesknown&&{known:true})});
+        const row={deathDatetime:env.memory.readString(p.when.address),position:[p.frpx,p.frpy],...(p.bonesknown&&{known:true})};
+        for(const [key,field] of [['who',p.who],['deathReason',p.how]]){
+            const raw=env.memory.readString(field.address);
+            row[key]=decodeNativeText(raw);
+            if(row[key].includes('\uFFFD') && encodeNativeText(row[key])!==raw)
+                (extensions[cemeteryBytesExtension]??={})[id+':'+entries.length+':'+key]=Array.from(raw,ch=>ch.charCodeAt(0));
+        }
+        entries.push(row);
     }
     return entries;
 }
 
-export function writeCemetery(env,entries){
+export function writeCemetery(env,entries,extensions,id){
     const views=createNativeRecordViews(env);
     let head=0;
-    for(const row of (entries??[]).toReversed()){
-        const p=views.record('struct cemetery',env.memory.calloc(1,env.ctypes.size('struct cemetery')));
-        for(const [field,value] of [[p.who,row.who],[p.how,row.deathReason],[p.when,row.deathDatetime]]){
-            const bytes=encodeNativeText(value);
+    for(let i=(entries?.length??0)-1;i>=0;i--){
+        const row=entries[i], p=views.record('struct cemetery',env.memory.calloc(1,env.ctypes.size('struct cemetery')));
+        for(const [field,key] of [[p.who,'who'],[p.how,'deathReason'],[p.when,'deathDatetime']]){
+            const raw=extensions?.[cemeteryBytesExtension]?.[id+':'+i+':'+key];
+            const bytes=raw ? String.fromCharCode(...raw) : encodeNativeText(row[key]);
             if(bytes.length>=field.length)throw Error('Livesnap cemetery text exceeds its native field');
             env.memory.writeString(field.address,bytes);
         }
@@ -226,7 +234,7 @@ export function writeLevelFeatures(env,wire) {
         damage.next=head;head=damage;
     }
     G('svl').level.damagelist=head;
-    G('svl').level.bonesinfo=writeCemetery(env,wire.entities.cemetery);
+    G('svl').level.bonesinfo=writeCemetery(env,wire.entities.cemetery,wire.extensions,wire.levelId);
     head=0;
     for(const row of (wire.exclusions??[]).toReversed()){
         const p=make('struct exclusion_zone'),r=row.rectangle;
@@ -302,9 +310,9 @@ export function readCurrentLevel(env, ruleset, identity, inactive = false) {
     for(let i=0;i<G('gn').nsubroom;i++)addRoom(41+i);
     const track=env.state('track');
     const slots=track.utrack.slice(0,-1).map(c=>[c.x,c.y]);
-    const entities={},ordering={};
+    const entities={},ordering={},extensions={};
     readRegions(env,entities,ordering,inactive);
-    if(level.bonesinfo)entities.cemetery=readCemetery(env,level.bonesinfo);
+    if(level.bonesinfo)entities.cemetery=readCemetery(env,level.bonesinfo,extensions,identity.levelId);
     for(let p=level.damagelist;p;p=p.next){
         (entities.shopDamage??=[]).push({
             createdMove:String(p.when),repairCost:String(p.cost),position:[p.place.x,p.place.y],
@@ -368,6 +376,6 @@ export function readCurrentLevel(env, ruleset, identity, inactive = false) {
     return {...waterLevel&&{waterLevel},...exclusions.length&&{exclusions},format:'nethack-livesnap-level-1',schemaVersion:1,ruleset,identity,levelId:identity.levelId,partId:identity.levelId,
         lastActiveMove:String(G('svm').moves),regionAllocationCapacity:inactive?G('svn').n_regions:G('gm').max_regions,flags,
         arrival,
-        map:readMap(level,locations.lastseentyp),doors,rooms,roomOrder,entities,ordering,
+        map:readMap(level,locations.lastseentyp),doors,rooms,roomOrder,entities,ordering,...Object.keys(extensions).length&&{extensions},
         heroTrack:{capacity:slots.length,count:track.utcnt,nextIndex:track.utpnt,slots},specialState:{kind:'none',data:{}}};
 }
