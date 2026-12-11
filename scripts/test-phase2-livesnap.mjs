@@ -542,6 +542,18 @@ for (const [configured, saved, shown] of [
     }
 }
 {
+    for (const change of [
+        track => track.capacity--, track => track.slots.pop(),
+        track => track.count++, track => track.nextIndex++,
+        track => { track.count = track.nextIndex = 0; track.slots[0] = [2,3]; },
+    ]) {
+        const record = structuredClone(base), track = record.game.parts['level:1'].heroTrack;
+        track.count = track.nextIndex = track.capacity;
+        change(track);
+        await assert.rejects(importLivesnap(record), /hero track/);
+    }
+}
+{
     const columns=base.game.parts['level:1'].map.columns;
     for (const [key, values] of [['rememberedGlyph', []], ['lastSeenTerrain', Array(1681).fill('stone')]]) {
         const record = structuredClone(base);

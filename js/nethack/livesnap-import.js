@@ -163,6 +163,14 @@ export function validateLivesnap(record, config = record?.config) {
     const generated = global.dungeon.generatedLevels, overview = global.knowledge.levelOverview ?? {};
     for (const level of levels) {
         checkLevelAddress(level.identity);
+        const {capacity,count,nextIndex,slots} = level.heroTrack;
+        requireValue(capacity === 100 && slots.length === capacity && count <= capacity && nextIndex <= capacity,
+            'hero track bounds');
+        // The native cursor can point one past the final slot until the next move wraps it.
+        for (let i = 0; i < capacity - count; i++) {
+            const [x,y] = slots[(nextIndex + i) % capacity];
+            requireValue(x === 0 && y === 0, 'unused hero track slot');
+        }
         requireValue(generated[level.levelId]?.partExists, 'missing generated level ' + level.levelId);
     }
     for (const [id, row] of Object.entries(overview)) {
