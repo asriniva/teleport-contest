@@ -142,6 +142,23 @@ assert.equal(catalog.exportState().moduleState.simple.base.nested[0],1);
 catalog.restoreState(state);
 assert.equal(catalog.exportState().moduleState.simple.base.nested[0],42);
 const restoreCommand=installed.captureCommand(), sampleState=installed.apis.get('simple').state;
+{
+    const rebuilt = createExtensionCatalogue([quendor]);
+    rebuilt.selectFromMenu(['quendor']);
+    const other = rebuilt.install(namespaces, {});
+    installed.shareCommandState(other);
+    const [first, second] = state.objectTypes;
+    other.setEntityType('object', 7, first.key);
+    const restoreFirst = other.captureCommand();
+    installed.setEntityType('object', 7, second.key);
+    const restoreSecond = installed.captureCommand();
+    for (const [restore, key] of [[restoreFirst, first.key], [restoreCommand, undefined], [restoreSecond, second.key]]) {
+        restore();
+        assert.equal(other.entityType('object', 7), key);
+        assert.equal(installed.entityType('object', 7), key);
+    }
+    restoreCommand();
+}
 const original=sampleState.get('base');
 sampleState.set('__host_enabled',false);
 sampleState.set('otherFalse',false);
