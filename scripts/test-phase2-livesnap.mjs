@@ -74,6 +74,19 @@ const base = await load('base.livesnap.json');
     }
     finally { await session.close(); }
 }
+{
+    const spell = {spell: 'spellbook of force bolt', level: 1, knowledge: 20000};
+    for (const [spells, error] of [
+        [[{...spell, knowledge: 4294967297}], /spell knowledge outside native range/],
+        [[{...spell, level: 65537}], /spell level outside native range/],
+        [[{...spell, spell: 'strange object'}, spell], /empty learned spell/],
+        [Array(43).fill(spell), /spell list length/],
+    ]) {
+        const record = structuredClone(base);
+        record.game.parts.global.hero.spells = spells;
+        await assert.rejects(importLivesnap(record), error);
+    }
+}
 for (const [advances, history] of [[1, []], [0, ['dagger']], [61, Array(61).fill('dagger')]]) {
     const record = structuredClone(base);
     Object.assign(record.game.parts.global.hero.skills, {advances, advancementHistory: history});
