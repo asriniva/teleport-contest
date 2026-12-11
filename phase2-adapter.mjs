@@ -239,9 +239,9 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     // A previously entered redo has the same editor frames at the same history
     // point. Keep the current runtime parked until the input follows or leaves it.
     let redoEditor, editorFrames, parked = false;
-    const checkpointInterval = config.jsModules?.length ? 256 : 128;
-    let replayPoints = [], nextDeparture = 0, nextPeriodic = checkpointInterval;
+    let replayPoints = [], nextDeparture = 0, nextPeriodic;
     function rememberReplayPoint({leaving = false, key, exportedText, overviewFallbacks = [], emptyEntityExtras = []}) {
+        const checkpointInterval = knownSelection ? 256 : 128;
         if (exportedText) {
             // Keep the first verified export, or one reached by undoing past the oldest checkpoint.
             if (replayPoints.length && (position === history.length - 1 || replayPoints[0].size + exportedText.length > exportBudget
@@ -250,13 +250,13 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 || !matchesBoundary(lastRead, true, history[position].frame, history[position].rng)) return;
         } else {
             // A level-leave listener rewinds to the boundary before the file write.
-            if (!nextKey || nextKey < (leaving ? nextDeparture : nextPeriodic) || position !== history.length - 1) return;
+            if (!nextKey || nextKey < (leaving ? nextDeparture : nextPeriodic ?? checkpointInterval) || position !== history.length - 1) return;
             if (!leaving && (phase !== 'command' || nextKey !== keys.length)) return;
         }
         if (!opened || rebuildingScope || rebuildSave
             || parked || branchStart !== null || nextKey !== history[position]?.end) return;
-        if (config.jsModules?.length) {
-            if (!knownSelection || !moduleScope.installed) return;
+        if (knownSelection) {
+            if (!moduleScope.installed) return;
         } else {
             if (!history[position].options.enabled) return;
             // On the first level, wait for a possible departure before serializing a periodic checkpoint.
@@ -587,7 +587,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             }
         }
         // Base prompt retries at the tip still reconstruct from the original runtime inputs.
-        const canResumePoint = config.jsModules?.length ? moduleScope.installed : position < history.length - 1;
+        const canResumePoint = knownSelection ? moduleScope.installed : position < history.length - 1;
         const pointBeforeWrite = !rebuildingScope && canResumePoint
             && replayPoints.find(point => keys.startsWith(point.prefix)
                 && (branchStart === null || branchStart >= point.prefix.length)
