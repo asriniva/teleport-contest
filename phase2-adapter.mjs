@@ -46,7 +46,8 @@ export function createSession(config, context) {
 }
 
 async function openSession(config, { storage } = {}, checkpoint, saved) {
-    let launch = await prepareRecorderLaunch(config, phase2RecordingProfile(config), DEFAULT_RECORDING_EPOCH);
+    const profile = phase2RecordingProfile(config);
+    let launch = await prepareRecorderLaunch(config, profile, DEFAULT_RECORDING_EPOCH);
     let initialFiles = storage?.getItem(stateKey);
     const historicalCommand = Symbol();
     let rebuildingScope = false;
@@ -307,6 +308,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         try {
             // Portable saves omit host files. Keep the persistent game files alongside the record.
             if (env.changedExternalFile) return;
+            const optionsFile = env.changedOptionsFile ? env.filesystem.snapshotFile(env.changedOptionsFile) : undefined;
             const disk = history[position].files ?? JSON.stringify(env.captureFiles(opened.baseline));
             const text = exportedText ?? exportedPoints.get(history[position].exportToken) ?? serializeLivesnap(opened.program, config, {screen:decodeFrame(history[position].frame),
                 inputSequence:BigInt(checkpoint?.game.manifest.checkpoint.inputSequence ?? 0) + BigInt(nextKey)});
@@ -316,7 +318,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             const keyBindings = undoKeyBindings(env), lightState = undoLightState(env);
             // Each tracked binding retains a key, two command addresses, its layout and JS entry storage.
             const bindingSize = keyBindings.directions.byteLength + keyBindings.order.byteLength + 25 + 96 * keyBindings.changes.length;
-            const booleanOptions = env.booleanOptionValues(), size = text.length + disk.length + bindingSize + lightState.byteLength + (utf8Shadow?.byteLength ?? 0) + 2 * booleanOptions.length
+            const booleanOptions = env.booleanOptionValues(), size = text.length + disk.length + (optionsFile?.byteLength ?? 0) + bindingSize + lightState.byteLength + (utf8Shadow?.byteLength ?? 0) + 2 * booleanOptions.length
                 + crashText.reduce((length, value) => length + (value?.length ?? 0), 0);
             if (size > exportBudget) return;
             const record = JSON.parse(text), previousConfig = replayPoints[0]?.record.config;
@@ -351,7 +353,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             const flags = gameGlobals(env)('iflags','struct instance_flags');
             parts.wizardFlags = Object.fromEntries(wizardOptionFields.map(name => [name,flags[name]]));
             const {opt_need_redraw, opt_need_glyph_reset} = gameGlobals(env)('go');
-            const point = {record, parts, size, disk, exportToken:history[position].exportToken ??= Symbol(),
+            const point = {record, parts, size, disk, optionsFile, exportToken:history[position].exportToken ??= Symbol(),
                 pendingVisuals:{opt_need_redraw, opt_need_glyph_reset},
                 prefix:keys.slice(0,nextKey), frame:history[position].frame, rng:history[position].rng, markers,
                 configuredOptions:env.memory.HEAPU8.slice(optionMarkers, optionMarkers + booleanOptions.length),
@@ -690,9 +692,13 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         env.onHistoryCommand = onHistoryCommand;
         files = undefined;
         env.memory.invalidateCommandRetry = env.invalidateCommandRetry = invalidateRetry;
+        const optionsPath = env.filesystem.FS.analyzePath(profile.configPath).path;
         env.filesystem.onChange = path => {
-            if (path !== '/rng.log') invalidateRetry();
-            if (path !== '/' && path !== '/rng.log' && path !== '/nethack' && !path.startsWith('/nethack/'))
+            if (path === '/rng.log') return;
+            invalidateRetry();
+            if (path === optionsPath && (!path.startsWith('/nethack/') || !shouldPersistGameFile(path)))
+                env.changedOptionsFile = path;
+            else if (path !== '/' && path !== '/nethack' && !path.startsWith('/nethack/'))
                 env.changedExternalFile = true;
             // New binary saves can contain allocation addresses. Decompression restores existing bytes.
             if (alteredAllocationLayout && !env.unpackingFile && /^\/nethack\/(?:save(?:\/|$)|bon[^/]*$)/.test(path)) rebuildSave = true;
@@ -717,6 +723,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                     if (JSON.stringify(env.captureFiles(opened.baseline)) !== pointBeforeWrite.disk)
                         throw new Error('Replay checkpoint changed persistent files');
                 }
+                // Startup reads the launch configuration before the saved options file is reinstated.
+                if (pointBeforeWrite.optionsFile) env.filesystem.writeFile(optionsPath, pointBeforeWrite.optionsFile);
                 undoKeyBindings(env, pointBeforeWrite.keyBindings);
                 undoLightState(env, pointBeforeWrite.lightState);
                 Object.assign(gameGlobals(env)('go'), pointBeforeWrite.pendingVisuals);
