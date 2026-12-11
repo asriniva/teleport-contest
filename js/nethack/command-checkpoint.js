@@ -62,6 +62,7 @@ export function captureCommand(program) {
     const mealHunger = env.savedMealHunger;
     const bindingChanges = env.commandBindingChanges?.size ? [...env.commandBindingChanges] : undefined;
     const restoreRegexHandles = env.captureRegexHandles();
+    const restoreGetpos = env.captureGetpos();
     const restoreHiliteMenu = env.captureHiliteMenu();
     const conduct = env.undoConduct;
     const glyphPreferences=env.customGlyphPreferences;
@@ -145,6 +146,7 @@ export function captureCommand(program) {
         env.savedMealHunger = mealHunger;
         env.commandBindingChanges = bindingChanges && new Map(bindingChanges);
         restoreRegexHandles();
+        restoreGetpos();
         restoreHiliteMenu();
         env.undoConduct = conduct;
         env.customGlyphPreferences=glyphPreferences;

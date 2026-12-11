@@ -103,6 +103,19 @@ try {
 // A saved key layout can differ from the rc file after an in-game option change.
 const baseRecord = JSON.parse(readFileSync(new URL('../phase2/example/base.livesnap.json', import.meta.url)));
 {
+    const config = {...baseRecord.config,nethackrc:baseRecord.config.nethackrc+'\nOPTIONS=!bgcolors,!cmdassist,!tips,!autodescribe\n'};
+    const {session} = await createSession(config);
+    try {
+        const armed = play(session,' \x17blessed halberd\nTwe');
+        assert.equal(play(session,'ae').phase,'prompt');
+        assert.equal(session.step('$').screen.cells[4][3].ch,'$');
+        assert.equal(session.step('$').screen.cells[4][3].ch,'─');
+        const cancelled = session.step('\x1b');
+        restored(session.step(ctrlZ),armed);
+        restored(play(session,'#redo\n'),cancelled);
+    } finally { session.close(); }
+}
+{
     const record = structuredClone(baseRecord);
     const {hero,entities} = record.game.parts.global;
     Object.assign(entities.objects['object:50'], {type:'iron shoes', wornMask:'32'});
