@@ -6,6 +6,18 @@ import { createSession, importLivesnap } from '../phase2-adapter.mjs';
 const load = async path => JSON.parse(await readFile(new URL('../phase2/example/'+path, import.meta.url)));
 const example = await load('session.json');
 const base = await load('base.livesnap.json');
+for (const key of ['levelHpGains','levelEnergyGains']) {
+    const record = structuredClone(base), xp = record.game.parts.global.hero.experience;
+    xp[key].pop();
+    await assert.rejects(importLivesnap(record),new RegExp(key+' length'));
+    xp[key].push(0,1);
+    await assert.rejects(importLivesnap(record),new RegExp(key+' length'));
+}
+{
+    const record = structuredClone(base);
+    record.game.parts.global.hero.previousPosition[0] += 65536;
+    await assert.rejects(importLivesnap(record),/previousPosition outside native range/);
+}
 {
     const record = structuredClone(base), rooms = record.game.parts.global.hero.rooms;
     for (const ids of [['trap:2'],['room:01'],['room:125'],['room:253'],Array(5).fill('room:0')]) {

@@ -45,12 +45,16 @@ export function transferHero(environment, saved, entities, suspended) {
         return out;
     }
     function coord(c, out, key, x, y) {
-        if (writing) [c[x],c[y]] = out[key];
-        else out[key] = [c[x],c[y]];
+        if (writing) {
+            writeNumber(c, x, out[key][0], key);
+            writeNumber(c, y, out[key][1], key);
+        } else out[key] = [c[x],c[y]];
     }
-    function list(c, out, key, count = c.length) {
-        if (writing) for(let i=0;i<c.length;i++) writeNumber(c, i, out[key]?.[i] ?? 0, key);
-        else out[key]=Array.from({length:count},(_,i)=>Number(c[i]));
+    function list(c, out, key) {
+        if (writing) {
+            if (out[key].length !== c.length) throw Error('Invalid Livesnap hero '+key+' length');
+            for (let i=0;i<c.length;i++) writeNumber(c, i, out[key][i], key);
+        } else out[key]=Array.from({length:c.length},(_,i)=>Number(c[i]));
     }
     function choice(c,field,out,key,values) {
         if (writing) {
