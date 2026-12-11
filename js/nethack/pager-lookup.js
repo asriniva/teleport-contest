@@ -122,6 +122,7 @@ export function enablePagerLookup(environment, layouts) {
     };
     const locals = {
         extensionNotices: () => environment.extensions?.installed?.notices ?? [],
+        hasMapDescription: (x,y) => !!getMapDescription(environment,x,y),
         extensionWaterName(x,y) {
             const {dnum,dlevel} = G.u.uz;
             const levels = replacementBranch(environment,dnum)?.levels;

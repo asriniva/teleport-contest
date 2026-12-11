@@ -1248,6 +1248,8 @@ export function do_screen_description(cc, looked, sym, out_str, firstmatch, for_
             break didlook;
     }
 
+    if (looked && C.glyph_is_cmap(glyph) && C.hasMapDescription?.(cc.x, cc.y))
+        need_to_look = C.TRUE;
     check_monsters: for (;;) {
     /* Check for monsters */
     if (!C.iflags.terrainmode || (C.iflags.terrainmode & C.TER_MON) != 0) {

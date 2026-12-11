@@ -176,6 +176,19 @@ try {
     house = await arrival.session.exportLivesnap();
 } finally { await arrival.session.close(); }
 
+{
+    const save = structuredClone(house);
+    save.game.parts.global.hero.position = [32,7];
+    const {session} = await importLivesnap(save);
+    try {
+        await session.step('\x12');
+        await session.step(';');
+        for (const key of ['k','.']) {
+            const look = await session.step(key);
+            assert.match(look.screen.cells[0].map(c => c.ch).join(''), /a window, freshly barred/);
+        }
+    } finally { await session.close(); }
+}
 for (const [x, direction, wording] of [[53, 'h', 'entry'], [51, 'l', 'egress']]) {
     const save = structuredClone(house);
     save.game.parts.global.hero.position = [x, 10];
