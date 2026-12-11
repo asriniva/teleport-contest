@@ -45,6 +45,11 @@ for (const [kind,reason] of [['boulder','split_trap'],['pits','split_pit'],['wor
         const cols = level.map.columns;
         cols.terrain[5*80+20] = 'drawbridge up';
         cols.terrain[5*80+21] = 'drawbridge wall';
+        cols.orientation[5*80+20] = 'horizontal';
+        cols.orientation[5*80+21] = 'vertical';
+        cols.wallMode[5*80+21] = 0;
+        (cols.wallNonDiggable ??= Array(80*21).fill(false))[5*80+21] = true;
+        (cols.drawbridgeSubstrate ??= Array(80*21).fill(null))[5*80+20] = 'moat';
         (cols.drawbridgeDirection ??= Array(80*21).fill(null))[5*80+20] = 'east';
     }
     const {program} = launch(()=>32,undefined,false,counts);
