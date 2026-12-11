@@ -86,8 +86,11 @@ const orientedTerrain=typ=>(typ>=1&&typ<=12)||typ===14||typ===19||typ===22||typ=
 
 export function readMap(level, lastSeen) {
     const width=80,height=21, columns={},memory={};
+    const locations=level.locations;
+    const tiles=Array.from({length:width},(_,x)=>locations[x]);
+    const seen=Array.from({length:width},(_,x)=>lastSeen[x]);
     for(let y=0;y<height;y++)for(let x=0;x<width;x++) {
-        const tile=level.locations[x][y], i=y*width+x, typ=tile.typ, flags=tile.flags;
+        const tile=tiles[x][y], i=y*width+x, typ=tile.typ, flags=tile.flags;
         const secret=typ===14;
         function column(key,value,zero,group=columns){
             if(value===zero)return;
@@ -104,7 +107,7 @@ export function readMap(level, lastSeen) {
         column('seenDirections',tile.seenv,0);column('roomEdge',!!tile.edge,false);
         if(tile.roomno>=3)column('room','room:'+(tile.roomno-3),null);
         else if(tile.roomno)column('roomMembershipSearch',enumKey('roomMembershipSearch',tile.roomno),null);
-        const last=lastSeen[x][y];
+        const last=seen[x][y];
         column('lastSeenTerrain',last<0?'stone':enumKey('terrain',last),'stone',memory);
         (memory.rememberedGlyph??=[]).push(glyphRecord(tile.glyph));
     }
