@@ -8,10 +8,10 @@ import { transferCallbacks } from './livesnap-callbacks.js';
 import { installNativeTypes } from './extension-types.js';
 import { installMapDescriptions, mapDescriptionExtension } from './map-descriptions.js';
 import { createNativeRecordViews } from './native/record-views.js';
-import { decodeNativeText, delayedShapeChanges, enumIndex, enums, gameGlobals, writeRng, reservedLuaStream, savedLedger } from './livesnap-state.js';
+import { decodeNativeText, encodeNativeText, delayedShapeChanges, enumIndex, enums, gameGlobals, writeRng, reservedLuaStream, savedLedger } from './livesnap-state.js';
 import { levelFlags, writeLevelFeatures, writeMap } from './livesnap-level.js';
 import { transferHero } from './livesnap-hero.js';
-import { restoreUtf8Shadow, writePresentation } from './livesnap-presentation.js';
+import { restoreUtf8Shadow, wishBytesExtension, writePresentation } from './livesnap-presentation.js';
 import { writeOptions } from './livesnap-options.js';
 import { tutorialAlignmentCache, writeContext } from './livesnap-context.js';
 import { fruitBytesExtension, fruitSpelling, overviewFallbackExtension, transferWorld } from './livesnap-world.js';
@@ -184,13 +184,19 @@ export function validateLivesnap(record, config = record?.config) {
     }
     let emptyEntityExtras;
     for (const part of Object.values(parts)) {
-        if (own(part.extensions ?? {}, fruitBytesExtension)) {
-            const raw=part.extensions[fruitBytesExtension];
-            requireValue(part===global && object(raw) && Object.keys(raw).length, 'fruit name bytes');
-            for (const [key,bytes] of Object.entries(raw)) {
-                const name=key==='preferred' ? global.player.fruitName : global.staticOverlays.fruits?.find(fruit=>fruit.id===key)?.name;
-                requireValue(name?.includes('\uFFFD') && !name.includes('\0') && Array.isArray(bytes) && bytes.length>0 && bytes.length<32
-                    && bytes.every(n=>Number.isInteger(n) && n>0 && n<=255) && decodeNativeText(String.fromCharCode(...bytes))===name, 'fruit name bytes');
+        for (const key of [fruitBytesExtension,wishBytesExtension]) {
+            if (!own(part.extensions ?? {},key)) continue;
+            const raw=part.extensions[key], fruit=key===fruitBytesExtension;
+            const label=fruit ? 'fruit name bytes' : 'wish history bytes';
+            requireValue(part===global && object(raw) && Object.keys(raw).length, label);
+            for (const [id,bytes] of Object.entries(raw)) {
+                const name=fruit ? (id==='preferred' ? global.player.fruitName : global.staticOverlays.fruits?.find(f=>f.id===id)?.name)
+                    : /^(0|[1-9][0-9]?)$/.test(id) && global.history.wishHistory?.[id];
+                requireValue(typeof name==='string' && name.includes('\uFFFD') && !name.includes('\0')
+                    && Array.isArray(bytes) && bytes.length>0 && bytes.length<(fruit ? 32 : 256)
+                    && bytes.every(n=>Number.isInteger(n) && n>0 && n<=255), label);
+                const native=String.fromCharCode(...bytes);
+                requireValue(decodeNativeText(native)===name && (fruit || native!==encodeNativeText(name)), label);
             }
         }
         if (own(part.extensions ?? {}, tutorialAlignmentCache)) {

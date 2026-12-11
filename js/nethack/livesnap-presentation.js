@@ -134,7 +134,9 @@ function restoreStatusHighlights(env,G,saved) {
     update(layouts.botl.BL_FLUSH,0,0,0,0,0);
 }
 
-export function readHistory(env) {
+export const wishBytesExtension = 'org.nethack.wish-history-bytes';
+
+export function readHistory(env, extensions = {}) {
     const G=gameGlobals(env), owner=nativeStateFor(env), {window:w,pointer}=tty(env);
     const moves=owner.toplHistory.moves, capacity=Number(w.rows), cursor=Number(w.maxrow);
     const messages=[],indices=[];
@@ -148,7 +150,12 @@ export function readHistory(env) {
         move:String(entry.turn),text:decodeNativeText(entry.text),attributes:enums.gameLogAttribute.filter(a=>BigInt(a.cValue)&entry.flags).map(a=>a.key)
     }))};
     const wishes=readWishHistory(env);
-    if(wishes.length)out.wishHistory=wishes.map(decodeNativeText);
+    if(wishes.length)out.wishHistory=wishes.map((bytes,index)=>{
+        const text=decodeNativeText(bytes);
+        if(text.includes('\uFFFD') && encodeNativeText(text)!==bytes)
+            (extensions[wishBytesExtension]??={})[index]=Array.from(bytes,ch=>ch.charCodeAt(0));
+        return text;
+    });
     const weaponMove=env.enableMthrowu().context.do_not_annoy, siegeMove=env.enableMonsterLifecycle().siegeMessageMove.value;
     if(weaponMove)out.returningWeaponMessageCooldownMove=String(weaponMove);
     if(siegeMove)out.elementalSiegeMessageCooldownMove=String(siegeMove);
@@ -220,7 +227,9 @@ export function readPresentation(env,history,screen) {
 export function writePresentation(env, presentation, global, writeSlot, highlights) {
     const G=gameGlobals(env), owner=nativeStateFor(env), m=env.memory;
     const {window:w,display,pointer}=tty(env), h=global.history;
-    writeWishHistory(env,(h.wishHistory??[]).map(encodeNativeText));
+    const spellings=global.extensions?.[wishBytesExtension];
+    writeWishHistory(env,(h.wishHistory??[]).map((text,i)=>
+        spellings?.[i] ? String.fromCharCode(...spellings[i]) : encodeNativeText(text)));
     env.enableMthrowu().context.do_not_annoy=BigInt(h.returningWeaponMessageCooldownMove??0);
     env.enableMonsterLifecycle().siegeMessageMove.value=BigInt(h.elementalSiegeMessageCooldownMove??0);
     m.HEAPU8[env.requireGlobal('pager.whatDoesIntroShown')]=Number(h.whatDoesIntroShown ?? false);

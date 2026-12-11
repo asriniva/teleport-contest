@@ -714,6 +714,28 @@ for (const drawn of [undefined, null, []]) {
     } finally { await copy?.close(); await session.close(); }
 }
 
+// NetHack compares the native wish bytes when suppressing duplicate prefixes.
+{
+    const {session} = await importLivesnap(base);
+    let copy;
+    try {
+        async function wish(game, bytes) {
+            let observation = await advance(game,'\x17dagger named r'+bytes+'\n');
+            while (observation.phase==='prompt') observation = await game.step(' ');
+            return observation;
+        }
+        for (const spelling of ['\xc3','\xc2']) await wish(session,spelling);
+        const saved = await session.exportLivesnap();
+        copy = (await importLivesnap(saved)).session;
+        assert.deepEqual(await wish(copy,'\xef\xbf\xbd'),await wish(session,'\xef\xbf\xbd'));
+        const end = await copy.exportLivesnap();
+        assert.deepEqual(end.game.parts.global.history.wishHistory,Array(3).fill('dagger named r\uFFFD'));
+        assert.deepEqual(end,await session.exportLivesnap());
+        saved.game.parts.global.extensions['org.nethack.wish-history-bytes'][0] = [0];
+        await assert.rejects(importLivesnap(saved), /wish history bytes/);
+    } finally { await copy?.close(); await session.close(); }
+}
+
 // The overview and generated-level record share the player's annotation.
 {
     const {session} = await importLivesnap(base);
