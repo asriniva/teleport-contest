@@ -364,6 +364,14 @@ for (const [type, field] of [['dagger','enchantment'], ['wand of light','charges
         time.birthDatetime = date;
         await assert.rejects(importLivesnap(record), /birth datetime/);
     }
+    time.birthDatetime = base.game.parts.global.time.birthDatetime;
+    for (const field of ['elapsedSimulationSeconds', 'realTimeSeconds']) {
+        for (const seconds of ['1', '-1', '18446744073709551616']) {
+            time[field] = seconds;
+            await assert.rejects(importLivesnap(record), /pinned clock counters/);
+        }
+        time[field] = '0';
+    }
 }
 for (const [configured, saved, shown] of [
     ['dog', null, 'random'], ['horse', undefined, 'random'], ['none', null, 'none'], ['dog', 'kitten', 'cat'],

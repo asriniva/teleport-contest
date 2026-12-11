@@ -148,6 +148,7 @@ export function validateLivesnap(record, config = record?.config) {
         ? value.every((word,i) => word === lua[key][i]) : value === lua[key]), 'reserved Lua RNG stream');
     const birth = global.time.birthDatetime;
     requireValue(new Date(birth).toJSON() === birth.replace('Z', '.000Z'), 'birth datetime');
+    requireValue(global.time.elapsedSimulationSeconds === '0' && global.time.realTimeSeconds === '0', 'pinned clock counters');
     function checkLevelAddress(address) {
         const dungeon = global.dungeon.dungeons[address.dungeon];
         const local = address.ledger - dungeon?.ledgerStart;
