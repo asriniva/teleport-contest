@@ -178,9 +178,12 @@ export function readHistory(env) {
 export function readPresentation(env,history,screen) {
     const G=gameGlobals(env),{display,window}=tty(env), gb=G('gg').gbuf, map=G('svl').level.locations;
     const drawnGlyphs=[];
+    const displayed=env.ctypes.fieldAddress('struct glyphinfo',gb[0][0].glyphinfo.address,'glyph');
+    const remembered=env.ctypes.fieldAddress('struct rm',map[0][0].address,'glyph');
+    const displayStride=env.ctypes.size('gbuf_entry'), mapStride=env.ctypes.size('struct rm'), view=env.memory.view;
     for(let y=0;y<21;y++)for(let x=1;x<80;x++){
-        const glyph=gb[y][x].glyphinfo.glyph;
-        if(glyph!==map[x][y].glyph)drawnGlyphs.push({x,y,glyph:glyphRecord(glyph)});
+        const glyph=view.getInt32(displayed+(y*80+x)*displayStride,true);
+        if(glyph!==view.getInt32(remembered+(x*21+y)*mapStride,true))drawnGlyphs.push({x,y,glyph:glyphRecord(glyph)});
     }
     const messageWindow={};
     if(history.pendingMessage)messageWindow.stagedMessages=[history.pendingMessage.text];
