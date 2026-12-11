@@ -189,6 +189,10 @@ export function validateReferences(manifest,parts) {
                 throw TypeError('Unresolved Livesnap reference '+value.$ref+' in '+part);
             return;
         }
+        if(Array.isArray(value)){
+            for(const child of value)if(child && typeof child==='object')visit(part,'',child);
+            return;
+        }
         for(const name of Object.keys(value)){
             const child=value[name];
             if(child && typeof child==='object')visit(part,name,child);
