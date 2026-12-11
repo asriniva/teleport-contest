@@ -231,6 +231,8 @@ export function writePresentation(env, presentation, global, writeSlot, highligh
     env.lastCannibalismCheckMove.value=BigInt(h.lastCannibalismCheckMove??0);
     const cap=Number(w.rows), ring=h.messages??[];
     if(ring.length>cap)throw Error('Message history exceeds tty capacity');
+    if (h.oldestAtNextWrite ? !ring.length : ring.length === cap)
+        throw Error('Invalid Livesnap message history replacement flag');
     const {messageRecallOffset:recall=0}=h;
     if(!Number.isSafeInteger(recall)||recall<0||recall>ring.length)throw Error('Invalid message recall offset');
     const storage=owner.toplHistory;

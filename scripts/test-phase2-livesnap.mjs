@@ -212,6 +212,15 @@ for (const [type, field] of [['dagger','enchantment'], ['wand of light','charges
 }
 {
     const record = structuredClone(base), history = record.game.parts.global.history;
+    history.messages = Array(record.game.parts.global.gameplayFlags.messageHistoryLimit).fill({text: 'hello'});
+    delete history.oldestAtNextWrite;
+    await assert.rejects(importLivesnap(record), /message history replacement flag/);
+    history.messages = [];
+    history.oldestAtNextWrite = true;
+    await assert.rejects(importLivesnap(record), /message history replacement flag/);
+}
+{
+    const record = structuredClone(base), history = record.game.parts.global.history;
     history.messageRecallOffset = history.messages.length + 1;
     await assert.rejects(importLivesnap(record), /message recall offset/);
     history.messageRecallOffset = history.messages.length;
