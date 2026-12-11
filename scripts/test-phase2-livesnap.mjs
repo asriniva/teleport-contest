@@ -640,6 +640,7 @@ for (const [configured, saved, shown] of [
     for(const [i,key,value,error] of [
         [room,'roomMembershipSearch','all neighbors',/room membership/],
         [room,'room','trap:0',/tile room ID/],
+        [room,'room','room:8',/unresolved tile room ID/],
         [room,'room','room:61',/tile room ID/],
         [room,'orientation','vertical',/orientation/],
         [columns.terrain.indexOf('horizontal wall'),'orientation',null,/orientation/],

@@ -167,6 +167,8 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
     }
     for (const level of levels) {
         checkLevelAddress(level.identity);
+        requireValue(!level.map.columns.room?.some(id => id !== null && !own(level.rooms ?? {}, id)),
+            'unresolved tile room ID');
         const {fountainCount, sinkCount, temperature} = level.flags;
         requireValue(fountainCount <= 255 && sinkCount <= 255 && temperature >= -128 && temperature <= 127,
             'level flags outside native byte range');
