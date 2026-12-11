@@ -136,8 +136,9 @@ export function serializeLivesnap(program,config,{inputSequence=0,screen}={}) {
             for(const key of Object.keys(object.extensions??{}))requirements.add(key);
             for(const key of Object.keys(object.extra.attachedMonster?.extensions??{}))requirements.add(key);
         }
-        for(const monster of Object.values(part.entities.monsters??{}))
-            for(const key of Object.keys(monster.extensions??{}))requirements.add(key);
+        for(const kind of ['monsters','engravings'])
+            for(const entity of Object.values(part.entities[kind]??{}))
+                for(const key of Object.keys(entity.extensions??{}))requirements.add(key);
     }
     if(requirements.size)manifest.requirements=[...requirements].sort();
     const launch={seed:config.seed,datetime:config.datetime,nethackrc:config.nethackrc,tzOffset:config.tzOffset??0};

@@ -4,6 +4,35 @@ import { decodeNativeText, encodeNativeText, enumIndex, enumKey, gameGlobals, sa
 import { glyphRecord, glyphNumber } from './livesnap-glyph.js';
 import { createNativeRecordViews } from './native/record-views.js';
 
+export const engravingBytesExtension = 'org.nethack.engraving-text-bytes';
+const visibleTextKeys = ['actualText','rememberedText','pristineText'];
+const recoverableTextKeys = ['recoverableText','recoverableRememberedText'];
+function engravingText(row, key) {
+    const bytes = row.extensions?.[engravingBytesExtension]?.[key];
+    return bytes ? Buffer.from(bytes).toString('latin1') : encodeNativeText(row[key]);
+}
+export function validateEngravingBytes(row) {
+    const fields = row.extensions[engravingBytesExtension];
+    if (!fields || typeof fields !== 'object' || Array.isArray(fields) || !Object.keys(fields).length)
+        throw TypeError('Invalid Livesnap engraving text bytes');
+    for (const [key,bytes] of Object.entries(fields)) {
+        if ((!visibleTextKeys.includes(key) && !recoverableTextKeys.includes(key)) || typeof row[key] !== 'string'
+            || !Array.isArray(bytes) || !bytes.every(b=>Number.isInteger(b) && b>0 && b<=255))
+            throw TypeError('Invalid Livesnap engraving text bytes');
+        const raw = engravingText(row,key);
+        if (decodeNativeText(raw)!==row[key] || encodeNativeText(row[key])===raw)
+            throw TypeError('Invalid Livesnap engraving text bytes');
+    }
+    for (const [i,key] of recoverableTextKeys.entries())
+        if (row[key]!=null && !engravingText(row,key).endsWith(engravingText(row,visibleTextKeys[i])))
+            throw TypeError('Invalid recoverable engraving text '+row.id);
+}
+function recordEngravingText(row,key,raw) {
+    const value = row[key] = decodeNativeText(raw);
+    if (value.includes('\uFFFD') && encodeNativeText(value)!==raw)
+        ((row.extensions??={})[engravingBytesExtension]??={})[key]=Array.from(raw,ch=>ch.charCodeAt(0));
+}
+
 function readTerrainFlags(typ,flags,column){
     const wall=typ>=1&&typ<=12, secret=typ===14, door=typ===23, bridge=typ===19||typ===34;
     let used=0;
@@ -228,9 +257,9 @@ export function writeLevelFeatures(env,wire) {
     head=0;
     for(const id of (wire.ordering.engravings??[]).toReversed()){
         const row=wire.entities.engravings[id];
-        const visible=[row.actualText,row.rememberedText,row.pristineText].map(encodeNativeText);
-        const recoverable=[row.recoverableText==null?visible[0]:encodeNativeText(row.recoverableText),
-            row.recoverableRememberedText==null?visible[1]:encodeNativeText(row.recoverableRememberedText),visible[2]];
+        const visible=visibleTextKeys.map(key=>engravingText(row,key));
+        const recoverable=[row.recoverableText==null?visible[0]:engravingText(row,'recoverableText'),
+            row.recoverableRememberedText==null?visible[1]:engravingText(row,'recoverableRememberedText'),visible[2]];
         const size=Math.max(...recoverable.map(v=>v.length))+1;
         const p=make('struct engr',3*size),base=p.address+env.ctypes.size('struct engr');
         p.engr_alloc=3*size;p.engr_szeach=size;
@@ -304,11 +333,12 @@ export function readCurrentLevel(env, ruleset, identity, inactive = false) {
         const id='engraving:'+p.engr_x+':'+p.engr_y;
         const row={id,position:[p.engr_x,p.engr_y],type:engravingTypes[p.engr_type],completionMove:String(p.engr_time)};
         const base=p.address+env.ctypes.size('struct engr');
-        for(const [i,key] of ['actualText','rememberedText','pristineText'].entries()){
-            row[key]=decodeNativeText(env.memory.readString(p.engr_txt[i]));
+        for(const [i,key] of visibleTextKeys.entries()){
+            const raw=env.memory.readString(p.engr_txt[i]);
+            recordEngravingText(row,key,raw);
             if(i<2){
-                const whole=decodeNativeText(env.memory.readString(base+i*p.engr_szeach));
-                if(whole!==row[key])row[i?'recoverableRememberedText':'recoverableText']=whole;
+                const whole=env.memory.readString(base+i*p.engr_szeach);
+                if(whole!==raw)recordEngravingText(row,recoverableTextKeys[i],whole);
             }
         }
         if(p.guardobjects)row.guardsObjects=true;

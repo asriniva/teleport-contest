@@ -37,3 +37,25 @@ try {
     try { assert.deepEqual(await copy.session.exportLivesnap(), saved); }
     finally { await copy.session.close(); }
 } finally { await game.session.close(); }
+
+// Wiping can replace just one byte of a valid UTF-8 character in the dust.
+{
+    const config = {...base.config,seed:5101,datetime:'20260502120000',
+        nethackrc:'OPTIONS=name:wizard,role:Wizard,race:human,gender:male,align:neutral,!legacy,!tutorial,eight_bit_tty,pettype:cat\n'};
+    const {session} = await createSession(config);
+    let copy;
+    try {
+        for (const key of ' E- '+Buffer.from('éééé').toString('latin1')+'\n: l') await session.step(key);
+        const saved = await session.exportLivesnap();
+        const engravings = saved.game.parts[saved.game.manifest.currentLevel].entities.engravings;
+        const row = Object.values(engravings).find(r=>r.actualText.includes('\uFFFD'));
+        assert.ok(row);
+        copy = (await importLivesnap(saved)).session;
+        for (const keys of ['h: ', '2\x1a', '#redo 2\n', '2\x1a', 's', '#redo\n']) {
+            for (const key of keys) assert.deepEqual(await copy.step(key),await session.step(key));
+            assert.deepEqual(await copy.exportLivesnap(),await session.exportLivesnap());
+        }
+        row.extensions['org.nethack.engraving-text-bytes'].actualText = [0];
+        await assert.rejects(importLivesnap(saved), /engraving text bytes/);
+    } finally { await copy?.close(); await session.close(); }
+}
