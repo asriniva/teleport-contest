@@ -1099,6 +1099,7 @@ for (const damage of [
     record => { record.game.manifest.requirements = ['missing']; },
     record => { record.game.parts.global.staticOverlays.objectDefinitions['wand of light'].directionBehavior='piercing'; },
     record => { record.game.parts.global.staticOverlays.objectDefinitions['food ration'].directionBehavior='whacking'; },
+    record => { record.game.parts.global.staticOverlays.objectDefinitions.quarterstaff.generationProbability=65536; },
 ]) {
     const invalid = structuredClone(base);
     damage(invalid);
