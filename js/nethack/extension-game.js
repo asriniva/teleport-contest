@@ -318,6 +318,7 @@ export function extensionGame(env, scope = {}) {
                 env.memory.view.getBigUint64(env.requireGlobal(name),true)===BigInt(Number(o))))return false;
             const {ox,oy}=o;
             call('obj_extract_self',Number(o));call('place_object',Number(o),x,y);
+            if (o.lamplit && (ox!==x || oy!==y)) G('gv').vision_full_recalc = 1;
             call('newsym',ox,oy);call('newsym',x,y);
             return true;
         }

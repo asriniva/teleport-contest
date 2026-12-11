@@ -620,6 +620,40 @@ try {
 }
 console.log('Reservoir boarding, paddling and disembarking survive an afloat Livesnap handoff.');
 
+// A moved lamp illuminates its new square before the callback returns.
+{
+    const record = structuredClone(initial), mod = record.config.jsModules[0];
+    mod.files[mod.entry] = mod.files[mod.entry].replace('export function install(api) {', `export function install(api) {
+        api.on('cmd_before', async cmd => {
+            if (cmd !== 'search') return;
+            const lamps = api.state.get('lamps');
+            const lighting = () => [[31,9],[42,9],[34,9],[50,9]].map(([x,y]) => api.map.isLit(x,y));
+            if (!lamps) {
+                await api.des.region({region:[27,5,45,13],lit:0});
+                const a = await api.des.object({id:'oil lamp',x:31,y:9,lit:true});
+                const b = await api.des.object({id:'oil lamp',x:31,y:10,lit:true});
+                api.state.set('lamps',[a.oid,b.oid]);
+                api.state.set('before',lighting());
+            } else {
+                await api.moveObject(lamps[0],42,9);
+                api.state.set('overlap',lighting());
+                await api.moveObject(lamps[1],42,10);
+                api.state.set('after',lighting());
+            }
+            return false;
+        });`);
+    const {session} = await importLivesnap(record);
+    try {
+        await session.step('s');
+        assert.deepEqual((await session.step('s')).rng,[]);
+        const state = (await session.exportLivesnap()).game.parts.global.extensions[moduleState].moduleState.quendor;
+        // The third square is behind a wall beside the source. The fourth has ambient light.
+        assert.deepEqual(state.before,[true,false,false,true]);
+        assert.deepEqual(state.overlap,[true,true,false,true]);
+        assert.deepEqual(state.after,[false,true,false,true]);
+    } finally { await session.close(); }
+}
+
 // The grue reacts to the lamp's light independently of the hero's sight.
 const darkRoom = structuredClone(reservoir), explorer = darkRoom.game.parts.global;
 explorer.hero.position = explorer.hero.previousPosition = [74,2];
