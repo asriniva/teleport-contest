@@ -34,6 +34,21 @@ const base = await load('base.livesnap.json');
     }
     finally { await session.close(); }
 }
+{
+    const record = structuredClone(base), context = record.game.parts.global.commandContext;
+    context.spellbook.remainingDelay = 4294967299;
+    await assert.rejects(importLivesnap(record), /remainingDelay outside native range/);
+    context.spellbook.remainingDelay = -128;
+    context.lastStethoscopeMove = '9223372036854775808';
+    await assert.rejects(importLivesnap(record), /lastStethoscopeMove outside native range/);
+    context.lastStethoscopeMove = '9223372036854775807';
+    const {session} = await importLivesnap(record);
+    try {
+        const saved = (await session.exportLivesnap()).game.parts.global.commandContext;
+        assert.equal(saved.spellbook.remainingDelay, context.spellbook.remainingDelay);
+        assert.equal(saved.lastStethoscopeMove, context.lastStethoscopeMove);
+    } finally { await session.close(); }
+}
 for (const fields of [
     {type:'egg', laidByHero:true, royalJellyUpgraded:true},
     {type:'tin', tinContents:'monster'}, {type:'tin', tinContents:'empty', species:'kitten'},
