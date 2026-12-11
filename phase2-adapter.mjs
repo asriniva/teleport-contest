@@ -114,9 +114,10 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         spacedCommands.set(point, captured);
         if (spacedCommands.size > Math.min(limit, intervals) + 1) spacedCommands.delete(oldestExtra ?? spacedCommands.keys().next().value);
     }
-    const deferredCallback = Symbol();
+    class DeferredCallback {}
     let pendingPhase, insideEditor = false, allowPreview = true;
     function discardPending() {
+        pendingPhase = undefined;
         alternateRuntime = undefined;
         keys = keys.slice(0, keys.length - pendingSpaces.length);
         pendingSpaces.length = 0;
@@ -175,7 +176,14 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         };
         env.isExtensionSuspension = error => error === waiting || error instanceof ExtensionWait;
         env.runExtensionBoundary = (key, execute, replay) => {
-            if (pendingSpaces.length) throw deferredCallback;
+            if (pendingSpaces.length) {
+                const paused = new DeferredCallback();
+                if (key === 'event:level_travel' && branchStart === null && !extensionCalls[extensionIndex] && !moduleScope.entries[extensionIndex]) {
+                    paused.canResumeArrival = true;
+                    paused.invoke = () => env.runExtensionBoundary(key, execute, replay);
+                }
+                throw paused;
+            }
             const index = extensionIndex++;
             let entry = extensionCalls[index];
             const first = !entry || entry.key !== key || entry.offset !== nextKey;
@@ -760,9 +768,9 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             }
             if (status) throw Error('NetHack exited with status ' + status);
         } catch (error) {
-            if (error === deferredCallback) {
+            if (error instanceof DeferredCallback) {
                 // Keep the preceding prompt frames. Run the callback only after the player accepts them.
-                pendingPhase = deferredCallback;
+                pendingPhase = error;
                 phase = 'prompt';
                 return pendingSpaces[0].observation;
             }
@@ -906,7 +914,20 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                     if (sameKey || closedPage || acknowledged) {
                         pendingSpaces.shift();
                         if (pendingSpaces.length) return pendingSpaces[0].observation;
-                        if (pendingPhase === deferredCallback) {
+                        if (pendingPhase instanceof DeferredCallback) {
+                            const paused = pendingPhase;
+                            pendingPhase = undefined;
+                            if (paused.confirmArrival) return advance(false, () => {
+                                try { paused.confirmArrival(); }
+                                catch (error) {
+                                    if (error instanceof ExtensionWait && error.canResumeArrival) {
+                                        error.canFinishTurn = error.canResumeArrival;
+                                        error.finishTurn = paused.finishTurn;
+                                    }
+                                    throw error;
+                                }
+                                return paused.finishTurn();
+                            });
                             opened = undefined;
                             return advance();
                         }
@@ -916,6 +937,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                     if (page?.file && retryOffset <= offset && rewindCommand(true)) {
                         keys = keys.slice(0,offset) + key;
                         pendingSpaces.length = 0;
+                        pendingPhase = undefined;
                         checkedRead = head.read;
                         files = undefined;
                         return advance(true);
@@ -1018,6 +1040,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 closed = true;
                 invalidateRetry();
                 pendingSpaces.length = 0;
+                pendingPhase = undefined;
                 history.length = 0;
                 exportedPoints.clear();
                 replayPoints = [];
