@@ -246,6 +246,8 @@ export function validateLivesnap(record, config = record?.config) {
         const mask = BigInt(options[field]);
         requireValue(mask >= 0n && mask <= 0xffffffffn, field);
     }
+    for (const field of ['autoSelectHintWithoutConfirmationCount','autoSelectHintWithConfirmationCount','warningArtifactVisibleMonsterCount'])
+        requireValue((global.history[field] ?? 0) <= 2147483647, field);
     for (const field of ['unsafeWaitWarningCount', 'unsafeSearchWarningCount'])
         requireValue((global.commandContext[field] ?? 0) <= 2147483647, field);
     for (const entry of global.commandContext.repeatCommand ?? []) {

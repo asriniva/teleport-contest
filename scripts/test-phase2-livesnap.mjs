@@ -1196,6 +1196,8 @@ for (const damage of [
     record => { record.game.parts.global.commandContext.repeatCommand = [{kind:'integer',value:2147483648}]; },
     record => { record.game.parts.global.commandContext.tipsShown = '-1'; },
     record => { record.game.parts.global.commandContext.tipsShown = '4294967296'; },
+    ...['autoSelectHintWithoutConfirmationCount','autoSelectHintWithConfirmationCount','warningArtifactVisibleMonsterCount'].map(field =>
+        record => { record.game.parts.global.history[field] = 2147483648; }),
     ...['pileLimit','scoreListTop','scoreListAround'].flatMap(field => [-2147483649,2147483648].map(value =>
         record => { record.game.parts.global.gameplayFlags[field] = value; })),
     ...['paranoidConfirmations','versionComponents','autoUnlockActions'].flatMap(field => ['-1','4294967296'].map(value =>
