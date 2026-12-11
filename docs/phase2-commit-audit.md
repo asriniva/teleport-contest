@@ -1160,7 +1160,7 @@ Source inspection, matching game data and matching replay observations provide d
 | 1150 | `4791f5b82` | fixes doc | Outside tty gameplay | Changed paths: doc/fixes5-0-1.txt |
 | 1151 | `9552270a4` | Fix: check dungeon limits before filling arrays. | Review | src/dungeon.c — init_dungeon_levels(, init_dungeon_branches( |
 | 1152 | `86bad4edd` | fixes doc | Outside tty gameplay | Changed paths: doc/fixes5-0-1.txt |
-| 1153 | `6a1b3dcb8` | Fix: tty framecolor is read before it is set. | Needs targeted comparison | JS tty startup lacks the explicit framecolor initialization. Check first use and terminal output for the active tty profile. |
+| 1153 | `6a1b3dcb8` | Fix: tty framecolor is read before it is set. | Ported and verified | Initialized tty framecolor at startup. A no-color first wall no longer emits a redundant SGR reset. Six configurations matched all 60 C observations. |
 | 1154 | `6afb8d45f` | fixes doc | Outside tty gameplay | Changed paths: doc/fixes5-0-1.txt |
 | 1155 | `9603bb75b` | Fix: long key names overflow the unlock prompt. | Fixed and tested | Automatic box and door prompts use the bounded name formatter. Two box recordings matched all 272 C observations. The JS door check exercised unnamed and named skeleton keys. |
 | 1156 | `58dae7835` | fixes doc | Outside tty gameplay | Changed paths: doc/fixes5-0-1.txt |
