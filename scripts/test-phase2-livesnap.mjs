@@ -1377,6 +1377,14 @@ for (const [group, suffix] of [['objectTypes', ':visitor_guide'], ['monsterTypes
 }
 const levelId = quendor.game.manifest.currentLevel;
 const namespace = 'ai.mazesofmenace.phase2.map-descriptions.v1';
+for (const key of ['ai.mazesofmenace.phase2.modules.v1',namespace]) {
+    for (const inManifest of [false,true]) {
+        const record = structuredClone(quendor), {global} = record.game.parts;
+        const owner = inManifest ? record.game.manifest : Object.values(global.entities.objects)[0];
+        (owner.extensions??={})[key] = global.extensions[key] ?? record.game.parts[levelId].extensions[key];
+        await assert.rejects(importLivesnap(record), /extension owner/);
+    }
+}
 for (const damage of [
     data => { data.descriptions[0].color = null; },
     data => { data.descriptions[0].glyph = null; },

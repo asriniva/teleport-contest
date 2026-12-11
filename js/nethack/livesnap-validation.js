@@ -1,5 +1,6 @@
 // Compile the assertions actually used by the version-1 interchange schema.
 // The supplied module catalogue extends object and monster enums by base type.
+import { mapDescriptionExtension } from './map-descriptions.js';
 import { engravingBytesExtension, validateEngravingBytes } from './livesnap-level.js';
 import { monsterNameBytes, objectNameBytes } from './livesnap-entities.js';
 import schema from '../../phase2/state/livesnap.schema.json' with {type:'json'};
@@ -203,9 +204,16 @@ export function validateReferences(manifest,parts) {
     if(!onMap(parts.global.hero.position))throw TypeError('Invalid Livesnap hero position');
     for(const timer of Object.values(parts.global.entities.timers??{}))
         if(timer.kind==='level' && !onMap(timer.target.position))throw TypeError('Invalid Livesnap timer position '+timer.id);
+    function checkKitExtensionOwner(value,owner,part) {
+        if (Object.hasOwn(value,'ai.mazesofmenace.phase2.modules.v1') && owner!==global)
+            throw TypeError('Invalid Livesnap module extension owner');
+        if (Object.hasOwn(value,mapDescriptionExtension) && (owner!==part || owner.format!=='nethack-livesnap-level-1'))
+            throw TypeError('Invalid Livesnap map description extension owner');
+    }
     function visit(part,key,value,owner){
         if(!value || typeof value!=='object')return;
         if(key==='extensions'){
+            checkKitExtensionOwner(value,owner,parts[part]);
             if (Object.hasOwn(value,engravingBytesExtension)) {
                 if (parts[part].entities?.engravings?.[owner.id]!==owner)
                     throw TypeError('Invalid Livesnap engraving text bytes owner');
@@ -234,6 +242,7 @@ export function validateReferences(manifest,parts) {
             if(child && typeof child==='object')visit(part,name,child,value);
         }
     }
+    if (manifest.extensions) checkKitExtensionOwner(manifest.extensions,manifest,manifest);
     for(const [part,doc] of Object.entries(parts)){
         if(doc.format==='nethack-livesnap-level-1'){
             validateCemetery(doc.entities.cemetery);
