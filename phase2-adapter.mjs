@@ -266,7 +266,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             if (!exportedText && !env.livesnapLevels.size && (!key || !mayStartLevelTravel(env, recorderKey(key.charCodeAt(0))))) return;
         }
         if (!exportedText) {
-            nextDeparture = nextKey + 96;
+            nextDeparture = nextKey + (knownSelection ? 32 : 96);
             nextPeriodic = nextKey + checkpointInterval;
             // A public export can already have retained this pre-departure boundary.
             if (replayPoints.some(point => point.exportToken === history[position].exportToken
