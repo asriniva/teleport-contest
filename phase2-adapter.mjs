@@ -95,7 +95,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         if (recentCommands.size > (moduleSession ? 4 : 8)) recentCommands.delete(recentCommands.keys().next().value);
         // Counts and prompts change how often we capture. Keep the older
         // checkpoints spread across the retained moves regardless of that rate.
-        const intervals = moduleSession ? 12 : 6;
+        const intervals = moduleSession ? Math.min(25, Math.max(12, Math.ceil(limit / 10))) : 6;
         const cutoff = history[position - Math.ceil(limit / intervals)];
         let oldestExtra;
         for (const [prior, saved] of spacedCommands) {
