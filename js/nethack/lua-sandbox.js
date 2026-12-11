@@ -293,6 +293,6 @@ function enableLuaRegistrations(environment, layouts, lua) {
         return result?.address ?? result ?? 0;
     }])));
     environment.enableAddressPort('sp_lev', {
-        only: ['l_register_des']
+        only: ['l_register_des','spo_pop_container','spo_end_moninvent']
     });
 }

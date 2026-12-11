@@ -164,6 +164,47 @@ for (const [operation, landing, upStairs] of [
     } finally { await session.close(); }
 }
 {
+    const record = structuredClone(initial), mod = record.config.jsModules[0];
+    mod.files[mod.entry] = mod.files[mod.entry].replace('export function install(api) {', `export function install(api) {
+        api.on('cmd_before', async cmd => {
+            if (cmd !== 'search') return;
+            const chest = await api.des.object({id:'chest',x:20,y:5,contents:async chest => {
+                if (await api.yn('Pack the sack?') === 'y')
+                    await api.des.object({id:'sack',contents:async () => {
+                        await api.des.object({id:'rock',quantity:3});
+                    }});
+                api.state.set('boxId',chest.oid);
+            }});
+            const soldier = await api.des.monster({id:'soldier',x:22,y:5,inventory:async mon => {
+                await api.des.object({id:'plate mail',spe:0,buc:'uncursed'});
+                api.state.set('soldierId',mon.mid);
+            }});
+            api.state.set('placed',[chest.oid,soldier.mid]);
+            return false;
+        });`);
+    const {session} = await importLivesnap(record);
+    try {
+        assert.equal((await session.step('s')).phase,'prompt');
+        await session.step('y');
+        const saved = await session.exportLivesnap(), {parts,manifest} = saved.game;
+        const {monsters,objects} = parts[manifest.currentLevel].entities;
+        const state = parts.global.extensions[moduleState].moduleState.quendor;
+        assert.deepEqual(state.placed,[state.boxId,state.soldierId]);
+        const box = objects['object:'+state.boxId], bag = objects[box.contents[0]];
+        assert.equal(bag.type,'sack');
+        assert.equal(objects[bag.contents[0]].quantity,'3');
+        const armor = objects[monsters['monster:'+state.soldierId].inventory[0]];
+        assert.equal(armor.type,'plate mail');
+        assert.equal(armor.wornMask,'1');
+        for (const key of '\x1a#redo\n') await session.step(key);
+        assert.deepEqual(await session.exportLivesnap(),saved);
+        await session.step('\x1a');
+        for (const key of 'sn#redo\n') await session.step(key);
+        const branch = (await session.exportLivesnap()).game;
+        assert.deepEqual(branch.parts[branch.manifest.currentLevel].entities.objects[box.id].contents ?? [],[]);
+    } finally { await session.close(); }
+}
+{
     const wrapped = structuredClone(initial), mod = wrapped.config.jsModules[0];
     mod.files[mod.entry] = mod.files[mod.entry].replace('export function install(api) {', `export function install(api) {
         const hero = api.hero;
