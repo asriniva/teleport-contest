@@ -22,6 +22,22 @@ const { config, keys } = example.segments[0];
         assert.match(result.screen.cells[0].map(cell => cell.ch).join(''), /Timeout for invulnerable set to 2\./);
     } finally { await session.close(); }
 }
+{
+    const plain = await createSession(config);
+    const launch = {...config, configfile_path:'/home/雪/café/.nethackrc', unix_username:'雪'};
+    const unicode = await createSession(launch);
+    try {
+        assert.deepEqual(unicode.observation, plain.observation);
+        for (const key of keys) assert.deepEqual(await unicode.session.step(key), await plain.session.step(key));
+        const saved = await unicode.session.exportLivesnap();
+        assert.equal(saved.config.configfile_path, launch.configfile_path);
+        assert.equal(saved.config.unix_username, launch.unix_username);
+        const copy = await importLivesnap(saved);
+        try { assert.deepEqual(await copy.session.step('s'), await unicode.session.step('s')); }
+        finally { await copy.session.close(); }
+    }
+    finally { await unicode.session.close(); await plain.session.close(); }
+}
 const game = await createSession({...config,nethackrc:config.nethackrc+'\nOPTIONS=map_mode:ascii8x8\nOPTIONS=map_mode:ascii6x8\n'});
 let observation = game.observation;
 let draws = 0;
