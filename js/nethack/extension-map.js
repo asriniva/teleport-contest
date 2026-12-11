@@ -84,7 +84,23 @@ export function extensionMap(env) {
     function isLit(x, y) {
         checkPosition(x, y);
         updateVision();
-        return !!(level.locations[x][y].lit || (visibility(x, y) & TEMP_LIT));
+        const cell = visibility(x, y);
+        if (level.locations[x][y].lit || (cell & TEMP_LIT)) return true;
+        const lights = G('gl').light_base;
+        if (!lights || !env.extensionHeroSenses().blind) return false;
+
+        // Blind vision computes COULD_SEE but skips the native light pass.
+        const rows = Array.from({length:21}, () => new Uint8Array(80));
+        rows[y][x] = cell;
+        const saved = [];
+        for (let light = lights; light; light = light.next)
+            saved.push([light, light.x, light.y, light.flags]);
+        try {
+            call('do_light_sources', rows);
+            return !!(rows[y][x] & TEMP_LIT);
+        } finally {
+            for (const [light, x, y, flags] of saved) Object.assign(light, {x, y, flags});
+        }
     }
     function reveal(x1, y1, x2, y2) {
         checkPosition(x1, y1);

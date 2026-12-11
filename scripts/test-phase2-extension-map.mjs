@@ -593,6 +593,18 @@ try {
 }
 console.log('Reservoir boarding, paddling and disembarking survive an afloat Livesnap handoff.');
 
+// The grue reacts to the lamp's light independently of the hero's sight.
+const darkRoom = structuredClone(reservoir), explorer = darkRoom.game.parts.global;
+explorer.hero.position = explorer.hero.previousPosition = [74,2];
+explorer.hero.properties.blindness.intrinsic = '100';
+const lamp = explorer.entities.objects['object:37'];
+Object.assign(lamp, {type:'oil lamp', age:'1000', quantity:'1'});
+const applyLamp = 'a' + lamp.inventoryLetter;
+const illuminated = await command(darkRoom, applyLamp);
+assert.equal(damState(illuminated).grue_inside, false);
+assert.equal(damState(await command(illuminated, '.')).grue_inside, false);
+assert.equal(damState(await command(illuminated, applyLamp)).grue_inside, true);
+
 // A Sokoban-rules floor uses the branch adjective for both wall refusal and
 // the game log. Fill the last pit on the actual second branch level.
 const puzzle = structuredClone(record), puzzleLevel = puzzle.game.parts[quarry];
