@@ -294,3 +294,21 @@ try {
         finally { await reopened.session.close(); }
     }
 }
+
+// Three brain meals extend the pet's initial hunger deadline by 35, 15 and 30 turns.
+{
+    const {session} = await createSession({seed:130, datetime:'20000115090000', tzOffset:300,
+        nethackrc:'OPTIONS=name:Elanor,role:Valkyrie,race:human,gender:female,align:neutral\n'
+            + 'OPTIONS=!tutorial,!autopickup,disclose:-i -a -v -g -c -o,playmode:debug\n'
+            + 'OPTIONS=!legacy,pettype:none\n'});
+    try {
+        const monsters = ['tame master mind flayer', 'hostile iron golem', 'hostile owlbear'];
+        for (const monster of monsters)
+            for (const key of '\x07' + monster + '\n  \x1b') await session.step(key);
+        for (const key of 'hjlks..  '.repeat(10) + 'hjlks.. ') await session.step(key);
+        const {game} = await session.exportLivesnap();
+        const level = game.parts[game.manifest.currentLevel];
+        const pet = Object.values(level.entities.monsters).find(m => m.species === 'master mind flayer');
+        assert.equal(pet.extra.pet.hungryAtMove, '1081');
+    } finally { await session.close(); }
+}
