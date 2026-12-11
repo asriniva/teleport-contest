@@ -62,6 +62,8 @@ export function createMkmapEnvironment(services, layout) {
     function terrain(x, y) {
         return new Terrain(global(0) + layout.levlOffset + (x * layout.ROWNO + y) * layout.terrainSize);
     }
+    const column = x => indexed(layout.ROWNO, y => terrain(x, y));
+    const columns = Array.from({length: layout.COLNO}, (_, x) => column(x));
     function coord(value) {
         const at = address(value);
         return {
@@ -134,7 +136,7 @@ export function createMkmapEnvironment(services, layout) {
             services.heap().copyWithin(address(destination), at, at + layout.roomSize);
         },
         newLocIndex(i, j) { return j * (layout.WIDTH + 1) + i; },
-        levl: indexed(layout.COLNO, x => indexed(layout.ROWNO, y => terrain(x, y))),
+        levl: indexed(layout.COLNO, x => columns[x] ?? column(x)),
         gn,
         gm,
         svn: {
