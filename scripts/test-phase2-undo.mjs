@@ -269,7 +269,7 @@ try {
 } finally { disabled.session.close(); }
 console.log('Verified history limits, counted navigation, prompted moves, cancellation, branching, conduct and keypad modes.');
 
-for (const redo of [false, true]) {
+for (const [redo, pending] of [[false, ''], [true, ''], [false, '#red'], [true, '12']]) {
     let writes = 0, saved;
     const storage = { getItem: () => null, setItem(k, v) { writes++; saved = JSON.parse(v); } };
     const path = '/nethack/options.rc';
@@ -280,6 +280,7 @@ for (const redo of [false, true]) {
         assert.equal(after.phase, 'command');
         restored(game.session.step(ctrlZ), before);
         if (redo) restored(play(game.session, '#redo\n'), after);
+        if (pending) assert.equal(play(game.session, pending).phase, 'prompt');
         assert.equal(writes, 0);
     } finally { game.session.close(); }
     assert.equal(writes, 1);

@@ -71,7 +71,7 @@ export async function prepareRecorderLaunch(input, profile, epoch) {
         }
     }
     const { createStandaloneProgram } = await import('./nethack/program.js');
-    return (readKey, previous, preservePublishedSaveCursor = false, extensionTypeCounts) => {
+    return (readKey, previous, preservePublishedSaveCursor = false, extensionTypeCounts, baseline) => {
         const program = createStandaloneProgram({
             layouts,
             terminalOptions: { preservePublishedSaveCursor },
@@ -97,7 +97,7 @@ export async function prepareRecorderLaunch(input, profile, epoch) {
         program.environment.phase2 = profile.phase2 === true;
         program.environment.recordedUserConfigPath = profile.configPath && encodeNativeText(profile.configPath);
         program.environment.filesystem.chdir('/nethack');
-        const baseline = program.environment.fileBaseline();
+        baseline ??= program.environment.fileBaseline();
         if (previous) program.environment.restoreFiles(previous);
         return { program, baseline, name };
     };

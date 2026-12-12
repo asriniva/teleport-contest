@@ -43,7 +43,7 @@ export function createSession(config, context) {
 async function openSession(config, { storage } = {}, checkpoint, saved) {
     const profile = phase2RecordingProfile(config);
     let launch = await prepareRecorderLaunch(config, profile, DEFAULT_RECORDING_EPOCH);
-    let initialFiles = storage?.getItem(stateKey);
+    let initialFiles = storage?.getItem(stateKey), baseline;
     const historicalCommand = Symbol();
     let rebuildingScope = false;
     const waiting = new Error('Waiting for a key');
@@ -68,6 +68,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     let position = -1, timeline = '', branchStart = null;
     let opened, phase, keys = '', nextKey = 0;
     let closed = false, cancelled = false, files;
+    const snapshotFiles = () => JSON.stringify(opened.program.environment.captureFiles(opened.baseline));
     let retry, retryOffset, retryExtensionIndex, lastRead, checkedRead;
     let alteredAllocationLayout = false, rebuildSave = false;
     const retryFromLaunch = {}, reachedRestoredCommand = {};
@@ -327,7 +328,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             // Portable saves omit host files. Keep the persistent game files alongside the record.
             if (env.changedExternalFile) return;
             const optionsFile = env.changedOptionsFile ? env.filesystem.snapshotFile(env.changedOptionsFile) : undefined;
-            const disk = history[position].files ?? JSON.stringify(env.captureFiles(opened.baseline));
+            const disk = history[position].files ?? snapshotFiles();
             const neighbor = (exportedText && replayPoints.findLast(point => point.prefix.length >= nextKey)) || replayPoints[0];
             const reused = new Map();
             let omittedSize = 0;
@@ -637,7 +638,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 && (env.waitingForSpace.message || (pendingSpaces.at(-1)?.wait.message && env.waitingForSpace.page?.file === false))
                 && extensionCalls.every(entry => Object.hasOwn(entry,'value'))))) {
             phase = 'prompt';
-            if (storage && files === undefined) files = JSON.stringify(opened.program.environment.captureFiles(opened.baseline));
+            if (storage && files === undefined) files = snapshotFiles();
             const env = opened.program.environment, wait = env.waitingForSpace;
             if (wait.page) env.pendingTextPage = wait.page;
             const kind = !usesExtensions() && (wait.message ? 'message' : wait.previewKey === '\n' ? 'menu' : null);
@@ -733,14 +734,16 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         const disk = pointBeforeWrite?.disk ?? initialFiles;
         const reserve = !preparedModules && savedTableSizes;
         try {
-            opened = launch(readKey, disk, false, reserve || typeCounts);
+            opened = launch(readKey, disk, false, reserve || typeCounts, baseline);
         } catch (error) {
             // If the saved reservation fails, obtain sizes from the actual
             // module declarations through the normal two-launch restore.
             if (!reserve) throw error;
             savedTableSizes = undefined;
-            opened = launch(readKey, disk, false, typeCounts);
+            opened = launch(readKey, disk, false, typeCounts, baseline);
         }
+        // Fresh runtimes have independent writable files but the same installed assets.
+        baseline = opened.baseline;
         const env = opened.program.environment;
         extensionIndex = 0;
         attachExtensions(env);
@@ -790,9 +793,9 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 if (frame.screen !== pointBeforeWrite.frame.screen
                     || !frame.cursor.every((value, i) => value === pointBeforeWrite.frame.cursor[i]))
                     throw new Error('Replay checkpoint changed the displayed frame');
-                if (JSON.stringify(env.captureFiles(opened.baseline)) !== pointBeforeWrite.disk) {
+                if (snapshotFiles() !== pointBeforeWrite.disk) {
                     env.restoreFiles(pointBeforeWrite.disk);
-                    if (JSON.stringify(env.captureFiles(opened.baseline)) !== pointBeforeWrite.disk)
+                    if (snapshotFiles() !== pointBeforeWrite.disk)
                         throw new Error('Replay checkpoint changed persistent files');
                 }
                 // Startup reads the launch configuration before the saved options file is reinstated.
@@ -946,7 +949,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             && branchStart === null && tip?.options.enabled && program.environment.resumeCountInput
             && retry && retryOffset === tip.end && extensionIndex === retryExtensionIndex && turn === tip.turn
             && !bytes.length && !frames.some(entry => entry.animation) && program.environment.state('rnd').rng_call_count === tip.rng
-            && (!storage || (files ??= JSON.stringify(program.environment.captureFiles(opened.baseline))) === tip.files)) {
+            && (!storage || (files ??= snapshotFiles()) === tip.files)) {
             const prefix = keys.slice(tip.end), last = extensionCalls[extensionIndex - 1];
             if ((tip.options.numberPad ? /^n[0-9]{0,9}$/ : /^[0-9]{1,9}$/).test(prefix)) {
                 if (tipCounts?.point !== tip || tipCounts.scope !== moduleScope || tipCounts.index !== extensionIndex || tipCounts.last !== last)
@@ -959,7 +962,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             if (phase === 'prompt' && !preview && length === editorFrames.length + 1 && length <= 20
                 && (keys[point.end] === '#' || program.environment.resumeLineInput?.extendedCommand) && turn === point.turn && !bytes.length
                 && !frames.some(entry => entry.animation)
-                && (!storage || (files ??= JSON.stringify(program.environment.captureFiles(opened.baseline))) === point.files))
+                && (!storage || (files ??= snapshotFiles()) === point.files))
                 editorFrames.push(frame);
             else editorFrames = undefined;
         }
@@ -982,7 +985,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 redoRuntime = redoCalls = redoScope = undefined;
             }
             timeline = keys;
-            if (storage && files === undefined) files = JSON.stringify(program.environment.captureFiles(opened.baseline));
+            if (storage && files === undefined) files = snapshotFiles();
             const point = { end: keys.length, turn, frame, files, rng: program.environment.state('rnd').rng_call_count, options: program.environment.undoOptions() };
             if (cancelled && position >= 0) {
                 forgetPoint(history[position]);
@@ -1176,8 +1179,9 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             close() {
                 if (closed) return;
                 if (storage) {
-                    const state = pendingSpaces.length ? pendingSpaces[0].files : !parked && opened && nextKey === keys.length ? JSON.stringify(opened.program.environment.captureFiles(opened.baseline))
-                        : history[position].files;
+                    const state = pendingSpaces.length ? pendingSpaces[0].files
+                        : phase === 'command' || parked || !opened || nextKey !== keys.length
+                            ? history[position].files : snapshotFiles();
                     storage.setItem(stateKey, state);
                 }
                 closed = true;
@@ -1194,7 +1198,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 conductMarks.clear();
                 extensionCalls.length = 0;
                 alternateRuntime = redoRuntime = redoScope = redoCalls = editor = editorFrames = tipCounts = undefined;
-                moduleScope = opened = knownSelection = preparedModules = pendingModuleRestore = launch = initialFiles = storage = files = retry = lastRead = checkedRead = undefined;
+                moduleScope = opened = knownSelection = preparedModules = pendingModuleRestore = launch = initialFiles = baseline = storage = files = retry = lastRead = checkedRead = undefined;
                 timeline = keys = '';
             }
         }
