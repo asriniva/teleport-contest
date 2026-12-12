@@ -283,6 +283,9 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     }
     function rememberReplayPoint({leaving = false, key, exportedText}) {
         const checkpointInterval = knownSelection ? 256 : 128;
+        // The leave hook has rewound the uncommitted branch to its command boundary.
+        // Only prepend a checkpoint if it keeps the Redo points in descending order.
+        const fork = leaving && branchStart === nextKey && nextKey > (replayPoints[0]?.prefix.length ?? 0);
         const exportedFloor = exportedText && knownSelection && position === 0;
         if (exportedText) {
             // A verified export at the module history floor can replace points before it.
@@ -300,11 +303,11 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             const firstInterval = !knownSelection && !inactiveLevels ? checkpointInterval / 2 : checkpointInterval;
             const periodic = nextPeriodic === undefined ? (!knownSelection && inactiveLevels >= 8 ? 0 : firstInterval)
                 : nextPeriodic - intervalReduction;
-            if (!nextKey || nextKey < (leaving ? nextDeparture : periodic) || position !== history.length - 1) return;
+            if (!nextKey || nextKey < (leaving ? nextDeparture : periodic) || (!fork && position !== history.length - 1)) return;
             if (!leaving && (phase !== 'command' || nextKey !== keys.length)) return;
         }
         if (!opened || rebuildingScope || rebuildSave
-            || parked || branchStart !== null || nextKey !== history[position]?.end) return;
+            || parked || (!fork && branchStart !== null) || nextKey !== history[position]?.end) return;
         if (knownSelection) {
             if (!moduleScope.installed) return;
         } else {

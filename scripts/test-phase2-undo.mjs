@@ -318,9 +318,13 @@ async function navigate(session, keys) {
     try {
         const departure = await navigate(session, '\x12\x165\ns');
         const before = await session.exportLivesnap();
+        // Replace a wait with travel. The checkpoint belongs to the unmarked departure.
+        restored(await navigate(session, '.' + ctrlZ), departure);
         const arrival = await navigate(session, '\x166\n');
         const after = await session.exportLivesnap();
         assert.notEqual(before.game.manifest.currentLevel, after.game.manifest.currentLevel);
+        assert.equal(after.game.parts.global.hero.conduct.reserved1, before.game.parts.global.hero.conduct.reserved1 + 1);
+        restored(await navigate(session, '#redo\n'), arrival);
         await navigate(session, '\x167\n');
         restored(await navigate(session, '2' + ctrlZ), departure);
         assert.deepEqual(await session.exportLivesnap(), before);
