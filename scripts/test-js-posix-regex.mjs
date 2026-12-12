@@ -360,6 +360,7 @@ assert.equal(regex.execPosixRegex(first.handle, 'first'), regex.REG_BADPAT);
 assert.ok(regex.matchPosixRegex(second.handle, 'second'));
 for (const [pattern, text, matches] of [
   ['(g){0,2}\\1', 'a dagger', false], ['(g){0,2}\\1', 'ggg', true],
+  ['((g)){0,2}\\2', 'a dagger', false], ['(((g))){0,2}\\3', 'ggg', true],
   ['^(a){1,3}\\1$', 'aa', true], ['^(a){1,3}\\1$', 'aaa', false], ['^(a){1,3}\\1$', 'aaaa', true],
   ['^(a(b)?){1,3}\\2$', 'abab', true],
   ['wizard( |$)?', 'Hello wizard, welcome!', true], ['w(\\b)?i', 'wizard', true],
