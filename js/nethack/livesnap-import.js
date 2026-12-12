@@ -12,7 +12,7 @@ import { createNativeRecordViews } from './native/record-views.js';
 import { decodeNativeText, encodeNativeText, delayedShapeChanges, enumIndex, enums, gameGlobals, writeRng, reservedLuaStream, savedLedger } from './livesnap-state.js';
 import { cemeteryBytesExtension, levelFlags, writeLevelFeatures, writeMap } from './livesnap-level.js';
 import { transferHero } from './livesnap-hero.js';
-import { displayedPowerExtension, mapTtyExtension, messageBytesExtension, restoreUtf8Shadow, wishBytesExtension, writePresentation } from './livesnap-presentation.js';
+import { displayedPowerExtension, initialThreeLineClip, mapTtyExtension, messageBytesExtension, restoreUtf8Shadow, wishBytesExtension, writePresentation } from './livesnap-presentation.js';
 import { configOptionsExtension, crashOptionsExtension, writeCrashOptions, ttyOptionsExtension, mapOptionsExtension, wizardOptionFields, wizardOptionsExtension, writeOptions } from './livesnap-options.js';
 import { tutorialAlignmentCache, writeContext } from './livesnap-context.js';
 import { annotationBytesExtension, fruitBytesExtension, nativeSpelling, overviewFallbackExtension, transferWorld, typeNameBytesExtension } from './livesnap-world.js';
@@ -390,7 +390,15 @@ function initializeRuntime(env, saved) {
         // The tty windows and level glyph map initialize before presentation restore.
         const flags=G('iflags','struct instance_flags');
         flags.msg_history=saved.global.gameplayFlags.messageHistoryLimit;
-        flags.wc2_statuslines=saved.presentation?.displayOptions?.statusLines==='three'?3:2;
+        const statusLines=saved.presentation?.displayOptions?.statusLines==='three'?3:2;
+        // Selecting three lines during play clips the 80x24 tty to 20 map rows.
+        // cliparound(hero) fixes the origin at either edge. Between them, a
+        // stock record cannot distinguish prior scrolling from the initial origin.
+        env.implicitThreeLineClip=saved.implicitThreeLineClip ??
+            (statusLines===3 && flags.wc2_statuslines!==3 && !saved.presentation.extensions?.[mapTtyExtension]);
+        if (env.implicitThreeLineClip && statusLines===3)
+            saved.mapClip??=initialThreeLineClip(saved.global.hero.position[1]);
+        flags.wc2_statuslines=statusLines;
         flags.wc_color=Number(saved.presentation?.displayOptions?.useColor??true);
         env.resolve('tty_init_nhwindows')(argc,argv);
     });

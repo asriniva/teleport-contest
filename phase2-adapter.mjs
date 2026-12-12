@@ -375,6 +375,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             parts.messageWriteSlot = messageHistoryWriteSlot(env);
             parts.utf8Shadow = utf8Shadow;
             parts.mapClip = captureMapClip(env);
+            parts.implicitThreeLineClip = !!env.implicitThreeLineClip;
             // Public saves canonicalize this host marker even if the module changed it.
             const markers = parts.enabledModules.map(id => [id, structuredClone(store.readState(id, '__host_enabled'))]);
             const flags = gameGlobals(env)('iflags','struct instance_flags');

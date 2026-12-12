@@ -39,6 +39,41 @@ const base = await load('base.livesnap.json');
         }
     } finally { await session.close(); }
 }
+// Stock records carry the number of status lines, but omit the map viewport.
+{
+    const ns='org.nethack.tty-map', setThree='#optionsfull\n:statuslines\n\n3\n';
+    for(const [seed,lines,setup,origin] of [[14,3,' ',undefined],[14,2,' '+setThree,0],[5064,2,' '+setThree,0],
+        [8,2,' \x17uncursed wand of digging\nzojj'+setThree,1]]) {
+        const {session}=await createSession({seed,datetime:'20260502120000',tzOffset:0,
+            nethackrc:'OPTIONS=name:wizard,role:Wizard,race:human,gender:male,align:neutral,playmode:debug\n'
+                +'OPTIONS=!autopickup,!legacy,!tutorial,symset:DECgraphics\nOPTIONS=disclose:-i -a -v -g -c -o\n'
+                +'OPTIONS=whatis_filter:view,statuslines:'+lines+'\n'});
+        let resumed;
+        try {
+            let last;
+            for(const key of setup) last=await session.step(key);
+            const record=await session.exportLivesnap(), extensions=record.game.parts.presentation.extensions;
+            assert.equal(extensions?.[ns]?.viewport.clipy,origin);
+            if (extensions) {
+                delete extensions[ns];
+                if (!Object.keys(extensions).length) delete record.game.parts.presentation.extensions;
+            }
+            const reopened=await importLivesnap(record);
+            resumed=reopened.session;
+            assert.deepEqual(reopened.observation.screen,last.screen);
+            assert.deepEqual((await resumed.exportLivesnap()).game.parts.presentation,record.game.parts.presentation);
+            for(const key of ';    '+(origin===1?'k':'j').repeat(20)+'\x1b')
+                assert.deepEqual(await resumed.step(key),await session.step(key));
+            const scrolled=await resumed.exportLivesnap();
+            assert.equal(scrolled.game.parts.presentation.extensions?.[ns]?.viewport.clipy,seed===5064?1:undefined);
+            if (seed===5064) {
+                const copy=await importLivesnap(scrolled);
+                try { assert.deepEqual((await copy.session.exportLivesnap()).game.parts.presentation,scrolled.game.parts.presentation); }
+                finally { await copy.session.close(); }
+            }
+        } finally { await resumed?.close(); await session.close(); }
+    }
+}
 {
     const record = structuredClone(base), flags = record.game.parts['level:1'].flags;
     for (const [key, invalid, valid] of [['fountainCount',256,255], ['sinkCount',256,255],

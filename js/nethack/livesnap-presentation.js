@@ -90,6 +90,11 @@ export function captureUtf8Shadow(env) {
 
 const clipBounds = ['clipx','clipy','clipxmax','clipymax'];
 export const mapTtyExtension = 'org.nethack.tty-map';
+export function initialThreeLineClip(heroY) {
+    const clipy=Number(heroY>=19);
+    return {clipx:0,clipy,clipxmax:80,clipymax:clipy+20};
+}
+
 export function captureMapClip(env) {
     if (env.memory.HEAPU8[env.requireGlobal('clipping')])
         return Object.fromEntries(clipBounds.map(name => [name,env.memory.view.getInt32(env.requireGlobal(name),true)]));
@@ -199,7 +204,8 @@ export function readHistory(env, extensions = {}) {
 }
 
 function captureMapTty(env, G, display, window, firstGlyph, stride) {
-    const viewport=captureMapClip(env), cells=[];
+    let viewport=captureMapClip(env);
+    const cells=[];
     if (G('gs').symset[G('gc').currentgraphics].handling===layouts.wintty.H_UTF8 &&
         (G('tty_procs','struct window_procs').wincap2 & BigInt(layouts.wintty.WC2_U_UTF8STR))) {
         const view=env.memory.view, wins=env.requireGlobal('wins');
@@ -220,6 +226,12 @@ function captureMapTty(env, G, display, window, firstGlyph, stride) {
             if (descriptionDrawing(env,x,y,glyph)?.ch!=null) continue;
             cells.push({row,col,ch:ch||32,fg,attr,decgfx});
         }
+    }
+    // A stock record can reconstruct these bounds. Keep an explicit viewport
+    // with Unicode cells, or when cursor scrolling placed it elsewhere.
+    if (viewport && env.implicitThreeLineClip && !cells.length) {
+        const initial=initialThreeLineClip(G('u','struct you').uy);
+        if (clipBounds.every(key=>viewport[key]===initial[key])) viewport=undefined;
     }
     if (viewport || cells.length) return {...viewport&&{viewport},...cells.length&&{cells}};
 }
