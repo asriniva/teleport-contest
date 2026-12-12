@@ -229,6 +229,7 @@ export function writeContext(env, global, entities) {
     scalars(c.tin,s.tin,{usedTurns:'usedtime',requiredTurns:'reqtime'});
     restoreOccupation(c.tin,'tin',s.tin.object);
     scalars(c.spbook,s.spellbook,{remainingDelay:'delay'});
+    if (c.spbook.delay > 0) throw Error('Invalid Livesnap positive spellbook delay');
     restoreOccupation(c.spbook,'book',s.spellbook.object);
     scalars(c.takeoff,s.takeoff,{remainingMask:'mask',currentMask:'what',remainingDelay:'delay',cancelledPuttingOn:'cancelled_don'});
     if (!['', 'disrobing', 'disarming'].includes(s.takeoff.verb)) throw Error('Invalid Livesnap takeoff verb');

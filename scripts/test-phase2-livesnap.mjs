@@ -427,6 +427,8 @@ for (const [group, field, value] of [
     context.takeoff.verb = 'disarming';
     context.spellbook.remainingDelay = 4294967299;
     await assert.rejects(importLivesnap(record), /remainingDelay outside native range/);
+    context.spellbook.remainingDelay = 1;
+    await assert.rejects(importLivesnap(record), /positive spellbook delay/);
     context.spellbook.remainingDelay = -128;
     context.lastStethoscopeMove = '9223372036854775808';
     await assert.rejects(importLivesnap(record), /lastStethoscopeMove outside native range/);
