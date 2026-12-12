@@ -575,6 +575,11 @@ for (const [type, field] of [['dagger','enchantment'], ['wand of light','charges
         await assert.rejects(importLivesnap(record), /overview shop type/);
     }
     row.features.shopType = 'armor shop';
+    for (const room of ['door:0','room:00','room:1.5','room:82']) {
+        row.rooms = [{room,seen:true}];
+        await assert.rejects(importLivesnap(record), /overview room slot/);
+    }
+    row.rooms = [{room:'room:81',seen:true}];
     const {session} = await importLivesnap(record);
     try { assert.deepEqual((await session.exportLivesnap()).game.parts.global.knowledge.levelOverview['level:1'], row); }
     finally { await session.close(); }

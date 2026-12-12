@@ -472,7 +472,12 @@ export function transferWorld(environment, saved, extensions) {
             item.custom_lth=annotation.length;
             item.feat.msalign=altar.indexOf(wire.features.altarAlignment??null);
             item.feat.shoptype=wire.features.shopType==='untended'?13:wire.features.shopType?enumIndex('roomType',wire.features.shopType):0;
-            for(const room of wire.rooms??[])flags(item.msrooms[Number(room.room.slice(5))],room,{seen:'seen',untended:'untended'},true);
+            for(const room of wire.rooms??[]){
+                const slot=Number(room.room?.slice(5));
+                if(room.room!=='room:'+slot || !Number.isInteger(slot) || slot<0 || slot>=item.msrooms.length)
+                    throw Error('Invalid Livesnap overview room slot');
+                flags(item.msrooms[slot],room,{seen:'seen',untended:'untended'},true);
+            }
         } else {
             if(item.final_resting_place)wire.finalRestingPlaces=readCemetery(environment,item.final_resting_place,extensions,id);
             if(item.br)wire.knownBranch='branch:'+item.br.id;
