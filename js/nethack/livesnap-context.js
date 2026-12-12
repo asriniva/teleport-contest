@@ -29,7 +29,7 @@ function terrainInitialized(dungeon,level) {
     return Object.values(dungeon.specialLevels??{}).some(special=>special.level===level);
 }
 
-export function readContext(env, extensions = {}, history, dungeon) {
+export function readContext(env, extensions = {}, history, dungeon, globalEntities) {
     const G=gameGlobals(env);
     const c=G('svc').context, b=G('gb'), text=p=>env.memory.readString(Number(p.address??p));
     const coord=p=>[p.x,p.y], dig=c.digging, meal=c.victual, engr=c.engraving;
@@ -98,8 +98,9 @@ export function readContext(env, extensions = {}, history, dungeon) {
         if(node){
             let root=node;
             while(root.where===2)root=root.v.v_ocontainer;
-            const scope=[1,4,6].includes(root.where)?activeLevel:'';
-            out[key][field]={$ref:scope+'#/entities/objects/object:'+node.o_id};
+            const name='object:'+node.o_id;
+            const scope=[1,4,6].includes(root.where) && !globalEntities?.objects?.[name]?activeLevel:'';
+            out[key][field]={$ref:scope+'#/entities/objects/'+name};
         }
     for(const [key,objectId] of [['meal',meal.o_id],['tin',c.tin.o_id],['spellbook',c.spbook.o_id]]){
         if(!objectId || out[key].object)continue;
@@ -111,7 +112,10 @@ export function readContext(env, extensions = {}, history, dungeon) {
             }
         }
     }
-    if(c.polearm.hitmon)out.polearm.lastTarget={$ref:activeLevel+'#/entities/monsters/monster:'+c.polearm.hitmon.m_id};
+    if(c.polearm.hitmon){
+        const name='monster:'+c.polearm.hitmon.m_id;
+        out.polearm.lastTarget={$ref:(globalEntities?.monsters?.[name]?'':activeLevel)+'#/entities/monsters/'+name};
+    }
     for(const [key,field] of [['objectTraits','obj'],['polymorphedTraits','polyd']]){
         const traits=enums.migrationTrait.filter(row=>c.warntype[field]&BigInt(row.cValue));
         if(traits.length)out.warningTarget[key]=traits.map(row=>row.key);

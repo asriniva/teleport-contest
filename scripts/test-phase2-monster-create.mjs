@@ -211,13 +211,20 @@ try {
     assert.equal(traveler.destinationLevel,'level:69');
     assert.equal(traveler.arrivalMode,'exact coordinates');
     assert.deepEqual(traveler.preferredPosition,[75,12]);
-    const fresh=await importLivesnap(migration);
+    const tracked=structuredClone(migration), context=tracked.game.parts.global.commandContext;
+    context.meal.object={$ref:'#/entities/objects/'+egg.id};
+    context.polearm.lastTarget={$ref:'#/entities/monsters/'+pirate.id};
+    const fresh=await importLivesnap(tracked);
     try {
+        const refs=(await fresh.session.exportLivesnap()).game.parts.global.commandContext;
+        assert.deepEqual(refs.meal.object,context.meal.object);
+        assert.deepEqual(refs.polearm.lastTarget,context.polearm.lastTarget);
         for(const key of '\x166\n') observation=await fresh.session.step(key);
         for(let q=0;q<12 && observation.phase==='prompt';q++) observation=await fresh.session.step(' ');
         const save=await fresh.session.exportLivesnap();
         const lair=save.game.parts[save.game.manifest.currentLevel];
         assert.equal(lair.levelId,traveler.destinationLevel);
+        assert.equal(save.game.parts.global.commandContext.meal.object.$ref,lair.levelId+'#/entities/objects/'+egg.id);
         assert.deepEqual(lair.entities.monsters[pirate.id].position,[75,12]);
         assert.deepEqual(lair.entities.objects[bag.id].contents,migration.game.parts.global.entities.objects[bag.id].contents);
     } finally {await fresh.session.close();}
