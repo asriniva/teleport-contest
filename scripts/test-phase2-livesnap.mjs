@@ -317,6 +317,9 @@ for (const [group, field, value] of [
 }
 {
     const record = structuredClone(base), context = record.game.parts.global.commandContext;
+    context.jingle = 'A\0BCD';
+    await assert.rejects(importLivesnap(record), /Invalid Livesnap jingle/);
+    context.jingle = 'ABCDE';
     context.takeoff.verb = 'wear';
     await assert.rejects(importLivesnap(record), /takeoff verb/);
     context.takeoff.verb = 'disarming';
@@ -329,6 +332,7 @@ for (const [group, field, value] of [
     const {session} = await importLivesnap(record);
     try {
         const saved = (await session.exportLivesnap()).game.parts.global.commandContext;
+        assert.equal(saved.jingle, context.jingle);
         assert.equal(saved.takeoff.verb, context.takeoff.verb);
         assert.equal(saved.spellbook.remainingDelay, context.spellbook.remainingDelay);
         assert.equal(saved.lastStethoscopeMove, context.lastStethoscopeMove);

@@ -210,6 +210,7 @@ export function writeContext(env, global, entities) {
     c.move=1;c.run=enums.commandRunMode.find(a=>a.key===(s.runMode??'none')).cValue;
     c.current_fruit=id(s.currentFruit);c.startingpet_mid=id(s.startingPet);
     c.startingpet_typ=s.startingPetSpecies?typeIndex(env,'monster',s.startingPetSpecies):-1;
+    if(s.jingle.includes('\0'))throw Error('Invalid Livesnap jingle');
     env.memory.writeString(c.jingle.address,s.jingle);
     const dig=c.digging;
     scalars(dig,s.digging,{effort:'effort',lastDigMove:'lastdigtime',down:'down',chewing:'chew',warned:'warned',quiet:'quiet'});
