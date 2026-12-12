@@ -26,14 +26,18 @@ export function extensionGame(env, scope = {}) {
     const installed = () => env.extensions.installed;
     const text = p => p ? decodeNativeText(env.memory.readString(Number(p))) : null;
     const call = (name,...args) => env.resolve(name)(...args);
-    const objectClasses = env.requireGlobal('objects'), descriptors = env.requireGlobal('obj_descr');
+    function table(name,type) {
+        const base=env.requireGlobal(name), size=env.ctypes.size(type);
+        return i=>V.record(type,base+i*size);
+    }
+    const objectClass=table('objects','struct objclass'), descriptor=table('obj_descr','struct objdescr');
+    const classSymbol=table('def_oc_syms','struct class_sym');
     function object(o) {
         const key = env.extensionTypes ? env.extensionTypes.find('object',o.otyp)?.key : installed().entityType('object',o.o_id);
         const type = key && installed().type('object',key);
-        const cls = V.record('struct objclass',objectClasses + o.otyp * env.ctypes.size('struct objclass'));
-        const desc = V.record('struct objdescr',descriptors + cls.oc_name_idx * env.ctypes.size('struct objdescr'));
+        const cls = objectClass(o.otyp), desc = descriptor(cls.oc_name_idx);
         const name = type?.name ?? (type ? type.id.split(':')[1].replaceAll('_',' ') : text(desc.oc_name));
-        const symbol = V.record('struct class_sym',env.requireGlobal('def_oc_syms') + o.oclass * env.ctypes.size('struct class_sym'));
+        const symbol = classSymbol(o.oclass);
         return { oid:o.o_id, id:name, type:type?.id ?? name, quantity:Number(o.quan), class:String.fromCharCode(symbol.sym),
             material:type?.material ?? enumKey('material',cls.oc_material), called:text(o.oextra?.oname), eroded:o.oeroded,
             artifact:(env.extensionTypes?.find('artifact',o.oartifact)?.key ?? installed().entityType('artifact',o.o_id))?.slice(4) ?? null, locked:!!o.olocked, broken:!!o.obroken };
