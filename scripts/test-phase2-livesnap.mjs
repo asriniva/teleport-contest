@@ -1407,7 +1407,7 @@ try {
 
 // A monster interrupts the meal. Leave the ration on level one and reload on level two.
 {
-    const {session}=await createSession({...example.segments[0].config,seed:2026,
+    const {session}=await createSession({...example.segments[0].config,seed:2026,historyLimit:250,
         nethackrc:'OPTIONS=name:Zora,role:Valkyrie,race:human,gender:female,align:neutral\n'
             +'OPTIONS=!tutorial,!legacy,pettype:none,playmode:debug\n'});
     try {
@@ -1417,9 +1417,15 @@ try {
         assert.equal(meal.object.$ref,'level:1#/entities/objects/object:50');
         const copy=await importLivesnap(saved);
         try {
-            for(const key of '\x161\n\x14  '+'h'.repeat(40)+'jjj.   , ed ')
+            await advance(session,'\x12'.repeat(130)+'\x163\n'+'\x12'.repeat(124)+'125\x1a');
+            for(const key of '\x161\n')assert.deepEqual(await copy.session.step(key),await session.step(key));
+            assert.deepEqual((await session.exportLivesnap()).game.parts.global.commandContext.meal.object,meal.object);
+            for(const key of '\x14  '+'h'.repeat(40)+'jjj.   , ed ')
                 assert.deepEqual(await copy.session.step(key),await session.step(key));
             const resumed=(await copy.session.exportLivesnap()).game.parts.global.commandContext.meal;
+            const branch=(await session.exportLivesnap()).game.parts.global;
+            assert.equal(branch.hero.conduct.reserved1,1);
+            assert.deepEqual(branch.commandContext.meal,resumed);
             assert.equal(resumed.usedTurns,3);
             assert.equal(resumed.requiredTurns,5);
         } finally {await copy.session.close();}
