@@ -1493,6 +1493,9 @@ for (const drawn of [undefined, null, []]) {
 const entered = await advance(original.session, '\x162\n');
 const record = await original.session.exportLivesnap();
 assert.deepEqual(record.game.manifest.levels.map(level=>level.levelId), ['level:1','level:2']);
+const reversedLevels = structuredClone(record);
+reversedLevels.game.manifest.levels.reverse();
+await assert.rejects(importLivesnap(reversedLevels), /manifest level order/);
 const nullableArrival = structuredClone(record);
 nullableArrival.game.parts['level:1'].arrival = {upDestination:null};
 nullableArrival.game.parts['level:2'].arrival = {downDestination:null};

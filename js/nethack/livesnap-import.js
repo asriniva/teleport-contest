@@ -126,7 +126,8 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
     const global = part(manifest.global, 'global', 'nethack-livesnap-global-1');
     requireValue(global.identity?.gameId === manifest.gameId && global.time?.moves === manifest.checkpoint.moves &&
         global.hero?.level === manifest.currentLevel, 'inconsistent game identity, move or current level');
-    const levels = manifest.levels.map(({ levelId, part: ref, roomOrder = [] }) => {
+    const levels = manifest.levels.map(({ levelId, part: ref, roomOrder = [] }, i) => {
+        requireValue(!i || manifest.levels[i-1].levelId < levelId, 'manifest level order');
         const level = part(ref, levelId, 'nethack-livesnap-level-1');
         requireValue(level.levelId === levelId && level.identity?.levelId === levelId &&
             levelId === 'level:' + level.identity.ledger && JSON.stringify(roomOrder) === JSON.stringify(level.roomOrder ?? []),
