@@ -1405,6 +1405,27 @@ try {
     } finally { await resumed.session.close(); }
 } finally { await walking.session.close(); }
 
+// A monster interrupts the meal. Leave the ration on level one and reload on level two.
+{
+    const {session}=await createSession({...example.segments[0].config,seed:2026,
+        nethackrc:'OPTIONS=name:Zora,role:Valkyrie,race:human,gender:female,align:neutral\n'
+            +'OPTIONS=!tutorial,!legacy,pettype:none,playmode:debug\n'});
+    try {
+        await advance(session,'\x07hostile grid bug\neddd \x162\n');
+        const saved=await session.exportLivesnap(), meal=saved.game.parts.global.commandContext.meal;
+        assert.equal(saved.game.manifest.currentLevel,'level:2');
+        assert.equal(meal.object.$ref,'level:1#/entities/objects/object:50');
+        const copy=await importLivesnap(saved);
+        try {
+            for(const key of '\x161\n\x14  '+'h'.repeat(40)+'jjj.   , ed ')
+                assert.deepEqual(await copy.session.step(key),await session.step(key));
+            const resumed=(await copy.session.exportLivesnap()).game.parts.global.commandContext.meal;
+            assert.equal(resumed.usedTurns,3);
+            assert.equal(resumed.requiredTurns,5);
+        } finally {await copy.session.close();}
+    } finally {await session.close();}
+}
+
 // Saving while away from a frozen level must preserve its absolute deadline.
 const frozen=structuredClone(base);
 frozen.game.parts['level:1'].flags.stasisUntilMove='100';

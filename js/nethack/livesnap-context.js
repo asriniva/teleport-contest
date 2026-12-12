@@ -101,6 +101,16 @@ export function readContext(env, extensions = {}, history, dungeon) {
             const scope=[1,4,6].includes(root.where)?activeLevel:'';
             out[key][field]={$ref:scope+'#/entities/objects/object:'+node.o_id};
         }
+    for(const [key,objectId] of [['meal',meal.o_id],['tin',c.tin.o_id],['spellbook',c.spbook.o_id]]){
+        if(!objectId || out[key].object)continue;
+        const name='object:'+objectId;
+        for(const [scope,level] of env.livesnapLevels??[]){
+            if(scope!==activeLevel && level.entities?.objects?.[name]){
+                out[key].object={$ref:scope+'#/entities/objects/'+name};
+                break;
+            }
+        }
+    }
     if(c.polearm.hitmon)out.polearm.lastTarget={$ref:activeLevel+'#/entities/monsters/monster:'+c.polearm.hitmon.m_id};
     for(const [key,field] of [['objectTraits','obj'],['polymorphedTraits','polyd']]){
         const traits=enums.migrationTrait.filter(row=>c.warntype[field]&BigInt(row.cValue));
@@ -176,6 +186,11 @@ export function writeContext(env, global, entities) {
         if(!node)throw Error('Missing '+key+' while installing command context');
         return node;
     };
+    function restoreOccupation(node,field,ref){
+        const scope=ref?.$ref.split('#')[0];
+        node[field]=scope && scope!==global.hero.level && scope!=='global'?0:resolve('objects',ref);
+        node.o_id=id(ref?.$ref);
+    }
     const lock=G('gx').xlock,attempt=s.lockAttempt;
     const legacy=attempt&&!attempt.box&&!attempt.door?attempt.target:null;
     const box=attempt?.box??(legacy?.kind==='box'?legacy.object:null);
@@ -201,17 +216,16 @@ export function writeContext(env, global, entities) {
     scalars(dig.pos,s.digging.position,['x','y']);
     if(s.digging.level)env.resolve('get_level')(dig.level.address,id(s.digging.level));
     else{dig.level.dnum=0;dig.level.dlevel=0;}
-    scalars(c.tin,s.tin,{usedTurns:'usedtime',requiredTurns:'reqtime'});c.tin.tin=resolve('objects',s.tin.object);
-    c.tin.o_id=c.tin.tin?.o_id??0;
-    scalars(c.spbook,s.spellbook,{remainingDelay:'delay'});c.spbook.book=resolve('objects',s.spellbook.object);
-    c.spbook.o_id=c.spbook.book?.o_id??0;
+    scalars(c.tin,s.tin,{usedTurns:'usedtime',requiredTurns:'reqtime'});
+    restoreOccupation(c.tin,'tin',s.tin.object);
+    scalars(c.spbook,s.spellbook,{remainingDelay:'delay'});
+    restoreOccupation(c.spbook,'book',s.spellbook.object);
     scalars(c.takeoff,s.takeoff,{remainingMask:'mask',currentMask:'what',remainingDelay:'delay',cancelledPuttingOn:'cancelled_don'});
     if (!['', 'disrobing', 'disarming'].includes(s.takeoff.verb)) throw Error('Invalid Livesnap takeoff verb');
     env.memory.writeString(c.takeoff.disrobing.address,s.takeoff.verb);
     scalars(c.victual,s.meal,{usedTurns:'usedtime',requiredTurns:'reqtime',nutritionPerTurnCode:'nmod',couldChoke:'canchoke',
         fullWarningGiven:'fullwarn',eating:'eating',resetAtTurnEnd:'doreset'});
-    c.victual.piece=resolve('objects',s.meal.object);
-    c.victual.o_id=c.victual.piece?.o_id??0;
+    restoreOccupation(c.victual,'piece',s.meal.object);
     const engr=c.engraving, e=s.engraving;
     const bytes=nativeTextBytes(global,engravingCommandBytes,'engraving command bytes',e.text,engr.text.length) ?? encodeNativeText(e.text);
     if(bytes.length>=engr.text.length)throw Error('Livesnap engraving text exceeds its native field');
