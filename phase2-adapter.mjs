@@ -435,8 +435,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             recordStateWrite:moduleScope.recordStateWrite, last:extensionCalls[command.extensionIndex - 1]};
     }
 
-    function restoredObservation(point) {
-        return { phase: 'command', turn: point.turn, screen: decodeFrame(point.frame), rng: [], animationFrames: [] };
+    function restoredObservation({turn, frame}, promptFrame) {
+        return { phase: promptFrame ? 'prompt' : 'command', turn, screen: decodeFrame(promptFrame ?? frame), rng: [], animationFrames: [] };
     }
 
     function restore(delta = 0) {
@@ -939,7 +939,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         }
         if (cancelled && branchStart !== null) return restore();
         const { environment: env, terminal } = opened.program;
-        const bytes = drainRngLog(env.filesystem) ?? new Uint8Array();
+        const bytes = drainRngLog(env.filesystem);
         const frames = terminal.frames;
         const frame = frames.findLast(frame => !frame.animation);
         const screen = decodeFrame(frame);
@@ -948,7 +948,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         const animationFrames = frames.filter(entry => entry.animation).map(decodeFrame);
         const point = history[position], rng = env.state('rnd').rng_call_count;
         const unchanged = !preview && phase === 'prompt' && turn === point?.turn
-            && !bytes.length && !animationFrames.length && rng === point.rng;
+            && !bytes?.length && !animationFrames.length && rng === point.rng;
         if (unchanged && position === history.length - 1 && branchStart === null
             && point.options.enabled && env.resumeCountInput && retry && retryOffset === point.end
             && extensionIndex === retryExtensionIndex && (!storage || (files ??= snapshotFiles()) === point.files)) {
@@ -997,7 +997,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 position = history.length - 1;
             }
         }
-        return { phase, turn, screen, rng: canonicalRng(new TextDecoder().decode(bytes)),
+        return { phase, turn, screen, rng: bytes?.length ? canonicalRng(new TextDecoder().decode(bytes)) : [],
             animationFrames };
     }
 
@@ -1018,7 +1018,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                     if (frame) {
                         keys += key;
                         phase = 'prompt';
-                        return {phase, turn:tip.turn, screen:decodeFrame(frame), rng:[], animationFrames:[]};
+                        return restoredObservation(tip, frame);
                     }
                     savedCount = tipCounts.frames.has(prefix);
                 }
@@ -1111,8 +1111,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                         if (text === editor.text)
                             return restore(editor.delta);
                         phase = 'prompt';
-                        return {phase, turn: editor.point.turn,
-                            screen: decodeFrame(editor.frames[text.length - 1]), rng: [], animationFrames: []};
+                        return restoredObservation(editor.point, editor.frames[text.length - 1]);
                     }
                     parked = false;
                     // Replay from the retained checkpoint through the verified editor boundary.
