@@ -2016,6 +2016,25 @@ for (const damage of [
 // preserving the underlying memory glyph. Exercise the normal public adapter.
 const quendor = await load('quendor.livesnap.json');
 {
+    const {session} = await importLivesnap(quendor);
+    let resumed;
+    try {
+        let obs = await advance(session,'\x16knox\n');
+        for (let i=0; i<10 && obs.phase==='prompt'; i++) obs = await session.step(' ');
+        assert.equal(obs.phase,'command');
+        const fort = await session.exportLivesnap(), level = fort.game.parts[fort.game.manifest.currentLevel];
+        const portal = Object.values(level.entities.traps).find(trap => trap.type==='magic portal');
+        assert.equal(portal.destinationLevel,undefined);
+        resumed = (await importLivesnap(fort)).session;
+        for (const key of 'j        ') {
+            obs = await session.step(key);
+            assert.deepEqual(await resumed.step(key),obs);
+            if (obs.phase==='terminal') break;
+        }
+        assert.equal(obs.phase,'terminal');
+    } finally { await resumed?.close(); await session.close(); }
+}
+{
     const record = structuredClone(quendor);
     record.game.parts.global.progress.artifacts['mod:quendor:egg_artifact'] = {exists:true,found:true,wish:true,levelDefined:true};
     await assert.rejects(importLivesnap(record), /Conflicting Livesnap artifact origins/);
