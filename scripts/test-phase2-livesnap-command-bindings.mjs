@@ -222,7 +222,20 @@ for(const [initial,enter,leave,bindings] of [
             assert.deepEqual(await b.exportLivesnap(),saved);
             if(bindings.some(row=>row.key==='i'))
                 assert.deepEqual(saved.game.parts.global.gameplayFlags.commandBindings,[binding('i','nothing')]);
-            for(const k of 'Ob'+leave+'\x1b\x1a#redo\ns')assert.deepEqual(b.step(k),a.step(k));
+            const compare=async keys=>{
+                let observation;
+                for(const key of keys){
+                    observation=await a.step(key);
+                    assert.deepEqual(await b.step(key),observation);
+                }
+                return observation;
+            };
+            const start=await compare('Ob'+leave+'\x1b');
+            const searched=await compare('s');
+            assert.ok(searched.turn>start.turn);
+            assert.equal((await compare('\x1a')).turn,start.turn);
+            assert.equal((await compare('#redo\n')).turn,searched.turn);
+            await compare('\x1a.');
             assert.deepEqual(await b.exportLivesnap(),await a.exportLivesnap());
         } finally {b.close();}
     } finally {a.close();}
