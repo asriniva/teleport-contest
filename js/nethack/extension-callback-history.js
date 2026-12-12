@@ -40,6 +40,8 @@ export function createCallbackHistory() {
     function shareScan({key, callback}) {
         const {calls} = callback;
         if (calls.length < 16 || typeof key !== 'string') return;
+        // Keep a short scan from displacing a full map scan for the same event.
+        key += ':' + Math.clz32(calls.length);
         const sample = samples.get(key);
         if (sample) {
             // A shared midpoint aligns a scan even when its prefix changes.
@@ -62,7 +64,6 @@ export function createCallbackHistory() {
             }
         }
         // Only flat, already charged arrays become samples.
-        if (sample && calls.length < sample.length * 0.75) return;
         const slot = sample ? 0 : 64 + 2 * key.length;
         if (bytes + slot <= limit) {
             bytes += slot;

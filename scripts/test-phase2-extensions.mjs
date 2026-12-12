@@ -40,7 +40,8 @@ import { callbackArguments, callbackPlayback, createCallbackHistory } from '../j
 
 {
     const history = createCallbackHistory();
-    const scan = Array.from({length:128}, (_, i) => 'square' + i);
+    const scan = Array.from({length:260}, (_, i) => 'square' + i);
+    const full = Array.from({length:1024}, (_, i) => 'map' + i);
     function record(keys, key = 'event:end_turn') {
         const entry = {key};
         history.begin(entry, {});
@@ -60,7 +61,13 @@ import { callbackArguments, callbackPlayback, createCallbackHistory } from '../j
     replay(entry, keys);
     for (const wrong of [keys.slice(0,1), keys.slice(0,-1), [...keys,'extra'], ['changed','different',...keys.slice(2)]])
         assert.throws(() => replay(entry, wrong), /native replay/);
-    for (let i = 0; i < 4500; i++) assert.ok(record(scan).callback);
+    // A full scan and a local scan share the event but visit different squares.
+    for (let i = 0; i < 4500; i++) {
+        const squares = i % 2 ? scan : full;
+        const recorded = record(squares);
+        assert.ok(recorded.callback);
+        if (i >= 4498) replay(recorded, squares);
+    }
     // Distinct long event names retain separate samples under the same journal budget.
     let exhausted = false;
     for (let i = 0; i < 600 && !exhausted; i++)
