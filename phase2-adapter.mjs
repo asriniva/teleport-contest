@@ -290,27 +290,25 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             if ((!nextKey && !replayPoints.length) || !lastRead?.frame
                 || !matchesBoundary(lastRead, true, history[position].frame, history[position].rng)) return;
         } else {
-            // A level-leave listener rewinds to the boundary before the file write.
-            // Generating many levels can make even a short input prefix expensive to replay.
-            const inactiveLevels = opened?.program.environment.livesnapLevels?.size ?? 0;
-            const priorLevels = replayPoints[0]?.record.game.manifest.levels.length;
-            // Shorten the interval after another four levels have accumulated since the last retained save.
-            const intervalReduction = !knownSelection && priorLevels && inactiveLevels + 1 >= priorLevels + 4 ? checkpointInterval - 24 : 0;
-            const firstInterval = !knownSelection && !inactiveLevels ? checkpointInterval / 2 : checkpointInterval;
-            const periodic = nextPeriodic === undefined ? (!knownSelection && inactiveLevels >= 8 ? 0 : firstInterval)
-                : nextPeriodic - intervalReduction;
-            if (!nextKey || nextKey < (leaving ? nextDeparture : periodic) || (!fork && position !== history.length - 1)) return;
-            if (!leaving && (phase !== 'command' || nextKey !== keys.length)) return;
+            if (!nextKey || (!fork && position !== history.length - 1)) return;
+            if (leaving ? nextKey < nextDeparture : phase !== 'command' || nextKey !== keys.length) return;
         }
         if (!opened || rebuildingScope || rebuildSave
             || parked || (!fork && branchStart !== null) || nextKey !== history[position]?.end) return;
         if (knownSelection) {
-            if (!moduleScope.installed) return;
+            if (!moduleScope.installed || (!exportedText && !leaving && nextKey < (nextPeriodic ?? checkpointInterval))) return;
         } else {
             if (!history[position].options.enabled) return;
-            // On the first level, wait for a possible departure before serializing a periodic checkpoint.
             const env = opened.program.environment;
-            if (!exportedText && !env.livesnapLevels.size && (!key || !mayStartLevelTravel(env, recorderKey(key.charCodeAt(0)), nextKey >= checkpointInterval))) return;
+            const levels = env.livesnapLevels.size;
+            const prior = replayPoints[0]?.record.game.manifest.levels.length;
+            const periodic = nextPeriodic === undefined ? (levels >= 8 ? 0 : checkpointInterval)
+                : nextPeriodic - (prior && levels >= prior + 3 ? checkpointInterval - 24 : 0);
+            // Two new floors can already be costly to replay. Save before the next direct departure.
+            if (!exportedText && (!levels || nextKey < periodic)) {
+                if (levels ? levels <= (prior ?? 1) : nextKey < (nextPeriodic ?? checkpointInterval / 2)) return;
+                if (!key || !mayStartLevelTravel(env, recorderKey(key.charCodeAt(0)), nextKey >= periodic)) return;
+            }
         }
         if (!exportedText) {
             nextDeparture = nextKey + (knownSelection ? 32 : 96);

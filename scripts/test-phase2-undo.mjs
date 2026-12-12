@@ -307,6 +307,21 @@ async function navigate(session, keys) {
     for (const key of keys) result = await session.step(key);
     return result;
 }
+// Only the floor change can capture an early checkpoint. Both discarded trips must leave the same branch.
+{
+    async function branch(trip) {
+        const {session} = await importLivesnap(baseRecord, {...baseRecord.config, historyLimit:5});
+        try {
+            const start = await navigate(session, '\x162\ns\x163\ns');
+            const tip = await navigate(session, trip + 's');
+            restored(await navigate(session, '2' + ctrlZ), start);
+            restored(await navigate(session, '#redo 2\n'), tip);
+            restored(await navigate(session, '2' + ctrlZ), start);
+            return [await session.step('.'), await session.step('s'), await session.exportLivesnap()];
+        } finally { await session.close(); }
+    }
+    assert.deepEqual(await branch('\x164\n'), await branch('\x12'));
+}
 // No-op navigation must discard the command hook's private changes as well as api.state.
 {
     const record = structuredClone(quendor), mod = record.config.jsModules[0];
