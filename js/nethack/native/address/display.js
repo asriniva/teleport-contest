@@ -2030,6 +2030,7 @@ function flush_screen(cursor_on_u)
             glyphSlot = C.display_address_glyphinfo_glyph(background);
         }
         if (!nativeFrame) allocateBackground();
+        let plainFrame = nativeFrame && C.display_read_win_settings_map_frame_color(C.display_address_instance_globals_w_wsettings(C.gw)) === 8;
 
         for (let y = 0; y < 21; y++) {
             let x = C.readInt16At(start + y * 2);
@@ -2038,7 +2039,7 @@ function flush_screen(cursor_on_u)
                 let frame;
                 if (nativeFrame) {
                     // TTY displays the frame color. Other ports receive the full background glyph.
-                    frame = backgroundFrameColor(x, y);
+                    frame = plainFrame ? 8 : backgroundFrameColor(x, y);
                 } else {
                     get_bkglyph_and_framecolor(x, y, glyphSlot, frameColor);
                     frame = C.display_read_glyphinfo_framecolor(background);
@@ -2050,6 +2051,7 @@ function flush_screen(cursor_on_u)
                     if (!nativeFrame || !C.printGlyphFrame(C.display_read_window_procs_win_print_glyph(C.windowprocs),
                         C.mapWindowIdentifier(), x, y, foreground, frame)) {
                         if (nativeFrame) {
+                            plainFrame = false; // A custom window callback can change the settings.
                             if (!background) allocateBackground();
                             get_bkglyph_and_framecolor(x, y, glyphSlot, frameColor);
                         }
