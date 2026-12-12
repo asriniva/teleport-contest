@@ -74,7 +74,7 @@ export function captureCommand(program) {
     const overflow = arena.overflow, end = memory.end;
     const before = captureHeapRange(memory, 0, arena.base, memory.commandPages?.before);
     const after = captureHeapRange(memory, arena.base + arena.capacity, end, memory.commandPages?.after);
-    memory.commandPages = { before, after };
+    const pages = memory.commandPages = { before, after };
     const previous = memory.commandAllocationChanges;
     const unchanged = previous && !previous.added.size && !previous.resized.size;
     const live = unchanged ? previous.live : new Map(memory.live);
@@ -139,6 +139,7 @@ export function captureCommand(program) {
         }
         restoreHeapRange(memory, 0, before);
         restoreHeapRange(memory, arena.base + arena.capacity, after);
+        memory.commandPages = pages;
         memory.HEAPU8.fill(0, end, memory.end);
         memory.end = end;
         for (let i = staticCount; i < statics.length; i++) {

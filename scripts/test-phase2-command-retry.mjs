@@ -259,11 +259,17 @@ const heap=env.memory, blockSize=65536, addr=heap.malloc(blockSize);
     const arena=env.transport.commandLiteralArena();
     const base=addr<arena.base?0:arena.base+arena.capacity;
     const edge=base+(Math.floor((addr-base)/16384)+1)*16384;
+    const page=()=>heap.commandPages[base?'after':'before'][(edge-base)/16384];
+    const originalPage=page();
     for(const at of [addr,edge-1,edge,edge+1,end-1])heap.HEAPU8[at]^=255;
     const changed=heap.HEAPU8.slice(addr,end), redo=captureCommand(program);
-    for(const [restore,expected] of [[undo,prior],[redo,changed],[undo,prior]]){
+    const changedPage=page();
+    assert.notEqual(originalPage,changedPage);
+    for(const [restore,expected,saved] of [[undo,prior,originalPage],[redo,changed,changedPage],[undo,prior,originalPage]]){
         assert.ok(restore());
         assert.deepEqual(heap.HEAPU8.slice(addr,end),expected);
+        captureCommand(program);
+        assert.ok(page()===saved, 'Reused the restored page');
     }
 }
 const originalBlock=heap.live.get(addr);
