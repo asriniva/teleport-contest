@@ -7,6 +7,31 @@ const load = async path => JSON.parse(await readFile(new URL('../phase2/example/
 const example = await load('session.json');
 const base = await load('base.livesnap.json');
 {
+    const id = 'probe', entry = 'index.mjs';
+    const files = {'module.json':JSON.stringify({id,entry,name:'Probe',version:1,description:'',defaultEnabled:true}),
+        [entry]:`export const content = {namespace:'probe',objects:[
+            {id:'probe:fruit',like:'slime mold',name:'probe fruit'},
+            {id:'probe:corpse',like:'corpse',name:'probe corpse'}]};
+            export function install() {}`};
+    const start = await createSession({...base.config,jsModules:[{id,entry,files}],
+        nethackrc:base.config.nethackrc+'\nOPTIONS=mods:probe\n'});
+    let save;
+    try {
+        let obs = start.observation;
+        for (let i=0; i<12 && obs.phase==='prompt'; i++) obs = await start.session.step(' ');
+        save = await start.session.exportLivesnap();
+    } finally { await start.session.close(); }
+    const global = save.game.parts.global;
+    for (const appearance of [{kind:'object',value:'mod:probe:corpse',objectSpecies:'kitten'},
+        {kind:'object',value:'mod:probe:fruit',fruit:global.staticOverlays.fruits[0].id}]) {
+        global.hero.polymorph.appearance = appearance;
+        const {session} = await importLivesnap(save);
+        try {
+            assert.deepEqual((await session.exportLivesnap()).game.parts.global.hero.polymorph.appearance,appearance);
+        } finally { await session.close(); }
+    }
+}
+{
     const {session} = await createSession({seed:2026,datetime:'20260115120000',tzOffset:0,
         nethackrc:'OPTIONS=name:Explorer,role:Valkyrie,race:human,gender:female,align:neutral\n'
             +'OPTIONS=playmode:debug,!tutorial,!autopickup,suppress_alert:3.4.3,symset:DECgraphics,msg_window:combination,msghistory:20\n'});
