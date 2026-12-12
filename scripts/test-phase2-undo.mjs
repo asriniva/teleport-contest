@@ -102,6 +102,23 @@ try {
 } finally { rebound.session.close(); }
 // A saved key layout can differ from the rc file after an in-game option change.
 const baseRecord = JSON.parse(readFileSync(new URL('../phase2/example/base.livesnap.json', import.meta.url)));
+{
+    const record = structuredClone(baseRecord);
+    record.game.parts.global.gameplayFlags.commandBindings = [{key:'~',command:'#'}, {key:'#',command:'nothing'}];
+    const {session} = await importLivesnap(record);
+    try {
+        const start = session.step('s'), tip = session.step('.');
+        for (let i = 0; i < 2; i++) {
+            restored(play(session,'~undo\n'),start);
+            restored(play(session,'~redo\n'),tip);
+        }
+        restored(play(session,'~undo\n'),start);
+        restored(play(session,'~redx\x1b\x1b'),start);
+        const branch = session.step('s');
+        restored(play(session,'~redo\n'),branch);
+        assert.equal((await session.exportLivesnap()).game.parts.global.hero.conduct.reserved1,1);
+    } finally { await session.close(); }
+}
 // Drop everything, then resume with the schema default for an empty inventory.
 {
     const {session} = await importLivesnap(baseRecord);

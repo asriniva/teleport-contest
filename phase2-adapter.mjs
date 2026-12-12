@@ -552,7 +552,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         navigation.delta = history[position].options.enabled ? (action === 'undo' ? -count : count) : 0;
         if (editorFrames) {
             const point = history[position], text = keys.slice(point.end);
-            if (/^#(?:(?:undo|redo)(?: +[0-9]+)?[\n\r]|[\n\r\x1b])$/i.test(text) && editorFrames.length === text.length - 1) {
+            if (/^(?:(?:undo|redo)(?: +[0-9]+)?[\n\r]|[\n\r\x1b])$/i.test(text.slice(1)) && editorFrames.length === text.length - 1) {
                 editors.delete(point);
                 editors.set(point, {point, text, frames: editorFrames, delta: navigation.delta});
                 if (editors.size > 4) editors.delete(editors.keys().next().value);
@@ -699,7 +699,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         invalidateRetry();
         const point = history[position];
         // Parking during a binary-file replay allocates another checkpoint and can force the same replay again.
-        if (!rebuildSave && editorFrames && point && (point.end === keys.length - 1 || keys[point.end] === '#'))
+        if (!rebuildSave && editorFrames && point && (point.end === keys.length - 1 || editorFrames.length))
             checkedRead = { command: true, frame: point.frame, rng: point.rng, offset: point.end, park: true, optional: true };
         nextKey = 0;
         alteredAllocationLayout = rebuildSave = false;
@@ -950,7 +950,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         if (editorFrames) {
             const point = history[position], length = keys.length - point.end;
             if (phase === 'prompt' && !preview && length === editorFrames.length + 1 && length <= 20
-                && keys[point.end] === '#' && turn === point.turn && !bytes.length
+                && (keys[point.end] === '#' || program.environment.resumeLineInput?.extendedCommand) && turn === point.turn && !bytes.length
                 && !frames.some(entry => entry.animation)
                 && (!storage || (files ??= JSON.stringify(program.environment.captureFiles(opened.baseline))) === point.files))
                 editorFrames.push(frame);
