@@ -410,7 +410,14 @@ export function transferWorld(environment, saved, extensions) {
         else {wire.type=branchTypes[b.type];wire.endOrientation=b.end1_up?'endpoint A upward':'endpoint B upward';}
         for(const [key,loc] of [['endpointA',b.end1],['endpointB',b.end2]]){
             if(writing){
-                if(wire[key].kind==='unplaced'){loc.dnum=names.length;loc.dlevel=0;}
+                if(wire[key].kind==='unplaced'){
+                    loc.dnum=names.length;loc.dlevel=0;
+                    // Floating Knox keeps its original main-dungeon level for named level teleport.
+                    if(key==='endpointA' && wire.endpointB.kind==='level' && wire.endpointB.level===dungeon.levelAnchors.knox){
+                        const knox=topology.d_knox_level;
+                        loc.dlevel=svd.dungeons[knox.dnum].depth_start+knox.dlevel-ordered[0].depthStart;
+                    }
+                }
                 else writeLevel(loc,wire[key].level);
             }else wire[key]=loc.dnum>=names.length?{kind:'unplaced'}:{kind:'level',level:readLevel(loc)};
         }

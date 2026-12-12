@@ -7,6 +7,18 @@ const load = async path => JSON.parse(await readFile(new URL('../phase2/example/
 const example = await load('session.json');
 const base = await load('base.livesnap.json');
 {
+    const {session} = await importLivesnap(base);
+    try {
+        assert.equal((await advance(session,'\x16Fort Ludios\n ')).phase,'command');
+        const arrived = await session.exportLivesnap();
+        assert.equal(arrived.game.manifest.currentLevel,'level:20');
+        await session.step('\x1a');
+        assert.deepEqual(await session.exportLivesnap(),base);
+        await advance(session,'#redo\n');
+        assert.deepEqual(await session.exportLivesnap(),arrived);
+    } finally { await session.close(); }
+}
+{
     const {session}=await createSession({seed:5068, datetime:'20260502120000', tzOffset:0,
         nethackrc:'OPTIONS=name:wizard,role:Wizard,race:human,gender:male,align:neutral,playmode:debug\n'
             +'OPTIONS=!autopickup,!legacy,!tutorial,symset:Enhanced1\nOPTIONS=disclose:-i -a -v -g -c -o\nOPTIONS=color\n'});
