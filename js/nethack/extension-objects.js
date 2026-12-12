@@ -244,5 +244,5 @@ export function extensionObjectActions(env, G, views, objectView, monsterView, o
         else if (obj.where===layouts.nhlobj.OBJ_FLOOR) call('newsym',obj.ox,obj.oy);
         return true;
     }
-    return {sendObject,createObject,prepareMonster,createMonster,setLock,consume,markPrize,monsterTake,monsterStow};
+    return {findIn,sendObject,createObject,prepareMonster,createMonster,setLock,consume,markPrize,monsterTake,monsterStow};
 }

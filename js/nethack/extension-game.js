@@ -56,7 +56,6 @@ export function extensionGame(env, scope = {}) {
         const m=monByID(id);
         return m && monsterKey(m)?.startsWith('mod:'+owner+':') ? m : null;
     }
-    const objByID = id => chain(level.objlist,'nobj').find(obj => obj.o_id === id);
     const currentBranch = () => u.uz.dnum === G('svd').dungeon_topology.d_sokoban_dnum
         ? [...installed().definitions.values()].find(def => def.nativeRole === 'sokoban') : undefined;
     const floorId = def => def?.levels[def.levels.length-u.uz.dlevel]?.id ?? null;
@@ -64,8 +63,7 @@ export function extensionGame(env, scope = {}) {
     function hero(oid) {
         const {dnum,dlevel} = u.uz, svd = G('svd'), topology = svd.dungeon_topology;
         const def = currentBranch();
-        const inventory = chain(G('gi').invent,'nobj');
-        const carries = items => items.some(o=>o.o_id === oid || carries(chain(o.cobj,'nobj')));
+        const inventory = G('gi').invent;
         const name = text(svd.dungeons[dnum].dname.address);
         const sanctum = topology.d_sanctum_level;
         let zone = null;
@@ -75,9 +73,9 @@ export function extensionGame(env, scope = {}) {
         else if (dnum === topology.d_sokoban_dnum && !def) zone = 'sokoban';
         return {x:u.ux,y:u.uy,...env.extensionHeroSenses(),dex:call('acurr',3),cha:call('acurr',5),
             female:!!G('flags','struct flag').female,role:text(G('gu').urole.name.m),
-            inventory:inventory.map(o=>({...object(o),lit:!!o.lamplit})),amulet:!!u.uhave.amulet,
+            inventory:chain(inventory,'nobj').map(o=>({...object(o),lit:!!o.lamplit})),amulet:!!u.uhave.amulet,
             level:floorId(def),dungeon:name,
-            place:`dungeon:${dnum}:${dlevel}`,zone, ...(oid!=null&&{carries:carries(inventory)})};
+            place:`dungeon:${dnum}:${dlevel}`,zone, ...(oid!=null&&{carries:!!findIn(inventory,oid)})};
     }
     function refreshMovedLight(m) {
         const lights = G('gl').light_base;
@@ -227,7 +225,7 @@ export function extensionGame(env, scope = {}) {
         }
         return lines;
     }
-    const {prepareMonster,...objectActions} = extensionObjectActions(env,G,V,object,monster,ownedMonster);
+    const {findIn,prepareMonster,...objectActions} = extensionObjectActions(env,G,V,object,monster,ownedMonster);
     const {floatingAt,isLit,getmap,canSee,...mapActions}=extensionMap(env);
     const ops = {
         runtimeDes:op=>runtimeDes(env,G,op),
@@ -325,7 +323,8 @@ export function extensionGame(env, scope = {}) {
         pline(message) { call('pline',env.services.literal('%s'),env.services.literal(encodeNativeText(message))); },
         step:(...args)=>moveMonster(...args,true),shove:(...args)=>moveMonster(...args,false),
         moveObject(id,x,y) {
-            const o = objByID(id);
+            let o = level.objlist;
+            while (o && o.o_id !== id) o = o.nobj;
             if(!o||!inMap(x,y)||level.locations[x][y].typ<enumIndex('terrain','door'))return false;
             if(o.otyp===layouts.mkobj.BOULDER || ['uball','uchain'].some(name=>
                 env.memory.view.getBigUint64(env.requireGlobal(name),true)===BigInt(Number(o))))return false;
