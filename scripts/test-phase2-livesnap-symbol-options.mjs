@@ -66,7 +66,7 @@ try{
     record.config.nethackrc=base.config.nethackrc+'\nOPTIONS=glyph:G_sink:U+2666/green\n';
     glyphCopy=await importLivesnap(record);
     assert.deepEqual((await glyphCopy.session.exportLivesnap()).game.parts.presentation.displayOptions,display);
-    for(const key of ':i\x1b..')assert.deepEqual(await glyphCopy.session.step(key),await glyphGame.session.step(key));
+    for(const key of '\x06   \x12:i\x1b..')assert.deepEqual(await glyphCopy.session.step(key),await glyphGame.session.step(key));
 }finally{
     await glyphGame.session.close();
     await glyphCopy?.session.close();

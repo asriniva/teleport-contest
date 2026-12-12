@@ -399,6 +399,9 @@ export function writePresentation(env, presentation, global, writeSlot) {
         symbolsChanged=true;
     }
     if(transferSymbolOptions(env,d,true) || symbolsChanged || G('gc').currentgraphics!==activeSet)call('assign_graphics',activeSet);
+    // reglyph_darkroom also rewrites remembered tiles, which already came from the save.
+    const {S_darkroom,S_room,SYM_OFF_X,SYM_NOTHING}=layouts.symbols, symbols=G('gs').showsyms;
+    symbols[S_darkroom]=symbols[global.gameplayFlags.darkRoom && i.wc_color ? S_room : SYM_OFF_X+SYM_NOTHING];
     if(global.gameplayFlags.terrainStatus)call('classify_terrain');
     call('status_initialize',1); // Reassess fields after restoring options and polymorph.
     const drawn = presentation?.drawnGlyphs;
