@@ -395,6 +395,8 @@ for (const field of ['reserved2', 'reserved3', 'reserved4']) {
         [[{...spell, knowledge: 4294967297}], /spell knowledge outside native range/],
         [[{...spell, level: 65537}], /spell level outside native range/],
         [[{...spell, spell: 'strange object'}, spell], /empty learned spell/],
+        ...['long sword', 'spellbook of blank paper', 'novel', 'spellbook of Book of the Dead'].map(type =>
+            [[{...spell, spell:type}], /learned spell type/]),
         [Array(43).fill(spell), /spell list length/],
     ]) {
         const record = structuredClone(base);

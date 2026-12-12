@@ -165,10 +165,12 @@ export function transferHero(environment, saved, entities, suspended) {
     const spellbook = suspended?.gmst_spl_book ?? global('svs','struct instance_globals_saved_s').spl_book;
     if(writing){
         if (hero.spells.length >= spellbook.length) throw Error('Invalid Livesnap spell list length');
+        const firstSpell = enumIndex('object', 'spellbook of dig'), blankPaper = enumIndex('object', 'spellbook of blank paper');
         for(let i=0;i<spellbook.length;i++){
             const spell=hero.spells[i], slot=spellbook[i];
             slot.sp_id=spell ? enumIndex('object',spell.spell) : 0;
             if (spell && !slot.sp_id) throw Error('Invalid Livesnap empty learned spell');
+            if (spell && (slot.sp_id < firstSpell || slot.sp_id >= blankPaper)) throw Error('Invalid Livesnap learned spell type');
             writeNumber(slot, 'sp_lev', spell?.level ?? 0, 'spell level');
             writeNumber(slot, 'sp_know', spell?.knowledge ?? 0, 'spell knowledge');
         }
