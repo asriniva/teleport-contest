@@ -9,10 +9,12 @@ import { callbackArguments, callbackPlayback, createCallbackHistory } from '../j
     const square = [17, 4], custom = Object.assign([...square], {toJSON: () => 'custom'});
     const indexed = Object.assign([23,7], {[Symbol.iterator]() { throw Error('JSON reads by index'); }});
     for (const args of [square, custom, indexed, [79,20], [0,0], [-0,0], [-1,4], [80,4], [17,21], [null,4], [1], []])
-        assert.equal(callbackArguments('objects_at', args), args.length ? JSON.stringify(args) : '');
+        assert.equal(callbackArguments(args), args.length ? JSON.stringify(args) : '');
     history.begin(entry, {});
     for (const result of [[], [], [{contents:[1]}], [{contents:[1]}], null, undefined])
         history.host('fixture', 'objects_at', square, result);
+    history.host('fixture', 'monsterAt', square, {id: 7});
+    history.host('fixture', 'map.getmap', square, {mapchr: '.'});
     const hero = {x: 2, inventory: [{oid: 1, called: 'egg'}]};
     history.host('fixture', 'hero', [], hero);
     history.host('fixture', 'hero', [], hero);
@@ -25,6 +27,8 @@ import { callbackArguments, callbackPlayback, createCallbackHistory } from '../j
     assert.deepEqual(next(), [{contents:[1]}]);
     assert.equal(next(), null);
     assert.equal(next(), undefined);
+    assert.deepEqual(playback.consume('fixture', 'monsterAt', '[17,4]'), {id: 7});
+    assert.deepEqual(playback.consume('fixture', 'map.getmap', '[17,4]'), {mapchr: '.'});
     const seen = playback.consume('fixture', 'hero', '');
     seen.x = 9;
     seen.inventory[0].called = null;

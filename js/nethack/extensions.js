@@ -86,7 +86,7 @@ function routeMethods(api, current, scope, id, prefix = '') {
                     || Number.isSafeInteger(arg) && !Object.is(arg, -0)));
             if (scope.playback) {
                 if (!supported) scope.playback.unsupported();
-                const result = scope.playback.consume(id, method, callbackArguments(method, args));
+                const result = scope.playback.consume(id, method, callbackArguments(args));
                 return asynchronous ? Promise.resolve(result) : result;
             }
             if (!supported) scope.history?.discard();
