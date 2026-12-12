@@ -12,7 +12,7 @@ import { readCurrentLevel } from './livesnap-level.js';
 import { emptyExtrasExtension, readEntities } from './livesnap-entities.js';
 import { decodeNativeText,delayedShapeChanges,enums,enumKey,gameGlobals,readRng } from './livesnap-state.js';
 import { overviewFallbackExtension, transferWorld } from './livesnap-world.js';
-import { readQueues } from './livesnap-queues.js';
+import { collectTimers, readQueues } from './livesnap-queues.js';
 import { readContext, trapSettingExtension } from './livesnap-context.js';
 import { configOptionsExtension, crashOptionsExtension, readCrashOptions, ttyOptionsExtension, mapOptionsExtension, readMapOptionState, readOptions, readWizardOptions, wizardOptionsExtension } from './livesnap-options.js';
 import { readHistory,readPresentation } from './livesnap-presentation.js';
@@ -122,15 +122,12 @@ export function serializeLivesnap(program,config,{inputSequence=0,screen,omitIna
     if(suspension || hungerWarningCompleted)global.tutorial={hungerWarningCompleted,suspension};
     const batches=[queues,...[...parts.values()].filter(p=>p.levelId!==levelId)
         .sort((a,b)=>a.identity.ledger-b.identity.ledger).map(p=>env.livesnapQueues?.get(p.levelId)).filter(Boolean)];
+    collectTimers(global,batches);
     for(const batch of batches){
         if(batch.emptyEntityExtras)for(const id of batch.emptyEntityExtras)emptyEntityExtras.push(id);
         if(batch.billObjects?.length){
             Object.assign(global.entities.objects??={},batch.billRecords);
             (global.ordering.billObjects??=[]).push(...batch.billObjects);
-        }
-        if(batch.timerQueue.length){
-            Object.assign(global.entities.timers??={},batch.timers);
-            (global.scheduler.timerQueue??=[]).push(...batch.timerQueue);
         }
         if(batch.lights.length)(global.ordering.lightSources??=[]).push(...batch.lights);
     }

@@ -1684,6 +1684,38 @@ await resumedScript.session.close();
         assert.deepEqual(parts[level.levelId].entities.traps[id], trap);
         assert.deepEqual(parts.global.entities.timers[tid].target, target);
     } finally { await session.close(); }
+    // A bones timer can have the receiving game's next ID. Lighting a lamp then reuses it.
+    const collision=structuredClone(record), globals=collision.game.parts.global;
+    globals.identity.nextTimer=tid.slice(6);
+    const highest='timer:18446744073709551615', alias='timer:18446744073709551614';
+    globals.entities.timers[highest]={...globals.entities.timers[tid],id:highest,target:{...target,position:[5,5]}};
+    globals.scheduler.timerQueue.push(highest);
+    const running=await importLivesnap(collision), ext='org.nethack.timer-identities';
+    try {
+        await advance(running.session,'\x17oil lamp\n');
+        const unlit=await running.session.exportLivesnap();
+        const lamp=Object.values(unlit.game.parts.global.entities.objects).find(obj=>obj.type==='oil lamp');
+        await advance(running.session,'a'+lamp.inventoryLetter);
+        const lit=await running.session.exportLivesnap(), {global}=lit.game.parts;
+        assert.ok(lit.game.manifest.requirements.includes(ext));
+        assert.deepEqual(global.extensions[ext],{[alias]:tid});
+        assert.deepEqual(global.scheduler.timerQueue,[tid,alias,highest]);
+        assert.equal(global.entities.timers[alias].action,'melt ice');
+        assert.equal(global.entities.timers[tid].action,'burn object');
+        await running.session.step('\x1a');
+        assert.deepEqual(await running.session.exportLivesnap(),unlit);
+        await advance(running.session,'#redo\n');
+        assert.deepEqual(await running.session.exportLivesnap(),lit);
+        const copy=await importLivesnap(lit);
+        try {
+            assert.deepEqual(await copy.session.exportLivesnap(),lit);
+            for(const key of '#timeout\n ')assert.deepEqual(await copy.session.step(key),await running.session.step(key));
+        } finally { await copy.session.close(); }
+        for(const invalid of [{[alias]:alias},{[alias]:'timer:999'},{}]){
+            global.extensions[ext]=invalid;
+            await assert.rejects(()=>importLivesnap(lit),/timer identity alias/);
+        }
+    } finally { await running.session.close(); }
     for(const [row,field] of [[trap,'launchPosition'],[trap,'secondaryLaunchPosition'],[target,'position']]){
         const before = row[field];
         row[field] = [before[0],65536+before[1]];
