@@ -1,7 +1,7 @@
 import { createNativeRecordViews } from './native/record-views.js';
 import { nativeSpelling } from './livesnap-world.js';
 import { readSavedTerrain, writeSavedTerrain } from './livesnap-level.js';
-import { enums, enumIndex, enumKey, gameGlobals, decodeNativeText, encodeNativeText, savedLedger } from './livesnap-state.js';
+import { enums, objectTypes, enumIndex, enumKey, gameGlobals, decodeNativeText, encodeNativeText, savedLedger } from './livesnap-state.js';
 
 const losses = ['none', 'other', 'dropped', 'stolen', 'destroyed'];
 const speeds = ['normal', 'slowed', 'fast'];
@@ -128,7 +128,7 @@ export function typeKey(env,group,index){
 
 function objectState(env, c, row, placement, writing, commandContext) {
     const ext=env.extensions?.installed, base=ext?.baseKey('object',row.type)??row.type;
-    const def = writing ? enums.object.find(obj => obj.key === base) : (env.extensionTypes?.find('object',c.otyp) ?? enums.object.find(obj => obj.cIndex === c.otyp));
+    const def = writing ? objectTypes.byKey.get(base) : (env.extensionTypes?.find('object',c.otyp) ?? objectTypes.byIndex.get(c.otyp));
     if (!def) unsupported('object type');
     if (writing) {
         c.otyp = env.extensionTypes?.find('object',row.type)?.cIndex ?? def.cIndex;

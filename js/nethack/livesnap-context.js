@@ -272,8 +272,7 @@ export function writeContext(env, global, entities) {
         c.achieveo[field]=id(s.achievementTracking[key+'Prize']);
         const prizeType = s.achievementTracking[key+'PrizeType'];
         if (!c.achieveo[field] && prizeType != null) throw TypeError('Livesnap '+key+' prize type without an object identity');
-        c.achieveo[type]=c.achieveo[field] ? (env.extensionTypes?.find('object',prizeType) ??
-            enums.object.find(a=>a.key===prizeType)).cIndex : 0;
+        c.achieveo[type]=c.achieveo[field] ? typeIndex(env,'object',prizeType) : 0;
     }
     scalars(c.lifelist,s.lifeLists,{seenUpClose:'total_seen_upclose',photographed:'total_photographed'});
     scalars(G('gm'),s,{makeObjectTrapWarningCount:'mkot_trap_warn_count'});

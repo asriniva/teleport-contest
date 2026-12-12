@@ -1,6 +1,6 @@
 // Gameplay object operations use the same native instances as inventory and Livesnap.
 import { resolveBranchLevel } from './extension-travel.js';
-import { enums } from './livesnap-state.js';
+import { enums, objectTypes } from './livesnap-state.js';
 import layouts from '../wasm/tu-layouts.json' with {type:'json'};
 
 export function extensionObjectActions(env, G, views, objectView, monsterView, ownedMonster) {
@@ -44,7 +44,7 @@ export function extensionObjectActions(env, G, views, objectView, monsterView, o
         if (!types) return false;
         function remnantSpecies(otyp,species) {
             return types.find('monster',species)
-                && ['corpse','statue','figurine','egg','tin'].includes(enums.object.find(row=>row.cIndex===otyp)?.stateKind);
+                && ['corpse','statue','figurine','egg','tin'].includes(objectTypes.byIndex.get(otyp)?.stateKind);
         }
         function moduleMonster(mon) {
             if (!mon) return false;
@@ -132,7 +132,7 @@ export function extensionObjectActions(env, G, views, objectView, monsterView, o
         if (!spec || typeof spec.id !== 'string') throw TypeError('Missing object id');
         const types=env.extensionTypes;
         let type=types?.find('object','mod:'+spec.id)
-            ?? enums.object.find(row => row.key === spec.id);
+            ?? objectTypes.byKey.get(spec.id);
         if (!type && spec.id && !spec.id.includes(':')) {
             const descriptors=env.requireGlobal('obj_descr'), size=env.ctypes.size('struct objdescr');
             type=enums.object.find(({cIndex})=>{
@@ -234,7 +234,7 @@ export function extensionObjectActions(env, G, views, objectView, monsterView, o
         if (!['locked','unlocked','broken'].includes(lock) || (known!=null && typeof known!=='boolean'))
             throw TypeError('Invalid box lock');
         const obj=findObject(id), type=obj && env.extensionTypes?.find('object',obj.otyp);
-        if (!type || !type.key.startsWith('mod:'+owner+':') || !['large box','chest'].includes(enums.object[type.baseIndex]?.key)) return false;
+        if (!type || !type.key.startsWith('mod:'+owner+':') || !['large box','chest'].includes(objectTypes.byIndex.get(type.baseIndex)?.key)) return false;
         obj.olocked=Number(lock==='locked'); obj.obroken=Number(lock==='broken');
         if (known!=null) obj.lknown=Number(known);
         if (obj.where===layouts.nhlobj.OBJ_INVENT) call('update_inventory');
