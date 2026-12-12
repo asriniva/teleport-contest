@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {importLivesnap} from '../phase2-adapter.mjs';
+import {createSession,importLivesnap} from '../phase2-adapter.mjs';
 
 const fixture = JSON.parse(await readFile(new URL('../phase2/example/quendor.livesnap.json',import.meta.url)));
 {
@@ -263,4 +263,41 @@ try {
         .find(mon=>mon.species==='mod:quendor:canary');
     assert.ok(canary);
 } finally {await bird.session.close();}
-console.log('Monster placement, thief pursuit, prize migration and native taming passed.');
+
+// A mimic can retain the type of an object long after the object leaves the level.
+{
+    const config={...fixture.config,nethackrc:'OPTIONS=name:Explorer,role:Valkyrie,race:human,gender:female,align:neutral,playmode:debug,!tutorial,!autopickup,!mail,pettype:none,mods:quendor\n'};
+    const game=await createSession(config);
+    let floor, view=game.observation;
+    try {
+        for(let n=0;n<25 && view.phase==='prompt';n++)view=await game.session.step(' ');
+        assert.equal(view.phase,'command');
+        for(const key of '\x164\n')view=await game.session.step(key);
+        for(let n=0;n<25 && view.phase==='prompt';n++)view=await game.session.step(' ');
+        assert.equal(view.phase,'command');
+        floor=await game.session.exportLivesnap();
+    } finally {await game.session.close();}
+    floor.game.parts.global.hero.properties.petrification.intrinsic='1';
+    const level=floor.game.parts[floor.game.manifest.currentLevel];
+    const mimic=Object.values(level.entities.monsters).at(-1);
+    mimic.species='small mimic';
+    for(const [value,canSave] of [['mod:quendor:folded_raft',false],['large box',true]]){
+        mimic.appearance={kind:'object',value};
+        let files,offered=false;
+        const storage={getItem:()=>null,setItem:(_,text)=>{files=JSON.parse(text).files;}};
+        const {session}=await importLivesnap(floor,config,{storage});
+        try {
+            view=await session.step('h');
+            for(let n=0;n<40 && view.phase!=='terminal';n++){
+                const text=view.screen.cells[0].map(cell=>cell.ch).join('');
+                offered ||= text.includes('Save bones?');
+                const answer=/Die\?|Save bones\?/.test(text)?'y':/\[[yn]/.test(text)?'n':' ';
+                view=await session.step(view.phase==='command'?'l':answer);
+            }
+            assert.equal(view.phase,'terminal');
+        } finally {await session.close();}
+        assert.equal(offered,canSave);
+        assert.equal(Object.keys(files).some(path=>path.includes('/bonD0.4')),canSave);
+    }
+}
+console.log('Monster placement, thief pursuit, prize migration, native taming and mimic bones checks passed.');
