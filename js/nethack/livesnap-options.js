@@ -35,6 +35,15 @@ export function writeCrashOptions(env, state) {
     if (Object.hasOwn(state,'crash_urlmax')) gc.crash_urlmax=state.crash_urlmax;
 }
 
+// A completed menu clears visual requests, even without a confirmation.
+export function menuToggles({commandContext,history}) {
+    const messages=history.pendingMessage?.text.split('  ').map(text=>/^'([a-z_]+)' option toggled (on|off)\.$/.exec(text));
+    const confirmed=messages?.every(Boolean);
+    if(commandContext.repeatCommand?.some(({kind,command})=>kind==='command' &&
+        (command==='options'||command==='optionsfull'||(confirmed && command==='toggle'))))
+        return confirmed ? Object.fromEntries(messages.map(([,name,value])=>[name,value==='on'])) : {};
+}
+
 export function readMapOptionState(env) {
     const G=gameGlobals(env), options=G('go');
     return {backgroundColors:Boolean(G('iflags','struct instance_flags').bgcolors),
@@ -152,9 +161,9 @@ function coveredSlot(env, byte) {
     return slot < 0 || keys.lastIndexOf(byte)!==slot ? 0 : env.requireGlobal('cmd.reset_commands.back_dir_cmd') + 8 * slot;
 }
 
-export function readOptions(env, extensions) {
+export function readOptions(env, extensions, toggles) {
     const G=gameGlobals(env), f=G('flags','struct flag'), i=G('iflags','struct instance_flags');
-    if(extensions && env.configuredSounds!==undefined && Boolean(i.sounds)!==env.configuredSounds)
+    if(extensions && env.configuredSounds!==undefined && Boolean(i.sounds)!==(toggles?.sounds ?? env.configuredSounds))
         extensions[soundOptionExtension]={enabled:Boolean(i.sounds)};
     const text=a=>env.memory.readString(a.address);
     const classes=a=>Array.from(text(a),c=>enumKey('objectClass',c.charCodeAt(0)));
