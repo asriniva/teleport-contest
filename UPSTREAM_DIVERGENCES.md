@@ -1,5 +1,9 @@
 ## Active Phase II profile and validation
 
+**Reuse empty Undo allocation trackers.** In the workspace `js/nethack/command-checkpoint.js`, unchanged allocation snapshots previously created a new tracker, Set and Map on every capture. Reuse the empty tracker while retaining only its live blocks and sizes in each checkpoint. Restoring a different baseline installs a fresh tracker. In `js/c-runtime/heap.js`, ignore same-size reallocations after zero-size handling and invalidate tracking when a freed address predates the snapshot.
+
+The regression in `scripts/test-phase2-command-retry.mjs` checks reuse after a same-size request and balanced allocation before shrinking, replacing and branching. In 200 redraw/search inputs followed by counted Undo, Redo and a branch, distinct tracker counts fell from 51 to 1 for Base and 202 to 2 for Quendor. Observations and final Livesnaps matched the parent. This measures allocation counts only. All four unscored examples passed.
+
 **Serializer live-view test coverage.** The synthetic host in `scripts/test-c-runtime-live-views.mjs` lacked the production boundSerializer lookup and threw before comparing callbacks. Supply direct callbacks for tokens 11 and 33 and require only token 22 to use generic dispatch in the optimized host. The test compares retained callbacks, reassignment and memory growth with the generic host. This changes no engine code and does not establish native save parity.
 
 **Prompted extension callbacks during Undo and Redo.** In the workspace JS host (`js/nethack/extension-game.js`), the private command journal groups adjacent state writes from one module. Replay applies every key and value in order, including repeated keys. A prompt, another operation or another module's write starts a separate group. This reduces the number of records copied when an extension callback resumes. The change affects in-session replay and leaves the portable save format intact.

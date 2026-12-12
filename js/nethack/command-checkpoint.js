@@ -44,6 +44,11 @@ function copyRngState(state) {
     return {...state, rnglist};
 }
 
+function trackAllocations(memory, live = new Map(memory.live),
+    sizes = Uint32Array.from(live.values(), block => block.size)) {
+    return memory.commandAllocationChanges = { live, sizes, added: new Set(), resized: new Map() };
+}
+
 export function captureCommand(program) {
     const env = program.environment, { memory, filesystem } = env;
     // The first monster move can initialize the trap-note buffer after a portable import.
@@ -74,12 +79,9 @@ export function captureCommand(program) {
     const after = captureHeapRange(memory, arena.base + arena.capacity, end, memory.commandPages?.after);
     const pages = memory.commandPages = { before, after };
     const previous = memory.commandAllocationChanges;
-    const unchanged = previous && !previous.added.size && !previous.resized.size;
-    const live = unchanged ? previous.live : new Map(memory.live);
-    const sizes = unchanged ? previous.sizes : Uint32Array.from(live.values(), block => block.size);
+    const { live, sizes } = previous && !previous.added.size && !previous.resized.size
+        ? previous : trackAllocations(memory);
     const free = copyFreeList(memory.available);
-    const trackAllocations = () => ({ live, sizes, added: new Set(), resized: new Map() });
-    memory.commandAllocationChanges = trackAllocations();
     const rng = env.state('rnd'), randomState = copyRngState(rng);
     const owner = nativeStateFor(env);
     // Repeat entries are read-only. Peeking materializes mutable nodes in the heap.
@@ -168,7 +170,7 @@ export function captureCommand(program) {
             memory.live = new Map(live);
             let index = 0;
             for (const block of live.values()) block.size = sizes[index++];
-            memory.commandAllocationChanges = trackAllocations();
+            trackAllocations(memory, live, sizes);
         }
         memory.available = copyFreeList(free);
         Object.assign(rng, copyRngState(randomState));
