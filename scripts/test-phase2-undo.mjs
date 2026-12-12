@@ -82,6 +82,11 @@ try {
     try {
         const initial = await session.exportLivesnap();
         assert.equal(play(session,';\x1b\x1bh').phase,'prompt');
+        for (const [next, previous] of [['m','M'], ['a','A']]) {
+            const target = session.step(next);
+            assert.equal(target.phase, 'prompt');
+            assert.deepEqual(play(session, previous + next).screen.cursor, target.screen.cursor);
+        }
         const cancelled = session.step('\x1b');
         assert.equal(cancelled.phase,'command');
         assert.deepEqual(cancelled.screen.cursor,first.screen.cursor);
