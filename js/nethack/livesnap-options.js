@@ -72,17 +72,15 @@ export function optionLines(env,counter,writer) {
     });
 }
 
-export function mayStartLevelTravel(env, byte, includeExtended = true) {
+export function boundCommand(env, byte) {
     const fields = cmdAbi.records.Cmd_bind.fields, view = env.memory.view;
     const pointer = at => Number(view.getBigUint64(at, true));
     for (let at = Number(gameGlobals(env)('gc').Cmd.cmdbinds); at; at = pointer(at + fields.next.offset)) {
         if (view.getUint8(at + fields.key.offset) !== byte) continue;
         const command = pointer(at + fields.cmd.offset);
-        if (!command) return false;
-        const name = env.memory.readString(pointer(command + cmdAbi.records.ext_func_tab.fields.ef_txt.offset));
-        return (includeExtended && name === '#') || name === 'up' || name === 'down' || name === 'wizlevelport';
+        if (command) return env.memory.readString(pointer(command + cmdAbi.records.ext_func_tab.fields.ef_txt.offset));
+        return;
     }
-    return false;
 }
 
 // Native reset_commands keeps the commands hidden by movement keys until the layout changes.

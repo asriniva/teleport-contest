@@ -7,7 +7,7 @@ import { canonicalRng, decodeFrame } from './js/phase2-observation.js';
 import { enableLevelCapture, serializeLivesnap } from './js/nethack/livesnap-export.js';
 import { captureMapClip, captureUtf8Shadow, messageHistoryWriteSlot } from './js/nethack/livesnap-presentation.js';
 import { undoLightState } from './js/nethack/livesnap-queues.js';
-import { mayStartLevelTravel, undoKeyBindings, wizardOptionFields } from './js/nethack/livesnap-options.js';
+import { boundCommand, undoKeyBindings, wizardOptionFields } from './js/nethack/livesnap-options.js';
 import { gameGlobals } from './js/nethack/livesnap-state.js';
 
 import { createCallbackHistory, canReplayEffect } from './js/nethack/extension-callback-history.js';
@@ -307,7 +307,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             // Two new floors can already be costly to replay. Save before the next direct departure.
             if (!exportedText && (!levels || nextKey < periodic)) {
                 if (levels ? levels <= (prior ?? 1) : nextKey < (nextPeriodic ?? checkpointInterval / 2)) return;
-                if (!key || !mayStartLevelTravel(env, recorderKey(key.charCodeAt(0)), nextKey >= periodic)) return;
+                const name = key && boundCommand(env, recorderKey(key.charCodeAt(0)));
+                if (!['up', 'down', 'wizlevelport'].includes(name) && !(name === '#' && nextKey >= periodic)) return;
             }
         }
         if (!exportedText) {
@@ -837,9 +838,12 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             else if (!resumingHook && previousPhase === 'command' && preferReplayPoint()) status = restart();
             else if (resumingHook || (previousPhase === 'command' && opened)) {
                 const point = history[position];
-                const beginsCount = point?.options.enabled && nextKey === point.end && keys.length === nextKey + 1
-                    && (point.options.numberPad ? keys[nextKey] === 'n' : /^[0-9]$/.test(keys[nextKey]));
-                if (!resumingHook && (!retry || usesExtensions() || ++commandsSinceCapture >= 4 || beginsCount)) {
+                // Counts and extended commands can navigate without making a move.
+                const key = keys[nextKey], env = opened.program.environment;
+                const startsPrompt = point?.options.enabled && nextKey === point.end && keys.length === nextKey + 1
+                    && ((point.options.numberPad ? key === 'n' : /^[0-9]$/.test(key))
+                        || (env.commandBindingChanges?.size ? boundCommand(env, recorderKey(key.charCodeAt(0))) : key) === '#');
+                if (!resumingHook && (!retry || usesExtensions() || ++commandsSinceCapture >= 4 || startsPrompt)) {
                     commandsSinceCapture = 0;
                     const checkpoint = checkedRead?.checkpoint;
                     retry = checkpoint && (recentCommands.get(point) === checkpoint || spacedCommands.get(point) === checkpoint)

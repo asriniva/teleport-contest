@@ -116,6 +116,12 @@ const baseRecord = JSON.parse(readFileSync(new URL('../phase2/example/base.lives
         restored(play(session,'~redx\x1b\x1b'),start);
         const branch = session.step('s');
         restored(play(session,'~redo\n'),branch);
+        const after = play(session,'.\x12');
+        const save = await session.exportLivesnap();
+        restored(play(session,'~redo\n'),after);
+        restored(play(session,'~undo 2\n'),branch);
+        restored(play(session,'~redo 2\n'),after);
+        assert.deepEqual(await session.exportLivesnap(),save);
         assert.equal((await session.exportLivesnap()).game.parts.global.hero.conduct.reserved1,1);
     } finally { await session.close(); }
 }
