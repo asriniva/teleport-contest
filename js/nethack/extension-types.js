@@ -65,13 +65,16 @@ export function installNativeTypes(env) {
     }
     for(const [group,identities,first] of [['object',state.objectTypes,481],['monster',state.monsterTypes,383],['artifact',state.artifactTypes,34]]){
         if(!identities.length)continue;
-        const nativeNames=new Map();
+        const nativeNames=new Map(), genderNames=new Set();
         for(const entry of enums[group]){
             let name=entry.key;
             if(group==='object')name=env.memory.readString(record('obj_descr','struct objdescr',entry.cIndex).oc_name);
             if(group==='monster'){
                 const names=record('mons','struct permonst',entry.cIndex).pmnames;
-                name=env.memory.readString(names[0] || names[2]);
+                const primary=names[0] || names[2];
+                name=env.memory.readString(primary);
+                for(const pointer of names)
+                    if(pointer && pointer!==primary)genderNames.add(env.memory.readString(pointer).toLowerCase());
             }
             const lower=name.toLowerCase();
             if(!nativeNames.has(lower))nativeNames.set(lower,entry);
@@ -80,7 +83,7 @@ export function installNativeTypes(env) {
             const {key}=identity;
             const spec=installed.type(group,key), cIndex=first+groups[group].length;
             const name=group!=='artifact' && spec.name===undefined ? spec.id.split(':')[1].replaceAll('_',' ') : spec.name;
-            if(!validName(name)||names[group].has(name.toLowerCase())||nativeNames.has(name.toLowerCase()))throw Error('Invalid extension name '+name);
+            if(!validName(name)||names[group].has(name.toLowerCase())||nativeNames.has(name.toLowerCase())||genderNames.has(name.toLowerCase()))throw Error('Invalid extension name '+name);
             const ptr=env.services.literal(name);
             const prototype=group!=='artifact' && ((group==='monster' && nativeNames.get(spec.like.toLowerCase()))
                 || enums[group].find(item=>item.key.toLowerCase()===spec.like.toLowerCase()));
