@@ -74,13 +74,13 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     const pendingSpaces = [];
     const preferEscape = { message:false, menu:false };
     let recentCommands = new Map(), spacedCommands = new Map();
-    let commandsSinceCapture = 0, alternateRuntime, lastRedoEnd = -1;
+    let commandsSinceCapture = 0, alternateRuntime, retainedEnd = -1;
     // Before the first command the player may still select a module.
     const usesExtensions = () => opened.program.environment.extensions.installed
         || (position < 0 && config.jsModules?.length);
     function invalidateRetry() {
         retry = undefined;
-        lastRedoEnd = -1;
+        retainedEnd = -1;
         if (opened?.program.environment.luaLookupUndo) opened.program.environment.luaLookupUndo.length = 0;
         recentCommands.clear();
         spacedCommands.clear();
@@ -94,8 +94,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         const recentLimit = Math.min(limit + 1, moduleSession ? 4 : 8);
         while (recentCommands.size > recentLimit) {
             const entries = recentCommands.keys(), oldest = entries.next().value;
-            // Keep one redone boundary alongside the usual recent commands while history can still reach it.
-            if (moduleSession && oldest.end === lastRedoEnd && oldest.end >= history[0].end && !spacedCommands.has(oldest)) {
+            // Keep one branch or module Redo boundary while history can still reach it.
+            if (oldest.end === retainedEnd && oldest.end >= history[0].end && !spacedCommands.has(oldest)) {
                 if (recentCommands.size <= recentLimit + 1) break;
                 recentCommands.delete(entries.next().value);
             } else recentCommands.delete(oldest);
@@ -504,7 +504,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         }
         for (const [prior,restoreCommand] of [...candidates].sort(([a],[b]) => b.end-a.end)) {
             if (opened && prior.end <= point.end && restoreCommand.restore()) {
-                if (knownSelection && prior === point && point.end > origin.end) lastRedoEnd = point.end;
+                if (knownSelection && prior === point && point.end > origin.end) retainedEnd = point.end;
                 extensionIndex = restoreCommand.extensionIndex;
                 nextKey = prior.end;
                 opened.program.terminal.frames.splice(0, opened.program.terminal.frames.length, prior.frame);
@@ -512,7 +512,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 env.resumeMoreInput = env.resumeCountInput = env.resumeLineInput = env.resumePositionInput = undefined;
                 files = prior.files;
                 checkedRead = { command: true, frame: point.frame, rng: point.rng, offset: point.end, park: prior.end < point.end,
-                    checkpoint: prior === point ? restoreCommand : undefined };
+                    prior, checkpoint: restoreCommand };
                 restored = true;
                 break;
             }
@@ -849,8 +849,9 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                         || (env.commandBindingChanges?.size ? boundCommand(env, recorderKey(key.charCodeAt(0))) : key) === '#');
                 if (!resumingHook && (!retry || usesExtensions() || ++commandsSinceCapture >= 4 || startsPrompt)) {
                     commandsSinceCapture = 0;
-                    const checkpoint = checkedRead?.checkpoint;
-                    retry = checkpoint && (recentCommands.get(point) === checkpoint || spacedCommands.get(point) === checkpoint)
+                    // Replay can start at an earlier checkpoint than the requested boundary.
+                    const {prior, checkpoint} = checkedRead ?? {};
+                    retry = checkpoint && prior.end === nextKey && (recentCommands.get(prior) === checkpoint || spacedCommands.get(prior) === checkpoint)
                         ? checkpoint.restore : captureCommand(opened.program);
                     alteredAllocationLayout = true;
                     retryOffset = nextKey;
@@ -965,7 +966,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         if (phase === 'command') {
             tipCounts = undefined;
             if (branchStart !== null) {
-                if (lastRedoEnd > branchStart) lastRedoEnd = -1;
+                retainedEnd = branchStart;
                 if (replayPoints[0]?.prefix.length > branchStart) {
                     replayPoints = replayPoints.filter(point => point.prefix.length <= branchStart);
                     nextDeparture = branchStart;

@@ -1234,3 +1234,23 @@ for (const toggled of [false,true]) {
         assert.deepEqual(await navigate(session,'ae'),resumed);
     } finally { await session.close(); }
 }
+
+// Revisit a branch after both alternatives have outgrown the recent command cache.
+for (const record of [baseRecord,quendor]) {
+    const {session}=await importLivesnap(record,{...record.config,historyLimit:100});
+    try {
+        const start=await navigate(session,'\x12'.repeat(19));
+        await navigate(session,'\x12'.repeat(35));
+        let first;
+        for (const key of ['s','.','s']) {
+            restored(await navigate(session,'35'+ctrlZ),start);
+            const action=await session.step(key);
+            const tip=await navigate(session,'\x12'.repeat(34));
+            restored(await navigate(session,'#redo\n'),tip);
+            const save=await session.exportLivesnap();
+            assert.equal(save.game.parts.global.hero.conduct.reserved1,1);
+            if (first && key==='s') assert.deepEqual([action,tip,save],first);
+            first??=[action,tip,save];
+        }
+    } finally { await session.close(); }
+}
