@@ -941,6 +941,9 @@ for (const [configured, saved, shown] of [
             damage(invalid.game.parts.global);
             await assert.rejects(async()=>importLivesnap(invalid),/Invalid Livesnap timer/);
         }
+        const selfScoped = structuredClone(after);
+        selfScoped.game.parts.global.entities.timers['timer:' + (sequence + 1n)].target.$ref = 'global#/entities/objects/object:4294967295';
+        await assert.rejects(importLivesnap(selfScoped), /same-part reference/);
         const bones = structuredClone(after);
         bones.game.parts.global.identity.nextTimer = '2';
         const resumed = await importLivesnap(bones);

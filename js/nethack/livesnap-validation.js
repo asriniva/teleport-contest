@@ -386,6 +386,7 @@ export function validateReferences(manifest,parts) {
         }
         if(Object.hasOwn(value,'$ref')){
             const [scope,kind,id]=value.$ref.split(/#\/entities\/|\//);
+            if(scope===part)throw TypeError('Invalid Livesnap same-part reference '+value.$ref);
             if(!Object.hasOwn(parts[scope||part]?.entities?.[kind]??{},id))
                 throw TypeError('Unresolved Livesnap reference '+value.$ref+' in '+part);
             return;
