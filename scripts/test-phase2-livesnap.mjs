@@ -1288,6 +1288,14 @@ for (const drawn of [undefined, null, []]) {
         const carried=await session.exportLivesnap();
         const lamp=Object.values(carried.game.parts.global.entities.objects).find(o=>o.type==='oil lamp');
         const light=carried.game.parts.global.entities.lightSources['light:'+lamp.id];
+        for (const radius of [16,65539]) {
+            light.radius=radius;
+            await assert.rejects(importLivesnap(carried),/Invalid Livesnap light radius/);
+        }
+        light.radius=15;
+        const brightest=await importLivesnap(carried);
+        try { assert.equal((await brightest.session.exportLivesnap()).game.parts.global.entities.lightSources[light.id].radius,15); }
+        finally { await brightest.session.close(); }
         delete light.target;
         light.heroAttached=true;
         await assert.rejects(async()=>importLivesnap(carried),/Invalid Livesnap hero light/);
