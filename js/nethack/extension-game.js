@@ -535,7 +535,7 @@ export function extensionGame(env, scope = {}) {
         }
         return actions;
     }
-    const apiFor = (owner, namespace=owner) => recordedActions(owner, namespace, {...api,
+    const actionsFor = (owner, namespace) => recordedActions(owner, namespace, {...api,
         monster:{
             transfer:asyncEffect('monsterTransfer',owner,namespace),
             create:async (...args)=>effect('createMonster')(prepareMonster(namespace,...args)),
@@ -555,5 +555,7 @@ export function extensionGame(env, scope = {}) {
         transfer:asyncEffect('transfer',owner),
         sendObject:asyncEffect('sendObject',owner),
         markPrize:id=>effect('markPrize')(owner,id)});
+    // The string "null" is a valid content namespace; an absent namespace owns no types.
+    const apiFor = (owner, namespace=owner) => actionsFor(owner, namespace ?? '');
     return {apiFor,dispatch,captureCommand,recordStateWrite:(id,key,value)=>journals.at(-1)?.ops.push({name:'stateWrite',args:[id,key,value]})};
 }

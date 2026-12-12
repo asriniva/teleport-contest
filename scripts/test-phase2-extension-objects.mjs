@@ -29,6 +29,33 @@ for(const [from,to,error] of [
         try {for(const key of '?\nnny ')await game.session.step(key);} finally {await game.session.close();}
     },error);
 }
+// A module without content cannot create an item belonging to the literal namespace "null".
+{
+    const jsModules = ['owner','observer'].map(id => {
+        const entry = 'index.mjs', manifest = {id,entry,name:id,version:1,description:'',defaultEnabled:true};
+        const content = id === 'owner' ? 'export const content={namespace:"null",objects:[{id:"null:marble",like:"rock"}]};' : '';
+        const source = content + `export function install(api) {
+            api.on('cmd_before', async command => {
+                if (command !== 'search') return;
+                const {x,y} = api.hero();
+                try { api.state.set('created', (await api.createObject({id:'null:marble'},x,y)).type); }
+                catch (error) { api.state.set('created', error.message); }
+            });
+        }`;
+        return {id,entry,files:{'module.json':JSON.stringify(manifest),[entry]:source}};
+    });
+    const {session} = await createSession({...saved.config,jsModules,nethackrc:saved.config.nethackrc.replace('mods:quendor','mods:owner observer')});
+    try {
+        for (const key of '?\nnny s') await session.step(key);
+        for (let i=0;i<2;i++) {
+            const record = await session.exportLivesnap();
+            const state = record.game.parts.global.extensions['ai.mazesofmenace.phase2.modules.v1'].moduleState;
+            assert.equal(state.owner.created,'null:marble');
+            assert.equal(state.observer.created,'Unknown object null:marble');
+            if (!i) { await session.step('\x1a'); await session.step('s'); }
+        }
+    } finally { await session.close(); }
+}
 // Another enabled module may consume an artifact. Its defining module can reclaim it.
 {
     const config = structuredClone(saved.config);
