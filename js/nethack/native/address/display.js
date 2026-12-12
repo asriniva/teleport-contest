@@ -1573,6 +1573,7 @@ function docrt_flags(refresh_flags)
      */
         const redraw = { appearances: Object.create(null), cleared: !nocls && !C.readInt8At(C.staticAddress("cls.in_cls")) };
         if(Number(!(nocls))) cls();
+        redraw.reflection = C.extensionReflection;
         /* Only monster glyphs can change appearance with location during this pass. */
         const map = C.display_address_dlevel_t_locations(C.display_address_instance_globals_saved_l_level(C.svl));
         const size = C.sizes["struct rm"];
@@ -1719,7 +1720,7 @@ function show_glyph(x,y,glyph, redraw = undefined)
     let announce = false;
     /* don't process map glyphs when saving, restoring, or in_mklev */
     if (!redraw && drawingSuspended()) return;
-    glyph = C.extensionReflection?.(x,y,glyph) ?? glyph;
+    glyph = (redraw ? redraw.reflection : C.extensionReflection)?.(x,y,glyph) ?? glyph;
     if (redraw?.blankMatches && glyph === C.GLYPH_UNEXPLORED_OFF) return;
     //if (glyph == 3972 || glyph == 3988)
     //    __debugbreak();
