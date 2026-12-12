@@ -1,8 +1,27 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { mock } from 'node:test';
+import { Terminfo } from '../js/libraries/terminfo/index.js';
 import { createSession, importLivesnap } from '../phase2-adapter.mjs';
 
 const base=JSON.parse(await readFile(new URL('../phase2/example/base.livesnap.json',import.meta.url)));
+// NetHack uses basic glyph colors even on terminals without a 256-color palette.
+{
+    const original=Terminfo.prototype.tgetnum;
+    const capability=mock.method(Terminfo.prototype,'tgetnum',function(id) {
+        return id==='Co' ? 8 : original.call(this,id);
+    });
+    let session;
+    try {
+        ({session}=await createSession({...base.config,nethackrc:base.config.nethackrc+
+            '\nOPTIONS=color,glyph:G_hwall_main/blue,glyph:G_vwall_main/green\n'}));
+        let observation;
+        for(const key of ' \x06   \x12') observation=await session.step(key);
+        const map=observation.screen.cells.slice(1,22).flat();
+        assert.ok(map.some(cell=>cell.ch==='─' && cell.color===4));
+        assert.ok(map.some(cell=>cell.ch==='│' && cell.color===2));
+    } finally { capability.mock.restore(); await session?.close(); }
+}
 const options='\nOPTIONS=boulder:0\nSYMBOLS=S_room:!,S_sink:;\nROGUESYMBOLS=S_room:?,S_altar:%\n';
 const config={...base.config,nethackrc:base.config.nethackrc+options};
 for(const split of [false,true]){
