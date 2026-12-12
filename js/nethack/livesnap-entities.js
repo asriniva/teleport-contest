@@ -816,8 +816,11 @@ export function writeEntities(env, global, levelPart) {
     const tailed=Object.values(levelPart.entities.monsters??{}).filter(m=>m.wormState.kind==='level worm');
     if(wormIds.length!==tailed.length || wormIds.length!==Object.keys(worms).length)
         throw Error('Invalid Livesnap worm ownership');
+    let previousSlot=0;
     for(const id of wormIds){
         const row=worms[id],slot=numericId(id,'worm'),mon=lookup(monsters,row.monster.$ref.split('/').at(-1));
+        if(slot<=previousSlot)throw Error('Invalid Livesnap worm slot order');
+        previousSlot=slot;
         if(row.id!==id || mon.wormno!==slot)throw Error('Invalid Livesnap worm reference');
         env.withWormSegments(w=>{
             if(w.wtails[slot])throw Error('Duplicate Livesnap worm slot');

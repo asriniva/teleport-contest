@@ -485,7 +485,7 @@ for (const [group, field, value] of [
 }
 {
     const record = structuredClone(base), level = record.game.parts['level:1'];
-    const monster = level.entities.monsters['monster:14'], id = 'worm:1';
+    const monster = level.entities.monsters['monster:14'], id = 'worm:2';
     monster.species = 'long worm';
     monster.wormState = {kind:'level worm',wormId:id};
     const body = [monster.position[0]-1,monster.position[1]];
@@ -495,6 +495,16 @@ for (const [group, field, value] of [
     const {session} = await importLivesnap(record);
     try { assert.deepEqual((await session.exportLivesnap()).game.parts['level:1'].entities.worms[id],worm); }
     finally { await session.close(); }
+    const twoWorms=structuredClone(record), floor=twoWorms.game.parts['level:1'], other=floor.entities.monsters['monster:46'];
+    other.species='long worm';
+    other.wormState={kind:'level worm',wormId:'worm:10'};
+    floor.entities.worms['worm:10']={id:'worm:10',monster:{$ref:'#/entities/monsters/monster:46'},segments:[other.position],nextGrowthMove:'19'};
+    floor.ordering.worms.push('worm:10');
+    const pair=await importLivesnap(twoWorms);
+    try { assert.deepEqual((await pair.session.exportLivesnap()).game.parts['level:1'].ordering.worms,floor.ordering.worms); }
+    finally { await pair.session.close(); }
+    floor.ordering.worms.reverse();
+    await assert.rejects(importLivesnap(twoWorms), /worm slot order/);
     for(const segments of [[body,body], [body,body,monster.position], [level.entities.monsters['monster:46'].position,monster.position]]){
         worm.segments = segments;
         await assert.rejects(importLivesnap(record), /Livesnap (worm head|monster position)/);
