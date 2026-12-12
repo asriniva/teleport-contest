@@ -12,7 +12,7 @@ import { createNativeRecordViews } from './native/record-views.js';
 import { decodeNativeText, encodeNativeText, delayedShapeChanges, enumIndex, enums, gameGlobals, writeRng, reservedLuaStream, savedLedger } from './livesnap-state.js';
 import { cemeteryBytesExtension, levelFlags, writeLevelFeatures, writeMap } from './livesnap-level.js';
 import { transferHero } from './livesnap-hero.js';
-import { displayedGoldExtension, displayedPowerExtension, initialThreeLineClip, mapTtyExtension, messageBytesExtension, restoreUtf8Shadow, wishBytesExtension, writePresentation } from './livesnap-presentation.js';
+import { inactiveMessageRowExtension, displayedGoldExtension, displayedPowerExtension, initialThreeLineClip, mapTtyExtension, messageBytesExtension, restoreUtf8Shadow, wishBytesExtension, writePresentation } from './livesnap-presentation.js';
 import { configOptionsExtension, crashOptionsExtension, writeCrashOptions, ttyOptionsExtension, mapOptionsExtension, wizardOptionFields, wizardOptionsExtension, writeOptions } from './livesnap-options.js';
 import { tutorialAlignmentCache, writeContext } from './livesnap-context.js';
 import { annotationBytesExtension, fruitBytesExtension, killerBytesExtension, nativeSpelling, overviewFallbackExtension, transferWorld, typeNameBytesExtension } from './livesnap-world.js';
@@ -162,6 +162,15 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
                 previous=c.row*80+c.col;
             }
         }
+    }
+    const row=presentation?.extensions?.[inactiveMessageRowExtension];
+    if(row!==undefined){
+        const bytes=row?.bytes;
+        requireValue(closed(row,['bytes']) && !presentation.messageWindow.currentMessages?.length
+            && Array.isArray(bytes) && bytes.length>0 && bytes.length<=320 && bytes.length%4===0
+            && bytes.every((n,i)=>Number.isInteger(n) && n>=0 && n<=[255,15,7,1][i%4]
+                && (i%4!==0 || n===0 || n>=32))
+            && (bytes.at(-4)>32 || ![0,7].includes(bytes.at(-3)) || bytes.at(-2)), 'inactive tty message row');
     }
     const power=presentation?.extensions?.[displayedPowerExtension];
     if (power!==undefined)

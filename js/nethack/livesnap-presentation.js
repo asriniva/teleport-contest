@@ -111,6 +111,7 @@ export function restoreUtf8Shadow(env, bytes, cells) {
     };
 }
 
+export const inactiveMessageRowExtension = 'org.nethack.tty-inactive-message-row';
 export const statusHighlightsExtension = 'org.nethack.tty-status-highlights';
 export const displayedGoldExtension = 'org.nethack.tty-displayed-gold';
 export const displayedPowerExtension = 'org.nethack.tty-displayed-power';
@@ -278,6 +279,13 @@ export function readPresentation(env,history,screen) {
     const power=G('gb').blstats[idx][layouts.botl.BL_ENE].rawval.a_int;
     const extensions={};
     const mapTty=captureMapTty(env,G,display,window,gb[0][0].glyphinfo.address,displayStride);
+    if (!display.toplin) {
+        const at=env.requireGlobal('nomux_buf'), bytes=env.memory.HEAPU8.subarray(at,at+80*4);
+        // A tty menu can leave part of row zero visible after the logical message was cleared.
+        let end=bytes.length;
+        while(end && (!bytes[end-4] || bytes[end-4]===32) && (!bytes[end-3] || bytes[end-3]===7) && !bytes[end-2])end-=4;
+        if(end)extensions[inactiveMessageRowExtension]={bytes:Array.from(bytes.subarray(0,end))};
+    }
     if (mapTty) extensions[mapTtyExtension]=mapTty;
     if (highlights) extensions[statusHighlightsExtension]=highlights;
     const gold=G('gb').blstats[idx][layouts.botl.BL_GOLD].rawval.a_long;
@@ -433,4 +441,6 @@ export function writePresentation(env, presentation, global, writeSlot) {
     }
     display.toplin=!lines.length?0:presentation.messageWindow.requiresAcknowledgement?1:2;
     call('curs_on_u');
+    const row=presentation?.extensions?.[inactiveMessageRowExtension];
+    if(row)m.HEAPU8.set(row.bytes,env.requireGlobal('nomux_buf'));
 }

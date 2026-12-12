@@ -60,6 +60,26 @@ const base = await load('base.livesnap.json');
         await assert.rejects(importLivesnap(record),/Invalid Livesnap displayed gold/);
     }
 }
+// Dismissing the floor-object list leaves part of row zero on screen with an empty message window.
+{
+    const {session}=await createSession({...example.segments[0].config,seed:2026,
+        nethackrc:'OPTIONS=name:Zora,role:Valkyrie,race:human,gender:female,align:neutral\n'
+            +'OPTIONS=!tutorial,!legacy,pettype:none,playmode:debug,!verbose,!autopickup\n'});
+    try {
+        const before=await advance(session,'dbdd\x14   >. ');
+        const saved=await session.exportLivesnap(), cap='org.nethack.tty-inactive-message-row';
+        assert.equal(before.screen.cells[0].map(c=>c.ch).join('').trimEnd(),"Can't find dungeon feature '>");
+        assert.equal(saved.game.parts.presentation.messageWindow.currentMessages,undefined);
+        const copy=await importLivesnap(saved);
+        try {
+            assert.deepEqual(copy.observation.screen,before.screen);
+            assert.deepEqual(await copy.session.exportLivesnap(),saved);
+            for(const key of 's\x12')assert.deepEqual(await copy.session.step(key),await session.step(key));
+            assert.equal((await copy.session.exportLivesnap()).game.parts.presentation.extensions?.[cap],undefined);
+        } finally {await copy.session.close();}
+    } finally {await session.close();}
+}
+
 // Stock records carry the number of status lines, but omit the map viewport.
 {
     const ns='org.nethack.tty-map', setThree='#optionsfull\n:statuslines\n\n3\n';
