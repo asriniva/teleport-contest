@@ -53,7 +53,9 @@ export function createCallbackHistory() {
                     start = i + 1 - run;
                 }
             }
-            if (length >= 16) {
+            // A persistent change inside a scan can split the match in half.
+            // Refresh the sample once instead of storing that half every turn.
+            if (length >= 16 && length >= calls.length * 0.75) {
                 record.calls = calls.slice(0, start).concat(calls.slice(start + length));
                 record.shared = {calls: sample, start, length, offset};
                 bytes -= length * 8 - 80;
@@ -61,7 +63,7 @@ export function createCallbackHistory() {
             }
         }
         // Only flat, already charged arrays become samples.
-        if (sample && calls.length < sample.length) return;
+        if (sample && calls.length < sample.length * 0.75) return;
         const slot = sample ? 0 : 64 + 2 * entry.key.length;
         if (bytes + slot <= limit) {
             bytes += slot;

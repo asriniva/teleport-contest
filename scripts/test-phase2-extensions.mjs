@@ -67,12 +67,14 @@ import { callbackArguments, callbackPlayback, createCallbackHistory } from '../j
 {
     // A changing prefix and suffix must not force a complete copy of each scan.
     const history = createCallbackHistory();
+    // An object appears halfway through the map and stays there.
+    const square = (x, turn) => x === 254 ? [turn] : x === 127 && turn >= 3 ? [3] : [];
     function scan(turn) {
         const entry = {key:'event:end_turn'};
         history.begin(entry, {});
         for (let i = 0; i < turn % 3; i++) history.note('fixture', 'get', 'prefix', i);
         for (let x = 0; x < 256; x++)
-            history.note('fixture', 'objects_at', String(x), x === 254 ? [turn] : []);
+            history.note('fixture', 'objects_at', String(x), square(x, turn));
         history.note('fixture', 'set', 'turn', turn);
         history.end(entry);
         return entry;
@@ -82,15 +84,15 @@ import { callbackArguments, callbackPlayback, createCallbackHistory } from '../j
         playback.start(entry);
         for (let i = 0; i < turn % 3; i++) playback.consume('fixture', 'get', 'prefix', i);
         for (let x = 0; x < 256; x++)
-            assert.deepEqual(playback.consume('fixture', 'objects_at', String(x)), x === 254 ? [turn] : []);
+            assert.deepEqual(playback.consume('fixture', 'objects_at', String(x)), square(x, turn));
         playback.consume('fixture', 'set', 'turn', turn);
         playback.finish();
     }
     const first = scan(0), second = scan(1);
-    for (let i = 2; i < 2200; i++) assert.ok(scan(i).callback);
+    for (let i = 2; i < 3300; i++) assert.ok(scan(i).callback);
     replay(first, 0);
     replay(second, 1);
-    replay(scan(2201), 2201);
+    replay(scan(3301), 3301);
 }
 
 const source = new URL('../phase2/extensions/quendor/', import.meta.url);
