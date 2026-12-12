@@ -567,6 +567,14 @@ for (const [type, field] of [['dagger','enchantment'], ['wand of light','charges
         await assert.rejects(importLivesnap(record), /overview branch/);
     }
     row.knownBranch = 'branch:6';
+    row.features.altarAlignment = 'unaligned';
+    await assert.rejects(importLivesnap(record), /overview altar alignment/);
+    row.features.altarAlignment = 'lawful';
+    for (const room of ['ordinary room','temple','anthole']) {
+        row.features.shopType = room;
+        await assert.rejects(importLivesnap(record), /overview shop type/);
+    }
+    row.features.shopType = 'armor shop';
     const {session} = await importLivesnap(record);
     try { assert.deepEqual((await session.exportLivesnap()).game.parts.global.knowledge.levelOverview['level:1'], row); }
     finally { await session.close(); }
