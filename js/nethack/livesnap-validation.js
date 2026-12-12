@@ -309,7 +309,7 @@ export function validateReferences(manifest,parts) {
                     if(kind==='released' && Object.keys(r).length===2)return [25,89,121].includes(r.byte);
                     return typeof r.original==='string' && layouts.includes(r.layout) && (Object.keys(r).length===4 ||
                         (kind==='covered' && r.swapped===true && Object.keys(r).length===5));
-                })) || state.covered?.some(c=>state.released?.some(r=>r.byte===c.byte)))
+                })) || state.covered?.some(c=>state.released?.some(r=>r.byte===c.byte && (!c.swapped || r.original!==undefined))))
                 throw TypeError('Invalid Livesnap covered bindings');
         }
         if (Object.hasOwn(value,configOptionsExtension)) {

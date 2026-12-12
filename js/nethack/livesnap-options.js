@@ -13,6 +13,10 @@ export const bindingBytesExtension='org.nethack.binding-bytes';
 export const soundOptionExtension='org.nethack.sound-option';
 export const ttyOptionsExtension = 'org.nethack.tty-options';
 export const mapOptionsExtension = 'org.nethack.map-options';
+const disclosures=['inventory','attributes','vanquished','genocided','conduct','overview'];
+const policyKeys='ny?+-#', policies=['prompt no','prompt yes','prompt choose order','always','never','always choose order'];
+const layouts=['numeric keypad','numeric keypad with pc compatibility','phone keypad','phone keypad with pc compatibility'];
+const invertModes=['toggle every row','skip protected rows when selecting','never toggle protected rows'];
 const crashTextOptions = ['crash_email','crash_name'];
 
 export function readCrashOptions(env) {
@@ -166,15 +170,13 @@ export function readOptions(env, extensions) {
         lootSort:order('lootSort','nlf'.indexOf(String.fromCharCode(f.sortloot))),inventoryClassOrder:classes(f.inv_order),
         menuStyle:enumKey('menuStyle',f.menu_style),lootLetterStyle:order('lootLetterStyle',Number(!!f.lootabc)),
         runDisplayMode:enumKey('runDisplayMode',f.runmode),disclosurePolicy:{}};
-    const policy={'n':'prompt no','y':'prompt yes','?':'prompt choose order','+':'always','-':'never','#':'always choose order'};
-    ['inventory','attributes','vanquished','genocided','conduct','overview'].forEach((key,n)=>{
-        out.disclosurePolicy[key]=policy[String.fromCharCode(f.end_disclose[n])];
+    disclosures.forEach((key,n)=>{
+        out.disclosurePolicy[key]=policies[policyKeys.indexOf(String.fromCharCode(f.end_disclose[n]))];
     });
     optionBits(G,f,i,out,false);
-    const layouts=['numeric keypad','numeric keypad with pc compatibility','phone keypad','phone keypad with pc compatibility'];
     if(i.num_pad)out.directionKeyLayout=layouts[i.num_pad_mode&3];
     else if(i.num_pad_mode&1)out.directionKeyLayout='vi with y-z swap';
-    if(i.menuinvertmode!==1)out.menuInvertBehavior=['toggle every row','skip protected rows when selecting','never toggle protected rows'][i.menuinvertmode];
+    if(i.menuinvertmode!==1)out.menuInvertBehavior=invertModes[i.menuinvertmode];
     if(i.prevmsg_window!==115)out.previousMessageDisplay={99:'combination',102:'full history',114:'reversed history'}[i.prevmsg_window];
     if(!f.nopick_dropped)out.pickupDropped=true;
     if(!i.status_updates)out.statusUpdates=false;
@@ -223,7 +225,9 @@ export function readOptions(env, extensions) {
                 slot=coveredSlot(env,paired);
             }
             const at=active.get(coveredByte);
+            // An empty backup is already the default for a plain movement key.
             if(slot && pointer(slot)===change.command && at
+                && (change.command || paired || env.alternateCommandBindings?.has(byte) || pointer(at+fields.cmd.offset)!==change.original)
                 && (pointer(at+fields.cmd.offset)!==change.command || change.layout!==env.commandBindingLayout(byte))
                 && (byte!==32 || f.rest_on_space)){
                 coveredKeys.add(coveredByte);
@@ -265,8 +269,10 @@ export function readOptions(env, extensions) {
                     continue;
                 }
                 if(param)command+='('+env.memory.readString(param)+')';
-            } else if(!change.original || (change.command && change.layout!==env.commandBindingLayout(byte)
-                && !env.alternateCommandBindings?.has(byte)))continue;
+            // An unbinding only matters when the new layout has a default for this byte.
+            } else if(!change.original || (change.layout!==env.commandBindingLayout(byte)
+                && !env.alternateCommandBindings?.has(byte)
+                && (change.command || view.getUint8(change.original+commandFields.key.offset)!==byte)))continue;
             const key=env.memory.readString(Number(env.resolve('key2txt')(byte,buf)));
             if(!out.commandBindings?.some(binding=>binding.key===key))
                 addBinding(key,command);
@@ -342,14 +348,12 @@ export function writeOptions(env,saved,extensions) {
     for(const [a,keys] of [[f.inv_order,saved.inventoryClassOrder],[f.pickup_types,saved.pickupClasses??[]]]) {
         keys.forEach((key,j)=>{a[j]=enumIndex('objectClass',key);});a[keys.length]=0;
     }
-    const policy={'prompt no':'n','prompt yes':'y','prompt choose order':'?','always':'+','never':'-','always choose order':'#'};
-    ['inventory','attributes','vanquished','genocided','conduct','overview'].forEach((key,n)=>{
-        f.end_disclose[n]=policy[saved.disclosurePolicy[key]].charCodeAt(0);
+    disclosures.forEach((key,n)=>{
+        f.end_disclose[n]=policyKeys.charCodeAt(policies.indexOf(saved.disclosurePolicy[key]));
     });
-    const layouts=['numeric keypad','numeric keypad with pc compatibility','phone keypad','phone keypad with pc compatibility'];
     const layout=layouts.indexOf(saved.directionKeyLayout);
     i.num_pad=Number(layout>=0);i.num_pad_mode=layout>=0?layout:Number(saved.directionKeyLayout==='vi with y-z swap');
-    i.menuinvertmode=['toggle every row','skip protected rows when selecting','never toggle protected rows'].indexOf(saved.menuInvertBehavior??'skip protected rows when selecting');
+    i.menuinvertmode=invertModes.indexOf(saved.menuInvertBehavior??invertModes[1]);
     i.prevmsg_window=({'single message':'s','combination':'c','full history':'f','reversed history':'r'}[saved.previousMessageDisplay??'single message']).charCodeAt(0);
     f.nopick_dropped=Number(!saved.pickupDropped);i.status_updates=Number(saved.statusUpdates!==false);
     if('altmeta' in i)i.altmeta=Number(!!saved.combineMetaEscape);
@@ -406,7 +410,8 @@ export function writeOptions(env,saved,extensions) {
                     // The standard Y/Z fallback describes a layout default, not a user assignment.
                     if(original===undefined){
                         if(!i.num_pad && !(i.num_pad_mode&1))throw Error('Invalid released layout default');
-                        changes.delete(byte);
+                        // The same byte may still own a change hidden on its swapped partner.
+                        if(!bindingState.covered?.some(c=>c.byte===byte))changes.delete(byte);
                         continue;
                     }
                 }

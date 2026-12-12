@@ -203,6 +203,30 @@ for(const [initial,enter,leave,bindings,probe] of [
         } finally {b.close();}
     } finally {a.close();}
 }
+// Changing layouts can move a user assignment underneath the paired key
+// and release the default on the original byte at the same time.
+for(const [initial,enter,leave,bindings] of [
+    ['vi','f','a',['y','Y','^Y'].map(key=>binding(key,'nothing'))],
+    ['numeric keypad','f','b',[binding('y','inventory')]],
+    ['vi','b','a',[binding('b','nothing'),binding('i','nothing')]],
+    ['numeric keypad','a','b',[binding('1','nothing')]],
+    ['numeric keypad with pc compatibility','a','c',[binding('M-0','nothing')]],
+]){
+    const input=structuredClone(record);
+    Object.assign(input.game.parts.global.gameplayFlags,{directionKeyLayout:initial,commandBindings:bindings});
+    const {session:a}=await importLivesnap(input);
+    try {
+        play(a,'Ob'+enter+'\x1b');
+        const saved=await a.exportLivesnap(), {session:b}=await importLivesnap(saved);
+        try {
+            assert.deepEqual(await b.exportLivesnap(),saved);
+            if(bindings.some(row=>row.key==='i'))
+                assert.deepEqual(saved.game.parts.global.gameplayFlags.commandBindings,[binding('i','nothing')]);
+            for(const k of 'Ob'+leave+'\x1b\x1a#redo\ns')assert.deepEqual(b.step(k),a.step(k));
+            assert.deepEqual(await b.exportLivesnap(),await a.exportLivesnap());
+        } finally {b.close();}
+    } finally {a.close();}
+}
 // Saving options exposes native truncation of toggle parameters and status title text.
 {
     const prefix='a'.repeat(29), title='b'.repeat(78), path='/nethack/options.rc';
