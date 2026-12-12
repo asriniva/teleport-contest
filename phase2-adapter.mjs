@@ -465,7 +465,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             extensionCalls.pop();
         keys = timeline.slice(0, point.end);
         branchStart = null;
-        const keepTip = knownSelection && origin === history.at(-1) && origin.end - point.end >= 128
+        const keepTip = knownSelection && origin === history.at(-1)
             && !rebuildSave && !rebuildingScope && !moduleScope.dynamicRegistration
             && retry && retryOffset === origin.end && retryExtensionIndex === extensionIndex;
         retry = checkedRead = undefined;
@@ -520,7 +520,9 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         editor = editors.get(point);
         parked = !!opened && !!editor;
         if (!restored && (switchRuntime || !parked)) {
-            const tip = keepTip && recentCommands.get(origin);
+            // Keep the native tip when Redo would otherwise have to replay a level crossing.
+            const tip = keepTip && recentCommands.get(origin) && (origin.end - point.end >= 128
+                || extensionCalls.findLast(call => call.key === 'event:level_travel')?.offset > point.end);
             if (switchRuntime) alternateRuntime = undefined;
             else if (tip) {
                 alternateRuntime = retainRuntime(candidates, origin.end);
