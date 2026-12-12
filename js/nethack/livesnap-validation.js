@@ -1,6 +1,7 @@
 // Compile the assertions actually used by the version-1 interchange schema.
 // The supplied module catalogue extends object and monster enums by base type.
 import { reflectionBacking } from './livesnap-glyph.js';
+import { statusHighlightsExtension } from './livesnap-presentation.js';
 import { configOptionsExtension, crashOptionsExtension, ttyOptionsExtension, mapOptionsExtension, wizardOptionFields, wizardOptionsExtension } from './livesnap-options.js';
 import { mapDescriptionExtension } from './map-descriptions.js';
 import { cemeteryBytesExtension, engravingBytesExtension, validateEngravingBytes } from './livesnap-level.js';
@@ -246,6 +247,8 @@ export function validateReferences(manifest,parts) {
     for(const timer of Object.values(parts.global.entities.timers??{}))
         if(timer.kind==='level' && !onMap(timer.target.position))throw TypeError('Invalid Livesnap timer position '+timer.id);
     function checkKitExtensionOwner(value,owner,part) {
+        if (Object.hasOwn(value,statusHighlightsExtension) && owner!==parts.presentation)
+            throw TypeError('Invalid Livesnap status highlight owner');
         if (Object.hasOwn(value,configOptionsExtension)) {
             const state=value[configOptionsExtension], names=state?.names;
             if (owner!==global || !Array.isArray(names) || !names.length || Object.keys(state).length!==1 ||
@@ -309,7 +312,8 @@ export function validateReferences(manifest,parts) {
             if ((Object.hasOwn(value,monsterNameBytes) || Object.hasOwn(value,customerNameBytes)) && parts[part].entities?.monsters?.[owner.id]!==owner
                 && !Object.values(parts[part].entities?.objects??{}).some(obj=>obj.extra.attachedMonster===owner))
                 throw TypeError('Invalid Livesnap monster name bytes owner');
-            Object.keys(value).forEach(k=>requirements.add(k));
+            // A reader can restore gameplay without transient tty colors.
+            for (const k of Object.keys(value)) if (k!==statusHighlightsExtension) requirements.add(k);
             return; // Extension payloads own their internal identifiers.
         }
         if(Object.hasOwn(value,'$ref')){

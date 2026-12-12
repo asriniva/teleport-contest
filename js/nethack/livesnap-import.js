@@ -682,7 +682,7 @@ export function restoreLivesnap(program,saved,record,resumeModuleLoad=false) {
     try {
         if (saved.utf8Shadow) env.restoreUtf8ShadowCell = restoreUtf8Shadow(env, saved.utf8Shadow);
         if (hero) hero.uen = saved.displayedPower;
-        writePresentation(env,saved.presentation,saved.global,saved.messageWriteSlot,saved.statusHighlights);
+        writePresentation(env,saved.presentation,saved.global,saved.messageWriteSlot);
     } finally {
         env.restoreUtf8ShadowCell = undefined;
         if (hero) hero.uen = saved.global.hero.energy.current;

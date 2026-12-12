@@ -1006,8 +1006,15 @@ for (const toggled of [false,true]) {
             assert.fail('Missing gold status');
         }
         assert.deepEqual(goldStyle(await command('\x17300 gold pieces\n')), [11,2]);
-        assert.deepEqual(goldStyle(await command('d$')), [1,4]);
-        await session.exportLivesnap();
+        const dropped=await command('d$');
+        assert.deepEqual(goldStyle(dropped), [1,4]);
+        const save=await session.exportLivesnap(), fresh=await importLivesnap(save);
+        try {
+            restored(fresh.observation,dropped);
+            assert.deepEqual((await fresh.session.exportLivesnap()).game.parts.presentation,save.game.parts.presentation);
+            for (const key of 's..') assert.deepEqual(goldStyle(await fresh.session.step(key)), [1,4]);
+            assert.deepEqual(goldStyle(await fresh.session.step('.')), ['default',0]);
+        } finally { await fresh.session.close(); }
         await command('\x165\n');
         await command('\x12'.repeat(20)+'21'+ctrlZ);
         for (const key of 's..') assert.deepEqual(goldStyle(await session.step(key)), [1,4]);
