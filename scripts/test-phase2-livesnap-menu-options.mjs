@@ -23,6 +23,25 @@ const base=JSON.parse(await readFile(new URL('../phase2/example/base.livesnap.js
         await assert.rejects(importLivesnap(saved),/Invalid Livesnap crash options/);
     } finally { await session.close(); }
 }
+{
+    const config={...base.config,nethackrc:base.config.nethackrc+'OPTIONS=eight_bit_tty\n'};
+    const {session}=await createSession(config), key='org.nethack.menu-pattern-bytes';
+    try {
+        // Wish for the named dagger, then add a red rule through the menu.
+        for(const k of ' \x17dagger named silver \xe9 marker\n#optionsfull\n>>>>>>>a\nasilver \xe9 marker\nbax')await session.step(k);
+        const record=await session.exportLivesnap(), copy=await importLivesnap(record);
+        try {
+            const inventory=await session.step('i');
+            const item=inventory.screen.cells.find(row=>row.map(cell=>cell.ch).join('').includes('silver'));
+            assert.equal(item.find(cell=>cell.ch==='s').color,1);
+            assert.deepEqual(await copy.session.step('i'),inventory);
+            for(const k of '\x1b\x1ai\x1b#redo\n')
+                assert.deepEqual(await copy.session.step(k),await session.step(k));
+        } finally { await copy.session.close(); }
+        record.game.parts.presentation.extensions[key][0]=[65];
+        await assert.rejects(importLivesnap(record),/Invalid menu pattern bytes/);
+    } finally { await session.close(); }
+}
 for (const enabled of [true,false]) {
     const config={...base.config,nethackrc:base.config.nethackrc+'\nOPTIONS='+(enabled?'':'!')+'null\nBIND=~:toggle(null)\n'};
     const {session}=await createSession(config), key='org.nethack.tty-options';

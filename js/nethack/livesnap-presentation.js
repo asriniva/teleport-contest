@@ -267,7 +267,8 @@ export function readPresentation(env,history,screen) {
     if(i.wc2_petattr!==7)mapWindow.petHighlightAttribute=attrs[i.wc2_petattr];
     if(i.wc2_statuslines===3)displayOptions.statusLines='three';
     transferStatusOptions(env,displayOptions,false);
-    transferMenuOptions(env,displayOptions,false);
+    const extensions={};
+    transferMenuOptions(env,displayOptions,false,extensions);
     if(i.hilite_delta)displayOptions.statusHighlightTurns=Number(i.hilite_delta);
     const idx=G('gn').now_or_before_idx;
     const storedTime=G('flags','struct flag').time?G('gb').blstats[idx][16].a.a_long:G('svm').moves;
@@ -277,7 +278,6 @@ export function readPresentation(env,history,screen) {
     transferSymbolOptions(env,displayOptions,false);
     const highlights=displayOptions.statusHighlightTurns && captureStatusHighlights(env);
     const power=G('gb').blstats[idx][layouts.botl.BL_ENE].rawval.a_int;
-    const extensions={};
     const mapTty=captureMapTty(env,G,display,window,gb[0][0].glyphinfo.address,displayStride);
     if (!display.toplin) {
         const at=env.requireGlobal('nomux_buf'), bytes=env.memory.HEAPU8.subarray(at,at+80*4);
@@ -379,7 +379,7 @@ export function writePresentation(env, presentation, global, writeSlot) {
     i.wc2_petattr=attrs.indexOf(map.petHighlightAttribute??'inverse');
     i.wc2_statuslines=d.statusLines==='three'?3:2;
     transferStatusOptions(env,d,true);
-    transferMenuOptions(env,d,true);
+    transferMenuOptions(env,d,true,presentation?.extensions??{});
     i.hilite_delta=BigInt(d.statusHighlightTurns??0);
     const call=(name,...args)=>env.resolve(name)(...args);
     const rogue=G('svd').dungeon_topology.d_rogue_level, uz=G('u','struct you').uz;
