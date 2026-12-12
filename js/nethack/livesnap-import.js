@@ -699,7 +699,7 @@ export function restoreLivesnap(program,saved,record,resumeModuleLoad=false) {
         options.opt_need_redraw=Number(mapOptions.pendingRedraw);
         options.opt_need_glyph_reset=Number(mapOptions.pendingGlyphReset);
     }
-    writeContext(env,saved.global.commandContext,actors,saved.global.extensions?.[tutorialAlignmentCache]);
+    writeContext(env,saved.global,actors);
     env.memory.HEAPU8[env.requireGlobal('options.undo')]=Number(record.settings.historyEnabled);
     const notices = gameGlobals(env)('a11y','struct accessibility_data');
     const hero = saved.displayedPower === undefined ? null : gameGlobals(env)('u','struct you');

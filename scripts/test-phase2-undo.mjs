@@ -416,13 +416,53 @@ async function navigate(session, keys) {
         copy.game.parts[copy.game.manifest.currentLevel].map.columns.terrain.length = 0;
         copy.config.jsModules[0].files[copy.config.jsModules[0].entry] = '// edited by caller';
         assert.deepEqual(await session.exportLivesnap(), expected);
-        let view;
-        for (const key of '\x14hhhhh') {
-            view = await session.step(key);
-            assert.deepEqual(view, await control.step(key));
-        }
-        assert.match(view.screen.cells[0].map(c => c.ch).join(''), /wall \(no travel path\)/);
+        const namespace = 'org.nethack.travel-cursor';
+        assert.equal(expected.game.parts.global.extensions[namespace], undefined);
+        assert.ok(!expected.game.manifest.requirements?.includes(namespace));
+        const {session:imported} = await importLivesnap(expected);
+        try {
+            let view;
+            for (const key of '\x14hhhhh') {
+                view = await session.step(key);
+                assert.deepEqual(view, await control.step(key));
+                assert.deepEqual(view, await imported.step(key));
+            }
+            assert.match(view.screen.cells[0].map(c => c.ch).join(''), /wall \(no travel path\)/);
+            await navigate(imported, '\x1b_\x1b');
+            const cleared = await imported.exportLivesnap();
+            assert.equal(cleared.game.parts.global.extensions[namespace], undefined);
+            assert.ok(!cleared.game.manifest.requirements?.includes(namespace));
+        } finally { await imported.close(); }
+        expected.game.parts.global.extensions[namespace] = {active:1};
+        (expected.game.manifest.requirements??=[]).push(namespace);
+        expected.game.manifest.requirements.sort();
+        await assert.rejects(importLivesnap(expected), /Invalid Livesnap travel cursor/);
     } finally { await session.close(); await control.close(); }
+}
+{
+    const options={nethackrc:config.nethackrc+'\nOPTIONS=!tips,!verbose,autodescribe,msg_window:combination,msghistory:20\n'};
+    const {session:on}=await start(options), {session:off}=await start(options), key='org.nethack.travel-cursor';
+    try {
+        play(on,'_.\x12\x12\x12\x12');
+        play(off,'_.m_\x1b\x12');
+        // The silent menu cancellation leaves the confirmation intact. Later both histories lose it.
+        for (const [keys,active] of [['',false], ['\x1f\x1e'.repeat(25),true]]) {
+            play(on,keys); play(off,keys);
+            const saved=await (active?on:off).exportLivesnap(), standard=await (active?off:on).exportLivesnap();
+            assert.deepEqual(saved.game.parts.global.extensions[key], {active});
+            const {session:copy}=await importLivesnap(saved);
+            try {
+                assert.deepEqual(await copy.exportLivesnap(),saved);
+                const wall=play(copy,'\x14hh').screen.cells[0].map(cell=>cell.ch).join('').trim();
+                assert.equal(wall,active?'wall (no travel path)':'wall');
+            } finally { await copy.close(); }
+            delete saved.game.parts.global.extensions[key];
+            const manifest=saved.game.manifest;
+            manifest.requirements=manifest.requirements.filter(name=>name!==key);
+            if (!manifest.requirements.length) delete manifest.requirements;
+            assert.deepEqual(saved,standard);
+        }
+    } finally { await on.close(); await off.close(); }
 }
 {
     const {session} = await importLivesnap(quendor), {session:control} = await importLivesnap(quendor);

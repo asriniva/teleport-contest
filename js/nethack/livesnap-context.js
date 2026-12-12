@@ -4,8 +4,24 @@ import { typeIndex, typeKey } from './livesnap-entities.js';
 import { hungerCategories } from './livesnap-hero.js';
 
 export const tutorialAlignmentCache = 'org.nethack.tutorial-alignment-cache';
+export const travelCursorExtension = 'org.nethack.travel-cursor';
 
-export function readContext(env, extensions = {}) {
+function travelCursorFromHistory(context, history) {
+    if (context.travel || context.rememberedTravelTarget) return false;
+    const repeat=context.repeatCommand, messages=history.messages??[];
+    if (repeat?.[0]?.command==='reqmenu' && repeat[1]?.command==='travel') return false;
+    // Selecting the current square leaves travel mode on. Esc leaves a newer unanswered prompt.
+    let confirmation;
+    for (let i=messages.length; i>=0; --i) {
+        const message=i===messages.length ? history.pendingMessage : messages[i];
+        if (message?.text.startsWith('Where do you want to travel to?'))
+            return !!confirmation && (message.move==null || confirmation.move==null || message.move===confirmation.move);
+        if (message?.text==='You are already here.') confirmation=message;
+    }
+    return false;
+}
+
+export function readContext(env, extensions = {}, history) {
     const G=gameGlobals(env);
     const c=G('svc').context, b=G('gb'), text=p=>env.memory.readString(Number(p.address??p));
     const coord=p=>[p.x,p.y], dig=c.digging, meal=c.victual, engr=c.engraving;
@@ -106,10 +122,13 @@ export function readContext(env, extensions = {}) {
             default:throw Error('Unknown repeat command entry '+p.typ);
         }
     });
+    const active=Boolean(iFlags.getloc_travelmode);
+    if(history && active!==travelCursorFromHistory(out,history))extensions[travelCursorExtension]={active};
     return out;
 }
 
-export function writeContext(env, s, entities, historicalCache) {
+export function writeContext(env, global, entities) {
+    const {commandContext:s,history,extensions={}}=global;
     const G=gameGlobals(env),c=G('svc').context,b=G('gb');
     const scalars=(node,wire,fields)=>{for(const [key,field] of Object.entries(fields)){
         const value=typeof node[field]==='bigint'?BigInt(wire[key]??0):Number(wire[key]??0);
@@ -127,7 +146,7 @@ export function writeContext(env, s, entities, historicalCache) {
     }
     env.savedMealHunger=s.savedMealHungerCategory==null?null:hungerCategories.indexOf(s.savedMealHungerCategory);
     const selection=env.start('monster-selection').environment;
-    const cache=historicalCache??s, cachedMove=BigInt(cache.monsterAlignmentCacheMove??0);
+    const historicalCache=extensions[tutorialAlignmentCache], cache=historicalCache??s, cachedMove=BigInt(cache.monsterAlignmentCacheMove??0);
     selection.oldmoves=historicalCache || cachedMove===G('svm').moves ? cachedMove : 0n;
     selection.lev=0;
     if(selection.oldmoves && cache.monsterAlignmentCacheSpecialLevel){
@@ -221,6 +240,7 @@ export function writeContext(env, s, entities, historicalCache) {
     G('gd').disintegested=Number(!!s.lastMonsterCorpseDestroyed);
     [b.bhitpos.x,b.bhitpos.y]=s.lastHitPosition??[0,0];G('gl').lastinvnr=s.inventoryLetterCursor??51;
     const iFlags=G('iflags','struct instance_flags');
+    iFlags.getloc_travelmode=Number(extensions[travelCursorExtension]?.active??travelCursorFromHistory(s,history));
     [iFlags.travelcc.x,iFlags.travelcc.y]=s.rememberedTravelTarget??[0,0];
     // #retravel checks travelcc but pathfinds with the hero's target.
     if(!s.travel && s.rememberedTravelTarget){

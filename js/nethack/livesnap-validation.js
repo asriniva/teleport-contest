@@ -1,6 +1,7 @@
 // Compile the assertions actually used by the version-1 interchange schema.
 // The supplied module catalogue extends object and monster enums by base type.
 import { reflectionBacking } from './livesnap-glyph.js';
+import { travelCursorExtension } from './livesnap-context.js';
 import { displayedPowerExtension, mapTtyExtension, statusHighlightsExtension } from './livesnap-presentation.js';
 import { configOptionsExtension, crashOptionsExtension, ttyOptionsExtension, mapOptionsExtension, wizardOptionFields, wizardOptionsExtension } from './livesnap-options.js';
 import { mapDescriptionExtension } from './map-descriptions.js';
@@ -248,6 +249,11 @@ export function validateReferences(manifest,parts) {
     for(const timer of Object.values(parts.global.entities.timers??{}))
         if(timer.kind==='level' && !onMap(timer.target.position))throw TypeError('Invalid Livesnap timer position '+timer.id);
     function checkKitExtensionOwner(value,owner,part) {
+        if (Object.hasOwn(value,travelCursorExtension)) {
+            const cursor=value[travelCursorExtension];
+            if (owner!==global || typeof cursor?.active!=='boolean' || Object.keys(cursor).length!==1)
+                throw TypeError('Invalid Livesnap travel cursor');
+        }
         if (owner!==parts.presentation && optionalTtyExtensions.some(key=>Object.hasOwn(value,key)))
             throw TypeError('Invalid Livesnap tty presentation owner');
         if (Object.hasOwn(value,configOptionsExtension)) {
