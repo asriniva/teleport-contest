@@ -126,13 +126,24 @@ const simple = { id: 'simple', entry: 'start.mjs', files: {
 const catalog = createExtensionCatalogue([quendor, simple]);
 assert.equal(catalog.optionValue(), 'simple');
 const errors = [];
-catalog.parseOption('mods:simple + QUENDOR simple missing', e => errors.push(e));
+catalog.parseOption('mods:simple + QUENDOR simple missing MISSING', e => errors.push(e));
 assert.equal(catalog.optionValue(), 'quendor simple');
 assert.deepEqual(errors, ["mods: no extension named 'missing'"]);
 catalog.parseOption('!mods');
 assert.equal(catalog.optionValue(), 'simple');
-catalog.parseOption('mods:none');
+catalog.parseOption('mods:none + NONE', e => assert.fail(e));
 assert.equal(catalog.optionValue(), 'none');
+{
+    const other = structuredClone(quendor);
+    other.id = 'second';
+    other.files['module.json'] = JSON.stringify({...JSON.parse(other.files['module.json']), id:other.id});
+    const both = createExtensionCatalogue([quendor, other]), conflicts = [];
+    both.parseOption('mods:second QUENDOR+Second quendor', e => conflicts.push(e));
+    assert.equal(both.optionValue(), 'second');
+    assert.deepEqual(conflicts, ["mods: 'quendor' replaces the same branch as 'second'"]);
+    both.selectFromMenu(['second', 'quendor']);
+    assert.equal(both.optionValue(), 'quendor');
+}
 catalog.selectFromMenu(['quendor','simple']);
 const namespaces = await buildExtensionImports(catalog.enabledConfig());
 const installed = catalog.install(namespaces,{});

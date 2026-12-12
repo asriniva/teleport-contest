@@ -135,13 +135,11 @@ export function createExtensionCatalogue(modules = []) {
         for (const id of ids) {
             const choice = byId.get(id);
             if (!choice) report?.(`mods: no extension named '${id}'`);
-            else if (!enabled.has(id)) {
-                if (choice.replaces && branches.has(choice.replaces)) {
-                    report?.(`mods: '${id}' replaces the same branch as '${branches.get(choice.replaces)}'`);
-                } else {
-                    enabled.add(id);
-                    if (choice.replaces) branches.set(choice.replaces, id);
-                }
+            else if (choice.replaces && branches.has(choice.replaces))
+                report?.(`mods: '${id}' replaces the same branch as '${branches.get(choice.replaces)}'`);
+            else {
+                enabled.add(id);
+                if (choice.replaces) branches.set(choice.replaces, id);
             }
         }
     }
@@ -214,7 +212,7 @@ export function createExtensionCatalogue(modules = []) {
         parseOption(text, report) {
             const match = /^(!?mods)(?:\s*[:=]\s*(.*))?$/i.exec(text);
             if (!match) return false;
-            const ids = (match[2] ?? '').toLowerCase().split(/[ +]+/).filter(Boolean);
+            const ids = [...new Set((match[2] ?? '').toLowerCase().split(/[ +]+/).filter(Boolean))];
             explicit = match[1][0] !== '!' && ids.length > 0;
             if (!explicit) select(defaults);
             else select(ids.length === 1 && ids[0] === 'none' ? [] : ids, report);
