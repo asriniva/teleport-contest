@@ -6,6 +6,8 @@ import { hungerCategories } from './livesnap-hero.js';
 export const tutorialAlignmentCache = 'org.nethack.tutorial-alignment-cache';
 export const travelCursorExtension = 'org.nethack.travel-cursor';
 
+export const terrainBuilderExtension = 'org.nethack.terrain-placement';
+
 function travelCursorFromHistory(context, history) {
     if (context.travel || context.rememberedTravelTarget) return false;
     const repeat=context.repeatCommand, messages=history.messages??[];
@@ -21,7 +23,12 @@ function travelCursorFromHistory(context, history) {
     return false;
 }
 
-export function readContext(env, extensions = {}, history) {
+// Named special levels normally run level_init. Revisits can retain another builder's flags.
+function terrainInitialized(dungeon,level) {
+    return Object.values(dungeon.specialLevels??{}).some(special=>special.level===level);
+}
+
+export function readContext(env, extensions = {}, history, dungeon) {
     const G=gameGlobals(env);
     const c=G('svc').context, b=G('gb'), text=p=>env.memory.readString(Number(p.address??p));
     const coord=p=>[p.x,p.y], dig=c.digging, meal=c.victual, engr=c.engraving;
@@ -122,6 +129,9 @@ export function readContext(env, extensions = {}, history) {
             default:throw Error('Unknown repeat command entry '+p.typ);
         }
     });
+    const initialized=Boolean(env.memory.HEAPU8[env.requireGlobal('sp_lev.splev_init_present')]);
+    const icedPools=Boolean(env.memory.HEAPU8[env.requireGlobal('sp_lev.icedpools')]);
+    if(dungeon && (initialized!==terrainInitialized(dungeon,activeLevel) || icedPools))extensions[terrainBuilderExtension]={initialized,icedPools};
     const active=Boolean(iFlags.getloc_travelmode);
     if(history && active!==travelCursorFromHistory(out,history))extensions[travelCursorExtension]={active};
     return out;
@@ -240,6 +250,9 @@ export function writeContext(env, global, entities) {
     G('gd').disintegested=Number(!!s.lastMonsterCorpseDestroyed);
     [b.bhitpos.x,b.bhitpos.y]=s.lastHitPosition??[0,0];G('gl').lastinvnr=s.inventoryLetterCursor??51;
     const iFlags=G('iflags','struct instance_flags');
+    const terrain=extensions[terrainBuilderExtension];
+    env.memory.HEAPU8[env.requireGlobal('sp_lev.splev_init_present')]=Number(terrain?.initialized??terrainInitialized(global.dungeon,global.hero.level));
+    env.memory.HEAPU8[env.requireGlobal('sp_lev.icedpools')]=Number(terrain?.icedPools??false);
     iFlags.getloc_travelmode=Number(extensions[travelCursorExtension]?.active??travelCursorFromHistory(s,history));
     [iFlags.travelcc.x,iFlags.travelcc.y]=s.rememberedTravelTarget??[0,0];
     // #retravel checks travelcc but pathfinds with the hero's target.

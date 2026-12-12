@@ -917,7 +917,14 @@ try {
         await command('\x162\n');
         for (let i=0;i<25;i++) await command('\x10');
         await command('26'+ctrlZ);
-        await command('\x12');
+        const beforeIce=await session.exportLivesnap();
+        // The original redraw forks history. The imported session starts with empty history.
+        beforeIce.game.parts.global.hero.conduct.reserved1++;
+        const {session:reopened}=await importLivesnap(beforeIce);
+        try {
+            assert.deepEqual(await navigate(reopened,'\x12'),await command('\x12'));
+            assert.deepEqual(await reopened.exportLivesnap(),await session.exportLivesnap());
+        } finally { await reopened.close(); }
         const {game} = await session.exportLivesnap();
         assert.equal(game.manifest.currentLevel,'level:71');
         assert.equal(game.parts['level:71'].map.columns.iceOrigin[10*80+31],'pool');
