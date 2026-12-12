@@ -251,6 +251,23 @@ for (const redo of [false,true]) {
 }
 
 const quendor = JSON.parse(readFileSync(new URL('../phase2/example/quendor.livesnap.json', import.meta.url)));
+// A host can reuse its launch options or edit an imported record for a second game.
+for (const open of [config => createSession(config), config => importLivesnap({...quendor, config})]) {
+    const options = structuredClone(quendor.config);
+    const opening = open(options);
+    options.seed++;
+    options.jsModules[0].files[options.jsModules[0].entry] = '';
+    const {session, observation} = await opening;
+    try {
+        let current = observation;
+        while (current.phase === 'prompt') current = await session.step(' ');
+        const before = await session.exportLivesnap();
+        assert.deepEqual(before.config, quendor.config);
+        await session.step('\x12');
+        await session.step(ctrlZ);
+        assert.deepEqual(await session.exportLivesnap(), before);
+    } finally { await session.close(); }
+}
 const imported = await importLivesnap(quendor,{...quendor.config,historyLimit:3});
 async function navigate(session, keys) {
     let result;

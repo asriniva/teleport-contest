@@ -32,11 +32,12 @@ function drainRngLog(filesystem) {
 
 export async function importLivesnap(record, config = record?.config, context) {
     const checkpoint = structuredClone(record);
+    config = config === record?.config ? checkpoint?.config : structuredClone(config);
     return openSession(config, context, checkpoint, validateLivesnap(checkpoint, config, {ownedLevels:true}));
 }
 
 export function createSession(config, context) {
-    return openSession(config, context);
+    return openSession(structuredClone(config), context);
 }
 
 async function openSession(config, { storage } = {}, checkpoint, saved) {
