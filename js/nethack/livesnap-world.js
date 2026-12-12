@@ -153,6 +153,8 @@ export function transferWorld(environment, saved, extensions) {
         }
         if (!named) continue;
         const known = writing ? knowledge.objectTypeKnowledge[slot.key] : (knowledge.objectTypeKnowledge[slot.key]={});
+        if (writing && slot.baseIndex != null && !(known.encountered && known.nameKnown))
+            throw Error('Invalid Livesnap added object knowledge for '+slot.key);
         flags(obj,known,{nameKnown:'oc_name_known',encountered:'oc_encountered'},writing);
         if (writing) {
             if (known.userName?.includes('\0')) throw Error('Invalid Livesnap object type name');

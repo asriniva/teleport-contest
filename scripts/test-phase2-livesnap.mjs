@@ -1960,6 +1960,11 @@ for (const damage of [
 // An imported landmark changes the native map display at its square while
 // preserving the underlying memory glyph. Exercise the normal public adapter.
 const quendor = await load('quendor.livesnap.json');
+for (const field of ['nameKnown','encountered']) {
+    const record = structuredClone(quendor);
+    record.game.parts.global.knowledge.objectTypeKnowledge['mod:quendor:jeweled_egg'][field] = false;
+    await assert.rejects(importLivesnap(record), /Invalid Livesnap added object knowledge/);
+}
 {
     const record = structuredClone(quendor);
     record.game.parts.global.progress.monsterVitality['mod:quendor:canary'].genocided = true;
