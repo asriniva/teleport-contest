@@ -770,6 +770,9 @@ for (const [configured, saved, shown] of [
 }
 {
     for(const change of [
+        level=>{level.rooms['room:0'].roomNumberIndex=128;},
+        level=>{level.rooms['room:0'].doorCount=128;},
+        level=>{level.rooms['room:0'].firstDoorIndex=2147483648;},
         level=>level.roomOrder.pop(),
         level=>level.roomOrder.reverse(),
         level=>{level.rooms['room:0'].subrooms=['room:41'];},
@@ -778,7 +781,7 @@ for (const [configured, saved, shown] of [
         const record=structuredClone(base), level=record.game.parts['level:1'];
         change(level);
         record.game.manifest.levels.find(row=>row.levelId===level.levelId).roomOrder=[...level.roomOrder];
-        await assert.rejects(()=>importLivesnap(record), /Invalid Livesnap: room (directory|filling mode|subroom)/);
+        await assert.rejects(()=>importLivesnap(record), /Invalid Livesnap: room (directory|filling mode|subroom|field outside native range)/);
     }
 }
 {
