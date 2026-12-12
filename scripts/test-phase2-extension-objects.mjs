@@ -8,6 +8,8 @@ for(const [from,to,error] of [
     ["fixed: 'It is securely anchored.'","fixed: ''",/Invalid fixed object message/],
     ["name: 'The Jewel-Encrusted Egg', cost","cost",/Invalid extension name/],
     ["name: 'jeweled egg'","name: 'HEALING'",/Invalid extension name HEALING/],
+    ["Egg', cost: 4500","Egg', cost: null",/Invalid extension type value/],
+    ...["name: 'jeweled egg'", "name: 'grue'"].map(field=>[field,"name: null",/Invalid extension name/]),
     ["name: 'grue'","name: 'PRIEST'",/Invalid extension name PRIEST/],
     ["killer: 'grue'","killer: 'bad:name'",/Invalid monster killer name/],
     ["sound: 'silent'","sound: null",/Invalid extension type value/],

@@ -79,7 +79,7 @@ export function installNativeTypes(env) {
         for(const identity of identities){
             const {key}=identity;
             const spec=installed.type(group,key), cIndex=first+groups[group].length;
-            const name=group==='artifact' ? spec.name : spec.name??spec.id.split(':')[1].replaceAll('_',' ');
+            const name=group!=='artifact' && spec.name===undefined ? spec.id.split(':')[1].replaceAll('_',' ') : spec.name;
             if(!validName(name)||names[group].has(name.toLowerCase())||nativeNames.has(name.toLowerCase()))throw Error('Invalid extension name '+name);
             const ptr=env.services.literal(name);
             const prototype=group!=='artifact' && ((group==='monster' && nativeNames.get(spec.like.toLowerCase()))
@@ -118,7 +118,7 @@ export function installNativeTypes(env) {
                 if(!object || spec.object.split(':')[0] !== spec.id.split(':')[0])throw Error('Unknown artifact object '+spec.object);
                 const cls=record('objects','struct objclass',object.cIndex);
                 Object.assign(record('artilist','struct artifact',cIndex),{otyp:object.cIndex,name:ptr,spfx:3n,alignment:-128,
-                    role:-1,race:-1,cost:BigInt(number(spec.cost??cls.oc_cost,0,100000))});
+                    role:-1,race:-1,cost:BigInt(number(spec.cost===undefined ? cls.oc_cost : spec.cost,0,100000))});
             }
             const row={...prototype,key,cIndex,baseIndex:prototype?.cIndex,name};
             groups[group].push(row); names[group].set(name.toLowerCase(),row);
