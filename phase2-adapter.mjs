@@ -674,7 +674,9 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             && extensionCalls[point.extensionIndex - 1] === point.last);
     }
 
-    function preferReplayPoint(target) {
+    function preferReplayPoint() {
+        if (rebuildSave || !checkedRead?.park || checkedRead.offset - nextKey < 128) return false;
+        const target = checkedRead.offset;
         const point = replayPointForInput();
         return point && point.prefix.length <= target && (point.exportToken === history[position].exportToken
             || (knownSelection && point.prefix.length - nextKey >= 256));
@@ -830,8 +832,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 finishTurn = cursor.finishTravel(recorderKey(keys.charCodeAt(keys.length - 1)));
             if (finishTurn) status = runHistoricalCommands(finishTurn);
             // A newer portable checkpoint can skip a long replay from the retained native command.
-            else if (!resumingHook && previousPhase === 'command' && !rebuildSave && checkedRead?.park
-                && checkedRead.offset - nextKey >= 128 && preferReplayPoint(checkedRead.offset)) status = restart();
+            else if (!resumingHook && previousPhase === 'command' && preferReplayPoint()) status = restart();
             else if (resumingHook || (previousPhase === 'command' && opened)) {
                 const point = history[position];
                 const beginsCount = point?.options.enabled && nextKey === point.end && keys.length === nextKey + 1
@@ -1120,11 +1121,12 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 if (opened && nextKey !== keys.length) {
                     // Advance the retained command to the requested history point.
                     const target = checkedRead;
+                    const run = preferReplayPoint() ? restart : resumeCommand;
                     checkedRead = lastRead = undefined;
                     const preview = allowPreview;
                     allowPreview = false;
                     try {
-                        resumeCommand();
+                        run();
                     } catch (error) {
                         if (error instanceof ExtensionWait) await error.ready;
                         else if (error !== waiting) throw error;
