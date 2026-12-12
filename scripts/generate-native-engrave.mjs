@@ -6,6 +6,9 @@ const commandBuffer=n=>n?.type==='MemberExpression'&&!n.computed&&n.object.name=
 function render(n){if(!n||typeof n!=='object'||n.start===undefined)return '';
  if(n.type==='ImportDeclaration'){assert.equal(n.source.value,'../c-runtime/context.js');return '';}
  if(n.type==='ExportNamedDeclaration'){const d=n.declaration;assert.ok(d);names.push(...(d.id?[d.id.name]:d.declarations.map(d=>d.id.name)));return render(d);}
+ if(n.type==='AssignmentExpression' && source.slice(n.left.start,n.left.end)==='C.svc.context.engraving.stylus'){
+  assert.equal(n.operator,'=');return 'C.setStylus('+render(n.right)+')';
+ }
  const slot=n.type==='AssignmentExpression'?textSlot(n.left):n.type==='UpdateExpression'?textSlot(n.argument):undefined;
  if(slot){if(n.type==='AssignmentExpression'){assert.equal(n.operator,'=');counts.textWrites++;return 'C.setEngrText('+[slot.record,slot.index,n.right].map(render).join(',')+')';}counts.textUpdates++;return 'C.updateEngrText('+render(slot.record)+','+render(slot.index)+','+(n.operator==='++'?1:-1)+','+n.prefix+')';}
  const read=textSlot(n);if(read){counts.textReads++;return 'C.engrText('+render(read.record)+','+render(read.index)+')';}

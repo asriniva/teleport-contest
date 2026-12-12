@@ -1462,7 +1462,7 @@ function engrave()
         }
         C.storeChar(C.svc.context.engraving.text + (0), 0);
         C.svc.context.engraving.nextc = 0;
-        C.svc.context.engraving.stylus = 0;
+        C.setStylus(0);
     }
     if (neweng)
         C.newsym(C.svc.context.engraving.pos.x, C.svc.context.engraving.pos.y);
