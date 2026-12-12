@@ -226,7 +226,8 @@ export function readOptions(env, extensions) {
                     continue;
                 }
                 if(param)command+='('+decodeNativeText(env.memory.readString(param))+')';
-            } else if(!change.original)continue;
+            } else if(!change.original || (change.command && change.layout!==env.commandBindingLayout(byte)
+                && !env.alternateCommandBindings?.has(byte)))continue;
             const key=env.memory.readString(Number(env.resolve('key2txt')(byte,buf)));
             if(!out.commandBindings?.some(binding=>binding.key===key))
                 (out.commandBindings??=[]).push({key,command});

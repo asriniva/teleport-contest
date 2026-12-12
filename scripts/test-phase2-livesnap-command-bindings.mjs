@@ -103,6 +103,18 @@ writeOptions(env,{...keypad,commandBindings:[binding('h','toggle(time)')]});
 writeOptions(env,flags);
 writeOptions(env,{...keypad,commandBindings:[]});
 assert.throws(options,/toggle has lost its parameter/);
+// Changing layouts drops the vi run key when the keypad has no assignment for it.
+const runKey=structuredClone(record);
+runKey.game.parts.global.gameplayFlags.commandBindings=[binding('H','inventory')];
+const {session:runner}=await importLivesnap(runKey);
+try {
+    for(const k of 'Obd\x1b')await runner.step(k);
+    const save=await runner.exportLivesnap();
+    assert.ok(!save.game.parts.global.gameplayFlags.commandBindings?.some(b=>b.key==='H'));
+    const fresh=await importLivesnap(save);
+    try { assert.deepEqual(await fresh.session.exportLivesnap(),save); }
+    finally { await fresh.session.close(); }
+} finally { await runner.close(); }
 // C uses unparameterized commands when it uncovers a movement key.
 const publicRecord=structuredClone(record);
 publicRecord.game.parts.global.gameplayFlags={...keypad,commandBindings:[
