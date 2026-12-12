@@ -316,6 +316,16 @@ for (const operation of ["sendObject(39, 'white-house')", "consume(39)"]) {
     assert.deepEqual(after.game.parts.global.hero.punishment, punishment);
     for (const id of ids) assert.deepEqual(after.game.parts[level.levelId].entities.objects[id], level.entities.objects[id]);
 }
+{
+    const record = structuredClone(initial);
+    const rows = save => save.game.parts[save.game.manifest.currentLevel].extensions['ai.mazesofmenace.phase2.map-descriptions.v1'].descriptions;
+    rows(record)[0].color = 'light blue';
+    const saved = await command(record, '\x12');
+    assert.deepEqual(rows(saved), rows(record));
+    rows(record)[0].color = rows(saved)[0].color = 'bright blue';
+    assert.deepEqual(await command(record, '\x12'), saved);
+}
+
 const landmark = structuredClone(initial), landmarkModule = landmark.config.jsModules[0];
 landmarkModule.files[landmarkModule.entry] = landmarkModule.files[landmarkModule.entry].replace(
     'export function install(api) {', `export function install(api) {
