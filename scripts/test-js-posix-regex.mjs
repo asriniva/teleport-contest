@@ -386,6 +386,9 @@ for (const [code, patterns] of [
   [regex.REG_EBRACK, ['[a', '[]', '[[:', '[[:unknown:', '[[.x', '[[=x']],
   [regex.REG_ECTYPE, ['[[:unknown:]', '[[:invalid:name:]]']],
   [regex.REG_ECOLLATE, ['[[.unknown.]]', '[[=unknown=]]']],
+  [regex.REG_EBRACE, ['a{99999', 'a{1,99999']],
+  [regex.REG_BADBR, ['a{99999x}', 'a{32768,0}', 'a{1,99999z}', 'a{1,x,']],
+  [15, ['a{999999999999999999}', 'a{99999,99998}']],
 ]) for (const pattern of patterns) {
   assert.equal(regex.compilePosixRegex(pattern, 9, 'linux').status, code, pattern);
 }

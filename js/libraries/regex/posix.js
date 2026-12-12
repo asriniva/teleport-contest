@@ -287,17 +287,23 @@ class Parser {
       let value = 0;
       while (digit(this.peek())) {
         value = 10 * value + this.bytes[this.at++] - 48;
-        if (value > limit) break;
+        if (value > limit) {
+          if (this.linux) while (digit(this.peek())) ++this.at;
+          return limit + 1;
+        }
       }
       return value;
     };
     const min = this.linux && this.peek() === 44 ? 0 : count();
     const max = this.peek() === 44 ? (++this.at, count()) : min;
-    if (this.native && (min > limit || max > limit)) fail(this.linux ? 15 : DARWIN_REG_BADMAX);
-    if (this.linux && this.peek() !== 125 && this.bytes.indexOf(125, this.at) < 0) fail(REG_EBRACE);
-    if (min < 0 || min > limit || max > limit || max >= 0 && max < min) fail(REG_BADBR);
+    const oversized = min > limit || max > limit;
+    if (!this.linux && oversized) fail(this.native ? DARWIN_REG_BADMAX : REG_BADBR);
+    if (this.linux && this.peek() !== 125 && this.bytes.indexOf(125, this.at) < 0)
+      fail(this.bytes.indexOf(44, this.at) < 0 ? REG_EBRACE : REG_BADBR);
+    if (min < 0 || max >= 0 && max < min) fail(REG_BADBR);
     if (this.native && !this.peek()) fail(REG_EBRACE);
     if (this.bytes[this.at++] !== 125) fail(REG_BADBR);
+    if (oversized) fail(15);
     return [min, max];
   }
   repetitions(node, assertionAtom = false) {
