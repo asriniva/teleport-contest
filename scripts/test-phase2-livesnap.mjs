@@ -1923,6 +1923,7 @@ for (const damage of [
     record => { record.game.parts['level:1'].identity.dungeon = 'Gehennom'; },
     record => { record.game.parts.global.dungeon.dungeons['Fort Ludios'].entryLevelNumber = 65537; },
     record => { record.game.parts.global.dungeon.dungeons['Fort Ludios'].ledgerStart--; },
+    record => { record.game.parts.global.dungeon.mainDungeon = 'Sokoban'; },
     record => { record.game.parts.global.dungeon.dungeons['Fort Ludios'].prototype = 'room\0suffix'; },
     record => { record.game.parts.global.dungeon.dungeons['Fort Ludios'].bonesKey = 'AB'; },
     record => { record.game.parts.global.dungeon.specialLevels['special:1'].bonesKey = 'Ā'; },

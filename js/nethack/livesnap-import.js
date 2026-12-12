@@ -209,6 +209,7 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
             'inconsistent level address ' + address.levelId);
     }
     const generated = global.dungeon.generatedLevels, overview = global.knowledge.levelOverview ?? {};
+    requireValue(global.dungeon.dungeons[global.dungeon.mainDungeon]?.ledgerStart === 0, 'inconsistent main dungeon');
     if (global.dungeon.invocationPosition != null) {
         const [x,y] = global.dungeon.invocationPosition;
         requireValue(x >= 1 && x < 80 && y >= 0 && y < 21, 'invocation position outside the map');
