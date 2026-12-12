@@ -9,6 +9,7 @@ export const coveredBindingsExtension = 'org.nethack.covered-bindings';
 export const rulePatternExtensions={autopickupExceptions:'org.nethack.pickup-pattern-bytes',messageRules:'org.nethack.message-pattern-bytes'};
 export const configOptionsExtension = 'org.nethack.config-options';
 export const crashOptionsExtension = 'org.nethack.crash-options';
+export const soundOptionExtension='org.nethack.sound-option';
 export const ttyOptionsExtension = 'org.nethack.tty-options';
 export const mapOptionsExtension = 'org.nethack.map-options';
 const crashTextOptions = ['crash_email','crash_name'];
@@ -150,6 +151,8 @@ function coveredSlot(env, byte) {
 
 export function readOptions(env, extensions) {
     const G=gameGlobals(env), f=G('flags','struct flag'), i=G('iflags','struct instance_flags');
+    if(extensions && env.configuredSounds!==undefined && Boolean(i.sounds)!==env.configuredSounds)
+        extensions[soundOptionExtension]={enabled:Boolean(i.sounds)};
     const text=a=>env.memory.readString(a.address);
     const classes=a=>Array.from(text(a),c=>enumKey('objectClass',c.charCodeAt(0)));
     const order=(group,index)=>enums[group][index].key;
@@ -313,6 +316,7 @@ function restoreBindingOrder(env,cmd,bytes) {
 
 export function writeOptions(env,saved,extensions) {
     const G=gameGlobals(env), f=G('flags','struct flag'), i=G('iflags','struct instance_flags');
+    if(extensions?.[soundOptionExtension])i.sounds=Number(extensions[soundOptionExtension].enabled);
     const oldPad=i.num_pad, oldMode=i.num_pad_mode, oldRest=f.rest_on_space;
     optionBits(G,f,i,saved,true);
     const index=(group,key)=>enums[group].findIndex(row=>row.key===key);

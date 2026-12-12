@@ -60,6 +60,37 @@ for(const [option,editor,response,suffix,capability] of [
         await assert.rejects(importLivesnap(save),/Invalid rule pattern bytes/);
     } finally { await session.close(); }
 }
+for(const enabled of [true,false]){
+    const config={...base.config,nethackrc:base.config.nethackrc+'OPTIONS='+(enabled?'':'!')+'sounds\nBIND=v:toggle(sounds)\n'};
+    const {session}=await createSession(config), key='org.nethack.sound-option';
+    try {
+        await session.step(' ');
+        let toggled=await session.step('v');
+        while(toggled.phase==='prompt')toggled=await session.step(' ');
+        const legacy=await session.exportLivesnap();
+        assert.deepEqual(legacy.game.parts.global.extensions[key],{enabled:!enabled});
+        delete legacy.game.parts.global.extensions[key];
+        legacy.game.manifest.requirements=legacy.game.manifest.requirements.filter(name=>name!==key);
+        const recovered=await importLivesnap(legacy);
+        try { assert.deepEqual((await recovered.session.exportLivesnap()).game.parts.global.extensions[key],{enabled:!enabled}); }
+        finally { await recovered.session.close(); }
+        await session.step('s');
+        const saved=await session.exportLivesnap(),copy=await importLivesnap(saved);
+        try {
+            for(const k of '#optionsfull\n>>>\x1b\x1a#redo\nv'){
+                toggled=await session.step(k);
+                assert.deepEqual(await copy.session.step(k),toggled);
+            }
+            while(toggled.phase==='prompt'){
+                toggled=await session.step(' ');
+                assert.deepEqual(await copy.session.step(' '),toggled);
+            }
+            assert.equal((await copy.session.exportLivesnap()).game.parts.global.extensions[key],undefined);
+        } finally { await copy.session.close(); }
+        saved.game.parts.global.extensions[key].enabled=0;
+        await assert.rejects(importLivesnap(saved),/Invalid Livesnap sound option/);
+    } finally { await session.close(); }
+}
 for (const enabled of [true,false]) {
     const config={...base.config,nethackrc:base.config.nethackrc+'\nOPTIONS='+(enabled?'':'!')+'null\nBIND=~:toggle(null)\n'};
     const {session}=await createSession(config), key='org.nethack.tty-options';

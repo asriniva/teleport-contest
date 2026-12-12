@@ -13,7 +13,7 @@ import { decodeNativeText, encodeNativeText, delayedShapeChanges, enumIndex, enu
 import { cemeteryBytesExtension, levelFlags, writeLevelFeatures, writeMap } from './livesnap-level.js';
 import { transferHero } from './livesnap-hero.js';
 import { inactiveMessageRowExtension, displayedGoldExtension, displayedPowerExtension, initialThreeLineClip, mapTtyExtension, messageBytesExtension, restoreUtf8Shadow, wishBytesExtension, writePresentation } from './livesnap-presentation.js';
-import { configOptionsExtension, crashOptionsExtension, writeCrashOptions, ttyOptionsExtension, mapOptionsExtension, wizardOptionFields, wizardOptionsExtension, writeOptions } from './livesnap-options.js';
+import { soundOptionExtension, configOptionsExtension, crashOptionsExtension, writeCrashOptions, ttyOptionsExtension, mapOptionsExtension, wizardOptionFields, wizardOptionsExtension, writeOptions } from './livesnap-options.js';
 import { tutorialAlignmentCache, writeContext } from './livesnap-context.js';
 import { annotationBytesExtension, fruitBytesExtension, killerBytesExtension, nativeSpelling, overviewFallbackExtension, transferWorld, typeNameBytesExtension } from './livesnap-world.js';
 import { validateDocuments, validateReferences } from './livesnap-validation.js';
@@ -704,6 +704,7 @@ export function restoreLivesnap(program,saved,record,resumeModuleLoad=false) {
             const flags = gameGlobals(env)('iflags','struct instance_flags');
             for (const [,name,value] of toggles) {
                 if (name==='null') gameGlobals(env)('flags','struct flag').null=Number(value==='on');
+                else if (name==='sounds' && !saved.global.extensions?.[soundOptionExtension])flags.sounds=Number(value==='on');
                 else if (name==='bgcolors') flags.bgcolors=Number(value==='on');
                 else if (saved.global.gameplayFlags.debugMode && !saved.wizardFlags && !saved.global.extensions?.[wizardOptionsExtension]
                     && Object.hasOwn(wizardOptionFields,name)) flags[wizardOptionFields[name]] = Number(value === 'on');
