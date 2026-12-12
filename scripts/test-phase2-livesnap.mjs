@@ -9,13 +9,17 @@ const base = await load('base.livesnap.json');
 {
     const record = structuredClone(base);
     const glyphs = record.game.parts['level:1'].map.memory.rememberedGlyph;
-    glyphs.splice(0, 3, {kind:'unexplored'}, {kind:'nothing'}, {kind:'unexplored'});
+    const gold = {kind:'object', detail:{kind:'object', object:'gold piece'}};
+    glyphs.splice(0, 5, {kind:'unexplored'}, {kind:'nothing'}, {kind:'unexplored'}, gold, structuredClone(gold));
     const {session} = await importLivesnap(record);
     try {
         const saved = (await session.exportLivesnap()).game.parts['level:1'].map.memory.rememberedGlyph;
         assert.deepEqual(saved, glyphs);
         saved[0].kind = 'nothing';
         assert.equal(saved[2].kind, 'unexplored');
+        saved[3].detail.object = 'cream pie';
+        assert.deepEqual(saved[4], gold);
+        assert.deepEqual((await session.exportLivesnap()).game.parts['level:1'].map.memory.rememberedGlyph, glyphs);
     } finally { await session.close(); }
 }
 {
