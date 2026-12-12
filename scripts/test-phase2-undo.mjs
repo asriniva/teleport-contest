@@ -58,6 +58,24 @@ try {
         .map(row => row.map(cell => cell.ch).join('')).join('\n').includes('You have used undo once.'), true);
 } finally { session.close(); }
 
+// Erasing an autocompleted command and cancelling joins the previous move.
+{
+    const { session } = await start();
+    try {
+        const before = session.step('.');
+        session.step('s');
+        const cancel = '#q\x7f\x7f\x1b';
+        const tip = play(session, cancel);
+        const save = await session.exportLivesnap();
+        for (let i = 0; i < 2; i++) {
+            restored(play(session, '01' + ctrlZ), before);
+            restored(play(session, cancel), before);
+            restored(play(session, '#redo 1\n'), tip);
+            assert.deepEqual(await session.exportLivesnap(), save);
+        }
+    } finally { session.close(); }
+}
+
 // Cancelling the quick-look cursor restores verbose mode and completes one move.
 {
     const {session, first} = await start();

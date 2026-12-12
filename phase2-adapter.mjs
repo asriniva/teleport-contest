@@ -936,32 +936,31 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             return pendingSpaces[0].observation;
         }
         if (cancelled && branchStart !== null) return restore();
-        const { program } = opened;
-        const { filesystem, ctypes } = program.environment;
-        const bytes = drainRngLog(filesystem) ?? new Uint8Array();
-        const frames = program.terminal.frames;
+        const { environment: env, terminal } = opened.program;
+        const bytes = drainRngLog(env.filesystem) ?? new Uint8Array();
+        const frames = terminal.frames;
         const frame = frames.findLast(frame => !frame.animation);
         const screen = decodeFrame(frame);
-        const turn = Number(ctypes.getField('struct instance_globals_saved_m',
-            program.environment.requireGlobal('svm'), 'moves', 'long'));
-        const tip = history[position];
-        if (!preview && phase === 'prompt' && position === history.length - 1
-            && branchStart === null && tip?.options.enabled && program.environment.resumeCountInput
-            && retry && retryOffset === tip.end && extensionIndex === retryExtensionIndex && turn === tip.turn
-            && !bytes.length && !frames.some(entry => entry.animation) && program.environment.state('rnd').rng_call_count === tip.rng
-            && (!storage || (files ??= snapshotFiles()) === tip.files)) {
-            const prefix = keys.slice(tip.end), last = extensionCalls[extensionIndex - 1];
-            if ((tip.options.numberPad ? /^n[0-9]{0,9}$/ : /^[0-9]{1,9}$/).test(prefix)) {
-                if (tipCounts?.point !== tip || tipCounts.scope !== moduleScope || tipCounts.index !== extensionIndex || tipCounts.last !== last)
-                    tipCounts = {point:tip, scope:moduleScope, index:extensionIndex, last, frames:new Map()};
+        const turn = Number(env.ctypes.getField('struct instance_globals_saved_m',
+            env.requireGlobal('svm'), 'moves', 'long'));
+        const animationFrames = frames.filter(entry => entry.animation).map(decodeFrame);
+        const point = history[position], rng = env.state('rnd').rng_call_count;
+        const unchanged = !preview && phase === 'prompt' && turn === point?.turn
+            && !bytes.length && !animationFrames.length && rng === point.rng;
+        if (unchanged && position === history.length - 1 && branchStart === null
+            && point.options.enabled && env.resumeCountInput && retry && retryOffset === point.end
+            && extensionIndex === retryExtensionIndex && (!storage || (files ??= snapshotFiles()) === point.files)) {
+            const prefix = keys.slice(point.end), last = extensionCalls[extensionIndex - 1];
+            if ((point.options.numberPad ? /^n[0-9]{0,9}$/ : /^[0-9]{1,9}$/).test(prefix)) {
+                if (tipCounts?.point !== point || tipCounts.scope !== moduleScope || tipCounts.index !== extensionIndex || tipCounts.last !== last)
+                    tipCounts = {point, scope:moduleScope, index:extensionIndex, last, frames:new Map()};
                 if (tipCounts.frames.size < 16) tipCounts.frames.set(prefix, frame);
             }
         }
         if (editorFrames) {
-            const point = history[position], length = keys.length - point.end;
-            if (phase === 'prompt' && !preview && length === editorFrames.length + 1 && length <= 20
-                && (keys[point.end] === '#' || program.environment.resumeLineInput?.extendedCommand) && turn === point.turn && !bytes.length
-                && !frames.some(entry => entry.animation)
+            const length = keys.length - point.end;
+            if (unchanged && length === editorFrames.length + 1 && length <= 20
+                && (keys[point.end] === '#' || env.resumeLineInput?.extendedCommand)
                 && (!storage || (files ??= snapshotFiles()) === point.files))
                 editorFrames.push(frame);
             else editorFrames = undefined;
@@ -986,18 +985,18 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             }
             timeline = keys;
             if (storage && files === undefined) files = snapshotFiles();
-            const point = { end: keys.length, turn, frame, files, rng: program.environment.state('rnd').rng_call_count, options: program.environment.undoOptions() };
+            const boundary = { end: keys.length, turn, frame, files, rng, options: env.undoOptions() };
             if (cancelled && position >= 0) {
                 forgetPoint(history[position]);
-                history[position] = point;
+                history[position] = boundary;
             } else {
-                history.push(point);
+                history.push(boundary);
                 if (history.length > limit + 1) forgetPoint(history.shift());
                 position = history.length - 1;
             }
         }
         return { phase, turn, screen, rng: canonicalRng(new TextDecoder().decode(bytes)),
-            animationFrames: frames.filter(frame => frame.animation).map(decodeFrame) };
+            animationFrames };
     }
 
     const observation = await advance();
