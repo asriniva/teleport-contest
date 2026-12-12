@@ -23,9 +23,8 @@ export function extensionObjectActions(env, G, views, objectView, monsterView, o
         if(!obj || obj.owornmask) return false;
         let outer=obj;
         while(outer.where===layouts.nhlobj.OBJ_CONTAINED) outer=outer.v.v_ocontainer;
-        const x=outer.ox,y=outer.oy,container=obj.where===layouts.nhlobj.OBJ_CONTAINED && obj.v.v_ocontainer;
+        const x=outer.ox,y=outer.oy;
         call('obj_extract_self',Number(obj));
-        if(container) call('container_weight',Number(container));
         if (obj.lamplit) G('gv').vision_full_recalc = 1;
         call('add_to_migration',Number(obj));
         obj.ox=dest.dnum;obj.oy=dest.dlevel;obj.owornmask=1024n; // MIGR_RANDOM | MIGR_NOBREAK
@@ -73,17 +72,15 @@ export function extensionObjectActions(env, G, views, objectView, monsterView, o
         return views.record('struct arti_info',env.requireGlobal('artiexist') + env.ctypes.size('struct arti_info') * index);
     }
     function monsterTake(owner,mid,id) {
-        const m=ownedMonster(owner,mid), obj=findObject(id);
-        if(!m || !obj || obj.owornmask) return false;
+        const m=ownedMonster(owner,mid);
+        if (!m) return false;
+        const obj=findIn(G('gi').invent,id) || findIn(level.objlist,id);
+        if (!obj || obj.owornmask) return false;
         let root=obj;
         while(root.where===layouts.nhlobj.OBJ_CONTAINED) root=root.v.v_ocontainer;
-        if(root.where!==layouts.nhlobj.OBJ_FLOOR && root.where!==layouts.nhlobj.OBJ_INVENT) return false;
-        const container=obj.where===layouts.nhlobj.OBJ_CONTAINED && obj.v.v_ocontainer;
         const floor=root.where===layouts.nhlobj.OBJ_FLOOR;
         const x=root.ox,y=root.oy;
-        if(obj.where===layouts.nhlobj.OBJ_INVENT) call('freeinv',Number(obj));
-        else call('obj_extract_self',Number(obj));
-        if(container) call('container_weight',Number(container));
+        call('obj_extract_self',Number(obj));
         if (obj.lamplit) G('gv').vision_full_recalc = 1;
         call('mpickobj',Number(m),Number(obj));
         if(floor) call('newsym',x,y);
