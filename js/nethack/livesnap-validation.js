@@ -3,7 +3,7 @@
 import { killerBytesExtension } from './livesnap-world.js';
 import { timerIdentities } from './livesnap-queues.js';
 import { reflectionBacking } from './livesnap-glyph.js';
-import { engravingCommandBytes, terrainBuilderExtension, trapSettingExtension, travelCursorExtension } from './livesnap-context.js';
+import { extendedPromptKey, engravingCommandBytes, terrainBuilderExtension, trapSettingExtension, travelCursorExtension } from './livesnap-context.js';
 import { inactiveMessageRowExtension, displayedGoldExtension, displayedPowerExtension, mapTtyExtension, statusHighlightsExtension } from './livesnap-presentation.js';
 import { rulePatternExtensions, coveredBindingsExtension, configOptionsExtension, crashOptionsExtension, ttyOptionsExtension, mapOptionsExtension, wizardOptionFields, wizardOptionsExtension } from './livesnap-options.js';
 import { menuPatternBytesExtension } from './livesnap-menu-options.js';
@@ -256,6 +256,11 @@ export function validateReferences(manifest,parts) {
             throw TypeError('Invalid Livesnap timer identity aliases owner');
         if (Object.hasOwn(value,killerBytesExtension) && owner!==global)
             throw TypeError('Invalid Livesnap killer name bytes owner');
+        if(Object.hasOwn(value,extendedPromptKey)){
+            const state=value[extendedPromptKey],byte=state?.byte;
+            if(owner!==global || !Number.isInteger(byte) || byte<0 || byte>255 || byte===35 || Object.keys(state).length!==1)
+                throw TypeError('Invalid Livesnap extended command prompt key');
+        }
         if (Object.hasOwn(value,engravingCommandBytes) && owner!==global)
             throw TypeError('Invalid Livesnap engraving command bytes owner');
         if (Object.hasOwn(value,trapSettingExtension)) {

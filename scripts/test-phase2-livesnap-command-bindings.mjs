@@ -1,7 +1,7 @@
 // The saved command arrays replace rc ordinary commands; special and menu keys still use rc.
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {importLivesnap} from '../phase2-adapter.mjs';
+import {createSession,importLivesnap} from '../phase2-adapter.mjs';
 import {captureCommand} from '../js/nethack/command-checkpoint.js';
 import {restoreLivesnap, validateLivesnap} from '../js/nethack/livesnap-import.js';
 import {readOptions, writeOptions} from '../js/nethack/livesnap-options.js';
@@ -103,6 +103,21 @@ writeOptions(env,{...keypad,commandBindings:[binding('h','toggle(time)')]});
 writeOptions(env,flags);
 writeOptions(env,{...keypad,commandBindings:[]});
 assert.throws(options,/toggle has lost its parameter/);
+const alias=await createSession({...record.config,nethackrc:record.config.nethackrc+'BIND=~:#,#:nothing\n'});
+try {
+    for(const key of ' Obb\x1b')await alias.session.step(key);
+    const saved=await alias.session.exportLivesnap(),copy=await importLivesnap(saved);
+    try {
+        assert.equal(saved.game.parts.global.extensions['org.nethack.extended-prompt-key'].byte,126);
+        for(const key of 's.~undo\n~\x1b~redo\n'){
+            const original=await alias.session.step(key);
+            if(key==='~')assert.equal(original.screen.cells[0][0].ch,'~');
+            assert.deepEqual(await copy.session.step(key),original);
+        }
+    } finally { await copy.session.close(); }
+    saved.game.parts.global.extensions['org.nethack.extended-prompt-key'].byte=256;
+    await assert.rejects(importLivesnap(saved),/Invalid Livesnap extended command prompt key/);
+} finally { await alias.session.close(); }
 const ordered=structuredClone(record);
 ordered.game.parts.global.gameplayFlags.directionKeyLayout='vi with y-z swap';
 ordered.game.parts.global.gameplayFlags.commandBindings=[binding('y','inventory'),binding('1','inventory')];
