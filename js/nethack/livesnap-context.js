@@ -90,7 +90,7 @@ export function readContext(env, extensions = {}, history, dungeon) {
             out.lockAttempt.door=[Math.floor(offset/stride),offset%stride/env.ctypes.size('struct rm')];
         }
     }
-    for(const [key,field,node] of [['tin','object',c.tin.tin],['spellbook','object',c.spbook.book],['meal','object',meal.piece],['engraving','stylus',engr.stylus],['lockAttempt','box',lock.box]])
+    for(const [key,field,node] of [['tin','object',c.tin.tin],['spellbook','object',c.spbook.book],['meal','object',meal.piece],['lockAttempt','box',lock.box]])
         if(node){
             let root=node;
             while(root.where===2)root=root.v.v_ocontainer;
@@ -213,7 +213,9 @@ export function writeContext(env, global, entities) {
     if(bytes.length>=engr.text.length)throw Error('Livesnap engraving text exceeds its native field');
     if(bytes.includes('\0') || e.nextCharacterIndex>bytes.length)throw Error('Invalid Livesnap engraving text or cursor');
     env.memory.writeString(engr.text.address,bytes);engr.nextc=e.text?engr.text.address+e.nextCharacterIndex:0;
-    engr.stylus=resolve('objects',e.stylus);engr.type=['none','dust','engraving','burn','mark','blood','headstone'].indexOf(e.type);
+    engr.stylus=e.text && !e.stylus ? env.requireGlobal('hands_obj') : resolve('objects',e.stylus);
+    env.engravingStylusAllocation=env.memory.live.get(engr.stylus?.address);
+    engr.type=['none','dust','engraving','burn','mark','blood','headstone'].indexOf(e.type);
     scalars(engr,e,{actionCount:'actionct'});scalars(engr.pos,e.position,['x','y']);
     for(const [key,field] of [['objectTraits','obj'],['polymorphedTraits','polyd']]){
         c.warntype[field]=(s.warningTarget[key]??[]).reduce((mask,k)=>mask|BigInt(enums.migrationTrait.find(t=>t.key===k).cValue),0n);

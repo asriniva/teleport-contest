@@ -620,12 +620,16 @@ export function readEntities(env, levelId, {levelOnly=false,emptyEntityExtras}={
     const level = globals('svl').level, globalEntities = {}, levelEntities = {}, equipment = {};
     const globalOrdering = {}, levelOrdering = {};
     const seenObjects = new Set();
+    const stylus = !levelOnly && globals('svc').context.engraving.stylus?.address;
+    let engravingStylus;
     function objects(head, placement, entities) {
         const nodes = chain(head, o=>o.nobj);
         for (const obj of nodes) {
             const id = objId(obj), row = {};
             if (seenObjects.has(id)) throw Error('Duplicate native object ' + id);
             seenObjects.add(id);
+            if (obj.address === stylus && env.memory.live.get(stylus) === env.engravingStylusAllocation)
+                engravingStylus = {$ref:(entities === levelEntities ? levelId : '')+'#/entities/objects/'+id};
             (entities.objects ??= {})[id] = row;
             objectState(env,obj,row,typeof placement==='function'?placement(obj):placement,false);
             const extra = emptyEntityExtras && obj.oextra;
@@ -705,7 +709,7 @@ export function readEntities(env, levelId, {levelOnly=false,emptyEntityExtras}={
         const head = level.objects[x][y];
         if (head) (levelOrdering.piles ??= []).push({at:[x,y],objects:chain(head,o=>o.v.v_nexthere).map(objId)});
     }
-    return {inventory,equipment,globalEntities,globalOrdering,levelEntities,levelOrdering,billObjects,billRecords};
+    return {inventory,equipment,globalEntities,globalOrdering,levelEntities,levelOrdering,billObjects,billRecords,engravingStylus};
 
 }
 

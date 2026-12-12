@@ -137,6 +137,7 @@ export function serializeLivesnap(program,config,{inputSequence=0,screen,omitIna
     if (emptyEntityExtras.length) global.extensions[emptyExtrasExtension] = {
         entities:emptyEntityExtras.sort()
     };
+    if (data.engravingStylus) global.commandContext.engraving.stylus = data.engravingStylus;
     const presentation=readPresentation(env,history,screen);
     const manifest={format:'nethack-livesnap-manifest-1',schemaVersion:1,profile:'continuous',ruleset,gameId,
         generation:String(BigInt(inputSequence)+1n),checkpoint:{kind:'top-level-command-boundary',moves,turnSequence:moves,inputSequence:String(inputSequence)},

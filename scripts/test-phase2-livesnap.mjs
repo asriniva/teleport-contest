@@ -931,6 +931,46 @@ try {
     const monsters = saved.game.parts[saved.game.manifest.currentLevel].entities.monsters;
     assert.equal(Object.values(monsters).find(mon => mon.species === 'erinys').level, 8);
 } finally { await erinysGame.session.close(); }
+// A monster can interrupt engraving while the native stylus still points at the hero's hands.
+for (const tool of ['-', 'b']) {
+    const {session} = await importLivesnap(base);
+    try {
+        await advance(session, '\x07hostile goblin\n');
+        const before = await session.exportLivesnap();
+        async function finish(keys) {
+            let observation = await advance(session, keys);
+            while (observation.phase === 'prompt') {
+                assert.match(observation.screen.cells[0].map(c => c.ch).join(''), /--More--/);
+                observation = await session.step(' ');
+            }
+        }
+        await finish('E' + tool + ' ' + 'a'.repeat(55) + '\n');
+        const saved = await session.exportLivesnap(), engraving = saved.game.parts.global.commandContext.engraving;
+        assert.ok(engraving.nextCharacterIndex > 0);
+        assert.equal(engraving.stylus?.$ref, tool === '-' ? undefined : '#/entities/objects/' + base.game.parts.global.hero.inventory[1]);
+        const copy = await importLivesnap(saved);
+        try {
+            assert.deepEqual(await copy.session.exportLivesnap(), saved);
+            await session.step('\x1a');
+            assert.deepEqual(await session.exportLivesnap(), before);
+            await advance(session, '#redo\n');
+            assert.deepEqual(await session.exportLivesnap(), saved);
+            if (tool === 'b') {
+                await finish('db');
+                const dropped = await session.exportLivesnap();
+                assert.equal(dropped.game.parts.global.commandContext.engraving.stylus.$ref, 'level:1' + engraving.stylus.$ref);
+                await finish('\x162\n');
+                const departed = await session.exportLivesnap();
+                assert.equal(departed.game.parts.global.commandContext.engraving.stylus, undefined);
+                const next = await importLivesnap(departed);
+                try { assert.deepEqual(await next.session.step('.'), await session.step('.')); }
+                finally { await next.session.close(); }
+            } else {
+                for (const key of '.\x12') assert.deepEqual(await session.step(key), await copy.session.step(key));
+            }
+        } finally { await copy.session.close(); }
+    } finally { await session.close(); }
+}
 const original = await createSession(base.config);
 const fromBase = await importLivesnap(base);
 const observations = [original.observation];
