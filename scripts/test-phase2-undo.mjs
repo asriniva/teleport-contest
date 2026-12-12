@@ -299,17 +299,25 @@ async function navigate(session, keys) {
             commands.push(name);
             api.state.set('commands', commands);
         });`);
-    const {session, observation} = await importLivesnap(record);
+    const {session, observation} = await importLivesnap(record, {...record.config, historyLimit:1});
     try {
         restored(await navigate(session, '#undo\n#redo\n'), observation);
         const redraw = await session.step('\x12');
         restored(await navigate(session, '#redo 3\n'), redraw);
         const search = await session.step('s');
         restored(await navigate(session, '#redo\n#redo\n'), search);
+        const wait = await session.step('.');
+        const tip = await session.step('\x12');
+        // Reuse the same editor at both ends, then leave it with a different command.
+        for (let i = 0; i < 3; i++) {
+            restored(await navigate(session, '#undo 99\n'), wait);
+            restored(await navigate(session, '#\x1b#\x1b'), wait);
+            restored(await navigate(session, '#redo 99\n'), tip);
+        }
         await session.step('.');
         const {extensions} = (await session.exportLivesnap()).game.parts.global;
         assert.deepEqual(extensions['ai.mazesofmenace.phase2.modules.v1'].moduleState.quendor.commands,
-            ['redraw', 'search', 'wait']);
+            ['redraw', 'search', 'wait', 'redraw', 'wait']);
     } finally { await session.close(); }
 }
 // Several module builders can run within a single ordinary checkpoint interval.
