@@ -480,13 +480,29 @@ function installPlayer(env, global) {
     G('svc').context.ident = Number(global.identity.nextEntity);
 }
 
-function installLevel(env, global, wire, actors) {
+// Session-owned map documents are immutable. Both native arrays contain only scalar fields.
+const packedMaps = new WeakMap();
+function installMap(env, state, map, owned) {
+    if (!owned) return writeMap(state.level,state.lastseentyp,map);
+    const tiles = state.level.locations.address, seen = state.lastseentyp.address;
+    const heap = env.memory.HEAPU8, packed = packedMaps.get(map);
+    if (packed) {
+        heap.set(packed.tiles,tiles);
+        heap.set(packed.seen,seen);
+        return;
+    }
+    writeMap(state.level,state.lastseentyp,map);
+    const count = map.width * map.height;
+    packedMaps.set(map,{tiles:heap.slice(tiles,tiles + count * env.ctypes.size('struct rm')),seen:heap.slice(seen,seen + count)});
+}
+
+function installLevel(env, global, wire, actors, owned) {
     const G = gameGlobals(env), V = createNativeRecordViews(env);
     const level = G('svl').level, flags = level.flags;
     requireValue(wire.specialState.kind==='none','unsupported special level state');
     writeBubbles(env,wire);
     writeRegions(env,wire);
-    writeMap(level,G('svl').lastseentyp,wire.map);
+    installMap(env,G('svl'),wire.map,owned);
     writeLevelFeatures(env,wire);
     flags.nfountains = wire.flags.fountainCount; flags.nsinks = wire.flags.sinkCount;
     flags.temperature = wire.flags.temperature; flags.stasis_until = BigInt(wire.flags.stasisUntilMove);
@@ -608,7 +624,7 @@ function installInactiveLevels(env,saved) {
         const actors=writeEntities(env,inventory,level);
         const emptyEntityExtras=restoreEmptyEntityExtras(env,actors,saved.emptyEntityExtras);
         installQueues(env,saved.global,level,actors,false);
-        installLevel(env,saved.global,level,actors);
+        installLevel(env,saved.global,level,actors,saved.ownedLevels);
         const file=env.resolve('create_levelfile')(ledger,0);
         requireValue(file,'cannot create inactive level file '+level.levelId);
         const nhfp=V.record('struct nh_file',env.address(file));
@@ -659,7 +675,7 @@ export function installLivesnapCore(program, saved, resumeModuleLoad = false) {
     transferWorld(env,global);
     installInactiveLevels(env,saved);
     const actors=writeEntities(env,partitionBillObjects(global,currentLevel.levelId,true),currentLevel);
-    installLevel(env,global,currentLevel,actors);
+    installLevel(env,global,currentLevel,actors,saved.ownedLevels);
     transferHero(env,global.hero,actors);
     installQueues(env,global,currentLevel,actors,true);
     if (global.extensions?.[pendingRegionExtension]) installPendingRegions(env,G,global.extensions[pendingRegionExtension]);
@@ -693,7 +709,7 @@ export function installLivesnapCore(program, saved, resumeModuleLoad = false) {
     // Derive line of sight without revealing terrain, actors or engravings.
     state.restoring=1;
     try { env.resolve('vision_recalc')(0); } finally { state.restoring=0; }
-    writeMap(G('svl').level,G('svl').lastseentyp,currentLevel.map);
+    installMap(env,G('svl'),currentLevel.map,saved.ownedLevels);
     state.something_worth_saving=1;
     state.beyond_savefile_load=1;
     state.in_moveloop=1;
@@ -767,7 +783,7 @@ export function restoreLivesnap(program,saved,record,resumeModuleLoad=false) {
     if (saved.presentation?.drawnGlyphs == null) {
         // A full redraw can remember hallucinated objects and advance display RNG.
         const levelState = gameGlobals(env)('svl');
-        writeMap(levelState.level,levelState.lastseentyp,saved.currentLevel.map);
+        installMap(env,levelState,saved.currentLevel.map,saved.ownedLevels);
         writeRng(env,saved.global.rng);
     }
     env.restoreConfigOptions(saved.global.extensions?.[configOptionsExtension]?.names ?? []);
