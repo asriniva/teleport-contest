@@ -203,4 +203,26 @@ for(const [initial,enter,leave,bindings,probe] of [
         } finally {b.close();}
     } finally {a.close();}
 }
+// C truncates the toggle parameter at 30 bytes, even inside a UTF-8 character.
+{
+    const prefix='a'.repeat(29), path='/nethack/options.rc';
+    const config={...record.config,configfile_path:path,nethackrc:record.config.nethackrc+'BIND=v:toggle('+prefix+'é),x:search\n'};
+    const game=await createSession(config);
+    try {
+        play(game.session,' ');
+        const saved=await game.session.exportLivesnap(), capability='org.nethack.binding-bytes';
+        let files;
+        const storage={getItem:()=>null,setItem(key,value){files=JSON.parse(value).files;}};
+        const copy=await importLivesnap(saved,config,{storage});
+        try {
+            assert.deepEqual(await copy.session.exportLivesnap(),saved);
+            for(const key of '#saveoptions\n   yes\n\x1a#redo\n')
+                assert.deepEqual(copy.session.step(key),game.session.step(key));
+        } finally {copy.session.close();}
+        assert.ok(Buffer.from(files[path],'base64').includes(Buffer.from('BIND=v:toggle('+prefix+'\xc3)\n','latin1')));
+        const bytes=Object.values(saved.game.parts.global.extensions[capability])[0];
+        bytes[bytes.length-2]=97;
+        await assert.rejects(importLivesnap(saved),/Invalid rule pattern bytes/);
+    } finally {game.session.close();}
+}
 console.log('Livesnap command overrides, menu and special keys, unbinding, checkpoints and validation passed.');

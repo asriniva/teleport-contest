@@ -11,7 +11,7 @@ export function savePattern(bytes,extensions,extension,index) {
     return pattern;
 }
 
-export function patternSpellings(rules,extensions,extension) {
+export function patternSpellings(rules,extensions,extension,field='pattern') {
     if(!extensions || !Object.hasOwn(extensions,extension))return;
     const spellings=new Map();
     const raw=extensions[extension];
@@ -20,7 +20,7 @@ export function patternSpellings(rules,extensions,extension) {
     for(const [key,bytes] of Object.entries(raw)){
         if(!/^(0|[1-9][0-9]*)$/.test(key) || !rules[key] || !Array.isArray(bytes) || !bytes.length ||
             !bytes.every(b=>Number.isInteger(b) && b>0 && b<=255))throw Error('Invalid rule pattern bytes');
-        const text=bytes.map(b=>String.fromCharCode(b)).join(''), pattern=rules[key].pattern;
+        const text=bytes.map(b=>String.fromCharCode(b)).join(''), pattern=rules[key][field];
         if(decodeNativeText(text)!==pattern || text===encodeNativeText(pattern))throw Error('Invalid rule pattern bytes');
         spellings.set(Number(key),text);
     }

@@ -9,6 +9,7 @@ export const coveredBindingsExtension = 'org.nethack.covered-bindings';
 export const rulePatternExtensions={autopickupExceptions:'org.nethack.pickup-pattern-bytes',messageRules:'org.nethack.message-pattern-bytes'};
 export const configOptionsExtension = 'org.nethack.config-options';
 export const crashOptionsExtension = 'org.nethack.crash-options';
+export const bindingBytesExtension='org.nethack.binding-bytes';
 export const soundOptionExtension='org.nethack.sound-option';
 export const ttyOptionsExtension = 'org.nethack.tty-options';
 export const mapOptionsExtension = 'org.nethack.map-options';
@@ -188,10 +189,14 @@ export function readOptions(env, extensions) {
         addRule('autopickupExceptions',rule,rule.grab?'always pick up':'never pick up');
     for(let rule=G('gp').plinemsg_types;rule;rule=rule.next)
         addRule('messageRules',rule,messageActions[Math.abs(rule.msgtype)]);
+    const addBinding=(key,bytes)=>{
+        const rows=out.commandBindings??=[];
+        rows.push({key,command:savePattern(bytes,extensions,bindingBytesExtension,rows.length)});
+    };
     for(const line of optionLines(env,'count_bind_keys','get_changed_key_binds')){
         const match=/^BIND=(.+?):([^:(]+(?:\(.*\))?)$/.exec(line);
         if(!match)throw Error('Unrepresentable command binding '+line);
-        (out.commandBindings??=[]).push({key:match[1],command:decodeNativeText(match[2])});
+        addBinding(match[1],match[2]);
     }
     if(env.alternateCommandBindings?.size || env.commandBindingChanges?.size)env.transport.scoped(()=>{
         const buf=env.transport.stackAlloc(128), fields=cmdAbi.records.Cmd_bind.fields;
@@ -259,12 +264,12 @@ export function readOptions(env, extensions) {
                     if(!extensions)throw Error('Unrepresentable command binding: '+command+' has lost its parameter');
                     continue;
                 }
-                if(param)command+='('+decodeNativeText(env.memory.readString(param))+')';
+                if(param)command+='('+env.memory.readString(param)+')';
             } else if(!change.original || (change.command && change.layout!==env.commandBindingLayout(byte)
                 && !env.alternateCommandBindings?.has(byte)))continue;
             const key=env.memory.readString(Number(env.resolve('key2txt')(byte,buf)));
             if(!out.commandBindings?.some(binding=>binding.key===key))
-                (out.commandBindings??=[]).push({key,command});
+                addBinding(key,command);
         }
     });
     for(const line of optionLines(env,'count_autocompletions','all_options_autocomplete')){
@@ -351,7 +356,9 @@ export function writeOptions(env,saved,extensions) {
     const call=(name,...args)=>env.resolve(name)(...args);
     if (oldPad!==i.num_pad || oldMode!==i.num_pad_mode || oldRest!==f.rest_on_space) call('reset_commands',0);
     const bindingState=extensions?.[coveredBindingsExtension];
-    if(saved.commandBindings?.length || saved.commandAutocompletions?.length || bindingState) {
+    const bindings=saved.commandBindings??[];
+    const spellings=patternSpellings(bindings,extensions,bindingBytesExtension,'command');
+    if(bindings.length || saved.commandAutocompletions?.length || bindingState) {
         const commands=new Map(), addresses=bindingState && new Map(), bytes=new Map(), completions=new Set();
         const {fields,size}=cmdAbi.records.ext_func_tab, view=env.memory.view;
         for(let at=env.requireGlobal('extcmdlist');;at+=size){
@@ -363,16 +370,18 @@ export function writeOptions(env,saved,extensions) {
             commands.set(command,flags);
             addresses?.set(command,at);
         }
-        for(const {key,command} of (saved.commandBindings??[]).toReversed()){
+        for(let index=bindings.length-1;index>=0;index--){
+            const {key,command}=bindings[index], original=spellings?.get(index);
+            const bytesToBind=original??encodeNativeText(command);
             const byte=key===' '?32:key==='M- '?160:call('txt2key',env.services.literal(key));
             const match=/^([^()]+)(?:\(([\s\S]+)\))?$/.exec(command);
             const flags=match?commands.get(match[1]):undefined;
-            const param=match?.[2] && encodeNativeText(match[2]);
+            const param=match?.[2] && bytesToBind.slice(match[1].length+1,-1);
             if(!/^(?:[ -~]|(?:M-)?\^[ -~]|M-[ -~]|<(?:space|enter|esc|del)>)$/.test(key)
                 || !byte || bytes.has(byte) || (command!=='nothing' && (flags===undefined
                     || Boolean(flags&16384)!==Boolean(param) || param?.includes('\0')
-                    || (param?.length>30 && decodeNativeText(param.slice(0,30))!==match[2])))
-                || !call('bind_key',byte,env.services.literal(encodeNativeText(command)),1))throw Error('Invalid command binding '+key);
+                    || (param?.length>30 && (original!==undefined || decodeNativeText(param.slice(0,30))!==match[2]))))
+                || !call('bind_key',byte,env.services.literal(bytesToBind),1))throw Error('Invalid command binding '+key);
             bytes.set(byte,command);
         }
         if(bindingState){
