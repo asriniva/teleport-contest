@@ -277,7 +277,7 @@ export function validateReferences(manifest,parts) {
             throw TypeError('Invalid Livesnap killer name bytes owner');
         if(Object.hasOwn(value,extendedPromptKey)){
             const state=value[extendedPromptKey],byte=state?.byte;
-            if(owner!==global || !Number.isInteger(byte) || byte<0 || byte>255 || byte===35 || Object.keys(state).length!==1)
+            if(owner!==global || !Number.isInteger(byte) || byte<0 || byte>255 || Object.keys(state).length!==1)
                 throw TypeError('Invalid Livesnap extended command prompt key');
         }
         if (Object.hasOwn(value,engravingCommandBytes) && owner!==global)

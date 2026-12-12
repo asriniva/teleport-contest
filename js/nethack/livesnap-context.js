@@ -34,7 +34,7 @@ function terrainInitialized(dungeon,level) {
 export function readContext(env, extensions = {}, history, dungeon, globalEntities) {
     const G=gameGlobals(env);
     const initiator=G('gc').Cmd.extcmd_char&255;
-    if(initiator!==35)extensions[extendedPromptKey]={byte:initiator};
+    if(initiator!==env.promptKey())extensions[extendedPromptKey]={byte:initiator};
     const c=G('svc').context, b=G('gb'), text=p=>env.memory.readString(Number(p.address??p));
     const coord=p=>[p.x,p.y], dig=c.digging, meal=c.victual, engr=c.engraving;
     const activeLevel='level:'+env.resolve('ledger_no')(G('u','struct you').uz.address);
@@ -165,7 +165,7 @@ export function readContext(env, extensions = {}, history, dungeon, globalEntiti
 export function writeContext(env, global, entities) {
     const {commandContext:s,history,extensions={}}=global;
     const G=gameGlobals(env),c=G('svc').context,b=G('gb');
-    if(extensions[extendedPromptKey])G('gc').Cmd.extcmd_char=extensions[extendedPromptKey].byte;
+    G('gc').Cmd.extcmd_char=extensions[extendedPromptKey]?.byte??env.promptKey();
     const scalars=(node,wire,fields)=>{for(const [key,field] of Object.entries(fields)){
         const value=typeof node[field]==='bigint'?BigInt(wire[key]??0):Number(wire[key]??0);
         node[field]=value;

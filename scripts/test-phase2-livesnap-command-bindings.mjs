@@ -108,15 +108,20 @@ try {
     for(const key of ' Obb\x1b')await alias.session.step(key);
     const saved=await alias.session.exportLivesnap(),copy=await importLivesnap(saved);
     try {
-        assert.equal(saved.game.parts.global.extensions['org.nethack.extended-prompt-key'].byte,126);
+        assert.equal(saved.game.parts.global.extensions['org.nethack.extended-prompt-key'],undefined);
         for(const key of 's.~undo\n~\x1b~redo\n'){
             const original=await alias.session.step(key);
             if(key==='~')assert.equal(original.screen.cells[0][0].ch,'~');
             assert.deepEqual(await copy.session.step(key),original);
         }
     } finally { await copy.session.close(); }
-    saved.game.parts.global.extensions['org.nethack.extended-prompt-key'].byte=256;
-    await assert.rejects(importLivesnap(saved),/Invalid Livesnap extended command prompt key/);
+    // Returning to the original layout still leaves the tilde cached.
+    for(const key of 'Oba\x1b')await alias.session.step(key);
+    const reverted=await alias.session.exportLivesnap();
+    const prompt=reverted.game.parts.global.extensions['org.nethack.extended-prompt-key'];
+    assert.equal(prompt.byte,126);
+    prompt.byte=256;
+    await assert.rejects(importLivesnap(reverted),/Invalid Livesnap extended command prompt key/);
 } finally { await alias.session.close(); }
 const ordered=structuredClone(record);
 ordered.game.parts.global.gameplayFlags.directionKeyLayout='vi with y-z swap';

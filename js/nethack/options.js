@@ -76,13 +76,20 @@ export function enableOptions(environment, layouts) {
             undefined);
     }
     local.__isspace = c => services.isspace(c);
-    local.bind_key = (key, command, user) => environment.restoringConfig && user
-        ? 1 : environment.resolve('bind_key')(key, command, user);
+    // Rebinding alone leaves the prompt unchanged until reset_commands runs.
+    let pad = 0, boundPad = 0;
+    const layout = () => flags.num_pad ? flags.num_pad_mode + 1 : -flags.num_pad_mode;
+    environment.promptKey = () => layout() === boundPad ? 35
+        : environment.resolve('cmd_from_func')(environment.functionPointer('doextcmd', 'i')) & 255;
+    local.bind_key = (key, command, user) => {
+        if (user && environment.phase2 && !environment.changedConfigOptions && (key === 35 || memory.readString(command) === '#'))
+            boundPad = pad;
+        return environment.restoringConfig && user ? 1 : environment.resolve('bind_key')(key, command, user);
+    };
     local.reset_commands = initial => {
+        if (!initial) pad = layout();
         if (environment.restoringConfig && !initial) {
-            // The saved layout is applied after rc parsing. Entering keypad mode here
-            // would discard alternate bindings when the saved layout switches it off.
-            const flags = nativeViews.record('struct instance_flags', environment.requireGlobal('iflags'));
+            // Apply the saved layout only after parsing the rc file to preserve alternate bindings.
             flags.num_pad = flags.num_pad_mode = 0;
             return;
         }
@@ -171,6 +178,7 @@ export function enableOptions(environment, layouts) {
     const nativeOwner = nativeStateFor(environment),
         nativeViews = createNativeRecordViews(environment),
         gp = nativeViews.record('struct instance_globals_p', environment.requireGlobal('gp'));
+    const flags = nativeViews.record('struct instance_flags', environment.requireGlobal('iflags'));
     const cmd = nativeViews.record('struct instance_globals_c', environment.requireGlobal('gc')).Cmd;
     // Identify only the layout switches which affect this key in reset_commands.
     environment.commandBindingLayout = key => {
@@ -236,7 +244,7 @@ export function enableOptions(environment, layouts) {
                     if (selected.size) throw TypeError('Unknown Livesnap configured option');
                 };
                 environment.configuredCrashOptions = readCrashOptions(environment);
-                environment.configuredSounds = Boolean(nativeViews.record('struct instance_flags', environment.requireGlobal('iflags')).sounds);
+                environment.configuredSounds = Boolean(flags.sounds);
                 environment.configuredNullPadding = Boolean(nativeViews.record('struct flag', environment.requireGlobal('flags')).null);
                 environment.configuredMapOptions = readMapOptionState(environment);
                 const fruit = nativeViews.record('struct instance_globals_f', environment.requireGlobal('gf')).ffruit;
