@@ -519,9 +519,9 @@ function monsterState(env, c, row, writing, chainKind='floor', commandContext) {
         if (c.cham >= 0) row.originalShapechangerSpecies = typeKey(env,'monster',c.cham);
     }
     let state=Number(c.mstate);
-    if(!writing && (chainKind==='floor' || remnant)){
-        if(state&8)row.placement='limbo';
-        else if(state&2)row.placement=c.mhp<=0?'deleted':'detached';
+    if(!writing && (state&8))row.placement='limbo';
+    else if(!writing && (chainKind==='floor' || remnant)){
+        if(state&2)row.placement=c.mhp<=0?'deleted':'detached';
         else if(state&1)row.placement='detached';
     }
     if(writing){
@@ -793,10 +793,10 @@ export function writeEntities(env, global, levelPart) {
     level.objlist = objectChain(levelPart.ordering.floorObjects,'floor',levelPart);
     level.buriedobjlist = objectChain(levelPart.ordering.buriedObjects,'buried',levelPart);
     const gm=globals('gm'), steed=global.hero.riding?.steed?.$ref.split('/').at(-1);
-    function monChain(ids,part,placement){
+    function monChain(ids,part,...placements){
         return link(ids,monsters,'nmon',(mon,id)=>{
             const row=part.entities.monsters?.[id];
-            if(!row || (placement && row.placement!==placement))throw Error('Invalid monster owner '+id);
+            if(!row || (placements.length && !placements.includes(row.placement)))throw Error('Invalid monster owner '+id);
             mon.minvent=objectChain(row.inventory,'monster-inventory',part,mon,id);
             if(row.wielded)mon.mw=lookup(objects,row.wielded.$ref.split('/').at(-1));
             if(id===steed){
@@ -836,7 +836,7 @@ export function writeEntities(env, global, levelPart) {
         });
         env.resolve('place_wsegs')(Number(mon),0);
     }
-    gm.migrating_mons=monChain(global.ordering?.migratingMonsters,global,'migrating');
+    gm.migrating_mons=monChain(global.ordering?.migratingMonsters,global,'migrating','limbo');
     gm.mydogs=monChain(global.ordering?.followersInTransit,global,'following');
     gm.migrating_objs=objectChain(global.ordering?.migratingObjects,'migrating',global);
     globals('gb').billobjs=objectChain(global.ordering?.billObjects,'shop-bill',global);

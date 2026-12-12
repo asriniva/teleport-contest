@@ -351,3 +351,24 @@ assert.deepEqual(matching(), [2, 0]);
     assert.equal(cross(5,6,4,5),1);
     assert.equal(cross(4,5,4,6),0);
 }
+
+// A failed arrival is on the migration chain but still has MON_LIMBO.
+for (const offMap of [0n,1n]) {
+    const {program: original}=launch(()=>32);
+    restoreLivesnap(original,validateLivesnap(record),record);
+    const source=original.environment, mon=gameGlobals(source)('svl').level.monlist;
+    mon.mstate|=offMap;
+    source.resolve('m_into_limbo')(mon.address);
+    const snapshot=exportLivesnap(original,record.config), g=snapshot.game.parts.global;
+    const id='monster:'+mon.m_id;
+    assert.deepEqual(g.ordering.migratingMonsters,[id]);
+    assert.equal(g.entities.monsters[id].placement,'limbo');
+    const {program: copy}=launch(()=>32);
+    restoreLivesnap(copy,validateLivesnap(snapshot),snapshot);
+    assert.equal(gameGlobals(copy.environment)('gm').migrating_mons.mstate,12n|offMap);
+    assert.deepEqual(exportLivesnap(copy,record.config),snapshot);
+    for(const game of [original,copy]) game.environment.resolve('losedogs')();
+    const arrived=exportLivesnap(original,record.config);
+    assert.equal(arrived.game.parts['level:1'].entities.monsters[id].placement,'floor');
+    assert.deepEqual(exportLivesnap(copy,record.config),arrived);
+}
