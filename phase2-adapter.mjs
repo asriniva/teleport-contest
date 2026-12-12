@@ -553,7 +553,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             if (/^(?:(?:undo|redo)(?: +[0-9]+)?[\n\r]|[\n\r\x1b])$/i.test(text.slice(1)) && editorFrames.length === text.length - 1) {
                 editors.delete(point);
                 editors.set(point, {point, text, frames: editorFrames, delta: navigation.delta});
-                if (editors.size > 4) editors.delete(editors.keys().next().value);
+                if (editors.size > 8) editors.delete(editors.keys().next().value);
             }
         }
         throw navigation;
