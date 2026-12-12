@@ -64,6 +64,35 @@ import { callbackArguments, callbackPlayback, createCallbackHistory } from '../j
     replay(entry, keys);
 }
 
+{
+    // A changing prefix and suffix must not force a complete copy of each scan.
+    const history = createCallbackHistory();
+    function scan(turn) {
+        const entry = {key:'event:end_turn'};
+        history.begin(entry, {});
+        for (let i = 0; i < turn % 3; i++) history.note('fixture', 'get', 'prefix', i);
+        for (let x = 0; x < 256; x++)
+            history.note('fixture', 'objects_at', String(x), x === 254 ? [turn] : []);
+        history.note('fixture', 'set', 'turn', turn);
+        history.end(entry);
+        return entry;
+    }
+    function replay(entry, turn) {
+        const playback = callbackPlayback();
+        playback.start(entry);
+        for (let i = 0; i < turn % 3; i++) playback.consume('fixture', 'get', 'prefix', i);
+        for (let x = 0; x < 256; x++)
+            assert.deepEqual(playback.consume('fixture', 'objects_at', String(x)), x === 254 ? [turn] : []);
+        playback.consume('fixture', 'set', 'turn', turn);
+        playback.finish();
+    }
+    const first = scan(0), second = scan(1);
+    for (let i = 2; i < 2200; i++) assert.ok(scan(i).callback);
+    replay(first, 0);
+    replay(second, 1);
+    replay(scan(2201), 2201);
+}
+
 const source = new URL('../phase2/extensions/quendor/', import.meta.url);
 const files = Object.fromEntries(readdirSync(source, { recursive: true })
     .filter(name => name === 'module.json' || name.endsWith('.mjs'))
