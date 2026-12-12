@@ -7,6 +7,24 @@ const load = async path => JSON.parse(await readFile(new URL('../phase2/example/
 const example = await load('session.json');
 const base = await load('base.livesnap.json');
 {
+    const {session} = await createSession({seed:2026,datetime:'20260115120000',tzOffset:0,
+        nethackrc:'OPTIONS=name:Explorer,role:Valkyrie,race:human,gender:female,align:neutral\n'
+            +'OPTIONS=playmode:debug,!tutorial,!autopickup,suppress_alert:3.4.3,symset:DECgraphics,msg_window:combination,msghistory:20\n'});
+    try {
+        await session.step(' ');
+        const copy = await importLivesnap(await session.exportLivesnap());
+        try {
+            let obs;
+            for (const key of '\x17Excalibur\n   ') {
+                obs = await session.step(key);
+                assert.deepEqual(await copy.session.step(key),obs);
+            }
+            assert.equal(obs.phase,'command');
+            assert.match(obs.screen.cells[0].map(c=>c.ch).join(''),/e - a long sword named Excalibur/);
+        } finally { await copy.session.close(); }
+    } finally { await session.close(); }
+}
+{
     const {session} = await importLivesnap(base);
     try {
         assert.equal((await advance(session,'\x16Fort Ludios\n ')).phase,'command');
@@ -1960,6 +1978,11 @@ for (const damage of [
 // An imported landmark changes the native map display at its square while
 // preserving the underlying memory glyph. Exercise the normal public adapter.
 const quendor = await load('quendor.livesnap.json');
+{
+    const record = structuredClone(quendor);
+    record.game.parts.global.progress.artifacts['mod:quendor:egg_artifact'] = {exists:true,found:true,wish:true,levelDefined:true};
+    await assert.rejects(importLivesnap(record), /Conflicting Livesnap artifact origins/);
+}
 for (const field of ['nameKnown','encountered']) {
     const record = structuredClone(quendor);
     record.game.parts.global.knowledge.objectTypeKnowledge['mod:quendor:jeweled_egg'][field] = false;

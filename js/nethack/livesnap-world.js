@@ -197,12 +197,14 @@ export function transferWorld(environment, saved, extensions) {
     }
 
     transferVitality(environment,svm.mvitals,progress,knowledge,writing);
-    const artifactFlags={exists:'exists',found:'found',gift:'gift',wish:'wish',named:'named',
+    const origins={gift:'gift',wish:'wish',named:'named',
         viaDip:'viadip',levelDefined:'lvldef',bones:'bones',randomlyGenerated:'rndm'};
+    const artifactFlags={exists:'exists',found:'found',...origins}, originKeys=Object.keys(origins);
     const artBase=requireGlobal('artiexist'), artDiscovery=views.array('short',requireGlobal('artidisco'),enums.artifact.length+(types?.artifact.length??0));
     for(const art of types ? [...enums.artifact,...types.artifact] : enums.artifact) {
         const info=row('struct arti_info',artBase,art.cIndex);
         const wire=writing?progress.artifacts[art.key]:(progress.artifacts[art.key]={});
+        if (writing && originKeys.filter(key=>wire[key]).length>1) throw Error('Conflicting Livesnap artifact origins for '+art.key);
         flags(info,wire,artifactFlags,writing);
     }
     if(writing && new Set(progress.artifactDiscoveryOrder).size !== (progress.artifactDiscoveryOrder?.length??0))

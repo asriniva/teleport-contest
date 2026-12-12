@@ -465,6 +465,7 @@ function installPlayer(env, global) {
         [G('gh').horsename,p.horseName]]) setString(env,target,value);
     env.resolve('role_init')({leader:enumIndex('gender',global.progress.quest.leaderGender),
         nemesis:enumIndex('gender',global.progress.quest.nemesisGender)});
+    env.resolve('hack_artifacts')();
     setString(env,ident.pl_character,p.characterCode);
     if (p.preferredPet) {
         const pet = {kitten:'c','little dog':'d',pony:'h'};
