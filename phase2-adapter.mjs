@@ -55,7 +55,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     const exportedPoints = new Map();
     const exportBudget = 8 * 1024 * 1024;
     let exportSize = 0;
-    function forgetExport(point) {
+    function forgetPoint(point) {
+        redoEditors.delete(point);
         const text = point.exportToken && exportedPoints.get(point.exportToken);
         if (text !== undefined) {
             exportedPoints.delete(point.exportToken);
@@ -258,6 +259,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
 
     // A previously entered redo has the same editor frames at the same history
     // point. Keep the current runtime parked until the input follows or leaves it.
+    const redoEditors = new Map();
     let redoEditor, editorFrames, tipCounts, parked = false;
     let replayPoints = [], nextDeparture = 0, nextPeriodic;
     // Charge a shared config or level document once, including after a checkpoint is evicted.
@@ -503,7 +505,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 break;
             }
         }
-        parked = !!opened && redoEditor?.point === point;
+        redoEditor = redoEditors.get(point);
+        parked = !!opened && !!redoEditor;
         if (!restored && (switchRuntime || !parked)) {
             const tip = keepTip && recentCommands.get(origin);
             if (switchRuntime) alternateRuntime = undefined;
@@ -540,8 +543,11 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         navigation.delta = history[position].options.enabled ? (action === 'undo' ? -count : count) : 0;
         if (editorFrames && action === 'redo') {
             const point = history[position], text = keys.slice(point.end);
-            if (/^#redo(?: +[0-9]+)?[\n\r]$/i.test(text) && editorFrames.length === text.length - 1)
-                redoEditor = {point, text, frames: editorFrames, delta: navigation.delta};
+            if (/^#redo(?: +[0-9]+)?[\n\r]$/i.test(text) && editorFrames.length === text.length - 1) {
+                redoEditors.delete(point);
+                redoEditors.set(point, {point, text, frames: editorFrames, delta: navigation.delta});
+                if (redoEditors.size > 4) redoEditors.delete(redoEditors.keys().next().value);
+            }
         }
         throw navigation;
     }
@@ -954,7 +960,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 conductMarks.add(branchStart);
                 for (const cache of [recentCommands, spacedCommands])
                     for (const prior of cache.keys()) if (prior.end > branchStart) cache.delete(prior);
-                while (history.length > position + 1) forgetExport(history.pop());
+                while (history.length > position + 1) forgetPoint(history.pop());
                 if (alternateRuntime && !history.includes(alternateRuntime.point)) alternateRuntime = undefined;
                 branchStart = null;
                 redoRuntime = redoCalls = redoScope = undefined;
@@ -963,11 +969,11 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             if (storage && files === undefined) files = JSON.stringify(program.environment.captureFiles(opened.baseline));
             const point = { end: keys.length, turn, frame, files, rng: program.environment.state('rnd').rng_call_count, options: program.environment.undoOptions() };
             if (cancelled && position >= 0) {
-                forgetExport(history[position]);
+                forgetPoint(history[position]);
                 history[position] = point;
             } else {
                 history.push(point);
-                if (history.length > limit + 1) forgetExport(history.shift());
+                if (history.length > limit + 1) forgetPoint(history.shift());
                 position = history.length - 1;
             }
         }
@@ -1164,6 +1170,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 pendingPhase = undefined;
                 history.length = 0;
                 exportedPoints.clear();
+                redoEditors.clear();
                 replayPoints = [];
                 checkpoint = saved = startupGlyphMemo = undefined;
                 conductMarks.clear();

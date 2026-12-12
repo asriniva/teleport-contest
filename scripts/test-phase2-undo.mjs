@@ -634,6 +634,7 @@ try {
         for (const session of [game,control]) await navigate(session,'\x12'.repeat(5));
         await navigate(control,'.' + ctrlZ);
         await navigate(game,'\x12'.repeat(7) + '.8' + ctrlZ + '#redo 8\n');
+        await navigate(game,'3' + ctrlZ + '#redo 3\n');
         await navigate(game,'\x12'.repeat(6) + '14' + ctrlZ);
         for (const key of '#reX\x1b\x1b')
             assert.deepEqual(await game.step(key),await control.step(key));
