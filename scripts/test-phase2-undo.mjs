@@ -552,8 +552,11 @@ for (const path of ['/home/rodney/.nethackrc','/nethack/options.2200']) {
         restored(await navigate(session, '#redo 131\n'), arrival);
         const tip = (await importLivesnap(await session.exportLivesnap())).session;
         try {
+            restored(await navigate(tip, '#redo\n'), arrival);
             assert.deepEqual(await session.step('s'), await tip.step('s'));
-            assert.deepEqual(await session.exportLivesnap(), await tip.exportLivesnap());
+            const searched = await tip.exportLivesnap();
+            assert.ok(searched.game.parts.global.extensions['ai.mazesofmenace.phase2.modules.v1'].moduleState.quendor.searchSquare);
+            assert.deepEqual(await session.exportLivesnap(), searched);
             restored(await session.step(ctrlZ), arrival);
         } finally { tip.close(); }
         assert.notEqual((await session.exportLivesnap()).game.manifest.currentLevel, before.game.manifest.currentLevel);

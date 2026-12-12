@@ -447,6 +447,9 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             extensionCalls = redoCalls;
             redoRuntime = redoCalls = redoScope = undefined;
         }
+        // The navigation command may have called a module after the last retained move.
+        while (extensionCalls.length && extensionCalls.at(-1).offset > history.at(-1).end)
+            extensionCalls.pop();
         keys = timeline.slice(0, point.end);
         branchStart = null;
         const keepTip = knownSelection && origin === history.at(-1) && origin.end - point.end >= 128
