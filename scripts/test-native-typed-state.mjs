@@ -67,4 +67,25 @@ const referenceField=owner.pointer(96,decode,v=>v);
 assert.equal(referenceField.get(),target);assert.equal(Object.hasOwn(target,'msound'),false);
 owner.registerSchemas(new Map([['struct permonst',()=>{target.msound=3;}]]));
 assert.equal(referenceField.get(),target);assert.equal(target.msound,3);
-console.log(JSON.stringify({passed:true,checks,byteAliases:true,heldFieldsAcrossGrowth:true,oddCapacities:true,growthNotifications:true,lateProviderEnrichment:true}));
+
+// A retained view must follow either kind of heap growth.
+for (const resizable of [false, true]) {
+    const heap = new CMemory({initialBytes: 257, maximumBytes: 4097, resizable});
+    const state = new NativeTypedState(heap), held = state.view;
+    const {getUint16, setUint16} = held;
+    setUint16(17, 0x1234, false);
+    assert.throws(() => held.getInt32(257, true), RangeError);
+    for (const size of [1025, 4097]) {
+        assert.ok(heap.grow(size));
+        assert.equal(held.buffer, heap.buffer);
+        assert.equal(held.byteLength, size);
+        assert.equal(getUint16(17, true), 0x3412);
+        setUint16(size - 2, 0x5678, true);
+        assert.equal(heap.view.getUint16(size - 2, true), 0x5678);
+        held.setBigInt64(size - 8, -19n, true);
+        assert.equal(heap.view.getBigInt64(size - 8, true), -19n);
+        heap.view.setFloat64(257, 3.5, false);
+        assert.equal(held.getFloat64(257, false), 3.5);
+    }
+}
+console.log(JSON.stringify({passed:true,checks,byteAliases:true,heldFieldsAcrossGrowth:true,heldViewsAcrossGrowth:true,oddCapacities:true,growthNotifications:true,lateProviderEnrichment:true}));
