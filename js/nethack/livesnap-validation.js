@@ -5,7 +5,7 @@ import { timerIdentities } from './livesnap-queues.js';
 import { reflectionBacking } from './livesnap-glyph.js';
 import { engravingCommandBytes, terrainBuilderExtension, trapSettingExtension, travelCursorExtension } from './livesnap-context.js';
 import { inactiveMessageRowExtension, displayedGoldExtension, displayedPowerExtension, mapTtyExtension, statusHighlightsExtension } from './livesnap-presentation.js';
-import { coveredBindingsExtension, configOptionsExtension, crashOptionsExtension, ttyOptionsExtension, mapOptionsExtension, wizardOptionFields, wizardOptionsExtension } from './livesnap-options.js';
+import { rulePatternExtensions, coveredBindingsExtension, configOptionsExtension, crashOptionsExtension, ttyOptionsExtension, mapOptionsExtension, wizardOptionFields, wizardOptionsExtension } from './livesnap-options.js';
 import { menuPatternBytesExtension } from './livesnap-menu-options.js';
 import { mapDescriptionExtension } from './map-descriptions.js';
 import { cemeteryBytesExtension, engravingBytesExtension, validateEngravingBytes } from './livesnap-level.js';
@@ -281,6 +281,8 @@ export function validateReferences(manifest,parts) {
         }
         if (owner!==parts.presentation && optionalTtyExtensions.some(key=>Object.hasOwn(value,key)))
             throw TypeError('Invalid Livesnap tty presentation owner');
+        if(owner!==global && (Object.hasOwn(value,rulePatternExtensions.messageRules) || Object.hasOwn(value,rulePatternExtensions.autopickupExceptions)))
+            throw TypeError('Invalid Livesnap rule pattern owner');
         if (Object.hasOwn(value,coveredBindingsExtension)) {
             const state=value[coveredBindingsExtension], layouts=['vi','vi swapped y/z','keypad','phone digit','pc meta-0','space'];
             if(owner!==global || !state || !Object.keys(state).length || !Object.entries(state).every(([kind,rows])=>

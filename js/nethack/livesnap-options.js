@@ -1,3 +1,4 @@
+import { patternSpellings, savePattern } from './livesnap-menu-options.js';
 import cmdAbi from './command-abi.json' with {type:'json'};
 import { createNativeRecordViews } from './native/record-views.js';
 import { decodeNativeText, encodeNativeText, enumKey, enumIndex, enums, gameGlobals } from './livesnap-state.js';
@@ -5,6 +6,7 @@ import { decodeNativeText, encodeNativeText, enumKey, enumIndex, enums, gameGlob
 // Option names from optlist.h and their fields in struct instance_flags.
 export const wizardOptionsExtension = 'org.nethack.wizard-options';
 export const coveredBindingsExtension = 'org.nethack.covered-bindings';
+export const rulePatternExtensions={autopickupExceptions:'org.nethack.pickup-pattern-bytes',messageRules:'org.nethack.message-pattern-bytes'};
 export const configOptionsExtension = 'org.nethack.config-options';
 export const crashOptionsExtension = 'org.nethack.crash-options';
 export const ttyOptionsExtension = 'org.nethack.tty-options';
@@ -163,10 +165,15 @@ export function readOptions(env, extensions) {
     if(!i.status_updates)out.statusUpdates=false;
     if(i.altmeta)out.combineMetaEscape=true;
     if(f.pickup_types[0])out.pickupClasses=classes(f.pickup_types);
+    function addRule(field,rule,action){
+        const rows=out[field]??=[];
+        const pattern=savePattern(env.memory.readString(rule.pattern),extensions,rulePatternExtensions[field],rows.length);
+        rows.push({pattern,action});
+    }
     for(let rule=G('ga').apelist;rule;rule=rule.next)
-        (out.autopickupExceptions??=[]).push({pattern:decodeNativeText(env.memory.readString(rule.pattern)),action:rule.grab?'always pick up':'never pick up'});
+        addRule('autopickupExceptions',rule,rule.grab?'always pick up':'never pick up');
     for(let rule=G('gp').plinemsg_types;rule;rule=rule.next)
-        (out.messageRules??=[]).push({pattern:decodeNativeText(env.memory.readString(rule.pattern)),action:messageActions[Math.abs(rule.msgtype)]});
+        addRule('messageRules',rule,messageActions[Math.abs(rule.msgtype)]);
     for(const line of optionLines(env,'count_bind_keys','get_changed_key_binds')){
         const match=/^BIND=(.+?):([^:(]+(?:\(.*\))?)$/.exec(line);
         if(!match)throw Error('Unrepresentable command binding '+line);
@@ -345,10 +352,12 @@ export function writeOptions(env,saved,extensions) {
             ['autopickupExceptions',G('ga'),'apelist','struct autopickup_exception','free_autopickup_exceptions'],
             ['messageRules',G('gp'),'plinemsg_types','struct plinemsg_type','msgtype_free']]){
         if(owner[field])call(release);
-        for(const entry of (saved[name]??[]).toReversed()){
+        const rules=saved[name]??[], spellings=patternSpellings(rules,extensions,rulePatternExtensions[name]);
+        for(let index=rules.length-1;index>=0;index--){
+            const entry=rules[index];
             if(entry.pattern.includes('\0'))throw Error('Invalid '+name+' expression');
             const node=V.record(type,env.memory.calloc(1,env.ctypes.size(type)));
-            const pattern=env.services.literal(encodeNativeText(entry.pattern));
+            const pattern=env.services.literal(spellings?.get(index)??encodeNativeText(entry.pattern));
             node.regex=call('regex_init');
             if(!call('regex_compile',pattern,env.address(node.regex)))throw Error('Invalid '+name+' expression');
             node.pattern=call('dupstr',pattern);

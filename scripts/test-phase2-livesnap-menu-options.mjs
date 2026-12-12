@@ -39,7 +39,25 @@ const base=JSON.parse(await readFile(new URL('../phase2/example/base.livesnap.js
                 assert.deepEqual(await copy.session.step(k),await session.step(k));
         } finally { await copy.session.close(); }
         record.game.parts.presentation.extensions[key][0]=[65];
-        await assert.rejects(importLivesnap(record),/Invalid menu pattern bytes/);
+        await assert.rejects(importLivesnap(record),/Invalid rule pattern bytes/);
+    } finally { await session.close(); }
+}
+for(const [option,editor,response,suffix,capability] of [
+    [',!dropped_nopick,pickup_types:)','>>>>>>t','>silver \xe9 marker\nxkde@','jki\x1b','org.nethack.pickup-pattern-bytes'],
+    ['','>>>>>>>b','silver \xe9 marker\nbx','de','org.nethack.message-pattern-bytes']
+]){
+    const config={...base.config,nethackrc:base.config.nethackrc+'OPTIONS=eight_bit_tty'+option+'\n'};
+    const {session}=await createSession(config);
+    try {
+        for(const key of ' \x17dagger named silver \xe9 marker\n#optionsfull\n'+editor+'\na'+response)await session.step(key);
+        const save=await session.exportLivesnap(), copy=await importLivesnap(save);
+        try {
+            assert.ok(save.game.manifest.requirements.includes(capability));
+            for(const key of suffix)assert.deepEqual(await copy.session.step(key),await session.step(key));
+            assert.deepEqual(await copy.session.exportLivesnap(),await session.exportLivesnap());
+        } finally { await copy.session.close(); }
+        save.game.parts.global.extensions[capability][0]=[0];
+        await assert.rejects(importLivesnap(save),/Invalid rule pattern bytes/);
     } finally { await session.close(); }
 }
 for (const enabled of [true,false]) {
