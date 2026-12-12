@@ -283,6 +283,12 @@ const separated = {id:'scope',entry:'index.mjs',files:{
     'a.mjs':"export const n=3;"
 }};
 for(let i=0;i<2;i++) assert.deepEqual((await open(separated)).order,[1,5]);
+// Alternating trees with the same module ID must still get fresh declarations.
+fresh.order.push('changed');
+const returned = await open(structuredClone(tree));
+assert.deepEqual(returned.order,['a','b']);
+assert.equal(returned.next(),11);
+assert.deepEqual((await open(separated)).order,[1,5]);
 
 // A destructuring write to an exported function must update live imports.
 const changing = {id:'scope',entry:'index.mjs',files:{

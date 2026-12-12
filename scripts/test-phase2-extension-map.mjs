@@ -428,19 +428,35 @@ for (const [hallucinating,heroMemory] of [[false,true],[true,true],[false,false]
                 await assert.rejects(importLivesnap(saved),/reflection backing|remembered glyph/);
             }
             delete level.extensions[key];
-            (saved.game.parts.presentation.extensions ??= {})[key] = rows;
-            await assert.rejects(importLivesnap(saved),/reflection backing owner/);
-            delete saved.game.parts.presentation.extensions[key];
+            const misplaced = structuredClone(saved);
+            (misplaced.game.parts.presentation.extensions ??= {})[key] = rows;
+            await assert.rejects(importLivesnap(misplaced),/reflection backing owner/);
             level.extensions[key] = rows;
         }
         const handoff = await importLivesnap(saved);
         try {
+            const steps = [];
             for (const key of '<y.') {
                 const expected = await live.session.step(key);
+                steps.push([key, expected]);
                 if (!hallucinating || key === '<') assert.equal(glyphs(expected), hallucinating ? 'D@' : heroMemory ? 'Z@' : '*@');
                 assert.deepEqual(await handoff.session.step(key), expected);
             }
-            assert.deepEqual((await handoff.session.exportLivesnap()).game.parts, (await live.session.exportLivesnap()).game.parts);
+            const end = await live.session.exportLivesnap();
+            assert.deepEqual((await handoff.session.exportLivesnap()).game.parts, end.game.parts);
+            // Rewind again after Redo and actually remove the coin on a new branch.
+            async function rewind() {
+                await live.session.step('2');
+                assert.deepEqual((await live.session.step('\x1a')).screen, image.screen);
+                assert.deepEqual(await live.session.exportLivesnap(), saved);
+            }
+            await rewind();
+            for (const key of '#redo 2\n') await live.session.step(key);
+            assert.deepEqual(await live.session.exportLivesnap(), end);
+            await rewind();
+            for (const [key, expected] of steps) assert.deepEqual(await live.session.step(key), expected);
+            end.game.parts.global.hero.conduct.reserved1++;
+            assert.deepEqual(await live.session.exportLivesnap(), end);
         } finally { await handoff.session.close(); }
     } finally { await live.session.close(); }
 }

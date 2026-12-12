@@ -133,9 +133,6 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         pendingSpaces.length = 0;
         opened = phase = undefined;
     }
-    function canCaptureCommand() {
-        return !config.jsModules?.length || !!opened.program.environment.extensions.captureCommand;
-    }
 
     // Native callers are synchronous. Restart only after an asynchronous module
     // load or hook completes, then replay its recorded engine calls in order.
@@ -844,8 +841,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 const point = history[position];
                 const beginsCount = point?.options.enabled && nextKey === point.end && keys.length === nextKey + 1
                     && (point.options.numberPad ? keys[nextKey] === 'n' : /^[0-9]$/.test(keys[nextKey]));
-                if (!resumingHook && canCaptureCommand()
-                    && (!retry || usesExtensions() || ++commandsSinceCapture >= 4 || beginsCount)) {
+                if (!resumingHook && (!retry || usesExtensions() || ++commandsSinceCapture >= 4 || beginsCount)) {
                     commandsSinceCapture = 0;
                     const checkpoint = checkedRead?.checkpoint;
                     retry = checkpoint && (recentCommands.get(point) === checkpoint || spacedCommands.get(point) === checkpoint)

@@ -111,7 +111,11 @@ export function extensionGame(env, scope = {}) {
     const reflections = new Map();
     const actorAt = (x,y) => (u.ux===x && u.uy===y) || level.monsters[x][y];
     const occupied = (x,y) => actorAt(x,y) || level.objects[x][y];
-    env.captureReflections = () => structuredClone(reflections);
+    function copyReflections(source, target = new Map()) {
+        for (const [key, entry] of source) target.set(key, entry.slice());
+        return target;
+    }
+    env.captureReflections = () => copyReflections(reflections);
     function* declaredReflections() {
         if (u.uz.dnum !== G('svd').dungeon_topology.d_sokoban_dnum) return;
         for (const [id, definition] of installed().definitions) {
@@ -135,7 +139,7 @@ export function extensionGame(env, scope = {}) {
     env.restoreReflections = (saved, backing) => {
         reflections.clear();
         if (saved) {
-            for (const [key, entry] of saved) reflections.set(key, [...entry]);
+            copyReflections(saved, reflections);
             return;
         }
         for (const [sx,sy,x,y] of declaredReflections()) {
@@ -477,12 +481,12 @@ export function extensionGame(env, scope = {}) {
     state.extensionMonsterLifesave = target => installed()?.hasListeners('monster_lifesave')
         && dispatch('monster_lifesave',monster(liveMonster(target)));
     function captureCommand() {
-        const saved = structuredClone(reflections), restore = installed()?.captureCommand();
-        const transfer = structuredClone(env.pendingExtensionTransfer);
+        const saved = env.captureReflections(), restore = installed()?.captureCommand();
+        // Scheduling copies the landing square. Arrival clears the whole request.
+        const transfer = env.pendingExtensionTransfer;
         return () => {
-            env.pendingExtensionTransfer = structuredClone(transfer);
-            reflections.clear();
-            for (const [position, source] of saved) reflections.set(position, [...source]);
+            env.pendingExtensionTransfer = transfer;
+            env.restoreReflections(saved);
             restore?.();
         };
     }
