@@ -59,6 +59,19 @@ function validArrayItems(values, check) {
 function compile(modules) {
     const cache=new WeakMap();
     const additions=Object.fromEntries(groups.map(group=>[group,modules?.[group+'Types']??[]]));
+    const registries=new Map();
+    for (const [group,fields] of Object.entries({
+        object:['staticOverlays.objectDefinitions','knowledgeState.objectTypeKnowledge'],
+        objectAppearance:['staticOverlays.appearanceDefinitions'],
+        artifact:['progressState.artifacts'],
+        monster:['progressState.monsterVitality','knowledgeState.eggKnowledge','tutorialSuspension.monsterVitality','tutorialSuspension.eggKnowledge']
+    })) {
+        const keys=new Set([...ruleset.enums[group],...(additions[group]??[])].map(row=>row.key));
+        for (const path of fields) {
+            const [owner,field]=path.split('.');
+            registries.set(schema.$defs[owner].properties[field],{keys,complete:field!=='eggKnowledge'});
+        }
+    }
     function validator(node) {
         if(node.$ref){
             const check=validator(schema.$defs[node.$ref.split('/').at(-1)]);
@@ -126,9 +139,18 @@ function compile(modules) {
         if(node.properties||node.additionalProperties!==undefined||node.required||node.propertyNames){
             const props=new Map(Object.entries(node.properties??{}).map(([k,s])=>[k,validator(s)]));
             const extra=typeof node.additionalProperties==='object'?validator(node.additionalProperties):()=>node.additionalProperties!==false;
-            const allowed=node.propertyNames?validator(node.propertyNames):()=>true;
-            tests.push(v=>jsonType(v)!=='object'||((node.required??[]).every(k=>Object.hasOwn(v,k)) &&
-                Object.keys(v).every(k=>allowed(k)&&(props.get(k)??extra)(v[k]))));
+            const registry=registries.get(node);
+            if (registry) {
+                tests.push(v=>{
+                    if(jsonType(v)!=='object')return true;
+                    const keys=Object.keys(v);
+                    return (!registry.complete || keys.length===registry.keys.size) && keys.every(k=>registry.keys.has(k) && extra(v[k]));
+                });
+            } else {
+                const allowed=node.propertyNames?validator(node.propertyNames):()=>true;
+                tests.push(v=>jsonType(v)!=='object'||((node.required??[]).every(k=>Object.hasOwn(v,k)) &&
+                    Object.keys(v).every(k=>allowed(k)&&(props.get(k)??extra)(v[k]))));
+            }
         }
         check=tests.length===1 ? tests[0] : v=>tests.every(test=>test(v));
         cache.set(node,check);

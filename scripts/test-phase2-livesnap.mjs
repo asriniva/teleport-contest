@@ -1606,6 +1606,13 @@ for (const damage of [
     record => { record.game.parts.global.staticOverlays.objectDefinitions['wand of light'].directionBehavior='piercing'; },
     record => { record.game.parts.global.staticOverlays.objectDefinitions['food ration'].directionBehavior='whacking'; },
     record => { record.game.parts.global.staticOverlays.objectDefinitions.quarterstaff.generationProbability=65536; },
+    record => { const t=record.game.parts.global.staticOverlays.objectDefinitions; t.unknown=t.quarterstaff; },
+    record => { const t=record.game.parts.global.staticOverlays.appearanceDefinitions; t.unknown=Object.values(t)[0]; },
+    record => { const t=record.game.parts.global.staticOverlays.objectDefinitions; t.unknown=t.quarterstaff; delete t.quarterstaff; },
+    record => { record.game.parts.global.knowledge.eggKnowledge={unknown:true}; },
+    record => { delete record.game.parts.global.knowledge.objectTypeKnowledge.quarterstaff; },
+    record => { const t=record.game.parts.global.progress.artifacts; t.unknown=Object.values(t)[0]; },
+    record => { const t=record.game.parts.global.progress.monsterVitality; t.unknown=Object.values(t)[0]; },
 ]) {
     const invalid = structuredClone(base);
     damage(invalid);
