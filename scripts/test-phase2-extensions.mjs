@@ -14,7 +14,11 @@ import { callbackArguments, callbackPlayback, createCallbackHistory } from '../j
     history.begin(entry, {});
     for (const result of [[], [], [{contents:[1]}], [{contents:[1]}], null, undefined])
         history.host('fixture', 'objects_at', square, result);
+    // Equal answers on the same square still belong to distinct modules and methods.
+    history.host('constructor', 'objects_at', square, []);
+    history.host('fixture', 'objects_at', square, []);
     history.host('fixture', 'monsterAt', square, {id: 7});
+    history.host('fixture', 'map.getmap', square, {id: 7});
     history.host('fixture', 'map.getmap', square, {mapchr: '.'});
     const hero = {x: 2, inventory: [{oid: 1, called: 'egg'}]};
     history.host('fixture', 'hero', [], hero);
@@ -28,7 +32,10 @@ import { callbackArguments, callbackPlayback, createCallbackHistory } from '../j
     assert.deepEqual(next(), [{contents:[1]}]);
     assert.equal(next(), null);
     assert.equal(next(), undefined);
+    assert.deepEqual(playback.consume('constructor', 'objects_at', '[17,4]'), []);
+    assert.deepEqual(next(), []);
     assert.deepEqual(playback.consume('fixture', 'monsterAt', '[17,4]'), {id: 7});
+    assert.deepEqual(playback.consume('fixture', 'map.getmap', '[17,4]'), {id: 7});
     assert.deepEqual(playback.consume('fixture', 'map.getmap', '[17,4]'), {mapchr: '.'});
     const seen = playback.consume('fixture', 'hero', '');
     seen.x = 9;

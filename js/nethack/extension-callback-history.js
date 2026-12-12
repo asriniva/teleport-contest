@@ -26,13 +26,13 @@ export function callbackArguments(args) {
 // private JS variables. Record the inputs of flat event handlers so
 // a fresh installation can reconstruct those variables without running NetHack.
 export function createCallbackHistory() {
-    let bytes = 0, active, paused;
-    const previous = new Map(), samples = new Map();
+    let bytes = 0, active, paused, previous = Object.create(null);
+    const samples = new Map();
     const limit = 4 * 1024 * 1024;
     function charge(size) {
         bytes += size;
         if (bytes <= limit) return true;
-        previous.clear();
+        previous = undefined;
         samples.clear();
         discard();
         return false;
@@ -115,14 +115,15 @@ export function createCallbackHistory() {
             } else text = JSON.stringify(value);
             // Map scans often ask the same question of every square each turn.
             // Keep the latest answer per method and argument list.
-            const signature = id + ':' + method + ':' + key;
-            let call = previous.get(signature);
+            const methods = previous[id] ??= Object.create(null);
+            const answers = methods[method] ??= new Map();
+            let call = answers.get(key);
             if (call && call.text === text && call.promised === promised) {
                 if (!charge(8)) return;
             } else {
-                if (!charge(96 + 2 * (signature.length + (text?.length ?? 0)))) return;
+                if (!charge(100 + 2 * (id.length + method.length + key.length + (text?.length ?? 0)))) return;
                 call = {id, method, key, text, promised};
-                previous.set(signature, call);
+                answers.set(key, call);
             }
             active.callback.calls.push(call);
         }
