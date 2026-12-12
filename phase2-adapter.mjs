@@ -123,7 +123,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         if (spacedCommands.size > Math.min(limit, intervals) + 1) spacedCommands.delete(oldestExtra ?? spacedCommands.keys().next().value);
     }
     class DeferredCallback {}
-    let pendingPhase, discardedMessage, insideEditor = false, allowPreview = true;
+    let pendingPhase, discardedPrompt, insideEditor = false, allowPreview = true;
     function discardPending() {
         pendingPhase = undefined;
         alternateRuntime = undefined;
@@ -623,7 +623,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             if (wait.page) env.pendingTextPage = wait.page;
             const kind = !usesExtensions() && (wait.message ? 'message' : wait.previewKey === '\n' ? 'menu' : null);
             const predicted = preferEscape[kind] ? '\x1b' : wait.previewKey;
-            pendingSpaces.push({ observation: observationAtBoundary(true), files, wait, read:boundary, kind, predicted });
+            pendingSpaces.push({ observation: observationAtBoundary(true), files, wait, read:boundary, kind, predicted,
+                endgameMenu: kind === 'menu' && replayPoints.length > 0 && !!gameGlobals(env)('program_state','struct sinfo').gameover });
             phase = 'terminal';
             keys += predicted;
         }
@@ -703,8 +704,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 return enterCheckpoint(true);
             }
         }
-        const promptRead = discardedMessage ?? (endgamePrompt ? lastRead : undefined);
-        discardedMessage = undefined;
+        const promptRead = discardedPrompt ?? (endgamePrompt ? lastRead : undefined);
+        discardedPrompt = undefined;
         const pointBeforeWrite = replayPointForInput(!!promptRead);
         if (pointBeforeWrite && promptRead) checkedRead = promptRead;
         // A checkpoint may already have consumed a bones file present at launch.
@@ -1059,8 +1060,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                         files = undefined;
                         return advance(true);
                     }
-                    if (head.kind === 'message' && replayPoints.length && position === history.length - 1)
-                        discardedMessage = { ...head.read, offset };
+                    if (replayPoints.length && position === history.length - 1 && (head.kind === 'message' || head.endgameMenu))
+                        discardedPrompt = { ...head.read, offset };
                     discardPending();
                     phase = 'prompt';
                 }
