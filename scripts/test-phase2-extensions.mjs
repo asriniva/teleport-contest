@@ -225,13 +225,18 @@ const restoreCommand=installed.captureCommand(), sampleState=installed.apis.get(
     installed.shareCommandState(other);
     const [first, second] = state.objectTypes;
     other.setEntityType('object', 7, first.key);
+    other.writeState('simple', 'branch', 1);
     const restoreFirst = other.captureCommand();
     installed.setEntityType('object', 7, second.key);
+    sampleState.set('branch', 2);
+    sampleState.set('branch', 3);
     const restoreSecond = installed.captureCommand();
-    for (const [restore, key] of [[restoreFirst, first.key], [restoreCommand, undefined], [restoreSecond, second.key]]) {
+    for (const [restore, key, branch] of [[restoreFirst, first.key, 1], [restoreCommand, undefined, undefined], [restoreSecond, second.key, 3]]) {
         restore();
         assert.equal(other.entityType('object', 7), key);
         assert.equal(installed.entityType('object', 7), key);
+        assert.equal(other.readState('simple', 'branch'), branch);
+        assert.equal(sampleState.get('branch'), branch);
     }
     restoreCommand();
 }

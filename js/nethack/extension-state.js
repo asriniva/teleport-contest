@@ -46,7 +46,7 @@ function validWaterName(entry) {
 }
 
 // Rebuilt callback installations can share these maps and restore each other's checkpoints.
-const checkpointLabels = new WeakSet();
+const checkpointValues = new WeakSet();
 export function installExtensions(choices, namespaces, host, recordStateWrite, observeState) {
     const levelPrototypes = new Map();
     const hooks = new Map(), definitions = new Map(), builders = new Map(), notices = [];
@@ -58,9 +58,11 @@ export function installExtensions(choices, namespaces, host, recordStateWrite, o
         const data = states.get(id);
         return Object.hasOwn(data, key) ? data[key] : undefined;
     }
-    // Values are private JSON copies. Replace the map entry so checkpoints retain its prior contents.
+    // Each value is already a private JSON copy. Detach the module's keys on its first write after capture.
     function writeState(id, key, value) {
-        states.set(id, { ...states.get(id), [key]: value });
+        const data = states.get(id);
+        if (checkpointValues.has(data)) states.set(id, { ...data, [key]: value });
+        else data[key] = value;
     }
     const modules = [], objectTypes = [], monsterTypes = [], artifactTypes = [];
     const owners = new Set(), segments = /^[a-z][a-z0-9_]{1,31}$/;
@@ -198,12 +200,13 @@ export function installExtensions(choices, namespaces, host, recordStateWrite, o
         entityType(group, id) { return entities[group]?.get(String(id)); },
         setEntityType(group, id, key) {
             if (!types[group]?.has(key)) throw new TypeError('Unknown extension ' + group + ' ' + key);
-            if (checkpointLabels.has(entities[group])) entities[group] = new Map(entities[group]);
+            if (checkpointValues.has(entities[group])) entities[group] = new Map(entities[group]);
             entities[group].set(String(id), key);
         },
         captureCommand() {
             const saved = new Map(states), labels = {...entities};
-            for (const map of Object.values(labels)) checkpointLabels.add(map);
+            for (const data of saved.values()) checkpointValues.add(data);
+            for (const map of Object.values(labels)) checkpointValues.add(map);
             return () => {
                 for (const [id, value] of saved) states.set(id, value);
                 Object.assign(entities, labels);
