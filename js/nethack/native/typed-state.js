@@ -17,14 +17,24 @@ export class NativeTypedState {
         this.memory = memory;
         this.refresh();
         memory.onGrow(() => this.refresh());
-        // Actor fields retain detached methods. Bind a length-tracking view for
-        // in-place growth, or follow the current view when buffers are replaced.
         const view = {};
-        for (const kind of [...Object.keys(widths), 'Float32', 'Float64']) {
-            for (const method of ['get' + kind, 'set' + kind]) {
-                view[method] = memory.stableBuffer ? memory.view[method].bind(memory.view)
-                    : (...args) => memory.view[method](...args);
-            }
+        for (const [name, bytes] of Object.entries(widths)) {
+            view['get' + name] = (at, little) => {
+                if (typeof at !== 'number' || !Number.isInteger(at) || (bytes > 1 && (!littleHost || !
+                        little || at % bytes))) return memory.view['get' + name](at, little);
+                const value = this[name][at / bytes];
+                return value === undefined ? memory.view['get' + name](at, little) : value;
+            };
+            view['set' + name] = (at, value, little) => {
+                if (typeof at !== 'number' || !Number.isInteger(at) || (bytes > 1 && (!littleHost || !
+                        little || at % bytes)) || this[name][at / bytes] === undefined) return memory
+                    .view['set' + name](at, value, little);
+                this[name][at / bytes] = value;
+            };
+        }
+        for (const name of ['Float32', 'Float64']) {
+            view['get' + name] = (at, little) => memory.view['get' + name](at, little);
+            view['set' + name] = (at, v, little) => memory.view['set' + name](at, v, little);
         }
         Object.defineProperties(view, {
             buffer: {
