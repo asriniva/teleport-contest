@@ -48,7 +48,10 @@ export function extensionGame(env, scope = {}) {
         return { mid:m.m_id,name,type:type?.id ?? name,called:text(m.mextra?.mgivenname),
             x:m.mx,y:m.my,peaceful:!!m.mpeaceful,tame:!!m.mtame };
     }
-    const monByID = id => chain(level.monlist,'nmon').find(m => m.m_id === id && m.mhp > 0);
+    function monByID(id) {
+        for (let m = level.monlist; m; m = m.nmon)
+            if (m.m_id === id && m.mhp > 0) return m;
+    }
     function ownedMonster(owner,id) {
         const m=monByID(id);
         return m && monsterKey(m)?.startsWith('mod:'+owner+':') ? m : null;
