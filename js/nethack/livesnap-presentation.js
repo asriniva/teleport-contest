@@ -96,13 +96,8 @@ export function restoreUtf8Shadow(env, bytes) {
     };
 }
 
-export function captureUndoStatus(env, saved) {
-    const G = gameGlobals(env);
-    const power = G('gb').blstats[G('gn').now_or_before_idx][layouts.botl.BL_ENE].rawval.a_int;
-    if (power !== saved.global.hero.energy.current) saved.displayedPower = power;
-}
-
 export const statusHighlightsExtension = 'org.nethack.tty-status-highlights';
+export const displayedPowerExtension = 'org.nethack.tty-displayed-power';
 
 function captureStatusHighlights(env) {
     const gb=gameGlobals(env)('gb'), fields=[];
@@ -231,8 +226,12 @@ export function readPresentation(env,history,screen) {
     if(names[1].name)displayOptions.rogueSymbolSet=env.memory.readString(names[1].name);
     transferSymbolOptions(env,displayOptions,false);
     const highlights=displayOptions.statusHighlightTurns && captureStatusHighlights(env);
+    const power=G('gb').blstats[idx][layouts.botl.BL_ENE].rawval.a_int;
+    const extensions={};
+    if (highlights) extensions[statusHighlightsExtension]=highlights;
+    if (power!==G('u','struct you').uen) extensions[displayedPowerExtension]={current:power};
     return {format:'nethack-livesnap-presentation-1',schemaVersion:1,partId:'presentation',
-        ...highlights&&{extensions:{[statusHighlightsExtension]:highlights}},
+        ...Object.keys(extensions).length && {extensions},
         terminal:{columns:display.cols,rows:display.rows},messageWindow,drawnGlyphs,displayOptions,
         ...Object.keys(mapWindow).length&&{mapWindow},...storedTime!==G('svm').moves&&{statusTimeShown:String(storedTime)}};
 }

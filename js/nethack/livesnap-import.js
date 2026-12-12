@@ -12,7 +12,7 @@ import { createNativeRecordViews } from './native/record-views.js';
 import { decodeNativeText, encodeNativeText, delayedShapeChanges, enumIndex, enums, gameGlobals, writeRng, reservedLuaStream, savedLedger } from './livesnap-state.js';
 import { cemeteryBytesExtension, levelFlags, writeLevelFeatures, writeMap } from './livesnap-level.js';
 import { transferHero } from './livesnap-hero.js';
-import { messageBytesExtension, restoreUtf8Shadow, wishBytesExtension, writePresentation } from './livesnap-presentation.js';
+import { displayedPowerExtension, messageBytesExtension, restoreUtf8Shadow, wishBytesExtension, writePresentation } from './livesnap-presentation.js';
 import { configOptionsExtension, crashOptionsExtension, writeCrashOptions, ttyOptionsExtension, mapOptionsExtension, wizardOptionFields, wizardOptionsExtension, writeOptions } from './livesnap-options.js';
 import { tutorialAlignmentCache, writeContext } from './livesnap-context.js';
 import { annotationBytesExtension, fruitBytesExtension, nativeSpelling, overviewFallbackExtension, transferWorld, typeNameBytesExtension } from './livesnap-world.js';
@@ -142,6 +142,10 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
         ? part(manifest.presentation, 'presentation', 'nethack-livesnap-presentation-1') : undefined;
     requireValue(Object.keys(parts).length === seen.size, 'unlisted parts');
     validateDocuments(manifest,global,levels,presentation,privateLevelSchemas);
+    const power=presentation?.extensions?.[displayedPowerExtension];
+    if (power!==undefined)
+        requireValue(closed(power,['current']) && Number.isInteger(power.current) && (power.current|0)===power.current &&
+            power.current!==global.hero.energy.current, 'displayed power');
     const {castleTune, remainingOracles = [], immediateKiller} = global.progress;
     requireValue(castleTune === '' || /^[A-G]{5}$/.test(castleTune), 'castle tune');
     requireValue(!remainingOracles.length || (remainingOracles[0] === 'scornful oracle' &&
@@ -343,7 +347,7 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
     validateReferences(manifest,parts);
     validateTimers(global,levels,manifest.currentLevel);
     validateLights(global,levels,manifest.currentLevel);
-    return { config, enabledModules:[...enabledIds], emptyEntityExtras, global, levels, ownedLevels, currentLevel: parts[manifest.currentLevel], presentation };
+    return { config, enabledModules:[...enabledIds], emptyEntityExtras, global, levels, ownedLevels, currentLevel: parts[manifest.currentLevel], presentation, displayedPower:power?.current };
 }
 
 function initializeRuntime(env, saved) {

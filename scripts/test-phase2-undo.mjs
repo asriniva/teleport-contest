@@ -902,7 +902,16 @@ try {
         while (start.phase === 'prompt') start = await game.session.step(' ');
         const before = await navigate(game.session, '#wizcast\n t');
         assert.match(status(before), /Pw:8\(8\)/);
-        assert.equal((await game.session.exportLivesnap()).game.parts.global.hero.energy.current, 7);
+        const castSave=await game.session.exportLivesnap();
+        assert.equal(castSave.game.parts.global.hero.energy.current, 7);
+        const fresh=await importLivesnap(castSave);
+        try {
+            restored(fresh.observation,before);
+            const again=await fresh.session.exportLivesnap();
+            assert.equal(again.game.parts.global.hero.energy.current,7);
+            assert.deepEqual(again.game.parts.presentation,castSave.game.parts.presentation);
+            assert.match(status(await navigate(fresh.session,'\x162\n')), /Pw:7\(8\)/);
+        } finally { await fresh.session.close(); }
         assert.match(status(await navigate(game.session, '\x162\n')), /Pw:7\(8\)/);
         restored(await game.session.step(ctrlZ), before);
         for (const keys of ['#', '\x1b', 's', '#redo\n'])
