@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { buildExtensionImports, createExtensionCatalogue } from '../js/nethack/extensions.js';
+import { installExtensions } from '../js/nethack/extension-state.js';
 import { callbackArguments, callbackPlayback, createCallbackHistory } from '../js/nethack/extension-callback-history.js';
 
 {
@@ -194,6 +195,18 @@ assert.throws(()=>createExtensionCatalogue([{...simple,invalid:true}]),/expected
 for(const request of ['node:fs','../escape.mjs','./absent.mjs']){
     const invalid={...simple,files:{...simple.files,'start.mjs':`import ${JSON.stringify(request)};`}};
     await assert.rejects(buildExtensionImports([invalid]),/relative|leaves module tree|missing import/);
+}
+
+// A listener registered during play still belongs to its module's dispatch slot.
+{
+    const calls = [], choices = [{id:'first'}, {id:'second'}];
+    const namespaces = new Map(choices.map(({id}) => [id, {install(api) {
+        api.on('cmd_before', () => { calls.push(id); });
+    }}]));
+    const store = installExtensions(choices, namespaces);
+    store.apis.get('first').on('cmd_before', () => { calls.push('late'); return false; });
+    assert.equal(await store.dispatch('cmd_before', 'search'), false);
+    assert.deepEqual(calls, ['first', 'late']);
 }
 
 // Repeated loads run the same dependency order but own their module variables.
