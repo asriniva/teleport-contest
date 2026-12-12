@@ -11,6 +11,7 @@ for(const [from,to,error] of [
     ["name: 'grue'","name: 'PRIEST'",/Invalid extension name PRIEST/],
     ["killer: 'grue'","killer: 'bad:name'",/Invalid monster killer name/],
     ["sound: 'silent'","sound: null",/Invalid extension type value/],
+    ["diet: 'none'","diet: ['metal']",/Invalid monster diet/],
     ["attacks: []","attacks: null",/Invalid monster attack list/],
     ["attacks: []","attacks: [null]",/Invalid monster attack record/],
     ...["type: ['bite']", "type: 'claw', damage: ['fire']", "type: 'claw', damage: null"].map(fields =>

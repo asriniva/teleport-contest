@@ -29,6 +29,7 @@ function modifyMonster(mon, spec) {
         if(spec[key]!==undefined) mon.mflags1=spec[key]?mon.mflags1|bit:mon.mflags1&~bit;
     if(spec.diet!==undefined){
         const bits = {none:0n,carnivore:0x20000000n,herbivore:0x40000000n,omnivore:0x60000000n,metal:0x80000000n};
+        if(typeof spec.diet!=='string' || !Object.hasOwn(bits,spec.diet))throw Error('Invalid monster diet');
         mon.mflags1=(mon.mflags1 & ~0xe0000000n) | bits[spec.diet];
     }
     if(spec.resistances!==undefined){
