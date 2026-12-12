@@ -123,7 +123,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         if (spacedCommands.size > Math.min(limit, intervals) + 1) spacedCommands.delete(oldestExtra ?? spacedCommands.keys().next().value);
     }
     class DeferredCallback {}
-    let pendingPhase, insideEditor = false, allowPreview = true;
+    let pendingPhase, discardedMessage, insideEditor = false, allowPreview = true;
     function discardPending() {
         pendingPhase = undefined;
         alternateRuntime = undefined;
@@ -651,8 +651,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         return resumeCommand();
     }
 
-    function replayPointForInput(endgamePrompt = false) {
-        if (rebuildingScope || !(knownSelection ? moduleScope.installed : endgamePrompt || position < history.length - 1)) return;
+    function replayPointForInput(verifyPrompt = false) {
+        if (rebuildingScope || !(knownSelection ? moduleScope.installed : verifyPrompt || position < history.length - 1)) return;
         return replayPoints.find(point => keys.startsWith(point.prefix)
             && (branchStart === null || branchStart >= point.prefix.length)
             && extensionCalls[point.extensionIndex - 1] === point.last);
@@ -700,8 +700,10 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 return enterCheckpoint(true);
             }
         }
-        const pointBeforeWrite = replayPointForInput(endgamePrompt);
-        if (pointBeforeWrite && endgamePrompt) checkedRead = lastRead;
+        const promptRead = discardedMessage ?? (endgamePrompt ? lastRead : undefined);
+        discardedMessage = undefined;
+        const pointBeforeWrite = replayPointForInput(!!promptRead);
+        if (pointBeforeWrite && promptRead) checkedRead = promptRead;
         // A checkpoint may already have consumed a bones file present at launch.
         const disk = pointBeforeWrite?.disk ?? initialFiles;
         const reserve = !preparedModules && savedTableSizes;
@@ -1054,6 +1056,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                         files = undefined;
                         return advance(true);
                     }
+                    if (head.kind === 'message' && replayPoints.length && position === history.length - 1)
+                        discardedMessage = { ...head.read, offset };
                     discardPending();
                     phase = 'prompt';
                 }
