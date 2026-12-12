@@ -151,9 +151,12 @@ export function readContext(env, extensions = {}, history, dungeon, globalEntiti
             default:throw Error('Unknown repeat command entry '+p.typ);
         }
     });
-    const initialized=Boolean(env.memory.HEAPU8[env.requireGlobal('sp_lev.splev_init_present')]);
-    const icedPools=Boolean(env.memory.HEAPU8[env.requireGlobal('sp_lev.icedpools')]);
-    if(dungeon && (initialized!==terrainInitialized(dungeon,activeLevel) || icedPools))extensions[terrainBuilderExtension]={initialized,icedPools};
+    // Base level generation resets these flags. Live module callbacks can reuse them.
+    if(env.extensions?.installed?.identities.modules.length){
+        const initialized=Boolean(env.memory.HEAPU8[env.requireGlobal('sp_lev.splev_init_present')]);
+        const icedPools=Boolean(env.memory.HEAPU8[env.requireGlobal('sp_lev.icedpools')]);
+        if(initialized!==terrainInitialized(dungeon,activeLevel) || icedPools)extensions[terrainBuilderExtension]={initialized,icedPools};
+    }
     const active=Boolean(iFlags.getloc_travelmode);
     if(history && active!==travelCursorFromHistory(out,history))extensions[travelCursorExtension]={active};
     return out;

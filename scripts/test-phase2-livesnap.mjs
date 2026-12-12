@@ -78,12 +78,13 @@ const base = await load('base.livesnap.json');
         } finally { await copy.session.close(); }
     } finally { await session.close(); }
 }
-{
+for (const [place,level] of [['Fort Ludios','level:20'],['Rogue','level:16']]) {
     const {session} = await importLivesnap(base);
     try {
-        assert.equal((await advance(session,'\x16Fort Ludios\n ')).phase,'command');
+        assert.equal((await advance(session,'\x16'+place+'\n ')).phase,'command');
         const arrived = await session.exportLivesnap();
-        assert.equal(arrived.game.manifest.currentLevel,'level:20');
+        assert.equal(arrived.game.manifest.currentLevel,level);
+        assert.ok(!arrived.game.manifest.requirements?.includes('org.nethack.terrain-placement'));
         await session.step('\x1a');
         assert.deepEqual(await session.exportLivesnap(),base);
         await advance(session,'#redo\n');
