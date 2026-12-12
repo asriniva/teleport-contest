@@ -59,10 +59,13 @@ for (const [kind,reason] of [['boulder','split_trap'],['pits','split_pit'],['wor
     restoreLivesnap(program,validateLivesnap(save),save);
     const before = exportLivesnap(program,config);
     const frames = program.terminal.frames.length;
-    if (kind === 'boulder')
-        for (const options of [{animationWeights:null},{animationWeights:0},{animationWeights:Array(1)},
+    if (kind === 'boulder') {
+        for (const malformed of [{'height width':1,x:19,y:5}, {height:1,'width x':1,y:5}])
+            assert.throws(()=>permuteRectangles(env,[malformed],[1]),TypeError);
+        for (const options of [false,1,[],{animationWeights:null},{animationWeights:0},{animationWeights:Array(1)},
                                {animationStep:null},{animationStep:1,animationWeights:[1]}])
             assert.throws(()=>permuteRectangles(env,[rect(19,3),rect(36,3)],[2,1],options),TypeError);
+    }
     assert.deepEqual(permuteRectangles(env,[rect(21,1),rect(38,1)],[2,1]),
         {ok:false,reason});
     assert.equal(program.terminal.frames.length, frames);
