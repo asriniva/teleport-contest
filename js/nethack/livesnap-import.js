@@ -142,6 +142,11 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
         ? part(manifest.presentation, 'presentation', 'nethack-livesnap-presentation-1') : undefined;
     requireValue(Object.keys(parts).length === seen.size, 'unlisted parts');
     validateDocuments(manifest,global,levels,presentation,privateLevelSchemas);
+    const {castleTune, remainingOracles = [], immediateKiller} = global.progress;
+    requireValue(castleTune === '' || /^[A-G]{5}$/.test(castleTune), 'castle tune');
+    requireValue(!remainingOracles.length || (remainingOracles[0] === 'scornful oracle' &&
+        new Set(remainingOracles).size === remainingOracles.length), 'remaining oracle order');
+    requireValue(immediateKiller?.name !== '', 'empty immediate killer');
     requireValue(global.player.gameSeed === String(saved.seed), 'player game seed');
     const lua = global.rng.lua;
     requireValue(Object.entries(reservedLuaStream(saved.seed)).every(([key,value]) => Array.isArray(value)
