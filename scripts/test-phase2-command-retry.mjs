@@ -22,6 +22,27 @@ const {program} = launch(()=>32);
 restoreLivesnap(program,validateLivesnap(record),record);
 const env = program.environment, L = Number(gameGlobals(env)('gl').luacore);
 const beforeItemCommands = captureCommand(program);
+// A peek moves the repeat queue to native nodes, where callers can edit it.
+{
+    const start=captureCommand(program);
+    env.resolve('cmdq_clear')(1);
+    env.resolve('cmdq_add_key')(1,97);
+    env.resolve('cmdq_add_dir')(1,1,-1,0);
+    const before=readContext(env).repeatCommand, queued=captureCommand(program);
+    env.resolve('cmdq_clear')(1);
+    assert.ok(queued());
+    assert.deepEqual(readContext(env).repeatCommand,before);
+    env.resolve('cmdq_peek')(1);
+    const head=gameGlobals(env)('gc').command_queue[1];
+    head.key=98;
+    const edited=captureCommand(program);
+    assert.ok(queued());
+    assert.deepEqual(readContext(env).repeatCommand,before);
+    assert.ok(edited());
+    assert.equal(readContext(env).repeatCommand[0].character,'b');
+    assert.ok(start());
+}
+
 // Both ISAAC streams overwrite their word arrays on a refill.
 const random = env.resolve('rn2'), displayRandom = env.resolve('rn2_on_display_rng');
 const draw = () => Array.from({length:600}, () => [random(10000),displayRandom(10000)]);

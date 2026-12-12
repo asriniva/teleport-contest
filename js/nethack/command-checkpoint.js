@@ -84,7 +84,8 @@ export function captureCommand(program) {
     memory.commandAllocationChanges = trackAllocations();
     const rng = env.state('rnd'), randomState = copyRngState(rng);
     const owner = nativeStateFor(env);
-    const repeat = structuredClone(owner.repeatCommands.entries), messages = { ...owner.plineState };
+    // Repeat entries are read-only. Peeking materializes mutable nodes in the heap.
+    const repeat = owner.repeatCommands.entries?.slice(), messages = { ...owner.plineState };
     const history = owner.toplHistory, moves = history.moves.slice(), pending = history.pendingMove;
     const chronicle = owner.chronicle.slice();
     const { movement, turn, worms } = program.commandState;
@@ -173,7 +174,7 @@ export function captureCommand(program) {
         memory.available = copyFreeList(free);
         Object.assign(rng, copyRngState(randomState));
         Object.assign(owner.plineState, messages);
-        owner.repeatCommands.entries = structuredClone(repeat);
+        owner.repeatCommands.entries = repeat?.slice() ?? null;
         history.moves = moves.slice();
         history.pendingMove = pending;
         owner.chronicle.splice(0, owner.chronicle.length, ...chronicle);
