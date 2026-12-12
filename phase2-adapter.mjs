@@ -284,8 +284,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     function rememberReplayPoint({leaving = false, key, exportedText}) {
         const checkpointInterval = knownSelection ? 256 : 128;
         // The leave hook has rewound the uncommitted branch to its command boundary.
-        // Only prepend a checkpoint if it keeps the Redo points in descending order.
-        const fork = leaving && branchStart === nextKey && nextKey > (replayPoints[0]?.prefix.length ?? 0);
+        const fork = leaving && branchStart === nextKey;
         const exportedFloor = exportedText && knownSelection && position === 0;
         if (exportedText) {
             // A verified export at the module history floor can replace points before it.
@@ -399,6 +398,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             const retained = [];
             const oldest = history[0].end;
             for (const prior of replayPoints) {
+                // Keep only older checkpoints behind the new departure. Redo history is separate.
+                if (fork && prior.prefix.length >= nextKey) continue;
                 if (exportedFloor ? prior.prefix.length <= nextKey
                     : retained.length >= 2 && (exportedText || retained.at(-1).prefix.length <= oldest)) break;
                 retained.push(prior);

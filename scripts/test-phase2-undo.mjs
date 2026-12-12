@@ -312,14 +312,14 @@ async function navigate(session, keys) {
             ['redraw', 'search', 'wait']);
     } finally { await session.close(); }
 }
-// Three module builders can run within a single ordinary checkpoint interval.
+// Several module builders can run within a single ordinary checkpoint interval.
 {
     const {session} = await importLivesnap(quendor);
     try {
         const departure = await navigate(session, '\x12\x165\ns');
         const before = await session.exportLivesnap();
-        // Replace a wait with travel. The checkpoint belongs to the unmarked departure.
-        restored(await navigate(session, '.' + ctrlZ), departure);
+        // Rewind past a newer departure checkpoint and travel to a different floor.
+        restored(await navigate(session, '.\x168\n2' + ctrlZ), departure);
         const arrival = await navigate(session, '\x166\n');
         const after = await session.exportLivesnap();
         assert.notEqual(before.game.manifest.currentLevel, after.game.manifest.currentLevel);
