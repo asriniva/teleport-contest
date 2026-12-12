@@ -4,6 +4,7 @@ import { nativeTextBytes, typeIndex, typeKey } from './livesnap-entities.js';
 import { hungerCategories } from './livesnap-hero.js';
 
 export const tutorialAlignmentCache = 'org.nethack.tutorial-alignment-cache';
+export const trapSettingExtension = 'org.nethack.trap-setting';
 export const travelCursorExtension = 'org.nethack.travel-cursor';
 
 export const engravingCommandBytes = 'org.nethack.engraving-command-bytes';
@@ -275,6 +276,14 @@ export function writeContext(env, global, entities) {
     G('gd').disintegested=Number(!!s.lastMonsterCorpseDestroyed);
     [b.bhitpos.x,b.bhitpos.y]=s.lastHitPosition??[0,0];G('gl').lastinvnr=s.inventoryLetterCursor??51;
     const iFlags=G('iflags','struct instance_flags');
+    const setting=extensions[trapSettingExtension];
+    if(setting){
+        const trap=G('gt').trapinfo;
+        trap.tobj=entities.objects.get(setting.object);
+        [trap.tx,trap.ty]=setting.position;
+        trap.time_needed=setting.remainingTurns;
+        trap.force_bungle=Number(setting.forceBungle);
+    }
     const terrain=extensions[terrainBuilderExtension];
     env.memory.HEAPU8[env.requireGlobal('sp_lev.splev_init_present')]=Number(terrain?.initialized??terrainInitialized(global.dungeon,global.hero.level));
     env.memory.HEAPU8[env.requireGlobal('sp_lev.icedpools')]=Number(terrain?.icedPools??false);

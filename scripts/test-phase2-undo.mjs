@@ -1094,3 +1094,28 @@ for (const toggled of [false,true]) {
         assert.deepEqual(goldStyle(await session.step('.')), ['default',0]);
     } finally { await session.close(); }
 }
+
+// A grid bug interrupts trap placement. A fresh load and a deep Undo can both resume it.
+{
+    const {session}=await createSession({...config,historyLimit:250,nethackrc:
+        'OPTIONS=name:Zora,role:Valkyrie,race:human,gender:female,align:neutral\nOPTIONS=!tutorial,!legacy,pettype:none,playmode:debug\n'});
+    const capability='org.nethack.trap-setting';
+    try {
+        await navigate(session,'\x17uncursed beartrap\nl\x07hostile grid bug\nae');
+        const save=await session.exportLivesnap();
+        const setting=save.game.parts.global.extensions[capability];
+        assert.equal(save.game.parts.global.entities.objects[setting.object].type,'beartrap');
+        assert.deepEqual(setting.position,save.game.parts.global.hero.position);
+        const fresh=await importLivesnap(save);
+        let resumed;
+        try {
+            assert.deepEqual((await fresh.session.exportLivesnap()).game.parts.global.extensions[capability],setting);
+            resumed=await navigate(fresh.session,'ae');
+            assert.match(resumed.screen.cells[0].map(c=>c.ch).join(''),/You resume setting your bear trap/);
+        } finally { await fresh.session.close(); }
+        await navigate(session,'\x12'.repeat(130)+'\x162\n');
+        assert.equal((await session.exportLivesnap()).game.parts.global.extensions?.[capability],undefined);
+        await navigate(session,'\x12'.repeat(124)+'125'+ctrlZ);
+        assert.deepEqual(await navigate(session,'ae'),resumed);
+    } finally { await session.close(); }
+}

@@ -13,7 +13,7 @@ import { emptyExtrasExtension, readEntities } from './livesnap-entities.js';
 import { decodeNativeText,delayedShapeChanges,enums,enumKey,gameGlobals,readRng } from './livesnap-state.js';
 import { overviewFallbackExtension, transferWorld } from './livesnap-world.js';
 import { readQueues } from './livesnap-queues.js';
-import { readContext } from './livesnap-context.js';
+import { readContext, trapSettingExtension } from './livesnap-context.js';
 import { configOptionsExtension, crashOptionsExtension, readCrashOptions, ttyOptionsExtension, mapOptionsExtension, readMapOptionState, readOptions, readWizardOptions, wizardOptionsExtension } from './livesnap-options.js';
 import { readHistory,readPresentation } from './livesnap-presentation.js';
 
@@ -137,6 +137,7 @@ export function serializeLivesnap(program,config,{inputSequence=0,screen,omitIna
     if (emptyEntityExtras.length) global.extensions[emptyExtrasExtension] = {
         entities:emptyEntityExtras.sort()
     };
+    if (data.trapSetting) extensions[trapSettingExtension] = data.trapSetting;
     if (data.engravingStylus) global.commandContext.engraving.stylus = data.engravingStylus;
     const presentation=readPresentation(env,history,screen);
     const manifest={format:'nethack-livesnap-manifest-1',schemaVersion:1,profile:'continuous',ruleset,gameId,

@@ -1,7 +1,7 @@
 // Compile the assertions actually used by the version-1 interchange schema.
 // The supplied module catalogue extends object and monster enums by base type.
 import { reflectionBacking } from './livesnap-glyph.js';
-import { engravingCommandBytes, terrainBuilderExtension, travelCursorExtension } from './livesnap-context.js';
+import { engravingCommandBytes, terrainBuilderExtension, trapSettingExtension, travelCursorExtension } from './livesnap-context.js';
 import { displayedPowerExtension, mapTtyExtension, statusHighlightsExtension } from './livesnap-presentation.js';
 import { configOptionsExtension, crashOptionsExtension, ttyOptionsExtension, mapOptionsExtension, wizardOptionFields, wizardOptionsExtension } from './livesnap-options.js';
 import { mapDescriptionExtension } from './map-descriptions.js';
@@ -251,6 +251,16 @@ export function validateReferences(manifest,parts) {
     function checkKitExtensionOwner(value,owner,part) {
         if (Object.hasOwn(value,engravingCommandBytes) && owner!==global)
             throw TypeError('Invalid Livesnap engraving command bytes owner');
+        if (Object.hasOwn(value,trapSettingExtension)) {
+            const setting=value[trapSettingExtension], id=setting?.object;
+            const tool=global.entities.objects?.[id] ?? parts[manifest.currentLevel].entities.objects?.[id];
+            if (owner!==global || typeof id!=='string' || (tool?.type!=='beartrap' && tool?.type!=='land mine')
+                || !Array.isArray(setting.position) || setting.position.length!==2 || !setting.position.every(Number.isInteger)
+                || !onMap(setting.position) || !Number.isInteger(setting.remainingTurns)
+                || setting.remainingTurns<0 || setting.remainingTurns>14 || typeof setting.forceBungle!=='boolean'
+                || Object.keys(setting).length!==4)
+                throw TypeError('Invalid Livesnap trap-setting state');
+        }
         if (Object.hasOwn(value,terrainBuilderExtension)) {
             const flags=value[terrainBuilderExtension];
             if (owner!==global || typeof flags?.initialized!=='boolean' || typeof flags.icedPools!=='boolean'

@@ -621,7 +621,9 @@ export function readEntities(env, levelId, {levelOnly=false,emptyEntityExtras}={
     const globalOrdering = {}, levelOrdering = {};
     const seenObjects = new Set();
     const stylus = !levelOnly && globals('svc').context.engraving.stylus?.address;
-    let engravingStylus;
+    const trap = !levelOnly && globals('gt').trapinfo;
+    const trapAddress = trap && trap.tobj?.address;
+    let engravingStylus, trapSetting;
     function objects(head, placement, entities) {
         const nodes = chain(head, o=>o.nobj);
         for (const obj of nodes) {
@@ -632,6 +634,8 @@ export function readEntities(env, levelId, {levelOnly=false,emptyEntityExtras}={
                 engravingStylus = {$ref:(entities === levelEntities ? levelId : '')+'#/entities/objects/'+id};
             (entities.objects ??= {})[id] = row;
             objectState(env,obj,row,typeof placement==='function'?placement(obj):placement,false);
+            if (obj.address === trapAddress && (row.type === 'beartrap' || row.type === 'land mine'))
+                trapSetting = {object:id,position:[trap.tx,trap.ty],remainingTurns:trap.time_needed,forceBungle:!!trap.force_bungle};
             const extra = emptyEntityExtras && obj.oextra;
             if (extra && !extra.oname && !extra.omonst && !extra.omailcmd && !extra.omid) emptyEntityExtras.push(id);
             if (obj.cobj) row.contents = objects(obj.cobj,{kind:'contained',container:equipmentRef(id)},entities);
@@ -709,7 +713,7 @@ export function readEntities(env, levelId, {levelOnly=false,emptyEntityExtras}={
         const head = level.objects[x][y];
         if (head) (levelOrdering.piles ??= []).push({at:[x,y],objects:chain(head,o=>o.v.v_nexthere).map(objId)});
     }
-    return {inventory,equipment,globalEntities,globalOrdering,levelEntities,levelOrdering,billObjects,billRecords,engravingStylus};
+    return {inventory,equipment,globalEntities,globalOrdering,levelEntities,levelOrdering,billObjects,billRecords,engravingStylus,trapSetting};
 
 }
 
