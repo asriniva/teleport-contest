@@ -28,6 +28,14 @@ async function command(record, keys, messages = []) {
 // Enter through native wizard level teleport so both native generation and the
 // Quarry builder must work after importing the supplied checkpoint.
 const initial = JSON.parse(await readFile(fixture, 'utf8'));
+{
+    const record = structuredClone(initial), level = record.game.manifest.currentLevel;
+    const descriptions = save => save.game.parts[level].extensions['ai.mazesofmenace.phase2.map-descriptions.v1'].descriptions;
+    descriptions(record).push({position:[79,20], text:'discarded landmark'});
+    const rebuilt = descriptions(await command(record, '#wizmakemap\n'));
+    assert.ok(rebuilt.some(row => row.text === 'a long lever'));
+    assert.ok(rebuilt.every(row => row.text !== 'discarded landmark'));
+}
 // Native Oracle arrivals after declaring each region on dungeon level 1.
 for (const [operation, landing, upStairs] of [
     ["teleport_region({region:[16,13,16,13],region_islev:true,dir:'down'})", [16,13], 1],
