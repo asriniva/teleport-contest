@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {importLivesnap} from '../phase2-adapter.mjs';
 
+const modulesKey = 'ai.mazesofmenace.phase2.modules.v1';
 const fixture = JSON.parse(await readFile(new URL('../phase2/example/quendor.livesnap.json', import.meta.url)));
 async function useItem(type, keys, configure) {
     const save = structuredClone(fixture);
@@ -22,7 +23,7 @@ async function useItem(type, keys, configure) {
         assert.equal(observation.phase, 'command');
         const after = (await session.exportLivesnap()).game.parts.global;
         return {rng,messages:messages.join('\n'), turns:Number(after.time.moves) - Number(global.time.moves),
-            state:Object.values(after.extensions)[0].moduleState.quendor, position:global.hero.position};
+            state:after.extensions[modulesKey].moduleState.quendor, position:global.hero.position};
     } finally {
         await session.close();
     }
@@ -232,7 +233,7 @@ for (const [x, direction, wording] of [[53, 'h', 'entry'], [51, 'l', 'egress']])
             const after = await session.exportLivesnap();
             const level = after.game.parts[after.game.manifest.currentLevel];
             assert.equal(level.map.columns.doorState[10 * level.map.width + 52], isOpen ? 'open' : 'closed');
-            assert.equal(Object.values(after.game.parts.global.extensions)[0].moduleState.quendor.window_hero_opened, isOpen);
+            assert.equal(after.game.parts.global.extensions[modulesKey].moduleState.quendor.window_hero_opened, isOpen);
         }
     } finally { await session.close(); }
 }
