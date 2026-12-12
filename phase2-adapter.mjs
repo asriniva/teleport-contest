@@ -312,7 +312,9 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             }
         }
         if (!exportedText) {
-            nextDeparture = nextKey + (knownSelection ? 32 : 96);
+            // After a branch, keep departure checkpoints closer for short module histories.
+            const moduleDelay = conductMarks.size ? Math.min(32, limit) : 32;
+            nextDeparture = nextKey + (knownSelection ? moduleDelay : 96);
             nextPeriodic = nextKey + checkpointInterval;
             // A public export can already have retained this pre-departure boundary.
             if (replayPoints.some(point => point.exportToken === history[position].exportToken
