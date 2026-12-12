@@ -7,6 +7,19 @@ const load = async path => JSON.parse(await readFile(new URL('../phase2/example/
 const example = await load('session.json');
 const base = await load('base.livesnap.json');
 {
+    const log = base.game.parts.global.history.gameLog;
+    const entry = {move:log[0].move, text:'An unflagged entry'};
+    for (const variant of [entry, {...entry, attributes:[]}]) {
+        const record = structuredClone(base);
+        record.game.parts.global.history.gameLog.push(variant);
+        const {session} = await importLivesnap(record);
+        try {
+            const saved = await session.exportLivesnap();
+            assert.deepEqual(saved.game.parts.global.history.gameLog, [...log, entry]);
+        } finally { await session.close(); }
+    }
+}
+{
     const id = 'probe', entry = 'index.mjs';
     const files = {'module.json':JSON.stringify({id,entry,name:'Probe',version:1,description:'',defaultEnabled:true}),
         [entry]:`export const content = {namespace:'probe',objects:[
