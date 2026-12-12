@@ -477,6 +477,12 @@ for (const [group, field, value] of [
         await assert.rejects(importLivesnap(invalid), /lock door position/);
     }
     delete context.lockAttempt;
+    context.lastHitPosition = [65537,8];
+    await assert.rejects(importLivesnap(record), /outside native range/);
+    context.lastHitPosition = [-1,8];
+    context.rememberedTravelTarget = [0,8];
+    await assert.rejects(importLivesnap(record), /remembered travel target/);
+    context.rememberedTravelTarget = [79,20];
     context.jingle = 'A\0BCD';
     await assert.rejects(importLivesnap(record), /Invalid Livesnap jingle/);
     context.jingle = 'ABCDE';
@@ -494,6 +500,8 @@ for (const [group, field, value] of [
     const {session} = await importLivesnap(record);
     try {
         const saved = (await session.exportLivesnap()).game.parts.global.commandContext;
+        assert.deepEqual(saved.lastHitPosition, context.lastHitPosition);
+        assert.deepEqual(saved.rememberedTravelTarget, context.rememberedTravelTarget);
         assert.equal(saved.jingle, context.jingle);
         assert.equal(saved.takeoff.verb, context.takeoff.verb);
         assert.equal(saved.spellbook.remainingDelay, context.spellbook.remainingDelay);

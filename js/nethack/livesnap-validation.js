@@ -250,6 +250,8 @@ export function validateReferences(manifest,parts) {
             throw TypeError('Invalid Livesnap punishment '+slot);
         attached.add(id);
     }
+    const target=parts.global.commandContext.rememberedTravelTarget;
+    if(target && !onMap(target))throw TypeError('Invalid Livesnap remembered travel target');
     if(!onMap(parts.global.hero.position))throw TypeError('Invalid Livesnap hero position');
     for(const timer of Object.values(parts.global.entities.timers??{}))
         if(timer.kind==='level' && !onMap(timer.target.position))throw TypeError('Invalid Livesnap timer position '+timer.id);

@@ -281,7 +281,7 @@ export function writeContext(env, global, entities) {
     G('gn').noisetime=BigInt(s.lastMonsterCombatNoiseMove);G('gf').far_noise=Number(!!s.lastMonsterCombatNoiseWasFar);
     G('gw').wailmsg=BigInt(s.lastWarningWailMove);G('gf').followmsg=BigInt(s.lastShopkeeperFollowMessageMove);
     G('gd').disintegested=Number(!!s.lastMonsterCorpseDestroyed);
-    [b.bhitpos.x,b.bhitpos.y]=s.lastHitPosition??[0,0];G('gl').lastinvnr=s.inventoryLetterCursor??51;
+    scalars(b.bhitpos,s.lastHitPosition??[0,0],['x','y']);G('gl').lastinvnr=s.inventoryLetterCursor??51;
     const iFlags=G('iflags','struct instance_flags');
     const setting=extensions[trapSettingExtension];
     if(setting){
