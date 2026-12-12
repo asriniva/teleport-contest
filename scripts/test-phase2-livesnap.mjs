@@ -964,6 +964,28 @@ for (const [configured, saved, shown] of [
     memory.object = Array(1680).fill(null);
     await assert.rejects(importLivesnap(record), /object color without an object/);
     const room=columns.terrain.findIndex((t,i)=>t==='room' && columns.room[i]);
+    // A zero native flag still represents an explicit terrain choice.
+    for(const [terrain,fields] of [
+        ['altar',{altarAlignment:'unaligned'}],
+        ['drawbridge up',{drawbridgeDirection:'north',drawbridgeSubstrate:'moat'}],
+        ['drawbridge down',{drawbridgeDirection:'west',drawbridgeSubstrate:'lava'}],
+    ]){
+        const record=structuredClone(base), map=record.game.parts['level:1'].map;
+        map.columns.terrain[room]=terrain;
+        if(terrain!=='altar')map.columns.orientation[room]='horizontal';
+        for(const [key,value] of Object.entries(fields))
+            (map.columns[key]??=Array(map.width*map.height).fill(null))[room]=value;
+        const {session}=await importLivesnap(record);
+        try {
+            const saved=(await session.exportLivesnap()).game.parts['level:1'].map.columns;
+            for(const [key,value] of Object.entries(fields))assert.equal(saved[key][room],value);
+        } finally { await session.close(); }
+        for(const [key,value] of Object.entries(fields)){
+            map.columns[key][room]=null;
+            await assert.rejects(importLivesnap(record),new RegExp('Missing Livesnap '+key));
+            map.columns[key][room]=value;
+        }
+    }
     const door=columns.terrain.indexOf('door');
     for(const [i,key,value,error] of [
         [room,'roomMembershipSearch','all neighbors',/room membership/],
@@ -972,14 +994,14 @@ for (const [configured, saved, shown] of [
         [room,'room','room:61',/tile room ID/],
         [room,'orientation','vertical',/orientation/],
         [columns.terrain.indexOf('horizontal wall'),'orientation',null,/orientation/],
-        [columns.terrain.indexOf('secret door'),'wallMode',null,/wall mode/],
+        [columns.terrain.indexOf('secret door'),'wallMode',null,/Missing Livesnap wallMode/],
         [room,'sinkLootedRing',true,/terrain field/],
         [room,'iceOrigin','pool',/terrain field/],
         [room,'arborealSecretDoor',true,/digging flag/],
         [columns.terrain.indexOf('secret door'),'digDownAllowed',true,/digging flag/],
         [door,'wallNonDiggable',true,/terrain field/],
         [room,'doorState','locked',/door state/],
-        [door,'doorState',null,/door state/],
+        [door,'doorState',null,/Missing Livesnap doorState/],
     ]){
         const record=structuredClone(base), map=record.game.parts['level:1'].map;
         (map.columns[key]??=Array(map.width*map.height).fill(typeof value==='boolean'?false:null))[i]=value;
@@ -1764,7 +1786,7 @@ levelFacts.shopDamage = [
     await assert.rejects(()=>importLivesnap(bad),/overlaps named terrain flags/);
     delete savedDoor.terrainTransitionResidue;
     delete savedDoor.doorState;
-    await assert.rejects(()=>importLivesnap(bad),/door state/);
+    await assert.rejects(()=>importLivesnap(bad),/Missing Livesnap doorState/);
 }
 levelFacts.cemetery = [
     {who:'Renée-Wiz-Elf-Mal-Cha',deathReason:'killed by a fox called Snow ☾',deathDatetime:'20260201000001',position:[7,5]},
