@@ -769,6 +769,21 @@ for (const [configured, saved, shown] of [
     } finally { await next.session.close(); }
 }
 {
+    const record = structuredClone(base), level = record.game.parts['level:1'], parent = level.rooms['room:0'];
+    for (const [slot, creationIndex, x] of [[41,42,5], [42,41,10]]) {
+        const id = 'room:' + slot;
+        level.rooms[id] = {...parent, id, roomNumberIndex:creationIndex, doorCount:0,
+            bounds:{lowX:x,highX:x+1,lowY:5,highY:5}};
+        level.roomOrder.push(id);
+    }
+    parent.subrooms = ['room:42','room:41'];
+    record.game.manifest.levels.find(row=>row.levelId===level.levelId).roomOrder = [...level.roomOrder];
+    const {session} = await importLivesnap(record);
+    try {
+        assert.deepEqual((await session.exportLivesnap()).game.parts[level.levelId].rooms,level.rooms);
+    } finally { await session.close(); }
+}
+{
     for(const change of [
         level=>{level.rooms['room:0'].roomNumberIndex=128;},
         level=>{level.rooms['room:0'].doorCount=128;},
