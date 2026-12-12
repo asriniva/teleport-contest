@@ -31,9 +31,12 @@ function modifyMonster(mon, spec) {
         const bits = {none:0n,carnivore:0x20000000n,herbivore:0x40000000n,omnivore:0x60000000n,metal:0x80000000n};
         mon.mflags1=(mon.mflags1 & ~0xe0000000n) | bits[spec.diet];
     }
-    if(spec.resistances){
+    if(spec.resistances!==undefined){
+        if(!Array.isArray(spec.resistances))throw Error('Invalid monster resistance list');
         if(new Set(spec.resistances).size!==spec.resistances.length)throw Error('Duplicate monster resistance');
-        mon.mresists=spec.resistances.reduce((bits,key)=>bits | 1<<indexOf(resist,key),0);
+        let bits=0;
+        for(const key of spec.resistances)bits |= 1<<indexOf(resist,key);
+        mon.mresists=bits;
     }
     if(spec.attacks!==undefined){
         if(!Array.isArray(spec.attacks))throw Error('Invalid monster attack list');
