@@ -110,7 +110,7 @@ export function serializeLivesnap(program,config,{inputSequence=0,screen,omitIna
     if(preference===100)player.preferredPet='little dog';
     if(preference===104)player.preferredPet='pony';
     const global={...partRef('global','global'),schemaVersion:1,ruleset,...world,hero,entities:data.globalEntities,ordering:data.globalOrdering,
-        player,rng:readRng(env,config.seed),history,gameplayFlags:readOptions(env),commandContext:readContext(env,extensions,history,world.dungeon,data.globalEntities),scheduler:{},
+        player,rng:readRng(env,config.seed),history,gameplayFlags:readOptions(env,extensions),commandContext:readContext(env,extensions,history,world.dungeon,data.globalEntities),scheduler:{},
         scriptState:{kind:'upstream-5.0.0',data:{...transferCallbacks(env),...questTextLoaded(env,layouts.questpgr)&&{questTextLoaded:true}}},
         extensions,time:{moves,turnSequence:moves,elapsedSimulationSeconds:'0',realTimeSeconds:String(G('urealtime','struct u_realtime').realtime),
             birthDatetime:new Date(Number(born)*1000).toISOString().replace('.000Z','Z')},

@@ -691,7 +691,7 @@ export function restoreLivesnap(program,saved,record,resumeModuleLoad=false) {
         for(const [name,value] of Object.entries(saved.mapClip))env.memory.view.setInt32(env.requireGlobal(name),value,true);
     }
     program.commandState.turn.mvl_change=delayedShapeChanges.indexOf(saved.global.history.pendingDelayedShapeChange ?? 'none');
-    writeOptions(env,saved.global.gameplayFlags);
+    writeOptions(env,saved.global.gameplayFlags,saved.global.extensions);
     // Options menus and bound toggles finish by applying and clearing pending visual changes.
     const toggles = saved.global.history.pendingMessage?.text.split('  ')
         .map(message => /^'([a-z_]+)' option toggled (on|off)\.$/.exec(message));

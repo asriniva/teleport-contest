@@ -5,7 +5,7 @@ import { timerIdentities } from './livesnap-queues.js';
 import { reflectionBacking } from './livesnap-glyph.js';
 import { engravingCommandBytes, terrainBuilderExtension, trapSettingExtension, travelCursorExtension } from './livesnap-context.js';
 import { inactiveMessageRowExtension, displayedGoldExtension, displayedPowerExtension, mapTtyExtension, statusHighlightsExtension } from './livesnap-presentation.js';
-import { configOptionsExtension, crashOptionsExtension, ttyOptionsExtension, mapOptionsExtension, wizardOptionFields, wizardOptionsExtension } from './livesnap-options.js';
+import { coveredBindingsExtension, configOptionsExtension, crashOptionsExtension, ttyOptionsExtension, mapOptionsExtension, wizardOptionFields, wizardOptionsExtension } from './livesnap-options.js';
 import { menuPatternBytesExtension } from './livesnap-menu-options.js';
 import { mapDescriptionExtension } from './map-descriptions.js';
 import { cemeteryBytesExtension, engravingBytesExtension, validateEngravingBytes } from './livesnap-level.js';
@@ -281,6 +281,15 @@ export function validateReferences(manifest,parts) {
         }
         if (owner!==parts.presentation && optionalTtyExtensions.some(key=>Object.hasOwn(value,key)))
             throw TypeError('Invalid Livesnap tty presentation owner');
+        if (Object.hasOwn(value,coveredBindingsExtension)) {
+            const state=value[coveredBindingsExtension], layouts=['vi','vi swapped y/z','keypad','phone digit','pc meta-0','space'];
+            if(owner!==global || !state || !Object.keys(state).length || !Object.entries(state).every(([kind,rows])=>
+                ['covered','released'].includes(kind) && Array.isArray(rows) && rows.length && rows.every((r,i)=>
+                    r && Object.keys(r).length===4 && Number.isInteger(r.byte) && r.byte>0 && r.byte<=255
+                    && (!i || rows[i-1].byte<r.byte) && typeof r.command==='string' && typeof r.original==='string'
+                    && layouts.includes(r.layout))) || state.covered?.some(c=>state.released?.some(r=>r.byte===c.byte)))
+                throw TypeError('Invalid Livesnap covered bindings');
+        }
         if (Object.hasOwn(value,configOptionsExtension)) {
             const state=value[configOptionsExtension], names=state?.names;
             if (owner!==global || !Array.isArray(names) || !names.length || Object.keys(state).length!==1 ||

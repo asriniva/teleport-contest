@@ -1,6 +1,7 @@
 // The saved command arrays replace rc ordinary commands; special and menu keys still use rc.
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+import {importLivesnap} from '../phase2-adapter.mjs';
 import {captureCommand} from '../js/nethack/command-checkpoint.js';
 import {restoreLivesnap, validateLivesnap} from '../js/nethack/livesnap-import.js';
 import {readOptions, writeOptions} from '../js/nethack/livesnap-options.js';
@@ -102,4 +103,37 @@ writeOptions(env,{...keypad,commandBindings:[binding('h','toggle(time)')]});
 writeOptions(env,flags);
 writeOptions(env,{...keypad,commandBindings:[]});
 assert.throws(options,/toggle has lost its parameter/);
+// C uses unparameterized commands when it uncovers a movement key.
+const publicRecord=structuredClone(record);
+publicRecord.game.parts.global.gameplayFlags={...keypad,commandBindings:[
+    binding('h','inventory'),binding('j','nothing'),binding('k','toggle(time)'),binding('l','moveeast')]};
+const {session:control}=await importLivesnap(publicRecord);
+const play=(session,keys)=>{let last;for(const key of keys)last=session.step(key);return last;};
+try {
+    play(control,'Oba\x1b');
+    const hidden=await control.exportLivesnap(), {session:loaded}=await importLivesnap(hidden);
+    try {
+        const extension='org.nethack.covered-bindings', malformed=structuredClone(hidden);
+        const state=malformed.game.parts.global.extensions[extension];
+        assert.ok(state.covered.length);
+        state.covered[0].command='unknown saved command';
+        await assert.rejects(importLivesnap(malformed),/Invalid saved command binding/);
+        state.covered.push(state.covered[0]);
+        assert.throws(()=>validateLivesnap(malformed),/Invalid Livesnap covered bindings/);
+        assert.deepEqual(await loaded.exportLivesnap(),hidden);
+        for(const key of 'Obd\x1b')assert.deepEqual(loaded.step(key),control.step(key));
+        const active=await control.exportLivesnap();
+        assert.deepEqual(await loaded.exportLivesnap(),active);
+        const {session:again}=await importLivesnap(active);
+        try {
+            assert.deepEqual(await again.exportLivesnap(),active);
+            for(const key of 'kljh'){
+                const expected=control.step(key);
+                if(key==='k')assert.match(expected.screen.cells[0].map(c=>c.ch).join(''),/Use #optionsfull/);
+                assert.deepEqual(loaded.step(key),expected);
+                assert.deepEqual(again.step(key),expected);
+            }
+        } finally {again.close();}
+    } finally {loaded.close();}
+} finally {control.close();}
 console.log('Livesnap command overrides, menu and special keys, unbinding, checkpoints and validation passed.');
