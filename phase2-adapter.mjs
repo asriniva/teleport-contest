@@ -42,7 +42,8 @@ export function createSession(config, context) {
 
 async function openSession(config, { storage } = {}, checkpoint, saved) {
     const profile = phase2RecordingProfile(config);
-    let launch = await prepareRecorderLaunch(config, profile, DEFAULT_RECORDING_EPOCH);
+    // Observations use the shadow screen. Raw terminal output need not survive Undo.
+    let launch = await prepareRecorderLaunch(config, profile, DEFAULT_RECORDING_EPOCH, {stdout() {}});
     let initialFiles = storage?.getItem(stateKey), baseline;
     const historicalCommand = Symbol();
     let rebuildingScope = false;

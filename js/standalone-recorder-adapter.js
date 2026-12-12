@@ -24,7 +24,7 @@ export function recorderKey(code) {
     return code === 13 ? 10 : code & 0xff;
 }
 
-export async function prepareRecorderLaunch(input, profile, epoch) {
+export async function prepareRecorderLaunch(input, profile, epoch, stdio) {
     const { assets, layouts } = await data();
     const env = {
         NETHACKDIR: '/nethack',
@@ -74,6 +74,7 @@ export async function prepareRecorderLaunch(input, profile, epoch) {
     return (readKey, previous, preservePublishedSaveCursor = false, extensionTypeCounts, baseline) => {
         const program = createStandaloneProgram({
             layouts,
+            stdio,
             terminalOptions: { preservePublishedSaveCursor },
             assets: installed,
             directories: [profile.home, '/nethack/save'],
