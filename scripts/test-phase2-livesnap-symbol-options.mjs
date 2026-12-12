@@ -48,6 +48,8 @@ console.log('Ordinary primary, rogue and boulder overrides survive conflicting s
 
 const glyphConfig={...base.config,nethackrc:base.config.nethackrc+
     '\nOPTIONS=glyph:G_room/17-34-51\nOPTIONS=glyph:G_sink:U+2603/black\n'+
+    'OPTIONS=glyph:G_swallow_air_elemental_top_left:U+250C\n'+
+    'OPTIONS=glyph:G_swallow_air_elemental_bottom_right:U+2518\n'+
     'OPTIONS=glyph:G_hwall_sokoban:U+1234/blue\n'+
     'OPTIONS=glyph:G_generic_weapon:U+2602\nOPTIONS=glyph:G_piletop_generic_weapon:U+2603\n'+
     'OPTIONS=glyph:G_piletop_generic_venom:U+2604/#0x00ff\n'};
@@ -62,7 +64,9 @@ try{
         {symbolSet:'DECgraphics',glyph:'g_piletop_generic_venom',codePoint:0x2604,color:'#0000ff'},
         {symbolSet:'DECgraphics',glyph:'g_piletop_generic_weapon',codePoint:0x2603},
         {symbolSet:'DECgraphics',glyph:'g_room',color:'#112233'},
-        {symbolSet:'DECgraphics',glyph:'g_sink',codePoint:0x2603,color:'black'}]);
+        {symbolSet:'DECgraphics',glyph:'g_sink',codePoint:0x2603,color:'black'},
+        {symbolSet:'DECgraphics',glyph:'g_swallow_air_elemental_bottom_right',codePoint:0x2518},
+        {symbolSet:'DECgraphics',glyph:'g_swallow_air_elemental_top_left',codePoint:0x250c}]);
     record.config.nethackrc=base.config.nethackrc+'\nOPTIONS=glyph:G_sink:U+2666/green\n';
     glyphCopy=await importLivesnap(record);
     assert.deepEqual((await glyphCopy.session.exportLivesnap()).game.parts.presentation.displayOptions,display);
