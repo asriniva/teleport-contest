@@ -45,6 +45,7 @@ export function transferVitality(environment,vitals,progress,knowledge,writing) 
         numbers(vital,entry,{born:'born',died:'died'},writing);
         flags(vital,entry,{seenClose:'seen_close',photographed:'photographed'},writing);
         if (writing) {
+            if (species.baseIndex != null && entry.genocided) throw Error('Invalid Livesnap genocide of '+species.key);
             const monster = views.record('struct permonst',environment.requireGlobal('mons')+species.cIndex*environment.ctypes.size('struct permonst'));
             vital.mvflags = (monster.geno&16)|(entry.extinct?1:0)|(entry.genocided?18:0)|(knowledge.eggKnowledge?.[species.key]?8:0);
         }
