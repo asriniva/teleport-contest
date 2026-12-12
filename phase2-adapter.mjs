@@ -626,7 +626,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 throw reachedRestoredCommand;
             }
         }
-        const boundary = nextKey === keys.length && { command: isCommand,
+        const boundary = nextKey === keys.length && { inputEnd: nextKey, command: isCommand,
             frame: opened.program.terminal.frames.at(-1), rng: env.state('rnd').rng_call_count };
         const startupMore = position < 0 && env.extensions.installed && !extensionCalls.length
             && (env.waitingForSpace?.page || (env.savedExtensionState && env.waitingForSpace?.message));
@@ -694,8 +694,9 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     function restartNative(tryEarlierPoint = true) {
         // A binary-save rebuild must start from the original storage image.
         if (rebuildSave) replayPoints = [];
-        const endgamePrompt = !knownSelection && replayPoints.length && opened && lastRead && !lastRead.command
-            && nextKey === keys.length - 1 && gameGlobals(opened.program.environment)('program_state','struct sinfo').gameover;
+        const restoredPrompt = !knownSelection && replayPoints.length && opened && lastRead && !lastRead.command
+            && ((waiting.travelCursor && lastRead.inputEnd === keys.length - 1)
+                || (nextKey === keys.length - 1 && gameGlobals(opened.program.environment)('program_state','struct sinfo').gameover));
         // A provisional branch can need its own redo runtime. Drop the extra module tip before launching another game.
         if (alternateRuntime?.scope && redoRuntime?.opened && alternateRuntime.opened !== redoRuntime.opened)
             alternateRuntime = undefined;
@@ -726,7 +727,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 return enterCheckpoint(true);
             }
         }
-        const promptRead = discardedPrompt ?? (endgamePrompt ? lastRead : undefined);
+        const promptRead = discardedPrompt ?? (restoredPrompt ? lastRead : undefined);
         discardedPrompt = undefined;
         const pointBeforeWrite = replayPointForInput(!!promptRead);
         if (pointBeforeWrite && promptRead) checkedRead = promptRead;
@@ -1082,7 +1083,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                         files = undefined;
                         return advance(true);
                     }
-                    if (replayPoints.length && position === history.length - 1 && (head.kind === 'message' || head.endgameMenu))
+                    if (replayPoints.length && position === history.length - 1
+                        && (head.kind === 'message' || head.endgameMenu || (!knownSelection && cursorAfterMenu)))
                         discardedPrompt = { ...head.read, offset };
                     discardPending();
                     phase = 'prompt';
