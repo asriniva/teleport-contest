@@ -113,3 +113,36 @@ for (const [kind,reason] of [['boulder','split_trap'],['pits','split_pit'],['wor
     }
 }
 console.log('Rectangle permutations preserve boulder paths, linked pits, worm segments and drawbridges.');
+// Two room glyphs exchange their landmarks. The reflected square is painted
+// once to clear it, twice for the two open images and once on flush.
+{
+    const save = structuredClone(fixture);
+    save.game.parts.global.hero.properties.hallucination.intrinsic = '100';
+    const {program} = launch(()=>32,undefined,false,counts);
+    const env = program.environment;
+    env.extensions = createExtensionCatalogue(config.jsModules);
+    env.prepareExtensions = () => env.extensions.install(modules,env);
+    restoreLivesnap(program,validateLivesnap(save),save);
+    const G=gameGlobals(env), tiles=G('svl').level.locations, hero=G('u','struct you');
+    for(const x of [10,14]){
+        const tile=tiles[x][5];
+        tile.typ=enumIndex('terrain','room');
+        tile.glyph=env.resolve('back_to_glyph')(x,5);
+        setMapDescription(env,{x,y:5,text:'Label '+x,glyph:x===10?'!':'$'},{replace:true});
+        env.resolve('show_glyph')(x,5,tile.glyph);
+    }
+    env.resolve('flush_screen')(1);
+    env.restoreReflections(new Map([[5*80+14,[hero.ux,hero.uy,tiles[14][5].glyph]]]));
+    const roll=env.services.rn2_on_display_rng;
+    let draws=0;
+    env.services.rn2_on_display_rng=n=>{
+        if(env.extensionFrameLandmarks)draws++;
+        return roll(n);
+    };
+    program.terminal.frames.length=0;
+    assert.deepEqual(permuteRectangles(env,[rect(10,1),rect(14,1)],[2,1],{animationWeights:[1]}),{ok:true});
+    assert.equal(draws,4);
+    const slide=program.terminal.frames.filter(f=>f.animation);
+    assert.equal(slide.length,1);
+    assert.equal(decodeFrame(slide[0]).cells[6][9].ch,'$');
+}
