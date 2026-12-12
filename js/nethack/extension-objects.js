@@ -153,10 +153,10 @@ export function extensionObjectActions(env, G, views, objectView, monsterView, o
         obj.owt=call('weight',Number(obj));
     }
     function createObject(owner, spec, x, y) {
-        const type=objectType(owner,spec);
-        const artifact=spec.artifact && env.extensionTypes?.find('artifact','mod:'+spec.artifact);
+        const type=objectType(owner,spec), id=spec.artifact;
+        const artifact=typeof id==='string' && env.extensionTypes?.find('artifact','mod:'+id);
         const definition=artifact && env.extensions.installed.type('artifact',artifact.key);
-        if (spec.artifact && (!definition || definition.object !== spec.id)) throw TypeError('Invalid object artifact');
+        if (id!==undefined && definition?.object!==spec.id) throw TypeError('Invalid object artifact');
         const onFloor=x!==undefined || y!==undefined;
         if (onFloor && (!Number.isInteger(x)||x<1||x>79||!Number.isInteger(y)||y<0||y>20)) throw TypeError('Invalid object position');
         let obj=asObject(call('mksobj',type.cIndex,0,0));

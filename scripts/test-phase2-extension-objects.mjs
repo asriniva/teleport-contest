@@ -64,6 +64,11 @@ for(const [from,to,error] of [
         api.on('cmd_before', async command => {
             if (command !== 'search') return;
             const {x,y} = api.hero();
+            for (const artifact of [['quendor:egg_artifact'], '', false, null]) {
+                try { await api.createObject({id:'quendor:jeweled_egg', artifact}, x, y); }
+                catch (error) { if (error instanceof TypeError) continue; throw error; }
+                throw Error('Accepted invalid artifact ID');
+            }
             const egg = await api.createObject({id:'quendor:jeweled_egg', artifact:'quendor:egg_artifact'}, x, y);
             if (!egg) throw Error('Cannot create the egg');
         });`);
