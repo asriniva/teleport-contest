@@ -414,13 +414,17 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         }
     }
     // A level-file write can invalidate every checkpoint in the active game.
-    // Keep one other Base game with one checkpoint and its own files and Lua state.
+    // Keep one other runtime with its own files, Lua state and module host bindings.
     function retainRuntime(candidates, end) {
-        if (!opened || knownSelection) return;
+        if (!opened) return;
         let point;
         for (const candidate of candidates.keys())
             if (candidate.end <= end && (!point || candidate.end > point.end)) point = candidate;
-        if (point) return { opened, point, command: candidates.get(point) };
+        if (!point) return;
+        const command = candidates.get(point);
+        if (!knownSelection) return {opened, point, command};
+        return {opened, point, command, scope:moduleScope, hosts:moduleScope.hosts,
+            recordStateWrite:moduleScope.recordStateWrite, last:extensionCalls[command.extensionIndex - 1]};
     }
 
     function restoredObservation(point) {
@@ -462,15 +466,17 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         let restored;
         let candidates = new Map([...spacedCommands,...recentCommands]);
         const alternate = alternateRuntime;
-        const resumeTip = alternate?.scope && alternate.point === point && alternate.scope === moduleScope
+        const resumeModule = alternate?.scope && alternate.scope === moduleScope
             && !rebuildSave && !rebuildingScope && !moduleScope.dynamicRegistration
             && alternate.last === extensionCalls[alternate.command.extensionIndex - 1];
-        const switchRuntime = alternate && (knownSelection ? resumeTip : alternate.point.end <= point.end
-            && ![...candidates.keys()].some(prior => prior.end <= point.end && prior.end >= alternate.point.end));
+        const nearer = alternate && alternate.point.end <= point.end
+            && ![...candidates.keys()].some(prior => prior.end <= point.end && prior.end >= alternate.point.end);
+        const switchRuntime = knownSelection ? resumeModule && (alternate.point === point
+            || (nearer && alternate.point.end >= (replayPointForInput()?.prefix.length ?? 0))) : nearer;
         if (switchRuntime) {
             alternateRuntime = retainRuntime(candidates, origin.end);
             opened = alternate.opened;
-            if (resumeTip) {
+            if (resumeModule) {
                 // The module's saved API wrappers route through the current native host.
                 moduleScope.hosts = alternate.hosts;
                 moduleScope.recordStateWrite = alternate.recordStateWrite;
@@ -511,8 +517,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             const tip = keepTip && recentCommands.get(origin);
             if (switchRuntime) alternateRuntime = undefined;
             else if (tip) {
-                alternateRuntime = {opened, point:origin, command:tip, scope:moduleScope, hosts:moduleScope.hosts,
-                    recordStateWrite:moduleScope.recordStateWrite, last:extensionCalls[tip.extensionIndex - 1]};
+                alternateRuntime = retainRuntime(candidates, origin.end);
                 recentCommands = new Map();
                 spacedCommands = new Map();
             }

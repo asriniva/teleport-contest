@@ -550,6 +550,8 @@ for (const path of ['/home/rodney/.nethackrc','/nethack/options.2200']) {
         assert.deepEqual(await session.step('3'), thirteen);
         restored(await navigate(session, '1' + ctrlZ), observation);
         restored(await navigate(session, '#redo 131\n'), arrival);
+        await navigate(session, '129' + ctrlZ + '#red\x1b\x1b');
+        restored(await navigate(session, '#redo 129\n'), arrival);
         const tip = (await importLivesnap(await session.exportLivesnap())).session;
         try {
             restored(await navigate(tip, '#redo\n'), arrival);
