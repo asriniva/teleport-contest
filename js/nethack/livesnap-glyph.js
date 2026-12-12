@@ -64,6 +64,7 @@ export function glyphRecord(number) {
     return { ...record, ...record.detail && {detail:{...record.detail}} };
 }
 export function glyphNumber(record) {
+    if(record.kind==='unexplored' && Object.keys(record).length===1)return c.GLYPH_UNEXPLORED_OFF;
     if(record.kind==='swallow'){
         const symbol=swallowSymbols.findIndex(row=>row.key===record.symbol),species=enums.monster.find(row=>row.key===record.species);
         if(symbol<0||!species)throw Error('Unknown swallowed glyph');

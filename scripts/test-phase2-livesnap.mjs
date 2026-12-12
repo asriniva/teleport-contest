@@ -7,6 +7,18 @@ const load = async path => JSON.parse(await readFile(new URL('../phase2/example/
 const example = await load('session.json');
 const base = await load('base.livesnap.json');
 {
+    const record = structuredClone(base);
+    const glyphs = record.game.parts['level:1'].map.memory.rememberedGlyph;
+    glyphs.splice(0, 3, {kind:'unexplored'}, {kind:'nothing'}, {kind:'unexplored'});
+    const {session} = await importLivesnap(record);
+    try {
+        const saved = (await session.exportLivesnap()).game.parts['level:1'].map.memory.rememberedGlyph;
+        assert.deepEqual(saved, glyphs);
+        saved[0].kind = 'nothing';
+        assert.equal(saved[2].kind, 'unexplored');
+    } finally { await session.close(); }
+}
+{
     const log = base.game.parts.global.history.gameLog;
     const entry = {move:log[0].move, text:'An unflagged entry'};
     for (const variant of [entry, {...entry, attributes:[]}]) {
