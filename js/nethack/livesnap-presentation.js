@@ -227,9 +227,9 @@ function captureMapTty(env, G, display, window, firstGlyph, stride) {
             cells.push({row,col,ch:ch||32,fg,attr,decgfx});
         }
     }
-    // A stock record can reconstruct these bounds. Keep an explicit viewport
-    // with Unicode cells, or when cursor scrolling placed it elsewhere.
-    if (viewport && env.implicitThreeLineClip && !cells.length) {
+    // Preserve a stock save's omitted bounds at its load boundary. After input,
+    // encode the actual viewport identically on uninterrupted and reloaded paths.
+    if (viewport && env.implicitThreeLineClip && env.positionInputOffset?.()===0 && !cells.length) {
         const initial=initialThreeLineClip(G('u','struct you').uy);
         if (clipBounds.every(key=>viewport[key]===initial[key])) viewport=undefined;
     }

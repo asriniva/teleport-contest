@@ -65,11 +65,17 @@ const base = await load('base.livesnap.json');
             for(const key of ';    '+(origin===1?'k':'j').repeat(20)+'\x1b')
                 assert.deepEqual(await resumed.step(key),await session.step(key));
             const scrolled=await resumed.exportLivesnap();
-            assert.equal(scrolled.game.parts.presentation.extensions?.[ns]?.viewport.clipy,seed===5064?1:undefined);
+            assert.equal(scrolled.game.parts.presentation.extensions?.[ns]?.viewport.clipy,seed===5064?1:origin);
             if (seed===5064) {
                 const copy=await importLivesnap(scrolled);
-                try { assert.deepEqual((await copy.session.exportLivesnap()).game.parts.presentation,scrolled.game.parts.presentation); }
-                finally { await copy.session.close(); }
+                try {
+                    assert.deepEqual(await copy.session.exportLivesnap(),scrolled);
+                    for (const key of ';    '+'k'.repeat(20)+'\x1b')
+                        assert.deepEqual(await copy.session.step(key),await resumed.step(key));
+                    const returned=await resumed.exportLivesnap();
+                    assert.equal(returned.game.parts.presentation.extensions[ns].viewport.clipy,0);
+                    assert.deepEqual(await copy.session.exportLivesnap(),returned);
+                } finally { await copy.session.close(); }
             }
         } finally { await resumed?.close(); await session.close(); }
     }
