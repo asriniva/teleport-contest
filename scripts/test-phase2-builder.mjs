@@ -139,9 +139,13 @@ await checkBuilderHistory(true);
 // Levels with a shared 15-byte prefix still have distinct builders and portable IDs.
 {
     const config=structuredClone(fixture.config), mod=config.jsModules[0];
-    const prefix='shared-prefix--', first=prefix+'1'.repeat(17), second=prefix+'2'.repeat(17);
+    const prefix='shared-prefix--', first=prefix+'1'.repeat(17), second=prefix+'2'.repeat(16);
     for(const [file,source] of Object.entries(mod.files))if(file.endsWith('.mjs'))
         mod.files[file]=source.replaceAll("'colossal-cave'",JSON.stringify(first)).replaceAll("'quarry'",JSON.stringify(second));
+    mod.files[mod.entry] += `\nexport const levels = { ${JSON.stringify(second)}: async api => {
+        api.state.set('named_builder_called', true);
+        await definition.levels[1].build(api);
+    }};`;
     const {session}=await createSession(config);
     try {
         async function play(keys) {
@@ -157,6 +161,7 @@ await checkBuilderHistory(true);
         assert.equal(levels.find(row=>row.key===first).level,start.game.manifest.currentLevel);
         await play('\x16'+second.toUpperCase()+'\n');
         const end=await session.exportLivesnap();
+        assert.equal(end.game.parts.global.extensions['ai.mazesofmenace.phase2.modules.v1'].moduleState.quendor.named_builder_called, true);
         assert.equal(levels.find(row=>row.key===second).level,end.game.manifest.currentLevel);
         assert.ok(end.game.parts[end.game.manifest.currentLevel].extensions['ai.mazesofmenace.phase2.map-descriptions.v1'].descriptions.some(row=>row.text.includes('golden foliage')));
         const legacy=structuredClone(end);
