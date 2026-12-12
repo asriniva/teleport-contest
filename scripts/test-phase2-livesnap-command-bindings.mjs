@@ -203,10 +203,11 @@ for(const [initial,enter,leave,bindings,probe] of [
         } finally {b.close();}
     } finally {a.close();}
 }
-// C truncates the toggle parameter at 30 bytes, even inside a UTF-8 character.
+// Saving options exposes native truncation of toggle parameters and status title text.
 {
-    const prefix='a'.repeat(29), path='/nethack/options.rc';
-    const config={...record.config,configfile_path:path,nethackrc:record.config.nethackrc+'BIND=v:toggle('+prefix+'é),x:search\n'};
+    const prefix='a'.repeat(29), title='b'.repeat(78), path='/nethack/options.rc';
+    const config={...record.config,configfile_path:path,nethackrc:record.config.nethackrc+
+        'BIND=v:toggle('+prefix+'é),x:search\nOPTIONS=hilite_status:title/'+title+'é/red\n'};
     const game=await createSession(config);
     try {
         play(game.session,' ');
@@ -220,6 +221,10 @@ for(const [initial,enter,leave,bindings,probe] of [
                 assert.deepEqual(copy.session.step(key),game.session.step(key));
         } finally {copy.session.close();}
         assert.ok(Buffer.from(files[path],'base64').includes(Buffer.from('BIND=v:toggle('+prefix+'\xc3)\n','latin1')));
+        assert.ok(Buffer.from(files[path],'base64').includes(Buffer.from('title/'+title+'\xc3/red\n','latin1')));
+        const malformed=structuredClone(saved);
+        malformed.game.parts.presentation.extensions['org.nethack.status-rule-bytes'][0]=[97];
+        await assert.rejects(importLivesnap(malformed),/Invalid rule pattern bytes/);
         const bytes=Object.values(saved.game.parts.global.extensions[capability])[0];
         bytes[bytes.length-2]=97;
         await assert.rejects(importLivesnap(saved),/Invalid rule pattern bytes/);
