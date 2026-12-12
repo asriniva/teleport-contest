@@ -1,7 +1,7 @@
 // Compile the assertions actually used by the version-1 interchange schema.
 // The supplied module catalogue extends object and monster enums by base type.
 import { reflectionBacking } from './livesnap-glyph.js';
-import { displayedPowerExtension, statusHighlightsExtension } from './livesnap-presentation.js';
+import { displayedPowerExtension, mapTtyExtension, statusHighlightsExtension } from './livesnap-presentation.js';
 import { configOptionsExtension, crashOptionsExtension, ttyOptionsExtension, mapOptionsExtension, wizardOptionFields, wizardOptionsExtension } from './livesnap-options.js';
 import { mapDescriptionExtension } from './map-descriptions.js';
 import { cemeteryBytesExtension, engravingBytesExtension, validateEngravingBytes } from './livesnap-level.js';
@@ -9,6 +9,7 @@ import { customerNameBytes, monsterNameBytes, objectNameBytes, saddleHistory } f
 import schema from '../../phase2/state/livesnap.schema.json' with {type:'json'};
 import ruleset from '../../phase2/state/nethack-5.0.0.json' with {type:'json'};
 
+const optionalTtyExtensions = [statusHighlightsExtension, displayedPowerExtension, mapTtyExtension];
 const {objectWornMask, monsterAggregateFlags} = ruleset.bitsets;
 const objectMask = BigInt(objectWornMask.allowedMask);
 const maskFor = names => objectWornMask.flags.reduce((mask, flag) =>
@@ -247,8 +248,8 @@ export function validateReferences(manifest,parts) {
     for(const timer of Object.values(parts.global.entities.timers??{}))
         if(timer.kind==='level' && !onMap(timer.target.position))throw TypeError('Invalid Livesnap timer position '+timer.id);
     function checkKitExtensionOwner(value,owner,part) {
-        if ((Object.hasOwn(value,statusHighlightsExtension) || Object.hasOwn(value,displayedPowerExtension)) && owner!==parts.presentation)
-            throw TypeError('Invalid Livesnap tty status owner');
+        if (owner!==parts.presentation && optionalTtyExtensions.some(key=>Object.hasOwn(value,key)))
+            throw TypeError('Invalid Livesnap tty presentation owner');
         if (Object.hasOwn(value,configOptionsExtension)) {
             const state=value[configOptionsExtension], names=state?.names;
             if (owner!==global || !Array.isArray(names) || !names.length || Object.keys(state).length!==1 ||
@@ -312,8 +313,8 @@ export function validateReferences(manifest,parts) {
             if ((Object.hasOwn(value,monsterNameBytes) || Object.hasOwn(value,customerNameBytes)) && parts[part].entities?.monsters?.[owner.id]!==owner
                 && !Object.values(parts[part].entities?.objects??{}).some(obj=>obj.extra.attachedMonster===owner))
                 throw TypeError('Invalid Livesnap monster name bytes owner');
-            // A reader can restore gameplay without transient tty status values.
-            for (const k of Object.keys(value)) if (k!==statusHighlightsExtension && k!==displayedPowerExtension) requirements.add(k);
+            // A reader can restore gameplay without transient tty values.
+            for (const k of Object.keys(value)) if (!optionalTtyExtensions.includes(k)) requirements.add(k);
             return; // Extension payloads own their internal identifiers.
         }
         if(Object.hasOwn(value,'$ref')){

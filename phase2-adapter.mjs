@@ -5,7 +5,7 @@ import { captureCommand } from './js/nethack/command-checkpoint.js';
 import { CExit } from './js/nethack/functions.js';
 import { canonicalRng, decodeFrame } from './js/phase2-observation.js';
 import { enableLevelCapture, serializeLivesnap } from './js/nethack/livesnap-export.js';
-import { captureUtf8Shadow, messageHistoryWriteSlot } from './js/nethack/livesnap-presentation.js';
+import { captureMapClip, captureUtf8Shadow, messageHistoryWriteSlot } from './js/nethack/livesnap-presentation.js';
 import { undoLightState } from './js/nethack/livesnap-queues.js';
 import { mayStartLevelTravel, undoKeyBindings, wizardOptionFields } from './js/nethack/livesnap-options.js';
 import { gameGlobals } from './js/nethack/livesnap-state.js';
@@ -17,7 +17,6 @@ import { validateLivesnap, restoreLivesnap } from './js/nethack/livesnap-import.
 
 // NetHack consults these generator flags again when a gameplay callback places ice.
 const terrainBuilderFlags = ['sp_lev.splev_init_present','sp_lev.icedpools'];
-const clipBounds = ['clipx','clipy','clipxmax','clipymax'];
 const stateKey = 'vfs:/teleport-standalone-state.json';
 const resumableEndTurnActions = new Set(['stateWrite', 'rn2', 'displayRn2', 'step', 'shove', 'pline', 'reflect', 'unreflect', 'setDescription', 'reveal', 'setStructure']);
 
@@ -375,8 +374,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             const parts = validateLivesnap(record, config, {ownedLevels:true, privateLevelSchemas});
             parts.messageWriteSlot = messageHistoryWriteSlot(env);
             parts.utf8Shadow = utf8Shadow;
-            if (env.memory.HEAPU8[env.requireGlobal('clipping')])
-                parts.mapClip = Object.fromEntries(clipBounds.map(name => [name,env.memory.view.getInt32(env.requireGlobal(name),true)]));
+            parts.mapClip = captureMapClip(env);
             // Public saves canonicalize this host marker even if the module changed it.
             const markers = parts.enabledModules.map(id => [id, structuredClone(store.readState(id, '__host_enabled'))]);
             const flags = gameGlobals(env)('iflags','struct instance_flags');

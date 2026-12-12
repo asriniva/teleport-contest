@@ -7,6 +7,39 @@ const load = async path => JSON.parse(await readFile(new URL('../phase2/example/
 const example = await load('session.json');
 const base = await load('base.livesnap.json');
 {
+    const {session}=await createSession({seed:5068, datetime:'20260502120000', tzOffset:0,
+        nethackrc:'OPTIONS=name:wizard,role:Wizard,race:human,gender:male,align:neutral,playmode:debug\n'
+            +'OPTIONS=!autopickup,!legacy,!tutorial,symset:Enhanced1\nOPTIONS=disclose:-i -a -v -g -c -o\nOPTIONS=color\n'});
+    const ns='org.nethack.tty-map';
+    try {
+        let last;
+        for(const key of ' #optionsfull\n:statuslines\n\n3\n\x17blessed scroll of magic mapping\n   '
+            +'\x17potion of hallucination\n   i  ro      \x12      qp ') last=await session.step(key);
+        for(const keys of ['', ';    '+'j'.repeat(20)+'\x1bs']) {
+            for(const key of keys) last=await session.step(key);
+            const record=await session.exportLivesnap(), tty=record.game.parts.presentation.extensions[ns];
+            assert.equal(tty.viewport.clipy,keys?1:0);
+            assert.ok(tty.cells.length);
+            const copy=await importLivesnap(record);
+            try {
+                assert.deepEqual(copy.observation.screen,last.screen);
+                assert.deepEqual(await copy.session.exportLivesnap(),record);
+            } finally { await copy.session.close(); }
+            if (!keys) {
+                const cell=tty.cells[0], p=record.game.parts.presentation;
+                assert.deepEqual(last.screen.cells[cell.row][cell.col],{ch:'H',color:5,attr:0});
+                p.messageWindow.currentMessages=[Array(cell.row+1).fill('X'.repeat(cell.col+1)).join('\n')];
+                delete tty.cells;
+                const covered=await importLivesnap(record);
+                try {
+                    assert.equal(covered.observation.screen.cells[cell.row][cell.col].ch,'X');
+                    assert.equal((await covered.session.exportLivesnap()).game.parts.presentation.extensions[ns].cells,undefined);
+                } finally { await covered.session.close(); }
+            }
+        }
+    } finally { await session.close(); }
+}
+{
     const record = structuredClone(base), flags = record.game.parts['level:1'].flags;
     for (const [key, invalid, valid] of [['fountainCount',256,255], ['sinkCount',256,255],
         ['temperature',128,127], ['temperature',-129,-128],

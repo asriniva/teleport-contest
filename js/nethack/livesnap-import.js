@@ -12,7 +12,7 @@ import { createNativeRecordViews } from './native/record-views.js';
 import { decodeNativeText, encodeNativeText, delayedShapeChanges, enumIndex, enums, gameGlobals, writeRng, reservedLuaStream, savedLedger } from './livesnap-state.js';
 import { cemeteryBytesExtension, levelFlags, writeLevelFeatures, writeMap } from './livesnap-level.js';
 import { transferHero } from './livesnap-hero.js';
-import { displayedPowerExtension, messageBytesExtension, restoreUtf8Shadow, wishBytesExtension, writePresentation } from './livesnap-presentation.js';
+import { displayedPowerExtension, mapTtyExtension, messageBytesExtension, restoreUtf8Shadow, wishBytesExtension, writePresentation } from './livesnap-presentation.js';
 import { configOptionsExtension, crashOptionsExtension, writeCrashOptions, ttyOptionsExtension, mapOptionsExtension, wizardOptionFields, wizardOptionsExtension, writeOptions } from './livesnap-options.js';
 import { tutorialAlignmentCache, writeContext } from './livesnap-context.js';
 import { annotationBytesExtension, fruitBytesExtension, nativeSpelling, overviewFallbackExtension, transferWorld, typeNameBytesExtension } from './livesnap-world.js';
@@ -142,6 +142,27 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
         ? part(manifest.presentation, 'presentation', 'nethack-livesnap-presentation-1') : undefined;
     requireValue(Object.keys(parts).length === seen.size, 'unlisted parts');
     validateDocuments(manifest,global,levels,presentation,privateLevelSchemas);
+    const mapTty=presentation?.extensions?.[mapTtyExtension];
+    if (mapTty!==undefined) {
+        const range=(n,min,max)=>Number.isInteger(n) && n>=min && n<=max;
+        requireValue(closed(mapTty,[],['viewport','cells']) && Object.keys(mapTty).length, 'tty map');
+        if (own(mapTty,'viewport')) {
+            const v=mapTty.viewport;
+            requireValue(closed(v,['clipx','clipy','clipxmax','clipymax']) && range(v.clipx,0,78) &&
+                range(v.clipxmax,v.clipx+2,80) && range(v.clipy,0,20) && range(v.clipymax,v.clipy+1,21), 'tty map viewport');
+        }
+        if (own(mapTty,'cells')) {
+            const {cells}=mapTty;
+            requireValue(Array.isArray(cells) && cells.length && cells.length<=80*21, 'tty map cells');
+            let previous=-1;
+            for (const c of cells) {
+                requireValue(closed(c,['row','col','ch','fg','attr','decgfx']) && range(c.row,1,21) && range(c.col,0,79) &&
+                    range(c.ch,32,255) && range(c.fg,0,15) && range(c.attr,0,7) && range(c.decgfx,0,1) &&
+                    (c.ch!==32 || c.fg!==7 && c.fg!==0 || c.attr) && c.row*80+c.col>previous, 'tty map cell');
+                previous=c.row*80+c.col;
+            }
+        }
+    }
     const power=presentation?.extensions?.[displayedPowerExtension];
     if (power!==undefined)
         requireValue(closed(power,['current']) && Number.isInteger(power.current) && (power.current|0)===power.current &&
@@ -347,7 +368,7 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
     validateReferences(manifest,parts);
     validateTimers(global,levels,manifest.currentLevel);
     validateLights(global,levels,manifest.currentLevel);
-    return { config, enabledModules:[...enabledIds], emptyEntityExtras, global, levels, ownedLevels, currentLevel: parts[manifest.currentLevel], presentation, displayedPower:power?.current };
+    return { config, enabledModules:[...enabledIds], emptyEntityExtras, global, levels, ownedLevels, currentLevel: parts[manifest.currentLevel], presentation, mapClip:mapTty?.viewport, displayedPower:power?.current };
 }
 
 function initializeRuntime(env, saved) {
@@ -684,7 +705,8 @@ export function restoreLivesnap(program,saved,record,resumeModuleLoad=false) {
     const hero = saved.displayedPower === undefined ? null : gameGlobals(env)('u','struct you');
     notices.mon_notices_blocked++;
     try {
-        if (saved.utf8Shadow) env.restoreUtf8ShadowCell = restoreUtf8Shadow(env, saved.utf8Shadow);
+        const cells=saved.presentation?.extensions?.[mapTtyExtension]?.cells;
+        if (saved.utf8Shadow || cells) env.restoreUtf8ShadowCell = restoreUtf8Shadow(env, saved.utf8Shadow, cells);
         if (hero) hero.uen = saved.displayedPower;
         writePresentation(env,saved.presentation,saved.global,saved.messageWriteSlot);
     } finally {
