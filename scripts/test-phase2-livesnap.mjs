@@ -2101,7 +2101,36 @@ console.log('Water-plane bubble steering and timed movement survive a fresh impo
 const kitten = await createSession(base.config);
 let corpseSave, corpseId;
 try {
-    await advance(kitten.session,' \x17wand of undead turning\nssssss#wizkill\n  m. \x1b');
+    await advance(kitten.session,' \x17wand of undead turning\nssssss');
+    const live = await kitten.session.exportLivesnap(), floor = live.game.parts['level:1'];
+    const pet = Object.values(floor.entities.monsters).find(mon => mon.species === 'kitten');
+    floor.entities.regions = {[cloud.id]:{...cloud,damage:0,displaySymbol:'cloud',expirationMove:null,
+        attachment:{kind:'monster',monster:{$ref:'#/entities/monsters/'+pet.id}}}};
+    floor.ordering.regions = [cloud.id];
+    floor.regionAllocationCapacity = 10;
+    const attached = await importLivesnap(live);
+    try {
+        await advance(attached.session,'#wizkill\n  m. \x1b');
+        const dead = await attached.session.exportLivesnap(), level = dead.game.parts['level:1'];
+        const absent = level.entities.regions[cloud.id];
+        assert.deepEqual(absent.attachment,{kind:'none'});
+        assert.deepEqual(absent.extensions['org.nethack.absent-region-monster'],{monster:pet.id});
+        const reopened = await importLivesnap(dead);
+        try {
+            assert.deepEqual(await reopened.session.exportLivesnap(),dead);
+            await advance(reopened.session,'zel');
+            const alive = await reopened.session.exportLivesnap(), revived = alive.game.parts['level:1'];
+            assert.ok(Object.values(revived.entities.monsters).some(mon=>mon.species==='kitten' && mon.id!==pet.id));
+            assert.deepEqual(revived.entities.regions[cloud.id],absent);
+            await advance(reopened.session,'\x1a');
+            assert.deepEqual((await reopened.session.exportLivesnap()).game.parts,dead.game.parts);
+            await advance(reopened.session,'#redo\n');
+            assert.deepEqual((await reopened.session.exportLivesnap()).game.parts,alive.game.parts);
+        } finally { await reopened.session.close(); }
+        absent.extensions['org.nethack.absent-region-monster'].monster = level.ordering.monsters[0];
+        await assert.rejects(importLivesnap(dead),/Invalid Livesnap absent region monster/);
+    } finally { await attached.session.close(); }
+    await advance(kitten.session,'#wizkill\n  m. \x1b');
     corpseSave = await kitten.session.exportLivesnap();
     const part = corpseSave.game.parts['level:1'];
     const corpse = Object.values(part.entities.objects).find(o => o.extra.attachedMonster);

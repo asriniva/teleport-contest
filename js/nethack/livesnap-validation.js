@@ -10,6 +10,7 @@ import { menuPatternBytesExtension } from './livesnap-menu-options.js';
 import { mapDescriptionExtension } from './map-descriptions.js';
 import { cemeteryBytesExtension, engravingBytesExtension, validateEngravingBytes } from './livesnap-level.js';
 import { customerNameBytes, monsterNameBytes, objectNameBytes, saddleHistory } from './livesnap-entities.js';
+import { absentAttachment } from './livesnap-regions.js';
 import schema from '../../phase2/state/livesnap.schema.json' with {type:'json'};
 import ruleset from '../../phase2/state/nethack-5.0.0.json' with {type:'json'};
 
@@ -252,6 +253,13 @@ export function validateReferences(manifest,parts) {
     for(const timer of Object.values(parts.global.entities.timers??{}))
         if(timer.kind==='level' && !onMap(timer.target.position))throw TypeError('Invalid Livesnap timer position '+timer.id);
     function checkKitExtensionOwner(value,owner,part) {
+        if (Object.hasOwn(value,absentAttachment)) {
+            const state=value[absentAttachment], id=state?.monster;
+            if (part.entities?.regions?.[owner.id]!==owner || owner.attachment.kind!=='none'
+                || typeof id!=='string' || !/^monster:[1-9]\d*$/.test(id) || Number(id.slice(8))>0xffffffff
+                || Object.keys(state).length!==1 || Object.values(parts).some(p=>p.entities?.monsters?.[id]))
+                throw TypeError('Invalid Livesnap absent region monster');
+        }
         if (Object.hasOwn(value,timerIdentities) && owner!==global)
             throw TypeError('Invalid Livesnap timer identity aliases owner');
         if (Object.hasOwn(value,killerBytesExtension) && owner!==global)

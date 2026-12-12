@@ -155,7 +155,7 @@ export function serializeLivesnap(program,config,{inputSequence=0,screen,omitIna
             for(const key of Object.keys(object.extensions??{}))requirements.add(key);
             for(const key of Object.keys(object.extra.attachedMonster?.extensions??{}))requirements.add(key);
         }
-        for(const kind of ['monsters','engravings'])
+        for(const kind of ['monsters','engravings','regions'])
             for(const entity of Object.values(part.entities[kind]??{}))
                 for(const key of Object.keys(entity.extensions??{}))requirements.add(key);
     }
