@@ -121,13 +121,21 @@ function compile(modules) {
         }
         if(node.anyOf || node.oneOf){
             const choices=node.anyOf??node.oneOf, branches=choices.map(validator);
+            const oneMatch=v=>branches.reduce((count,test)=>count+Number(test(v)),0)===1;
             const kinds=choices.map(choice=>choice.properties?.kind?.const);
-            if(choices.every((choice,i)=>choice.type==='object' && choice.required?.includes('kind') &&
+            if (node===schema.$defs.object) {
+                const byType=new Map(), acceptsType=choices.map(choice=>validator(choice.properties.type));
+                for (const {key} of [...ruleset.enums.object,...additions.object]) {
+                    const matches=branches.filter((_,i)=>acceptsType[i](key));
+                    if (matches.length===1) byType.set(key,matches[0]);
+                }
+                tests.push(v=>(byType.get(v?.type)??oneMatch)(v));
+            } else if(choices.every((choice,i)=>choice.type==='object' && choice.required?.includes('kind') &&
                 typeof kinds[i]==='string' && !groups.some(group=>primitiveSets[group].has(kinds[i]))) &&
                 new Set(kinds).size===kinds.length){
                 const byKind=new Map(kinds.map((kind,i)=>[kind,branches[i]]));
                 tests.push(v=>byKind.get(v?.kind)?.(v)??false);
-            }else tests.push(node.oneOf?v=>branches.reduce((count,test)=>count+Number(test(v)),0)===1:v=>branches.some(test=>test(v)));
+            }else tests.push(node.oneOf?oneMatch:v=>branches.some(test=>test(v)));
         }
         if(node.allOf)tests.push(...node.allOf.map(validator));
         if(node.if){const cond=validator(node.if),then=validator(node.then);tests.push(v=>!cond(v)||then(v));}
