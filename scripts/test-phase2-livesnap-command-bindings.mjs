@@ -179,4 +179,28 @@ try {
         } finally {again.close();}
     } finally {loaded.close();}
 } finally {control.close();}
+// reset_commands swaps both existing digit bindings, and may put the stock
+// zap command under the vi y key when leaving a swapped layout.
+for(const [initial,enter,leave,bindings,probe] of [
+    ['vi','d','a',[binding('1','inventory'),binding('7','search')],'#optionsfull\n>>>>>>u\na1\x1ba7'],
+    ['vi with y-z swap','a','f',[binding('y','inventory'),binding('1','inventory')],'y'],
+    ['vi with y-z swap','b','f',[binding('y','inventory'),binding('z','search'),binding('<space>','look')],'y'],
+]){
+    const input=structuredClone(record);
+    Object.assign(input.game.parts.global.gameplayFlags,{directionKeyLayout:initial,commandBindings:bindings});
+    const {session:a}=await importLivesnap(input);
+    try {
+        play(a,'Ob'+enter+'\x1b');
+        const hidden=await a.exportLivesnap(), {session:b}=await importLivesnap(hidden);
+        try {
+            assert.deepEqual(await b.exportLivesnap(),hidden);
+            for(const k of 'Ob'+leave+'\x1b')assert.deepEqual(b.step(k),a.step(k));
+            assert.deepEqual(await b.exportLivesnap(),await a.exportLivesnap());
+            const last=play(a,probe);
+            assert.deepEqual(play(b,probe),last);
+            const lines=last.screen.cells.map(row=>row.map(c=>c.ch).join(''));
+            assert.ok(lines.some(line=>line.includes(initial==='vi' ? "Key '7' is currently bound to \"search\"." : 'Weapons')));
+        } finally {b.close();}
+    } finally {a.close();}
+}
 console.log('Livesnap command overrides, menu and special keys, unbinding, checkpoints and validation passed.');

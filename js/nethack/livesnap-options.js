@@ -128,6 +128,17 @@ export function undoKeyBindings(env, saved) {
         [key, {original: relocate(original), command: relocate(command), layout}]));
 }
 
+function pairedLayoutKey(byte, before, after) {
+    if ((before==='vi swapped y/z')!==(after==='vi swapped y/z')) {
+        if ([25,89,121].includes(byte)) return byte+1;
+        if ([26,90,122].includes(byte)) return byte-1;
+    }
+    if ((before==='phone digit')===(after==='phone digit')) return 0;
+    if(byte>=49 && byte<=51)return byte+6;
+    if(byte>=55 && byte<=57)return byte-6;
+    return 0;
+}
+
 // Keypad run and rush share a byte. The later, empty rush slot always wins
 // when C uncovers it, so an assignment to the earlier slot cannot survive.
 function coveredSlot(env, byte) {
@@ -188,16 +199,36 @@ export function readOptions(env, extensions) {
             if(pointer(at+fields.cmd.offset))active.set(view.getUint8(at+fields.key.offset),at);
         const tracked=new Map(env.commandBindingChanges);
         const nameOf=cmd=>cmd ? env.memory.readString(pointer(cmd+commandFields.ef_txt.offset)) : 'nothing';
-        const remember=(kind,byte,command,change)=>{
+        const remember=(kind,byte,command,change,swapped=false)=>{
             const state=extensions[coveredBindingsExtension]??={};
-            (state[kind]??=[]).push({byte,command,original:nameOf(change.original),layout:change.layout});
+            (state[kind]??=[]).push({byte,command,...change.original!==undefined&&{original:nameOf(change.original),layout:change.layout},
+                ...swapped&&{swapped}});
         };
+        const coveredKeys=new Set();
         if(extensions)for(const [byte,change] of [...tracked].sort(([a],[b])=>a-b)){
-            const slot=coveredSlot(env,byte), at=active.get(byte);
+            let coveredByte=byte, slot=coveredSlot(env,byte);
+            const paired=pairedLayoutKey(byte,change.layout,env.commandBindingLayout(byte));
+            // reset_commands swaps existing pairs before taking the backup.
+            if(paired && (!slot || pointer(slot)!==change.command)){
+                if(tracked.get(paired)?.command===change.command)continue;
+                coveredByte=paired;
+                slot=coveredSlot(env,paired);
+            }
+            const at=active.get(coveredByte);
             if(slot && pointer(slot)===change.command && at
                 && (pointer(at+fields.cmd.offset)!==change.command || change.layout!==env.commandBindingLayout(byte))
-                && (byte!==32 || f.rest_on_space))
-                remember('covered',byte,nameOf(change.command),change);
+                && (byte!==32 || f.rest_on_space)){
+                coveredKeys.add(coveredByte);
+                remember('covered',byte,nameOf(change.command),change,coveredByte!==byte);
+            }
+        }
+        // The conditional Y/Z swap can also move a stock command beneath a movement key.
+        if(extensions && !i.num_pad)for(const normal of [25,89,121]){
+            const swap=!!(i.num_pad_mode&1), byte=normal+Number(swap), cmd=pointer(coveredSlot(env,byte));
+            if(swap ? cmd && view.getUint8(cmd+commandFields.key.offset)===byte : !cmd)continue;
+            if(coveredKeys.has(byte))continue;
+            const state=extensions[coveredBindingsExtension]??={};
+            (state.backups??=[]).push({byte,command:nameOf(cmd)});
         }
         // A fresh keypad or swapped layout leaves the three vi northwest keys unbound.
         // A previous y/z swap can leave the z commands on those keys instead.
@@ -219,7 +250,7 @@ export function readOptions(env, extensions) {
                 const param=pointer(at+fields.param.offset);
                 const missingParam=!param && (view.getUint32(cmd+commandFields.flags.offset,true)&16384);
                 // C's binding menu suppresses released assignments once their user flag is clear.
-                if(extensions && (missingParam || (!explicit && change===env.commandBindingChanges?.get(byte))))
+                if(extensions && (missingParam || !explicit))
                     remember('released',byte,command,change);
                 if(missingParam){
                     if(!extensions)throw Error('Unrepresentable command binding: '+command+' has lost its parameter');
@@ -343,17 +374,28 @@ export function writeOptions(env,saved,extensions) {
         if(bindingState){
             const changes=env.commandBindingChanges??=new Map();
             const address=name=>name==='nothing' ? 0 : addresses.get(name);
-            for(const [kind,rows] of Object.entries(bindingState))for(const {byte,command,original,layout} of rows){
+            const coveredSlots=new Set();
+            for(const [kind,rows] of Object.entries(bindingState))for(const {byte,command,original,layout,swapped} of rows){
                 const cmd=address(command), prior=address(original);
-                if(cmd===undefined || prior===undefined)throw Error('Invalid saved command binding');
-                if(kind==='covered'){
-                    const slot=coveredSlot(env,byte);
-                    if(!slot || (byte===32 && !f.rest_on_space))throw Error('Invalid covered command key');
+                if(cmd===undefined || (original!==undefined && prior===undefined))throw Error('Invalid saved command binding');
+                if(kind!=='released'){
+                    const target=swapped ? pairedLayoutKey(byte,layout,env.commandBindingLayout(byte)) : byte;
+                    const slot=target && coveredSlot(env,target);
+                    if(!slot || coveredSlots.has(slot) || (byte===32 && !f.rest_on_space))
+                        throw Error('Invalid covered command key');
+                    coveredSlots.add(slot);
                     env.memory.view.setBigUint64(slot,BigInt(cmd),true);
+                    if(kind==='backups')continue;
                 }else{
                     if(!cmd || ((commands.get(command)&16384) ? bytes.has(byte) : bytes.get(byte)!==command))
                         throw Error('Invalid released command binding');
                     call('cmdbind_add',byte,cmd,0);
+                    // The standard Y/Z fallback describes a layout default, not a user assignment.
+                    if(original===undefined){
+                        if(!i.num_pad && !(i.num_pad_mode&1))throw Error('Invalid released layout default');
+                        changes.delete(byte);
+                        continue;
+                    }
                 }
                 changes.set(byte,{command:cmd,original:prior,layout});
             }

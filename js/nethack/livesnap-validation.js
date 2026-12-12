@@ -291,10 +291,14 @@ export function validateReferences(manifest,parts) {
         if (Object.hasOwn(value,coveredBindingsExtension)) {
             const state=value[coveredBindingsExtension], layouts=['vi','vi swapped y/z','keypad','phone digit','pc meta-0','space'];
             if(owner!==global || !state || !Object.keys(state).length || !Object.entries(state).every(([kind,rows])=>
-                ['covered','released'].includes(kind) && Array.isArray(rows) && rows.length && rows.every((r,i)=>
-                    r && Object.keys(r).length===4 && Number.isInteger(r.byte) && r.byte>0 && r.byte<=255
-                    && (!i || rows[i-1].byte<r.byte) && typeof r.command==='string' && typeof r.original==='string'
-                    && layouts.includes(r.layout))) || state.covered?.some(c=>state.released?.some(r=>r.byte===c.byte)))
+                ['covered','released','backups'].includes(kind) && Array.isArray(rows) && rows.length && rows.every((r,i)=>{
+                    if(!r || !Number.isInteger(r.byte) || r.byte<1 || r.byte>255 || (i && rows[i-1].byte>=r.byte)
+                        || typeof r.command!=='string')return false;
+                    if(kind==='backups')return Object.keys(r).length===2 && [25,26,89,90,121,122].includes(r.byte);
+                    if(kind==='released' && Object.keys(r).length===2)return [25,89,121].includes(r.byte);
+                    return typeof r.original==='string' && layouts.includes(r.layout) && (Object.keys(r).length===4 ||
+                        (kind==='covered' && r.swapped===true && Object.keys(r).length===5));
+                })) || state.covered?.some(c=>state.released?.some(r=>r.byte===c.byte)))
                 throw TypeError('Invalid Livesnap covered bindings');
         }
         if (Object.hasOwn(value,configOptionsExtension)) {
