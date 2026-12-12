@@ -233,7 +233,8 @@ export function installExtensions(choices, namespaces, host, recordStateWrite, o
         async dispatch(event, payload) {
             for (const listeners of hooks.get(event) ?? []) {
                 for (const handler of listeners) {
-                    const result = await handler(structuredClone(payload));
+                    const result = await handler(typeof payload === 'string' ? payload
+                        : event === 'end_turn' ? {...payload} : structuredClone(payload));
                     if ((admissions.has(event) && result === false) || (event === 'cmd_before' && result === 'handled')
                         || (handled.has(event) && result === true) || (event === 'door_message' && typeof result === 'string' && result)
                         || (event === 'object_used' && ['apply','dip','invoke','read'].includes(payload?.how)

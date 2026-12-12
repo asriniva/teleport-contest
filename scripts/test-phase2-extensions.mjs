@@ -273,6 +273,16 @@ for(const request of ['node:fs','../escape.mjs','./absent.mjs']){
     store.apis.get('first').on('cmd_before', () => { calls.push('late'); return false; });
     assert.equal(await store.dispatch('cmd_before', 'search'), false);
     assert.deepEqual(calls, ['first', 'late']);
+    for (const [event, payload] of [['end_turn', {timeSpent:false}], ['pick_lock', {tool:{id:7}}]]) {
+        const expected = structuredClone(payload);
+        store.apis.get('first').on(event, data => {
+            if (data.tool) data.tool.id++;
+            else data.timeSpent = true;
+        });
+        store.apis.get('second').on(event, data => assert.deepEqual(data, expected));
+        await store.dispatch(event, payload);
+        assert.deepEqual(payload, expected);
+    }
 }
 
 // Repeated loads run the same dependency order but own their module variables.
