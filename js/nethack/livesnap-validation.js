@@ -44,7 +44,7 @@ function validateHero(hero, objects, travel) {
         if (expected.has(id)) throw TypeError('Multiple Livesnap hero equipment slots for '+id);
         expected.set(id,bits);
     }
-    for (const id of hero.inventory) {
+    for (const id of hero.inventory ?? []) {
         if (!objects?.[id] || (BigInt(objects[id].wornMask) & heroMask) !== (expected.get(id) ?? 0n))
             throw TypeError('Inconsistent Livesnap hero equipment for '+id);
         expected.delete(id);

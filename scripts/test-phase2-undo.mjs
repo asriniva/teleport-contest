@@ -102,6 +102,22 @@ try {
 } finally { rebound.session.close(); }
 // A saved key layout can differ from the rc file after an in-game option change.
 const baseRecord = JSON.parse(readFileSync(new URL('../phase2/example/base.livesnap.json', import.meta.url)));
+// Drop everything, then resume with the schema default for an empty inventory.
+{
+    const {session} = await importLivesnap(baseRecord);
+    try {
+        play(session, 'Tdadbdcdd');
+        const record = await session.exportLivesnap();
+        assert.deepEqual(record.game.parts.global.hero.inventory, []);
+        delete record.game.parts.global.hero.inventory;
+        const {session: resumed} = await importLivesnap(record);
+        try {
+            for (const key of 'i.' + ctrlZ + '#redo\ns')
+                assert.deepEqual(resumed.step(key), session.step(key));
+            assert.deepEqual(await resumed.exportLivesnap(), await session.exportLivesnap());
+        } finally { resumed.close(); }
+    } finally { session.close(); }
+}
 {
     const config = {...baseRecord.config,nethackrc:baseRecord.config.nethackrc+'\nOPTIONS=!bgcolors,!cmdassist,!tips,!autodescribe\n'};
     const {session} = await createSession(config);

@@ -2397,6 +2397,12 @@ await advance(tutorial.session,' y       ...');
 const tutorialRecord=await tutorial.session.exportLivesnap();
 assert.equal(tutorialRecord.game.parts.global.player.preferredPet,'pony');
 const suspended=tutorialRecord.game.parts.global.tutorial.suspension;
+const undiscovered = structuredClone(tutorialRecord);
+delete undiscovered.game.parts.global.tutorial.suspension.objectDiscoveries;
+const blank = await importLivesnap(undiscovered);
+try {
+    assert.deepEqual((await blank.session.exportLivesnap()).game.parts.global.tutorial.suspension.objectDiscoveries, []);
+} finally { await blank.session.close(); }
 const invalidTutorial=structuredClone(tutorialRecord);
 invalidTutorial.game.parts.global.tutorial.suspension.objectDiscoveries=['generic weapon'];
 await assert.rejects(async()=>importLivesnap(invalidTutorial),/Invalid Livesnap object discovery/);

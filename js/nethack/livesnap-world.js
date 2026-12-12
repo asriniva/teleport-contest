@@ -8,7 +8,7 @@ const spellDirections = ['not applicable','non-directional','immediate','ray'];
 const weaponDirections = ['none','piercing','slashing','piercing and slashing','whacking',
     'piercing and whacking','slashing and whacking','piercing, slashing, and whacking'];
 
-export function writeObjectDiscoveries(keys, disco, classBases) {
+export function writeObjectDiscoveries(keys = [], disco, classBases) {
     const bases = Array.from(classBases), next = bases.slice();
     let previous = -1;
     if (new Set(keys).size !== keys.length) throw Error('Duplicate Livesnap object discovery');
@@ -191,7 +191,7 @@ export function transferWorld(environment, saved, extensions) {
             if(!starts[cls])starts[cls]=starts[cls+1];
         environment.resolve('init_oclass_probs')();
         // disco[] reserves one contiguous slice per class, even with empty slots.
-        writeObjectDiscoveries(knowledge.objectDiscoveries??[],svd.disco,starts);
+        writeObjectDiscoveries(knowledge.objectDiscoveries,svd.disco,starts);
     } else for(let i=0;i<svd.disco.length;i++) {
         if(svd.disco[i]) knowledge.objectDiscoveries.push(enumKey('object',svd.disco[i]));
     }
