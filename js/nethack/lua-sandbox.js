@@ -139,7 +139,7 @@ export function enableLuaSandbox(environment, layouts) {
             if (builder) {
                 const L = policies.nhl_init(sandbox);
                 if (!L) throw Error('Could not initialize Lua for ' + filename);
-                const result = buildExtensionLevel(environment, L, filename, installed, builder.moduleId, builder.level);
+                const result = buildExtensionLevel(environment, L, builder.level.id + '.lua', installed, builder.moduleId, builder.level);
                 policies.nhl_done(L);
                 return result ? 1 : 0;
             }

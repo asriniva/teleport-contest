@@ -412,11 +412,29 @@ export function transferWorld(environment, saved, extensions) {
         }
         if(!writing){dungeon.branches[id]=wire;dungeon.branchOrder.push(id);}
     });
+    const installed=environment.extensions?.installed;
     chain(global('svs'),'sp_levchn','struct s_level',dungeon.specialLevelOrder,(level,index)=>{
         const id=writing?index:'special:'+index;
         const wire=writing?dungeon.specialLevels[id]:{flags:{}};
-        if(writing){writeLevel(level.dlevel,wire.level);storeText(level.proto,wire.key);level.boneid=bonesByte(wire.bonesKey);level.rndlevs=wire.variantCount;}
-        else {wire.level=readLevel(level.dlevel);wire.key=decodeNativeText(text(level.proto));wire.bonesKey=readChar(level.boneid);wire.variantCount=level.rndlevs;}
+        if(writing){
+            writeLevel(level.dlevel,wire.level);
+            let key=wire.key;
+            if(key.length===15 && level.dlevel.dnum===topology.d_sokoban_dnum && installed?.levelPrototypes.size){
+                // Older exports truncated long IDs at 15 bytes. The branch depth disambiguates shared prefixes.
+                for(const def of installed.definitions.values()){
+                    const declared=def.levels[def.levels.length-level.dlevel.dlevel]?.id;
+                    if(declared?.startsWith(key))key=declared;
+                }
+            }
+            storeText(level.proto,installed?.levelPrototypes.get(key) ?? key);
+            level.boneid=bonesByte(wire.bonesKey);level.rndlevs=wire.variantCount;
+        }
+        else {
+            wire.level=readLevel(level.dlevel);
+            const proto=decodeNativeText(text(level.proto));
+            wire.key=installed?.builders.get(proto+'.lua')?.level.id ?? proto;
+            wire.bonesKey=readChar(level.boneid);wire.variantCount=level.rndlevs;
+        }
         flags(level.flags,wire.flags,{town:'town',...dungeonFlags},writing);alignment(level.flags,wire);
         if(!writing){dungeon.specialLevels[id]=wire;dungeon.specialLevelOrder.push(id);}
     });

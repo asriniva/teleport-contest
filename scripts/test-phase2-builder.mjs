@@ -135,3 +135,36 @@ async function checkBuilderHistory(lateListener) {
 }
 await checkBuilderHistory(false);
 await checkBuilderHistory(true);
+
+// Levels with a shared 15-byte prefix still have distinct builders and portable IDs.
+{
+    const config=structuredClone(fixture.config), mod=config.jsModules[0];
+    const prefix='shared-prefix--', first=prefix+'1'.repeat(17), second=prefix+'2'.repeat(17);
+    for(const [file,source] of Object.entries(mod.files))if(file.endsWith('.mjs'))
+        mod.files[file]=source.replaceAll("'colossal-cave'",JSON.stringify(first)).replaceAll("'quarry'",JSON.stringify(second));
+    const {session}=await createSession(config);
+    try {
+        async function play(keys) {
+            let o;
+            for(const key of keys)o=await session.step(key);
+            for(let i=0;i<16 && o.phase==='prompt';i++)o=await session.step(' ');
+            assert.equal(o.phase,'command');
+        }
+        await play(' ');
+        await play('\x16?\n>F');
+        const start=await session.exportLivesnap();
+        const levels=Object.values(start.game.parts.global.dungeon.specialLevels);
+        assert.equal(levels.find(row=>row.key===first).level,start.game.manifest.currentLevel);
+        await play('\x16'+second.toUpperCase()+'\n');
+        const end=await session.exportLivesnap();
+        assert.equal(levels.find(row=>row.key===second).level,end.game.manifest.currentLevel);
+        assert.ok(end.game.parts[end.game.manifest.currentLevel].extensions['ai.mazesofmenace.phase2.map-descriptions.v1'].descriptions.some(row=>row.text.includes('golden foliage')));
+        const legacy=structuredClone(end);
+        for(const row of Object.values(legacy.game.parts.global.dungeon.specialLevels))
+            if(row.key===first || row.key===second)row.key=prefix;
+        const {session:restored}=await importLivesnap(legacy);
+        try { assert.deepEqual(await restored.exportLivesnap(),end); } finally { await restored.close(); }
+        await play('\x1a');assert.deepEqual(await session.exportLivesnap(),start);
+        await play('#redo\n');assert.deepEqual(await session.exportLivesnap(),end);
+    } finally { await session.close(); }
+}
