@@ -628,6 +628,21 @@ try {
 }
 console.log('Reservoir boarding, paddling and disembarking survive an afloat Livesnap handoff.');
 
+// Extension movement must leave boulders on their original square.
+{
+    const record = structuredClone(initial), mod = record.config.jsModules[0];
+    mod.files[mod.entry] = mod.files[mod.entry].replace('export function install(api) {', `export function install(api) {
+        api.on('cmd_before', async cmd => {
+            if (cmd !== 'search') return;
+            const rock = await api.createObject({id:'boulder'},31,9);
+            const moved = await api.moveObject(rock.oid,30,9);
+            api.state.set('boulderMove',[moved,api.objects_at(31,9).some(o=>o.oid===rock.oid)]);
+            return false;
+        });`);
+    const save = await command(record,'s');
+    assert.deepEqual(save.game.parts.global.extensions[moduleState].moduleState.quendor.boulderMove,[false,true]);
+}
+
 // A moved lamp illuminates its new square before the callback returns.
 {
     const record = structuredClone(initial), mod = record.config.jsModules[0];
