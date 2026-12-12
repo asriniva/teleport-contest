@@ -86,8 +86,17 @@ try {
 for (const [setting, count, undo] of [['number_pad:1', 'n2', ctrlZ], ['number_pad:-1', '2', '\x19']]) {
     const game = await start({ nethackrc: config.nethackrc + '\nOPTIONS=' + setting + '\n' });
     try {
-        play(game.session, '..');
-        restored(play(game.session, count + undo), game.first);
+        const tip = play(game.session, '..');
+        const prefix = count.slice(0, -1) + '0';
+        for (const digits of [count, prefix + '2', prefix + '2']) {
+            restored(play(game.session, digits + undo), game.first);
+            restored(play(game.session, '#redo 2\n'), tip);
+        }
+        // The same prefix can also end in a real zero-count command.
+        const zero = play(game.session, prefix + undo);
+        assert.equal(zero.phase, 'command');
+        restored(game.session.step(undo), tip);
+        restored(play(game.session, '#redo\n'), zero);
     } finally { game.session.close(); }
 }
 const rebound = await start({ nethackrc: config.nethackrc + '\nOPTIONS=number_pad:1\nBIND=v:count,n:fight\n' });
