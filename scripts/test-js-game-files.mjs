@@ -17,7 +17,7 @@ const sameFiles = (left, right) => {
 };
 const persist = path => !path.endsWith('/transient') && !path.endsWith('/lock');
 const states = [];
-for (const FS of [independent, memfs]) {
+for (const FS of [independent, memfs, createJsRuntime().filesystem]) {
     FS.mkdirTree('/nethack/save');
     FS.writeFile('/nethack/asset', bytes(100));
     FS.writeFile('/nethack/deleted', bytes(7));
@@ -30,12 +30,13 @@ for (const FS of [independent, memfs]) {
     FS.writeFile('/nethack/save/player.Z', bytes(1024 * 1024));
     FS.writeFile('/nethack/bonD0.1', bytes(25000));
     FS.writeFile('/nethack/empty', new Uint8Array());
+    for (const name of ['10', '2']) FS.writeFile('/nethack/save/'+name, bytes(3));
     FS.unlink('/nethack/lock');
     FS.writeFile('/nethack/transient', bytes(19));
     const state = captureGameFiles(FS, baseline, persist);
     assert.deepEqual(state.deleted.slice().sort(), ['/nethack/deleted', '/nethack/lock']);
     assert.deepEqual(Object.keys(state.files).sort(), [
-        '/nethack/bonD0.1', '/nethack/changed', '/nethack/empty', '/nethack/save/player.Z',
+        '/nethack/bonD0.1', '/nethack/changed', '/nethack/empty', '/nethack/save/10', '/nethack/save/2', '/nethack/save/player.Z',
     ]);
     assert.throws(() => captureGameFiles(FS, baseline), TypeError);
     // Baselines must remain independent of later filesystem writes.
@@ -43,6 +44,7 @@ for (const FS of [independent, memfs]) {
     states.push({ state, baseline });
 }
 assert.deepEqual(states[0].state, states[1].state);
+assert.equal(JSON.stringify(states[2].state), JSON.stringify(states[1].state));
 for (const state of states) {
     for (const serialized of [state.state, JSON.stringify(state.state)]) {
         const destination = createJsRuntime().FS;
