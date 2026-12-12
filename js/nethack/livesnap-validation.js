@@ -64,9 +64,9 @@ function validArrayItems(values, check) {
     }
     return true;
 }
-function compile(modules) {
+function compile(types = []) {
     const cache=new WeakMap();
-    const additions=Object.fromEntries(groups.map(group=>[group,modules?.[group+'Types']??[]]));
+    const additions=Object.fromEntries(groups.map((group,i)=>[group,types[i]??[]]));
     const registries=new Map();
     for (const [group,fields] of Object.entries({
         object:['staticOverlays.objectDefinitions','knowledgeState.objectTypeKnowledge'],
@@ -179,8 +179,8 @@ export function validateDocuments(manifest, global, levels, presentation, privat
     const modules=global.extensions?.['ai.mazesofmenace.phase2.modules.v1'];
     let checks;
     if (modules) {
-        const key=JSON.stringify(groups.map(group=>modules[group+'Types']??[]));
-        if (lastModuleSchema?.key!==key) lastModuleSchema={key,checks:compile(modules)};
+        const types=groups.map(group=>modules[group+'Types']??[]), key=JSON.stringify(types);
+        if (lastModuleSchema?.key!==key) lastModuleSchema={key,checks:compile(types)};
         checks=lastModuleSchema.checks;
     } else checks=standard??=compile();
     for(const [kind,doc] of [['manifest',manifest],['globalDocument',global],...levels.map(level=>['levelDocument',level])]){

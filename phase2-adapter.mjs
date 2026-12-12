@@ -146,9 +146,9 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     }
     let extensionCalls = [], redoCalls, redoScope, redoRuntime;
     let moduleScope = {}, knownSelection, preparedModules, pendingModuleRestore, extensionIndex = 0;
-    const callbackHistory = createCallbackHistory();
+    let callbackHistory = createCallbackHistory();
     const kinds = ['monster','object','artifact'];
-    const identities = saved?.global.extensions?.['ai.mazesofmenace.phase2.modules.v1'];
+    let identities = saved?.global.extensions?.['ai.mazesofmenace.phase2.modules.v1'];
     let savedTableSizes;
     if (saved?.enabledModules.length && kinds.every(kind => Array.isArray(identities?.[kind + 'Types'])))
         savedTableSizes = Object.fromEntries(kinds.map(kind => [kind, identities[kind + 'Types'].length]));
@@ -1182,13 +1182,15 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 }
                 closed = true;
                 invalidateRetry();
+                // A suspended map cursor can keep the native game alive through its completion callback.
+                delete waiting.travelCursor;
                 pendingSpaces.length = 0;
-                pendingPhase = undefined;
+                pendingPhase = discardedPrompt = undefined;
                 history.length = 0;
                 exportedPoints.clear();
                 editors.clear();
                 replayPoints = [];
-                checkpoint = saved = startupGlyphMemo = undefined;
+                checkpoint = saved = config = identities = callbackHistory = startupGlyphMemo = undefined;
                 conductMarks.clear();
                 extensionCalls.length = 0;
                 alternateRuntime = redoRuntime = redoScope = redoCalls = editor = editorFrames = tipCounts = undefined;
