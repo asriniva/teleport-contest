@@ -114,6 +114,8 @@ export function restoreUtf8Shadow(env, bytes, cells) {
     };
 }
 
+export const overlapRowExtension = 'org.nethack.tty-overlapping-status-row';
+const overlapOffset=21*80*4;
 export const inactiveMessageRowExtension = 'org.nethack.tty-inactive-message-row';
 export const statusHighlightsExtension = 'org.nethack.tty-status-highlights';
 export const displayedGoldExtension = 'org.nethack.tty-displayed-gold';
@@ -289,6 +291,12 @@ export function readPresentation(env,history,screen) {
         while(end && (!bytes[end-4] || bytes[end-4]===32) && (!bytes[end-3] || bytes[end-3]===7) && !bytes[end-2])end-=4;
         if(end)extensions[inactiveMessageRowExtension]={bytes:Array.from(bytes.subarray(0,end))};
     }
+    // Map row 20 and status row 0 share terminal row 21 in this layout.
+    if (i.wc2_statuslines===3 && !env.memory.HEAPU8[env.requireGlobal('clipping')]
+        && !(env.implicitOverlapRow && env.positionInputOffset?.()===0)) {
+        const at=env.requireGlobal('nomux_buf')+overlapOffset;
+        extensions[overlapRowExtension]={bytes:Array.from(env.memory.HEAPU8.subarray(at,at+320))};
+    }
     if (mapTty) extensions[mapTtyExtension]=mapTty;
     if (highlights) extensions[statusHighlightsExtension]=highlights;
     const gold=G('gb').blstats[idx][layouts.botl.BL_GOLD].rawval.a_long;
@@ -449,4 +457,6 @@ export function writePresentation(env, presentation, global, writeSlot) {
     call('curs_on_u');
     const row=presentation?.extensions?.[inactiveMessageRowExtension];
     if(row)m.HEAPU8.set(row.bytes,env.requireGlobal('nomux_buf'));
+    const overlap=presentation?.extensions?.[overlapRowExtension];
+    if(overlap)m.HEAPU8.set(overlap.bytes,env.requireGlobal('nomux_buf')+overlapOffset);
 }

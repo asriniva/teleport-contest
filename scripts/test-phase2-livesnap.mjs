@@ -80,6 +80,35 @@ const base = await load('base.livesnap.json');
     } finally {await session.close();}
 }
 
+// On an unclipped map, closing inventory can repaint the status over its last row.
+{
+    const config={seed:241301,datetime:'20000110090000',tzOffset:300,
+        nethackrc:'OPTIONS=name:Cloud,role:Wizard,race:human,gender:male,align:neutral,playmode:debug,!legacy,!tutorial,!autopickup,symset:plain,statuslines:3\n'};
+    const {session}=await createSession(config);
+    try {
+        const cleared=await advance(session,'  \x06   \x12');
+        const row=o=>o.screen.cells[21].map(cell=>cell.ch).join('');
+        assert.equal(row(cleared).trim(),'');
+        const closed=await advance(session,'i\x1b');
+        assert.match(row(closed),/Wizard the Evoker/);
+        const save=await session.exportLivesnap(), copy=await importLivesnap(save);
+        try {
+            assert.deepEqual(copy.observation.screen,closed.screen);
+            assert.deepEqual(await copy.session.exportLivesnap(),save);
+            for(const key of ' \x12.')assert.deepEqual(await copy.session.step(key),await session.step(key));
+        } finally {await copy.session.close();}
+        save.config.nethackrc=config.nethackrc.replace('statuslines:3','statuslines:2');
+        const alternate=await importLivesnap(save);
+        try {
+            assert.deepEqual(alternate.observation.screen,closed.screen);
+            assert.equal((await alternate.session.exportLivesnap()).game.parts.presentation.extensions['org.nethack.tty-map']?.viewport,undefined);
+        } finally {await alternate.session.close();}
+        const cap='org.nethack.tty-overlapping-status-row';
+        save.game.parts.presentation.extensions[cap].bytes.pop();
+        await assert.rejects(()=>importLivesnap(save),/overlapping tty status row/);
+    } finally {await session.close();}
+}
+
 // Stock records carry the number of status lines, but omit the map viewport.
 {
     const ns='org.nethack.tty-map', setThree='#optionsfull\n:statuslines\n\n3\n';
