@@ -240,6 +240,25 @@ for(const [initial,enter,leave,bindings] of [
         } finally {b.close();}
     } finally {a.close();}
 }
+// A second layout switch releases a custom command even when its original
+// layout differs. The digit 9 is unrelated to the vi Y/Z swap.
+for(const [key,command,route] of [['z','inventory','fb'],['Z','search','fd'],['9','search','df']]){
+    const input=structuredClone(record);
+    input.game.parts.global.gameplayFlags.commandBindings=[binding(key,command)];
+    const {session:a}=await importLivesnap(input);
+    try {
+        for(const layout of route)play(a,'Ob'+layout+'\x1b');
+        const saved=await a.exportLivesnap();
+        assert.ok(saved.game.parts.global.gameplayFlags.commandBindings?.some(b=>b.key===key && b.command===command));
+        const {session:b}=await importLivesnap(saved);
+        try {
+            assert.deepEqual(await b.exportLivesnap(),saved);
+            const actual=a.step(key);
+            assert.deepEqual(b.step(key),actual);
+            if(key==='z')assert.match(actual.screen.cells[0].map(c=>c.ch).join(''),/Weapons/);
+        } finally {b.close();}
+    } finally {a.close();}
+}
 // Saving options exposes native truncation of toggle parameters and status title text.
 {
     const prefix='a'.repeat(29), title='b'.repeat(78), path='/nethack/options.rc';

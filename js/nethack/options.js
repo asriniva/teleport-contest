@@ -176,12 +176,12 @@ export function enableOptions(environment, layouts) {
     environment.commandBindingLayout = key => {
         if (key === 32) return 'space';
         const ascii = key & 127;
-        if (cmd.num_pad) {
+        if (cmd.num_pad && ![26,90,122].includes(ascii)) {
             if (key === 176 && cmd.pcHack_compat) return 'pc meta-0';
             if (cmd.phone_layout && '123789'.includes(String.fromCharCode(ascii))) return 'phone digit';
             return 'keypad';
         }
-        return cmd.swap_yz && [25, 26].includes(ascii & 31) ? 'vi swapped y/z' : 'vi';
+        return cmd.swap_yz && [25,26,89,90,121,122].includes(ascii) ? 'vi swapped y/z' : 'vi';
     };
     environment.undoOptions = () => ({
         enabled: Boolean(memory.HEAPU8[undo]),

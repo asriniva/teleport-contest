@@ -227,7 +227,7 @@ export function readOptions(env, extensions) {
             const at=active.get(coveredByte);
             // An empty backup is already the default for a plain movement key.
             if(slot && pointer(slot)===change.command && at
-                && (change.command || paired || env.alternateCommandBindings?.has(byte) || pointer(at+fields.cmd.offset)!==change.original)
+                && (change.command || byte===32 || env.alternateCommandBindings?.has(coveredByte))
                 && (pointer(at+fields.cmd.offset)!==change.command || change.layout!==env.commandBindingLayout(byte))
                 && (byte!==32 || f.rest_on_space)){
                 coveredKeys.add(coveredByte);
@@ -245,8 +245,8 @@ export function readOptions(env, extensions) {
         // A fresh keypad or swapped layout leaves the three vi northwest keys unbound.
         // A previous y/z swap can leave the z commands on those keys instead.
         if(i.num_pad || (i.num_pad_mode&1))for(const byte of [25,89,121]){
-            const at=active.get(byte);
-            if(at)tracked.set(byte,{command:pointer(at+fields.cmd.offset),layout:env.commandBindingLayout(byte)});
+            const at=active.get(byte), command=at && pointer(at+fields.cmd.offset);
+            if(command && tracked.get(byte)?.command!==command)tracked.set(byte,{command});
         }
         for(const [byte,original] of env.alternateCommandBindings??[])
             if(!active.has(byte) && !tracked.has(byte))tracked.set(byte,{original});
@@ -257,7 +257,7 @@ export function readOptions(env, extensions) {
                 const explicit=view.getUint8(at+fields.userbind.offset);
                 // Restoring a covered key clears its native userbind flag.
                 if(cmd===change.original || (explicit ? view.getUint8(cmd+commandFields.key.offset)!==byte
-                    : cmd!==change.command || env.commandBindingLayout(byte)!==change.layout))continue;
+                    : cmd!==change.command || coveredKeys.has(byte)))continue;
                 command=env.memory.readString(pointer(cmd+commandFields.ef_txt.offset));
                 const param=pointer(at+fields.param.offset);
                 const missingParam=!param && (view.getUint32(cmd+commandFields.flags.offset,true)&16384);
