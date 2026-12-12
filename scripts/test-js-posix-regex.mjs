@@ -383,14 +383,20 @@ for (const assertion of ['^', '$', '\\b', '\\B', '\\<', '\\>', '\\`', "\\'"]) {
 }
 for (const [code, patterns] of [
   [regex.REG_BADPAT, ['[', 'x[^']],
-  [regex.REG_EBRACK, ['[a', '[]', '[[:', '[[:unknown:', '[[.x', '[[=x']],
+  [regex.REG_EBRACK, ['[a', '[]', '[[:', '[[:unknown:', '[[.x', '[[=x', '[a-[:digit', '[a-[=a', '[[.zz.]']],
   [regex.REG_ECTYPE, ['[[:unknown:]', '[[:invalid:name:]]']],
   [regex.REG_ECOLLATE, ['[[.unknown.]]', '[[=unknown=]]']],
+  [regex.REG_ERANGE, ['[[.zz.]-[:digit:]]', '[a-[', '[[:digit:]-', '[[=a=]-', '[a-c-']],
   [regex.REG_EBRACE, ['a{99999', 'a{1,99999']],
   [regex.REG_BADBR, ['a{99999x}', 'a{32768,0}', 'a{1,99999z}', 'a{1,x,']],
   [15, ['a{999999999999999999}', 'a{99999,99998}']],
 ]) for (const pattern of patterns) {
   assert.equal(regex.compilePosixRegex(pattern, 9, 'linux').status, code, pattern);
+}
+for (const delimiter of [':', '.', '=']) {
+  const pattern = length => '[[' + delimiter + 'z'.repeat(length) + delimiter + ']]';
+  assert.equal(regex.compilePosixRegex(pattern(31), 9, 'linux').status, delimiter === ':' ? regex.REG_ECTYPE : regex.REG_ECOLLATE);
+  assert.equal(regex.compilePosixRegex(pattern(32), 9, 'linux').status, regex.REG_EBRACK);
 }
 const repeatedWord = regex.compilePosixRegex('^([[:alpha:]]+) \\1$', 9, 'linux');
 assert.equal(repeatedWord.status, regex.REG_OK);
