@@ -35,13 +35,18 @@ export function writeCrashOptions(env, state) {
     if (Object.hasOwn(state,'crash_urlmax')) gc.crash_urlmax=state.crash_urlmax;
 }
 
-// A completed menu clears visual requests, even without a confirmation.
+// Recall is oldest first. A pending confirmation can outlive the repeat command.
 export function menuToggles({commandContext,history}) {
-    const messages=history.pendingMessage?.text.split('  ').map(text=>/^'([a-z_]+)' option toggled (on|off)\.$/.exec(text));
-    const confirmed=messages?.every(Boolean);
-    if(commandContext.repeatCommand?.some(({kind,command})=>kind==='command' &&
-        (command==='options'||command==='optionsfull'||(confirmed && command==='toggle'))))
-        return confirmed ? Object.fromEntries(messages.map(([,name,value])=>[name,value==='on'])) : {};
+    let toggles;
+    for (const entry of [...(history.messages ?? []), history.pendingMessage]) {
+        if (!entry?.text.includes(' option toggled ')) continue;
+        for (const text of entry.text.split('  ')) {
+            const match=/^'([a-z_]+)' option toggled (on|off)\.$/.exec(text);
+            if (match) (toggles ??= {})[match[1]]=match[2]==='on';
+        }
+    }
+    // Closing a menu clears redraw requests even if no option changed.
+    return toggles ?? (commandContext.repeatCommand?.some(({command})=>command==='options'||command==='optionsfull') ? {} : undefined);
 }
 
 export function readMapOptionState(env) {

@@ -738,9 +738,9 @@ export function restoreLivesnap(program,saved,record,resumeModuleLoad=false) {
         if(colors!=null)flags.bgcolors=Number(colors);
     }
     if(toggles?.sounds!=null && !ext[soundOptionExtension])flags.sounds=Number(toggles.sounds);
-    if(toggles && gameplayFlags.debugMode && !saved.wizardFlags && !ext[wizardOptionsExtension])
+    if(toggles && gameplayFlags.debugMode && !saved.wizardFlags)
         for(const [name,value] of Object.entries(toggles))
-            if(Object.hasOwn(wizardOptionFields,name))flags[wizardOptionFields[name]]=Number(value);
+            if(Object.hasOwn(wizardOptionFields,name) && ext[wizardOptionsExtension]?.[name]==null)flags[wizardOptionFields[name]]=Number(value);
     if(ext[crashOptionsExtension])writeCrashOptions(env,ext[crashOptionsExtension]);
     const padding=ext[ttyOptionsExtension]?.nullPadding ?? toggles?.null;
     if(padding!=null)G('flags','struct flag').null=Number(padding);

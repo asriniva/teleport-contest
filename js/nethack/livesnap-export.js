@@ -118,8 +118,8 @@ export function serializeLivesnap(program,config,{inputSequence=0,screen,omitIna
             : Object.keys(state).some(k=>state[k]!==initial[k]))extensions[mapOptionsExtension]=state;
     }
     if (f.debug && env.configuredWizardOptions) {
-        const overrides = Object.entries(readWizardOptions(env)).filter(([name,value]) => value !== env.configuredWizardOptions[name]);
-        if (overrides.some(([name,value])=>toggles?.[name]!==value)) extensions[wizardOptionsExtension] = Object.fromEntries(overrides);
+        const overrides = Object.entries(readWizardOptions(env)).filter(([name,value]) => value !== (toggles?.[name] ?? env.configuredWizardOptions[name]));
+        if (overrides.length) extensions[wizardOptionsExtension] = Object.fromEntries(overrides);
     }
     if (overviewFallbacks.length) global.extensions[overviewFallbackExtension] = {levels:overviewFallbacks.sort()};
     const suspension=transferTutorialSuspension(env);

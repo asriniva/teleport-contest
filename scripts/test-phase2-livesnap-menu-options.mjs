@@ -60,6 +60,15 @@ for(const [option,editor,response,suffix,capability] of [
         await assert.rejects(importLivesnap(save),/Invalid rule pattern bytes/);
     } finally { await session.close(); }
 }
+// Force an unambiguous fallback once the TTY drops the confirmation.
+async function forgetToggle(session,key) {
+    const save=await session.exportLivesnap();
+    assert.equal(save.game.parts.global.extensions[key],undefined);
+    for(const k of 'z\x1f'.repeat(12))await session.step(k);
+    const {history}= (await session.exportLivesnap()).game.parts.global;
+    assert.ok(!history.messages.some(m=>m.text.includes(' option toggled ')));
+}
+
 // A standard confirmation also marks the option for #saveoptions.
 {
     const path='/nethack/options.rc', files=[];
@@ -68,9 +77,14 @@ for(const [option,editor,response,suffix,capability] of [
     const {session}=await createSession(config,context(0));
     let copy;
     try {
-        await session.step(' ');        let observation=await session.step('~');        while(observation.phase==='prompt')observation=await session.step(' ');
+        await session.step(' ');
+        let observation=await session.step('~');
+        while(observation.phase==='prompt')observation=await session.step(' ');
+        for(const k of ':~:~:')await session.step(k);
         const save=await session.exportLivesnap();
-        assert.equal(save.game.parts.global.history.pendingMessage.text,"'bgcolors' option toggled off.");
+        const messages=save.game.parts.global.history.messages.map(m=>m.text);
+        assert.ok(messages.includes("'bgcolors' option toggled on."));
+        assert.ok(messages.includes("'bgcolors' option toggled off."));
         assert.deepEqual(save.game.manifest.requirements ?? [],[]);
         ({session:copy}=await importLivesnap(save,config,context(1)));
         for(const key of '#saveoptions\n   yes\n')
@@ -94,6 +108,7 @@ for(const enabled of [true,false]){
             assert.deepEqual(await recovered.session.step('s'),await session.step('s'));
             assert.deepEqual(await recovered.session.exportLivesnap(),await session.exportLivesnap());
         } finally { await recovered.session.close(); }
+        await forgetToggle(session,key);
         const saved=await session.exportLivesnap(),copy=await importLivesnap(saved);
         assert.deepEqual(saved.game.parts.global.extensions[key],{enabled:!enabled});
         try {
@@ -127,6 +142,7 @@ for (const enabled of [true,false]) {
             assert.deepEqual(await recovered.session.step('s'),await session.step('s'));
             assert.deepEqual(await recovered.session.exportLivesnap(),await session.exportLivesnap());
         } finally { await recovered.session.close(); }
+        await forgetToggle(session,key);
         const saved=await session.exportLivesnap(), copy=await importLivesnap(saved);
         assert.deepEqual(saved.game.parts.global.extensions[key],{nullPadding:!enabled});
         try {
@@ -155,6 +171,7 @@ for(const enabled of [true,false]){
             assert.deepEqual(copy.session.step('.'),session.step('.'));
             assert.deepEqual(await copy.session.exportLivesnap(),await session.exportLivesnap());
         } finally {await copy.session.close();}
+        await forgetToggle(session,key);
         const later=await session.exportLivesnap();
         assert.deepEqual(later.game.parts.global.extensions[key],{backgroundColors:!enabled,pendingRedraw:false,pendingGlyphReset:false});
         const invalid=structuredClone(later);
@@ -177,10 +194,23 @@ for(const enabled of [true,false]){
         const key = 'org.nethack.wizard-options';
         assert.equal(save.game.parts.global.extensions[key],undefined);
         assert.equal(save.game.parts.global.extensions['org.nethack.config-options'],undefined);
+        // A newer explicit value can supersede one of two retained confirmations.
+        const mixed=structuredClone(save);
+        mixed.game.parts.global.extensions[key]={debug_mongen:false};
+        mixed.game.manifest.requirements=[key];
+        const override=await importLivesnap(mixed);
+        try {
+            await override.session.step('s');
+            const state=async()=> (await override.session.exportLivesnap()).game.parts.global.extensions[key];
+            assert.deepEqual(await state(),{debug_mongen:false});
+            for(const k of 'z\x1f'.repeat(12))await override.session.step(k);
+            assert.deepEqual(await state(),{debug_hunger:true});
+        } finally {await override.session.close();}
         ({session:copy} = await importLivesnap(save));
         for (const key of '...') assert.deepEqual(await copy.step(key),await session.step(key));
         const hunger = save.game.parts.global.hero.hunger;
         for (const game of [session,copy]) assert.deepEqual((await game.exportLivesnap()).game.parts.global.hero.hunger,hunger);
+        for(const game of [session,copy])await forgetToggle(game,key);
         const later = await session.exportLivesnap();
         assert.deepEqual(later.game.parts.global.extensions[key],{debug_hunger:true, debug_mongen:true});
         assert.deepEqual(await copy.exportLivesnap(),later);
