@@ -444,6 +444,14 @@ for (const [group, field, value] of [
 }
 {
     const record = structuredClone(base), context = record.game.parts.global.commandContext;
+    context.lockAttempt = {usedTurns:0,successChance:17,method:{kind:'picking',tool:'lock pick'}};
+    await assert.rejects(importLivesnap(record), /empty lock attempt/);
+    for (const target of [{door:[0,0]}, {target:{kind:'door',position:[0,20]}}]) {
+        const invalid = structuredClone(record);
+        Object.assign(invalid.game.parts.global.commandContext.lockAttempt,target);
+        await assert.rejects(importLivesnap(invalid), /lock door position/);
+    }
+    delete context.lockAttempt;
     context.jingle = 'A\0BCD';
     await assert.rejects(importLivesnap(record), /Invalid Livesnap jingle/);
     context.jingle = 'ABCDE';

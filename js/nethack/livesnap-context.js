@@ -204,6 +204,8 @@ export function writeContext(env, global, entities) {
     const legacy=attempt&&!attempt.box&&!attempt.door?attempt.target:null;
     const box=attempt?.box??(legacy?.kind==='box'?legacy.object:null);
     const door=attempt?.door??(legacy?.kind==='door'?legacy.position:null);
+    if (attempt && !box && !door && !attempt.usedTurns) throw Error('Invalid Livesnap empty lock attempt');
+    if (door && (door[0]<1 || door[0]>=80 || door[1]<0 || door[1]>=21)) throw Error('Invalid Livesnap lock door position');
     lock.box=resolve('objects',box);
     lock.door=door?G('svl').level.locations[door[0]][door[1]]:0;
     lock.usedtime=attempt?.usedTurns??0;
