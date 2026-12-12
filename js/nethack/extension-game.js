@@ -380,7 +380,10 @@ export function extensionGame(env, scope = {}) {
             const first = V.record('struct obj',head);
             if (!first.v.v_nexthere) return [object(first)];
             // The API orders floor objects by placement, even when the pile order differs.
-            return chain(level.objlist,'nobj').filter(o=>o.ox===x&&o.oy===y).reverse().map(object);
+            const items = [];
+            for (let o=level.objlist; o; o=o.nobj)
+                if (o.ox===x && o.oy===y) items.push(object(o));
+            return items.reverse();
         },
         monsterAt(x,y){const m=inMap(x,y)&&level.monsters[x][y];return m&&m.mhp>0?monster(m):null;},
         monsters:()=>chain(level.monlist,'nmon').filter(m=>m.mhp>0 && (call('canseemon',Number(m)) || call('sensemon',Number(m)))).map(monster),
