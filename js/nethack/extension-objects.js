@@ -31,8 +31,9 @@ export function extensionObjectActions(env, G, views, objectView, monsterView, o
         call('newsym',x,y);
         return true;
     }
+    const accessibleObject = id => findIn(G('gi').invent,id) || findIn(level.objlist,id);
     function findObject(id) {
-        const found = findIn(G('gi').invent,id) || findIn(level.objlist,id) || findIn(level.buriedobjlist,id);
+        const found = accessibleObject(id) || findIn(level.buriedobjlist,id);
         if (found) return found;
         for (let m=level.monlist; m; m=m.nmon) {
             const carried = findIn(m.minvent,id);
@@ -74,7 +75,7 @@ export function extensionObjectActions(env, G, views, objectView, monsterView, o
     function monsterTake(owner,mid,id) {
         const m=ownedMonster(owner,mid);
         if (!m) return false;
-        const obj=findIn(G('gi').invent,id) || findIn(level.objlist,id);
+        const obj=accessibleObject(id);
         if (!obj || obj.owornmask) return false;
         let root=obj;
         while(root.where===layouts.nhlobj.OBJ_CONTAINED) root=root.v.v_ocontainer;
@@ -107,21 +108,19 @@ export function extensionObjectActions(env, G, views, objectView, monsterView, o
         return true;
     }
     function consume(id) {
-        const obj=findObject(id);
+        const obj=accessibleObject(id);
         if (!obj) return false;
-        let root=obj;
-        while (root.where===layouts.nhlobj.OBJ_CONTAINED) root=root.v.v_ocontainer;
-        const carried=root.where===layouts.nhlobj.OBJ_INVENT;
-        if (!carried && root.where!==layouts.nhlobj.OBJ_FLOOR) return false;
+        const carried=obj.where===layouts.nhlobj.OBJ_INVENT;
         const weaponSlots=0x700n; // W_WEP | W_QUIVER | W_SWAPWEP
-        if (carried && obj===root && (obj.owornmask & ~weaponSlots)) return false;
+        if (carried && (obj.owornmask & ~weaponSlots)) return false;
         const artifact=obj.quan===1n && env.extensionTypes?.find('artifact',obj.oartifact);
         const info=artifact && artifactState(artifact.cIndex);
-        if (Number(root)!==Number(obj)) {
-            const container=obj.v.v_ocontainer;
-            if (obj.quan>1n) {obj.quan--;obj.owt=call('weight',Number(obj));}
-            else {call('obj_extract_self',Number(obj));call('obfree',Number(obj),0);}
-            call('container_weight',Number(container));
+        if (obj.where===layouts.nhlobj.OBJ_CONTAINED) {
+            if (obj.quan>1n) {
+                obj.quan--;
+                obj.owt=call('weight',Number(obj));
+                call('container_weight',Number(obj.v.v_ocontainer));
+            } else {call('obj_extract_self',Number(obj));call('obfree',Number(obj),0);}
         } else if (carried) call('useup',Number(obj));
         else call('useupf',Number(obj),1n);
         if (info) for (const flag of originFlags) info[flag]=0;
