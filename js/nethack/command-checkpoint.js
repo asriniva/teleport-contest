@@ -8,18 +8,16 @@ import { captureMapDescriptions } from './map-descriptions.js';
 function captureHeapRange(memory, start, end, previous) {
     const heap = memory.HEAPU8;
     // CMemory aligns both bounds to 16 bytes.
-    const live = typeof Buffer === 'undefined' ? new Uint32Array(memory.buffer, 0, end / 4) : Buffer.from(memory.buffer);
+    const words = typeof Buffer === 'undefined' && new Uint32Array(memory.buffer, 0, end / 4);
     const pages = [];
     for (let at = start; at < end; at += 16384) {
         const stop = Math.min(at + 16384, end);
         const page = previous?.[pages.length];
         let same = page?.length === stop - at;
-        if (same && live.compare) same = live.compare(page, 0, page.length, at, stop) === 0;
+        if (same && !words) same = Buffer.prototype.compare.call(heap, page, 0, page.length, at, stop) === 0;
         else if (same) {
             const saved = new Uint32Array(page.buffer), offset = at / 4;
-            let i = 0;
-            while (i < saved.length && live[offset + i] === saved[i]) i++;
-            same = i === saved.length;
+            for (let i = 0; same && i < saved.length; i++) same = words[offset + i] === saved[i];
         }
         pages.push(same ? page : heap.slice(at, stop));
     }
