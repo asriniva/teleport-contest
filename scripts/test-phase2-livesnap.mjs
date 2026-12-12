@@ -891,6 +891,16 @@ for (const [configured, saved, shown] of [
 }
 {
     for (const change of [
+        level=>{level.rooms['room:0'].bounds.lowX=-32769;},
+        level=>{level.arrival.upDestination.area.highY=32768;},
+        level=>{level.arrival.downDestination.exclusionArea.lowX=65536;},
+        level=>{level.doors[0][1]=-65529;},
+    ]) {
+        const record=structuredClone(base);
+        change(record.game.parts['level:1']);
+        await assert.rejects(importLivesnap(record), /coordinate outside native range/);
+    }
+    for (const change of [
         track => track.capacity--, track => track.slots.pop(),
         track => track.count++, track => track.nextIndex++,
         track => { track.slots[0] = [65543,3]; },

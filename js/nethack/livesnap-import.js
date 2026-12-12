@@ -491,6 +491,7 @@ function installLevel(env, global, wire, actors) {
     flags.temperature = wire.flags.temperature; flags.stasis_until = BigInt(wire.flags.stasisUntilMove);
     for (const [key,name] of Object.entries(levelFlags)) flags[name] = Number(!!wire.flags[key]);
     const rect = (c,r,p='') => {
+        if (r) requireValue(Object.values(r).every(n=>n>=-32768 && n<=32767),'rectangle coordinate outside native range');
         c[p+'lx']=r?.lowX??0; c[p+'ly']=r?.lowY??0; c[p+'hx']=r?.highX??0; c[p+'hy']=r?.highY??0;
     };
     for (const [target,source] of [[G('svu').updest,wire.arrival.upDestination],[G('svd').dndest,wire.arrival.downDestination]]) {
@@ -504,6 +505,7 @@ function installLevel(env, global, wire, actors) {
     for (const [i,[x,y]] of doors.entries()) {
         const dest=V.record('struct nhcoord',G('svd').doors.address+i*env.ctypes.size('coord'));
         dest.x=x; dest.y=y;
+        requireValue(dest.x===x && dest.y===y,'door coordinate outside native range');
     }
     const rooms=G('svr').rooms, order=wire.roomOrder ?? [];
     let main=0, sub=0;
