@@ -290,6 +290,28 @@ async function navigate(session, keys) {
     for (const key of keys) result = await session.step(key);
     return result;
 }
+// No-op navigation must discard the command hook's private changes as well as api.state.
+{
+    const record = structuredClone(quendor), mod = record.config.jsModules[0];
+    mod.files[mod.entry] = mod.files[mod.entry].replace('export function install(api) {', `export function install(api) {
+        const commands = [];
+        api.on('cmd_before', name => {
+            commands.push(name);
+            api.state.set('commands', commands);
+        });`);
+    const {session, observation} = await importLivesnap(record);
+    try {
+        restored(await navigate(session, '#undo\n#redo\n'), observation);
+        const redraw = await session.step('\x12');
+        restored(await navigate(session, '#redo 3\n'), redraw);
+        const search = await session.step('s');
+        restored(await navigate(session, '#redo\n#redo\n'), search);
+        await session.step('.');
+        const {extensions} = (await session.exportLivesnap()).game.parts.global;
+        assert.deepEqual(extensions['ai.mazesofmenace.phase2.modules.v1'].moduleState.quendor.commands,
+            ['redraw', 'search', 'wait']);
+    } finally { await session.close(); }
+}
 // Returning to the Oracle reloads a room with a subroom from the native level file.
 {
     const {session} = await importLivesnap(quendor);

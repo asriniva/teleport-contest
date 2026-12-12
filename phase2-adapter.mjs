@@ -227,14 +227,16 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 // A shared runtime can rewind the pending command on the same
                 // native checkpoint after its callback table has been replaced.
                 const prefix = extensionCalls.slice(0, index);
-                if (moduleScope === redoScope && !moduleScope.dynamicRegistration && retry && opened?.program.environment === env
+                // At the tip a no-op history command can also leave private module state ahead of the game.
+                if ((moduleScope === redoScope || (first && !redoScope && position >= 0 && position === history.length - 1))
+                    && !moduleScope.dynamicRegistration && retry && opened?.program.environment === env
                     && retryOffset === history[position].end && knownSelection && prefix.length === index
                     && prefix.every((call, i) => call === moduleScope.entries[i] && call.callback
                         && call.value && (call.key.startsWith('level:') || call.value.ops.every(canReplayEffect)))) {
                     const original = moduleScope;
                     suspend(buildExtensionImports(knownSelection.selected).then(namespaces =>
                         catalogue.reconstruct(original, namespaces, prefix, identities ?? env.savedExtensionState)).then(fresh => {
-                        redoRuntime = { shared: catalogue, opened };
+                        if (redoScope) redoRuntime = { shared: catalogue, opened };
                         moduleScope = fresh;
                     }, restartScope));
                 }
