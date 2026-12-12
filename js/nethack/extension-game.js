@@ -239,7 +239,10 @@ export function extensionGame(env, scope = {}) {
         runtimeDes:op=>runtimeDes(env,G,op),
         trap:(...args)=>runtimeTrap(env,G,...args),
         map_description(spec) { setMapDescription(env, spec, {refresh:true}); },
-        stateWrite:(id,key,value)=>installed().writeState(id,key,value),
+        stateWrite(id, changes) {
+            const store = installed();
+            for (let i = 0; i < changes.length; i += 2) store.writeState(id, changes[i], changes[i + 1]);
+        },
         passage(lines) {
             const win = call('create_nhwindow', layouts.wintty.NHW_MENU);
             env.transport.scoped(() => {
@@ -564,5 +567,12 @@ export function extensionGame(env, scope = {}) {
         markPrize:id=>effect('markPrize')(owner,id)});
     // The string "null" is a valid content namespace; an absent namespace owns no types.
     const apiFor = (owner, namespace=owner) => actionsFor(owner, namespace ?? '');
-    return {apiFor,dispatch,captureCommand,recordStateWrite:(id,key,value)=>journals.at(-1)?.ops.push({name:'stateWrite',args:[id,key,value]})};
+    function recordStateWrite(id, key, value) {
+        const journal = journals.at(-1);
+        if (!journal) return;
+        const last = journal.ops.at(-1);
+        if (last?.name === 'stateWrite' && last.args[0] === id) last.args[1].push(key, value);
+        else journal.ops.push({name:'stateWrite', args:[id, [key, value]]});
+    }
+    return {apiFor,dispatch,captureCommand,recordStateWrite};
 }
