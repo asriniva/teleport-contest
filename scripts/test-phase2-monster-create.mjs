@@ -94,11 +94,13 @@ function register(save, handler) {
 async function blocked(check) {
     const save=structuredClone(fixture);
     register(save,check ? `
-        for (const inventory of [[{id:'missing'}], Array(1)]) {
+        const id='quendor:dread_pirate';
+        for (const spec of [{id:[id]}, {id,inventory:[{id:'missing'}]},
+                            {id,inventory:Array(1)}, {id,inventory:[{id:'rock',buc:['blessed']}]}]) {
             let rejected=false;
-            try { await api.monster.create({id:'quendor:dread_pirate',inventory},at.x,at.y); }
+            try { await api.monster.create(spec,at.x,at.y); }
             catch(error) { rejected=error instanceof TypeError; }
-            if(!rejected) throw Error('Unchecked inventory');
+            if(!rejected) throw Error('Unchecked monster specification');
         }
         const mon=await api.monster.create({id:'quendor:dread_pirate'},at.x,at.y);
         if(mon!==null) throw Error('Spawned on the hero');` : '');

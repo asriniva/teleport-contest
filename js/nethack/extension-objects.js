@@ -143,7 +143,7 @@ export function extensionObjectActions(env, G, views, objectView, monsterView, o
         if (!type || (spec.id.includes(':') && !spec.id.startsWith(owner+':'))) throw TypeError('Unknown object '+spec.id);
         if (spec.quantity!==undefined && (!Number.isSafeInteger(spec.quantity)||spec.quantity<1)) throw TypeError('Invalid object quantity');
         if (spec.spe!==undefined && (!Number.isInteger(spec.spe)||spec.spe < -128||spec.spe>127)) throw TypeError('Invalid object enchantment');
-        if (spec.buc!==undefined && !Object.hasOwn(blessing,spec.buc)) throw TypeError('Invalid object blessing');
+        if (spec.buc!==undefined && (typeof spec.buc!=='string' || !Object.hasOwn(blessing,spec.buc))) throw TypeError('Invalid object blessing');
         return type;
     }
     function configureObject(obj, spec) {
@@ -182,7 +182,7 @@ export function extensionObjectActions(env, G, views, objectView, monsterView, o
         return objectView(obj);
     }
     function prepareMonster(owner, spec, x, y) {
-        const type = env.extensionTypes?.find('monster','mod:'+spec?.id);
+        const type = typeof spec?.id === 'string' && env.extensionTypes?.find('monster','mod:'+spec.id);
         if (!type || !type.key.startsWith('mod:'+owner+':')) throw TypeError('Unknown monster '+spec?.id);
         if (!Number.isInteger(x)||x<1||x>79||!Number.isInteger(y)||y<0||y>20) throw TypeError('Invalid monster position');
         if (spec.inventory !== undefined && !Array.isArray(spec.inventory)) throw TypeError('Invalid monster inventory');
