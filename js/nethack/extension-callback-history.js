@@ -37,37 +37,36 @@ export function createCallbackHistory() {
         discard();
         return false;
     }
-    function shareScan(entry) {
-        const record = entry.callback, calls = record.calls;
-        if (calls.length < 16 || typeof entry.key !== 'string') return;
-        const sample = samples.get(entry.key);
+    function shareScan({key, callback}) {
+        const {calls} = callback;
+        if (calls.length < 16 || typeof key !== 'string') return;
+        const sample = samples.get(key);
         if (sample) {
             // A shared midpoint aligns a scan even when its prefix changes.
             const mid = calls.length >> 1, match = sample.indexOf(calls[mid]);
             const offset = match < 0 ? sample.length - calls.length : match - mid;
-            let length = 0, start;
-            for (let i = 0, run = 0; i < calls.length; i++) {
-                run = calls[i] === sample[i + offset] ? run + 1 : 0;
-                if (run > length) {
-                    length = run;
-                    start = i + 1 - run;
-                }
+            // Numbers encode runs of identical calls in the aligned sample.
+            const changes = [];
+            for (let i = 0; i < calls.length;) {
+                const start = i;
+                while (i < calls.length && calls[i] === sample[i + offset]) i++;
+                if (i > start) changes.push(i - start);
+                if (i < calls.length) changes.push(calls[i++]);
             }
-            // A persistent change inside a scan can split the match in half.
-            // Refresh the sample once instead of storing that half every turn.
-            if (length >= 16 && length >= calls.length * 0.75) {
-                record.calls = calls.slice(0, start).concat(calls.slice(start + length));
-                record.shared = {calls: sample, start, length, offset};
-                bytes -= length * 8 - 80;
+            const saved = calls.length - changes.length;
+            if (saved >= 16 && saved >= calls.length * 0.8) {
+                callback.calls = changes;
+                callback.shared = {calls: sample, offset};
+                bytes -= saved * 8 - 80;
                 return;
             }
         }
         // Only flat, already charged arrays become samples.
         if (sample && calls.length < sample.length * 0.75) return;
-        const slot = sample ? 0 : 64 + 2 * entry.key.length;
+        const slot = sample ? 0 : 64 + 2 * key.length;
         if (bytes + slot <= limit) {
             bytes += slot;
-            samples.set(entry.key, calls);
+            samples.set(key, calls);
         }
     }
     function discard() {
@@ -130,7 +129,7 @@ export function createCallbackHistory() {
 }
 
 export function callbackPlayback() {
-    let calls = [], index = 0, invalid = false, shared;
+    let calls = [], index = 0, cursor = 0, end = 0, invalid = false, shared;
     let heroCall, hero;
     const unsupported = () => {
         invalid = true;
@@ -138,11 +137,15 @@ export function callbackPlayback() {
     };
     return {
         unsupported,
-        start(entry) { ({calls, shared} = entry.callback); index = 0; },
+        start(entry) { ({calls, shared} = entry.callback); index = cursor = end = 0; },
         consume(id, method, key, value) {
-            const i = index++;
-            const call = !shared || i < shared.start ? calls[i]
-                : i < shared.start + shared.length ? shared.calls[i + shared.offset] : calls[i - shared.length];
+            let call;
+            if (index >= end) {
+                call = calls[cursor++];
+                if (typeof call === 'number') end = index + call;
+            }
+            if (index < end) call = shared.calls[index + shared.offset];
+            index++;
             if (!call || call.id !== id || call.method !== method || call.key !== key) unsupported();
             // hero() contains scalar fields and an inventory of flat object views.
             if (method === 'hero') {
@@ -158,6 +161,6 @@ export function callbackPlayback() {
             }
             if (JSON.stringify(value) !== call.text) unsupported();
         },
-        finish() { if (invalid || index !== calls.length + (shared?.length ?? 0)) unsupported(); }
+        finish() { if (invalid || index < end || cursor !== calls.length) unsupported(); }
     };
 }

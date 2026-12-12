@@ -6,6 +6,7 @@ import { callbackArguments, callbackPlayback, createCallbackHistory } from '../j
 
 {
     const history = createCallbackHistory(), playback = callbackPlayback(), entry = {};
+    playback.finish(); // A fresh install has no recorded calls.
     const square = [17, 4], custom = Object.assign([...square], {toJSON: () => 'custom'});
     const indexed = Object.assign([23,7], {[Symbol.iterator]() { throw Error('JSON reads by index'); }});
     for (const args of [square, custom, indexed, [79,20], [0,0], [-0,0], [-1,4], [80,4], [17,21], [null,4], [1], []])
@@ -72,7 +73,8 @@ import { callbackArguments, callbackPlayback, createCallbackHistory } from '../j
     // A changing prefix and suffix must not force a complete copy of each scan.
     const history = createCallbackHistory();
     // An object appears halfway through the map and stays there.
-    const square = (x, turn) => x === 254 ? [turn] : x === 127 && turn >= 3 ? [3] : [];
+    // A second object moves between two stable stretches of the scan.
+    const square = (x, turn) => x === 254 || x === 133 + turn % 51 ? [turn] : x === 127 && turn >= 3 ? [3] : [];
     function scan(turn) {
         const entry = {key:'event:end_turn'};
         history.begin(entry, {});
@@ -93,7 +95,11 @@ import { callbackArguments, callbackPlayback, createCallbackHistory } from '../j
         playback.finish();
     }
     const first = scan(0), second = scan(1);
-    for (let i = 2; i < 3300; i++) assert.ok(scan(i).callback);
+    for (let i = 2; i < 3300; i++) {
+        const entry = scan(i);
+        assert.ok(entry.callback);
+        if (i % 103 === 0) replay(entry, i);
+    }
     replay(first, 0);
     replay(second, 1);
     replay(scan(3301), 3301);
