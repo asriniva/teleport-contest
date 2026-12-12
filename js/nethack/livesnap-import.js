@@ -408,6 +408,7 @@ function initializeRuntime(env, saved) {
 }
 
 function setString(env, target, text) {
+    requireValue(!text.includes('\0'), 'player identity string contains NUL');
     // Startup can leave a name ending partway through a UTF-8 character.
     if (decodeNativeText(env.memory.readString(target.address)) === text) return;
     const bytes = new TextEncoder().encode(text);

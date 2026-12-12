@@ -487,6 +487,11 @@ for (const [type, field] of [['dagger','enchantment'], ['wand of light','charges
 }
 {
     const record = structuredClone(base), {player, time} = record.game.parts.global;
+    for (const field of ['name','characterCode','catName','dogName','horseName','fruitName']) {
+        player[field] += '\0suffix';
+        await assert.rejects(importLivesnap(record), /player identity string contains NUL/);
+        player[field] = base.game.parts.global.player[field];
+    }
     player.gameSeed = String(record.config.seed + 1);
     await assert.rejects(importLivesnap(record), /player game seed/);
     player.gameSeed = String(record.config.seed);
