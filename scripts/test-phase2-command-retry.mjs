@@ -231,6 +231,20 @@ env.resolve('see_wsegs')(worm);
 
 // Restoring an earlier branch reinstalls that checkpoint's allocator journal.
 const heap=env.memory, blockSize=65536, addr=heap.malloc(blockSize);
+// A retained page must stay independent of later writes, including its edge bytes.
+{
+    const end=addr+blockSize;
+    const prior=heap.HEAPU8.slice(addr,end), undo=captureCommand(program);
+    const arena=env.transport.commandLiteralArena();
+    const base=addr<arena.base?0:arena.base+arena.capacity;
+    const edge=base+(Math.floor((addr-base)/16384)+1)*16384;
+    for(const at of [addr,edge-1,edge,edge+1,end-1])heap.HEAPU8[at]^=255;
+    const changed=heap.HEAPU8.slice(addr,end), redo=captureCommand(program);
+    for(const [restore,expected] of [[undo,prior],[redo,changed],[undo,prior]]){
+        assert.ok(restore());
+        assert.deepEqual(heap.HEAPU8.slice(addr,end),expected);
+    }
+}
 const originalBlock=heap.live.get(addr);
 const original=captureCommand(program), originalSnapshot=heap.commandAllocationChanges.live;
 const originalOrder=[...heap.live.keys()];

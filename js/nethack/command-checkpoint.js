@@ -4,33 +4,33 @@ import { nativeStateFor } from './native/state-bridge.js';
 import { captureWishHistory } from './zap.js';
 import { captureMapDescriptions } from './map-descriptions.js';
 
-// CMemory aligns every allocation and its end to 16 bytes. Compare complete
-// words and let adjacent checkpoints share unchanged 16 KiB pages.
+// Share unchanged 16 KiB pages. Only the live heap view may alias C memory.
 function captureHeapRange(memory, start, end, previous) {
-    const words = new Uint32Array(memory.buffer, start, (end - start) / 4);
-    const bytes = typeof Buffer === 'undefined' ? undefined : Buffer.from(memory.buffer, start, end - start);
+    const heap = memory.HEAPU8;
+    // CMemory aligns both bounds to 16 bytes.
+    const live = typeof Buffer === 'undefined' ? new Uint32Array(memory.buffer, 0, end / 4) : Buffer.from(memory.buffer);
     const pages = [];
-    for (let at = 0; at < words.length; at += 4096) {
-        const length = Math.min(4096, words.length - at);
+    for (let at = start; at < end; at += 16384) {
+        const stop = Math.min(at + 16384, end);
         const page = previous?.[pages.length];
-        let matched = 0;
-        if (page?.length === length) {
-            if (bytes) {
-                const saved = Buffer.from(page.buffer, page.byteOffset, page.byteLength);
-                if (bytes.compare(saved, 0, saved.length, at * 4, (at + length) * 4) === 0) matched = length;
-            } else {
-                while (matched < length && page[matched] === words[at + matched]) matched++;
-            }
+        let same = page?.length === stop - at;
+        if (same && live.compare) same = live.compare(page, 0, page.length, at, stop) === 0;
+        else if (same) {
+            const saved = new Uint32Array(page.buffer), offset = at / 4;
+            let i = 0;
+            while (i < saved.length && live[offset + i] === saved[i]) i++;
+            same = i === saved.length;
         }
-        pages.push(matched === length ? page : words.slice(at, at + length));
+        pages.push(same ? page : heap.slice(at, stop));
     }
     return pages;
 }
 
 function restoreHeapRange(memory, start, pages) {
+    const heap = memory.HEAPU8;
     for (const page of pages) {
-        new Uint32Array(memory.buffer, start, page.length).set(page);
-        start += page.byteLength;
+        heap.set(page, start);
+        start += page.length;
     }
 }
 
