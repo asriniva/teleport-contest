@@ -1436,6 +1436,23 @@ try {
     } finally {await session.close();}
 }
 
+// A named cursed horn causes fatal sickness. Its original input bytes reach the tombstone.
+{
+    const {session}=await createSession({...example.segments[0].config,seed:2026,
+        nethackrc:'OPTIONS=name:Zora,role:Valkyrie,race:human,gender:female,align:neutral\n'
+            +'OPTIONS=!tutorial,!legacy,pettype:none,playmode:debug\nOPTIONS=!safe_wait\n'});
+    try {
+        await advance(session,'\x17cursed unicorn horn named Q'+'\xe9'.repeat(10)+'Z\naeaeaeae aeae');
+        const saved=await session.exportLivesnap(), cap='org.nethack.killer-name-bytes';
+        assert.ok(saved.game.parts.global.extensions[cap][0].includes(0xe9));
+        const copy=await importLivesnap(saved);
+        try {
+            for(const key of '.'.repeat(22)+' ynnnnn  ')
+                assert.deepEqual(await copy.session.step(key),await session.step(key));
+        } finally {await copy.session.close();}
+    } finally {await session.close();}
+}
+
 // Saving while away from a frozen level must preserve its absolute deadline.
 const frozen=structuredClone(base);
 frozen.game.parts['level:1'].flags.stasisUntilMove='100';

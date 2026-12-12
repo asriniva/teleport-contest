@@ -1,5 +1,6 @@
 // Compile the assertions actually used by the version-1 interchange schema.
 // The supplied module catalogue extends object and monster enums by base type.
+import { killerBytesExtension } from './livesnap-world.js';
 import { reflectionBacking } from './livesnap-glyph.js';
 import { engravingCommandBytes, terrainBuilderExtension, trapSettingExtension, travelCursorExtension } from './livesnap-context.js';
 import { displayedPowerExtension, mapTtyExtension, statusHighlightsExtension } from './livesnap-presentation.js';
@@ -249,6 +250,8 @@ export function validateReferences(manifest,parts) {
     for(const timer of Object.values(parts.global.entities.timers??{}))
         if(timer.kind==='level' && !onMap(timer.target.position))throw TypeError('Invalid Livesnap timer position '+timer.id);
     function checkKitExtensionOwner(value,owner,part) {
+        if (Object.hasOwn(value,killerBytesExtension) && owner!==global)
+            throw TypeError('Invalid Livesnap killer name bytes owner');
         if (Object.hasOwn(value,engravingCommandBytes) && owner!==global)
             throw TypeError('Invalid Livesnap engraving command bytes owner');
         if (Object.hasOwn(value,trapSettingExtension)) {

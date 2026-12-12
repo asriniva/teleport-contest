@@ -15,7 +15,7 @@ import { transferHero } from './livesnap-hero.js';
 import { displayedPowerExtension, initialThreeLineClip, mapTtyExtension, messageBytesExtension, restoreUtf8Shadow, wishBytesExtension, writePresentation } from './livesnap-presentation.js';
 import { configOptionsExtension, crashOptionsExtension, writeCrashOptions, ttyOptionsExtension, mapOptionsExtension, wizardOptionFields, wizardOptionsExtension, writeOptions } from './livesnap-options.js';
 import { tutorialAlignmentCache, writeContext } from './livesnap-context.js';
-import { annotationBytesExtension, fruitBytesExtension, nativeSpelling, overviewFallbackExtension, transferWorld, typeNameBytesExtension } from './livesnap-world.js';
+import { annotationBytesExtension, fruitBytesExtension, killerBytesExtension, nativeSpelling, overviewFallbackExtension, transferWorld, typeNameBytesExtension } from './livesnap-world.js';
 import { validateDocuments, validateReferences } from './livesnap-validation.js';
 import { installQueues, savedLevelQueues, validateTimers, validateLights } from './livesnap-queues.js';
 import { emptyExtrasExtension, partitionBillObjects, writeEntities } from './livesnap-entities.js';
@@ -250,7 +250,7 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
     let emptyEntityExtras;
     for (const part of Object.values(parts)) {
         for (const [key,label] of [[fruitBytesExtension,'fruit name bytes'],[wishBytesExtension,'wish history bytes'],
-            [messageBytesExtension,'message history bytes'],[annotationBytesExtension,'level annotation bytes'],
+            [killerBytesExtension,'killer name bytes'],[messageBytesExtension,'message history bytes'],[annotationBytesExtension,'level annotation bytes'],
             [typeNameBytesExtension,'object type name bytes'],[cemeteryBytesExtension,'cemetery text bytes']]) {
             if (!own(part.extensions ?? {},key)) continue;
             const raw=part.extensions[key], fruit=key===fruitBytesExtension;
@@ -267,6 +267,10 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
                         : part.levelId===levelId, label);
                     name=entries?.[i]?.[field];
                     limit=field==='who' ? 49 : 101;
+                } else if (key===killerBytesExtension) {
+                    name=id==='immediate' ? global.progress.immediateKiller?.name
+                        : /^(0|[1-9]\d*)$/.test(id) && global.progress.delayedKillers?.[id]?.name;
+                    limit=256;
                 } else if (fruit) {
                     name=id==='preferred' ? global.player.fruitName : global.staticOverlays.fruits?.find(f=>f.id===id)?.name;
                     limit=32;

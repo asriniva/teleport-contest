@@ -58,6 +58,7 @@ export function transferVitality(environment,vitals,progress,knowledge,writing) 
 
 export const overviewFallbackExtension = 'org.nethack.overview-cemetery-fallback';
 
+export const killerBytesExtension = 'org.nethack.killer-name-bytes';
 export const typeNameBytesExtension = 'org.nethack.object-type-name-bytes';
 export const annotationBytesExtension = 'org.nethack.level-annotation-bytes';
 export const fruitBytesExtension = 'org.nethack.fruit-name-bytes';
@@ -209,19 +210,22 @@ export function transferWorld(environment, saved, extensions) {
     else for(let i=0;i<artDiscovery.length && artDiscovery[i];i++)
         (progress.artifactDiscoveryOrder??=[]).push(environment.extensionTypes?.find('artifact',artDiscovery[i])?.key ?? enumKey('artifact',artDiscovery[i]));
     const killer=global('svk').killer, formats=['killed by an','killed by','no prefix'];
-    function transferKiller(raw, entry) {
+    function transferKiller(raw, entry, key) {
         if (writing) {
-            storeText(raw.name,entry?.name??'');
+            const bytes=saved.extensions?.[killerBytesExtension]?.[key];
+            if(bytes)memory.writeString(raw.name.address,Uint8Array.from(bytes));
+            else storeText(raw.name,entry?.name??'');
             raw.format=formats.indexOf(entry?.format??formats[0]);
-        } else return {name:decodeNativeText(text(raw.name)),format:formats[raw.format]};
+        } else return {name:portableName(killerBytesExtension,key,text(raw.name)),format:formats[raw.format]};
     }
-    if (writing) transferKiller(killer,progress.immediateKiller);
-    else if (killer.name[0]) progress.immediateKiller=transferKiller(killer);
+    if (writing) transferKiller(killer,progress.immediateKiller,'immediate');
+    else if (killer.name[0]) progress.immediateKiller=transferKiller(killer,undefined,'immediate');
+    let delayedIndex=progress.delayedKillers?.length??0; // The reader prepends each node in reverse order.
     chain(killer,'next','struct kinfo',progress.delayedKillers??[],(raw,entry)=>{
         if (writing) {
-            transferKiller(raw,entry);
+            transferKiller(raw,entry,--delayedIndex);
             raw.id=enumIndex('property',entry.property);
-        } else (progress.delayedKillers??=[]).push({...transferKiller(raw),property:enumKey('property',raw.id)});
+        } else (progress.delayedKillers??=[]).push({...transferKiller(raw,undefined,entry-1),property:enumKey('property',raw.id)});
     });
 
     const oracles=global('svo'), oracleState=global('go');
