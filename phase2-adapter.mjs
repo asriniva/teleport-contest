@@ -202,6 +202,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             const first = !entry || entry.key !== key || entry.offset !== nextKey;
             if (first) {
                 extensionCalls.length = index;
+                // Capture the next departure before a restart has to repeat this level builder.
+                if (key.startsWith('level:')) nextDeparture = 0;
                 entry = {key, offset: nextKey};
                 // A later callback cannot reconstruct a missing earlier one.
                 if (index && !extensionCalls[index - 1]?.callback) entry.callback = false;

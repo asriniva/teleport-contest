@@ -312,6 +312,22 @@ async function navigate(session, keys) {
             ['redraw', 'search', 'wait']);
     } finally { await session.close(); }
 }
+// Three module builders can run within a single ordinary checkpoint interval.
+{
+    const {session} = await importLivesnap(quendor);
+    try {
+        const departure = await navigate(session, '\x12\x165\ns');
+        const before = await session.exportLivesnap();
+        const arrival = await navigate(session, '\x166\n');
+        const after = await session.exportLivesnap();
+        assert.notEqual(before.game.manifest.currentLevel, after.game.manifest.currentLevel);
+        await navigate(session, '\x167\n');
+        restored(await navigate(session, '2' + ctrlZ), departure);
+        assert.deepEqual(await session.exportLivesnap(), before);
+        restored(await navigate(session, '#redo\n'), arrival);
+        assert.deepEqual(await session.exportLivesnap(), after);
+    } finally { await session.close(); }
+}
 // Returning to the Oracle reloads a room with a subroom from the native level file.
 {
     const {session} = await importLivesnap(quendor);
