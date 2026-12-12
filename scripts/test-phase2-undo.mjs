@@ -325,8 +325,13 @@ async function navigate(session, keys) {
         assert.notEqual(before.game.manifest.currentLevel, after.game.manifest.currentLevel);
         assert.equal(after.game.parts.global.hero.conduct.reserved1, before.game.parts.global.hero.conduct.reserved1 + 1);
         restored(await navigate(session, '#redo\n'), arrival);
-        await navigate(session, '\x167\n');
-        restored(await navigate(session, '2' + ctrlZ), departure);
+        const tip = await navigate(session, '\x167\n');
+        restored(await navigate(session, '02' + ctrlZ), departure);
+        restored(await navigate(session, '#redo 2\n'), tip);
+        // An all-zero prefix at the restored tip passes Ctrl-Z to the game.
+        const suspend = await navigate(session, '0' + ctrlZ);
+        assert.match(suspend.screen.cells[0].map(cell => cell.ch).join(''), /Suspend command not available/);
+        restored(await navigate(session, '3' + ctrlZ), departure);
         assert.deepEqual(await session.exportLivesnap(), before);
         restored(await navigate(session, '#redo\n'), arrival);
         assert.deepEqual(await session.exportLivesnap(), after);

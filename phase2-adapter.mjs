@@ -946,7 +946,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             && !bytes.length && !frames.some(entry => entry.animation) && program.environment.state('rnd').rng_call_count === tip.rng
             && (!storage || (files ??= JSON.stringify(program.environment.captureFiles(opened.baseline))) === tip.files)) {
             const prefix = keys.slice(tip.end), last = extensionCalls[extensionIndex - 1];
-            if (/^[1-9][0-9]{0,8}$/.test(prefix)) {
+            if (/^[0-9]{1,9}$/.test(prefix)) {
                 if (tipCounts?.point !== tip || tipCounts.scope !== moduleScope || tipCounts.index !== extensionIndex || tipCounts.last !== last)
                     tipCounts = {point:tip, scope:moduleScope, index:extensionIndex, last, frames:new Map()};
                 if (tipCounts.frames.size < 16) tipCounts.frames.set(prefix, frame);
@@ -1004,20 +1004,17 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 if (typeof key !== 'string' || key.length !== 1) throw TypeError('Expected one key');
                 // A repeated count at the same tip can navigate without materializing the discarded command.
                 const tip = history[position];
+                let savedCount = false;
                 if (tipCounts && tipCounts.point === tip && position === history.length - 1 && tipCounts.scope === moduleScope
                     && tipCounts.last === extensionCalls[tipCounts.index - 1] && branchStart === null && !parked
-                    && checkedRead?.park && checkedRead.offset === tip.end && tip.end - nextKey >= 128) {
+                    && checkedRead?.park && checkedRead.offset === tip.end) {
                     const prefix = keys.slice(tip.end), frame = tipCounts.frames.get(prefix + key);
                     if (frame) {
                         keys += key;
                         phase = 'prompt';
                         return {phase, turn:tip.turn, screen:decodeFrame(frame), rng:[], animationFrames:[]};
                     }
-                    if (prefix && tipCounts.frames.has(prefix)) {
-                        const undo = controlUndo(key, true);
-                        if (undo) return restore(Math.max(0, position - undo));
-                        phase = 'command'; // Native replay consumes the recorded digits and the new key together.
-                    }
+                    savedCount = tipCounts.frames.has(prefix);
                 }
                 rememberReplayPoint({key});
                 if (pendingSpaces.length) {
@@ -1087,9 +1084,11 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                     phase = 'prompt';
                 }
                 allowPreview = true;
-                const undo = controlUndo(key);
+                const undo = controlUndo(key, savedCount);
                 if (undo && position === 0 && phase === 'command') return restoredObservation(history[0]);
                 if (undo) return restore(Math.max(0, position - undo));
+                // Replay the cached digits and the new key together only after ruling out Undo.
+                if (savedCount) phase = 'command';
                 if (phase === 'command' && position < history.length - 1) {
                     branchStart = keys.length;
                     if (extensionCalls.length) {
