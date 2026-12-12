@@ -260,6 +260,26 @@ function optionBits(G,f,i,out,writing) {
 
 const messageActions=['show','suppress repeats','hide','stop for acknowledgement'];
 
+// Existing command nodes keep their list position when C rebinds them.
+function restoreBindingOrder(env,cmd,bytes) {
+    if(bytes.size<2)return;
+    const fields=cmdAbi.records.Cmd_bind.fields, commands=cmdAbi.records.ext_func_tab.fields;
+    const view=env.memory.view, nodes=[], indices=[], visible=new Map();
+    for(let p=Number(cmd.cmdbinds);p;p=Number(view.getBigUint64(p+fields.next.offset,true))){
+        const byte=view.getUint8(p+fields.key.offset), command=Number(view.getBigUint64(p+fields.cmd.offset,true));
+        if(bytes.has(byte) && command && view.getUint8(p+fields.userbind.offset) && view.getUint8(command+commands.key.offset)!==byte){
+            indices.push(nodes.length);
+            visible.set(byte,p);
+        }
+        nodes.push(p);
+    }
+    const ordered=Array.from(bytes.keys()).reverse().filter(byte=>visible.has(byte)).map(byte=>visible.get(byte));
+    if(indices.every((index,i)=>nodes[index]===ordered[i]))return;
+    indices.forEach((index,i)=>{nodes[index]=ordered[i];});
+    nodes.forEach((p,i)=>view.setBigUint64(p+fields.next.offset,BigInt(nodes[i+1]??0),true));
+    cmd.cmdbinds=nodes[0];
+}
+
 export function writeOptions(env,saved,extensions) {
     const G=gameGlobals(env), f=G('flags','struct flag'), i=G('iflags','struct instance_flags');
     const oldPad=i.num_pad, oldMode=i.num_pad_mode, oldRest=f.rest_on_space;
@@ -338,6 +358,7 @@ export function writeOptions(env,saved,extensions) {
                 changes.set(byte,{command:cmd,original:prior,layout});
             }
         }
+        restoreBindingOrder(env,G('gc').Cmd,bytes);
         for(const {command,enabled} of saved.commandAutocompletions??[]){
             const flags=commands.get(command);
             // AUTOCOMP_ADJ marks commands whose current setting differs from the ruleset default.

@@ -103,6 +103,22 @@ writeOptions(env,{...keypad,commandBindings:[binding('h','toggle(time)')]});
 writeOptions(env,flags);
 writeOptions(env,{...keypad,commandBindings:[]});
 assert.throws(options,/toggle has lost its parameter/);
+const ordered=structuredClone(record);
+ordered.game.parts.global.gameplayFlags.directionKeyLayout='vi with y-z swap';
+ordered.game.parts.global.gameplayFlags.commandBindings=[binding('y','inventory'),binding('1','inventory')];
+const {session:listed}=await importLivesnap(ordered);
+try {
+    for(const k of 'Oba\x1b')await listed.step(k);
+    const saved=await listed.exportLivesnap(),copy=await importLivesnap(saved);
+    try {
+        let menu;
+        for(const k of '#optionsfull\n>>>>>>u\nc'){
+            menu=await listed.step(k);
+            assert.deepEqual(await copy.session.step(k),menu);
+        }
+        assert.deepEqual(menu.screen.cells.slice(0,2).map(row=>row.map(c=>c.ch).join('').trim()),['BIND=z:inventory','BIND=1:inventory']);
+    } finally { await copy.session.close(); }
+} finally { await listed.close(); }
 // Changing layouts drops the vi run key when the keypad has no assignment for it.
 const runKey=structuredClone(record);
 runKey.game.parts.global.gameplayFlags.commandBindings=[binding('H','inventory')];
