@@ -8,7 +8,7 @@ import { patternSpellings, savePattern, transferMenuOptions } from './livesnap-m
 import { prepareSymbolSet, transferSymbolOptions } from './livesnap-symbol-options.js';
 import { descriptionDrawing } from './map-descriptions.js';
 import { glyphRecord, glyphNumber } from './livesnap-glyph.js';
-import { DEC_TO_UNICODE } from '../terminal.js';
+import { DEC_TO_UNICODE } from '../dec-graphics.js';
 
 const decBytes=new Map(Object.entries(DEC_TO_UNICODE).map(([byte,glyph])=>[glyph,byte]));
 const decRuns=new RegExp('(['+[...decBytes.keys()].join('')+']+)','u');

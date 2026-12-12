@@ -10,6 +10,10 @@ import { canonicalRng, decodeFrame } from '../js/phase2-observation.js';
 
 const decFrame = decodeFrame({screen: '\x0ebcdehipr}\x0fp', cursor: [0, 0]});
 assert.equal(decFrame.cells[0].slice(0, 10).map(cell => cell.ch).join(''), '␉␌␍␊␤␋⎻⎼£p');
+const styled = decodeFrame({screen: '\x1b[1;4;7;96mA\x1b[22;27mB\x1b[mC', cursor: [3, 0]});
+assert.deepEqual(styled.cells[0].slice(0, 3), [
+    {ch: 'A', color: 14, attr: 7}, {ch: 'B', color: 14, attr: 4}, {ch: 'C', color: 'default', attr: 0}
+]);
 
 const example = JSON.parse(readFileSync(new URL('../phase2/example/session.json', import.meta.url)));
 const { config, keys } = example.segments[0];
