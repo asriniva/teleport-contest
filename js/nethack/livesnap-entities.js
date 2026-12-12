@@ -69,7 +69,7 @@ function index(labels, value) {
     return i;
 }
 function unsupported(name) { throw Error('Unsupported Livesnap ' + name); }
-function nameBytes(row, key, label, name, limit, fallback) {
+export function nativeTextBytes(row, key, label, name, limit, fallback) {
     if (!Object.hasOwn(row.extensions ?? {},key)) return;
     const spelling = row.extensions[key], bytes = spelling?.bytes;
     if (name == null || !Array.isArray(bytes) || Object.keys(spelling).length!==1 || bytes.length < 1 || bytes.length >= limit
@@ -79,7 +79,7 @@ function nameBytes(row, key, label, name, limit, fallback) {
     return raw;
 }
 function givenNameSource(env, row, key, label) {
-    const raw = nameBytes(row,key,label,row.extra.givenName,63);
+    const raw = nativeTextBytes(row,key,label,row.extra.givenName,63);
     return raw && env.services.literal(raw);
 }
 function exportGivenName(env, row, pointer, key) {
@@ -434,7 +434,7 @@ function monsterExtra(env,c,row,writing,allocate,commandContext){
             const player = customer ? env.memory.readString(gameGlobals(env)('svp').plname.address) : undefined;
             if(writing){
                 let bytes=nativeSpelling(r[name],player);
-                if(customer) bytes=nameBytes(row,customerNameBytes,'shop customer name bytes',r[name],p[f].length,bytes) ?? bytes;
+                if(customer) bytes=nativeTextBytes(row,customerNameBytes,'shop customer name bytes',r[name],p[f].length,bytes) ?? bytes;
                 if(bytes.includes('\0'))throw Error('Invalid Livesnap '+name);
                 if(bytes.length>=p[f].length)throw Error('Shopkeeper name too long');
                 env.memory.writeString(p[f].address,bytes);

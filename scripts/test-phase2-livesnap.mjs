@@ -933,7 +933,9 @@ try {
 } finally { await erinysGame.session.close(); }
 // A monster can interrupt engraving while the native stylus still points at the hero's hands.
 for (const tool of ['-', 'b']) {
-    const {session} = await importLivesnap(base);
+    const record = structuredClone(base);
+    record.config.nethackrc += '\nOPTIONS=eight_bit_tty\n';
+    const {session} = await importLivesnap(record);
     try {
         await advance(session, '\x07hostile goblin\n');
         const before = await session.exportLivesnap();
@@ -944,9 +946,15 @@ for (const tool of ['-', 'b']) {
                 observation = await session.step(' ');
             }
         }
-        await finish('E' + tool + ' ' + 'a'.repeat(55) + '\n');
+        const text = tool === '-' ? 'a'.repeat(20) + '\xe9'.repeat(30) : 'a'.repeat(55);
+        await finish('E' + tool + ' ' + text + '\n');
         const saved = await session.exportLivesnap(), engraving = saved.game.parts.global.commandContext.engraving;
         assert.ok(engraving.nextCharacterIndex > 0);
+        const bytes = saved.game.parts.global.extensions?.['org.nethack.engraving-command-bytes']?.bytes;
+        if (tool === '-') {
+            assert.equal(bytes.length, text.length);
+            assert.ok(bytes.includes(0xe9));
+        } else assert.equal(bytes, undefined);
         assert.equal(engraving.stylus?.$ref, tool === '-' ? undefined : '#/entities/objects/' + base.game.parts.global.hero.inventory[1]);
         const copy = await importLivesnap(saved);
         try {
