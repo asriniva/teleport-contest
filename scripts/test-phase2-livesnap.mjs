@@ -1620,6 +1620,8 @@ cloudLevel.entities.regions = {[cloud.id]:cloud};
 cloudLevel.ordering.regions = [cloud.id];
 cloudLevel.regionAllocationCapacity = 10;
 for (const patch of [{damage:2**32}, {monsterRosterCapacity:65536},
+    {enterMessage:'before\0after'}, {leaveMessage:'\0'}, {monstersInside:['object:99']},
+    {monstersInside:['monster:4294967300']}, {monstersInside:['monster:0']},
     {expirationMove:String(BigInt(global.time.moves)-1n)}, {expirationMove:'-9223372036854775808'},
     {rectangles:[{lowX:65540,lowY:8,highX:65542,highY:10}]}]) {
     const bad = structuredClone(changed);
@@ -1874,6 +1876,21 @@ for (const damage of [
 // An imported landmark changes the native map display at its square while
 // preserving the underlying memory glyph. Exercise the normal public adapter.
 const quendor = await load('quendor.livesnap.json');
+for (const [source,target] of [['level:72','level:1'],['level:1','level:72']]) {
+    const record = structuredClone(quendor), level = record.game.parts[source];
+    const id = Object.keys(record.game.parts[target].entities.monsters)[0];
+    const monster = {$ref:target+'#/entities/monsters/'+id};
+    level.entities.regions = {[cloud.id]:{...cloud,expirationMove:null,attachment:{kind:'monster',monster}}};
+    level.ordering.regions = [cloud.id];
+    level.regionAllocationCapacity = 1;
+    const {session} = await importLivesnap(record);
+    try {
+        const saved = await session.exportLivesnap();
+        assert.deepEqual(saved.game.parts[source].entities.regions[cloud.id].attachment.monster,monster);
+        const copy = await importLivesnap(saved);
+        await copy.session.close();
+    } finally { await session.close(); }
+}
 {
     const record = structuredClone(quendor);
     const {moduleState} = record.game.parts.global.extensions['ai.mazesofmenace.phase2.modules.v1'];
