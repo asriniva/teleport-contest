@@ -48,7 +48,7 @@ async function cross(session, answer, expectedClimbs) {
     assert.equal(result.phase, 'command');
     const {game} = await session.exportLivesnap();
     const global = game.parts.global;
-    const {landing,climbs,arrivalCount} = Object.values(global.extensions)[0].moduleState.quendor;
+    const {landing,climbs,arrivalCount} = global.extensions['ai.mazesofmenace.phase2.modules.v1'].moduleState.quendor;
     assert.equal(arrivalCount,1);
     const level = game.parts[game.manifest.currentLevel];
     const coin = level.entities.objects['object:' + landing.id];
@@ -92,7 +92,15 @@ let resumed;
 try {
     const redraw = await source.step('\x12');
     const pending = await source.exportLivesnap();
-    assert.equal(pending.game.parts.global.extensions['org.nethack.pending-hero-transfer'].message, 'Across the threshold ☾.');
+    const transferKey = 'org.nethack.pending-hero-transfer';
+    assert.equal(pending.game.parts.global.extensions[transferKey].message, 'Across the threshold ☾.');
+    const misplaced = structuredClone(pending);
+    (misplaced.game.parts.presentation.extensions ??= {})[transferKey] = misplaced.game.parts.global.extensions[transferKey];
+    delete misplaced.game.parts.global.extensions[transferKey];
+    await assert.rejects(importLivesnap(misplaced), /pending hero transfer owner/);
+    const truncated = structuredClone(pending);
+    truncated.game.parts.global.extensions[transferKey].message = 'left\0right';
+    await assert.rejects(importLivesnap(truncated), /Invalid pending hero transfer/);
     ({session:resumed} = await importLivesnap(pending));
     assert.deepEqual(await resumed.exportLivesnap(), pending);
     const arrival = await source.step('s');

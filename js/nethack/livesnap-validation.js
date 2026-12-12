@@ -1,5 +1,6 @@
 // Compile the assertions actually used by the version-1 interchange schema.
 // The supplied module catalogue extends object and monster enums by base type.
+import { pendingTransferExtension } from './extension-travel.js';
 import { killerBytesExtension } from './livesnap-world.js';
 import { timerIdentities } from './livesnap-queues.js';
 import { reflectionBacking } from './livesnap-glyph.js';
@@ -349,6 +350,8 @@ export function validateReferences(manifest,parts) {
                 || !Object.keys(flags).length || !Object.entries(flags).every(([k,v])=>Object.hasOwn(wizardOptionFields,k) && typeof v==='boolean'))
                 throw TypeError('Invalid Livesnap wizard options');
         }
+        if (Object.hasOwn(value,pendingTransferExtension) && owner!==global)
+            throw TypeError('Invalid Livesnap pending hero transfer owner');
         if (Object.hasOwn(value,'ai.mazesofmenace.phase2.modules.v1') && owner!==global)
             throw TypeError('Invalid Livesnap module extension owner');
         if (Object.hasOwn(value,reflectionBacking) && (owner!==parts[manifest.currentLevel]
