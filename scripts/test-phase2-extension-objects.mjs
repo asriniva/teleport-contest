@@ -13,6 +13,8 @@ for(const [from,to,error] of [
     ["sound: 'silent'","sound: null",/Invalid extension type value/],
     ["attacks: []","attacks: null",/Invalid monster attack list/],
     ["attacks: []","attacks: [null]",/Invalid monster attack record/],
+    ...["type: ['bite']", "type: 'claw', damage: ['fire']", "type: 'claw', damage: null"].map(fields =>
+        ["type: 'claw', dice: 4", fields + ", dice: 4", /Invalid monster attack type or damage/]),
     ["resistances: ['poison', 'sleep', 'stone']","resistances: null",/Invalid monster resistance list/],
     ["resistances: ['poison', 'sleep', 'stone']","resistances: ['fire', , 'cold']",/Invalid extension type value/],
     ["color: 'black'","color: '7garbage'",/Invalid monster color/],

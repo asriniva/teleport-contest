@@ -44,6 +44,8 @@ function modifyMonster(mon, spec) {
         for(let i=0;i<mon.mattk.length;i++){
             const a=spec.attacks[i];
             if(i<spec.attacks.length && (!a || typeof a!=='object' || Array.isArray(a)))throw Error('Invalid monster attack record');
+            if(a && (typeof a.type!=='string' || (a.damage!==undefined && typeof a.damage!=='string')))
+                throw Error('Invalid monster attack type or damage');
             Object.assign(mon.mattk[i],{aatyp:a?number(attacks[a.type],0,255):0,
                 adtyp:a?number(damage[a.damage??'physical'],0,255):0,
                 damn:a?number(a.dice,0,100):0,damd:a?number(a.sides,0,100):0});
