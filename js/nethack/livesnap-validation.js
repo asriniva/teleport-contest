@@ -3,7 +3,7 @@
 import { killerBytesExtension } from './livesnap-world.js';
 import { reflectionBacking } from './livesnap-glyph.js';
 import { engravingCommandBytes, terrainBuilderExtension, trapSettingExtension, travelCursorExtension } from './livesnap-context.js';
-import { displayedPowerExtension, mapTtyExtension, statusHighlightsExtension } from './livesnap-presentation.js';
+import { displayedGoldExtension, displayedPowerExtension, mapTtyExtension, statusHighlightsExtension } from './livesnap-presentation.js';
 import { configOptionsExtension, crashOptionsExtension, ttyOptionsExtension, mapOptionsExtension, wizardOptionFields, wizardOptionsExtension } from './livesnap-options.js';
 import { mapDescriptionExtension } from './map-descriptions.js';
 import { cemeteryBytesExtension, engravingBytesExtension, validateEngravingBytes } from './livesnap-level.js';
@@ -11,7 +11,7 @@ import { customerNameBytes, monsterNameBytes, objectNameBytes, saddleHistory } f
 import schema from '../../phase2/state/livesnap.schema.json' with {type:'json'};
 import ruleset from '../../phase2/state/nethack-5.0.0.json' with {type:'json'};
 
-const optionalTtyExtensions = [statusHighlightsExtension, displayedPowerExtension, mapTtyExtension];
+const optionalTtyExtensions = [statusHighlightsExtension, displayedGoldExtension, displayedPowerExtension, mapTtyExtension];
 const {objectWornMask, monsterAggregateFlags} = ruleset.bitsets;
 const objectMask = BigInt(objectWornMask.allowedMask);
 const maskFor = names => objectWornMask.flags.reduce((mask, flag) =>

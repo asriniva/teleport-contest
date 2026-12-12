@@ -112,6 +112,7 @@ export function restoreUtf8Shadow(env, bytes, cells) {
 }
 
 export const statusHighlightsExtension = 'org.nethack.tty-status-highlights';
+export const displayedGoldExtension = 'org.nethack.tty-displayed-gold';
 export const displayedPowerExtension = 'org.nethack.tty-displayed-power';
 
 function captureStatusHighlights(env) {
@@ -279,6 +280,8 @@ export function readPresentation(env,history,screen) {
     const mapTty=captureMapTty(env,G,display,window,gb[0][0].glyphinfo.address,displayStride);
     if (mapTty) extensions[mapTtyExtension]=mapTty;
     if (highlights) extensions[statusHighlightsExtension]=highlights;
+    const gold=G('gb').blstats[idx][layouts.botl.BL_GOLD].rawval.a_long;
+    if (gold!==env.resolve('money_cnt')(G('gi').invent?.address??0)) extensions[displayedGoldExtension]={current:String(gold)};
     if (power!==G('u','struct you').uen) extensions[displayedPowerExtension]={current:power};
     return {format:'nethack-livesnap-presentation-1',schemaVersion:1,partId:'presentation',
         ...Object.keys(extensions).length && {extensions},

@@ -12,7 +12,7 @@ import { createNativeRecordViews } from './native/record-views.js';
 import { decodeNativeText, encodeNativeText, delayedShapeChanges, enumIndex, enums, gameGlobals, writeRng, reservedLuaStream, savedLedger } from './livesnap-state.js';
 import { cemeteryBytesExtension, levelFlags, writeLevelFeatures, writeMap } from './livesnap-level.js';
 import { transferHero } from './livesnap-hero.js';
-import { displayedPowerExtension, initialThreeLineClip, mapTtyExtension, messageBytesExtension, restoreUtf8Shadow, wishBytesExtension, writePresentation } from './livesnap-presentation.js';
+import { displayedGoldExtension, displayedPowerExtension, initialThreeLineClip, mapTtyExtension, messageBytesExtension, restoreUtf8Shadow, wishBytesExtension, writePresentation } from './livesnap-presentation.js';
 import { configOptionsExtension, crashOptionsExtension, writeCrashOptions, ttyOptionsExtension, mapOptionsExtension, wizardOptionFields, wizardOptionsExtension, writeOptions } from './livesnap-options.js';
 import { tutorialAlignmentCache, writeContext } from './livesnap-context.js';
 import { annotationBytesExtension, fruitBytesExtension, killerBytesExtension, nativeSpelling, overviewFallbackExtension, transferWorld, typeNameBytesExtension } from './livesnap-world.js';
@@ -716,6 +716,13 @@ export function restoreLivesnap(program,saved,record,resumeModuleLoad=false) {
     env.memory.HEAPU8[env.requireGlobal('options.undo')]=Number(record.settings.historyEnabled);
     const notices = gameGlobals(env)('a11y','struct accessibility_data');
     const hero = saved.displayedPower === undefined ? null : gameGlobals(env)('u','struct you');
+    const gold=saved.presentation?.extensions?.[displayedGoldExtension];
+    if (gold!==undefined) {
+        if (typeof gold?.current!=='string' || Object.keys(gold).length!==1 || !/^(0|[1-9]\d{0,18})$/.test(gold.current)
+            || BigInt(gold.current)>0x7fffffffffffffffn || BigInt(gold.current)===env.resolve('money_cnt')(gameGlobals(env)('gi').invent?.address??0))
+            throw Error('Invalid Livesnap displayed gold');
+        env.restoringStatusGold=BigInt(gold.current);
+    }
     notices.mon_notices_blocked++;
     try {
         const cells=saved.presentation?.extensions?.[mapTtyExtension]?.cells;
@@ -723,6 +730,7 @@ export function restoreLivesnap(program,saved,record,resumeModuleLoad=false) {
         if (hero) hero.uen = saved.displayedPower;
         writePresentation(env,saved.presentation,saved.global,saved.messageWriteSlot);
     } finally {
+        delete env.restoringStatusGold;
         env.restoreUtf8ShadowCell = undefined;
         if (hero) hero.uen = saved.global.hero.energy.current;
         notices.mon_notices_blocked--;

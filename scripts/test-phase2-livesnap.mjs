@@ -39,6 +39,27 @@ const base = await load('base.livesnap.json');
         }
     } finally { await session.close(); }
 }
+// The status line can still show coins the hero has lost.
+{
+    const record=structuredClone(base), name='org.nethack.tty-displayed-gold';
+    const presentation=record.game.parts.presentation, inventory=record.game.parts.global.hero.inventory;
+    assert.ok(inventory.every(id=>record.game.parts.global.entities.objects[id].type!=='gold piece'));
+    (presentation.extensions??={})[name]={current:'36'};
+    const {session,observation}=await importLivesnap(record);
+    const status=o=>o.screen.cells.slice(-2).map(row=>row.map(cell=>cell.ch).join('')).join('');
+    try {
+        assert.match(status(observation),/\$:36\b/);
+        const saved=await session.exportLivesnap();
+        assert.deepEqual(saved.game.parts.global.hero.inventory,inventory);
+        assert.deepEqual(saved.game.parts.presentation.extensions[name],{current:'36'});
+        assert.match(status(await session.step('\x12')),/\$:0\b/);
+        assert.equal((await session.exportLivesnap()).game.parts.presentation.extensions?.[name],undefined);
+    } finally { await session.close(); }
+    for (const current of ['0','-1','9223372036854775808',36]) {
+        presentation.extensions[name]={current};
+        await assert.rejects(importLivesnap(record),/Invalid Livesnap displayed gold/);
+    }
+}
 // Stock records carry the number of status lines, but omit the map viewport.
 {
     const ns='org.nethack.tty-map', setThree='#optionsfull\n:statuslines\n\n3\n';
