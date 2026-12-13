@@ -1,5 +1,9 @@
 ## Active Phase II profile and validation
 
+**Portable pattern editor prompts.** Workspace js/nethack/livesnap-options.js recognizes the three options.c prompts for autopickup exceptions, menu colors and message types in recall. They establish a completed options menu even after a rejected pattern and a later command. Prompt answers, identified by a null or absent move per FIELDS.md, are excluded from toggle parsing even in unrelated commands such as #annotate. Aged-out prompts still require explicit state when no other evidence remains.
+
+Previously the next bound toggle after portable import could prompt for an extra acknowledgement or apply the opposite setting if a pattern resembled a confirmation. scripts/test-phase2-livesnap-menu-options.mjs and all four worked examples passed. Nine Linux C routes matched 382 observations and 24,736 draws. After portable import, 15 mismatches in 67 continuation inputs fell to zero. Five more native toggle recordings matched 222 observations and 197 continuation inputs. Private scores remain unverified.
+
 **Truncated names in opening messages.** Workspace js/nethack/livesnap-presentation.js reuses the restored native player name when encoding the opening greeting and dungeon-entry log. The exporter omits byte overrides only when the reconstructed bytes match. Other messages and wishes retain their existing handling. This requires the original name bytes from startup.
 
 Previously Ctrl-P and #chronicle displayed extra spaces on portable import when the 31-byte name ended partway through a two- or three-byte character. scripts/test-phase2-livesnap.mjs checks recall and the log before saving. Five Linux C segments matched 101 observations and 31,658 draws. With only standard history fields, four mismatches across 86 continuation inputs fell to zero. Thirty-six sampled exports no longer required raw message bytes. Three older saves and all worked examples passed. Hidden grading remains unverified.

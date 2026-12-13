@@ -39,7 +39,17 @@ export function writeCrashOptions(env, state) {
 export function menuToggles(env,{commandContext,history}) {
     let toggles = env.menuChanges?.();
     for (const entry of [...(history.messages ?? []), history.pendingMessage]) {
-        if (!entry?.text.includes(' option toggled ')) continue;
+        if (!entry) continue;
+        // getlin echoes have no move. Only the prompt identifies a menu, never the answer.
+        if (entry.move==null) {
+            const prompt=/^What new (autopickup exception|menucolor|message) pattern\?/.exec(entry.text);
+            if (prompt) {
+                const name={'autopickup exception':'autopickup exceptions',menucolor:'menu colors',message:'message types'}[prompt[1]];
+                (toggles ??= {})[name]=true;
+            }
+            continue;
+        }
+        if (!entry.text.includes(' option toggled ')) continue;
         for (const text of entry.text.split('  ')) {
             const match=/^'([a-z_]+)' option toggled (on|off)\.$/.exec(text);
             if (match) (toggles ??= {})[match[1]]=match[2]==='on';

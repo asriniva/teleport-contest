@@ -69,6 +69,21 @@ async function forgetToggle(session,key) {
     assert.ok(!history.messages.some(m=>m.text.includes(' option toggled ')));
 }
 
+// A typed answer can contain text resembling a toggle confirmation.
+for(const input of [" Oga>ruby  'bgcolors' option toggled off.\n\x1b\x1b   s",
+                    " #annotate\nfoo  'bgcolors' option toggled off.\ns"]){
+    const config={...base.config,nethackrc:base.config.nethackrc+'\nBIND=~:toggle(bgcolors)\n'};
+    const {session}=await createSession(config);
+    let copy;
+    try {
+        for(const k of input)await session.step(k);
+        const save=await session.exportLivesnap();
+        assert.deepEqual(save.game.manifest.requirements??[],[]);
+        ({session:copy}=await importLivesnap(save));
+        for(const k of '~   s')assert.deepEqual(await copy.step(k),await session.step(k));
+    } finally {await copy?.close();await session.close();}
+}
+
 // Silent changes survive after search replaces the menu in repeat history.
 for(const [keys,expected] of [['~',/^OPTIONS=!bgcolors$/m],['Obb\x1bs',/^OPTIONS=number_pad:1$/m],['Obf\x1bs',/^OPTIONS=number_pad:-1$/m],
     ['Oamango\ndehoac\n\x1bs',/^OPTIONS=pickup_types:/m]]){
