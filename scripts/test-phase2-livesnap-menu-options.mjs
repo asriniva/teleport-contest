@@ -198,6 +198,30 @@ for(const answer of ['h\ng\n','h\n\n','n\n\n','n\n\x1b']){
     } finally {await copy?.close();await session.close();}
 }
 
+// Re-entering a configured value still changes how the next menu confirms a choice.
+{
+    const config={...base.config,nethackrc:base.config.nethackrc+'\nOPTIONS=pile_limit:7\n'};
+    const {session}=await createSession(config);
+    let copy;
+    try {
+        for(const k of ' #optionsfull\n>>>>>>e\n7\n')await session.step(k);
+        for(let i=0;i<25;i++)for(const k of '#junk'+i+'\n')await session.step(k);
+        const save=await session.exportLivesnap();
+        assert.deepEqual(save.game.parts.global.extensions['org.nethack.config-options'],{names:[],parsed:true});
+        ({session:copy}=await importLivesnap(save));
+        assert.deepEqual(await copy.exportLivesnap(),save);
+        let observation;
+        for(const k of '\x12\x1a#redo\n#optionsfull\n>>>>>>p\ng\n'){
+            observation=await session.step(k);
+            assert.deepEqual(await copy.step(k),observation);
+        }
+        assert.match(observation.screen.cells[0].map(c=>c.ch).join(''),/versinfo.*--More--/);
+        assert.deepEqual(await copy.step(' '),await session.step(' '));
+        save.game.parts.global.extensions['org.nethack.config-options'].parsed=false;
+        await assert.rejects(importLivesnap(save),/Invalid Livesnap configured options/);
+    } finally {await copy?.close();await session.close();}
+}
+
 // Silent changes survive after search replaces the menu in repeat history.
 for(const [keys,expected] of [['~',/^OPTIONS=!bgcolors$/m],['Obb\x1bs',/^OPTIONS=number_pad:1$/m],['Obf\x1bs',/^OPTIONS=number_pad:-1$/m],
     ['#optionsfull\n>>>>>a\nu\ns',/^OPTIONS=autounlock:/m],
