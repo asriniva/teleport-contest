@@ -1,5 +1,9 @@
 ## Active Phase II profile and validation
 
+**Map-description redraw on a hallucinated monster.** In the workspace JS port, `api.map.setDescription` repaints the buffered glyph through `setMapDescription` and then calls native `newsym` in `js/nethack/extension-map.js`. The historical entry below described only the first repaint. In the supplied Quendor save, a frozen gnome zombie placed at (31, 9) appeared as `M` after a redraw while the hero was hallucinating. Setting only the square's description in a climb callback changed the glyph to `@` and the display stream's remaining count from 252 to 251 relative to a control without the call. The complete core RNG states matched. Undo and Redo reproduced each full save, and reloading each save matched the next search and redraw. With a sober hero both runs showed `Z` and retained 256 display results. The kit's Map Operations section prescribes `newsym` and lists “0 RNG” for this operation. The private reference outcome for this combination is unverified. This entry corrects the earlier account of the existing runtime behavior.
+
+Five fresh macOS ARM64 C recordings of multi-input commands matched all 140 screens, 12,819 ordered RNG draws and four animation frames. The same C continuations matched after 14 discarded cross-floor detours and in 396 observations after 29 separate Livesnap imports. These checks cover inventory, engraving, map and options prompts.
+
 **Native DISPLAY field reads during Undo workloads.** In the workspace JS binding `js/nethack/bindings/display-direct.js`, the native game reads the scalar at its checked address with the backing heap's DataView. The previous typed-array wrapper selected a typed array by field width, checked alignment and could fall back to that same DataView. The new read uses the field's existing signedness and little-endian argument. Each call obtains the current heap view, including after growth. Byte-only callers continue to use their supplied memory accessor. This changes a JS field read used during map rendering. The Phase I normalized diff increases by 53 bytes.
 
 On ARM64 Darwin, all 16,800 parent/changed field comparisons agreed across 150 operations, varied alignment, pointer values, invalid addresses and heap growth. The adapter's 4,515 field checks and the 71 native display-value checks passed. The latter used the existing full-original-C asset fixture from a separate checkout. All 44 Linux C recordings matched on 11,405 screens, 805,880 ordered RNG draws and 1,423 animation frames. The Undo suite and all four kit example segments passed.
@@ -4824,8 +4828,8 @@ sequence and public score are unverified for this revision.
   Monsters, objects, traps and unexplored squares keep their native appearance.
   Animated frames may supply the originating square's landmark. `pager-lookup.js`
   and `js/ported/pager.js` supply the description to terrain farlook.
-  During play replacement repaints the current buffered glyph without rerolling
-  its appearance. Terrain, remembered glyphs and movement keep their native owners.
+  The buffered repaint itself preserves the glyph. The runtime setter also
+  calls `newsym`, which can reroll a covered hallucinated actor as described above.
 - `livesnap-export.js` and `livesnap-import.js` exchange these records under
   `ai.mazesofmenace.phase2.map-descriptions.v1`. The writer sorts positions
   by row and column. `do-lifecycle.js` forgets a deleted level's descriptions.
