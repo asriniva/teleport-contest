@@ -3,6 +3,7 @@ import './pure-js-probes/deny-wasm.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createStandaloneProgram} from '../js/nethack/program.js';
+import {winttyState} from '../js/nethack/bindings/wintty.js';
 const layouts=JSON.parse(fs.readFileSync('js/wasm/tu-layouts.json'));
 const {environment:env}=createStandaloneProgram({layouts,readKey(){throw Error('Unexpected input');}});
 const owners=[
@@ -59,4 +60,32 @@ for(const [name,owner,methods]of owners)for(const method of methods){
  bindings++;
 }
 assert.equal(bindings,25);assert.equal(dispatches,100);assert.equal(rejections,50);assert.equal(growths,1);
+
+// A failed frame must release its C locals before the next glyph.
+{
+    const entry = winttyState({moduleKey:env}).environments.get(layouts.wintty);
+    const token = entry.services.callbackPointer('tty_print_glyph');
+    const {nativeNamespace, nativeState} = entry.environment;
+    const original = nativeNamespace.tty_print_glyph;
+    const depth = env.transport.stackPosition(), level = nativeState.depth;
+    const glyph = () => env.nativeWindowCallbacks.printGlyphFrame(token, 3, 12, 5, 24, 2);
+    let invoked = 0;
+    try {
+        nativeNamespace.tty_print_glyph = (...args) => {
+            assert.equal(nativeState.depth, level + 1);
+            assert.deepEqual(args, [3, 12, 5, 24, 0, 2]);
+            env.transport.stackAlloc(64);
+            if (++invoked === 1) throw Error('interrupted glyph');
+        };
+        assert.throws(glyph, /interrupted glyph/);
+        assert.equal(env.transport.stackPosition(), depth);
+        assert.equal(nativeState.depth, level);
+        assert.equal(glyph(), true);
+        assert.equal(invoked, 2);
+    } finally {
+        nativeNamespace.tty_print_glyph = original;
+    }
+    assert.equal(env.transport.stackPosition(), depth);
+    assert.equal(nativeState.depth, level);
+}
 console.log('PASS: '+bindings+' production window bindings across8 owners, '+dispatches+' live dispatches, '+rejections+' invalid-pointer/signature rejections, verified callback-time growth, replacement, integer/boolean narrowing, full-width menu flags, pointers and stack preservation.');
