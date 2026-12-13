@@ -24,7 +24,8 @@ function validate(value, depth) {
         }
     }
     if (value === null || typeof value !== 'object') return;
-    for (const [key, child] of Object.entries(value)) {
+    for (const key of Object.keys(value)) {
+        const child = value[key];
         if (key === '__proto__' || (key === 'constructor' && child && Object.hasOwn(child, 'prototype')))
             throw new TypeError('Invalid extension state member ' + key);
         validate(key, depth);
