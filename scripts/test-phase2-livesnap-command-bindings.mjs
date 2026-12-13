@@ -208,17 +208,21 @@ for(const [layout,enter,leave,key,command] of [['vi','b','a','7','inventory'],
     } finally { await session.close();await copy?.close(); }
 }
 // A layout swap can cover an unbinding and later expose its assignment history.
-{
+for(const [layout,key,command,edits,next] of [
+    ['vi','z','nothing','Obf\x1b#optionsfull\n:bind keys\n\nay:search\n \x1b','b'],
+    ['vi','z','nothing','Obf\x1b#optionsfull\n:bind keys\n\naz:search\n \x1bObb\x1b#optionsfull\n:bind keys\n\nay:wait\n \x1b','a'],
+    ['vi with y-z swap','Y','wait','Obe\x1b#optionsfull\n:bind keys\n\naY:cast\n \x1b#optionsfull\n:bind keys\n\naZ:nothing: unbind\n \x1b','a']
+]){
     const input=structuredClone(record);
-    input.game.parts.global.gameplayFlags.commandBindings=[binding('z','nothing')];
+    Object.assign(input.game.parts.global.gameplayFlags,{directionKeyLayout:layout,commandBindings:[binding(key,command)]});
     const {session}=await importLivesnap(input);
     let copy;
     try{
-        play(session,'Obf\x1b#optionsfull\n:bind keys\n\nay:search\n \x1b');
+        play(session,edits);
         const saved=await session.exportLivesnap();
         ({session:copy}=await importLivesnap(saved));
         assert.deepEqual(await copy.exportLivesnap(),saved);
-        for(const k of 'Obb\x1bs\x1a#redo\n')assert.deepEqual(copy.step(k),session.step(k));
+        for(const k of 'Ob'+next+'\x1bs\x1a#redo\n')assert.deepEqual(copy.step(k),session.step(k));
         assert.deepEqual(await copy.exportLivesnap(),await session.exportLivesnap());
     }finally{await session.close();await copy?.close();}
 }

@@ -391,12 +391,11 @@ export function readOptions(env, extensions, toggles) {
             const affected=new Set(), changes=[...env.commandBindingChanges].sort(([a],[b])=>a-b);
             for(const [byte,change] of changes){
                 const paired=pairedLayoutKey(byte,change.layout,env.commandBindingLayout(byte)), state=extensions[coveredBindingsExtension];
-                // Digit pairs can lose their history before either key is cleared.
-                // Meta-digits lose their backup in the shared rush slot. Replaying a public
-                // unbinding must not create paired assignment history for them.
-                const partner=change.original && (!change.command && !keypadDirections.includes(byte-128)
-                    || keypadDirections.includes(byte)) && pairedLayoutKey(byte);
-                if(partner && env.commandBindingChanges.has(partner)){
+                // A layout swap can hide either ASCII assignment, even when only one key changed.
+                // Meta-digits lose their backup in the shared rush slot.
+                const partner=pairedLayoutKey(byte);
+                if(partner && (byte<128 || change.original && !change.command
+                    && !keypadDirections.includes(byte-128) && env.commandBindingChanges.has(partner))){
                     affected.add(byte);affected.add(partner);continue;
                 }
                 if(!paired || !change.command || state?.covered?.some(r=>r.byte===byte) || state?.released?.some(r=>r.byte===byte && r.original!==undefined))continue;
@@ -597,8 +596,9 @@ export function writeOptions(env,saved,extensions) {
             if(bindingState.assignments){
                 const affected=new Set();
                 for(const {byte,layout,command,original} of bindingState.assignments){
-                    const partner=original!=='nothing' && (command==='nothing' || keypadDirections.includes(byte)) && pairedLayoutKey(byte);
-                    if(partner && bindingState.assignments.some(r=>r.byte===partner)){
+                    const partner=pairedLayoutKey(byte);
+                    if(partner && (byte<128 || original!=='nothing' && command==='nothing'
+                        && bindingState.assignments.some(r=>r.byte===partner))){
                         affected.add(byte);affected.add(partner);continue;
                     }
                     const paired=pairedLayoutKey(byte,layout,env.commandBindingLayout(byte));
