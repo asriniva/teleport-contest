@@ -1,7 +1,19 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createSession, importLivesnap } from '../phase2-adapter.mjs';
+import { createStandaloneEnvironment } from '../js/nethack/environment.js';
 const saved=JSON.parse(fs.readFileSync('phase2/example/quendor.livesnap.json'));
+// The final artifact ID fits in a signed byte. Only artilist needs a trailing sentinel.
+for (const count of [94, 95]) {
+    const env = createStandaloneEnvironment({extensionTypeCounts: {artifact: count}});
+    for (const [name, type, length] of [
+        ['artilist', 'struct artifact', 35], ['artiexist', 'struct arti_info', 34], ['artidisco', 'short', 33]
+    ]) {
+        const allocate = () => env.allocateGlobal(name, env.ctypes.size(type) * length);
+        if (count === 94) assert.equal(env.extensionTableLengths.get(allocate()).length, length + count);
+        else assert.throws(allocate, /Invalid extension artifact table size/);
+    }
+}
 for(const [from,to,error] of [
     ["like: 'large box'","like: 'heavy iron ball'",/Invalid object prototype heavy iron ball/],
     ["like: 'large box'","like: 'sack'",/Only a box/],
