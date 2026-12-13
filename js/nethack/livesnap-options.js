@@ -392,7 +392,10 @@ export function readOptions(env, extensions, toggles) {
             for(const [byte,change] of changes){
                 const paired=pairedLayoutKey(byte,change.layout,env.commandBindingLayout(byte)), state=extensions[coveredBindingsExtension];
                 // Digit pairs can lose their history before either key is cleared.
-                const partner=change.original && (!change.command || keypadDirections.includes(byte)) && pairedLayoutKey(byte);
+                // Meta-digits lose their backup in the shared rush slot. Replaying a public
+                // unbinding must not create paired assignment history for them.
+                const partner=change.original && (!change.command && !keypadDirections.includes(byte-128)
+                    || keypadDirections.includes(byte)) && pairedLayoutKey(byte);
                 if(partner && env.commandBindingChanges.has(partner)){
                     affected.add(byte);affected.add(partner);continue;
                 }
