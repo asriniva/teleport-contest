@@ -393,6 +393,14 @@ export function readOptions(env, extensions, toggles) {
                 const paired=pairedLayoutKey(byte,change.layout,env.commandBindingLayout(byte)), state=extensions[coveredBindingsExtension];
                 // A layout swap can hide either ASCII assignment, even when only one key changed.
                 // Meta-digits lose their backup in the shared rush slot.
+                // A keypad rebind can retain the original vi movement command.
+                if(i.num_pad && change.layout==='keypad' && viDirections.includes(byte) && change.command
+                    && env.alternateCommandBindings?.get(byte)===change.command){
+                    const key=env.memory.readString(Number(env.resolve('key2txt')(byte,buf)));
+                    if(out.commandBindings?.some(row=>row.key===key && row.command===nameOf(change.command))){
+                        affected.add(byte);continue;
+                    }
+                }
                 const partner=pairedLayoutKey(byte);
                 if(partner && (byte<128 || change.original && !change.command
                     && !keypadDirections.includes(byte-128) && env.commandBindingChanges.has(partner))){
@@ -596,6 +604,9 @@ export function writeOptions(env,saved,extensions) {
             if(bindingState.assignments){
                 const affected=new Set();
                 for(const {byte,layout,command,original} of bindingState.assignments){
+                    if(i.num_pad && layout==='keypad' && viDirections.includes(byte)
+                        && env.alternateCommandBindings?.get(byte)===address(command)
+                        && bytes.get(byte)?.split('(')[0]===command){affected.add(byte);continue;}
                     const partner=pairedLayoutKey(byte);
                     if(partner && (byte<128 || original!=='nothing' && command==='nothing'
                         && bindingState.assignments.some(r=>r.byte===partner))){

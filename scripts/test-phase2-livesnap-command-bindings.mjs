@@ -209,6 +209,7 @@ for(const [layout,enter,leave,key,command] of [['vi','b','a','7','inventory'],
 }
 // A layout swap can cover an unbinding and later expose its assignment history.
 for(const [layout,key,command,edits,next] of [
+    ['vi','h','help','Obe\x1b#optionsfull\n:bind keys\n\nah:help\n \x1b','f\x1bObc'],
     ['vi','z','nothing','Obf\x1b#optionsfull\n:bind keys\n\nay:search\n \x1b','b'],
     ['vi','z','nothing','Obf\x1b#optionsfull\n:bind keys\n\naz:search\n \x1bObb\x1b#optionsfull\n:bind keys\n\nay:wait\n \x1b','a'],
     ['vi with y-z swap','Y','wait','Obe\x1b#optionsfull\n:bind keys\n\naY:cast\n \x1b#optionsfull\n:bind keys\n\naZ:nothing: unbind\n \x1b','a']
