@@ -613,7 +613,7 @@ function matchBackreferences(root, bytes, flags) {
   function advance(node, states, atEnd = false) {
     if (node.kind === 'concat') {
       const parts = node.parts;
-      // Only a final group or alternative inherits the enclosing end anchor.
+      // A group before an optional final character can also reach the end anchor.
       const anchored = node === root && parts.at(-1).assertion === 'eol';
       const end = anchored ? parts.length - 1 : atEnd ? parts.length : -1;
       const suffix = charRepeat(parts[end - 1])?.child;
@@ -633,9 +633,11 @@ function matchBackreferences(root, bytes, flags) {
             add(result, bytes.length, []);
             return result;
           }
-          if (i + (charRepeat(parts[i + 1], true) ? 2 : 1) === last) return result;
+          // A following optional character can still consume input after this group.
+          if (atEnd !== 'optional' && i + (charRepeat(parts[i + 1], true) ? 2 : 1) === last) return result;
         }
-        states = advance(part, states, i === end - 1);
+        const ending = suffix && i === end - 2 ? 'optional' : i === end - 1 && (anchored || atEnd);
+        states = advance(part, states, ending);
         if (!states.size) break;
       }
       return states;
