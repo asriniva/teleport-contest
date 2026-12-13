@@ -44,8 +44,12 @@ function copyRngState(state) {
     return {...state, rnglist};
 }
 
-function trackAllocations(memory, live = new Map(memory.live),
-    sizes = Uint32Array.from(live.values(), block => block.size)) {
+function trackAllocations(memory, live = new Map(memory.live), sizes) {
+    if (!sizes) {
+        sizes = new Uint32Array(live.size);
+        let i = 0;
+        for (const block of live.values()) sizes[i++] = block.size;
+    }
     return memory.commandAllocationChanges = { live, sizes, added: new Set(), resized: new Map() };
 }
 
