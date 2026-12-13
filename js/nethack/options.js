@@ -253,6 +253,8 @@ export function enableOptions(environment, layouts) {
                     pickup_burden:f.pickup_burden, dropped_nopick:f.nopick_dropped, pickup_thrown:f.pickup_thrown,
                     pickup_stolen:f.pickup_stolen, price_quotes:flags.pricequotes, cmdassist:flags.cmdassist,
                     fireassist:flags.fireassist, autodig:f.autodig, autoopen:f.autoopen, autoquiver:f.autoquiver,
+                    customcolors:flags.customcolors, customsymbols:flags.customsymbols, hitpointbar:flags.wc2_hitpointbar,
+                    hilite_pet:flags.wc_hilite_pet, hilite_pile:flags.hilite_pile, showrace:f.showrace, sparkle:f.sparkle,
                     pushweapon:f.pushweapon, time:f.time, showexp:f.showexp, color:flags.wc_color
                 });
                 const configured = menu(pad), duration = flags.hilite_delta;
@@ -261,6 +263,8 @@ export function enableOptions(environment, layouts) {
                     let changes;
                     const now = menu(layout());
                     for (const name in configured) if (now[name] !== configured[name]) (changes ??= {})[name] = true;
+                    // Setting petattr also changes highlighting without selecting hilite_pet.
+                    if (changes?.petattr) delete changes.hilite_pet;
                     return changes;
                 };
                 environment.changedConfigOptions = repeated => optionNames.filter((name,i) =>

@@ -333,6 +333,7 @@ export function readPresentation(env,history,screen) {
 export function writeDisplayFlags(env,i,presentation) {
     const d=presentation?.displayOptions??{},map=presentation?.mapWindow??{};
     optionFlags(i,d,displayFlags,true);
+    optionFlags(i,map,mapFlags,true);
     const style=map.coordinateDisplay??'none';
     i.getpos_coords=Object.entries(coordStyles).find(([,key])=>key===style)[0].charCodeAt(0);
     i.wc2_petattr=attrs.indexOf(map.petHighlightAttribute??'inverse');
@@ -424,7 +425,6 @@ export function writePresentation(env, presentation, global, writeSlot) {
     const d=presentation?.displayOptions??{},map=presentation?.mapWindow??{};
     i.perminv_mode=inventoryModes.indexOf(d.persistentInventoryMode??'none');
     (d.warningCodePoints??warningDefaults).forEach((value,n)=>{G('gw').warnsyms[n]=value;});
-    optionFlags(i,map,mapFlags,true);
     i.getloc_filter=['none','view','area'].indexOf(map.locationFilter??'none');
     const call=(name,...args)=>env.resolve(name)(...args);
     const rogue=G('svd').dungeon_topology.d_rogue_level, uz=G('u','struct you').uz;
