@@ -328,6 +328,17 @@ assert.deepEqual(returned.order,['a','b']);
 assert.equal(returned.next(),11);
 assert.deepEqual((await open(separated)).order,[1,5]);
 
+// A pending import runs the tree it received. A later load sees the edited file.
+const edited = {id:'editing',entry:'index.mjs',files:{'index.mjs':'export const original = 1;'}};
+const pending = buildExtensionImports([edited]);
+edited.files['index.mjs'] = 'export const changed = 2; const original = 3;';
+assert.deepEqual(Object.keys((await pending).get('editing')), ['original']);
+for (let i = 0; i < 2; i++) {
+    const loaded = await open(edited);
+    assert.deepEqual(Object.keys(loaded), ['changed']);
+    assert.equal(loaded.changed, 2);
+}
+
 // A destructuring write to an exported function must update live imports.
 const changing = {id:'scope',entry:'index.mjs',files:{
     'index.mjs':"import { value, change } from './lib.mjs'; export function run(){ const a=value();change();return [a,value()]; }",
