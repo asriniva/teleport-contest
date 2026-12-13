@@ -1090,7 +1090,7 @@ for (const [configured, saved, shown] of [
         assert.deepEqual(await session.exportLivesnap(), after);
     } finally { await session.close(); }
 }
-for (const [configured, portable] of [['Hero🌙', 'Hero🌙'], ['N'.repeat(28)+'🌙Z', 'N'.repeat(28)+'�']]) {
+for (const [configured, portable] of [['Hero🌙', 'Hero🌙'], ['N'.repeat(30)+'é', 'N'.repeat(30)+'�'], ['N'.repeat(28)+'🌙Z', 'N'.repeat(28)+'�']]) {
     const config = {...base.config, nethackrc: 'OPTIONS=name:'+configured+',role:Rogue,race:human,gender:female,align:chaotic,!tutorial,!legacy\n'};
     const running = await createSession(config);
     try {
@@ -1099,12 +1099,13 @@ for (const [configured, portable] of [['Hero🌙', 'Hero🌙'], ['N'.repeat(28)+
         assert.equal(start.phase, 'command');
         const saved = await running.session.exportLivesnap();
         assert.equal(saved.game.parts.global.player.name, portable);
+        assert.equal(saved.game.parts.global.extensions['org.nethack.message-history-bytes'],undefined);
         const fresh = await importLivesnap(saved);
         try {
             assert.deepEqual(fresh.observation.screen, start.screen);
             assert.deepEqual(await fresh.session.exportLivesnap(), saved);
             if (configured !== portable) {
-                for (const key of 'Sy ') assert.deepEqual(await fresh.session.step(key), await running.session.step(key));
+                for (const key of '\x10\x10 \x1b#chronicle\n \x1bSy ') assert.deepEqual(await fresh.session.step(key), await running.session.step(key));
             }
         } finally { await fresh.session.close(); }
     } finally { await running.session.close(); }

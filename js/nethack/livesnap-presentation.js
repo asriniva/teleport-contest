@@ -163,12 +163,23 @@ function restoreStatusHighlights(env,G,saved) {
 export const messageBytesExtension = 'org.nethack.message-history-bytes';
 export const wishBytesExtension = 'org.nethack.wish-history-bytes';
 
+// allmain copies the byte-limited plname into the greeting and first log entry.
+function historySpelling(env,G,text,extension) {
+    const bytes=encodeNativeText(text);
+    if(extension!==messageBytesExtension || !text.includes('\uFFFD'))return bytes;
+    const raw=env.memory.readString(G('svp').plname.address), name=decodeNativeText(raw);
+    if(name.endsWith('\uFFFD') && (text.includes(' '+name+', welcome to NetHack!')
+        || (text.startsWith(name+' the ') && text.endsWith(' entered the dungeon'))))
+        return bytes.replace(encodeNativeText(name),()=>raw);
+    return bytes;
+}
+
 export function readHistory(env, extensions = {}) {
     const G=gameGlobals(env), owner=nativeStateFor(env), {window:w,pointer}=tty(env);
     const moves=owner.toplHistory.moves, capacity=Number(w.rows), cursor=Number(w.maxrow);
     function historyText(bytes, key, extension = messageBytesExtension) {
         const text=decodeNativeText(bytes);
-        if(text.includes('\uFFFD') && encodeNativeText(text)!==bytes)
+        if(text.includes('\uFFFD') && historySpelling(env,G,text,extension)!==bytes)
             (extensions[extension]??={})[key]=Array.from(bytes,ch=>ch.charCodeAt(0));
         return text;
     }
@@ -314,7 +325,7 @@ export function writePresentation(env, presentation, global, writeSlot) {
     const {window:w,display,pointer}=tty(env), h=global.history;
     function historyBytes(text, key, extension = messageBytesExtension) {
         const raw=global.extensions?.[extension]?.[key];
-        return raw ? String.fromCharCode(...raw) : encodeNativeText(text);
+        return raw ? String.fromCharCode(...raw) : historySpelling(env,G,text,extension);
     }
     writeWishHistory(env,(h.wishHistory??[]).map((text,i)=>historyBytes(text,i,wishBytesExtension)));
     env.enableMthrowu().context.do_not_annoy=BigInt(h.returningWeaponMessageCooldownMove??0);
