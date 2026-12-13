@@ -707,11 +707,14 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     }
 
     function preferReplayPoint() {
-        if (rebuildSave || !checkedRead?.park || checkedRead.offset - nextKey < 128) return false;
+        if (rebuildSave || !checkedRead?.park || checkedRead.offset - nextKey < (knownSelection ? 80 : 128)) return false;
         const target = checkedRead.offset;
         const point = replayPointForInput();
         return point && point.prefix.length <= target && (point.exportToken === history[position].exportToken
-            || (knownSelection && point.prefix.length - nextKey >= 256));
+            || (knownSelection && (point.prefix.length - nextKey >= 256
+                // Replaying several level changes can cost more than loading the newer checkpoint.
+                || extensionCalls.slice(extensionIndex, point.extensionIndex)
+                    .filter(call => call.key === 'event:level_travel').length >= 3)));
     }
 
     function restart() { return runHistoricalCommands(restartNative); }

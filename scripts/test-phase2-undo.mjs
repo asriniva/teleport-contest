@@ -346,6 +346,28 @@ async function navigate(session, keys) {
     for (const key of keys) result = await session.step(key);
     return result;
 }
+// A partial Redo across multiple departures must rebuild the same uncached save as direct play.
+{
+    async function crossing(rewind) {
+        const {session} = await importLivesnap(quendor,{...quendor.config,historyLimit:120});
+        try {
+            let anchor, target;
+            for (const floor of [6,7,8,5,9,4,7,5,8]) {
+                let view = await navigate(session,'\x16'+floor+'\n');
+                while (view.phase === 'prompt') view = await session.step(' ');
+                target = await navigate(session,'\x12'.repeat(11));
+                anchor ??= target;
+            }
+            if (rewind) {
+                await navigate(session,'\x12'.repeat(12));
+                restored(await navigate(session,'108'+ctrlZ),anchor);
+                restored(await navigate(session,'#redo 96\n'),target);
+            }
+            return await session.exportLivesnap();
+        } finally { await session.close(); }
+    }
+    assert.deepEqual(await crossing(true),await crossing(false));
+}
 // Only the floor change can capture an early checkpoint. Both discarded trips must leave the same branch.
 {
     async function branch(trip) {
