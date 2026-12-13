@@ -299,6 +299,12 @@ export function readOptions(env, extensions, toggles) {
             const at=active.get(byte), command=at && pointer(at+fields.cmd.offset);
             if(command && tracked.get(byte)?.command!==command)tracked.set(byte,{command});
         }
+        // Releasing a Y/Z backup can also replace the normal z command after a later rebind.
+        if(i.num_pad || !(i.num_pad_mode&1))for(const byte of [26,90,122]){
+            const at=active.get(byte), command=at && pointer(at+fields.cmd.offset);
+            if(command && !view.getUint8(at+fields.userbind.offset) && view.getUint8(command+commandFields.key.offset)!==byte
+                && tracked.get(byte)?.command!==command)tracked.set(byte,{command});
+        }
         for(const [byte,original] of env.alternateCommandBindings??[])
             if(!active.has(byte) && !tracked.has(byte))tracked.set(byte,{original});
         for(const [byte,change] of [...tracked].sort(([a],[b])=>a-b)){
@@ -475,9 +481,10 @@ export function writeOptions(env,saved,extensions) {
                     if(!cmd || ((commands.get(command)&16384) ? bytes.has(byte) : bytes.get(byte)!==command))
                         throw Error('Invalid released command binding');
                     call('cmdbind_add',byte,cmd,0);
-                    // The standard Y/Z fallback describes a layout default, not a user assignment.
+                    // A released Y/Z backup can outlive the explicit assignment that created it.
                     if(original===undefined){
-                        if(!i.num_pad && !(i.num_pad_mode&1))throw Error('Invalid released layout default');
+                        const swapped=Boolean(i.num_pad_mode&1);
+                        if(!i.num_pad && swapped!==[25,89,121].includes(byte))throw Error('Invalid released layout default');
                         // The same byte may still own a change hidden on its swapped partner.
                         if(!bindingState.covered?.some(c=>c.byte===byte))changes.delete(byte);
                         continue;

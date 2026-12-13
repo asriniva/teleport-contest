@@ -291,4 +291,18 @@ for(const [key,command,route] of [['z','inventory','fb'],['Z','search','fd'],['9
         await assert.rejects(importLivesnap(saved),/Invalid rule pattern bytes/);
     } finally {game.session.close();}
 }
+// A layout can uncover a saved command after the user has rebound its movement key.
+{
+    const config={...record.config,nethackrc:record.config.nethackrc+'OPTIONS=number_pad:1\nBIND=y:nothing,z:search\n'};
+    const {session}=await createSession(config);
+    let copy;
+    try {
+        play(session,' Obf\x1bObb\x1bObf\x1b#optionsfull\n:bind keys\n\naz:adjust\n \x1bObb\x1b');
+        const saved=await session.exportLivesnap();
+        assert.ok(saved.game.parts.global.gameplayFlags.commandBindings.some(b=>b.key==='z' && b.command==='search'));
+        ({session:copy}=await importLivesnap(saved));
+        assert.deepEqual(await copy.exportLivesnap(),saved);
+        for(const key of '?j'+' '.repeat(9)+'&z z\x12')assert.deepEqual(copy.step(key),session.step(key));
+    } finally {await session.close();await copy?.close();}
+}
 console.log('Livesnap command overrides, menu and special keys, unbinding, checkpoints and validation passed.');
