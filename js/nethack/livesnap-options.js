@@ -195,13 +195,14 @@ export function undoKeyBindings(env, saved) {
 }
 
 function pairedLayoutKey(byte, before, after) {
+    const ascii=byte & 127;
     if ((before==='vi swapped y/z')!==(after==='vi swapped y/z')) {
-        if ([25,89,121].includes(byte)) return byte+1;
-        if ([26,90,122].includes(byte)) return byte-1;
+        if ([25,89,121].includes(ascii)) return byte+1;
+        if ([26,90,122].includes(ascii)) return byte-1;
     }
     if ((before==='phone digit')===(after==='phone digit')) return 0;
-    if(byte>=49 && byte<=51)return byte+6;
-    if(byte>=55 && byte<=57)return byte-6;
+    if(ascii>=49 && ascii<=51)return byte+6;
+    if(ascii>=55 && ascii<=57)return byte-6;
     return 0;
 }
 
@@ -321,6 +322,10 @@ export function readOptions(env, extensions, toggles) {
             let command='nothing';
             if(cmd){
                 const explicit=view.getUint8(at+fields.userbind.offset);
+                // Leaving QWERTZ can put the explicit stock Z binding back on its own key.
+                // Its user flag and list position are already retained in bindingOrder.
+                if(explicit && change.layout==='vi swapped y/z' && env.commandBindingLayout(byte)==='vi'
+                    && [26,90,122].includes(byte) && view.getUint8(cmd+commandFields.key.offset)===byte)continue;
                 // Restoring a covered key clears its native userbind flag.
                 if(cmd===change.original || (explicit ? view.getUint8(cmd+commandFields.key.offset)!==byte
                     : cmd!==change.command || coveredKeys.has(byte)))continue;

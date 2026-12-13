@@ -215,6 +215,8 @@ for(const [initial,enter,leave,bindings] of [
     ['numeric keypad','f','b',[binding('y','inventory')]],
     ['numeric keypad','f','b',[binding('y','toggle(autopickup)'),binding('z','toggle(verbose)')]],
     ['vi with y-z swap','a','f',[binding('y','search'),binding('z','inventory')]],
+    ['phone keypad with pc compatibility','f','a',[binding('M-y','search'),binding('M-z','inventory')]],
+    ...['a','b'].map(layout=>['vi with y-z swap',layout,'c',[binding('y','zap'),binding('z','inventory')]]),
     ['vi','b','a',[binding('b','nothing'),binding('i','nothing')]],
     ['numeric keypad','a','b',[binding('1','nothing')]],
     ['numeric keypad with pc compatibility','a','c',[binding('M-0','nothing')]],
