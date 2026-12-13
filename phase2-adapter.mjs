@@ -708,15 +708,16 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
 
     function preferReplayPoint() {
         if (rebuildSave || !checkedRead?.park) return false;
-        const target = checkedRead.offset;
-        const distant = target - nextKey >= (knownSelection ? 80 : 128);
-        if (!distant && !knownSelection) return false;
         const point = replayPointForInput();
-        return point && point.prefix.length <= target && ((distant && point.exportToken === history[position].exportToken)
-            || (knownSelection && (point.prefix.length - nextKey >= 256
-                // Replaying several level changes can cost more than loading the newer checkpoint.
-                || extensionCalls.slice(extensionIndex, point.extensionIndex)
-                    .filter(call => call.key === 'event:level_travel').length >= 3)));
+        if (!point || point.prefix.length > checkedRead.offset) return false;
+        const skipped = point.prefix.length - nextKey;
+        // Base checkpoints are spaced by input count. Skip a full interval even
+        // when the target lies between two checkpoints.
+        if (!knownSelection) return skipped >= 128;
+        return skipped >= 256 || (skipped >= 80 && point.exportToken === history[position].exportToken)
+            // Replaying several level changes can cost more than loading the newer checkpoint.
+            || extensionCalls.slice(extensionIndex, point.extensionIndex)
+                .filter(call => call.key === 'event:level_travel').length >= 3;
     }
 
     function restart() { return runHistoricalCommands(restartNative); }

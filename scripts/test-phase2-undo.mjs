@@ -347,20 +347,21 @@ async function navigate(session, keys) {
     return result;
 }
 // A partial Redo across multiple departures must rebuild the same uncached save as direct play.
-{
+for (const [record, padding] of [[quendor,'\x12'], [baseRecord,'#foo\n']]) {
     async function crossing(rewind) {
-        const {session} = await importLivesnap(quendor,{...quendor.config,historyLimit:120});
+        const {session} = await importLivesnap(record,{...record.config,historyLimit:120});
         try {
             let anchor, target;
             for (const floor of [6,7,8,5,9,4,7,5,8]) {
                 let view = await navigate(session,'\x16'+floor+'\n');
                 while (view.phase === 'prompt') view = await session.step(' ');
-                target = await navigate(session,'\x12'.repeat(11));
+                target = await navigate(session,padding.repeat(11));
                 anchor ??= target;
             }
             if (rewind) {
                 await navigate(session,'\x12'.repeat(12));
                 restored(await navigate(session,'108'+ctrlZ),anchor);
+                if (record === baseRecord) await session.exportLivesnap();
                 restored(await navigate(session,'#redo 96\n'),target);
             }
             return await session.exportLivesnap();
