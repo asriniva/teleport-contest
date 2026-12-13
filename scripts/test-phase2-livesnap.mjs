@@ -682,9 +682,15 @@ for (const [type, field] of [['dagger','enchantment'], ['wand of light','charges
         row.rooms = [{room,seen:true}];
         await assert.rejects(importLivesnap(record), /overview room slot/);
     }
-    row.rooms = [{room:'room:81',seen:true}];
+    row.rooms = [{room:'room:41',untended:true},{room:'room:81',seen:true},{room:'room:41',seen:true}];
+    await assert.rejects(importLivesnap(record), /duplicate overview room slot/);
+    row.rooms.pop();
     const {session} = await importLivesnap(record);
-    try { assert.deepEqual((await session.exportLivesnap()).game.parts.global.knowledge.levelOverview['level:1'], row); }
+    try {
+        await session.step('\x12');
+        await session.step('\x1a');
+        assert.deepEqual((await session.exportLivesnap()).game.parts.global.knowledge.levelOverview['level:1'], row);
+    }
     finally { await session.close(); }
 }
 {

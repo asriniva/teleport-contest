@@ -246,6 +246,7 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
     }
     for (const [id, row] of Object.entries(overview)) {
         requireValue(own(generated,id) && row.level === id, 'inconsistent overview level ' + id);
+        if (row.rooms) requireValue(new Set(row.rooms.map(r => r.room)).size === row.rooms.length, 'duplicate overview room slot');
         requireValue(!row.customName?.includes('\0'), 'level annotation contains NUL');
         requireValue(row.features.altarAlignment !== 'unaligned', 'overview altar alignment');
         const shop = row.features.shopType;
