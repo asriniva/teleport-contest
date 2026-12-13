@@ -26,6 +26,7 @@ const northwestKeys=[25,89,121];
 const emptyDirection=(i,byte)=>!i.num_pad && keypadDirections.includes(byte&127)
     || (i.num_pad || (i.num_pad_mode&1)) && northwestKeys.includes(byte);
 export const viDirections=[...'bhjklnu'].flatMap(ch=>[ch.charCodeAt(0),ch.toUpperCase().charCodeAt(0),ch.charCodeAt(0)&31]);
+export const directionBinding=byte=>viDirections.includes(byte) || keypadDirections.includes(byte);
 const layouts=['numeric keypad','numeric keypad with pc compatibility','phone keypad','phone keypad with pc compatibility'];
 const invertModes=['toggle every row','skip protected rows when selecting','never toggle protected rows'];
 const crashTextOptions = ['crash_email','crash_name'];
@@ -293,7 +294,7 @@ export function readOptions(env, extensions, toggles) {
         const remember=(kind,byte,command,change,swapped=false)=>{
             const state=extensions[coveredBindingsExtension]??={};
             (state[kind]??=[]).push({byte,command,...change.original!==undefined&&{original:nameOf(change.original),layout:change.layout},
-                ...swapped&&{swapped},...kind==='assignments' && viDirections.includes(byte) && change.moved && {moved:true}});
+                ...swapped&&{swapped},...kind==='assignments' && change.moved && directionBinding(byte) && {moved:true}});
         };
         const coveredKeys=new Set();
         if(extensions)for(const [byte,change] of [...tracked].sort(([a],[b])=>a-b)){
@@ -367,8 +368,9 @@ export function readOptions(env, extensions, toggles) {
                 if(explicit && env.commandBindingLayout(byte)==='vi'
                     && [26,90,122].includes(byte) && view.getUint8(cmd+commandFields.key.offset)===byte)continue;
                 // Restoring a covered key clears its native userbind flag.
-                const releasedKeypad=!explicit && i.num_pad && viDirections.includes(byte) && change.moved
-                    && change.layout==='keypad' && cmd!==env.alternateCommandBindings?.get(byte);
+                const releasedKeypad=!explicit && change.moved && cmd!==env.alternateCommandBindings?.get(byte)
+                    && (i.num_pad && viDirections.includes(byte) && change.layout==='keypad'
+                        || !i.num_pad && keypadDirections.includes(byte) && change.layout==='vi');
                 if(cmd===change.original && !releasedKeypad || (explicit ? view.getUint8(cmd+commandFields.key.offset)!==byte
                     : cmd!==change.command || coveredKeys.has(byte)))continue;
                 command=env.memory.readString(pointer(cmd+commandFields.ef_txt.offset));
@@ -396,7 +398,7 @@ export function readOptions(env, extensions, toggles) {
             for(const [byte,change] of changes){
                 const paired=pairedLayoutKey(byte,change.layout,env.commandBindingLayout(byte)), state=extensions[coveredBindingsExtension];
                 // Layout changes can cover both the original command and its position in the binding list.
-                if(change.moved && viDirections.includes(byte)){affected.add(byte);continue;}
+                if(change.moved && !pairedLayoutKey(byte) && directionBinding(byte)){affected.add(byte);continue;}
                 // A layout swap can hide either ASCII assignment, even when only one key changed.
                 // Meta-digits lose their backup in the shared rush slot.
                 // A keypad rebind can retain the original vi command.
@@ -609,7 +611,7 @@ export function writeOptions(env,saved,extensions) {
             if(bindingState.assignments){
                 const affected=new Set();
                 for(const {byte,layout,command,original,moved} of bindingState.assignments){
-                    if(moved && viDirections.includes(byte)){affected.add(byte);continue;}
+                    if(moved && !pairedLayoutKey(byte) && directionBinding(byte)){affected.add(byte);continue;}
                     if(i.num_pad && layout==='keypad' && viDirections.includes(byte)
                         && (env.alternateCommandBindings?.get(byte)===address(command) || order?.moved?.includes(byte) && original===command)
                         && bytes.get(byte)?.split('(')[0]===command){affected.add(byte);continue;}

@@ -261,6 +261,19 @@ for(const [setup,after] of [
         assert.deepEqual(await copy.exportLivesnap(),saved);
     }finally{await session.close();await copy?.close();}
 }
+// Releasing a keypad direction in vi mode can expose the earlier assignment.
+{
+    const {session}=await importLivesnap(record), bind9=command=>bindMenu+'9:'+command+'\n \x1b';
+    let copy;
+    try{
+        play(session,'Obb\x1b'+bind9('nothing: unbind')+'Obb\x1bOba\x1b'+bind9('search')+'Obc\x1b'
+            +bind9('zap')+'Oba\x1b'+bind9('search')+'Obe\x1bObf\x1b');
+        const saved=await session.exportLivesnap();
+        ({session:copy}=await importLivesnap(saved));
+        assert.deepEqual(await copy.exportLivesnap(),saved);
+        for(const key of bindMenu+'9\x1b\x1b\x1bs\x1a#redo\n')assert.deepEqual(copy.step(key),session.step(key));
+    }finally{await session.close();await copy?.close();}
+}
 // An unbound member of a reassigned pair keeps its history through later layout switches.
 {
     const input=structuredClone(record), menu='#optionsfull\n:bind keys\n\n';
