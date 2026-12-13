@@ -38,10 +38,17 @@ export function writeCrashOptions(env, state) {
 // Recall is oldest first. A pending confirmation can outlive the repeat command.
 export function menuToggles(env,{commandContext,history}) {
     let toggles = env.menuChanges?.(), messages = env.configuredOptionMessages;
-    for (const entry of [...(history.messages ?? []), history.pendingMessage]) {
+    const entries=[...(history.messages ?? []), history.pendingMessage];
+    for (const [index,entry] of entries.entries()) {
         if (!entry) continue;
-        // getlin echoes have no move. Only the prompt identifies a menu, never the answer.
+        // getlin echoes have no move. Do not treat typed text as a confirmation.
         if (entry.move==null) {
+            // optfn_scores clears the old values even when it rejects the new ones.
+            if (/^Set scores to what\? ./.test(entry.text)) {
+                toggles ??= {};
+                if (!/^(Unknown scores parameter |Values for scores:)/.test(entries[index+1]?.text)) toggles.scores=true;
+            }
+            if (/^Set statushilites to what\? -?[0-9]+$/.test(entry.text)) (toggles ??= {}).statushilites=true;
             const prompt=/^What new (autopickup exception|menucolor|message) pattern\?/.exec(entry.text);
             if (prompt) {
                 const name={'autopickup exception':'autopickup exceptions',menucolor:'menu colors',message:'message types'}[prompt[1]];
@@ -49,12 +56,14 @@ export function menuToggles(env,{commandContext,history}) {
             }
             continue;
         }
-        if (!entry.text.includes(' option toggled ') && !entry.text.includes('idlecheckpoint')) continue;
+        if (!entry.text.includes(' option toggled ') && !entry.text.includes('idlecheckpoint') && !entry.text.includes('sortvanquished')) continue;
         for (const text of entry.text.split('  ')) {
             if (text==="There is no underlying support for 'idlecheckpoint' compiled in.") {
                 (toggles ??= {}).idlecheckpoint=false;
                 messages=false;
             }
+            if (/^'sortvanquished' (changed to|not changed, still) ".: .+"\.$/.test(text))
+                (toggles ??= {}).sortvanquished=true;
             const match=/^'([a-zA-Z_]+)' option toggled (on|off)\.$/.exec(text);
             if (match) {
                 (toggles ??= {})[match[1]]=match[2]==='on';

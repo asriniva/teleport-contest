@@ -110,8 +110,66 @@ for(const input of [" Oga>ruby  'bgcolors' option toggled off.\n\x1b\x1b   s",
     } finally {await copy?.close();await session.close();}
 }
 
+for (const setting of ['mention_decor','!mention_decor']) {
+    const {session}=await createSession({...base.config,nethackrc:base.config.nethackrc+'OPTIONS='+setting+'\n'});
+    let copy;
+    try {
+        await session.step(' ');
+        const saved=await session.exportLivesnap(), g=saved.game.parts.global;
+        assert.equal(!!g.gameplayFlags.mentionDecor,setting==='mention_decor');
+        assert.equal(g.extensions['org.nethack.config-options'],undefined);
+        ({session:copy}=await importLivesnap(saved));
+        assert.deepEqual(await copy.exportLivesnap(),saved);
+    } finally {await copy?.close();await session.close();}
+}
+
+// A deferred OPTIONS read keeps the first handler-only menu from redrawing.
+{
+    const {session}=await createSession(base.config);
+    let copy;
+    try {
+        await session.step(' ');
+        ({session:copy}=await importLivesnap(await session.exportLivesnap()));
+        for (const key of '#optionsfull\n>>>>>>p\n') assert.deepEqual(await copy.step(key),await session.step(key));
+        const selected=await session.step('g');
+        assert.deepEqual(await copy.step('g'),selected);
+        assert.match(selected.screen.cells[4].map(c=>c.ch).join(''),/b - \(not available\)/);
+        const done=await session.step('\n');
+        assert.equal(done.phase,'command');
+        assert.deepEqual(await copy.step('\n'),done);
+    } finally {await copy?.close();await session.close();}
+}
+{
+    const {session}=await createSession(base.config);
+    let copy;
+    try {
+        let obs;
+        for (const key of ' #optionsfull\n>>>>>>b\nb') obs=await session.step(key);
+        assert.equal(obs.screen.cells[6][4].attr,0);
+        const resumed=await importLivesnap(await session.exportLivesnap());
+        copy=resumed.session;
+        assert.deepEqual(resumed.observation.screen,obs.screen);
+        const redraw=await session.step('\x12');
+        assert.equal(redraw.screen.cells[6][4].attr,2);
+        assert.deepEqual(await copy.step('\x12'),redraw);
+    } finally {await copy?.close();await session.close();}
+}
+
 // Silent changes survive after search replaces the menu in repeat history.
 for(const [keys,expected] of [['~',/^OPTIONS=!bgcolors$/m],['Obb\x1bs',/^OPTIONS=number_pad:1$/m],['Obf\x1bs',/^OPTIONS=number_pad:-1$/m],
+    ['#optionsfull\n>>>>>a\nu\ns',/^OPTIONS=autounlock:/m],
+    ['#optionsfull\n>>>>>q\nC\ns',/^OPTIONS=paranoid_confirmation:/m],
+    ['#optionsfull\n>>>>>p\n$!)\ns',/^OPTIONS=packorder:/m],
+    ['#optionsfull\n>>>>>f\ni\nas',/^OPTIONS=disclose:/m],
+    ['#optionsfull\n>>>>>k\n0s',/^OPTIONS=menu_objsyms:none$/m],
+    ['#optionsfull\n>>>>>j\nb\nbs',/^OPTIONS=menu_headings:red/m],
+    ['#optionsfull\n>>>>>>b\nbs',/^OPTIONS=petattr:bold$/m],
+    ['#optionsfull\n>>>>>>h\n7top/2around/own\ns',/^OPTIONS=scores:7 top/m],
+    ['#optionsfull\n>>>>>>h\ng\ns',/^(?![\s\S]*OPTIONS=scores:)/],
+    ['#optionsfull\n>>>>>>p\ng\ns',/^OPTIONS=versinfo:3$/m],
+    ['#optionsfull\n>>>>>>k\nds',/^OPTIONS=sortvanquished:d$/m],
+    ['#optionsfull\n>>>>>>l\n8\ns',/^OPTIONS=statushilites:8$/m],
+    ['#optionsfull\n>>>>>>m\n3\ns',/^OPTIONS=statuslines:3$/m],
     ['#optionsfull\n>>>>>m\nts',/^OPTIONS=menustyle:/m],
     ['#optionsfull\n>>>>>n\ncs',/^OPTIONS=msg_window:/m],
     ['#optionsfull\n>>>>>>g\nws',/^OPTIONS=runmode:/m],

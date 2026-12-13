@@ -729,7 +729,7 @@ export function restoreLivesnap(program,saved,record,resumeModuleLoad=false) {
     program.commandState.turn.mvl_change=delayedShapeChanges.indexOf(global.history.pendingDelayedShapeChange ?? 'none');
     writeOptions(env,gameplayFlags,ext);
     const flags=G('iflags','struct instance_flags');
-    writeDisplayFlags(flags,saved.presentation);
+    writeDisplayFlags(env,flags,saved.presentation);
     const {toggles,messages}=menuToggles(env,global), map=ext[mapOptionsExtension];
     if (toggles || map) {
         const options=G('go');

@@ -235,6 +235,7 @@ export function enableOptions(environment, layouts) {
                 environment.configuredWizardOptions = readWizardOptions(environment);
                 const marks = environment.requireGlobal('options.opt_set_in_config');
                 const initial = memory.HEAPU8.slice(marks, marks + L.OPTCOUNT);
+                if (context.deferredDecor===true) initial[L.opt_mention_decor]=1;
                 const optionNames = context.readOptionNames();
                 const f = nativeViews.record('struct flag', environment.requireGlobal('flags'));
                 const fruitName = nativeViews.record('struct instance_globals_saved_p', environment.requireGlobal('svp')).pl_fruit.address;
@@ -242,6 +243,11 @@ export function enableOptions(environment, layouts) {
                 const menu = number_pad => ({
                     menustyle:f.menu_style, menuinvertmode:flags.menuinvertmode, msg_window:flags.prevmsg_window,
                     runmode:f.runmode, sortloot:f.sortloot, pile_limit:f.pile_limit, whatis_coord:flags.getpos_coords,
+                    autounlock:f.autounlock, paranoid_confirmation:f.paranoia_bits, versinfo:f.versinfo,
+                    suppress_alert:f.suppress_alert,
+                    disclose:memory.readString(f.end_disclose.address), packorder:memory.readString(f.inv_order.address),
+                    menu_objsyms:flags.menuobjsyms, menu_headings:[flags.menu_headings.color,flags.menu_headings.attr].join(),
+                    statuslines:flags.wc2_statuslines===3, petattr:flags.wc2_petattr,
                     number_pad, fruit:memory.readString(fruitName), pickup_types:memory.readString(f.pickup_types.address),
                     pickup_burden:f.pickup_burden, dropped_nopick:f.nopick_dropped, pickup_thrown:f.pickup_thrown,
                     pickup_stolen:f.pickup_stolen, price_quotes:flags.pricequotes, cmdassist:flags.cmdassist,
@@ -258,8 +264,15 @@ export function enableOptions(environment, layouts) {
                 environment.changedConfigOptions = () => optionNames.filter((_, i) => !initial[i] && memory.HEAPU8[marks+i]);
                 environment.restoreConfigOptions = (names,toggles) => {
                     const selected = new Set(names);
+                    const go = nativeViews.record('struct instance_globals_o', environment.requireGlobal('go'));
+                    // Deferred OPTIONS lines leave parseoptions in file mode until an interactive parse.
+                    go.opt_initial = go.opt_from_file;
                     memory.HEAPU8.set(initial, marks);
-                    for (const [i,name] of optionNames.entries()) if (selected.delete(name) || (!names && toggles?.[name]!=null)) memory.HEAPU8[marks+i]=1;
+                    for (const [i,name] of optionNames.entries()) if (selected.delete(name) || (!names && toggles?.[name]!=null)) {
+                        memory.HEAPU8[marks+i]=1;
+                        if (!memory.HEAPU8[optionTable+i*optionLayout.size+optionLayout.fields.has_handler.offset])
+                            go.opt_initial = go.opt_from_file = 0;
+                    }
                     if (selected.size) throw TypeError('Unknown Livesnap configured option');
                 };
                 environment.configuredCrashOptions = readCrashOptions(environment);
