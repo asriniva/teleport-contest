@@ -989,7 +989,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 for (const cache of [recentCommands, spacedCommands])
                     for (const prior of cache.keys()) if (prior.end > branchStart) cache.delete(prior);
                 while (history.length > position + 1) forgetPoint(history.pop());
-                if (alternateRuntime && !history.includes(alternateRuntime.point)) alternateRuntime = undefined;
+                if (alternateRuntime && ((alternateRuntime.scope && alternateRuntime.scope !== moduleScope)
+                    || !history.includes(alternateRuntime.point))) alternateRuntime = undefined;
                 branchStart = null;
                 redoRuntime = redoCalls = redoScope = undefined;
             }
