@@ -230,6 +230,24 @@ for(const [layout,key,command,edits,next] of [
         assert.deepEqual(await copy.exportLivesnap(),await session.exportLivesnap());
     }finally{await session.close();await copy?.close();}
 }
+// Releasing a vi direction can restore a different command from its keypad default.
+const bindN=command=>bindMenu+'N:'+command+'\n \x1b';
+for(const [setup,after] of [
+    [bindN('nothing: unbind')+bindN('#')+'Obd\x1b'+bindN('help')+'Oba\x1b'+bindN('wait')+'Obe\x1b',
+        bindN('help')+'Obf\x1bObd\x1b'],
+    [bindN('nothing: unbind')+bindN('help')+'Obc\x1b'+bindN('cast')+'Oba\x1b'+bindN('help')+'Obb\x1b'+bindN('cast')+'Oba\x1bObe\x1b','']
+]){
+    const {session}=await importLivesnap(record);
+    let copy;
+    try{
+        play(session,setup);
+        const saved=await session.exportLivesnap();
+        ({session:copy}=await importLivesnap(saved));
+        assert.deepEqual(await copy.exportLivesnap(),saved);
+        for(const k of after+'N\x1b\x1a#redo\n')assert.deepEqual(copy.step(k),session.step(k));
+        assert.deepEqual(await copy.exportLivesnap(),await session.exportLivesnap());
+    }finally{await session.close();await copy?.close();}
+}
 // An unbound member of a reassigned pair keeps its history through later layout switches.
 {
     const input=structuredClone(record), menu='#optionsfull\n:bind keys\n\n';

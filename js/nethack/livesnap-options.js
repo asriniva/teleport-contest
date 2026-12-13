@@ -292,7 +292,7 @@ export function readOptions(env, extensions, toggles) {
         const remember=(kind,byte,command,change,swapped=false)=>{
             const state=extensions[coveredBindingsExtension]??={};
             (state[kind]??=[]).push({byte,command,...change.original!==undefined&&{original:nameOf(change.original),layout:change.layout},
-                ...swapped&&{swapped}});
+                ...swapped&&{swapped},...kind==='assignments' && viDirections.includes(byte) && change.moved && {moved:true}});
         };
         const coveredKeys=new Set();
         if(extensions)for(const [byte,change] of [...tracked].sort(([a],[b])=>a-b)){
@@ -366,7 +366,9 @@ export function readOptions(env, extensions, toggles) {
                 if(explicit && env.commandBindingLayout(byte)==='vi'
                     && [26,90,122].includes(byte) && view.getUint8(cmd+commandFields.key.offset)===byte)continue;
                 // Restoring a covered key clears its native userbind flag.
-                if(cmd===change.original || (explicit ? view.getUint8(cmd+commandFields.key.offset)!==byte
+                const releasedKeypad=!explicit && i.num_pad && viDirections.includes(byte) && change.moved
+                    && change.layout==='keypad' && cmd!==env.alternateCommandBindings?.get(byte);
+                if(cmd===change.original && !releasedKeypad || (explicit ? view.getUint8(cmd+commandFields.key.offset)!==byte
                     : cmd!==change.command || coveredKeys.has(byte)))continue;
                 command=env.memory.readString(pointer(cmd+commandFields.ef_txt.offset));
                 const param=pointer(at+fields.param.offset);
@@ -392,11 +394,13 @@ export function readOptions(env, extensions, toggles) {
             const affected=new Set(), changes=[...env.commandBindingChanges].sort(([a],[b])=>a-b);
             for(const [byte,change] of changes){
                 const paired=pairedLayoutKey(byte,change.layout,env.commandBindingLayout(byte)), state=extensions[coveredBindingsExtension];
+                // Layout changes can cover both the original command and its position in the binding list.
+                if(change.moved && viDirections.includes(byte)){affected.add(byte);continue;}
                 // A layout swap can hide either ASCII assignment, even when only one key changed.
                 // Meta-digits lose their backup in the shared rush slot.
-                // A keypad rebind can retain a vi command or restore an assignment previously removed.
+                // A keypad rebind can retain the original vi command.
                 if(i.num_pad && change.layout==='keypad' && viDirections.includes(byte) && change.command
-                    && (env.alternateCommandBindings?.get(byte)===change.command || change.moved && change.original===change.command)){
+                    && env.alternateCommandBindings?.get(byte)===change.command){
                     const key=env.memory.readString(Number(env.resolve('key2txt')(byte,buf)));
                     if(out.commandBindings?.some(row=>row.key===key && row.command.split('(')[0]===nameOf(change.command))){
                         affected.add(byte);continue;
@@ -604,7 +608,8 @@ export function writeOptions(env,saved,extensions) {
             }
             if(bindingState.assignments){
                 const affected=new Set();
-                for(const {byte,layout,command,original} of bindingState.assignments){
+                for(const {byte,layout,command,original,moved} of bindingState.assignments){
+                    if(moved && viDirections.includes(byte)){affected.add(byte);continue;}
                     if(i.num_pad && layout==='keypad' && viDirections.includes(byte)
                         && (env.alternateCommandBindings?.get(byte)===address(command) || order?.moved?.includes(byte) && original===command)
                         && bytes.get(byte)?.split('(')[0]===command){affected.add(byte);continue;}
@@ -619,9 +624,9 @@ export function writeOptions(env,saved,extensions) {
                     }
                 }
                 for(const byte of affected)changes.delete(byte);
-                for(const {byte,command,original,layout} of bindingState.assignments){
+                for(const {byte,command,original,layout,moved} of bindingState.assignments){
                     if(!affected.has(byte))throw Error('Invalid saved assignment history');
-                    changes.set(byte,{command:address(command),original:address(original),layout});
+                    changes.set(byte,{command:address(command),original:address(original),layout,...moved && {moved}});
                 }
             }
         }
