@@ -292,12 +292,22 @@ try {
 } finally { await blast.session.close(); }
 
 // Restart from the ordinary game file before taking a portable snapshot.
-{
+for (const withLandmark of [false, true]) {
     let file;
     const storage = { getItem: () => file, setItem: (_, value) => { file = value; } };
-    const started = await createSession(config, { storage });
+    let started = await createSession(config, { storage });
     await started.session.step(' ');
-    const player = (await started.session.exportLivesnap()).game.parts.global.player;
+    const snapshot = await started.session.exportLivesnap();
+    const {currentLevel} = snapshot.game.manifest;
+    const landmarkKey = 'ai.mazesofmenace.phase2.map-descriptions.v1';
+    if (withLandmark) {
+        await started.session.close();
+        snapshot.game.manifest.requirements = [...(snapshot.game.manifest.requirements ?? []), landmarkKey].sort();
+        (snapshot.game.parts[currentLevel].extensions ??= {})[landmarkKey] = {
+            descriptions: [{position:[18,12], text:'carved tile', color:'red', glyph:'!'}]
+        };
+        started = await importLivesnap(snapshot,config,{storage});
+    }
     for (const key of 'Sy   ')
         if ((await started.session.step(key)).phase === 'terminal') break;
     await started.session.close();
@@ -310,7 +320,10 @@ try {
             obs = await resumed.session.step(/keep the save/i.test(prompt) ? 'n' : ' ');
         }
         assert.equal(obs.phase, 'command');
-        assert.deepEqual((await resumed.session.exportLivesnap()).game.parts.global.player, player);
+        const restored = await resumed.session.exportLivesnap();
+        assert.deepEqual(restored.game.parts.global.player, snapshot.game.parts.global.player);
+        assert.deepEqual(restored.game.parts[currentLevel].extensions?.[landmarkKey],
+            snapshot.game.parts[currentLevel].extensions?.[landmarkKey]);
     } finally {
         await resumed.session.close();
     }
