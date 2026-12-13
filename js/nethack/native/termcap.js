@@ -1575,7 +1575,7 @@ function term_start_color(color)
     if (color == C.NO_COLOR)
         xputs(C.nh_HE); /* inline term_end_color() */
     else if (color < C.CLR_MAX) {
-        const hilite = C.hilites[color];
+        const hilite = C.colorHilite(color);
         if (hilite && C.HEAP8[hilite]) xputs(hilite);
     }
 }

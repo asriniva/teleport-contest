@@ -56,6 +56,10 @@ applyPrototypeAliases(name,prototype,'termcap');return prototype;});
     for(const [name,sch]of Object.entries(schemas))for(const f of sch.fields)if(!f.bit&&width(f.d)!==Number(layout['width_'+name+'_'+f.name]))throw Error('Review changed TERMCAP field width: '+name+'.'+f.name);
     const fixedGlobals=Boolean(scope?.fixed && services.nativeOwner);
     CAdapter.installDescriptorGlobals(globals,env,services,read,write,addr,fixedGlobals);
+    const hilites = globals.findIndex(g => g.name === 'hilites');
+    const arena = fixedGlobals && services.nativeOwner.nativeArena;
+    env.colorHilite = color => arena && color >= 0 && color < env.CLR_MAX
+        ? arena.pointer(addr(services.global(hilites)) + 8 * color) : env.hilites[color];
     // One live storage region, shared with every existing pointer/record view.
     // Reacquire at routine boundaries and after callbacks which may grow memory.
     const screenGlobal=globals.findIndex(g=>g.name==='nomux_buf');
