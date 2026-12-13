@@ -554,7 +554,10 @@ console.log('Restored inventory symbols, heading styles and overlapping active o
 
 const floorBags=await createSession({...base.config,nethackrc:base.config.nethackrc+'\nOPTIONS=menu_objsyms:entries\n'});
 try {
-    for(const key of ' \x17empty sack\n\x17empty oilskin sack\ndedf')await floorBags.session.step(key);
+    let destination;
+    for(const key of ' \x17empty sack\n\x17empty oilskin sack\n#tip\ne')destination=await floorBags.session.step(key);
+    assert.ok(destination.screen.cells.some(row=>row.map(cell=>cell.ch).join('').trimEnd().endsWith('f ( a bag')));
+    for(const key of '\x1bdedf')await floorBags.session.step(key);
     for(const chooser of ['loot','tip']){
         let result;
         for(const key of '#'+chooser+'\n')result=await floorBags.session.step(key);
