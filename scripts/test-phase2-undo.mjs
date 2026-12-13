@@ -504,6 +504,21 @@ for (const [record, padding] of [[quendor,'\x12'], [baseRecord,'#foo\n']]) {
             assert.deepEqual(await session.step(key),await control.step(key));
     } finally { await session.close(); await control.close(); }
 }
+// A pending message with a raw byte can survive a portable departure checkpoint.
+{
+    const {session} = await importLivesnap(quendor), {session:control} = await importLivesnap(quendor);
+    try {
+        for (const game of [session,control]) await navigate(game,'#x\xe9\n'+'\x12'.repeat(8));
+        const before = await control.exportLivesnap();
+        assert.match(before.game.parts.global.history.pendingMessage.text,/\uFFFD/);
+        const tip = await navigate(session,'\x165\n'+'\x12'.repeat(16));
+        await navigate(session,'17'+ctrlZ);
+        assert.deepEqual(await session.exportLivesnap(),before);
+        restored(await navigate(session,'#redo 17\n'),tip);
+        await navigate(session,'17'+ctrlZ);
+        for (const key of '\x10\x1b#chronicle\n ') assert.deepEqual(await session.step(key),await control.step(key));
+    } finally { await session.close(); await control.close(); }
+}
 // A raw tty byte in an item name must occupy the same cells after cross-level Undo.
 {
     const {session} = await importLivesnap(quendor), {session:control} = await importLivesnap(quendor);

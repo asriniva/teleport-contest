@@ -367,10 +367,12 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             for (const [id,part] of reused) record.game.parts[id] = part;
             const configText = JSON.stringify(record.config);
             if (text.includes('\uFFFD')) {
-                // Config and module JSON preserve their JS strings. Native text can lose the original bytes and tty width.
-                const state = record.game.parts.global.extensions?.['ai.mazesofmenace.phase2.modules.v1']?.moduleState;
-                if (!state && !configText.includes('\uFFFD')) return;
-                const nativeText = JSON.stringify(record.game, (key, value) => value === state ? undefined : value);
+                // History preserves native bytes, and staged messages duplicate its pending line.
+                const {global, presentation} = record.game.parts;
+                const state = global.extensions?.['ai.mazesofmenace.phase2.modules.v1']?.moduleState;
+                const staged = presentation?.messageWindow?.stagedMessages;
+                const nativeText = JSON.stringify(record.game, (key, value) =>
+                    value === state || value === global.history || value === staged ? undefined : value);
                 if (nativeText.includes('\uFFFD')) return;
             }
             if (previousConfig && JSON.stringify(previousConfig) === configText) record.config = previousConfig;
