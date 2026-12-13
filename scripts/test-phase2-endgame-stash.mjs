@@ -5,6 +5,7 @@ import { importLivesnap } from '../phase2-adapter.mjs';
 const fixture = JSON.parse(await readFile(new URL('../phase2/example/quendor.livesnap.json', import.meta.url)));
 const current = r => r.game.parts[r.game.manifest.currentLevel];
 const global = r => r.game.parts.global;
+const quendor = g => g.extensions['ai.mazesofmenace.phase2.modules.v1'].moduleState.quendor;
 const line = o => o.screen.cells[0].map(c => c.ch).join('').trim();
 async function keys(session, input) {
     let o;
@@ -23,10 +24,22 @@ async function travel(record, command) {
     finally { await session.close(); }
 }
 let house = await travel(fixture, '\x165\n');
+{
+    const record = structuredClone(fixture), g = global(record);
+    const sack = Object.values(g.entities.objects).find(o => o.type === 'food ration');
+    Object.assign(sack, {type:'sack', weight:15, placement:{kind:'migrating', arrival:'random location',
+        destination:current(house).identity, migrationOrigin:current(record).identity, doNotBreak:true}});
+    g.hero.inventory = g.hero.inventory.filter(id => id !== sack.id);
+    g.ordering.migratingObjects = [sack.id];
+    quendor(g).trophy_case = Number(sack.id.split(':')[1]);
+    const earth = await travel(record, '\x16?\n  O');
+    assert.equal(current(earth).identity.dungeon, 'The Elemental Planes');
+    assert.equal(global(earth).entities.objects[sack.id], undefined);
+}
 const raftHouse = structuredClone(house);
 const raft = Object.values(current(raftHouse).entities.objects).find(o => o.placement.kind === 'floor' && !o.contents && !o.artifact);
 Object.assign(raft, {type:'mod:quendor:folded_raft', weight:40});
-Object.values(global(raftHouse).extensions)[0].moduleState.quendor.trophy_case = Number(raft.id.split(':')[1]);
+quendor(global(raftHouse)).trophy_case = Number(raft.id.split(':')[1]);
 for (const departure of [raftHouse, await travel(raftHouse, '\x161\n')]) {
     const earth = await travel(departure, '\x16?\n  O');
     assert.equal(current(earth).identity.dungeon, 'The Elemental Planes');
@@ -41,7 +54,7 @@ try {
 } finally { await looting.close(); }
 const g = global(house), artifact = current(house).entities.objects[box.contents[0]];
 assert.equal(artifact.artifact, 'Orcrist');
-const moduleState = Object.values(g.extensions)[0].moduleState.quendor;
+const moduleState = quendor(g);
 assert.equal(moduleState.trophy_case, Number(box.id.split(':')[1]));
 
 // Add a nested, timed sack containing gold. The final score also counts Orcrist.
