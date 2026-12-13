@@ -69,8 +69,9 @@ async function forgetToggle(session,key) {
     assert.ok(!history.messages.some(m=>m.text.includes(' option toggled ')));
 }
 
-// A changed layout survives after search replaces the menu in repeat history.
-for(const [keys,expected] of [['~',/^OPTIONS=!bgcolors$/m],['Obb\x1bs',/^OPTIONS=number_pad:1$/m],['Obf\x1bs',/^OPTIONS=number_pad:-1$/m]]){
+// Silent changes survive after search replaces the menu in repeat history.
+for(const [keys,expected] of [['~',/^OPTIONS=!bgcolors$/m],['Obb\x1bs',/^OPTIONS=number_pad:1$/m],['Obf\x1bs',/^OPTIONS=number_pad:-1$/m],
+    ['Oamango\ndehoac\n\x1bs',/^OPTIONS=pickup_types:/m]]){
     const path='/nethack/options.rc', files=[];
     const config={...base.config,configfile_path:path,nethackrc:base.config.nethackrc+'\nBIND=~:toggle(bgcolors)\n'};
     const context=index=>({storage:{getItem:()=>null,setItem(_,value){files[index]=JSON.parse(value).files[path];}}});

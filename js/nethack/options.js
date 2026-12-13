@@ -236,8 +236,23 @@ export function enableOptions(environment, layouts) {
                 const marks = environment.requireGlobal('options.opt_set_in_config');
                 const initial = memory.HEAPU8.slice(marks, marks + L.OPTCOUNT);
                 const optionNames = context.readOptionNames();
-                const configuredPad = pad;
-                environment.changedPad = () => layout() !== configuredPad;
+                const f = nativeViews.record('struct flag', environment.requireGlobal('flags'));
+                const fruitName = nativeViews.record('struct instance_globals_saved_p', environment.requireGlobal('svp')).pl_fruit.address;
+                // Only settings which cannot change through ordinary play (e.g. exclude @).
+                const menu = number_pad => ({
+                    number_pad, fruit:memory.readString(fruitName), pickup_types:memory.readString(f.pickup_types.address),
+                    pickup_burden:f.pickup_burden, dropped_nopick:f.nopick_dropped, pickup_thrown:f.pickup_thrown,
+                    pickup_stolen:f.pickup_stolen, price_quotes:flags.pricequotes, cmdassist:flags.cmdassist,
+                    fireassist:flags.fireassist, autodig:f.autodig, autoopen:f.autoopen, autoquiver:f.autoquiver,
+                    pushweapon:f.pushweapon, time:f.time, showexp:f.showexp, color:flags.wc_color
+                });
+                const configured = menu(pad);
+                environment.menuChanges = () => {
+                    let changes;
+                    const now = menu(layout());
+                    for (const name in configured) if (now[name] !== configured[name]) (changes ??= {})[name] = true;
+                    return changes;
+                };
                 environment.changedConfigOptions = () => optionNames.filter((_, i) => !initial[i] && memory.HEAPU8[marks+i]);
                 environment.restoreConfigOptions = (names,toggles) => {
                     const selected = new Set(names);
@@ -247,7 +262,7 @@ export function enableOptions(environment, layouts) {
                 };
                 environment.configuredCrashOptions = readCrashOptions(environment);
                 environment.configuredSounds = Boolean(flags.sounds);
-                environment.configuredNullPadding = Boolean(nativeViews.record('struct flag', environment.requireGlobal('flags')).null);
+                environment.configuredNullPadding = Boolean(f.null);
                 environment.configuredMapOptions = readMapOptionState(environment);
                 const fruit = nativeViews.record('struct instance_globals_f', environment.requireGlobal('gf')).ffruit;
                 if (fruit) environment.configuredFruit = {id:'fruit:'+fruit.fid, bytes:memory.readString(fruit.fname.address)};
