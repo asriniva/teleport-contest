@@ -543,7 +543,7 @@ function characterMatches(state, c) {
 
 // A backreference can consume different lengths at the same input position.
 // Keep each distinct set of capture boundaries until the rest of the pattern matches.
-function matchBackreferences(root, bytes, flags) {
+function matchBackreferences(root, bytes, flags, emptyBoundary = false) {
   let nullable;
   function matchesSpan(start, end, pos) {
     if (start === undefined || pos < 0 || pos + end - start > bytes.length) return false;
@@ -630,7 +630,7 @@ function matchBackreferences(root, bytes, flags) {
       for (let i = 0; i < parts.length; i++) {
         const part = parts[i];
         if (i >= first && i < last && part.kind === 'reference' && bytes.length && !(flags & REG_NOTEOL)
-            && (nullable ??= matchBackreferences(root, [], flags) === REG_OK)) {
+            && (nullable ??= matchBackreferences(root, [], flags, true) === REG_OK)) {
           const result = new Map();
           const matched = matchRunEnd(states, parts, i, last, beforeSuffix);
           if (matched >= 0) {
@@ -672,7 +672,9 @@ function matchBackreferences(root, bytes, flags) {
       switch (node.kind) {
         case 'empty': next.set(key, state); break;
         case 'assert':
-          if (assertionMatches(node.assertion, pos, bytes, flags)) next.set(key, state);
+          // A word boundary can consume zero bytes even when an empty subject has no word.
+          if ((emptyBoundary && ['linuxWb','bow','eow'].includes(node.assertion))
+              || assertionMatches(node.assertion, pos, bytes, flags)) next.set(key, state);
           break;
         case 'char':
           if (pos < bytes.length && characterMatches(node, codeUnit(bytes[pos]))) add(next, pos + 1, captures);
