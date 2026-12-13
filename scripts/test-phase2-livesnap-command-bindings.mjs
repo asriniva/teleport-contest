@@ -381,6 +381,9 @@ console.log('Livesnap command overrides, menu and special keys, unbinding, check
 {
     const menu='#optionsfull\n:bind keys\n\n', unbind=key=>menu+'a'+key+':nothing: unbind\n \x1b';
     for(const [layout,key,route,resume] of [
+        ['vi','H',unbind('H')+'Obc\x1b'+unbind('H'),'s'],
+        ['vi with y-z swap','Y','Obc\x1b'+menu+'aZ:cast\n \x1b','s'],
+        ['numeric keypad','M-8','Oba\x1b'+menu+'a\xb2:search\n \x1bObb\x1bOba\x1b','\xb2'],
         ['numeric keypad','h','Oba\x1b'+unbind('h')+menu+'ah:inventory\n \x1bObb\x1b','h'],
         ['vi with y-z swap','y','Obb\x1b'+menu+'ay:wait\n \x1b','z'],
         ['vi','<space>','Obb\x1b'+unbind(' '),'Oba\x1b '],

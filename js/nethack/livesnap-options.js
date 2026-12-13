@@ -22,7 +22,6 @@ export function restoredZOrder(keys,layout) {
     return layout!=='vi with y-z swap' && keys.includes(26) && keys.indexOf(26)<keys.indexOf(122);
 }
 const northwestKeys=[25,89,121];
-const metaYZ=key=>key>127 && [25,26,89,90,121,122].includes(key&127);
 // A cleared Y entry can still swap with Z after leaving swapped vi.
 const emptyDirection=(i,byte)=>!i.num_pad && keypadDirections.includes(byte)
     || (i.num_pad || (i.num_pad_mode&1)) && northwestKeys.includes(byte);
@@ -354,8 +353,8 @@ export function readOptions(env, extensions, toggles) {
             if(command && !view.getUint8(at+fields.userbind.offset) && view.getUint8(command+commandFields.key.offset)!==byte
                 && tracked.get(byte)?.command!==command)tracked.set(byte,{command});
         }
-        for(const [byte,original] of env.alternateCommandBindings??[])
-            if(!active.has(byte) && !tracked.has(byte))tracked.set(byte,{original});
+        for(const [byte] of env.alternateCommandBindings??[])
+            if(!active.has(byte))tracked.set(byte,{});
         for(const [byte,change] of [...tracked].sort(([a],[b])=>a-b)){
             const at=active.get(byte), cmd=at && pointer(at+fields.cmd.offset);
             let command='nothing';
@@ -363,7 +362,7 @@ export function readOptions(env, extensions, toggles) {
                 const explicit=view.getUint8(at+fields.userbind.offset);
                 // Leaving QWERTZ can put the explicit stock Z binding back on its own key.
                 // Its user flag and list position are already retained in bindingOrder.
-                if(explicit && change.layout==='vi swapped y/z' && env.commandBindingLayout(byte)==='vi'
+                if(explicit && env.commandBindingLayout(byte)==='vi'
                     && [26,90,122].includes(byte) && view.getUint8(cmd+commandFields.key.offset)===byte)continue;
                 // Restoring a covered key clears its native userbind flag.
                 if(cmd===change.original || (explicit ? view.getUint8(cmd+commandFields.key.offset)!==byte
@@ -380,10 +379,9 @@ export function readOptions(env, extensions, toggles) {
                 }
                 if(param)command+='('+env.memory.readString(param)+')';
             // An unbinding only matters when the new layout has a default for this byte.
-            } else if(!change.original || emptyDirection(i,byte) || metaYZ(byte)
-                || (change.layout!==env.commandBindingLayout(byte)
-                && !env.alternateCommandBindings?.has(byte)
-                && (change.command || view.getUint8(change.original+commandFields.key.offset)!==byte)))continue;
+            } else if(!env.alternateCommandBindings?.has(byte) && !(byte===32 && f.rest_on_space)
+                && !(i.num_pad ? keypadDirections.includes(byte&127) || (byte===176 && (i.num_pad_mode&1))
+                    : viDirections.includes(byte) || northwestKeys.includes(byte-(i.num_pad_mode&1))))continue;
             const key=env.memory.readString(Number(env.resolve('key2txt')(byte,buf)));
             if(!out.commandBindings?.some(binding=>binding.key===key))
                 addBinding(key,command);
@@ -416,7 +414,7 @@ export function readOptions(env, extensions, toggles) {
                 if(assigned && change?.moved)moved.push(key);
                 // Import prepends aliases on unused keys. A layout switch can put movement keys ahead of them.
                 if(assigned && ((change && !change.original && change.command===assigned)
-                    || metaYZ(key)
+                    || (key>127 && [25,26,89,90,121,122].includes(key&127))
                     || ((i.num_pad || (i.num_pad_mode&1)) && northwestKeys.includes(key))))needsOrder ||= passedExisting;
                 else passedExisting=true;
                 if(assigned && view.getUint8(assigned+commandFields.key.offset)===key)
