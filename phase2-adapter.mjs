@@ -823,6 +823,9 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 return restartNative(false);
             }
             alteredAllocationLayout = true;
+            // Capture the restored branch boundary before the next module callback.
+            if (knownSelection && nextKey === branchStart && nextKey === history[position].end)
+                throw reachedRestoredCommand;
             return resumeCommand();
         }
         if (checkpoint) return enterCheckpoint();
