@@ -551,19 +551,19 @@ function matchBackreferences(root, bytes, flags) {
     return true;
   }
   function charRepeat(node, allowRange = false) {
-    return node?.kind === 'repeat' && node.min === 0 && (node.max === 1 || allowRange)
+    return node?.kind === 'repeat' && (allowRange || (node.min === 0 && node.max === 1))
         && node.child.kind === 'char' ? node : null;
   }
   function addSplits(ends, split, repeat) {
-    // For a star, a previously visited offset already includes its entire matching suffix.
-    if (repeat?.max === -1 && ends.has(split)) return;
-    ends.add(split);
-    if (!repeat) return;
-    const limit = repeat.max === -1 ? bytes.length : Math.min(bytes.length, split + repeat.max);
-    while (split < limit && characterMatches(repeat.child, codeUnit(bytes[split]))) {
-      split++;
-      if (repeat.max === -1 && ends.has(split)) break;
-      ends.add(split);
+    const first = split + (repeat?.min ?? 0);
+    const limit = repeat?.max === -1 ? bytes.length : Math.min(bytes.length, split + (repeat?.max ?? 0));
+    for (; split <= limit; split++) {
+      if (split >= first) {
+        // An unbounded repeat already visited here covers its entire matching suffix.
+        if (repeat?.max === -1 && ends.has(split)) break;
+        ends.add(split);
+      }
+      if (split === limit || !characterMatches(repeat.child, codeUnit(bytes[split]))) break;
     }
   }
   // For a nullable Linux expression, trailing references can use different
