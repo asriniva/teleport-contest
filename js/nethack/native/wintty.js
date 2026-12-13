@@ -1843,8 +1843,7 @@ function tty_curs(window, x, y) /* coordinates (and curx-x) must be signed */
     x = C.argument(x, "int");
     y = C.argument(y, "int");
     let cw = 0;
-    let cx = (C.ttyDisplay).curx;
-    let cy = (C.ttyDisplay).cury;
+    let {curx:cx, cury:cy} = C.ttyDisplay;
     do {
         if ((C.program_state).done_hup) {
             (C.morc = C.char(27));
