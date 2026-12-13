@@ -368,7 +368,7 @@ export function validateReferences(manifest,parts) {
         if (Object.hasOwn(value,mapOptionsExtension)) {
             const state=value[mapOptionsExtension];
             const required=['backgroundColors','pendingRedraw','pendingGlyphReset'];
-            const allowed=[...required,'guiColor','asciiMap','tiledMap'];
+            const allowed=[...required,'guiColor','wrapText','asciiMap','tiledMap'];
             if (owner!==global || !state || !required.every(k=>Object.hasOwn(state,k))
                 || !Object.entries(state).every(([k,v])=>allowed.includes(k) && typeof v==='boolean'))
                 throw TypeError('Invalid Livesnap map options');

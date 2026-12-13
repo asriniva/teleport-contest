@@ -749,7 +749,7 @@ export function restoreLivesnap(program,saved,record,resumeModuleLoad=false) {
         options.opt_need_glyph_reset=Number(!!map?.pendingGlyphReset);
         const colors=map?.backgroundColors ?? toggles?.bgcolors;
         if(colors!=null)flags.bgcolors=Number(colors);
-        for (const [name,field] of Object.entries({guiColor:'wc2_guicolor',asciiMap:'wc_ascii_map',tiledMap:'wc_tiled_map'})) {
+        for (const [name,field] of Object.entries({guiColor:'wc2_guicolor',wrapText:'wc2_wraptext',asciiMap:'wc_ascii_map',tiledMap:'wc_tiled_map'})) {
             const value=map?.[name] ?? display[name];
             if(value!=null)flags[field]=Number(value);
         }

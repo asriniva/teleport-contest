@@ -334,7 +334,7 @@ for(const [keys,expected] of [['~',/^OPTIONS=!bgcolors$/m],['Obb\x1bs',/^OPTIONS
     assert.match(Buffer.from(files[0],'base64').toString(),expected);
     assert.equal(files[1],files[0]);
 }
-for (const [first,next] of [['guicolor','guicolor'],['ascii_map','tiled_map'],['tiled_map','ascii_map']]) {
+for (const [first,next] of [['guicolor','guicolor'],['wraptext','wraptext'],['ascii_map','tiled_map'],['tiled_map','ascii_map']]) {
     const config={...base.config,nethackrc:base.config.nethackrc+'\nBIND=~:toggle('+first+'),@:toggle('+next+')\n'};
     const {session}=await createSession(config);
     try {

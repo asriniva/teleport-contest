@@ -79,6 +79,7 @@ export function menuToggles(env,{commandContext,history}) {
                 (toggles ??= {})[match[1]]=match[2]==='on';
                 const enabled=toggles[match[1]];
                 if (match[1]==='guicolor') display.guiColor=enabled;
+                if (match[1]==='wraptext') display.wrapText=enabled;
                 if (match[1]==='ascii_map' || match[1]==='tiled_map') {
                     display.asciiMap=match[1]==='ascii_map' ? enabled : !enabled;
                     display.tiledMap=!display.asciiMap;
@@ -97,7 +98,7 @@ export function menuToggles(env,{commandContext,history}) {
 
 export function readMapOptionState(env) {
     const G=gameGlobals(env), options=G('go'), flags=G('iflags','struct instance_flags');
-    return {backgroundColors:Boolean(flags.bgcolors), guiColor:Boolean(flags.wc2_guicolor),
+    return {backgroundColors:Boolean(flags.bgcolors), guiColor:Boolean(flags.wc2_guicolor), wrapText:Boolean(flags.wc2_wraptext),
         asciiMap:Boolean(flags.wc_ascii_map), tiledMap:Boolean(flags.wc_tiled_map),
         pendingRedraw:Boolean(options.opt_need_redraw), pendingGlyphReset:Boolean(options.opt_need_glyph_reset)};
 }

@@ -126,7 +126,7 @@ export function serializeLivesnap(program,config,{inputSequence=0,screen,omitIna
         const state=readMapOptionState(env);
         const initial=env.configuredMapOptions;
         // Omit flags recoverable from the launch config and retained toggle messages.
-        for (const name of ['guiColor','asciiMap','tiledMap'])
+        for (const name of ['guiColor','wrapText','asciiMap','tiledMap'])
             if (state[name]===(display[name] ?? initial[name])) delete state[name];
         if (Object.keys(state).length>3 || (toggles ? state.pendingRedraw || state.pendingGlyphReset
             || state.backgroundColors!==(toggles.bgcolors ?? initial.backgroundColors)
