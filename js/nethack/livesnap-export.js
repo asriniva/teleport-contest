@@ -96,7 +96,7 @@ export function serializeLivesnap(program,config,{inputSequence=0,screen,omitIna
     if(preference===100)player.preferredPet='little dog';
     if(preference===104)player.preferredPet='pony';
     const commandContext=readContext(env,extensions,history,world.dungeon,data.globalEntities);
-    const {toggles,messages,parsed,ambiguous}=menuToggles(env,{commandContext,history});
+    const {toggles,messages,parsed,ambiguous,display}=menuToggles(env,{commandContext,history});
     const global={...partRef('global','global'),schemaVersion:1,ruleset,...world,hero,entities:data.globalEntities,ordering:data.globalOrdering,
         player,rng:readRng(env,config.seed),history,gameplayFlags:readOptions(env,extensions,toggles),commandContext,scheduler:{},
         scriptState:{kind:'upstream-5.0.0',data:{...transferCallbacks(env),...questTextLoaded(env,layouts.questpgr)&&{questTextLoaded:true}}},
@@ -125,8 +125,12 @@ export function serializeLivesnap(program,config,{inputSequence=0,screen,omitIna
     if(env.configuredMapOptions){
         const state=readMapOptionState(env);
         const initial=env.configuredMapOptions;
-        if(toggles ? state.pendingRedraw || state.pendingGlyphReset || state.backgroundColors!==(toggles.bgcolors ?? initial.backgroundColors)
-            : Object.keys(state).some(k=>state[k]!==initial[k]))extensions[mapOptionsExtension]=state;
+        // Omit flags recoverable from the launch config and retained toggle messages.
+        for (const name of ['guiColor','asciiMap','tiledMap'])
+            if (state[name]===(display[name] ?? initial[name])) delete state[name];
+        if (Object.keys(state).length>3 || (toggles ? state.pendingRedraw || state.pendingGlyphReset
+            || state.backgroundColors!==(toggles.bgcolors ?? initial.backgroundColors)
+            : Object.keys(state).some(k=>state[k]!==initial[k]))) extensions[mapOptionsExtension]=state;
     }
     if (f.debug && env.configuredWizardOptions) {
         const overrides = Object.entries(readWizardOptions(env)).filter(([name,value]) => value !== (toggles?.[name] ?? env.configuredWizardOptions[name]));

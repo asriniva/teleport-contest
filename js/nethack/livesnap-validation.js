@@ -367,8 +367,10 @@ export function validateReferences(manifest,parts) {
         }
         if (Object.hasOwn(value,mapOptionsExtension)) {
             const state=value[mapOptionsExtension];
-            if (owner!==global || !state || Object.keys(state).length!==3 ||
-                !['backgroundColors','pendingRedraw','pendingGlyphReset'].every(k=>typeof state[k]==='boolean'))
+            const required=['backgroundColors','pendingRedraw','pendingGlyphReset'];
+            const allowed=[...required,'guiColor','asciiMap','tiledMap'];
+            if (owner!==global || !state || !required.every(k=>Object.hasOwn(state,k))
+                || !Object.entries(state).every(([k,v])=>allowed.includes(k) && typeof v==='boolean'))
                 throw TypeError('Invalid Livesnap map options');
         }
         if (Object.hasOwn(value,wizardOptionsExtension)) {

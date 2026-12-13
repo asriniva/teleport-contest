@@ -742,13 +742,17 @@ export function restoreLivesnap(program,saved,record,resumeModuleLoad=false) {
     writeOptions(env,gameplayFlags,ext);
     const flags=G('iflags','struct instance_flags');
     writeDisplayFlags(env,flags,saved.presentation);
-    const {toggles,messages,parsed}=menuToggles(env,global), map=ext[mapOptionsExtension];
+    const {toggles,messages,parsed,display}=menuToggles(env,global), map=ext[mapOptionsExtension];
     if (toggles || map) {
         const options=G('go');
         options.opt_need_redraw=Number(!!map?.pendingRedraw);
         options.opt_need_glyph_reset=Number(!!map?.pendingGlyphReset);
         const colors=map?.backgroundColors ?? toggles?.bgcolors;
         if(colors!=null)flags.bgcolors=Number(colors);
+        for (const [name,field] of Object.entries({guiColor:'wc2_guicolor',asciiMap:'wc_ascii_map',tiledMap:'wc_tiled_map'})) {
+            const value=map?.[name] ?? display[name];
+            if(value!=null)flags[field]=Number(value);
+        }
     }
     if(toggles?.sounds!=null && !ext[soundOptionExtension])flags.sounds=Number(toggles.sounds);
     if(toggles && gameplayFlags.debugMode && !saved.wizardFlags)

@@ -334,6 +334,39 @@ for(const [keys,expected] of [['~',/^OPTIONS=!bgcolors$/m],['Obb\x1bs',/^OPTIONS
     assert.match(Buffer.from(files[0],'base64').toString(),expected);
     assert.equal(files[1],files[0]);
 }
+for (const [first,next] of [['guicolor','guicolor'],['ascii_map','tiled_map'],['tiled_map','ascii_map']]) {
+    const config={...base.config,nethackrc:base.config.nethackrc+'\nBIND=~:toggle('+first+'),@:toggle('+next+')\n'};
+    const {session}=await createSession(config);
+    try {
+        for(const key of ' ~') {
+            let observed=await session.step(key);
+            while(observed.phase==='prompt') observed=await session.step(' ');
+        }
+        for(const forget of [false,true]) {
+            if(forget) await forgetToggle(session,'org.nethack.map-options');
+            const saved=await session.exportLivesnap();
+            if(forget) {
+                const malformed=structuredClone(saved);
+                malformed.game.parts.global.extensions['org.nethack.map-options'].guiColor=1;
+                await assert.rejects(importLivesnap(malformed),/Invalid Livesnap map options/);
+            }
+            const {session:copy}=await importLivesnap(saved);
+            try {
+                let changed=await session.step('@');
+                assert.deepEqual(await copy.step('@'),changed);
+                assert.ok(changed.screen.cells[0].map(c=>c.ch).join('').includes("'"+next+"' option toggled "));
+                while(changed.phase==='prompt') {
+                    changed=await session.step(' ');
+                    assert.deepEqual(await copy.step(' '),changed);
+                }
+                for(const key of '\x1a#redo\n')
+                    assert.deepEqual(await copy.step(key),await session.step(key));
+                assert.deepEqual(await copy.exportLivesnap(),await session.exportLivesnap());
+            } finally {await copy.close();}
+            await session.step('\x1a');
+        }
+    } finally {await session.close();}
+}
 for(const enabled of [true,false]){
     const config={...base.config,nethackrc:base.config.nethackrc+'OPTIONS='+(enabled?'':'!')+'sounds\nBIND=v:toggle(sounds)\n'};
     const {session}=await createSession(config), key='org.nethack.sound-option';

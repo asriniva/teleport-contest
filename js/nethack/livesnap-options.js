@@ -39,6 +39,7 @@ export function writeCrashOptions(env, state) {
 // Recall is oldest first. A pending confirmation can outlive the repeat command.
 export function menuToggles(env,{commandContext,history}) {
     let toggles = env.menuChanges?.(), messages = env.configuredOptionMessages, parsed=false, ambiguous;
+    const display={};
     const entries=[...(history.messages ?? []), history.pendingMessage];
     for (const [index,entry] of entries.entries()) {
         if (!entry) continue;
@@ -76,6 +77,12 @@ export function menuToggles(env,{commandContext,history}) {
             const match=/^'([a-zA-Z_]+)' option toggled (on|off)\.$/.exec(text);
             if (match) {
                 (toggles ??= {})[match[1]]=match[2]==='on';
+                const enabled=toggles[match[1]];
+                if (match[1]==='guicolor') display.guiColor=enabled;
+                if (match[1]==='ascii_map' || match[1]==='tiled_map') {
+                    display.asciiMap=match[1]==='ascii_map' ? enabled : !enabled;
+                    display.tiledMap=!display.asciiMap;
+                }
                 messages=true;
             }
         }
@@ -85,12 +92,13 @@ export function menuToggles(env,{commandContext,history}) {
     // Closing the compact menu restores give_opt_msg. A menu prefix opens the full menu instead.
     if (repeat?.length===1 && repeat[0].command==='options') messages=true;
     if (!toggles && repeat?.some(({command})=>command==='options'||command==='optionsfull')) toggles={};
-    return {toggles,messages,parsed,ambiguous};
+    return {toggles,messages,parsed,ambiguous,display};
 }
 
 export function readMapOptionState(env) {
-    const G=gameGlobals(env), options=G('go');
-    return {backgroundColors:Boolean(G('iflags','struct instance_flags').bgcolors),
+    const G=gameGlobals(env), options=G('go'), flags=G('iflags','struct instance_flags');
+    return {backgroundColors:Boolean(flags.bgcolors), guiColor:Boolean(flags.wc2_guicolor),
+        asciiMap:Boolean(flags.wc_ascii_map), tiledMap:Boolean(flags.wc_tiled_map),
         pendingRedraw:Boolean(options.opt_need_redraw), pendingGlyphReset:Boolean(options.opt_need_glyph_reset)};
 }
 export const wizardOptionFields = {
