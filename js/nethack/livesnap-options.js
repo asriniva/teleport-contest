@@ -336,13 +336,19 @@ export function readOptions(env, extensions, toggles) {
         }
         if(extensions && active.size>1){
             const stock=[], moved=[];
+            let passedExisting=false, needsOrder=false;
             for(const [key,at] of active){
-                if(env.commandBindingChanges?.get(key)?.moved)moved.push(key);
-                if(view.getUint8(at+fields.userbind.offset) && view.getUint8(pointer(at+fields.cmd.offset)+commandFields.key.offset)===key)
+                const change=env.commandBindingChanges?.get(key);
+                const assigned=view.getUint8(at+fields.userbind.offset) && pointer(at+fields.cmd.offset);
+                if(change?.moved)moved.push(key);
+                // Import prepends aliases on unused keys. A layout switch can put movement keys ahead of them.
+                if(assigned && change && !change.original && change.command===assigned)needsOrder ||= passedExisting;
+                else passedExisting=true;
+                if(assigned && view.getUint8(assigned+commandFields.key.offset)===key)
                     stock.push(key);
             }
             // Rebinding an ordinary key after removing it moves it ahead of stock keys.
-            if(extensions[coveredBindingsExtension] || stock.length || moved.length)
+            if(extensions[coveredBindingsExtension] || stock.length || moved.length || needsOrder)
                 extensions[bindingOrderExtension]={keys:[...active.keys()],...stock.length&&{stock},...moved.length&&{moved}};
         }
     });

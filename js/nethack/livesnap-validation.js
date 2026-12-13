@@ -312,7 +312,7 @@ export function validateReferences(manifest,parts) {
             throw TypeError('Invalid Livesnap rule pattern owner');
         if (Object.hasOwn(value,bindingOrderExtension)) {
             const state=value[bindingOrderExtension], keys=state?.keys, stock=state?.stock, moved=state?.moved;
-            if(owner!==global || (!Object.hasOwn(value,coveredBindingsExtension) && !stock && !moved) || !Array.isArray(keys)
+            if(owner!==global || (!Object.hasOwn(value,coveredBindingsExtension) && !stock && !moved && !global.gameplayFlags.commandBindings?.some(bind=>bind.command!=='nothing')) || !Array.isArray(keys)
                 || Object.keys(state).some(key=>key!=='keys' && key!=='stock' && key!=='moved')
                 || [stock,moved].some(list=>list!==undefined && (!Array.isArray(list) || !list.length || new Set(list).size!==list.length || list.some(key=>!keys.includes(key))))
                 || keys.length<2 || keys.length>255 || new Set(keys).size!==keys.length

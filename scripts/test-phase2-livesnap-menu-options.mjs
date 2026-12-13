@@ -326,7 +326,7 @@ for(const [keys,expected] of [['~',/^OPTIONS=!bgcolors$/m],['Obb\x1bs',/^OPTIONS
             assert.ok(messages.includes("'bgcolors' option toggled on."));
             assert.ok(messages.includes("'bgcolors' option toggled off."));
         }
-        assert.deepEqual(save.game.manifest.requirements ?? [],[]);
+        assert.deepEqual(save.game.manifest.requirements ?? [],keys.startsWith('Ob')?['org.nethack.binding-order']:[]);
         ({session:copy}=await importLivesnap(save,config,context(1)));
         for(const key of '#saveoptions\n   yes\n')
             assert.deepEqual(await copy.step(key),await session.step(key));
@@ -680,13 +680,16 @@ for(const [limit,lines] of [[40,3],[20,2]]){
 }
 
 
-// A removed default key that is reassigned keeps its new position across reload.
-{
+// Reinserted keys and rebuilt movement bindings retain their menu positions across reload.
+const bindMenu='#optionsfull\n:bind keys\n\n';
+for(const [setup,rebind,expected] of [
+    [bindMenu+'aa:nothing: unbind\n \x1b'+bindMenu+'aa:wait\n \x1b','ai:search',['BIND=a:wait','BIND=i:search']],
+    [bindMenu+'a~:search\n \x1bObb\x1bOba\x1b','ah:wait',['BIND=h:wait','BIND=~:search']]
+]){
     const {session}=await importLivesnap(base);
     let copy;
     try {
-        const bind='#optionsfull\n:bind keys\n\n';
-        for(const key of bind+'aa:nothing: unbind\n \x1b'+bind+'aa:wait\n \x1b')await session.step(key);
+        for(const key of setup)await session.step(key);
         const saved=await session.exportLivesnap();
         ({session:copy}=await importLivesnap(saved));
         assert.deepEqual(await copy.exportLivesnap(),saved);
@@ -694,12 +697,12 @@ for(const [limit,lines] of [[40,3],[20,2]]){
         invalid.game.parts.global.extensions['org.nethack.binding-order'].moved=[97,97];
         await assert.rejects(importLivesnap(invalid),/Invalid Livesnap binding order/);
         let menu;
-        for(const key of bind+'ai:search\n \x1b'+bind+'c'){
+        for(const key of bindMenu+rebind+'\n \x1b'+bindMenu+'c'){
             menu=await session.step(key);
             assert.deepEqual(await copy.step(key),menu);
         }
         const rows=menu.screen.cells.map(row=>row.map(cell=>cell.ch).join('').trim());
-        assert.deepEqual(rows.filter(row=>row.startsWith('BIND=')),['BIND=a:wait','BIND=i:search']);
+        assert.deepEqual(rows.filter(row=>row.startsWith('BIND=')),expected);
     } finally {await session.close();await copy?.close();}
 }
 
