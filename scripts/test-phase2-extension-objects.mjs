@@ -177,6 +177,30 @@ for(const [from,to,error] of [
     } finally { await resumed?.close(); await session.close(); }
 }
 
+{
+    const {session} = await createSession({...saved.config, nethackrc: saved.config.nethackrc + '\nOPTIONS=menu_objsyms:entries\n'});
+    let resumed;
+    try {
+        for (const key of '?\nnny \x17jeweled egg\n\x17large box\n') await session.step(key);
+        resumed = (await importLivesnap(await session.exportLivesnap())).session;
+        for (const game of [session, resumed]) {
+            for (const prefix of ['', '.\x1a']) {
+                for (const key of prefix) await game.step(key);
+                const {screen} = await game.step('i');
+                const rows = screen.cells.map(row => row.map(cell => cell.ch).join('')).join('\n');
+                assert.match(rows, /e \( a jeweled egg/);
+                assert.match(rows, /f \( a large box/);
+                await game.step(' ');
+            }
+            for (const key of 'dedf') await game.step(key);
+            const {screen} = await game.step(',');
+            const rows = screen.cells.map(row => row.map(cell => cell.ch).join('')).join('\n');
+            assert.match(rows, /a \( a jeweled egg/);
+            assert.match(rows, /b \( a large box/);
+        }
+    } finally { await resumed?.close(); await session.close(); }
+}
+
 for (const trapped of [true, false]) {
     const {session} = await importLivesnap(saved);
     try {
