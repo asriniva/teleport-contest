@@ -256,20 +256,21 @@ for (const [operation, landing, upStairs] of [
         }
     } finally { await session.close(); }
 }
-// An upward arrival may use either square until the callback excludes the first choice.
-for (const protectedArrival of [false,true]) {
+// Restrict the two-square arrival region to one square, then exclude both.
+for (const [firstExcludedX,landing] of [[null,[25,5]], [25,[24,5]], [24,null]]) {
     const record = structuredClone(initial), level = record.game.parts[record.game.manifest.currentLevel];
     level.arrival.upDestination.area = {lowX:24,lowY:5,highX:25,highY:5};
     const mod = record.config.jsModules[0];
     mod.files[mod.entry] = mod.files[mod.entry].replace('export function install(api) {', `export function install(api) {
         api.on('cmd_before',async cmd=>{
             if (cmd!=='search') return;
-            if (${protectedArrival}) await api.des.exclusion({type:'teleport-up',region:[25,5,25,5]});
+            if (${firstExcludedX !== null}) await api.des.exclusion({type:'teleport-up',region:[${firstExcludedX},5,25,5]});
             await api.teleport();
             return true;
         });`);
-    const after = await command(record,'s');
-    assert.deepEqual(after.game.parts.global.hero.position,[protectedArrival ? 24 : 25,5]);
+    const messages = [], after = await command(record,'s',messages);
+    assert.deepEqual(after.game.parts.global.hero.position,landing ?? record.game.parts.global.hero.position);
+    if (!landing) assert.ok(messages.some(text => text.includes("Couldn't place lregion type 4!")));
 }
 // Opening the hero's wall before a random teleport must not apply arrival effects at the source.
 {
