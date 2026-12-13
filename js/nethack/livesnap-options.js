@@ -5,6 +5,7 @@ import { decodeNativeText, encodeNativeText, enumKey, enumIndex, enums, gameGlob
 
 // Option names from optlist.h and their fields in struct instance_flags.
 export const wizardOptionsExtension = 'org.nethack.wizard-options';
+export const bindingOrderExtension = 'org.nethack.binding-order';
 export const coveredBindingsExtension = 'org.nethack.covered-bindings';
 export const rulePatternExtensions={autopickupExceptions:'org.nethack.pickup-pattern-bytes',messageRules:'org.nethack.message-pattern-bytes'};
 export const configOptionsExtension = 'org.nethack.config-options';
@@ -327,6 +328,8 @@ export function readOptions(env, extensions, toggles) {
             if(!out.commandBindings?.some(binding=>binding.key===key))
                 addBinding(key,command);
         }
+        if(extensions?.[coveredBindingsExtension] && active.size>1)
+            extensions[bindingOrderExtension]={keys:[...active.keys()]};
     });
     for(const line of optionLines(env,'count_autocompletions','all_options_autocomplete')){
         const match=/^AUTOCOMPLETE=(!?)(.+)$/.exec(line);
@@ -356,19 +359,21 @@ function optionBits(G,f,i,out,writing) {
 const messageActions=['show','suppress repeats','hide','stop for acknowledgement'];
 
 // Existing command nodes keep their list position when C rebinds them.
-function restoreBindingOrder(env,cmd,bytes) {
+function restoreBindingOrder(env,cmd,bytes,includeHidden=false) {
     if(bytes.size<2)return;
     const fields=cmdAbi.records.Cmd_bind.fields, commands=cmdAbi.records.ext_func_tab.fields;
     const view=env.memory.view, nodes=[], indices=[], visible=new Map();
     for(let p=Number(cmd.cmdbinds);p;p=Number(view.getBigUint64(p+fields.next.offset,true))){
         const byte=view.getUint8(p+fields.key.offset), command=Number(view.getBigUint64(p+fields.cmd.offset,true));
-        if(bytes.has(byte) && command && view.getUint8(p+fields.userbind.offset) && view.getUint8(command+commands.key.offset)!==byte){
+        if(bytes.has(byte) && (includeHidden || (command && view.getUint8(p+fields.userbind.offset) && view.getUint8(command+commands.key.offset)!==byte))){
             indices.push(nodes.length);
             visible.set(byte,p);
         }
         nodes.push(p);
     }
-    const ordered=Array.from(bytes.keys()).reverse().filter(byte=>visible.has(byte)).map(byte=>visible.get(byte));
+    const keys=[...bytes.keys()];
+    if(!includeHidden)keys.reverse(); // The changed-bindings menu traverses the list in reverse order.
+    const ordered=keys.filter(byte=>visible.has(byte)).map(byte=>visible.get(byte));
     if(indices.every((index,i)=>nodes[index]===ordered[i]))return;
     indices.forEach((index,i)=>{nodes[index]=ordered[i];});
     nodes.forEach((p,i)=>view.setBigUint64(p+fields.next.offset,BigInt(nodes[i+1]??0),true));
@@ -468,6 +473,8 @@ export function writeOptions(env,saved,extensions) {
                 changes.set(byte,{command:cmd,original:prior,layout});
             }
         }
+        const order=extensions?.[bindingOrderExtension]?.keys;
+        if(order)restoreBindingOrder(env,G('gc').Cmd,new Set(order),true);
         restoreBindingOrder(env,G('gc').Cmd,bytes);
         for(const {command,enabled} of saved.commandAutocompletions??[]){
             const flags=commands.get(command);

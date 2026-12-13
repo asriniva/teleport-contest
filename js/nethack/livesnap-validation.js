@@ -6,7 +6,7 @@ import { timerIdentities } from './livesnap-queues.js';
 import { reflectionBacking } from './livesnap-glyph.js';
 import { extendedPromptKey, engravingCommandBytes, terrainBuilderExtension, trapSettingExtension, travelCursorExtension } from './livesnap-context.js';
 import { combinationRecallExtension, overlapRowExtension, statusRuleBytesExtension, inactiveMessageRowExtension, displayedGoldExtension, displayedPowerExtension, mapTtyExtension, statusHighlightsExtension } from './livesnap-presentation.js';
-import { bindingBytesExtension, soundOptionExtension, rulePatternExtensions, coveredBindingsExtension, configOptionsExtension, crashOptionsExtension, ttyOptionsExtension, mapOptionsExtension, wizardOptionFields, wizardOptionsExtension } from './livesnap-options.js';
+import { bindingOrderExtension, bindingBytesExtension, soundOptionExtension, rulePatternExtensions, coveredBindingsExtension, configOptionsExtension, crashOptionsExtension, ttyOptionsExtension, mapOptionsExtension, wizardOptionFields, wizardOptionsExtension } from './livesnap-options.js';
 import { menuPatternBytesExtension } from './livesnap-menu-options.js';
 import { mapDescriptionExtension } from './map-descriptions.js';
 import { cemeteryBytesExtension, engravingBytesExtension, validateEngravingBytes } from './livesnap-level.js';
@@ -310,6 +310,13 @@ export function validateReferences(manifest,parts) {
             throw TypeError('Invalid Livesnap tty presentation owner');
         if(owner!==global && (Object.hasOwn(value,bindingBytesExtension) || Object.hasOwn(value,rulePatternExtensions.messageRules) || Object.hasOwn(value,rulePatternExtensions.autopickupExceptions)))
             throw TypeError('Invalid Livesnap rule pattern owner');
+        if (Object.hasOwn(value,bindingOrderExtension)) {
+            const state=value[bindingOrderExtension], keys=state?.keys;
+            if(owner!==global || !Object.hasOwn(value,coveredBindingsExtension) || !Array.isArray(keys) || Object.keys(state).length!==1
+                || keys.length<2 || keys.length>255 || new Set(keys).size!==keys.length
+                || keys.some(key=>!Number.isInteger(key) || key<1 || key>255))
+                throw TypeError('Invalid Livesnap binding order');
+        }
         if (Object.hasOwn(value,coveredBindingsExtension)) {
             const state=value[coveredBindingsExtension], layouts=['vi','vi swapped y/z','keypad','phone digit','pc meta-0','space'];
             if(owner!==global || !state || !Object.keys(state).length || !Object.entries(state).every(([kind,rows])=>

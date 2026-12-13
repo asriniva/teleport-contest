@@ -651,3 +651,30 @@ for(const [limit,lines] of [[40,3],[20,2]]){
         assert.deepEqual((await copy.exportLivesnap()).game.parts.global.history,(await session.exportLivesnap()).game.parts.global.history);
     } finally {await session.close();await copy?.close();}
 }
+
+
+{
+    const saved=structuredClone(base);
+    Object.assign(saved.game.parts.global.gameplayFlags,{directionKeyLayout:'numeric keypad',
+        commandBindings:[{key:'y',command:'toggle(autopickup)'},{key:'z',command:'toggle(verbose)'}]});
+    const {session}=await importLivesnap(saved);
+    let copy;
+    try {
+        for(const key of 'Obf\x1b')await session.step(key);
+        const swapped=await session.exportLivesnap();
+        ({session:copy}=await importLivesnap(swapped));
+        const keys=swapped.game.parts.global.extensions['org.nethack.binding-order'].keys;
+        keys[1]=keys[0];
+        await assert.rejects(importLivesnap(swapped),/Invalid Livesnap binding order/);
+        let observation;
+        async function compare(key){
+            observation=await session.step(key);
+            assert.deepEqual(await copy.step(key),observation);
+        }
+        for(const key of 'Obb\x1b#optionsfull\n:bind keys\n\nay:search\n')await compare(key);
+        for(let i=0;i<25 && observation.phase==='prompt';i++)
+            await compare(observation.screen.cells[0].map(cell=>cell.ch).join('').includes('--More--')?' ':'\x1b');
+        assert.equal(observation.phase,'command');
+        for(const key of '#optionsfull\n:bind keys\n\nc')await compare(key);
+    } finally {await session.close();await copy?.close();}
+}
