@@ -263,6 +263,17 @@ single.install(namespaces,{});
 assert.equal(await single.installed.dispatch('cmd_before','foo'),'handled');
 assert.equal(await single.installed.dispatch('cmd_before','bar'),undefined);
 assert.throws(()=>createExtensionCatalogue([{...simple,invalid:true}]),/expected id, entry and files/);
+{
+    const entry='lib/.mjs', manifest={...JSON.parse(simple.files['module.json']),entry};
+    const record={id:simple.id,entry,files:{'module.json':JSON.stringify(manifest),
+        [entry]:"import { value } from '../.mjs'; export function install(api){api.state.set('answer',value);}",
+        '.mjs':'export const value=42;'}};
+    for(let load=0;load<2;load++){
+        const catalog=createExtensionCatalogue([record]);
+        catalog.install(await buildExtensionImports(catalog.enabledConfig()),{});
+        assert.equal(catalog.installed.apis.get(simple.id).state.get('answer'),42);
+    }
+}
 for(const request of ['node:fs','../escape.mjs','./absent.mjs']){
     const invalid={...simple,files:{...simple.files,'start.mjs':`import ${JSON.stringify(request)};`}};
     await assert.rejects(buildExtensionImports([invalid]),/relative|leaves module tree|missing import/);
