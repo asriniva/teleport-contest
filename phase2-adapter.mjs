@@ -647,7 +647,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             const kind = !usesExtensions() && (wait.message ? 'message' : wait.previewKey === '\n' ? 'menu' : null);
             const predicted = preferEscape[kind] ? '\x1b' : wait.previewKey;
             pendingSpaces.push({ observation: observationAtBoundary(true), files, wait, read:boundary, kind, predicted,
-                endgameMenu: kind === 'menu' && replayPoints.length > 0 && !!gameGlobals(env)('program_state','struct sinfo').gameover });
+                endgameMenu: kind === 'menu' && !!gameGlobals(env)('program_state','struct sinfo').gameover });
             phase = 'terminal';
             keys += predicted;
         }
@@ -1046,9 +1046,10 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                     const page = head.wait.page;
                     const pageReturn = defaultPrediction && code === 10 && page?.file && page.destroyed === undefined
                         && pendingSpaces[1]?.wait.page?.window === page.window;
-                    // The next message wait resets morc. At a map cursor, retain the actual menu key.
+                    // The next message or endgame text page resets morc. At a map cursor, retain the actual menu key.
                     const cursorAfterMenu = pendingSpaces.length === 1 && pendingPhase === 'prompt' && !!waiting.travelCursor;
-                    const menuSpace = defaultPrediction && code === 32 && (pendingSpaces[1]?.wait.message || cursorAfterMenu)
+                    const menuSpace = defaultPrediction && code === 32 && (pendingSpaces[1]?.wait.message || cursorAfterMenu
+                        || (head.endgameMenu && pendingSpaces[1]?.wait.page?.file === false))
                         && head.wait.acceptMenuSpace(cursorAfterMenu);
                     const acknowledged = menuSpace || pageReturn || (defaultPrediction && head.wait.acceptMessageReturn(code));
                     const sameKey = code === head.predicted.charCodeAt(0);
