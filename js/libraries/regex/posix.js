@@ -483,7 +483,7 @@ function compileNfa(root, linux) {
   const body = emit(root), final = add({ kind: 'match', out: [] });
   const finalPosition = { id: final, assertions: 0 };
   const result = concat(body, { nullable: false, empty: noAssertions, first: [finalPosition], last: [finalPosition] });
-  return { states, initial: result.first, final };
+  return { states, initial: result.first, final, linux };
 }
 
 const ASSERTIONS = { bol: 1, eol: 2, bow: 16, eow: 32, wb: 64, nwb: 128, linuxWb: 256, linuxNwb: 512, start: 1024, end: 2048 };
@@ -526,7 +526,11 @@ function assertionMatches(name, pos, bytes, flags) {
     default: return false;
   }
 }
-function assertionsMatch(mask, pos, bytes, flags) {
+function assertionsMatch(mask, pos, bytes, flags, afterLinuxByte, beforeLinuxByte) {
+  if (!mask) return true;
+  // glibc recognizes the line boundary when the transition consumes the newline.
+  if (afterLinuxByte && bytes[pos - 1] === 10) mask &= ~ASSERTIONS.bol;
+  if (beforeLinuxByte && bytes[pos] === 10) mask &= ~ASSERTIONS.eol;
   for (const name in ASSERTIONS)
     if ((mask & ASSERTIONS[name]) && !assertionMatches(name, pos, bytes, flags)) return false;
   return true;
@@ -618,18 +622,20 @@ export function execPosixRegex(handle, text, flags = 0) {
     throw new RangeError('Unsupported regex execution flags');
   const compiled = handles.get(handle);
   if (!compiled) return REG_BADPAT;
-  const bytes = cBytes(text), { states, initial, final } = compiled;
+  const bytes = cBytes(text), { states, initial, final, linux } = compiled;
   if (compiled.root) return matchBackreferences(compiled.root, bytes, flags);
   let active = new Set();
   for (let pos = 0; pos <= bytes.length; ++pos) {
     for (const position of initial)
-      if (assertionsMatch(position.assertions, pos, bytes, flags)) active.add(position.id);
+      if (assertionsMatch(position.assertions, pos, bytes, flags, false, linux && position.id !== final))
+        active.add(position.id);
     if (active.has(final)) return REG_OK;
     const next = new Set();
     if (pos < bytes.length) for (const id of active) {
       const state = states[id];
       if (characterMatches(state, codeUnit(bytes[pos]))) for (const transition of state.out)
-        if (assertionsMatch(transition.assertions, pos + 1, bytes, flags)) next.add(transition.id);
+        if (assertionsMatch(transition.assertions, pos + 1, bytes, flags, linux, linux && transition.id !== final))
+          next.add(transition.id);
     }
     active = next;
   }

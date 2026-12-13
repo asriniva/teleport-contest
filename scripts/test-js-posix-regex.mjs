@@ -367,6 +367,8 @@ for (const [pattern, text, matches] of [
   ['(^|a)*izard', 'wizard', true], ['(^|$)a', 'ba', false],
   ['x(\\b|$)', 'tax!', true], ['x(\\b|$)', 'taxi', false],
   ['a' + '(^|$)'.repeat(100), 'ba', true],
+  ['^Marker$.', 'Marker\nSecond', true], ['^Marker$', 'Marker\nSecond', false],
+  ['.^Second', 'Marker\nSecond', true], ['^Second', 'Marker\nSecond', false],
 ]) {
   const compiled = regex.compilePosixRegex(pattern, 9, 'linux');
   assert.equal(compiled.status, regex.REG_OK);
