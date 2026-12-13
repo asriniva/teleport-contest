@@ -707,10 +707,12 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     }
 
     function preferReplayPoint() {
-        if (rebuildSave || !checkedRead?.park || checkedRead.offset - nextKey < (knownSelection ? 80 : 128)) return false;
+        if (rebuildSave || !checkedRead?.park) return false;
         const target = checkedRead.offset;
+        const distant = target - nextKey >= (knownSelection ? 80 : 128);
+        if (!distant && !knownSelection) return false;
         const point = replayPointForInput();
-        return point && point.prefix.length <= target && (point.exportToken === history[position].exportToken
+        return point && point.prefix.length <= target && ((distant && point.exportToken === history[position].exportToken)
             || (knownSelection && (point.prefix.length - nextKey >= 256
                 // Replaying several level changes can cost more than loading the newer checkpoint.
                 || extensionCalls.slice(extensionIndex, point.extensionIndex)
