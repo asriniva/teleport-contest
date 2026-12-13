@@ -184,7 +184,8 @@ export function enableOptions(environment, layouts) {
     environment.commandBindingLayout = key => {
         if (key === 32) return 'space';
         const ascii = key & 127;
-        if (cmd.num_pad && ![26,90,122].includes(ascii)) {
+        // Meta-Ctrl-Y, Meta-Y and Meta-y swap with Z but are never keypad directions.
+        if (cmd.num_pad && ![26,90,122].includes(ascii) && ![153,217,249].includes(key)) {
             if (key === 176 && cmd.pcHack_compat) return 'pc meta-0';
             if (cmd.phone_layout && '123789'.includes(String.fromCharCode(ascii))) return 'phone digit';
             return 'keypad';

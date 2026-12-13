@@ -17,6 +17,10 @@ export const mapOptionsExtension = 'org.nethack.map-options';
 const disclosures=['inventory','attributes','vanquished','genocided','conduct','overview'];
 const policyKeys='ny?+-#', policies=['prompt no','prompt yes','prompt choose order','always','never','always choose order'];
 export const keypadDirections=[49,50,51,52,54,55,56,57];
+// Leaving swapped vi reinserts Ctrl-Z before z. A fresh command table has z first.
+export function restoredZOrder(keys,layout) {
+    return layout!=='vi with y-z swap' && keys.includes(26) && keys.indexOf(26)<keys.indexOf(122);
+}
 const northwestKeys=[25,89,121];
 export const viDirections=[...'bhjklnu'].flatMap(ch=>[ch.charCodeAt(0),ch.toUpperCase().charCodeAt(0),ch.charCodeAt(0)&31]);
 const layouts=['numeric keypad','numeric keypad with pc compatibility','phone keypad','phone keypad with pc compatibility'];
@@ -407,14 +411,16 @@ export function readOptions(env, extensions, toggles) {
                 if(change?.moved)moved.push(key);
                 // Import prepends aliases on unused keys. A layout switch can put movement keys ahead of them.
                 if(assigned && ((change && !change.original && change.command===assigned)
+                    || (key>127 && [25,26,89,90,121,122].includes(key&127))
                     || ((i.num_pad || (i.num_pad_mode&1)) && northwestKeys.includes(key))))needsOrder ||= passedExisting;
                 else passedExisting=true;
                 if(assigned && view.getUint8(assigned+commandFields.key.offset)===key)
                     stock.push(key);
             }
             // Rebinding an ordinary key after removing it moves it ahead of stock keys.
-            if(extensions[coveredBindingsExtension] || stock.length || moved.length || needsOrder)
-                extensions[bindingOrderExtension]={keys:[...active.keys()],...stock.length&&{stock},...moved.length&&{moved}};
+            const keys=[...active.keys()];
+            if(extensions[coveredBindingsExtension] || stock.length || moved.length || needsOrder || restoredZOrder(keys,out.directionKeyLayout))
+                extensions[bindingOrderExtension]={keys,...stock.length&&{stock},...moved.length&&{moved}};
         }
     });
     for(const line of optionLines(env,'count_autocompletions','all_options_autocomplete')){
