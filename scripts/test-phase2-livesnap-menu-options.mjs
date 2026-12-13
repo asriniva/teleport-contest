@@ -3,6 +3,28 @@ import { readFile } from 'node:fs/promises';
 import { createSession, importLivesnap } from '../phase2-adapter.mjs';
 
 const base=JSON.parse(await readFile(new URL('../phase2/example/base.livesnap.json',import.meta.url)));
+{
+    // The deferred config reread selects an empty section after startup clears opt_initial.
+    const config={...base.config,seed:2027,nethackrc:'CHOOSE=play,skip\n[play]\n'
+        +'OPTIONS=name:Explorer,role:Valkyrie,race:human,gender:female,align:neutral,playmode:debug,!tutorial\n[skip]\n'};
+    const {session}=await createSession(config);
+    let copy;
+    try {
+        await session.step(' ');
+        const saved=await session.exportLivesnap();
+        assert.equal(saved.game.parts.global.extensions['org.nethack.config-options'].initial,false);
+        ({session:copy}=await importLivesnap(saved));
+        assert.deepEqual(await copy.exportLivesnap(),saved);
+        let observation;
+        for (const key of '#optionsfull\n>>>>>>p\ng\n') {
+            observation=await session.step(key);
+            assert.deepEqual(await copy.step(key),observation);
+        }
+        assert.match(observation.screen.cells[0].map(cell=>cell.ch).join(''),/versinfo.*--More--/);
+        for (const key of ' s\x1a#redo\n') assert.deepEqual(await copy.step(key),await session.step(key));
+        assert.deepEqual(await copy.exportLivesnap(),await session.exportLivesnap());
+    } finally { await session.close(); await copy?.close(); }
+}
 for(const option of ['fruit','autopickup']){
     const record=JSON.parse(await readFile(new URL('../phase2/example/quendor.livesnap.json',import.meta.url)));
     const path=record.config.configfile_path='/nethack/options.rc', mod=record.config.jsModules[0];

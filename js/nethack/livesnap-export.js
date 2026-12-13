@@ -111,6 +111,9 @@ export function serializeLivesnap(program,config,{inputSequence=0,screen,omitIna
         else if (configOptions.some(name=>toggles?.[name]==null)) extensions[configOptionsExtension]={names:configOptions};
         if (!parsed && env.missingOptionParse(extensions[configOptionsExtension]?.names,toggles))
             (extensions[configOptionsExtension] ??= {names:configOptions}).parsed=true;
+        const options=G('go');
+        if (options.opt_initial!==options.opt_from_file)
+            (extensions[configOptionsExtension] ??= {names:configOptions}).initial=Boolean(options.opt_initial);
     }
     if (env.configuredCrashOptions) {
         const changes=Object.entries(readCrashOptions(env)).filter(([key,value])=>value!==env.configuredCrashOptions[key]);
