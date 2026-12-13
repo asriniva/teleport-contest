@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { reflectionBacking } from './livesnap-glyph.js';
 import ruleset from '../../phase2/state/nethack-5.0.0.json' with {type:'json'};
 import { installPendingTransfer, pendingTransferExtension } from './extension-travel.js';
@@ -143,6 +144,8 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
         ? part(manifest.presentation, 'presentation', 'nethack-livesnap-presentation-1') : undefined;
     requireValue(Object.keys(parts).length === seen.size, 'unlisted parts');
     validateDocuments(manifest,global,levels,presentation,privateLevelSchemas);
+    for (const part of [global, ...levels])
+        requireValue(isDeepStrictEqual(part.ruleset, manifest.ruleset), 'ruleset mismatch for ' + part.partId);
     const mapTty=presentation?.extensions?.[mapTtyExtension];
     if (mapTty!==undefined) {
         const range=(n,min,max)=>Number.isInteger(n) && n>=min && n<=max;

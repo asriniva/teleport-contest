@@ -8,6 +8,21 @@ const example = await load('session.json');
 const base = await load('base.livesnap.json');
 {
     const record = structuredClone(base);
+    const parts = [record.game.parts.global, record.game.parts[record.game.manifest.currentLevel]];
+    for (const part of parts) {
+        part.ruleset.revision = 'different';
+        await assert.rejects(importLivesnap(record), /ruleset mismatch/);
+        delete part.ruleset.revision;
+    }
+    record.game.manifest.ruleset.tableDigests = {objects:'abc', monsters:'def'};
+    for (const part of parts) part.ruleset.tableDigests = {monsters:'def', objects:'abc'};
+    const {session} = await importLivesnap(record);
+    await session.close();
+    parts[1].ruleset.tableDigests.objects = 'xyz';
+    await assert.rejects(importLivesnap(record), /ruleset mismatch/);
+}
+{
+    const record = structuredClone(base);
     record.game.parts[record.game.manifest.currentLevel].lastActiveMove = String(BigInt(record.game.parts.global.time.moves) + 1n);
     await assert.rejects(importLivesnap(record), /current level last active move/);
 }
