@@ -196,7 +196,7 @@
     {
       "file": "js/nethack/game-assets-manifest.json",
       "group": "supporting_data_manifests",
-      "sha256": "29f582e264e95de8bcc2c376eba49fee911886385fb3242c5dff096ec5b53dc5"
+      "sha256": "1dd91ad43eaa88b9b3e342fde81057837950e31d6a1b9e1a7d8fba18b9900180"
     },
     {
       "file": "js/nethack/game-assets.json",
@@ -1137,22 +1137,22 @@
     },
     {
       "file": "js/nethack/environment.js",
-      "line": 312,
+      "line": 314,
       "name": "sizes"
     },
     {
       "file": "js/nethack/environment.js",
-      "line": 344,
+      "line": 346,
       "name": "sizes"
     },
     {
       "file": "js/nethack/environment.js",
-      "line": 373,
+      "line": 375,
       "name": "sizes"
     },
     {
       "file": "js/nethack/extension-state.js",
-      "line": 59,
+      "line": 60,
       "name": "types"
     },
     {
@@ -1192,7 +1192,7 @@
     },
     {
       "file": "js/nethack/livesnap-presentation.js",
-      "line": 125,
+      "line": 126,
       "name": "fields"
     },
     {
@@ -1602,7 +1602,7 @@
     },
     {
       "file": "js/nethack/bindings/options.js",
-      "sha256": "c39bf0e7813e83cd3d479aaeeca8a3504e48f0cf4191ea672f9984ce7267c417"
+      "sha256": "900fc3023042170ddd0798f8b3dbd054213d4bf9ebec4dd30cb257d9cb4ec088"
     },
     {
       "file": "js/nethack/bindings/pager.js",
@@ -1722,7 +1722,7 @@
     },
     {
       "file": "js/nethack/bindings/symbols.js",
-      "sha256": "e019254d701d0d71f2b6920e06f2411b545d2a0dbe91168c2bb5e2861c0f5c2a"
+      "sha256": "257628ba9ff73f77b71c85fdb0a831528e2f78626034a6aed8248f5b61143404"
     },
     {
       "file": "js/nethack/bindings/teleport.js",
@@ -1802,7 +1802,7 @@
     },
     {
       "file": "js/nethack/bindings/wintty.js",
-      "sha256": "e3e48de902a4d9370bb138818051e192cadfde329ceea121a67460d1cbe0a99d"
+      "sha256": "fb538b3db2bba6e9b908238eecc13027fcbb04e8dcbb1e81e60cedd7763782b1"
     },
     {
       "file": "js/nethack/bindings/wizard.js",
