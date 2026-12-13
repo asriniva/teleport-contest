@@ -2974,7 +2974,7 @@ export function tty_print_glyph(window, x, y, glyphinfo, bkglyphinfo, frameColor
 /* get glyph ttychar, color, and special flags */
     const landmark = C.mapDescriptionGlyph?.(x,y,glyphinfo);
     ch = landmark?.ch ?? C.glyphChar(glyphinfo);
-    color = C.uint(landmark?.color ?? C.glyphColor(glyphinfo));
+    color = (landmark?.color ?? C.glyphColor(glyphinfo)) >>> 0;
     special = C.glyphFlags(glyphinfo);
     ;
 /* Move the cursor. */
@@ -3758,15 +3758,18 @@ export function check_fields(forcefields, sz) {
     if (Number(!!(Number(!(C.windowdata_init)) && Number(!(check_windowdata()))))) return C.FALSE;
     (num_rows = ((((Number((C.iflags).wc2_statuslines <= 2))) ? 2 : 3)));
 /* 2 or 3 */
+    const table = "struct tty_status_fields[27]", field = "struct tty_status_fields";
+    const now = C.deref(C.ptrAdd(C.tty_status, C.NOW, table), table);
+    const before = C.deref(C.ptrAdd(C.tty_status, C.BEFORE, table), table);
     for ((row = 0); Number(row < num_rows); (row = C.int((row + 1)))) {
         C.store(C.ptrAdd(sz, row, "int"), "int", 0);
         (col = 1);
         (update_right = C.FALSE);
         for ((i = 0); Number(((idx = C.int(C.deref(C.ptrAdd(C.deref(C.ptrAdd(C.fieldorder, row, "const enum statusfields[19]"), "const enum statusfields[19]"), i, "const enum statusfields"), "const enum statusfields")))) != C.BL_FLUSH); (i = C.int((i + 1)))) {
             if (Number(!(C.deref(C.ptrAdd(C.status_activefields, idx, "boolean"), "boolean")))) continue;
-            const current = C.deref(C.ptrAdd(C.deref(C.ptrAdd(C.tty_status, C.NOW, "struct tty_status_fields[27]"), "struct tty_status_fields[27]"), idx, "struct tty_status_fields"), "struct tty_status_fields");
-            const previous = C.deref(C.ptrAdd(C.deref(C.ptrAdd(C.tty_status, C.BEFORE, "struct tty_status_fields[27]"), "struct tty_status_fields[27]"), idx, "struct tty_status_fields"), "struct tty_status_fields");
-            if (Number(!(current.valid))) (valid = C.FALSE);
+            const current = C.deref(C.ptrAdd(now, idx, field), field);
+            const previous = C.deref(C.ptrAdd(before, idx, field), field);
+            if (!current.valid) valid = C.FALSE;
 /* might be called more than once for shrink tests, so need
                to reset these (redraw and x at any rate) each time */
             (current.redraw = C.FALSE);
@@ -3776,25 +3779,15 @@ export function check_fields(forcefields, sz) {
                to the right must be updated as well.  (Not necessarily
                everything; it's possible for complementary changes across
                multiple fields to put stuff further right back in sync.) */
-            if (Number(C.ulong((C.ulong(current.x) + current.lth)) != C.ulong((C.ulong(previous.x) + previous.lth)))) (update_right = C.TRUE);
-            else if (Number(!!(Number(current.lth != previous.lth)
-                || Number(current.x != previous.x)))) (current.redraw = C.TRUE);
+            if (C.ulong(C.ulong(current.x) + current.lth) !== C.ulong(C.ulong(previous.x) + previous.lth)) update_right = C.TRUE;
+            else if (current.lth !== previous.lth || current.x !== previous.x) current.redraw = C.TRUE;
             else /* in case update_right is set, we're back in sync now */
                 (update_right = C.FALSE);
             (matchprev = C.FALSE);
 /* assume failure */
-            if (Number(!!(Number(!!(Number(!!(valid
-                && Number(!(update_right))))
-                && Number(!(forcefields))))
-                && Number(!(current.redraw))))) {
-/*
-                 * Check values against those already on the display.
-                 *  - Is the additional processing time for this worth it?
-                 */
-                if (Number(!!(Number(!!(Number(!!(C.do_field_opt
-                    && Number(idx != C.BL_CONDITION)))
-                    && (Number(current.color == previous.color))))
-                    && (Number(current.attr == previous.attr))))) /* color/attr checks aren't right for 'condition'
+            if (valid && !update_right && !forcefields && !current.redraw) {
+                if (C.do_field_opt && idx !== C.BL_CONDITION
+                    && current.color === previous.color && current.attr === previous.attr) /* color/attr checks aren't right for 'condition'
                        and neither is examining status_vals[BL_CONDITION]
                        so skip same-contents optimization for conditions */
 {
@@ -3824,10 +3817,7 @@ export function check_fields(forcefields, sz) {
                     }
                 }
             }
-            if (Number(!!(Number(!!(forcefields
-                || update_right))
-                || (Number(!!(current.dirty
-                && Number(!(matchprev)))))))) (current.redraw = C.TRUE);
+            if (forcefields || update_right || (current.dirty && !matchprev)) current.redraw = C.TRUE;
             (col = C.int(C.ulong((C.ulong(col) + current.lth))));
         }
         C.store(C.ptrAdd(sz, row, "int"), "int", col);
