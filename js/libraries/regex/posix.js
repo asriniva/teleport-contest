@@ -595,6 +595,11 @@ function matchBackreferences(root, bytes, flags, emptyGroups, emptyBoundary = fa
   // capture paths reaching the same position. A repeated character between
   // references can advance the split. An optional suffix can consume the last byte.
   function matchRunEnd(states, parts, startIndex, lastIndex, earliestEnd) {
+    // Initial empty groups can satisfy the whole run before any byte is consumed.
+    if (earliestEnd <= initialPos && parts.slice(startIndex, lastIndex + 1).every(part =>
+        part.kind === 'reference' ? emptyGroups & (1 << part.group) : part.min === 0)) {
+      for (const state of states.values()) if (state.pos === initialPos) return initialPos;
+    }
     let splits = new Map();
     const first = 2 * parts[startIndex].group, second = 2 * parts[lastIndex].group;
     const between = charRepeat(parts[startIndex + 1], true);
@@ -633,9 +638,9 @@ function matchBackreferences(root, bytes, flags, emptyGroups, emptyBoundary = fa
   function add(states, pos, captures) {
     states.set(pos + ':' + captures.join(','), {pos, captures});
   }
-  function advance(node, states, earliestEnd = -1) {
+  function advance(node, states, earliestEnd = -1, repeated = false) {
     // No later reference reads this terminal group's offsets. Its child can use all incoming paths.
-    if (node.kind === 'capture' && earliestEnd >= 0) return advance(node.child, states, earliestEnd);
+    if (node.kind === 'capture' && earliestEnd >= 0) return advance(node.child, states, earliestEnd, repeated);
     if (node.kind === 'concat') {
       const parts = node.parts;
       // All positions from earliestEnd through the end can finish the enclosing suffix.
@@ -666,7 +671,7 @@ function matchBackreferences(root, bytes, flags, emptyGroups, emptyBoundary = fa
           if (earliestEnd === bytes.length && i + (charRepeat(parts[i + 1], true) ? 2 : 1) === last) return result;
         }
         const ending = i === last ? beforeSuffix : i === end - 1 ? earliestEnd : -1;
-        states = advance(part, states, ending);
+        states = advance(part, states, ending, repeated);
         if (!states.size) break;
       }
       return states;
@@ -674,8 +679,15 @@ function matchBackreferences(root, bytes, flags, emptyGroups, emptyBoundary = fa
     const next = new Map();
     if (node.kind === 'alt') {
       for (const part of node.parts)
-        for (const [key, state] of advance(part, states, earliestEnd)) next.set(key, state);
+        for (const [key, state] of advance(part, states, earliestEnd, repeated)) next.set(key, state);
     } else if (node.kind === 'repeat') {
+      if (!repeated && (node.min > 1 || (node.min === 0 && node.max > 1))) {
+        let body = node.child;
+        while (body.kind === 'capture') body = body.child;
+        // At a single cursor, duplicate zero-width copies have no distinct capture.
+        // An enclosing repetition can revisit the group at different positions.
+        if (body.kind === 'empty' || body.kind === 'assert') return advance(node.min ? body : EMPTY, states);
+      }
       for (let count = 0; states.size; ++count) {
         if (count >= node.min) {
           for (const [key, state] of states) {
@@ -690,7 +702,7 @@ function matchBackreferences(root, bytes, flags, emptyGroups, emptyBoundary = fa
           }
         }
         if (count === node.max || !states.size) break;
-        states = advance(node.child, states);
+        states = advance(node.child, states, -1, repeated || node.max !== 1);
       }
     } else for (const [key, state] of states) {
       const {pos, captures} = state;
@@ -705,7 +717,7 @@ function matchBackreferences(root, bytes, flags, emptyGroups, emptyBoundary = fa
           if (pos < bytes.length && characterMatches(node, codeUnit(bytes[pos]))) add(next, pos + 1, captures);
           break;
         case 'capture':
-          for (const end of advance(node.child, new Map([[key, state]]), earliestEnd).values()) {
+          for (const end of advance(node.child, new Map([[key, state]]), earliestEnd, repeated).values()) {
             const saved = end.captures.slice();
             saved[2 * node.group] = pos;
             saved[2 * node.group + 1] = end.pos;
