@@ -425,6 +425,24 @@ for(const [key,partner,press] of [['y','z','y'],['Y','Z','Y'],['^Y','^Z','\x19']
         assert.deepEqual(copy.step(press),inventory);
     } finally { await session.close(); await copy?.close(); }
 }
+// Even with both keys cleared, swapped vi retains an empty Y entry for the next swap.
+{
+    const input=structuredClone(record);
+    input.game.parts.global.gameplayFlags.commandBindings=[binding('Y','nothing'),binding('Z','nothing')];
+    const {session}=await importLivesnap(input);
+    let copy;
+    try {
+        play(session,'Obf\x1b');
+        const saved=await session.exportLivesnap();
+        ({session:copy}=await importLivesnap(saved));
+        assert.deepEqual(await copy.exportLivesnap(),saved);
+        const edit='Obd\x1b#optionsfull\n:bind keys\n\naZ:search\n \x1bObf\x1b';
+        for(const key of edit+'Y\x19#redo\n')assert.deepEqual(copy.step(key),session.step(key));
+        const after=await copy.exportLivesnap();
+        assert.ok(after.game.parts.global.gameplayFlags.commandBindings.some(b=>b.key==='Y' && b.command==='search'));
+        assert.deepEqual(after,await session.exportLivesnap());
+    } finally { await session.close(); await copy?.close(); }
+}
 // Switching to phone keys swaps 1 and 7 only when both keyboard entries exist.
 {
     const input=structuredClone(record), menu='#optionsfull\n:bind keys\n\n';

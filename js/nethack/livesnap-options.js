@@ -22,6 +22,9 @@ export function restoredZOrder(keys,layout) {
     return layout!=='vi with y-z swap' && keys.includes(26) && keys.indexOf(26)<keys.indexOf(122);
 }
 const northwestKeys=[25,89,121];
+// A cleared Y entry can still swap with Z after leaving swapped vi.
+const emptyDirection=(i,byte)=>!i.num_pad && keypadDirections.includes(byte)
+    || (i.num_pad || (i.num_pad_mode&1)) && northwestKeys.includes(byte);
 export const viDirections=[...'bhjklnu'].flatMap(ch=>[ch.charCodeAt(0),ch.toUpperCase().charCodeAt(0),ch.charCodeAt(0)&31]);
 const layouts=['numeric keypad','numeric keypad with pc compatibility','phone keypad','phone keypad with pc compatibility'];
 const invertModes=['toggle every row','skip protected rows when selecting','never toggle protected rows'];
@@ -278,7 +281,7 @@ export function readOptions(env, extensions, toggles) {
             const byte=view.getUint8(at+fields.key.offset);
             if(!pointer(at+fields.cmd.offset)){
                 // A later Y/Z or phone layout swap requires both nodes, even when one command is empty.
-                if(!extensions || !(i.num_pad ? northwestKeys : keypadDirections).includes(byte))continue;
+                if(!extensions || !emptyDirection(i,byte))continue;
                 const state=extensions[coveredBindingsExtension]??={};
                 (state.backups??=[]).push({byte,command:'nothing'});
             }
@@ -557,7 +560,7 @@ export function writeOptions(env,saved,extensions) {
                 const cmd=address(command), prior=address(original);
                 if(cmd===undefined || (original!==undefined && prior===undefined))throw Error('Invalid saved command binding');
                 if(kind==='assignments')continue;
-                if(kind==='backups' && (i.num_pad ? northwestKeys : keypadDirections).includes(byte) && !cmd && !bytes.has(byte)){
+                if(kind==='backups' && emptyDirection(i,byte) && !cmd && !bytes.has(byte)){
                     call('cmdbind_add',byte,0,0);
                     continue;
                 }
