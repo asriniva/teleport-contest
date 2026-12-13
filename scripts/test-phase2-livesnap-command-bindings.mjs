@@ -377,3 +377,68 @@ for(const [key,command,route] of [['z','inventory','fb'],['Z','search','fd'],['9
     } finally {await session.close();await copy?.close();}
 }
 console.log('Livesnap command overrides, menu and special keys, unbinding, checkpoints and validation passed.');
+// A layout can restore an earlier command after the visible key was unbound or replaced.
+{
+    const menu='#optionsfull\n:bind keys\n\n', unbind=key=>menu+'a'+key+':nothing: unbind\n \x1b';
+    for(const [layout,key,route,resume] of [
+        ['numeric keypad','h','Oba\x1b'+unbind('h')+menu+'ah:inventory\n \x1bObb\x1b','h'],
+        ['vi with y-z swap','y','Obb\x1b'+menu+'ay:wait\n \x1b','z'],
+        ['vi','<space>','Obb\x1b'+unbind(' '),'Oba\x1b '],
+        ['vi','<space>','Obb\x1b'+unbind(' ')+'Oba\x1b',' ']
+    ]) {
+        const input=structuredClone(record);
+        Object.assign(input.game.parts.global.gameplayFlags,{directionKeyLayout:layout,commandBindings:[binding(key,'search')]});
+        const {session}=await importLivesnap(input);
+        let copy;
+        try {
+            play(session,route);
+            const saved=await session.exportLivesnap();
+            for(let i=0;i<2;i++) {
+                const snapshot=copy ? await copy.exportLivesnap() : saved;
+                assert.deepEqual(snapshot,saved);
+                await copy?.close();
+                ({session:copy}=await importLivesnap(snapshot));
+            }
+            for(const k of resume+'\x1a#redo\n') assert.deepEqual(copy.step(k),session.step(k));
+            const end=await copy.exportLivesnap();
+            assert.equal(end.game.parts.global.hero.conduct.reserved1, saved.game.parts.global.hero.conduct.reserved1);
+            assert.deepEqual(end,await session.exportLivesnap());
+        } finally { await session.close(); await copy?.close(); }
+    }
+}
+// A cleared northwest binding still participates in the next Y/Z swap.
+for(const [key,partner,press] of [['y','z','y'],['Y','Z','Y'],['^Y','^Z','\x19']]) {
+    const input=structuredClone(record);
+    input.settings.historyEnabled=false;
+    Object.assign(input.game.parts.global.gameplayFlags,{directionKeyLayout:'vi',
+        commandBindings:[binding(key,'nothing'),binding(partner,'inventory')]});
+    const {session}=await importLivesnap(input);
+    let copy;
+    try {
+        play(session,'Obd\x1b');
+        const saved=await session.exportLivesnap();
+        ({session:copy}=await importLivesnap(saved));
+        assert.deepEqual(await copy.exportLivesnap(),saved);
+        for(const k of 'Obf\x1b')assert.deepEqual(copy.step(k),session.step(k));
+        const inventory=session.step(press);
+        assert.equal(inventory.phase,'prompt');
+        assert.deepEqual(copy.step(press),inventory);
+    } finally { await session.close(); await copy?.close(); }
+}
+// Switching to phone keys swaps 1 and 7 only when both keyboard entries exist.
+{
+    const input=structuredClone(record), menu='#optionsfull\n:bind keys\n\n';
+    Object.assign(input.game.parts.global.gameplayFlags,{directionKeyLayout:'numeric keypad',commandBindings:[binding('7','nothing')]});
+    const {session}=await importLivesnap(input);
+    let copy;
+    try {
+        play(session,'Oba\x1b'+menu+'a1:adjust\n \x1b');
+        const before=await session.exportLivesnap();
+        ({session:copy}=await importLivesnap(before));
+        assert.deepEqual(await copy.exportLivesnap(),before);
+        for(const k of 'Obd\x1bOba\x1b')assert.deepEqual(copy.step(k),session.step(k));
+        const displayed=play(session,menu+'a7');
+        assert.deepEqual(play(copy,menu+'a7'),displayed);
+        assert.ok(displayed.screen.cells.some(row=>row.map(c=>c.ch).join('').includes("Key '7' is currently bound")));
+    } finally { await session.close(); await copy?.close(); }
+}
