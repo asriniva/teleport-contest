@@ -1571,6 +1571,8 @@ assert.deepEqual(record.game.manifest.levels.map(level=>level.levelId), ['level:
 const invalidDeparture = structuredClone(record);
 invalidDeparture.game.parts['level:1'].lastActiveMove = '18446744073709551616';
 await assert.rejects(importLivesnap(invalidDeparture), /turn counter outside native range/);
+invalidDeparture.game.parts['level:1'].lastActiveMove = String(BigInt(record.game.parts.global.time.moves) + 1n);
+await assert.rejects(importLivesnap(invalidDeparture), /level last active move is in the future/);
 const reversedLevels = structuredClone(record);
 reversedLevels.game.manifest.levels.reverse();
 await assert.rejects(importLivesnap(reversedLevels), /manifest level order/);
