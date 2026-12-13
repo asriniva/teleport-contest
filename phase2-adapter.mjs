@@ -671,10 +671,18 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         return recorderKey(keys.charCodeAt(nextKey++));
     }
 
-    function enterCheckpoint(resumeModuleLoad = false) {
-        // An imported module game can supply names for later private restores. Always build its own native table.
-        if (!resumeModuleLoad && saved.enabledModules.length && !startupGlyphMemo.entries)
-            opened.program.environment.startupGlyphMemo = () => startupGlyphMemo.entries ? undefined : startupGlyphMemo;
+    function enterCheckpoint(resumeModuleLoad = false, reuseNames = false) {
+        if (!resumeModuleLoad && saved.enabledModules.length) {
+            opened.program.environment.startupGlyphMemo = () => {
+                if (!startupGlyphMemo.entries) return startupGlyphMemo;
+                if (reuseNames) {
+                    // Skipping the first table build changes addresses written to native saves.
+                    reuseNames = false;
+                    alteredAllocationLayout = true;
+                    return startupGlyphMemo;
+                }
+            };
+        }
         restoreLivesnap(opened.program, saved, checkpoint, resumeModuleLoad);
         if (!keys.length) {
             phase = 'command';
@@ -700,7 +708,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
 
     function restart() { return runHistoricalCommands(restartNative); }
     function restartNative(tryEarlierPoint = true) {
-        // A binary-save rebuild must start from the original storage image.
+        // Rebuild native saves from the original storage image and allocation order.
+        const reuseNames = keys.length > 0 && !rebuildSave;
         if (rebuildSave) replayPoints = [];
         const restoredPrompt = !knownSelection && replayPoints.length && opened && lastRead && !lastRead.command
             && ((waiting.travelCursor && lastRead.inputEnd === keys.length - 1)
@@ -830,7 +839,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 throw reachedRestoredCommand;
             return resumeCommand();
         }
-        if (checkpoint) return enterCheckpoint();
+        if (checkpoint) return enterCheckpoint(false, reuseNames);
         return opened.program.run(['-u', opened.name], { programName: 'nethack' });
     }
 
