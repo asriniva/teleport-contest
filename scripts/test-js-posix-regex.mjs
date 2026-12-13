@@ -370,6 +370,7 @@ for (const [pattern, text, matches] of [
   ['^(a*)(a*)\\2\\1$', 'aaa', true], ['^(a+)(a*)\\2\\1$', 'aaa', false],
   ['^(a*)([ab]*)\\1\\2$', 'abb', true], ['^(a*)([ab]*)\\1\\2$', 'aba', false],
   ['^(z*|(a+)(a*)\\2\\3)$', 'aaa', true], ['^(z*|(a+)(a*)\\2\\3)b$', 'aaa', false],
+  ['^(z*|(a*)(a*)\\2b?\\3)$', 'ab', true], ['^(z*|(a*)(a*)\\2b?\\3)$', 'ac', false],
   ['^Marker$.', 'Marker\nSecond', true], ['^Marker$', 'Marker\nSecond', false],
   ['.^Second', 'Marker\nSecond', true], ['^Second', 'Marker\nSecond', false],
 ]) {

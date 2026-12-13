@@ -551,14 +551,18 @@ function matchBackreferences(root, bytes, flags) {
     return true;
   }
   // For a nullable Linux expression, the last two references can use different
-  // capture paths reaching the same position. The final $ fixes the second end.
-  function matchesPair(states, firstGroup, secondGroup) {
+  // capture paths reaching the same position. An optional character can advance
+  // the split by one byte. The final $ fixes the second end.
+  function matchesPair(states, firstGroup, secondGroup, between) {
     const splits = new Map(), first = 2 * firstGroup, second = 2 * secondGroup;
     for (const {pos, captures} of states.values()) {
       const start = captures[first], end = captures[first + 1];
       if (!matchesSpan(start, end, pos)) continue;
       if (!splits.has(pos)) splits.set(pos, new Set());
-      splits.get(pos).add(pos + end - start);
+      const split = pos + end - start;
+      splits.get(pos).add(split);
+      if (between && split < bytes.length && characterMatches(between, codeUnit(bytes[split])))
+        splits.get(pos).add(split + 1);
     }
     for (const {pos, captures} of states.values()) {
       const start = captures[second], end = captures[second + 1], split = bytes.length - (end - start);
@@ -575,12 +579,15 @@ function matchBackreferences(root, bytes, flags) {
       // Only a final group or alternative inherits the enclosing end anchor.
       const anchored = node === root && parts.at(-1).assertion === 'eol';
       const end = anchored ? parts.length - 1 : atEnd ? parts.length : -1;
+      const middle = parts[end - 2];
+      const gap = middle?.kind === 'repeat' && middle.min === 0 && middle.max === 1 && middle.child.kind === 'char'
+        ? middle.child : null;
       for (let i = 0; i < parts.length; i++) {
         const part = parts[i];
-        if (i === end - 2 && part.kind === 'reference' && parts[i + 1].kind === 'reference'
+        if (i === end - (gap ? 3 : 2) && part.kind === 'reference' && parts[end - 1].kind === 'reference'
             && bytes.length && !(flags & REG_NOTEOL) && (nullable ??= matchBackreferences(root, [], flags) === REG_OK)) {
           const result = new Map();
-          if (matchesPair(states, part.group, parts[i + 1].group)) add(result, bytes.length, []);
+          if (matchesPair(states, part.group, parts[end - 1].group, gap)) add(result, bytes.length, []);
           return result;
         }
         states = advance(part, states, i === end - 1);
