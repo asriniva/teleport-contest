@@ -250,18 +250,18 @@ export function enableOptions(environment, layouts) {
                     menu_objsyms:flags.menuobjsyms, menu_headings:[flags.menu_headings.color,flags.menu_headings.attr].join(),
                     statuslines:flags.wc2_statuslines===3, petattr:flags.wc2_petattr,
                     number_pad, fruit:memory.readString(fruitName), pickup_types:memory.readString(f.pickup_types.address),
-                    pickup_burden:f.pickup_burden, dropped_nopick:f.nopick_dropped, pickup_thrown:f.pickup_thrown,
-                    pickup_stolen:f.pickup_stolen, price_quotes:flags.pricequotes, cmdassist:flags.cmdassist,
-                    fireassist:flags.fireassist, autodig:f.autodig, autoopen:f.autoopen, autoquiver:f.autoquiver,
-                    customcolors:flags.customcolors, customsymbols:flags.customsymbols, hitpointbar:flags.wc2_hitpointbar,
-                    hilite_pet:flags.wc_hilite_pet, hilite_pile:flags.hilite_pile, showrace:f.showrace, sparkle:f.sparkle,
-                    pushweapon:f.pushweapon, time:f.time, showexp:f.showexp, color:flags.wc_color
+                    pickup_burden:f.pickup_burden
                 });
+                const switches = ('dropped_nopick pickup_thrown pickup_stolen price_quotes cmdassist fireassist autodig autoopen autoquiver '
+                    + 'customcolors customsymbols hitpointbar hilite_pet hilite_pile showrace sparkle pushweapon time showexp color '
+                    + 'undo rest_on_space safe_pet safe_wait lootabc altmeta').split(' ').map(name => optionNames.indexOf(name));
+                const initialValues = environment.booleanOptionValues();
                 const configured = menu(pad), duration = flags.hilite_delta;
                 environment.statusDurationReset = () => duration !== 3n && flags.hilite_delta === 3n;
                 environment.menuChanges = () => {
                     let changes;
-                    const now = menu(layout());
+                    const now = menu(layout()), values = environment.booleanOptionValues();
+                    for (const i of switches) if (values[i] !== initialValues[i]) (changes ??= {})[optionNames[i]] = true;
                     for (const name in configured) if (now[name] !== configured[name]) (changes ??= {})[name] = true;
                     // Setting petattr also changes highlighting without selecting hilite_pet.
                     if (changes?.petattr) delete changes.hilite_pet;
