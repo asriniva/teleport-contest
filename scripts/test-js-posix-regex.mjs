@@ -367,6 +367,8 @@ for (const [pattern, text, matches] of [
   ['(^|a)*izard', 'wizard', true], ['(^|$)a', 'ba', false],
   ['x(\\b|$)', 'tax!', true], ['x(\\b|$)', 'taxi', false],
   ['a' + '(^|$)'.repeat(100), 'ba', true],
+  ['^(a*)(a*)\\2\\1$', 'aaa', true], ['^(a+)(a*)\\2\\1$', 'aaa', false],
+  ['^(a*)([ab]*)\\1\\2$', 'abb', true], ['^(a*)([ab]*)\\1\\2$', 'aba', false],
   ['^Marker$.', 'Marker\nSecond', true], ['^Marker$', 'Marker\nSecond', false],
   ['.^Second', 'Marker\nSecond', true], ['^Second', 'Marker\nSecond', false],
 ]) {

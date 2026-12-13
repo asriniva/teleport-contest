@@ -544,12 +544,38 @@ function characterMatches(state, c) {
 // A backreference can consume different lengths at the same input position.
 // Keep each distinct set of capture boundaries until the rest of the pattern matches.
 function matchBackreferences(root, bytes, flags) {
+  const parts = root.kind === 'concat' ? root.parts : [];
+  const pair = bytes.length && !(flags & REG_NOTEOL) && parts.at(-1)?.assertion === 'eol'
+    && parts.at(-2)?.kind === 'reference' && parts.at(-3)?.kind === 'reference'
+    && matchBackreferences(root, [], flags) === REG_OK ? parts.at(-3) : null;
+  function matchesSpan(start, end, pos) {
+    if (start === undefined || pos < 0 || pos + end - start > bytes.length) return false;
+    for (let i = start; i < end; ++i) if (bytes[i] !== bytes[pos + i - start]) return false;
+    return true;
+  }
+  // For a nullable Linux expression, the last two references can use different
+  // capture paths reaching the same position. The final $ fixes the second end.
+  function matchesPair(states) {
+    const splits = new Map(), first = 2 * pair.group, second = 2 * parts.at(-2).group;
+    for (const {pos, captures} of states.values()) {
+      const start = captures[first], end = captures[first + 1];
+      if (!matchesSpan(start, end, pos)) continue;
+      if (!splits.has(pos)) splits.set(pos, new Set());
+      splits.get(pos).add(pos + end - start);
+    }
+    for (const {pos, captures} of states.values()) {
+      const start = captures[second], end = captures[second + 1], split = bytes.length - (end - start);
+      if (splits.get(pos)?.has(split) && matchesSpan(start, end, split)) return true;
+    }
+    return false;
+  }
   function add(states, pos, captures) {
     states.set(pos + ':' + captures.join(','), {pos, captures});
   }
   function advance(node, states) {
     if (node.kind === 'concat') {
       for (const part of node.parts) {
+        if (part === pair) return matchesPair(states) ? states : new Map();
         states = advance(part, states);
         if (!states.size) break;
       }
@@ -595,12 +621,8 @@ function matchBackreferences(root, bytes, flags) {
           }
           break;
         case 'reference': {
-          const start = captures[2 * node.group], length = captures[2 * node.group + 1] - start;
-          if (pos + length <= bytes.length) {
-            let i = 0;
-            while (i < length && bytes[start + i] === bytes[pos + i]) ++i;
-            if (i === length) add(next, pos + length, captures);
-          }
+          const start = captures[2 * node.group], end = captures[2 * node.group + 1];
+          if (matchesSpan(start, end, pos)) add(next, pos + end - start, captures);
           break;
         }
       }
