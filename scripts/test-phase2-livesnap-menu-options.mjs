@@ -615,6 +615,23 @@ try {
     assert.deepEqual([after.unsafeWaitWarningCount,after.unsafeSearchWarningCount],[2,2]);
 } finally {await session.close();await resumed?.close();}
 
+{
+    // The full-moon welcome message and 19 unknown commands wrap the 20-entry history.
+    const config={seed:5015,datetime:'20260502120000',tzOffset:0,
+        nethackrc:'OPTIONS=name:wizard,role:Wizard,race:human,gender:male,align:neutral,playmode:debug\n'
+        +'OPTIONS=!autopickup,!legacy,!tutorial,msghistory:20,msg_window:combination\n'};
+    const {session}=await createSession(config);
+    let copy;
+    try {
+        for (const key of ' '+'#foo\n#bar\n'.repeat(9)+'#foo\n\x10') await session.step(key);
+        const saved=await session.exportLivesnap();
+        ({session:copy}=await importLivesnap(saved));
+        const menu=await session.step('\x10');
+        assert.match(menu.screen.cells.flat().map(cell=>cell.ch).join(''),/Message History/);
+        assert.deepEqual(await copy.step('\x10'),menu);
+    } finally {await session.close();await copy?.close();}
+}
+
 for(const [limit,lines] of [[40,3],[20,2]]){
     const config={...base.config,nethackrc:base.config.nethackrc+'\nOPTIONS=msg_window:combination,msghistory:'+limit+',statuslines:'+lines+'\n'};
     const {session}=await createSession(config);
