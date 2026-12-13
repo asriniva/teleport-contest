@@ -288,9 +288,10 @@ export function readOptions(env, extensions, toggles) {
                 slot=coveredSlot(env,paired);
             }
             const at=active.get(coveredByte);
-            // An empty backup is already the default for a plain movement key.
+            // A swapped direction can hide the explicit removal of its original command.
             if(slot && pointer(slot)===change.command && at
-                && (change.command || byte===32 || env.alternateCommandBindings?.has(coveredByte))
+                && (change.command || byte===32 || env.alternateCommandBindings?.has(coveredByte)
+                    || (!i.num_pad && paired && change.original))
                 && (pointer(at+fields.cmd.offset)!==change.command || change.layout!==env.commandBindingLayout(byte))
                 && (byte!==32 || f.rest_on_space)){
                 coveredKeys.add(coveredByte);

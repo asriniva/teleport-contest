@@ -207,6 +207,21 @@ for(const [layout,enter,leave,key,command] of [['vi','b','a','7','inventory'],
         assert.ok(shown.screen.cells.some(row=>row.map(c=>c.ch).join('').includes(expected)));
     } finally { await session.close();await copy?.close(); }
 }
+// A layout swap can cover an unbinding and later expose its assignment history.
+{
+    const input=structuredClone(record);
+    input.game.parts.global.gameplayFlags.commandBindings=[binding('z','nothing')];
+    const {session}=await importLivesnap(input);
+    let copy;
+    try{
+        play(session,'Obf\x1b#optionsfull\n:bind keys\n\nay:search\n \x1b');
+        const saved=await session.exportLivesnap();
+        ({session:copy}=await importLivesnap(saved));
+        assert.deepEqual(await copy.exportLivesnap(),saved);
+        for(const k of 'Obb\x1bs\x1a#redo\n')assert.deepEqual(copy.step(k),session.step(k));
+        assert.deepEqual(await copy.exportLivesnap(),await session.exportLivesnap());
+    }finally{await session.close();await copy?.close();}
+}
 // reset_commands swaps both existing digit bindings, and may put the stock
 // zap command under the vi y key when leaving a swapped layout.
 for(const [initial,enter,leave,bindings,probe] of [
