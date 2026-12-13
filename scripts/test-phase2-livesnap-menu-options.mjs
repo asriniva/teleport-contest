@@ -716,6 +716,7 @@ for(const [limit,lines] of [[40,3],[20,2]]){
 // Reinserted keys and rebuilt movement bindings retain their menu positions across reload.
 const bindMenu='#optionsfull\n:bind keys\n\n';
 for(const [setup,rebind,expected] of [
+    ['Obb\x1bOba\x1b'+bindMenu+'a\xb2:search\n \x1b','a\xce:wait',['BIND=M-2:search','BIND=M-N:wait']],
     // Leaving swapped vi changes the list order before either key is rebound.
     ['Obf\x1bOba\x1b','az:search\n \x1b'+bindMenu+'a-:wait',['BIND=z:search','BIND=-:wait']],
     ['Obf\x1bObb\x1b','az:search\n \x1b'+bindMenu+'ah:wait',['BIND=z:search','BIND=h:wait']],
