@@ -271,6 +271,28 @@ for (const protectedArrival of [false,true]) {
     const after = await command(record,'s');
     assert.deepEqual(after.game.parts.global.hero.position,[protectedArrival ? 24 : 25,5]);
 }
+// Opening the hero's wall before a random teleport must not apply arrival effects at the source.
+{
+    const record = structuredClone(initial), hero = record.game.parts.global.hero;
+    const level = record.game.parts[record.game.manifest.currentLevel], [x,y] = hero.position;
+    const tile = y * 80 + x, columns = level.map.columns;
+    columns.terrain[tile] = 'vertical wall';
+    columns.orientation[tile] = 'vertical';
+    columns.wallMode[tile] = 1;
+    hero.properties['pass through walls'].intrinsic = hero.properties.levitation.intrinsic =
+        hero.properties.levitation.blocked = '268435456';
+    level.arrival.upDestination.area = {lowX:24,lowY:5,highX:24,highY:5};
+    const mod = record.config.jsModules[0];
+    mod.files[mod.entry] = mod.files[mod.entry].replace('export function install(api) {', `export function install(api) {
+        api.on('hero_climb', async () => {
+            await api.map.setTerrain(${x}, ${y}, 'floor');
+            await api.teleport();
+            return false;
+        });`);
+    const messages = [], after = await command(record, '<', messages);
+    assert.deepEqual(after.game.parts.global.hero.position, [24,5]);
+    assert.ok(!messages.some(message => message.includes('start to float')));
+}
 // Removing the target of an interrupted lock attempt must clear its saved reference.
 for (const operation of ["sendObject(39, 'white-house')", "consume(39)"]) {
     const record = structuredClone(initial), mod = record.config.jsModules[0];
