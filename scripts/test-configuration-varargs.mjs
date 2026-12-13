@@ -14,6 +14,16 @@ for(const packet of [[],[17],[123n,-17,9007199254741001n]])assert.equal(values.v
 const original=e.services.vsnprintf,observations=[];
 e.services.vsnprintf=(out,size,format,packet)=>{assert.ok(Array.isArray(packet));const result=original(out,size,format,packet);observations.push({format:e.memory.readString(Number(format)),packet:[...packet],text:e.memory.readString(Number(out)),result});return result;};
 const literal=text=>e.services.literal(text),call=(name,...args)=>e.resolve(name)(...args);
+// A symbol-file callback can enter another parser before the outer line is freed.
+const lines=[];
+const proc=e.functions.functionPointer(at=>{
+    const text=e.memory.readString(at);
+    lines.push(text);
+    if(text==='NEST')assert.equal(call('parse_conf_str',literal('INNER=1\n\tINNER=2\n'),proc),1);
+    return 1;
+},'ip');
+assert.equal(call('parse_conf_str',literal('  A=first\\\n second\nNEST\n# skip\n  END=3'),proc),1);
+assert.deepEqual(lines,['A=first second','NEST','INNER=1','INNER=2','END=3']);
 for(const [root,type,key]of [['program_state','struct sinfo','config_error_ready'],['iflags','struct instance_flags','in_lua']]){const field=e.ctypes.record(type).fields[key],scalar=e.ctypes.canonical(field.ctype.replace(new RegExp('\\s+'+key+'$'),''));e.ctypes.setField(type,e.requireGlobal(root),key,scalar,1);}
 call('config_error_init',0,literal('varargs fixture'),0);
 const label=literal('value');
