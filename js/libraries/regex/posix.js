@@ -550,10 +550,13 @@ function matchBackreferences(root, bytes, flags) {
     for (let i = start; i < end; ++i) if (bytes[i] !== bytes[pos + i - start]) return false;
     return true;
   }
+  function optionalChar(node) {
+    return node?.kind === 'repeat' && node.min === 0 && node.max === 1 && node.child.kind === 'char' ? node.child : null;
+  }
   // For a nullable Linux expression, the last two references can use different
   // capture paths reaching the same position. An optional character can advance
-  // the split by one byte. The final $ fixes the second end.
-  function matchesPair(states, firstGroup, secondGroup, between) {
+  // the split by one byte. A matching optional suffix can consume the last byte.
+  function matchesPair(states, firstGroup, secondGroup, between, suffix) {
     const splits = new Map(), first = 2 * firstGroup, second = 2 * secondGroup;
     for (const {pos, captures} of states.values()) {
       const start = captures[first], end = captures[first + 1];
@@ -564,9 +567,14 @@ function matchBackreferences(root, bytes, flags) {
       if (between && split < bytes.length && characterMatches(between, codeUnit(bytes[split])))
         splits.get(pos).add(split + 1);
     }
+    const ends = [bytes.length];
+    if (suffix && characterMatches(suffix, codeUnit(bytes.at(-1)))) ends.push(bytes.length - 1);
     for (const {pos, captures} of states.values()) {
-      const start = captures[second], end = captures[second + 1], split = bytes.length - (end - start);
-      if (splits.get(pos)?.has(split) && matchesSpan(start, end, split)) return true;
+      const start = captures[second], end = captures[second + 1];
+      for (const limit of ends) {
+        const split = limit - (end - start);
+        if (splits.get(pos)?.has(split) && matchesSpan(start, end, split)) return true;
+      }
     }
     return false;
   }
@@ -579,15 +587,15 @@ function matchBackreferences(root, bytes, flags) {
       // Only a final group or alternative inherits the enclosing end anchor.
       const anchored = node === root && parts.at(-1).assertion === 'eol';
       const end = anchored ? parts.length - 1 : atEnd ? parts.length : -1;
-      const middle = parts[end - 2];
-      const gap = middle?.kind === 'repeat' && middle.min === 0 && middle.max === 1 && middle.child.kind === 'char'
-        ? middle.child : null;
+      const suffix = optionalChar(parts[end - 1]);
+      const pairEnd = suffix ? end - 1 : end;
+      const gap = optionalChar(parts[pairEnd - 2]);
       for (let i = 0; i < parts.length; i++) {
         const part = parts[i];
-        if (i === end - (gap ? 3 : 2) && part.kind === 'reference' && parts[end - 1].kind === 'reference'
+        if (i === pairEnd - (gap ? 3 : 2) && part.kind === 'reference' && parts[pairEnd - 1].kind === 'reference'
             && bytes.length && !(flags & REG_NOTEOL) && (nullable ??= matchBackreferences(root, [], flags) === REG_OK)) {
           const result = new Map();
-          if (matchesPair(states, part.group, parts[end - 1].group, gap)) add(result, bytes.length, []);
+          if (matchesPair(states, part.group, parts[pairEnd - 1].group, gap, suffix)) add(result, bytes.length, []);
           return result;
         }
         states = advance(part, states, i === end - 1);
