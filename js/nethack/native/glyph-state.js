@@ -232,8 +232,8 @@ export function createNativeGlyphsBridge(layout) {
                 arena.view.setInt32(at, Number(value), true);
                 return { address: at };
             },
-            loadChar: (p, i = 0) => arena.view.getInt8(address(p) + Number(i)),
-            storeChar: (p, v) => arena.view.setInt8(address(p), Number(v)),
+            loadChar: (p, i = 0) => arena.memory.view.getInt8(address(p) + Number(i)),
+            storeChar: (p, v) => arena.memory.view.setInt8(address(p), Number(v)),
             storeInt: (p, v) => arena.view.setInt32(address(p), Number(v), true),
             samePtr: (a, b) => raw(a) === raw(b),
             nhUse() {},
