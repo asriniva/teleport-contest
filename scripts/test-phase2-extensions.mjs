@@ -275,6 +275,11 @@ for(const request of ['node:fs','../escape.mjs','./absent.mjs']){
         api.on('cmd_before', () => { calls.push(id); });
     }}]));
     const store = installExtensions(choices, namespaces);
+    const {state} = store.apis.get('first');
+    const limit = '😀'.repeat(1048575) + '\ud800';
+    state.set('text', limit);
+    assert.throws(() => state.set('text', limit + 'x'), /string too long/);
+    assert.equal(state.get('text'), limit);
     store.apis.get('first').on('cmd_before', () => { calls.push('late'); return false; });
     assert.equal(await store.dispatch('cmd_before', 'search'), false);
     assert.deepEqual(calls, ['first', 'late']);

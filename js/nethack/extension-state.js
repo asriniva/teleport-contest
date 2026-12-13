@@ -16,8 +16,13 @@ function cloneValue(value) {
 
 function validate(value, depth) {
     if (depth > 256) throw new TypeError('Extension state exceeds 256 levels');
-    if (typeof value === 'string' && value.length > 1048576 && [...value].length > 1048576)
-        throw new TypeError('Extension state string too long');
+    if (typeof value === 'string' && value.length > 1048576) {
+        let points = 0;
+        for (let i = 0; i < value.length; i++) {
+            if (++points > 1048576) throw new TypeError('Extension state string too long');
+            if (value.codePointAt(i) > 0xffff) i++;
+        }
+    }
     if (value === null || typeof value !== 'object') return;
     for (const [key, child] of Object.entries(value)) {
         if (key === '__proto__' || (key === 'constructor' && child && Object.hasOwn(child, 'prototype')))
