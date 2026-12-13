@@ -550,19 +550,20 @@ function matchBackreferences(root, bytes, flags) {
     for (let i = start; i < end; ++i) if (bytes[i] !== bytes[pos + i - start]) return false;
     return true;
   }
-  function charRepeat(node, allowStar = false) {
-    return node?.kind === 'repeat' && node.min === 0 && (node.max === 1 || (allowStar && node.max === -1))
+  function charRepeat(node, allowRange = false) {
+    return node?.kind === 'repeat' && node.min === 0 && (node.max === 1 || allowRange)
         && node.child.kind === 'char' ? node : null;
   }
   function addSplits(ends, split, repeat) {
     // For a star, a previously visited offset already includes its entire matching suffix.
     if (repeat?.max === -1 && ends.has(split)) return;
     ends.add(split);
-    while (repeat && split < bytes.length && characterMatches(repeat.child, codeUnit(bytes[split]))) {
+    if (!repeat) return;
+    const limit = repeat.max === -1 ? bytes.length : Math.min(bytes.length, split + repeat.max);
+    while (split < limit && characterMatches(repeat.child, codeUnit(bytes[split]))) {
       split++;
       if (repeat.max === -1 && ends.has(split)) break;
       ends.add(split);
-      if (repeat.max === 1) break;
     }
   }
   // For a nullable Linux expression, trailing references can use different

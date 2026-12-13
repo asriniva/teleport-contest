@@ -372,6 +372,8 @@ for (const [pattern, text, matches] of [
   ['^(z*|(a+)(a*)\\2\\3)$', 'aaa', true], ['^(z*|(a+)(a*)\\2\\3)b$', 'aaa', false],
   ['^(z*|(a*)(a*)\\2b?\\3)$', 'ab', true], ['^(z*|(a*)(a*)\\2b?\\3)$', 'ac', false],
   ['^([ab]*)(a|aa|)(b?)\\1\\2\\1$', 'a', true], ['^([ab]*)(a|aa|)(b?)\\1\\2\\1$', 'ab', true],
+  ['^(a*)(a*)\\2b{0,2}\\1$', 'aaa', true], ['^(a*)(a*)\\2b{0,2}\\1$', 'bb', true],
+  ['^(a*)(a*)\\2b{0,2}\\1$', 'abbba', false],
   ['^((a|ab|b)*)(b?)\\1a*\\3$', 'b', true], ['^((a|ab|b)*)(b?)\\1a*\\3$', 'bc', false],
   ['^((a|b)*)([ab]*)\\1a*\\3$', 'ab', true],
   ['^b?(a*)(a*)\\2\\1b?$', 'ab', true], ['^b?(a*)(a*)\\2\\1b?$', 'ac', false],
