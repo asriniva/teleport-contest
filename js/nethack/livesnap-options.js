@@ -196,13 +196,14 @@ export function undoKeyBindings(env, saved) {
         [key, {...change, original: relocate(change.original), command: relocate(change.command)}]));
 }
 
+// Without layouts, return the partner for any supported key swap.
 function pairedLayoutKey(byte, before, after) {
     const ascii=byte & 127;
-    if ((before==='vi swapped y/z')!==(after==='vi swapped y/z')) {
+    if (before===undefined || (before==='vi swapped y/z')!==(after==='vi swapped y/z')) {
         if ([25,89,121].includes(ascii)) return byte+1;
         if ([26,90,122].includes(ascii)) return byte-1;
     }
-    if ((before==='phone digit')===(after==='phone digit')) return 0;
+    if (before!==undefined && (before==='phone digit')===(after==='phone digit')) return 0;
     if(ascii>=49 && ascii<=51)return byte+6;
     if(ascii>=55 && ascii<=57)return byte-6;
     return 0;
@@ -374,6 +375,11 @@ export function readOptions(env, extensions, toggles) {
             const affected=new Set(), changes=[...env.commandBindingChanges].sort(([a],[b])=>a-b);
             for(const [byte,change] of changes){
                 const paired=pairedLayoutKey(byte,change.layout,env.commandBindingLayout(byte)), state=extensions[coveredBindingsExtension];
+                // Unbinding one of two reassigned keys can hide its history even in the current layout.
+                const partner=change.original && !change.command && pairedLayoutKey(byte);
+                if(partner && env.commandBindingChanges.has(partner)){
+                    affected.add(byte);affected.add(partner);continue;
+                }
                 if(!paired || !change.command || state?.covered?.some(r=>r.byte===byte) || state?.released?.some(r=>r.byte===byte && r.original!==undefined))continue;
                 if([byte,paired].some(key=>{
                     const at=active.get(key);
@@ -562,7 +568,11 @@ export function writeOptions(env,saved,extensions) {
             }
             if(bindingState.assignments){
                 const affected=new Set();
-                for(const {byte,layout,command} of bindingState.assignments){
+                for(const {byte,layout,command,original} of bindingState.assignments){
+                    const partner=original!=='nothing' && command==='nothing' && pairedLayoutKey(byte);
+                    if(partner && bindingState.assignments.some(r=>r.byte===partner)){
+                        affected.add(byte);affected.add(partner);continue;
+                    }
                     const paired=pairedLayoutKey(byte,layout,env.commandBindingLayout(byte));
                     if(paired && [byte,paired].some(key=>bytes.get(key)?.split('(')[0]===command)){
                         affected.add(byte);affected.add(paired);

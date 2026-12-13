@@ -222,6 +222,24 @@ for(const [layout,enter,leave,key,command] of [['vi','b','a','7','inventory'],
         assert.deepEqual(await copy.exportLivesnap(),await session.exportLivesnap());
     }finally{await session.close();await copy?.close();}
 }
+// An unbound member of a reassigned pair keeps its history through later layout switches.
+{
+    const input=structuredClone(record), menu='#optionsfull\n:bind keys\n\n';
+    Object.assign(input.game.parts.global.gameplayFlags,{directionKeyLayout:'numeric keypad',
+        commandBindings:[binding('y','inventory'),binding('z','search')]});
+    const {session}=await importLivesnap(input);
+    let copy;
+    try{
+        play(session,'Obf\x1b'+menu+'ay:nothing: unbind\n \x1b'+menu+'az:search\n \x1b');
+        const saved=await session.exportLivesnap();
+        ({session:copy}=await importLivesnap(saved));
+        assert.deepEqual(await copy.exportLivesnap(),saved);
+        for(const layout of ['a','b','f']){
+            for(const k of 'Ob'+layout+'\x1bs')assert.deepEqual(copy.step(k),session.step(k));
+            assert.deepEqual(await copy.exportLivesnap(),await session.exportLivesnap());
+        }
+    }finally{await session.close();await copy?.close();}
+}
 // reset_commands swaps both existing digit bindings, and may put the stock
 // zap command under the vi y key when leaving a swapped layout.
 for(const [initial,enter,leave,bindings,probe] of [
