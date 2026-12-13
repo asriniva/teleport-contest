@@ -544,10 +544,7 @@ function characterMatches(state, c) {
 // A backreference can consume different lengths at the same input position.
 // Keep each distinct set of capture boundaries until the rest of the pattern matches.
 function matchBackreferences(root, bytes, flags) {
-  const parts = root.kind === 'concat' ? root.parts : [];
-  const pair = bytes.length && !(flags & REG_NOTEOL) && parts.at(-1)?.assertion === 'eol'
-    && parts.at(-2)?.kind === 'reference' && parts.at(-3)?.kind === 'reference'
-    && matchBackreferences(root, [], flags) === REG_OK ? parts.at(-3) : null;
+  let nullable;
   function matchesSpan(start, end, pos) {
     if (start === undefined || pos < 0 || pos + end - start > bytes.length) return false;
     for (let i = start; i < end; ++i) if (bytes[i] !== bytes[pos + i - start]) return false;
@@ -555,8 +552,8 @@ function matchBackreferences(root, bytes, flags) {
   }
   // For a nullable Linux expression, the last two references can use different
   // capture paths reaching the same position. The final $ fixes the second end.
-  function matchesPair(states) {
-    const splits = new Map(), first = 2 * pair.group, second = 2 * parts.at(-2).group;
+  function matchesPair(states, firstGroup, secondGroup) {
+    const splits = new Map(), first = 2 * firstGroup, second = 2 * secondGroup;
     for (const {pos, captures} of states.values()) {
       const start = captures[first], end = captures[first + 1];
       if (!matchesSpan(start, end, pos)) continue;
@@ -572,11 +569,21 @@ function matchBackreferences(root, bytes, flags) {
   function add(states, pos, captures) {
     states.set(pos + ':' + captures.join(','), {pos, captures});
   }
-  function advance(node, states) {
+  function advance(node, states, atEnd = false) {
     if (node.kind === 'concat') {
-      for (const part of node.parts) {
-        if (part === pair) return matchesPair(states) ? states : new Map();
-        states = advance(part, states);
+      const parts = node.parts;
+      // Only a final group or alternative inherits the enclosing end anchor.
+      const anchored = node === root && parts.at(-1).assertion === 'eol';
+      const end = anchored ? parts.length - 1 : atEnd ? parts.length : -1;
+      for (let i = 0; i < parts.length; i++) {
+        const part = parts[i];
+        if (i === end - 2 && part.kind === 'reference' && parts[i + 1].kind === 'reference'
+            && bytes.length && !(flags & REG_NOTEOL) && (nullable ??= matchBackreferences(root, [], flags) === REG_OK)) {
+          const result = new Map();
+          if (matchesPair(states, part.group, parts[i + 1].group)) add(result, bytes.length, []);
+          return result;
+        }
+        states = advance(part, states, i === end - 1);
         if (!states.size) break;
       }
       return states;
@@ -584,7 +591,7 @@ function matchBackreferences(root, bytes, flags) {
     const next = new Map();
     if (node.kind === 'alt') {
       for (const part of node.parts)
-        for (const [key, state] of advance(part, states)) next.set(key, state);
+        for (const [key, state] of advance(part, states, atEnd)) next.set(key, state);
     } else if (node.kind === 'repeat') {
       for (let count = 0; states.size; ++count) {
         if (count >= node.min) {
@@ -613,7 +620,7 @@ function matchBackreferences(root, bytes, flags) {
           if (pos < bytes.length && characterMatches(node, codeUnit(bytes[pos]))) add(next, pos + 1, captures);
           break;
         case 'capture':
-          for (const end of advance(node.child, new Map([[key, state]])).values()) {
+          for (const end of advance(node.child, new Map([[key, state]]), atEnd).values()) {
             const saved = end.captures.slice();
             saved[2 * node.group] = pos;
             saved[2 * node.group + 1] = end.pos;
