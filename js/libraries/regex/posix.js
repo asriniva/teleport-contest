@@ -609,6 +609,8 @@ function matchBackreferences(root, bytes, flags) {
     states.set(pos + ':' + captures.join(','), {pos, captures});
   }
   function advance(node, states, earliestEnd = -1) {
+    // No later reference reads this terminal group's offsets. Its child can use all incoming paths.
+    if (node.kind === 'capture' && earliestEnd >= 0) return advance(node.child, states, earliestEnd);
     if (node.kind === 'concat') {
       const parts = node.parts;
       // All positions from earliestEnd through the end can finish the enclosing suffix.
