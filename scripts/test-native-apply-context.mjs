@@ -4,6 +4,9 @@ import{runStandaloneProgram}from'./run-standalone-program.mjs';import{enableAppl
 const layouts=JSON.parse(fs.readFileSync('js/wasm/tu-layouts.json')),abi=JSON.parse(fs.readFileSync('js/nethack/apply-abi.json'));let runtime,checks=0;const eq=(a,b,s)=>{assert.deepEqual(a,b,s);checks++;};
 const result=runStandaloneProgram('.cache/full-original-c-v1/assets',{seed:1,timezone:'UTC',options:'OPTIONS=!news\n',keys:'  n',observeRuntime:r=>{runtime=r;}});eq(result.status.kind,'input-exhausted','source MAIN');
 const env=runtime.environment,graph=enableApply(env,layouts),C=graph.context,owner=nativeStateFor(env),{ctypes,transport:t,memory}=env;
+eq(Object.hasOwn(C,'record'),true,'local record accessor');
+eq(Object.hasOwn(graph.services,'record'),false,'no foreign record resolver');
+eq(C.useExtensionObject===graph.services.useExtensionObject,true,'direct module hook');
 eq(C.u===owner.nativeRecords.record('struct you',env.requireGlobal('u')),true,'canonical hero');eq(C.levl===owner.spatial.cells,true,'canonical occupancy/map');for(const name of ['mons','objects','genders','defsyms'])eq(Array.isArray(C[name]),true,'native table '+name);
 const src=fs.readFileSync('js/nethack/native/apply.js','utf8'),members=new Set();function scan(n){if(!n||typeof n!=='object')return;if(n.type==='MemberExpression'&&n.object?.name==='C'&&!n.computed)members.add(n.property.name);for(const v of Object.values(n))if(Array.isArray(v))v.forEach(scan);else if(v&&typeof v==='object')scan(v);}scan(parse(src,{ecmaVersion:'latest',sourceType:'module'}));for(const key of members){eq(C[key]!==undefined,true,'source context '+key);if(!Object.hasOwn(C,key)&&!Object.hasOwn(graph.services,key))eq(typeof env.services[key],'function','inherited engine symbol '+key);}
 for(const[name,entry]of Object.entries(graph.entries)){eq(entry.nativeState===owner,true,'native owner '+name);eq(typeof entry.nativeValuesEntry,'function','native values '+name);}
