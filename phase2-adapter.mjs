@@ -246,7 +246,9 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             }
             moduleScope.entries[index] = entry;
             if (Object.hasOwn(entry, 'value')) {
-                return replay(structuredClone(entry.value));
+                // State writes install private JSON values. The module only receives copies on read.
+                const stateOnly = key.startsWith('event:') && entry.value.ops.every(op => op.name === 'stateWrite');
+                return replay(stateOnly ? entry.value : structuredClone(entry.value));
             }
             // Reserve the parent slot first. A native effect can call another
             // listener and suspend before this listener has completed.
