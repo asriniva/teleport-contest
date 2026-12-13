@@ -328,8 +328,14 @@ export function readOptions(env, extensions, toggles) {
             if(!out.commandBindings?.some(binding=>binding.key===key))
                 addBinding(key,command);
         }
-        if(extensions?.[coveredBindingsExtension] && active.size>1)
-            extensions[bindingOrderExtension]={keys:[...active.keys()]};
+        if(extensions && active.size>1){
+            const stock=[];
+            for(const [key,at] of active)
+                if(view.getUint8(at+fields.userbind.offset) && view.getUint8(pointer(at+fields.cmd.offset)+commandFields.key.offset)===key)
+                    stock.push(key);
+            if(extensions[coveredBindingsExtension] || stock.length)
+                extensions[bindingOrderExtension]={keys:[...active.keys()],...stock.length&&{stock}};
+        }
     });
     for(const line of optionLines(env,'count_autocompletions','all_options_autocomplete')){
         const match=/^AUTOCOMPLETE=(!?)(.+)$/.exec(line);
@@ -359,18 +365,24 @@ function optionBits(G,f,i,out,writing) {
 const messageActions=['show','suppress repeats','hide','stop for acknowledgement'];
 
 // Existing command nodes keep their list position when C rebinds them.
-function restoreBindingOrder(env,cmd,bytes,includeHidden=false) {
+function restoreBindingOrder(env,cmd,bytes,includeHidden=false,stock) {
     if(bytes.size<2)return;
     const fields=cmdAbi.records.Cmd_bind.fields, commands=cmdAbi.records.ext_func_tab.fields;
     const view=env.memory.view, nodes=[], indices=[], visible=new Map();
     for(let p=Number(cmd.cmdbinds);p;p=Number(view.getBigUint64(p+fields.next.offset,true))){
         const byte=view.getUint8(p+fields.key.offset), command=Number(view.getBigUint64(p+fields.cmd.offset,true));
+        if(stock?.has(byte)){
+            if(!command || view.getUint8(command+commands.key.offset)!==byte)throw Error('Invalid stock binding');
+            view.setUint8(p+fields.userbind.offset,1);
+            stock.delete(byte);
+        }
         if(bytes.has(byte) && (includeHidden || (command && view.getUint8(p+fields.userbind.offset) && view.getUint8(command+commands.key.offset)!==byte))){
             indices.push(nodes.length);
             visible.set(byte,p);
         }
         nodes.push(p);
     }
+    if(stock?.size)throw Error('Missing stock binding');
     const keys=[...bytes.keys()];
     if(!includeHidden)keys.reverse(); // The changed-bindings menu traverses the list in reverse order.
     const ordered=keys.filter(byte=>visible.has(byte)).map(byte=>visible.get(byte));
@@ -415,9 +427,10 @@ export function writeOptions(env,saved,extensions) {
     const call=(name,...args)=>env.resolve(name)(...args);
     if (oldPad!==i.num_pad || oldMode!==i.num_pad_mode || oldRest!==f.rest_on_space) call('reset_commands',0);
     const bindingState=extensions?.[coveredBindingsExtension];
+    const order=extensions?.[bindingOrderExtension];
     const bindings=saved.commandBindings??[];
     const spellings=patternSpellings(bindings,extensions,bindingBytesExtension,'command');
-    if(bindings.length || saved.commandAutocompletions?.length || bindingState) {
+    if(bindings.length || saved.commandAutocompletions?.length || bindingState || order) {
         const commands=new Map(), addresses=bindingState && new Map(), bytes=new Map(), completions=new Set();
         const {fields,size}=cmdAbi.records.ext_func_tab, view=env.memory.view;
         for(let at=env.requireGlobal('extcmdlist');;at+=size){
@@ -473,8 +486,7 @@ export function writeOptions(env,saved,extensions) {
                 changes.set(byte,{command:cmd,original:prior,layout});
             }
         }
-        const order=extensions?.[bindingOrderExtension]?.keys;
-        if(order)restoreBindingOrder(env,G('gc').Cmd,new Set(order),true);
+        if(order)restoreBindingOrder(env,G('gc').Cmd,new Set(order.keys),true,order.stock && new Set(order.stock));
         restoreBindingOrder(env,G('gc').Cmd,bytes);
         for(const {command,enabled} of saved.commandAutocompletions??[]){
             const flags=commands.get(command);

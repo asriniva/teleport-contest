@@ -678,3 +678,28 @@ for(const [limit,lines] of [[40,3],[20,2]]){
         for(const key of '#optionsfull\n:bind keys\n\nc')await compare(key);
     } finally {await session.close();await copy?.close();}
 }
+
+
+// Restoring a stock command can leave its key ahead of another binding in C's list.
+{
+    const config={...base.config,nethackrc:base.config.nethackrc+'\nBIND=~:search\n'};
+    const {session}=await createSession(config);
+    let copy;
+    try {
+        const bind='#optionsfull\n:bind keys\n\n';
+        for(const key of ' '+bind+'as:nothing: unbind\n \x1b'+bind+'as:search\n \x1b')await session.step(key);
+        const saved=await session.exportLivesnap();
+        ({session:copy}=await importLivesnap(saved));
+        assert.deepEqual(await copy.exportLivesnap(),saved);
+        const invalid=structuredClone(saved);
+        invalid.game.parts.global.extensions['org.nethack.binding-order'].stock=['~'.charCodeAt(0)];
+        await assert.rejects(importLivesnap(invalid),/Invalid stock binding/);
+        let menu;
+        for(const key of bind+'as:wait\n \x1b'+bind+'c'){
+            menu=await session.step(key);
+            assert.deepEqual(await copy.step(key),menu);
+        }
+        const rows=menu.screen.cells.map(row=>row.map(cell=>cell.ch).join('').trim());
+        assert.deepEqual(rows.filter(row=>row.startsWith('BIND=')),['BIND=s:wait','BIND=~:search']);
+    } finally {await session.close();await copy?.close();}
+}
