@@ -204,7 +204,7 @@ export function readHistory(env, extensions = {}) {
     if(env.memory.HEAPU8[G('gl').lua_ver.address])out.versionInformationInitialized=true;
     if(env.memory.HEAPU8[env.requireGlobal('pager.whatDoesIntroShown')])out.whatDoesIntroShown=true;
     if(indices[0]===cursor)out.oldestAtNextWrite=true;
-    const offset=(cursor-Number(w.maxcol)+capacity)%capacity;
+    const recall=Number(w.maxcol), offset=recall<0 ? -recall : (cursor-recall+capacity)%capacity;
     if(offset)out.messageRecallOffset=Math.min(offset,messages.length);
     const pending=env.memory.readString(G('gt').toplines.address), move=owner.toplHistory.pendingMove;
     if(pending)out.pendingMessage={text:historyText(pending,'pendingMessage'),...move!=null&&{move}};
@@ -403,7 +403,8 @@ export function writePresentation(env, presentation, global, writeSlot) {
         storage.moves[slot]=entry.move??null;
     }
     w.maxrow=BigInt(cursor);
-    w.maxcol=BigInt((cursor-recall+cap)%cap);
+    // A negative distance distinguishes the oldest entry at the write slot from the live line.
+    w.maxcol=BigInt(h.oldestAtNextWrite && recall===ring.length ? -recall : (cursor-recall+cap)%cap);
     for(const [buffer,key,text] of [[G('gt').toplines,'pendingMessage',h.pendingMessage?.text],
         [G('gp').prevmsg,'repeatSuppressionMessage',h.repeatSuppressionMessage]]){
         const bytes=historyBytes(text??'',key);

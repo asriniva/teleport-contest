@@ -671,6 +671,24 @@ for (const [type, field] of [['dagger','enchantment'], ['wand of light','charges
 }
 {
     const record = structuredClone(base), history = record.game.parts.global.history;
+    for (const size of [2, record.game.parts.global.gameplayFlags.messageHistoryLimit]) {
+        const copy = structuredClone(record), ring = copy.game.parts.global.history;
+        ring.messages = Array.from({length:size}, (_,i) => ({text:'Committed message '+i+'.'}));
+        ring.oldestAtNextWrite = true;
+        ring.messageRecallOffset = size;
+        const {session:s} = await importLivesnap(copy);
+        try {
+            assert.deepEqual((await s.exportLivesnap()).game.parts.global.history, ring);
+            const recalled = await s.step('\x10');
+            assert.match(recalled.screen.cells[0].map(c=>c.ch).join(''), /^Committed message 0\./);
+            await s.step('\x1a');
+            assert.deepEqual((await s.exportLivesnap()).game.parts.global.history, ring);
+            let redo;
+            for (const key of '#redo\n') redo = await s.step(key);
+            assert.deepEqual(redo.screen, recalled.screen);
+            assert.equal((await s.exportLivesnap()).game.parts.global.history.messageRecallOffset, undefined);
+        } finally { await s.close(); }
+    }
     history.messageRecallOffset = history.messages.length + 1;
     await assert.rejects(importLivesnap(record), /message recall offset/);
     history.messageRecallOffset = history.messages.length;
