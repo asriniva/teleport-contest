@@ -39,8 +39,9 @@ for row in manifest:
     after = (args.phase2_assets/name).read_bytes().decode('utf-8').split('\n')
     if name in ('nhcore.lua', 'nhlib.lua'):
         after[0] = before[0]
+    # Array.splice arguments: zero-based line index, deletion count, literal replacement lines.
     updates[name] = [
-        {'line': i + 1, 'remove': j - i, 'add': after[k:l]}
+        [i, j - i, *after[k:l]]
         for op, i, j, k, l in difflib.SequenceMatcher(None, before, after, autojunk=False).get_opcodes()
         if op != 'equal'
     ]

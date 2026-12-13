@@ -2,6 +2,7 @@ import './pure-js-probes/deny-wasm.mjs';
 import fs from 'node:fs';import assert from 'node:assert/strict';import crypto from 'node:crypto';
 import {loadGameAssets} from '../js/nethack/game-assets.js';
 import bundle from '../js/nethack/game-assets.json' with {type:'json'};
+import updates from '../js/nethack/game-asset-updates.json' with {type:'json'};
 const manifest=JSON.parse(fs.readFileSync('js/nethack/game-assets-manifest.json')),sha=bytes=>crypto.createHash('sha256').update(bytes).digest('hex');
 assert.equal(sha(fs.readFileSync('js/nethack/game-assets.json')),manifest.bundleSha256);
 assert.equal(sha(fs.readFileSync('js/nethack/game-assets.js')),manifest.provenance.loaderSha256);
@@ -21,5 +22,12 @@ assert.deepEqual(Buffer.from(first['/nethack/license'].bytes),fs.readFileSync('j
 const version=bundle.version,root=bundle.root;
 try{bundle.version=-1;assert.throws(()=>loadGameAssets(),/Unknown bundled game asset format/);bundle.version=version;bundle.root='/invalid';assert.throws(()=>loadGameAssets(),/Unknown bundled game asset format/);}
 finally{bundle.version=version;bundle.root=root;}
+const edits=updates['Mon-loca.lua'], original=edits[0];
+try {
+    for (const invalid of [[-1,0],[0,-1],[0,Number.MAX_SAFE_INTEGER]]) {
+        edits[0]=invalid;
+        assert.throws(()=>loadGameAssets(),/Invalid asset edit at Mon-loca\.lua:/);
+    }
+} finally { edits[0]=original; }
 assert.equal(Object.keys(loadGameAssets()).length,157);
-console.log('PASS:157 sealed base resources and Phase II manifest byte/mode witnesses, independent game buffers and license;2 malformed JS bundle contracts; Wasm/network unavailable.');
+console.log('PASS:157 sealed base resources and Phase II manifest byte/mode witnesses, independent game buffers and license;2 malformed bundle and 3 invalid splice cases; Wasm/network unavailable.');
