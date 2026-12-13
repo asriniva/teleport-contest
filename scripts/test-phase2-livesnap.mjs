@@ -8,6 +8,11 @@ const example = await load('session.json');
 const base = await load('base.livesnap.json');
 {
     const record = structuredClone(base);
+    record.game.parts[record.game.manifest.currentLevel].lastActiveMove = String(BigInt(record.game.parts.global.time.moves) + 1n);
+    await assert.rejects(importLivesnap(record), /current level last active move/);
+}
+{
+    const record = structuredClone(base);
     const glyphs = record.game.parts['level:1'].map.memory.rememberedGlyph;
     const gold = {kind:'object', detail:{kind:'object', object:'gold piece'}};
     glyphs.splice(0, 5, {kind:'unexplored'}, {kind:'nothing'}, {kind:'unexplored'}, gold, structuredClone(gold));
@@ -1050,6 +1055,7 @@ for (const [configured, saved, shown] of [
     const moves = String(sequence / 8n), counter = String(sequence);
     Object.assign(record.game.parts.global.identity, {heroSequence:counter, nextTimer:counter, nextEntity:'4294967295', nextLightSource:'4294967295'});
     Object.assign(record.game.parts.global.time, {moves, turnSequence:moves});
+    record.game.parts[record.game.manifest.currentLevel].lastActiveMove = moves;
     Object.assign(record.game.manifest.checkpoint, {moves, turnSequence:moves, inputSequence:counter});
     const {session} = await importLivesnap(record);
     try {
@@ -1562,6 +1568,9 @@ for (const drawn of [undefined, null, []]) {
 const entered = await advance(original.session, '\x162\n');
 const record = await original.session.exportLivesnap();
 assert.deepEqual(record.game.manifest.levels.map(level=>level.levelId), ['level:1','level:2']);
+const invalidDeparture = structuredClone(record);
+invalidDeparture.game.parts['level:1'].lastActiveMove = '18446744073709551616';
+await assert.rejects(importLivesnap(invalidDeparture), /turn counter outside native range/);
 const reversedLevels = structuredClone(record);
 reversedLevels.game.manifest.levels.reverse();
 await assert.rejects(importLivesnap(reversedLevels), /manifest level order/);

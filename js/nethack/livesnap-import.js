@@ -195,10 +195,11 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
     const ctx = global.commandContext;
     for (const counter of [global.time.moves, global.identity.heroSequence, ctx.lastBoulderPushMessageMove,
         ctx.lastMonsterCombatNoiseMove, ctx.lastWarningWailMove, ctx.lastShopkeeperFollowMessageMove,
-        ctx.lastShopkeeperPickComplaintMove ?? 0]) {
+        ctx.lastShopkeeperPickComplaintMove ?? 0, ...levels.map(level => level.lastActiveMove)]) {
         const value = BigInt(counter);
         requireValue(BigInt.asIntN(64, value) === value, 'turn counter outside native range');
     }
+    requireValue(parts[manifest.currentLevel].lastActiveMove === global.time.moves, 'current level last active move');
     const birth = global.time.birthDatetime;
     requireValue(new Date(birth).toJSON() === birth.replace('Z', '.000Z'), 'birth datetime');
     requireValue(global.time.elapsedSimulationSeconds === '0' && global.time.realTimeSeconds === '0', 'pinned clock counters');
