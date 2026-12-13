@@ -14,9 +14,18 @@ const base = await load('base.livesnap.json');
         await assert.rejects(importLivesnap(record), /ruleset mismatch/);
         delete part.ruleset.revision;
     }
+    for (const document of [record.game.manifest, ...parts]) {
+        document.ruleset.tableDigests = {};
+        const {session} = await importLivesnap(record);
+        await session.close();
+        delete document.ruleset.tableDigests;
+    }
     record.game.manifest.ruleset.tableDigests = {objects:'abc', monsters:'def'};
     for (const part of parts) part.ruleset.tableDigests = {monsters:'def', objects:'abc'};
     const {session} = await importLivesnap(record);
+    const exported = (await session.exportLivesnap()).game;
+    for (const part of [exported.manifest, exported.parts.global, exported.parts[exported.manifest.currentLevel]])
+        assert.deepEqual(part.ruleset, record.game.manifest.ruleset);
     await session.close();
     parts[1].ruleset.tableDigests.objects = 'xyz';
     await assert.rejects(importLivesnap(record), /ruleset mismatch/);

@@ -144,8 +144,10 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
         ? part(manifest.presentation, 'presentation', 'nethack-livesnap-presentation-1') : undefined;
     requireValue(Object.keys(parts).length === seen.size, 'unlisted parts');
     validateDocuments(manifest,global,levels,presentation,privateLevelSchemas);
+    const rulesetWithDefaults = value => ({tableDigests:{}, ...value});
+    const manifestRuleset = rulesetWithDefaults(manifest.ruleset);
     for (const part of [global, ...levels])
-        requireValue(isDeepStrictEqual(part.ruleset, manifest.ruleset), 'ruleset mismatch for ' + part.partId);
+        requireValue(isDeepStrictEqual(rulesetWithDefaults(part.ruleset), manifestRuleset), 'ruleset mismatch for ' + part.partId);
     const mapTty=presentation?.extensions?.[mapTtyExtension];
     if (mapTty!==undefined) {
         const range=(n,min,max)=>Number.isInteger(n) && n>=min && n<=max;
@@ -729,6 +731,7 @@ export function installLivesnapCore(program, saved, resumeModuleLoad = false) {
 export function restoreLivesnap(program,saved,record,resumeModuleLoad=false) {
     const env=program.environment;
     const actors=installLivesnapCore(program,saved,resumeModuleLoad);
+    env.livesnapRuleset=structuredClone(record.game.manifest.ruleset);
     restoreEmptyEntityExtras(env,actors,saved.emptyEntityExtras);
     if(saved.mapClip){
         env.memory.HEAPU8[env.requireGlobal('clipping')]=1;

@@ -17,7 +17,7 @@ import { readContext, trapSettingExtension } from './livesnap-context.js';
 import { menuToggles, configOptionsExtension, crashOptionsExtension, readCrashOptions, ttyOptionsExtension, mapOptionsExtension, readMapOptionState, readOptions, readWizardOptions, wizardOptionsExtension } from './livesnap-options.js';
 import { readHistory,readPresentation } from './livesnap-presentation.js';
 
-const ruleset={name:'NetHack',variant:'upstream',version:'5.0.0'};
+const defaultRuleset={name:'NetHack',variant:'upstream',version:'5.0.0'};
 const partRef=(id,format)=>({partId:id,format:'nethack-livesnap-'+format+'-1'});
 
 function collectLevel(env, levelOnly, emptyEntityExtras = levelOnly ? [] : undefined) {
@@ -25,7 +25,7 @@ function collectLevel(env, levelOnly, emptyEntityExtras = levelOnly ? [] : undef
     const levelId='level:'+ledger;
     const identity={levelId,ledger,depth:Number(env.resolve('depth')(u.uz.address)),
         dungeon:env.memory.readString(G('svd').dungeons[u.uz.dnum].dname.address)};
-    const level=readCurrentLevel(env,ruleset,identity,levelOnly), data=readEntities(env,levelId,{levelOnly,emptyEntityExtras});
+    const level=readCurrentLevel(env,env.livesnapRuleset??defaultRuleset,identity,levelOnly), data=readEntities(env,levelId,{levelOnly,emptyEntityExtras});
     const descriptions=readMapDescriptions(env,levelId);
     if(descriptions)(level.extensions??={})[mapDescriptionExtension]=descriptions;
     const queues=readQueues(env,levelId,data,levelOnly);
@@ -64,6 +64,7 @@ export function serializeLivesnap(program,config,{inputSequence=0,screen,omitIna
     const text=p=>decodeNativeText(env.memory.readString(p.address));
     const extensions={};
     const {level,data,queues}=collectLevel(env,false,emptyEntityExtras),levelId=level.levelId, world=transferWorld(env,undefined,extensions);
+    const {ruleset}=level;
     const backing = env.readReflectionBacking?.();
     if (backing) (level.extensions??={})[reflectionBacking] = backing;
     const parts=new Map(env.livesnapLevels);
