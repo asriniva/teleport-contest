@@ -842,7 +842,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         try {
             let status;
             const cursor = opened?.program.environment.resumePositionInput;
-            if (!finishTurn && !resumingHook && previousPhase === 'prompt' && !retry && cursor?.finishTravel && !usesExtensions())
+            if (!finishTurn && !resumingHook && previousPhase === 'prompt' && cursor?.finishTravel && !usesExtensions())
                 finishTurn = cursor.finishTravel(recorderKey(keys.charCodeAt(keys.length - 1)));
             if (finishTurn) status = runHistoricalCommands(finishTurn);
             // A newer portable checkpoint can skip a long replay from the retained native command.
