@@ -473,7 +473,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         branchStart = null;
         const keepTip = knownSelection && origin === history.at(-1)
             && !rebuildSave && !rebuildingScope && !moduleScope.dynamicRegistration
-            && retry && retryOffset === origin.end && retryExtensionIndex === extensionIndex;
+            && retry && retryOffset === origin.end && retryExtensionIndex === extensionCalls.length;
         retry = checkedRead = undefined;
         let restored;
         let candidates = new Map([...spacedCommands,...recentCommands]);
