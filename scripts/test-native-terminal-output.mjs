@@ -56,6 +56,17 @@ const coldCall=cold.call;cold.call=(module,name,...args)=>{if(module==='termcap'
 coldLocal.putchar=byte=>{coldBytes.push(byte);return byte;};
 cold.call('termcap','xputs','cold native');
 assert.deepEqual(coldBytes,[99,111,108,100,32,110,97,116,105,118,101]);assert.equal(coldEntries,0);checks+=2;
+// A foreground color can have no capability, an empty string, or live bytes.
+const slot=e.requireGlobal('hilites')+8, previous=e.memory.view.getBigUint64(slot,true);
+try {
+ for(const text of [null,'','\x1b[31m','\xff']){
+  const pointer=text===null?0:e.services.literal(text);
+  e.memory.view.setBigUint64(slot,BigInt(pointer),true);
+  output=[];
+  e.call('termcap','term_start_color',1);
+  assert.deepEqual(output,Array.from(text??'',c=>c.charCodeAt(0)));checks++;
+ }
+} finally {e.memory.view.setBigUint64(slot,previous,true);}
 // Stack character arrays have an address but need not coerce to a number.
 // Background color is an actual source path through such a temporary view.
 for(const color of [-9,-1,0,1,4,7,8,15,2**32+4]){
