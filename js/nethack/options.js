@@ -240,6 +240,8 @@ export function enableOptions(environment, layouts) {
                 const fruitName = nativeViews.record('struct instance_globals_saved_p', environment.requireGlobal('svp')).pl_fruit.address;
                 // Only settings which cannot change through ordinary play (e.g. exclude @).
                 const menu = number_pad => ({
+                    menustyle:f.menu_style, menuinvertmode:flags.menuinvertmode, msg_window:flags.prevmsg_window,
+                    runmode:f.runmode, sortloot:f.sortloot, pile_limit:f.pile_limit, whatis_coord:flags.getpos_coords,
                     number_pad, fruit:memory.readString(fruitName), pickup_types:memory.readString(f.pickup_types.address),
                     pickup_burden:f.pickup_burden, dropped_nopick:f.nopick_dropped, pickup_thrown:f.pickup_thrown,
                     pickup_stolen:f.pickup_stolen, price_quotes:flags.pricequotes, cmdassist:flags.cmdassist,
@@ -261,6 +263,7 @@ export function enableOptions(environment, layouts) {
                     if (selected.size) throw TypeError('Unknown Livesnap configured option');
                 };
                 environment.configuredCrashOptions = readCrashOptions(environment);
+                environment.configuredOptionMessages = Boolean(memory.HEAPU8[environment.requireGlobal('options.give_opt_msg')]);
                 environment.configuredSounds = Boolean(flags.sounds);
                 environment.configuredNullPadding = Boolean(f.null);
                 environment.configuredMapOptions = readMapOptionState(environment);

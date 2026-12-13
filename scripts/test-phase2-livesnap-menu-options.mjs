@@ -69,6 +69,32 @@ async function forgetToggle(session,key) {
     assert.ok(!history.messages.some(m=>m.text.includes(' option toggled ')));
 }
 
+// Full options can leave confirmations disabled until the compact menu closes.
+for(const [choice,after] of [['c',''],['i',''],['i','O\x1b'],['i','mO\x1b'],['i','z\x1f'.repeat(12)]]){
+    const config={...base.config,nethackrc:base.config.nethackrc+'\nBIND=~:toggle(bgcolors)\n'};
+    const {session}=await createSession(config);
+    let copy;
+    try {
+        for(const k of ' #optionsfull\n>>'+choice+'\n   s'+after)await session.step(k);
+        const save=await session.exportLivesnap();
+        if(after.length>3){
+            const state=save.game.parts.global.extensions['org.nethack.config-options'];
+            assert.equal(state.messages,false);
+            state.messages=0;
+            await assert.rejects(importLivesnap(save),/Invalid Livesnap configured options/);
+            state.messages=false;
+        } else assert.deepEqual(save.game.manifest.requirements??[],[]);
+        ({session:copy}=await importLivesnap(save));
+        assert.deepEqual(await copy.exportLivesnap(),save);
+        const next=await session.step('~');
+        assert.equal(next.phase,'command');
+        assert.equal(next.screen.cells[0].map(c=>c.ch).join('').trim(),
+            choice==='c'||after==='O\x1b' ? "'bgcolors' option toggled off." : '');
+        assert.deepEqual(await copy.step('~'),next);
+        for(const k of '\x1a#redo\ns')assert.deepEqual(await copy.step(k),await session.step(k));
+    } finally {await copy?.close();await session.close();}
+}
+
 // A typed answer can contain text resembling a toggle confirmation.
 for(const input of [" Oga>ruby  'bgcolors' option toggled off.\n\x1b\x1b   s",
                     " #annotate\nfoo  'bgcolors' option toggled off.\ns"]){
@@ -86,6 +112,13 @@ for(const input of [" Oga>ruby  'bgcolors' option toggled off.\n\x1b\x1b   s",
 
 // Silent changes survive after search replaces the menu in repeat history.
 for(const [keys,expected] of [['~',/^OPTIONS=!bgcolors$/m],['Obb\x1bs',/^OPTIONS=number_pad:1$/m],['Obf\x1bs',/^OPTIONS=number_pad:-1$/m],
+    ['#optionsfull\n>>>>>m\nts',/^OPTIONS=menustyle:/m],
+    ['#optionsfull\n>>>>>n\ncs',/^OPTIONS=msg_window:/m],
+    ['#optionsfull\n>>>>>>g\nws',/^OPTIONS=runmode:/m],
+    ['#optionsfull\n>>>>>>j\nfs',/^OPTIONS=sortloot:/m],
+    ['#optionsfull\n>>>>>l\n2\ns',/^OPTIONS=menuinvertmode:/m],
+    ['#optionsfull\n>>>>>>e\n8\ns',/^OPTIONS=pile_limit:/m],
+    ['#optionsfull\n>>>>>>q\nms',/^OPTIONS=whatis_coord:/m],
     ['Oamango\ndehoac\n\x1bs',/^OPTIONS=pickup_types:/m]]){
     const path='/nethack/options.rc', files=[];
     const config={...base.config,configfile_path:path,nethackrc:base.config.nethackrc+'\nBIND=~:toggle(bgcolors)\n'};

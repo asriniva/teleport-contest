@@ -320,6 +320,13 @@ export function readPresentation(env,history,screen) {
         ...Object.keys(mapWindow).length&&{mapWindow},...storedTime!==G('svm').moves&&{statusTimeShown:String(storedTime)}};
 }
 
+// Color and coordinate preferences also identify changes made through the options menu.
+export function writeDisplayFlags(i,presentation) {
+    optionFlags(i,presentation?.displayOptions??{},displayFlags,true);
+    const style=presentation?.mapWindow?.coordinateDisplay??'none';
+    i.getpos_coords=Object.entries(coordStyles).find(([,key])=>key===style)[0].charCodeAt(0);
+}
+
 export function writePresentation(env, presentation, global, writeSlot) {
     const G=gameGlobals(env), owner=nativeStateFor(env), m=env.memory;
     const {window:w,display,pointer}=tty(env), h=global.history;
@@ -393,11 +400,9 @@ export function writePresentation(env, presentation, global, writeSlot) {
     G('gs').simple_options_help=Number(!!h.simpleOptionsHelpEnabled);
     G('gw').warn_obj_cnt=h.warningArtifactVisibleMonsterCount??0;
     const d=presentation?.displayOptions??{},map=presentation?.mapWindow??{};
-    optionFlags(i,d,displayFlags,true);
     i.perminv_mode=inventoryModes.indexOf(d.persistentInventoryMode??'none');
     (d.warningCodePoints??warningDefaults).forEach((value,n)=>{G('gw').warnsyms[n]=value;});
     optionFlags(i,map,mapFlags,true);
-    i.getpos_coords=Object.entries(coordStyles).find(([,key])=>key===(map.coordinateDisplay??'none'))[0].charCodeAt(0);
     i.getloc_filter=['none','view','area'].indexOf(map.locationFilter??'none');
     i.wc2_petattr=attrs.indexOf(map.petHighlightAttribute??'inverse');
     i.wc2_statuslines=d.statusLines==='three'?3:2;

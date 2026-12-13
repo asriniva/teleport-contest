@@ -12,7 +12,7 @@ import { createNativeRecordViews } from './native/record-views.js';
 import { decodeNativeText, encodeNativeText, delayedShapeChanges, enumIndex, enums, gameGlobals, writeRng, reservedLuaStream, savedLedger } from './livesnap-state.js';
 import { cemeteryBytesExtension, levelFlags, writeLevelFeatures, writeMap } from './livesnap-level.js';
 import { transferHero } from './livesnap-hero.js';
-import { overlapRowExtension, inactiveMessageRowExtension, displayedGoldExtension, displayedPowerExtension, initialThreeLineClip, mapTtyExtension, messageBytesExtension, restoreUtf8Shadow, wishBytesExtension, writePresentation } from './livesnap-presentation.js';
+import { overlapRowExtension, inactiveMessageRowExtension, displayedGoldExtension, displayedPowerExtension, initialThreeLineClip, mapTtyExtension, messageBytesExtension, restoreUtf8Shadow, wishBytesExtension, writeDisplayFlags, writePresentation } from './livesnap-presentation.js';
 import { menuToggles, soundOptionExtension, configOptionsExtension, crashOptionsExtension, writeCrashOptions, ttyOptionsExtension, mapOptionsExtension, wizardOptionFields, wizardOptionsExtension, writeOptions } from './livesnap-options.js';
 import { tutorialAlignmentCache, writeContext } from './livesnap-context.js';
 import { annotationBytesExtension, fruitBytesExtension, killerBytesExtension, nativeSpelling, overviewFallbackExtension, transferWorld, typeNameBytesExtension } from './livesnap-world.js';
@@ -728,8 +728,9 @@ export function restoreLivesnap(program,saved,record,resumeModuleLoad=false) {
     const {global}=saved, {extensions:ext={},gameplayFlags}=global, G=gameGlobals(env);
     program.commandState.turn.mvl_change=delayedShapeChanges.indexOf(global.history.pendingDelayedShapeChange ?? 'none');
     writeOptions(env,gameplayFlags,ext);
-    const toggles=menuToggles(env,global), map=ext[mapOptionsExtension];
     const flags=G('iflags','struct instance_flags');
+    writeDisplayFlags(flags,saved.presentation);
+    const {toggles,messages}=menuToggles(env,global), map=ext[mapOptionsExtension];
     if (toggles || map) {
         const options=G('go');
         options.opt_need_redraw=Number(!!map?.pendingRedraw);
@@ -773,7 +774,9 @@ export function restoreLivesnap(program,saved,record,resumeModuleLoad=false) {
         installMap(env,levelState,saved.currentLevel.map,saved.ownedLevels);
         writeRng(env,global.rng);
     }
-    env.restoreConfigOptions(ext[configOptionsExtension]?.names, toggles);
+    const configured=ext[configOptionsExtension];
+    env.restoreConfigOptions(configured?.names, toggles);
+    env.memory.HEAPU8[env.requireGlobal('options.give_opt_msg')]=Number(configured?.messages ?? messages);
     env.resolve('nomux_capture_write_input_boundary')();
     if (saved.enabledModules.length) env.restoreReflections(undefined,saved.currentLevel.extensions?.[reflectionBacking]);
     return program.terminal.frames.at(-1);

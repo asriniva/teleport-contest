@@ -37,7 +37,7 @@ export function writeCrashOptions(env, state) {
 
 // Recall is oldest first. A pending confirmation can outlive the repeat command.
 export function menuToggles(env,{commandContext,history}) {
-    let toggles = env.menuChanges?.();
+    let toggles = env.menuChanges?.(), messages = env.configuredOptionMessages;
     for (const entry of [...(history.messages ?? []), history.pendingMessage]) {
         if (!entry) continue;
         // getlin echoes have no move. Only the prompt identifies a menu, never the answer.
@@ -49,14 +49,25 @@ export function menuToggles(env,{commandContext,history}) {
             }
             continue;
         }
-        if (!entry.text.includes(' option toggled ')) continue;
+        if (!entry.text.includes(' option toggled ') && !entry.text.includes('idlecheckpoint')) continue;
         for (const text of entry.text.split('  ')) {
-            const match=/^'([a-z_]+)' option toggled (on|off)\.$/.exec(text);
-            if (match) (toggles ??= {})[match[1]]=match[2]==='on';
+            if (text==="There is no underlying support for 'idlecheckpoint' compiled in.") {
+                (toggles ??= {}).idlecheckpoint=false;
+                messages=false;
+            }
+            const match=/^'([a-zA-Z_]+)' option toggled (on|off)\.$/.exec(text);
+            if (match) {
+                (toggles ??= {})[match[1]]=match[2]==='on';
+                messages=true;
+            }
         }
     }
     // Closing a menu clears redraw requests even if no option changed.
-    return toggles ?? (commandContext.repeatCommand?.some(({command})=>command==='options'||command==='optionsfull') ? {} : undefined);
+    const repeat=commandContext.repeatCommand;
+    // Closing the compact menu restores give_opt_msg. A menu prefix opens the full menu instead.
+    if (repeat?.length===1 && repeat[0].command==='options') messages=true;
+    if (!toggles && repeat?.some(({command})=>command==='options'||command==='optionsfull')) toggles={};
+    return {toggles,messages};
 }
 
 export function readMapOptionState(env) {
