@@ -252,16 +252,19 @@ export function enableOptions(environment, layouts) {
                     number_pad, fruit:memory.readString(fruitName), pickup_types:memory.readString(f.pickup_types.address),
                     pickup_burden:f.pickup_burden
                 });
-                const switches = ('dropped_nopick pickup_thrown pickup_stolen price_quotes cmdassist fireassist autodig autoopen autoquiver '
-                    + 'customcolors customsymbols hitpointbar hilite_pet hilite_pile showrace sparkle pushweapon time showexp color '
-                    + 'undo rest_on_space safe_pet safe_wait lootabc altmeta').split(' ').map(name => optionNames.indexOf(name));
+                // These can change outside the menu or are restored separately from the public flags.
+                const indirect = ('autopickup autodescribe whatis_menu whatis_moveskip menucolors perm_invent mention_decor '
+                    + 'ascii_map bgcolors guicolor null sounds tiled_map wraptext idlecheckpoint').split(' ');
                 const initialValues = environment.booleanOptionValues();
                 const configured = menu(pad), duration = flags.hilite_delta;
                 environment.statusDurationReset = () => duration !== 3n && flags.hilite_delta === 3n;
-                environment.menuChanges = () => {
+                environment.menuChanges = tutorial => {
                     let changes;
                     const now = menu(layout()), values = environment.booleanOptionValues();
-                    for (const i of switches) if (values[i] !== initialValues[i]) (changes ??= {})[optionNames[i]] = true;
+                    for (const [i,name] of optionNames.entries()) if (values[i] !== initialValues[i] && !indirect.includes(name)
+                        && !(tutorial && ['lit_corridor','mention_walls'].includes(name))
+                        && memory.view.getInt32(optionTable+i*optionLayout.size+optionLayout.fields.setwhere.offset,true) === L.set_in_game)
+                        (changes ??= {})[name] = true;
                     for (const name in configured) if (now[name] !== configured[name]) (changes ??= {})[name] = true;
                     // Setting petattr also changes highlighting without selecting hilite_pet.
                     if (changes?.petattr) delete changes.hilite_pet;
