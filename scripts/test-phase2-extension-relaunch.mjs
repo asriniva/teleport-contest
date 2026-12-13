@@ -19,6 +19,19 @@ const mod = record.config.jsModules[0];
         assert.deepEqual((await session.step('\x1b')).screen, observation.screen);
     } finally { await session.close(); }
 }
+for (const configured of ['quendor','none']) {
+    const config={...record.config,nethackrc:record.config.nethackrc.replace('mods:quendor','mods:'+configured)};
+    const {session}=await createSession(config);
+    let copy;
+    try {
+        for (const key of '?a\nnny ') await session.step(key);
+        const saved=await session.exportLivesnap(), enabled=configured==='none';
+        assert.deepEqual(saved.config.jsModules?.map(module=>module.id)??[],enabled?['quendor']:[]);
+        assert.equal(!!saved.game.parts.global.extensions?.['ai.mazesofmenace.phase2.modules.v1'],enabled);
+        ({session:copy}=await importLivesnap(saved));
+        assert.deepEqual(await copy.step('s'),await session.step('s'));
+    } finally { await session.close(); await copy?.close(); }
+}
 mod.files[mod.entry] = mod.files[mod.entry].replace('export function install(api) {', `export function install(api) {
     let climbs = 0, arrivals = 0;
     const { hero, yn, createObject } = api;
