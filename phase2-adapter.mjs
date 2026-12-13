@@ -213,6 +213,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             // The abandoned future may have changed private JS variables.
             // Reconstruct them from the inputs to each accepted callback.
             if ((moduleScope.entries[index] || Object.hasOwn(entry,'value')) && moduleScope.entries[index] !== entry) {
+                // Only a pending Redo scope can bring the old module callbacks back.
+                if (!redoScope && alternateRuntime?.scope) alternateRuntime = undefined;
                 function restartScope() {
                     if (moduleScope === redoScope && (recentCommands.size || spacedCommands.size)) {
                         // This input may still cancel or redo. Keep the original
