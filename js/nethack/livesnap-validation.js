@@ -6,7 +6,7 @@ import { timerIdentities } from './livesnap-queues.js';
 import { reflectionBacking } from './livesnap-glyph.js';
 import { extendedPromptKey, engravingCommandBytes, terrainBuilderExtension, trapSettingExtension, travelCursorExtension } from './livesnap-context.js';
 import { combinationRecallExtension, overlapRowExtension, statusRuleBytesExtension, inactiveMessageRowExtension, displayedGoldExtension, displayedPowerExtension, mapTtyExtension, statusHighlightsExtension } from './livesnap-presentation.js';
-import { keypadDirections, bindingOrderExtension, bindingBytesExtension, soundOptionExtension, rulePatternExtensions, coveredBindingsExtension, configOptionsExtension, crashOptionsExtension, ttyOptionsExtension, mapOptionsExtension, wizardOptionFields, wizardOptionsExtension } from './livesnap-options.js';
+import { viDirections, keypadDirections, bindingOrderExtension, bindingBytesExtension, soundOptionExtension, rulePatternExtensions, coveredBindingsExtension, configOptionsExtension, crashOptionsExtension, ttyOptionsExtension, mapOptionsExtension, wizardOptionFields, wizardOptionsExtension } from './livesnap-options.js';
 import { menuPatternBytesExtension } from './livesnap-menu-options.js';
 import { mapDescriptionExtension } from './map-descriptions.js';
 import { cemeteryBytesExtension, engravingBytesExtension, validateEngravingBytes } from './livesnap-level.js';
@@ -326,7 +326,7 @@ export function validateReferences(manifest,parts) {
                     if(!r || !Number.isInteger(r.byte) || r.byte<1 || r.byte>255 || (i && rows[i-1].byte>=r.byte)
                         || typeof r.command!=='string')return false;
                     if(kind==='backups' || (kind==='released' && Object.keys(r).length===2))
-                        return Object.keys(r).length===2 && (keypadDirections.includes(r.byte) || [25,26,89,90,121,122].includes(r.byte));
+                        return Object.keys(r).length===2 && (keypadDirections.includes(r.byte) || viDirections.includes(r.byte) || [25,26,89,90,121,122].includes(r.byte));
                     return typeof r.original==='string' && layouts.includes(r.layout) && (Object.keys(r).length===4 ||
                         (kind==='covered' && r.swapped===true && Object.keys(r).length===5));
                 })) || state.covered?.some(c=>state.released?.some(r=>r.byte===c.byte && (!c.swapped || r.original!==undefined))))

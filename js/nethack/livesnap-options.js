@@ -17,6 +17,7 @@ export const mapOptionsExtension = 'org.nethack.map-options';
 const disclosures=['inventory','attributes','vanquished','genocided','conduct','overview'];
 const policyKeys='ny?+-#', policies=['prompt no','prompt yes','prompt choose order','always','never','always choose order'];
 export const keypadDirections=[49,50,51,52,54,55,56,57];
+export const viDirections=[...'bhjklnu'].flatMap(ch=>[ch.charCodeAt(0),ch.toUpperCase().charCodeAt(0),ch.charCodeAt(0)&31]);
 const layouts=['numeric keypad','numeric keypad with pc compatibility','phone keypad','phone keypad with pc compatibility'];
 const invertModes=['toggle every row','skip protected rows when selecting','never toggle protected rows'];
 const crashTextOptions = ['crash_email','crash_name'];
@@ -296,10 +297,14 @@ export function readOptions(env, extensions, toggles) {
                 remember('covered',byte,nameOf(change.command),change,coveredByte!==byte);
             }
         }
-        // Rebinding a keypad direction changes its visible command, leaving its backup intact.
-        if(i.num_pad && extensions)for(const byte of keypadDirections){
+        // Rebinding a movement key changes its visible command, leaving its backup intact.
+        const nonDefault=(byte,cmd)=>{
+            const alternate=env.alternateCommandBindings?.get(byte);
+            return cmd && (alternate ? cmd!==alternate : view.getUint8(cmd+commandFields.key.offset)!==byte);
+        };
+        if(extensions)for(const byte of i.num_pad ? keypadDirections : viDirections){
             const backup=pointer(coveredSlot(env,byte));
-            if(backup && !coveredKeys.has(byte)){
+            if(nonDefault(byte,backup) && !coveredKeys.has(byte)){
                 const state=extensions[coveredBindingsExtension]??={};
                 (state.backups??=[]).push({byte,command:nameOf(backup)});
             }
@@ -312,9 +317,10 @@ export function readOptions(env, extensions, toggles) {
             const state=extensions[coveredBindingsExtension]??={};
             (state.backups??=[]).push({byte,command:nameOf(cmd)});
         }
-        if(!i.num_pad)for(const byte of keypadDirections){
+        extensions?.[coveredBindingsExtension]?.backups?.sort((a,b)=>a.byte-b.byte);
+        for(const byte of i.num_pad ? viDirections : keypadDirections){
             const at=active.get(byte), cmd=at && pointer(at+fields.cmd.offset);
-            if(cmd && !view.getUint8(at+fields.userbind.offset) && tracked.get(byte)?.command!==cmd)
+            if(nonDefault(byte,cmd) && !view.getUint8(at+fields.userbind.offset) && tracked.get(byte)?.command!==cmd)
                 tracked.set(byte,{command:cmd});
         }
         // A fresh keypad or swapped layout leaves the three vi northwest keys unbound.
@@ -543,7 +549,9 @@ export function writeOptions(env,saved,extensions) {
                     // A released Y/Z backup can outlive the explicit assignment that created it.
                     if(original===undefined){
                         const swapped=Boolean(i.num_pad_mode&1);
-                        if(keypadDirections.includes(byte) ? i.num_pad : !i.num_pad && swapped!==[25,89,121].includes(byte))throw Error('Invalid released layout default');
+                        const wrongLayout=keypadDirections.includes(byte) ? i.num_pad : !i.num_pad &&
+                            (viDirections.includes(byte) || swapped!==[25,89,121].includes(byte));
+                        if(wrongLayout)throw Error('Invalid released layout default');
                         // The same byte may still own a change hidden on its swapped partner.
                         if(!bindingState.covered?.some(c=>c.byte===byte))changes.delete(byte);
                         continue;
