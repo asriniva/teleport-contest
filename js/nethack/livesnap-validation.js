@@ -311,10 +311,10 @@ export function validateReferences(manifest,parts) {
         if(owner!==global && (Object.hasOwn(value,bindingBytesExtension) || Object.hasOwn(value,rulePatternExtensions.messageRules) || Object.hasOwn(value,rulePatternExtensions.autopickupExceptions)))
             throw TypeError('Invalid Livesnap rule pattern owner');
         if (Object.hasOwn(value,bindingOrderExtension)) {
-            const state=value[bindingOrderExtension], keys=state?.keys, stock=state?.stock;
-            if(owner!==global || (!Object.hasOwn(value,coveredBindingsExtension) && !stock) || !Array.isArray(keys)
-                || Object.keys(state).some(key=>key!=='keys' && key!=='stock')
-                || (stock!==undefined && (!Array.isArray(stock) || !stock.length || new Set(stock).size!==stock.length || stock.some(key=>!keys.includes(key))))
+            const state=value[bindingOrderExtension], keys=state?.keys, stock=state?.stock, moved=state?.moved;
+            if(owner!==global || (!Object.hasOwn(value,coveredBindingsExtension) && !stock && !moved) || !Array.isArray(keys)
+                || Object.keys(state).some(key=>key!=='keys' && key!=='stock' && key!=='moved')
+                || [stock,moved].some(list=>list!==undefined && (!Array.isArray(list) || !list.length || new Set(list).size!==list.length || list.some(key=>!keys.includes(key))))
                 || keys.length<2 || keys.length>255 || new Set(keys).size!==keys.length
                 || keys.some(key=>!Number.isInteger(key) || key<1 || key>255))
                 throw TypeError('Invalid Livesnap binding order');

@@ -181,8 +181,8 @@ export function undoKeyBindings(env, saved) {
     const relocate = p => !p ? 0 : p === saved.space ? space : base + (p - saved.base);
     directionSlots().set(saved.directions.map(p => BigInt(relocate(Number(p)))));
     env.memory.view.setBigUint64(underSpace, BigInt(relocate(saved.underSpace)), true);
-    env.commandBindingChanges = new Map(saved.changes.map(([key, {original, command, layout}]) =>
-        [key, {original: relocate(original), command: relocate(command), layout}]));
+    env.commandBindingChanges = new Map(saved.changes.map(([key, change]) =>
+        [key, {...change, original: relocate(change.original), command: relocate(change.command)}]));
 }
 
 function pairedLayoutKey(byte, before, after) {
@@ -335,12 +335,15 @@ export function readOptions(env, extensions, toggles) {
                 addBinding(key,command);
         }
         if(extensions && active.size>1){
-            const stock=[];
-            for(const [key,at] of active)
+            const stock=[], moved=[];
+            for(const [key,at] of active){
+                if(env.commandBindingChanges?.get(key)?.moved)moved.push(key);
                 if(view.getUint8(at+fields.userbind.offset) && view.getUint8(pointer(at+fields.cmd.offset)+commandFields.key.offset)===key)
                     stock.push(key);
-            if(extensions[coveredBindingsExtension] || stock.length)
-                extensions[bindingOrderExtension]={keys:[...active.keys()],...stock.length&&{stock}};
+            }
+            // Rebinding an ordinary key after removing it moves it ahead of stock keys.
+            if(extensions[coveredBindingsExtension] || stock.length || moved.length)
+                extensions[bindingOrderExtension]={keys:[...active.keys()],...stock.length&&{stock},...moved.length&&{moved}};
         }
     });
     for(const line of optionLines(env,'count_autocompletions','all_options_autocomplete')){
@@ -371,12 +374,18 @@ function optionBits(G,f,i,out,writing) {
 const messageActions=['show','suppress repeats','hide','stop for acknowledgement'];
 
 // Existing command nodes keep their list position when C rebinds them.
-function restoreBindingOrder(env,cmd,bytes,includeHidden=false,stock) {
+function restoreBindingOrder(env,cmd,bytes,includeHidden=false,stock,moved) {
     if(bytes.size<2)return;
     const fields=cmdAbi.records.Cmd_bind.fields, commands=cmdAbi.records.ext_func_tab.fields;
     const view=env.memory.view, nodes=[], indices=[], visible=new Map();
     for(let p=Number(cmd.cmdbinds);p;p=Number(view.getBigUint64(p+fields.next.offset,true))){
         const byte=view.getUint8(p+fields.key.offset), command=Number(view.getBigUint64(p+fields.cmd.offset,true));
+        if(moved?.delete(byte)){
+            if(!command)throw Error('Invalid moved binding');
+            const changes=env.commandBindingChanges??=new Map();
+            const prior=changes.get(byte)??{original:command,command,layout:env.commandBindingLayout(byte)};
+            changes.set(byte,{...prior,moved:true});
+        }
         if(stock?.has(byte)){
             if(!command || view.getUint8(command+commands.key.offset)!==byte)throw Error('Invalid stock binding');
             view.setUint8(p+fields.userbind.offset,1);
@@ -389,6 +398,7 @@ function restoreBindingOrder(env,cmd,bytes,includeHidden=false,stock) {
         nodes.push(p);
     }
     if(stock?.size)throw Error('Missing stock binding');
+    if(moved?.size)throw Error('Missing moved binding');
     const keys=[...bytes.keys()];
     if(!includeHidden)keys.reverse(); // The changed-bindings menu traverses the list in reverse order.
     const ordered=keys.filter(byte=>visible.has(byte)).map(byte=>visible.get(byte));
@@ -493,7 +503,8 @@ export function writeOptions(env,saved,extensions) {
                 changes.set(byte,{command:cmd,original:prior,layout});
             }
         }
-        if(order)restoreBindingOrder(env,G('gc').Cmd,new Set(order.keys),true,order.stock && new Set(order.stock));
+        if(order)restoreBindingOrder(env,G('gc').Cmd,new Set(order.keys),true,
+            order.stock && new Set(order.stock),order.moved && new Set(order.moved));
         restoreBindingOrder(env,G('gc').Cmd,bytes);
         for(const {command,enabled} of saved.commandAutocompletions??[]){
             const flags=commands.get(command);

@@ -680,6 +680,29 @@ for(const [limit,lines] of [[40,3],[20,2]]){
 }
 
 
+// A removed default key that is reassigned keeps its new position across reload.
+{
+    const {session}=await importLivesnap(base);
+    let copy;
+    try {
+        const bind='#optionsfull\n:bind keys\n\n';
+        for(const key of bind+'aa:nothing: unbind\n \x1b'+bind+'aa:wait\n \x1b')await session.step(key);
+        const saved=await session.exportLivesnap();
+        ({session:copy}=await importLivesnap(saved));
+        assert.deepEqual(await copy.exportLivesnap(),saved);
+        const invalid=structuredClone(saved);
+        invalid.game.parts.global.extensions['org.nethack.binding-order'].moved=[97,97];
+        await assert.rejects(importLivesnap(invalid),/Invalid Livesnap binding order/);
+        let menu;
+        for(const key of bind+'ai:search\n \x1b'+bind+'c'){
+            menu=await session.step(key);
+            assert.deepEqual(await copy.step(key),menu);
+        }
+        const rows=menu.screen.cells.map(row=>row.map(cell=>cell.ch).join('').trim());
+        assert.deepEqual(rows.filter(row=>row.startsWith('BIND=')),['BIND=a:wait','BIND=i:search']);
+    } finally {await session.close();await copy?.close();}
+}
+
 // Restoring a stock command can leave its key ahead of another binding in C's list.
 {
     const config={...base.config,nethackrc:base.config.nethackrc+'\nBIND=~:search\n'};
