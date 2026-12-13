@@ -551,6 +551,7 @@ function matchBackreferences(root, bytes, flags, emptyBoundary = false) {
     return true;
   }
   function charRepeat(node, allowRange = false) {
+    if (allowRange && node?.kind === 'char') return {child:node, min:1, max:1};
     return node?.kind === 'repeat' && (allowRange || (node.min === 0 && node.max === 1))
         && node.child.kind === 'char' ? node : null;
   }
