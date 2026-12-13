@@ -322,7 +322,7 @@ export function validateReferences(manifest,parts) {
         if (Object.hasOwn(value,coveredBindingsExtension)) {
             const state=value[coveredBindingsExtension], layouts=['vi','vi swapped y/z','keypad','phone digit','pc meta-0','space'];
             if(owner!==global || !state || !Object.keys(state).length || !Object.entries(state).every(([kind,rows])=>
-                ['covered','released','backups'].includes(kind) && Array.isArray(rows) && rows.length && rows.every((r,i)=>{
+                ['covered','released','backups','assignments'].includes(kind) && Array.isArray(rows) && rows.length && rows.every((r,i)=>{
                     if(!r || !Number.isInteger(r.byte) || r.byte<1 || r.byte>255 || (i && rows[i-1].byte>=r.byte)
                         || typeof r.command!=='string')return false;
                     if(kind==='backups')return Object.keys(r).length===2 && [25,26,89,90,121,122].includes(r.byte);

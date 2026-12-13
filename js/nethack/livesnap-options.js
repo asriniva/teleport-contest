@@ -334,6 +334,20 @@ export function readOptions(env, extensions, toggles) {
             if(!out.commandBindings?.some(binding=>binding.key===key))
                 addBinding(key,command);
         }
+        // Rebinding the visible key on import can attribute a swapped assignment to its partner.
+        if(extensions && env.commandBindingChanges?.size){
+            const affected=new Set(), changes=[...env.commandBindingChanges].sort(([a],[b])=>a-b);
+            for(const [byte,change] of changes){
+                const paired=pairedLayoutKey(byte,change.layout,env.commandBindingLayout(byte)), state=extensions[coveredBindingsExtension];
+                if(!paired || !change.command || state?.covered?.some(r=>r.byte===byte) || state?.released?.some(r=>r.byte===byte && r.original!==undefined))continue;
+                if([byte,paired].some(key=>{
+                    const at=active.get(key);
+                    return at && view.getUint8(at+fields.userbind.offset) && pointer(at+fields.cmd.offset)===change.command
+                        && view.getUint8(change.command+commandFields.key.offset)!==key;
+                })){affected.add(byte);affected.add(paired);}
+            }
+            for(const [byte,change] of changes)if(affected.has(byte))remember('assignments',byte,nameOf(change.command),change);
+        }
         if(extensions && active.size>1){
             const stock=[], moved=[];
             let passedExisting=false, needsOrder=false;
@@ -485,6 +499,7 @@ export function writeOptions(env,saved,extensions) {
             for(const [kind,rows] of Object.entries(bindingState))for(const {byte,command,original,layout,swapped} of rows){
                 const cmd=address(command), prior=address(original);
                 if(cmd===undefined || (original!==undefined && prior===undefined))throw Error('Invalid saved command binding');
+                if(kind==='assignments')continue;
                 if(kind!=='released'){
                     const target=swapped ? pairedLayoutKey(byte,layout,env.commandBindingLayout(byte)) : byte;
                     const slot=target && coveredSlot(env,target);
@@ -507,6 +522,20 @@ export function writeOptions(env,saved,extensions) {
                     }
                 }
                 changes.set(byte,{command:cmd,original:prior,layout});
+            }
+            if(bindingState.assignments){
+                const affected=new Set();
+                for(const {byte,layout,command} of bindingState.assignments){
+                    const paired=pairedLayoutKey(byte,layout,env.commandBindingLayout(byte));
+                    if(paired && [byte,paired].some(key=>bytes.get(key)?.split('(')[0]===command)){
+                        affected.add(byte);affected.add(paired);
+                    }
+                }
+                for(const byte of affected)changes.delete(byte);
+                for(const {byte,command,original,layout} of bindingState.assignments){
+                    if(!affected.has(byte))throw Error('Invalid saved assignment history');
+                    changes.set(byte,{command:address(command),original:address(original),layout});
+                }
             }
         }
         if(order)restoreBindingOrder(env,G('gc').Cmd,new Set(order.keys),true,

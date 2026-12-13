@@ -213,6 +213,8 @@ for(const [initial,enter,leave,bindings,probe] of [
 for(const [initial,enter,leave,bindings] of [
     ['vi','f','a',['y','Y','^Y'].map(key=>binding(key,'nothing'))],
     ['numeric keypad','f','b',[binding('y','inventory')]],
+    ['numeric keypad','f','b',[binding('y','toggle(autopickup)'),binding('z','toggle(verbose)')]],
+    ['vi with y-z swap','a','f',[binding('y','search'),binding('z','inventory')]],
     ['vi','b','a',[binding('b','nothing'),binding('i','nothing')]],
     ['numeric keypad','a','b',[binding('1','nothing')]],
     ['numeric keypad with pc compatibility','a','c',[binding('M-0','nothing')]],
@@ -238,10 +240,21 @@ for(const [initial,enter,leave,bindings] of [
             const start=await compare('Ob'+leave+'\x1b');
             const searched=await compare('s');
             assert.ok(searched.turn>start.turn);
-            assert.equal((await compare('\x1a')).turn,start.turn);
+            const undo=leave==='f'?'\x19':'\x1a';
+            assert.equal((await compare(undo)).turn,start.turn);
             assert.equal((await compare('#redo\n')).turn,searched.turn);
-            await compare('\x1a.');
+            await compare(undo+'.');
             assert.deepEqual(await b.exportLivesnap(),await a.exportLivesnap());
+            if(leave==='f'){
+                const {session:again}=await importLivesnap(await b.exportLivesnap());
+                try {
+                    const menu='#optionsfull\n:bind keys\n\n', keys=menu+'ah:wait\n \x1b'+menu+'c';
+                    const shown=play(a,keys);
+                    assert.deepEqual(play(again,keys),shown);
+                    const rows=shown.screen.cells.map(row=>row.map(cell=>cell.ch).join('').trim());
+                    assert.deepEqual(rows.filter(row=>row.startsWith('BIND=')),['BIND=h:wait','BIND=y:search']);
+                } finally {await again.close();}
+            }
         } finally {b.close();}
     } finally {a.close();}
 }
