@@ -248,6 +248,19 @@ for(const [setup,after] of [
         assert.deepEqual(await copy.exportLivesnap(),await session.exportLivesnap());
     }finally{await session.close();await copy?.close();}
 }
+// Empty Meta-digit nodes keep their place after returning from keypad to vi.
+{
+    const {session}=await importLivesnap(record);
+    let copy;
+    try{
+        play(session,'Obb\x1bOba\x1b'+bindMenu+'\xb1:cast\n \x1b');
+        ({session:copy}=await importLivesnap(await session.exportLivesnap()));
+        for(const key of bindMenu+'\xb7:search\n \x1bs\x1a#redo\n')assert.deepEqual(copy.step(key),session.step(key));
+        const saved=await session.exportLivesnap();
+        assert.deepEqual(saved.game.parts.global.gameplayFlags.commandBindings.slice(0,2),[binding('M-1','cast'),binding('M-7','search')]);
+        assert.deepEqual(await copy.exportLivesnap(),saved);
+    }finally{await session.close();await copy?.close();}
+}
 // An unbound member of a reassigned pair keeps its history through later layout switches.
 {
     const input=structuredClone(record), menu='#optionsfull\n:bind keys\n\n';

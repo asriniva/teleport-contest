@@ -23,7 +23,7 @@ export function restoredZOrder(keys,layout) {
 }
 const northwestKeys=[25,89,121];
 // A cleared Y entry can still swap with Z after leaving swapped vi.
-const emptyDirection=(i,byte)=>!i.num_pad && keypadDirections.includes(byte)
+const emptyDirection=(i,byte)=>!i.num_pad && keypadDirections.includes(byte&127)
     || (i.num_pad || (i.num_pad_mode&1)) && northwestKeys.includes(byte);
 export const viDirections=[...'bhjklnu'].flatMap(ch=>[ch.charCodeAt(0),ch.toUpperCase().charCodeAt(0),ch.charCodeAt(0)&31]);
 const layouts=['numeric keypad','numeric keypad with pc compatibility','phone keypad','phone keypad with pc compatibility'];
@@ -217,13 +217,13 @@ function pairedLayoutKey(byte, before, after) {
     return 0;
 }
 
-// Keypad run and rush share a byte. The later, empty rush slot always wins
-// when C uncovers it, so an assignment to the earlier slot cannot survive.
-function coveredSlot(env, byte) {
+// Keypad run and rush share a byte. On release, the first backup determines
+// whether the second empty backup removes a node or inserts an empty one.
+function coveredSlot(env, byte, allowShared=false) {
     if (byte === 32) return env.requireGlobal('cmd.update_rest_on_space.unrestonspace');
     const start = env.requireGlobal('cmd.reset_commands.back_dir_key');
     const keys = env.memory.HEAPU8.subarray(start,start+24), slot = keys.indexOf(byte);
-    return slot < 0 || keys.lastIndexOf(byte)!==slot ? 0 : env.requireGlobal('cmd.reset_commands.back_dir_cmd') + 8 * slot;
+    return slot < 0 || !allowShared && keys.lastIndexOf(byte)!==slot ? 0 : env.requireGlobal('cmd.reset_commands.back_dir_cmd') + 8 * slot;
 }
 
 export function readOptions(env, extensions, toggles) {
@@ -276,16 +276,17 @@ export function readOptions(env, extensions, toggles) {
         const buf=env.transport.stackAlloc(128), fields=cmdAbi.records.Cmd_bind.fields;
         const commandFields=cmdAbi.records.ext_func_tab.fields, view=env.memory.view;
         const pointer=at=>Number(view.getBigUint64(at,true));
-        const active=new Map();
+        const active=new Map(), keys=[];
         for(let at=Number(G('gc').Cmd.cmdbinds);at;at=pointer(at+fields.next.offset)){
-            const byte=view.getUint8(at+fields.key.offset);
-            if(!pointer(at+fields.cmd.offset)){
+            const byte=view.getUint8(at+fields.key.offset), command=pointer(at+fields.cmd.offset);
+            if(!command){
                 // A later Y/Z or phone layout swap requires both nodes, even when one command is empty.
                 if(!extensions || !emptyDirection(i,byte))continue;
                 const state=extensions[coveredBindingsExtension]??={};
                 (state.backups??=[]).push({byte,command:'nothing'});
             }
-            active.set(byte,at);
+            keys.push(byte);
+            if(byte<128 || command)active.set(byte,at);
         }
         const tracked=new Map(env.commandBindingChanges);
         const nameOf=cmd=>cmd ? env.memory.readString(pointer(cmd+commandFields.ef_txt.offset)) : 'nothing';
@@ -321,8 +322,8 @@ export function readOptions(env, extensions, toggles) {
             const alternate=env.alternateCommandBindings?.get(byte);
             return alternate ? cmd!==alternate : cmd && view.getUint8(cmd+commandFields.key.offset)!==byte;
         };
-        if(extensions)for(const byte of [32,...(i.num_pad ? keypadDirections : viDirections)]){
-            const backup=pointer(coveredSlot(env,byte));
+        if(extensions)for(const byte of [32,...(i.num_pad ? [...keypadDirections,...keypadDirections.map(b=>b+128)] : viDirections)]){
+            const backup=pointer(coveredSlot(env,byte,true));
             if(nonDefault(byte,backup) && !coveredKeys.has(byte)){
                 const state=extensions[coveredBindingsExtension]??={};
                 (state.backups??=[]).push({byte,command:nameOf(backup)});
@@ -436,7 +437,6 @@ export function readOptions(env, extensions, toggles) {
                     stock.push(key);
             }
             // Rebinding an ordinary key after removing it moves it ahead of stock keys.
-            const keys=[...active.keys()];
             if(extensions[coveredBindingsExtension] || stock.length || moved.length || needsOrder || restoredZOrder(keys,out.directionKeyLayout))
                 extensions[bindingOrderExtension]={keys,...stock.length&&{stock},...moved.length&&{moved}};
         }
@@ -575,13 +575,13 @@ export function writeOptions(env,saved,extensions) {
                 const cmd=address(command), prior=address(original);
                 if(cmd===undefined || (original!==undefined && prior===undefined))throw Error('Invalid saved command binding');
                 if(kind==='assignments')continue;
-                if(kind==='backups' && emptyDirection(i,byte) && !cmd && !bytes.has(byte)){
+                if(kind==='backups' && emptyDirection(i,byte) && !cmd && (!bytes.has(byte) || byte>127 && bytes.get(byte)==='nothing')){
                     call('cmdbind_add',byte,0,0);
                     continue;
                 }
                 if(kind!=='released'){
                     const target=swapped ? pairedLayoutKey(byte,layout,env.commandBindingLayout(byte)) : byte;
-                    const slot=target && coveredSlot(env,target);
+                    const slot=target && coveredSlot(env,target,kind==='backups');
                     if(!slot || coveredSlots.has(slot) || (byte===32 && !f.rest_on_space && kind!=='backups'))
                         throw Error('Invalid covered command key');
                     coveredSlots.add(slot);
