@@ -227,9 +227,9 @@ function captureMapTty(env, G, display, window, firstGlyph, stride) {
     const cells=[];
     const utf8=G('gs').symset[G('gc').currentgraphics].handling===layouts.wintty.H_UTF8 &&
         (G('tty_procs','struct window_procs').wincap2 & BigInt(layouts.wintty.WC2_U_UTF8STR));
-    const flags=G('iflags','struct instance_flags');
-    const petAttr=flags.wc_hilite_pet ? ([0,2,0,0,4,0,0,1][flags.wc2_petattr]??0) : null;
-    if (utf8 || petAttr!=null) {
+    {
+        const flags=G('iflags','struct instance_flags');
+        const petAttr=flags.wc_hilite_pet ? ([0,2,0,0,4,0,0,1][flags.wc2_petattr]??0) : 0;
         const view=env.memory.view, wins=env.requireGlobal('wins');
         const id=view.getInt32(env.requireGlobal('WIN_MAP'),true);
         const map=createNativeRecordViews(env).record('struct WinDesc',Number(view.getBigUint64(wins+id*8,true)));
@@ -244,8 +244,7 @@ function captureMapTty(env, G, display, window, firstGlyph, stride) {
             const at=shadow+(row*80+col)*size;
             // Selecting petattr can leave a previously drawn pet untouched until a redraw.
             if (!(u && view.getBigUint64(u+L.offset_struct_unicode_representation_utf8str,true))
-                && !(petAttr!=null && (view.getUint32(glyph+L.offset_struct_glyphinfo_gm+L.offset_struct_glyph_map_entry_glyphflags,true)&L.MG_PET)
-                    && view.getUint8(at+2)!==petAttr)) continue;
+                && !(view.getUint8(at+2)!==petAttr && (view.getUint32(glyph+L.offset_struct_glyphinfo_gm+L.offset_struct_glyph_map_entry_glyphflags,true)&L.MG_PET))) continue;
             const [ch,fg,attr,decgfx]=env.memory.HEAPU8.subarray(at,at+size);
             if ((!ch || ch===32) && (fg===7 || !fg) && !attr) continue;
             if (descriptionDrawing(env,x,y,glyph)?.ch!=null) continue;

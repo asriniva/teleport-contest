@@ -25,6 +25,20 @@ const base=JSON.parse(await readFile(new URL('../phase2/example/base.livesnap.js
         assert.deepEqual(await copy.exportLivesnap(),await session.exportLivesnap());
     } finally { await session.close(); await copy?.close(); }
 }
+{
+    const {session}=await createSession({...base.config,seed:2026,
+        nethackrc:base.config.nethackrc+'\nOPTIONS=pettype:cat,color,petattr:inverse\n'});
+    let copy;
+    try {
+        let observation;
+        for (const key of ' #optionsfull\n>>>>>>b\na') observation=await session.step(key);
+        assert.ok(observation.screen.cells.some(row=>row.some(cell=>cell.ch==='f' && cell.attr===1)));
+        const restored=await importLivesnap(await session.exportLivesnap());
+        copy=restored.session;
+        assert.deepEqual(restored.observation.screen,observation.screen);
+        for (const key of '\x12s\x1a#redo\n') assert.deepEqual(await copy.step(key),await session.step(key));
+    } finally { await session.close(); await copy?.close(); }
+}
 for(const option of ['fruit','autopickup']){
     const record=JSON.parse(await readFile(new URL('../phase2/example/quendor.livesnap.json',import.meta.url)));
     const path=record.config.configfile_path='/nethack/options.rc', mod=record.config.jsModules[0];
