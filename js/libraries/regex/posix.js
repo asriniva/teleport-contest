@@ -541,10 +541,34 @@ function characterMatches(state, c) {
   return state.negate ? !result : result;
 }
 
-// A backreference can consume different lengths at the same input position.
-// Keep each distinct set of capture boundaries until the rest of the pattern matches.
-function matchBackreferences(root, bytes, flags, emptyBoundary = false) {
-  let nullable, initialPos, emptyGroups;
+// glibc can use an empty capture from another path at the candidate start.
+// Assertions have zero width here. The actual match still checks their conditions.
+function initialEmptyGroups(root) {
+  let groups = 0;
+  function visit(node) {
+    switch (node.kind) {
+      case 'char': return false;
+      case 'reference': return Boolean(groups & (1 << node.group));
+      case 'concat': return node.parts.every(visit);
+      case 'alt': {
+        let nullable = false;
+        for (const part of node.parts) if (visit(part)) nullable = true;
+        return nullable;
+      }
+      case 'repeat': return visit(node.child) || node.min === 0;
+      case 'capture':
+        if (!visit(node.child)) return false;
+        groups |= 1 << node.group;
+    }
+    return true;
+  }
+  visit(root);
+  return groups;
+}
+
+// Keep distinct capture boundaries until the rest of the expression matches.
+function matchBackreferences(root, bytes, flags, emptyGroups, emptyBoundary = false) {
+  let nullable, initialPos;
   function matchesSpan(start, end, pos) {
     if (start === undefined || pos < 0 || pos + end - start > bytes.length) return false;
     for (let i = start; i < end; ++i) if (bytes[i] !== bytes[pos + i - start]) return false;
@@ -631,7 +655,7 @@ function matchBackreferences(root, bytes, flags, emptyBoundary = false) {
       for (let i = 0; i < parts.length; i++) {
         const part = parts[i];
         if (i >= first && i < last && part.kind === 'reference' && bytes.length && !(flags & REG_NOTEOL)
-            && (nullable ??= matchBackreferences(root, [], flags, true) === REG_OK)) {
+            && (nullable ??= matchBackreferences(root, [], flags, emptyGroups, true) === REG_OK)) {
           const result = new Map();
           const matched = matchRunEnd(states, parts, i, last, beforeSuffix);
           if (matched >= 0) {
@@ -682,8 +706,6 @@ function matchBackreferences(root, bytes, flags, emptyBoundary = false) {
           break;
         case 'capture':
           for (const end of advance(node.child, new Map([[key, state]]), earliestEnd).values()) {
-            // glibc can reach an empty capture on another path at this starting position.
-            if (end.pos === initialPos) emptyGroups |= 1 << node.group;
             const saved = end.captures.slice();
             saved[2 * node.group] = pos;
             saved[2 * node.group + 1] = end.pos;
@@ -701,7 +723,6 @@ function matchBackreferences(root, bytes, flags, emptyBoundary = false) {
     return next;
   }
   for (initialPos = 0; initialPos <= bytes.length; ++initialPos) {
-    emptyGroups = 0;
     const initial = new Map();
     add(initial, initialPos, []);
     if (advance(root, initial).size) return REG_OK;
@@ -717,7 +738,10 @@ export function execPosixRegex(handle, text, flags = 0) {
   const compiled = handles.get(handle);
   if (!compiled) return REG_BADPAT;
   const bytes = cBytes(text), { states, initial, final, linux } = compiled;
-  if (compiled.root) return matchBackreferences(compiled.root, bytes, flags);
+  if (compiled.root) {
+    compiled.emptyGroups ??= initialEmptyGroups(compiled.root);
+    return matchBackreferences(compiled.root, bytes, flags, compiled.emptyGroups);
+  }
   let active = new Set();
   for (let pos = 0; pos <= bytes.length; ++pos) {
     for (const position of initial)
