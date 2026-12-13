@@ -2211,6 +2211,7 @@ function petGlyph(glyph)
 
 function monsterGlyph(glyph)
 {
+    if (glyph >= C.GLYPH_OBJ_OFF) return false;
     return glyphInRange(glyph, C.GLYPH_MON_MALE_OFF)
         || glyphInRange(glyph, C.GLYPH_MON_FEM_OFF)
         || petGlyph(glyph)
@@ -2942,7 +2943,7 @@ export function map_glyphinfo(x, y, glyph, mgflags, glyphinfo)
 
 function glyphAppearance(x, y, glyph, mgflags)
 {
-    const isYou = heroPosition(x, y) && monsterGlyph(glyph);
+    const isYou = monsterGlyph(glyph) && heroPosition(x, y);
     /* verify hero or steed (not something underneath
                          when hero is invisible without see invisible,
                          or a temporary display effect like an explosion);
