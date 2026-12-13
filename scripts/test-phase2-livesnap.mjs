@@ -910,8 +910,10 @@ for (const [configured, saved, shown] of [
             bounds:{lowX:x,highX:x+1,lowY:5,highY:5}};
         level.roomOrder.push(id);
     }
-    parent.subrooms = ['room:42','room:41'];
+    parent.subrooms = ['room:42','room:41','room:42'];
     record.game.manifest.levels.find(row=>row.levelId===level.levelId).roomOrder = [...level.roomOrder];
+    await assert.rejects(importLivesnap(record), /room subroom list/);
+    parent.subrooms.pop();
     const {session} = await importLivesnap(record);
     try {
         assert.deepEqual((await session.exportLivesnap()).game.parts[level.levelId].rooms,level.rooms);

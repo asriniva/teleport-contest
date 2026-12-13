@@ -221,9 +221,12 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
             'steering bubble on an inactive level');
         requireValue(!level.map.columns.room?.some(id => id !== null && !own(level.rooms ?? {}, id)),
             'unresolved tile room ID');
-        for (const room of Object.values(level.rooms ?? {}))
+        for (const room of Object.values(level.rooms ?? {})) {
             requireValue(room.roomNumberIndex <= 127 && room.doorCount <= 127 && room.firstDoorIndex <= 0x7fffffff,
                 'room field outside native range');
+            const children = room.subrooms;
+            requireValue(!children || (children.length <= 24 && new Set(children).size === children.length), 'room subroom list');
+        }
         const {fountainCount, sinkCount, temperature} = level.flags;
         requireValue(fountainCount <= 255 && sinkCount <= 255 && temperature >= -128 && temperature <= 127,
             'level flags outside native byte range');
