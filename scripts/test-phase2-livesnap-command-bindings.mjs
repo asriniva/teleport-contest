@@ -443,6 +443,27 @@ for(const [key,partner,press] of [['y','z','y'],['Y','Z','Y'],['^Y','^Z','\x19']
         assert.deepEqual(after,await session.exportLivesnap());
     } finally { await session.close(); await copy?.close(); }
 }
+// Clearing a reassigned digit in vi must not export the old keypad movement as an unbinding.
+{
+    const input=structuredClone(record), menu='#optionsfull\n:bind keys\n\n';
+    Object.assign(input.game.parts.global.gameplayFlags,{directionKeyLayout:'numeric keypad',
+        commandBindings:[binding('1','nothing'),binding('7','inventory')]});
+    const {session}=await importLivesnap(input);
+    let copy;
+    try {
+        play(session,'Oba\x1b'+menu+'a1:search\n \x1b');
+        const saved=await session.exportLivesnap();
+        const digit=snap=>snap.game.parts.global.gameplayFlags.commandBindings?.find(b=>b.key==='1')?.command;
+        assert.equal(digit(saved),'search');
+        ({session:copy}=await importLivesnap(saved));
+        for(const [keys,expected] of [[menu+'a1:nothing: unbind\n \x1b',undefined],['\x1a','search'],['#redo\n',undefined]]){
+            for(const key of keys)assert.deepEqual(copy.step(key),session.step(key));
+            const after=await session.exportLivesnap();
+            assert.equal(digit(after),expected);
+            assert.deepEqual(await copy.exportLivesnap(),after);
+        }
+    } finally { await session.close(); await copy?.close(); }
+}
 // Switching to phone keys swaps 1 and 7 only when both keyboard entries exist.
 {
     const input=structuredClone(record), menu='#optionsfull\n:bind keys\n\n';

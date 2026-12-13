@@ -22,6 +22,7 @@ export function restoredZOrder(keys,layout) {
     return layout!=='vi with y-z swap' && keys.includes(26) && keys.indexOf(26)<keys.indexOf(122);
 }
 const northwestKeys=[25,89,121];
+const metaYZ=key=>key>127 && [25,26,89,90,121,122].includes(key&127);
 // A cleared Y entry can still swap with Z after leaving swapped vi.
 const emptyDirection=(i,byte)=>!i.num_pad && keypadDirections.includes(byte)
     || (i.num_pad || (i.num_pad_mode&1)) && northwestKeys.includes(byte);
@@ -379,7 +380,8 @@ export function readOptions(env, extensions, toggles) {
                 }
                 if(param)command+='('+env.memory.readString(param)+')';
             // An unbinding only matters when the new layout has a default for this byte.
-            } else if(!change.original || (change.layout!==env.commandBindingLayout(byte)
+            } else if(!change.original || emptyDirection(i,byte) || metaYZ(byte)
+                || (change.layout!==env.commandBindingLayout(byte)
                 && !env.alternateCommandBindings?.has(byte)
                 && (change.command || view.getUint8(change.original+commandFields.key.offset)!==byte)))continue;
             const key=env.memory.readString(Number(env.resolve('key2txt')(byte,buf)));
@@ -391,8 +393,8 @@ export function readOptions(env, extensions, toggles) {
             const affected=new Set(), changes=[...env.commandBindingChanges].sort(([a],[b])=>a-b);
             for(const [byte,change] of changes){
                 const paired=pairedLayoutKey(byte,change.layout,env.commandBindingLayout(byte)), state=extensions[coveredBindingsExtension];
-                // Unbinding one of two reassigned keys can hide its history even in the current layout.
-                const partner=change.original && !change.command && pairedLayoutKey(byte);
+                // Digit pairs can lose their history before either key is cleared.
+                const partner=change.original && (!change.command || keypadDirections.includes(byte)) && pairedLayoutKey(byte);
                 if(partner && env.commandBindingChanges.has(partner)){
                     affected.add(byte);affected.add(partner);continue;
                 }
@@ -411,10 +413,10 @@ export function readOptions(env, extensions, toggles) {
             for(const [key,at] of active){
                 const change=tracked.get(key);
                 const assigned=view.getUint8(at+fields.userbind.offset) && pointer(at+fields.cmd.offset);
-                if(change?.moved)moved.push(key);
+                if(assigned && change?.moved)moved.push(key);
                 // Import prepends aliases on unused keys. A layout switch can put movement keys ahead of them.
                 if(assigned && ((change && !change.original && change.command===assigned)
-                    || (key>127 && [25,26,89,90,121,122].includes(key&127))
+                    || metaYZ(key)
                     || ((i.num_pad || (i.num_pad_mode&1)) && northwestKeys.includes(key))))needsOrder ||= passedExisting;
                 else passedExisting=true;
                 if(assigned && view.getUint8(assigned+commandFields.key.offset)===key)
@@ -594,7 +596,7 @@ export function writeOptions(env,saved,extensions) {
             if(bindingState.assignments){
                 const affected=new Set();
                 for(const {byte,layout,command,original} of bindingState.assignments){
-                    const partner=original!=='nothing' && command==='nothing' && pairedLayoutKey(byte);
+                    const partner=original!=='nothing' && (command==='nothing' || keypadDirections.includes(byte)) && pairedLayoutKey(byte);
                     if(partner && bindingState.assignments.some(r=>r.byte===partner)){
                         affected.add(byte);affected.add(partner);continue;
                     }
