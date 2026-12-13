@@ -39,6 +39,29 @@ const base=JSON.parse(await readFile(new URL('../phase2/example/base.livesnap.js
         for (const key of '\x12s\x1a#redo\n') assert.deepEqual(await copy.step(key),await session.step(key));
     } finally { await session.close(); await copy?.close(); }
 }
+{
+    const config={...base.config,seed:2026,nethackrc:'OPTIONS=name:Explorer,role:Wizard,race:elf,gender:female,align:chaotic\n'
+        +'OPTIONS=playmode:debug,tutorial,!autopickup,pettype:horse\nOPTIONS=suppress_alert:3.4.3\nOPTIONS=symset:DECgraphics\n'
+        +'CHOOSE=room,hall\n[room]\nOPTIONS=mention_decor\n[hall]\nOPTIONS=!mention_decor\n'};
+    const {session}=await createSession(config);
+    let copy;
+    try {
+        for (const key of ' y       ...') await session.step(key);
+        ({session:copy}=await importLivesnap(await session.exportLivesnap()));
+        async function compare(keys) {
+            let observation;
+            for (const key of keys) {
+                observation=await session.step(key);
+                assert.deepEqual(await copy.step(key),observation);
+            }
+            return observation;
+        }
+        const toggle=await compare('#optionsfull\n>>o\n');
+        assert.match(toggle.screen.cells[0].map(cell=>cell.ch).join(''),/mention_decor' option toggled off/);
+        const exit=await compare('   #quit\ny');
+        assert.deepEqual(exit.rng,['rn2(2)=0']);
+    } finally { await session.close(); await copy?.close(); }
+}
 for(const option of ['fruit','autopickup']){
     const record=JSON.parse(await readFile(new URL('../phase2/example/quendor.livesnap.json',import.meta.url)));
     const path=record.config.configfile_path='/nethack/options.rc', mod=record.config.jsModules[0];
