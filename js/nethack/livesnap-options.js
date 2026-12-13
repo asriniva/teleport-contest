@@ -37,18 +37,26 @@ export function writeCrashOptions(env, state) {
 
 // Recall is oldest first. A pending confirmation can outlive the repeat command.
 export function menuToggles(env,{commandContext,history}) {
-    let toggles = env.menuChanges?.(), messages = env.configuredOptionMessages;
+    let toggles = env.menuChanges?.(), messages = env.configuredOptionMessages, parsed=false, ambiguous;
     const entries=[...(history.messages ?? []), history.pendingMessage];
     for (const [index,entry] of entries.entries()) {
         if (!entry) continue;
         // getlin echoes have no move. Do not treat typed text as a confirmation.
         if (entry.move==null) {
-            // optfn_scores clears the old values even when it rejects the new ones.
-            if (/^Set scores to what\? ./.test(entry.text)) {
+            // Esc and empty input echo the same prompt. Both close the menu.
+            const input=/^Set (scores|statushilites|pile_limit|suppress_alert) to what\? (.*)$/.exec(entry.text);
+            if (input) {
                 toggles ??= {};
-                if (!/^(Unknown scores parameter |Values for scores:)/.test(entries[index+1]?.text)) toggles.scores=true;
+                const [,name,answer]=input, next=entries[index+1]?.text;
+                // A rejected value still ran parseoptions and ended file mode.
+                const missing=next==="Missing parameter for '"+name+":'.";
+                if (answer || missing) parsed=true;
+                else if (name!=='scores') ambiguous=name;
+                if (name==='scores') {
+                    if (answer.trim() && !/^(Unknown scores parameter |Values for scores:)/.test(next)) toggles.scores=true;
+                } else if (answer || missing
+                    || (name==='statushilites' && env.statusDurationReset())) toggles[name]=true;
             }
-            if (/^Set statushilites to what\? -?[0-9]+$/.test(entry.text)) (toggles ??= {}).statushilites=true;
             const prompt=/^What new (autopickup exception|menucolor|message) pattern\?/.exec(entry.text);
             if (prompt) {
                 const name={'autopickup exception':'autopickup exceptions',menucolor:'menu colors',message:'message types'}[prompt[1]];
@@ -76,7 +84,7 @@ export function menuToggles(env,{commandContext,history}) {
     // Closing the compact menu restores give_opt_msg. A menu prefix opens the full menu instead.
     if (repeat?.length===1 && repeat[0].command==='options') messages=true;
     if (!toggles && repeat?.some(({command})=>command==='options'||command==='optionsfull')) toggles={};
-    return {toggles,messages};
+    return {toggles,messages,parsed,ambiguous};
 }
 
 export function readMapOptionState(env) {

@@ -254,18 +254,21 @@ export function enableOptions(environment, layouts) {
                     fireassist:flags.fireassist, autodig:f.autodig, autoopen:f.autoopen, autoquiver:f.autoquiver,
                     pushweapon:f.pushweapon, time:f.time, showexp:f.showexp, color:flags.wc_color
                 });
-                const configured = menu(pad);
+                const configured = menu(pad), duration = flags.hilite_delta;
+                environment.statusDurationReset = () => duration !== 3n && flags.hilite_delta === 3n;
                 environment.menuChanges = () => {
                     let changes;
                     const now = menu(layout());
                     for (const name in configured) if (now[name] !== configured[name]) (changes ??= {})[name] = true;
                     return changes;
                 };
-                environment.changedConfigOptions = () => optionNames.filter((_, i) => !initial[i] && memory.HEAPU8[marks+i]);
-                environment.restoreConfigOptions = (names,toggles) => {
+                environment.changedConfigOptions = repeated => optionNames.filter((name,i) =>
+                    (!initial[i] || name===repeated) && memory.HEAPU8[marks+i]);
+                environment.restoreConfigOptions = (names,toggles,parsed) => {
                     const selected = new Set(names);
                     const go = nativeViews.record('struct instance_globals_o', environment.requireGlobal('go'));
                     // Deferred OPTIONS lines leave parseoptions in file mode until an interactive parse.
+                    if (parsed) go.opt_from_file = 0;
                     go.opt_initial = go.opt_from_file;
                     memory.HEAPU8.set(initial, marks);
                     for (const [i,name] of optionNames.entries()) if (selected.delete(name) || (!names && toggles?.[name]!=null)) {

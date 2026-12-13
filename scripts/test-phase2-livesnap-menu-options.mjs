@@ -155,6 +155,20 @@ for (const setting of ['mention_decor','!mention_decor']) {
     } finally {await copy?.close();await session.close();}
 }
 
+// Empty input may look like Escape in recall, even though parseoptions ran.
+for(const answer of ['h\ng\n','h\n\n','n\n\n','n\n\x1b']){
+    const {session}=await createSession(base.config);
+    let copy;
+    try {
+        for(const key of ' #optionsfull\n>>>>>>'+answer+'s')await session.step(key);
+        const save=await session.exportLivesnap();
+        ({session:copy}=await importLivesnap(save));
+        assert.deepEqual(await copy.exportLivesnap(),save);
+        for(const key of '#optionsfull\n>>>>>>p\ng\n')
+            assert.deepEqual(await copy.step(key),await session.step(key));
+    } finally {await copy?.close();await session.close();}
+}
+
 // Silent changes survive after search replaces the menu in repeat history.
 for(const [keys,expected] of [['~',/^OPTIONS=!bgcolors$/m],['Obb\x1bs',/^OPTIONS=number_pad:1$/m],['Obf\x1bs',/^OPTIONS=number_pad:-1$/m],
     ['#optionsfull\n>>>>>a\nu\ns',/^OPTIONS=autounlock:/m],
@@ -169,6 +183,11 @@ for(const [keys,expected] of [['~',/^OPTIONS=!bgcolors$/m],['Obb\x1bs',/^OPTIONS
     ['#optionsfull\n>>>>>>p\ng\ns',/^OPTIONS=versinfo:3$/m],
     ['#optionsfull\n>>>>>>k\nds',/^OPTIONS=sortvanquished:d$/m],
     ['#optionsfull\n>>>>>>l\n8\ns',/^OPTIONS=statushilites:8$/m],
+    ['#optionsfull\n>>>>>>l\noff\ns',/^OPTIONS=statushilites:0$/m],
+    ['#optionsfull\n>>>>>>l\n\ns',/^OPTIONS=statushilites:3$/m],
+    ['#optionsfull\n>>>>>>l\n\x1bs',/^(?![\s\S]*OPTIONS=statushilites:)/],
+    ['#optionsfull\n>>>>>>e\n5\ns',/^OPTIONS=pile_limit:5$/m],
+    ['#optionsfull\n>>>>>>h\n \ns',/^(?![\s\S]*OPTIONS=scores:)/],
     ['#optionsfull\n>>>>>>m\n3\ns',/^OPTIONS=statuslines:3$/m],
     ['#optionsfull\n>>>>>m\nts',/^OPTIONS=menustyle:/m],
     ['#optionsfull\n>>>>>n\ncs',/^OPTIONS=msg_window:/m],

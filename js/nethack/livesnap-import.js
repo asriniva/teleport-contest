@@ -730,7 +730,7 @@ export function restoreLivesnap(program,saved,record,resumeModuleLoad=false) {
     writeOptions(env,gameplayFlags,ext);
     const flags=G('iflags','struct instance_flags');
     writeDisplayFlags(env,flags,saved.presentation);
-    const {toggles,messages}=menuToggles(env,global), map=ext[mapOptionsExtension];
+    const {toggles,messages,parsed}=menuToggles(env,global), map=ext[mapOptionsExtension];
     if (toggles || map) {
         const options=G('go');
         options.opt_need_redraw=Number(!!map?.pendingRedraw);
@@ -775,7 +775,7 @@ export function restoreLivesnap(program,saved,record,resumeModuleLoad=false) {
         writeRng(env,global.rng);
     }
     const configured=ext[configOptionsExtension];
-    env.restoreConfigOptions(configured?.names, toggles);
+    env.restoreConfigOptions(configured?.names, toggles, parsed);
     env.memory.HEAPU8[env.requireGlobal('options.give_opt_msg')]=Number(configured?.messages ?? messages);
     env.resolve('nomux_capture_write_input_boundary')();
     if (saved.enabledModules.length) env.restoreReflections(undefined,saved.currentLevel.extensions?.[reflectionBacking]);
