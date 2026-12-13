@@ -264,6 +264,8 @@ export function enableOptions(environment, layouts) {
                 };
                 environment.changedConfigOptions = repeated => optionNames.filter((name,i) =>
                     (!initial[i] || name===repeated) && memory.HEAPU8[marks+i]);
+                environment.hasUnmarkedOption = toggles => toggles && optionNames.some((name,i) =>
+                    Object.hasOwn(toggles,name) && !memory.HEAPU8[marks+i]);
                 environment.restoreConfigOptions = (names,toggles,parsed) => {
                     const selected = new Set(names);
                     const go = nativeViews.record('struct instance_globals_o', environment.requireGlobal('go'));

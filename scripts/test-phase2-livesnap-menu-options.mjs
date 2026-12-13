@@ -4,6 +4,26 @@ import { createSession, importLivesnap } from '../phase2-adapter.mjs';
 
 const base=JSON.parse(await readFile(new URL('../phase2/example/base.livesnap.json',import.meta.url)));
 {
+    const record=JSON.parse(await readFile(new URL('../phase2/example/quendor.livesnap.json',import.meta.url)));
+    const path=record.config.configfile_path='/nethack/options.rc', mod=record.config.jsModules[0];
+    const message="'fruit' option toggled off.";
+    mod.files[mod.entry]=mod.files[mod.entry].replace('export function install(api) {',
+        'export function install(api) {api.on("hero_climb",async()=>{await api.pline('+JSON.stringify(message)+');return false;});');
+    const files=[], context=i=>({storage:{getItem:()=>null,setItem(_,s){files[i]=JSON.parse(s).files[path];}}});
+    const {session}=await importLivesnap(record,record.config,context(0));
+    let copy;
+    try {
+        await session.step('<');
+        const save=await session.exportLivesnap();
+        assert.equal(save.game.parts.global.history.pendingMessage.text,message);
+        ({session:copy}=await importLivesnap(save,save.config,context(1)));
+        for(const key of '#saveoptions\n   yes\n')
+            assert.deepEqual(await copy.step(key),await session.step(key));
+    } finally { await session.close(); await copy?.close(); }
+    assert.doesNotMatch(Buffer.from(files[0],'base64').toString(),/^OPTIONS=fruit:/m);
+    assert.equal(files[1],files[0]);
+}
+{
     const config={...base.config,nethackrc:base.config.nethackrc+'\nOPTIONS=crash_name:Launch,crash_urlmax:75\n'};
     const {session}=await createSession(config), key='org.nethack.crash-options', menu='#optionsfull\n>>>>>';
     async function play(s,keys) { let o; for (const k of keys) o=await s.step(k); return o; }
