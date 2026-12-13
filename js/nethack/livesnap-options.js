@@ -300,7 +300,7 @@ export function readOptions(env, extensions, toggles) {
         // Rebinding a movement key changes its visible command, leaving its backup intact.
         const nonDefault=(byte,cmd)=>{
             const alternate=env.alternateCommandBindings?.get(byte);
-            return cmd && (alternate ? cmd!==alternate : view.getUint8(cmd+commandFields.key.offset)!==byte);
+            return alternate ? cmd!==alternate : cmd && view.getUint8(cmd+commandFields.key.offset)!==byte;
         };
         if(extensions)for(const byte of i.num_pad ? keypadDirections : viDirections){
             const backup=pointer(coveredSlot(env,byte));
@@ -320,7 +320,7 @@ export function readOptions(env, extensions, toggles) {
         extensions?.[coveredBindingsExtension]?.backups?.sort((a,b)=>a.byte-b.byte);
         for(const byte of i.num_pad ? viDirections : keypadDirections){
             const at=active.get(byte), cmd=at && pointer(at+fields.cmd.offset);
-            if(nonDefault(byte,cmd) && !view.getUint8(at+fields.userbind.offset) && tracked.get(byte)?.command!==cmd)
+            if(cmd && nonDefault(byte,cmd) && !view.getUint8(at+fields.userbind.offset) && tracked.get(byte)?.command!==cmd)
                 tracked.set(byte,{command:cmd});
         }
         // A fresh keypad or swapped layout leaves the three vi northwest keys unbound.

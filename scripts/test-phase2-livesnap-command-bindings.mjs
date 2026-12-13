@@ -185,9 +185,10 @@ try {
     } finally {loaded.close();}
 } finally {control.close();}
 // Rebinding a direction leaves the old command underneath it.
-for(const [layout,enter,leave,key] of [['vi','b','a','7'],['numeric keypad','a','b','h']]){
+for(const [layout,enter,leave,key,command] of [['vi','b','a','7','inventory'],
+    ['numeric keypad','a','b','h','inventory'],['numeric keypad','a','b','h','nothing']]){
     const input=structuredClone(record), menu='#optionsfull\n:bind keys\n\n';
-    Object.assign(input.game.parts.global.gameplayFlags,{directionKeyLayout:layout,commandBindings:[binding(key,'inventory')]});
+    Object.assign(input.game.parts.global.gameplayFlags,{directionKeyLayout:layout,commandBindings:[binding(key,command)]});
     const {session}=await importLivesnap(input);
     let copy;
     try {
@@ -195,9 +196,15 @@ for(const [layout,enter,leave,key] of [['vi','b','a','7'],['numeric keypad','a',
         ({session:copy}=await importLivesnap(await session.exportLivesnap()));
         for(const k of 'Ob'+leave+'\x1b')assert.deepEqual(copy.step(k),session.step(k));
         assert.deepEqual(await copy.exportLivesnap(),await session.exportLivesnap());
+        if(command==='nothing'){
+            const response=session.step(key);
+            assert.deepEqual(copy.step(key),response);
+            assert.match(response.screen.cells[0].map(c=>c.ch).join(''),/Unknown command 'h'/);
+        }
         const shown=play(session,menu+'a'+key);
         assert.deepEqual(play(copy,menu+'a'+key),shown);
-        assert.ok(shown.screen.cells.some(row=>row.map(c=>c.ch).join('').includes('bound to "inventory"')));
+        const expected=command==='nothing'?'not bound to anything':'bound to "inventory"';
+        assert.ok(shown.screen.cells.some(row=>row.map(c=>c.ch).join('').includes(expected)));
     } finally { await session.close();await copy?.close(); }
 }
 // reset_commands swaps both existing digit bindings, and may put the stock
