@@ -540,13 +540,10 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             const tip = keepTip && recentCommands.get(origin) && (origin.end - point.end >= 128
                 || extensionCalls.findLast(call => call.key === 'event:level_travel')?.offset > point.end);
             if (switchRuntime) alternateRuntime = undefined;
-            else if (tip) {
-                alternateRuntime = retainRuntime(candidates, origin.end);
-                recentCommands = new Map();
-                spacedCommands = new Map();
-            }
-            else if (!knownSelection) {
-                alternateRuntime = retainRuntime(candidates, origin.end) ?? alternateRuntime;
+            else if (tip || !knownSelection) {
+                // Another Base rewind must not evict the exact full-Redo checkpoint.
+                if (tip || alternate?.point !== history.at(-1))
+                    alternateRuntime = retainRuntime(candidates, origin.end) ?? alternate;
                 recentCommands = new Map();
                 spacedCommands = new Map();
             }

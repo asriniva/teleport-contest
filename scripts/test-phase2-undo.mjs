@@ -346,7 +346,7 @@ async function navigate(session, keys) {
     for (const key of keys) result = await session.step(key);
     return result;
 }
-// A partial Redo across multiple departures must rebuild the same uncached save as direct play.
+// Partial and full Redo across multiple departures must match the uncached save from direct play.
 for (const [record, padding] of [[quendor,'\x12'], [baseRecord,'#foo\n']]) {
     async function crossing(rewind) {
         const {session} = await importLivesnap(record,{...record.config,historyLimit:120});
@@ -359,15 +359,24 @@ for (const [record, padding] of [[quendor,'\x12'], [baseRecord,'#foo\n']]) {
                 anchor ??= target;
             }
             if (rewind) {
-                await navigate(session,'\x12'.repeat(12));
-                restored(await navigate(session,'108'+ctrlZ),anchor);
+                if (rewind === 'full') {
+                    // Materialize a middle floor before rewinding again.
+                    await navigate(session,'48'+ctrlZ);
+                    await session.exportLivesnap();
+                    restored(await navigate(session,'48'+ctrlZ),anchor);
+                } else {
+                    await navigate(session,'\x12'.repeat(12));
+                    restored(await navigate(session,'108'+ctrlZ),anchor);
+                }
                 if (record === baseRecord) await session.exportLivesnap();
                 restored(await navigate(session,'#redo 96\n'),target);
             }
             return await session.exportLivesnap();
         } finally { await session.close(); }
     }
-    assert.deepEqual(await crossing(true),await crossing(false));
+    const direct = await crossing();
+    assert.deepEqual(await crossing('partial'),direct);
+    if (record === baseRecord) assert.deepEqual(await crossing('full'),direct);
 }
 // Only the floor change can capture an early checkpoint. Both discarded trips must leave the same branch.
 {
