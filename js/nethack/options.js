@@ -264,19 +264,19 @@ export function enableOptions(environment, layouts) {
                 };
                 environment.changedConfigOptions = repeated => optionNames.filter((name,i) =>
                     (!initial[i] || name===repeated) && memory.HEAPU8[marks+i]);
-                environment.hasUnmarkedOption = toggles => toggles && optionNames.some((name,i) =>
-                    Object.hasOwn(toggles,name) && !memory.HEAPU8[marks+i]);
+                const go = nativeViews.record('struct instance_globals_o', environment.requireGlobal('go'));
+                const usesParser = i => !memory.HEAPU8[optionTable+i*optionLayout.size+optionLayout.fields.has_handler.offset];
+                environment.needsExplicitOptionMarks = toggles => toggles && optionNames.some((name,i) =>
+                    Object.hasOwn(toggles,name) && (!memory.HEAPU8[marks+i] || (go.opt_from_file && usesParser(i))));
                 environment.restoreConfigOptions = (names,toggles,parsed) => {
                     const selected = new Set(names);
-                    const go = nativeViews.record('struct instance_globals_o', environment.requireGlobal('go'));
                     // Deferred OPTIONS lines leave parseoptions in file mode until an interactive parse.
                     if (parsed) go.opt_from_file = 0;
                     go.opt_initial = go.opt_from_file;
                     memory.HEAPU8.set(initial, marks);
                     for (const [i,name] of optionNames.entries()) if (selected.delete(name) || (!names && toggles?.[name]!=null)) {
                         memory.HEAPU8[marks+i]=1;
-                        if (!memory.HEAPU8[optionTable+i*optionLayout.size+optionLayout.fields.has_handler.offset])
-                            go.opt_initial = go.opt_from_file = 0;
+                        if (usesParser(i)) go.opt_initial = go.opt_from_file = 0;
                     }
                     if (selected.size) throw TypeError('Unknown Livesnap configured option');
                 };
