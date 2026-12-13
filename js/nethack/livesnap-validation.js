@@ -135,6 +135,9 @@ function compile(types = []) {
                 new Set(kinds).size===kinds.length){
                 const byKind=new Map(kinds.map((kind,i)=>[kind,branches[i]]));
                 tests.push(v=>byKind.get(v?.kind)?.(v)??false);
+            } else if (node===schema.$defs.moduleJsonValue) {
+                const byType=new Map(choices.map((choice,i)=>[choice.type,branches[i]]));
+                tests.push(v=>byType.get(jsonType(v))?.(v)??false);
             }else tests.push(node.oneOf?oneMatch:v=>branches.some(test=>test(v)));
         }
         if(node.allOf)tests.push(...node.allOf.map(validator));
