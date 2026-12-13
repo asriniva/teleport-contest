@@ -257,16 +257,19 @@ for(const answer of ['h\ng\n','h\n\n','n\n\n','n\n\x1b']){
     } finally {await copy?.close();await session.close();}
 }
 
-// Re-entering a configured value still changes how the next menu confirms a choice.
-{
+// Re-entering a configured value and the pickup_types handler both run parseoptions.
+for(const [keys,pickup] of [[' #optionsfull\n>>>>>>e\n7\n',false],[' Ooac\n\x1bs',true]]){
     const config={...base.config,nethackrc:base.config.nethackrc+'\nOPTIONS=pile_limit:7\n'};
     const {session}=await createSession(config);
     let copy;
     try {
-        for(const k of ' #optionsfull\n>>>>>>e\n7\n')await session.step(k);
+        for(const k of keys)await session.step(k);
         for(let i=0;i<25;i++)for(const k of '#junk'+i+'\n')await session.step(k);
         const save=await session.exportLivesnap();
-        assert.deepEqual(save.game.parts.global.extensions['org.nethack.config-options'],{names:[],parsed:true});
+        if(pickup){
+            assert.deepEqual(save.game.parts.global.gameplayFlags.pickupClasses,['coin','weapon']);
+            assert.deepEqual(save.game.manifest.requirements??[],[]);
+        } else assert.deepEqual(save.game.parts.global.extensions['org.nethack.config-options'],{names:[],parsed:true});
         ({session:copy}=await importLivesnap(save));
         assert.deepEqual(await copy.exportLivesnap(),save);
         let observation;
@@ -276,6 +279,7 @@ for(const answer of ['h\ng\n','h\n\n','n\n\n','n\n\x1b']){
         }
         assert.match(observation.screen.cells[0].map(c=>c.ch).join(''),/versinfo.*--More--/);
         assert.deepEqual(await copy.step(' '),await session.step(' '));
+        if(pickup)continue;
         save.game.parts.global.extensions['org.nethack.config-options'].parsed=false;
         await assert.rejects(importLivesnap(save),/Invalid Livesnap configured options/);
     } finally {await copy?.close();await session.close();}

@@ -271,7 +271,7 @@ export function enableOptions(environment, layouts) {
                     (!initial[i] || name===repeated) && memory.HEAPU8[marks+i]);
                 const go = nativeViews.record('struct instance_globals_o', environment.requireGlobal('go'));
                 const initiallyFromFile = go.opt_from_file;
-                const usesParser = i => !memory.HEAPU8[optionTable+i*optionLayout.size+optionLayout.fields.has_handler.offset];
+                const usesParser = i => i === L.opt_pickup_types || !memory.HEAPU8[optionTable+i*optionLayout.size+optionLayout.fields.has_handler.offset];
                 environment.missingOptionParse = (names,toggles) => initiallyFromFile && !go.opt_from_file
                     && !optionNames.some((name,i) => (names ? names.includes(name) : toggles?.[name]!=null) && usesParser(i));
                 environment.needsExplicitOptionMarks = toggles => toggles && optionNames.some((name,i) =>
