@@ -308,7 +308,8 @@ export function readOptions(env, extensions, toggles) {
             // A swapped direction can hide the explicit removal of its original command.
             if(slot && pointer(slot)===change.command && at
                 && (change.command || byte===32 || env.alternateCommandBindings?.has(coveredByte)
-                    || (!i.num_pad && paired && change.original))
+                    || (!i.num_pad && change.original && (paired || viDirections.includes(byte) && change.layout==='keypad'
+                        && pointer(at+fields.cmd.offset)!==change.original)))
                 && (pointer(at+fields.cmd.offset)!==change.command || change.layout!==env.commandBindingLayout(byte))
                 && (byte!==32 || f.rest_on_space)){
                 coveredKeys.add(coveredByte);
@@ -393,11 +394,11 @@ export function readOptions(env, extensions, toggles) {
                 const paired=pairedLayoutKey(byte,change.layout,env.commandBindingLayout(byte)), state=extensions[coveredBindingsExtension];
                 // A layout swap can hide either ASCII assignment, even when only one key changed.
                 // Meta-digits lose their backup in the shared rush slot.
-                // A keypad rebind can retain the original vi movement command.
+                // A keypad rebind can retain a vi command or restore an assignment previously removed.
                 if(i.num_pad && change.layout==='keypad' && viDirections.includes(byte) && change.command
-                    && env.alternateCommandBindings?.get(byte)===change.command){
+                    && (env.alternateCommandBindings?.get(byte)===change.command || change.moved && change.original===change.command)){
                     const key=env.memory.readString(Number(env.resolve('key2txt')(byte,buf)));
-                    if(out.commandBindings?.some(row=>row.key===key && row.command===nameOf(change.command))){
+                    if(out.commandBindings?.some(row=>row.key===key && row.command.split('(')[0]===nameOf(change.command))){
                         affected.add(byte);continue;
                     }
                 }
@@ -605,7 +606,7 @@ export function writeOptions(env,saved,extensions) {
                 const affected=new Set();
                 for(const {byte,layout,command,original} of bindingState.assignments){
                     if(i.num_pad && layout==='keypad' && viDirections.includes(byte)
-                        && env.alternateCommandBindings?.get(byte)===address(command)
+                        && (env.alternateCommandBindings?.get(byte)===address(command) || order?.moved?.includes(byte) && original===command)
                         && bytes.get(byte)?.split('(')[0]===command){affected.add(byte);continue;}
                     const partner=pairedLayoutKey(byte);
                     if(partner && (byte<128 || original!=='nothing' && command==='nothing'
