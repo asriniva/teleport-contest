@@ -236,6 +236,8 @@ export function enableOptions(environment, layouts) {
                 const marks = environment.requireGlobal('options.opt_set_in_config');
                 const initial = memory.HEAPU8.slice(marks, marks + L.OPTCOUNT);
                 const optionNames = context.readOptionNames();
+                const configuredPad = pad;
+                environment.changedPad = () => layout() !== configuredPad;
                 environment.changedConfigOptions = () => optionNames.filter((_, i) => !initial[i] && memory.HEAPU8[marks+i]);
                 environment.restoreConfigOptions = (names,toggles) => {
                     const selected = new Set(names);

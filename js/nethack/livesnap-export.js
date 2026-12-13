@@ -95,7 +95,7 @@ export function serializeLivesnap(program,config,{inputSequence=0,screen,omitIna
     if(preference===100)player.preferredPet='little dog';
     if(preference===104)player.preferredPet='pony';
     const commandContext=readContext(env,extensions,history,world.dungeon,data.globalEntities);
-    const toggles=menuToggles({commandContext,history});
+    const toggles=menuToggles(env,{commandContext,history});
     const global={...partRef('global','global'),schemaVersion:1,ruleset,...world,hero,entities:data.globalEntities,ordering:data.globalOrdering,
         player,rng:readRng(env,config.seed),history,gameplayFlags:readOptions(env,extensions,toggles),commandContext,scheduler:{},
         scriptState:{kind:'upstream-5.0.0',data:{...transferCallbacks(env),...questTextLoaded(env,layouts.questpgr)&&{questTextLoaded:true}}},

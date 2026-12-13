@@ -36,8 +36,8 @@ export function writeCrashOptions(env, state) {
 }
 
 // Recall is oldest first. A pending confirmation can outlive the repeat command.
-export function menuToggles({commandContext,history}) {
-    let toggles;
+export function menuToggles(env,{commandContext,history}) {
+    let toggles = env.changedPad?.() ? {number_pad:true} : undefined;
     for (const entry of [...(history.messages ?? []), history.pendingMessage]) {
         if (!entry?.text.includes(' option toggled ')) continue;
         for (const text of entry.text.split('  ')) {

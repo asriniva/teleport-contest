@@ -69,8 +69,8 @@ async function forgetToggle(session,key) {
     assert.ok(!history.messages.some(m=>m.text.includes(' option toggled ')));
 }
 
-// A standard confirmation also marks the option for #saveoptions.
-{
+// A changed layout survives after search replaces the menu in repeat history.
+for(const [keys,expected] of [['~',/^OPTIONS=!bgcolors$/m],['Obb\x1bs',/^OPTIONS=number_pad:1$/m],['Obf\x1bs',/^OPTIONS=number_pad:-1$/m]]){
     const path='/nethack/options.rc', files=[];
     const config={...base.config,configfile_path:path,nethackrc:base.config.nethackrc+'\nBIND=~:toggle(bgcolors)\n'};
     const context=index=>({storage:{getItem:()=>null,setItem(_,value){files[index]=JSON.parse(value).files[path];}}});
@@ -78,19 +78,22 @@ async function forgetToggle(session,key) {
     let copy;
     try {
         await session.step(' ');
-        let observation=await session.step('~');
+        let observation;
+        for(const k of keys)observation=await session.step(k);
         while(observation.phase==='prompt')observation=await session.step(' ');
-        for(const k of ':~:~:')await session.step(k);
+        if(keys==='~')for(const k of ':~:~:')await session.step(k);
         const save=await session.exportLivesnap();
-        const messages=save.game.parts.global.history.messages.map(m=>m.text);
-        assert.ok(messages.includes("'bgcolors' option toggled on."));
-        assert.ok(messages.includes("'bgcolors' option toggled off."));
+        if(keys==='~'){
+            const messages=save.game.parts.global.history.messages.map(m=>m.text);
+            assert.ok(messages.includes("'bgcolors' option toggled on."));
+            assert.ok(messages.includes("'bgcolors' option toggled off."));
+        }
         assert.deepEqual(save.game.manifest.requirements ?? [],[]);
         ({session:copy}=await importLivesnap(save,config,context(1)));
         for(const key of '#saveoptions\n   yes\n')
             assert.deepEqual(await copy.step(key),await session.step(key));
     } finally { await session.close();await copy?.close(); }
-    assert.match(Buffer.from(files[0],'base64').toString(),/^OPTIONS=!bgcolors$/m);
+    assert.match(Buffer.from(files[0],'base64').toString(),expected);
     assert.equal(files[1],files[0]);
 }
 for(const enabled of [true,false]){
