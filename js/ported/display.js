@@ -645,18 +645,17 @@ export function map_location(x, y, show)
             || (Number(C.i32(C.display_read_rm_typ((C.display_address_dlevel_t_locations(C.display_address_instance_globals_saved_l_level(C.svl)) + Number(x) * (C.sizes["struct rm"] * 21)) + Number(y) * C.sizes["struct rm"])) == C.LAVAPOOL))))
             || (Number(C.i32(C.display_read_rm_typ((C.display_address_dlevel_t_locations(C.display_address_instance_globals_saved_l_level(C.svl)) + Number(x) * (C.sizes["struct rm"] * 21)) + Number(y) * C.sizes["struct rm"])) == C.LAVAWALL)))))))))) {
             map_trap(trap, show);
-        } else if (Number(!!(Number(!!(Number(!!((Number(!!(Number(!!(Number(C.i32(C.display_read_rm_typ((C.display_address_dlevel_t_locations(C.display_address_instance_globals_saved_l_level(C.svl)) + Number((x)) * (C.sizes["struct rm"] * 21)) + Number((y)) * C.sizes["struct rm"])) == C.CORR)
-            || Number(C.i32(C.display_read_rm_typ((C.display_address_dlevel_t_locations(C.display_address_instance_globals_saved_l_level(C.svl)) + Number((x)) * (C.sizes["struct rm"] * 21)) + Number((y)) * C.sizes["struct rm"])) == C.ICE)))
-            || Number(C.i32(C.display_read_rm_typ((C.display_address_dlevel_t_locations(C.display_address_instance_globals_saved_l_level(C.svl)) + Number((x)) * (C.sizes["struct rm"] * 21)) + Number((y)) * C.sizes["struct rm"])) == C.ROOM))))
-            && Number(((ml_ep = C.engr_at(x, y))) != 0)))
-            && C.i32(C.field(ml_ep, "engr", "erevealed").value)))
-            && Number(!((Number(!!(Number(!!((Number(!!(C.i32(C.is_pool(x, y))
-            && Number(!((C.field(C.u, "you", "uinwater").value))))))
-            || (Number(C.i32(C.display_read_rm_typ((C.display_address_dlevel_t_locations(C.display_address_instance_globals_saved_l_level(C.svl)) + Number(x) * (C.sizes["struct rm"] * 21)) + Number(y) * C.sizes["struct rm"])) == C.LAVAPOOL))))
-            || (Number(C.i32(C.display_read_rm_typ((C.display_address_dlevel_t_locations(C.display_address_instance_globals_saved_l_level(C.svl)) + Number(x) * (C.sizes["struct rm"] * 21)) + Number(y) * C.sizes["struct rm"])) == C.LAVAWALL)))))))))) {
-            map_engraving(ml_ep, show);
         } else {
-            map_background(x, y, show);
+            const cellSize = C.sizes["struct rm"];
+            const lev = C.display_address_dlevel_t_locations(C.display_address_instance_globals_saved_l_level(C.svl))
+                + (x * 21 + y) * cellSize;
+            const terrain = C.display_read_rm_typ(lev);
+            if ((terrain === C.CORR || terrain === C.ICE || terrain === C.ROOM)
+                && (ml_ep = C.engr_at(x, y)) && C.field(ml_ep, "engr", "erevealed").value
+                && !(C.is_pool(x, y) && !C.field(C.u, "you", "uinwater").value)
+                && C.display_read_rm_typ(lev) !== C.LAVAPOOL && C.display_read_rm_typ(lev) !== C.LAVAWALL)
+                map_engraving(ml_ep, show);
+            else map_background(x, y, show);
         }
         C.update_lastseentyp(x, y);
         if (Number(!!(Number(!!(show
@@ -1134,44 +1133,7 @@ export function feel_location(x, y)
         }
     } else {
         if (Number(!!(Number(((ep = C.engr_at(x, y))) != 0) && C.i32(C.engr_can_be_felt(ep))))) (C.field(ep, "engr", "erevealed").value = C.u32(1));
-        do {
-            let obj;
-            let trap;
-            let ml_ep;
-            let _ml_reg;
-            if (Number(!!(((obj = (C.readPointerAt(((C.display_address_dlevel_t_objects(C.display_address_instance_globals_saved_l_level(C.svl)) + Number(x) * (8 * 21)) + Number(y) * 8)))))
-                && Number(!((Number(!!(Number(!!((Number(!!(C.i32(C.is_pool(x, y))
-                && Number(!((C.field(C.u, "you", "uinwater").value))))))
-                || (Number(C.i32(C.display_read_rm_typ((C.display_address_dlevel_t_locations(C.display_address_instance_globals_saved_l_level(C.svl)) + Number(x) * (C.sizes["struct rm"] * 21)) + Number(y) * C.sizes["struct rm"])) == C.LAVAPOOL))))
-                || (Number(C.i32(C.display_read_rm_typ((C.display_address_dlevel_t_locations(C.display_address_instance_globals_saved_l_level(C.svl)) + Number(x) * (C.sizes["struct rm"] * 21)) + Number(y) * C.sizes["struct rm"])) == C.LAVAWALL)))))))))) {
-                map_object(obj, 1);
-            } else if (Number(!!(Number(!!(((trap = C.t_at(x, y)))
-                && C.i32(C.field(trap, "trap", "tseen").value)))
-                && Number(!((Number(!!(Number(!!((Number(!!(C.i32(C.is_pool(x, y))
-                && Number(!((C.field(C.u, "you", "uinwater").value))))))
-                || (Number(C.i32(C.display_read_rm_typ((C.display_address_dlevel_t_locations(C.display_address_instance_globals_saved_l_level(C.svl)) + Number(x) * (C.sizes["struct rm"] * 21)) + Number(y) * C.sizes["struct rm"])) == C.LAVAPOOL))))
-                || (Number(C.i32(C.display_read_rm_typ((C.display_address_dlevel_t_locations(C.display_address_instance_globals_saved_l_level(C.svl)) + Number(x) * (C.sizes["struct rm"] * 21)) + Number(y) * C.sizes["struct rm"])) == C.LAVAWALL)))))))))) {
-                map_trap(trap, 1);
-            } else if (Number(!!(Number(!!(Number(!!((Number(!!(Number(!!(Number(C.i32(C.display_read_rm_typ((C.display_address_dlevel_t_locations(C.display_address_instance_globals_saved_l_level(C.svl)) + Number((x)) * (C.sizes["struct rm"] * 21)) + Number((y)) * C.sizes["struct rm"])) == C.CORR)
-                || Number(C.i32(C.display_read_rm_typ((C.display_address_dlevel_t_locations(C.display_address_instance_globals_saved_l_level(C.svl)) + Number((x)) * (C.sizes["struct rm"] * 21)) + Number((y)) * C.sizes["struct rm"])) == C.ICE)))
-                || Number(C.i32(C.display_read_rm_typ((C.display_address_dlevel_t_locations(C.display_address_instance_globals_saved_l_level(C.svl)) + Number((x)) * (C.sizes["struct rm"] * 21)) + Number((y)) * C.sizes["struct rm"])) == C.ROOM))))
-                && Number(((ml_ep = C.engr_at(x, y))) != 0)))
-                && C.i32(C.field(ml_ep, "engr", "erevealed").value)))
-                && Number(!((Number(!!(Number(!!((Number(!!(C.i32(C.is_pool(x, y))
-                && Number(!((C.field(C.u, "you", "uinwater").value))))))
-                || (Number(C.i32(C.display_read_rm_typ((C.display_address_dlevel_t_locations(C.display_address_instance_globals_saved_l_level(C.svl)) + Number(x) * (C.sizes["struct rm"] * 21)) + Number(y) * C.sizes["struct rm"])) == C.LAVAPOOL))))
-                || (Number(C.i32(C.display_read_rm_typ((C.display_address_dlevel_t_locations(C.display_address_instance_globals_saved_l_level(C.svl)) + Number(x) * (C.sizes["struct rm"] * 21)) + Number(y) * C.sizes["struct rm"])) == C.LAVAWALL)))))))))) {
-                map_engraving(ml_ep, 1);
-            } else {
-                map_background(x, y, 1);
-            }
-            C.update_lastseentyp(x, y);
-            if (Number(!!(Number(!!(1
-                && Number(!((Number(!!((Number(!!(C.display_read_prop_intrinsic(C.display_address_you_uprops(C.u) + Number(C.BLINDED) * C.sizes["struct prop"])
-                || C.display_read_prop_extrinsic(C.display_address_you_uprops(C.u) + Number(C.BLINDED) * C.sizes["struct prop"]))))
-                && Number(!(C.display_read_prop_blocked(C.display_address_you_uprops(C.u) + Number(C.BLINDED) * C.sizes["struct prop"]))))))))))
-                && Number(((_ml_reg = C.visible_region_at(x, y))) != 0)))) C.show_region(_ml_reg, x, y);
-        } while (0);
+        map_location(x, y, 1);
         if ((Number(C.global("uball").value != 0))) {
             /*
              * A ball or chain is only felt if it is first on the object
@@ -1375,44 +1337,7 @@ export function newsym(x, y)
             /* update map information for <u.ux,u.uy> (remembered topology
                and object/known trap/terrain glyph) but only display it if
                hero can't see him/herself, then show self if appropriate */
-            do {
-                let obj;
-                let trap;
-                let ml_ep;
-                let _ml_reg;
-                if (Number(!!(((obj = (C.readPointerAt(((C.display_address_dlevel_t_objects(C.display_address_instance_globals_saved_l_level(C.svl)) + Number(x) * (8 * 21)) + Number(y) * 8)))))
-                    && Number(!((Number(!!(Number(!!((Number(!!(C.i32(C.is_pool(x, y))
-                    && Number(!((C.field(C.u, "you", "uinwater").value))))))
-                    || (Number(C.i32(C.display_read_rm_typ((C.display_address_dlevel_t_locations(C.display_address_instance_globals_saved_l_level(C.svl)) + Number(x) * (C.sizes["struct rm"] * 21)) + Number(y) * C.sizes["struct rm"])) == C.LAVAPOOL))))
-                    || (Number(C.i32(C.display_read_rm_typ((C.display_address_dlevel_t_locations(C.display_address_instance_globals_saved_l_level(C.svl)) + Number(x) * (C.sizes["struct rm"] * 21)) + Number(y) * C.sizes["struct rm"])) == C.LAVAWALL)))))))))) {
-                    map_object(obj, Number(!(see_self)));
-                } else if (Number(!!(Number(!!(((trap = C.t_at(x, y)))
-                    && C.i32(C.field(trap, "trap", "tseen").value)))
-                    && Number(!((Number(!!(Number(!!((Number(!!(C.i32(C.is_pool(x, y))
-                    && Number(!((C.field(C.u, "you", "uinwater").value))))))
-                    || (Number(C.i32(C.display_read_rm_typ((C.display_address_dlevel_t_locations(C.display_address_instance_globals_saved_l_level(C.svl)) + Number(x) * (C.sizes["struct rm"] * 21)) + Number(y) * C.sizes["struct rm"])) == C.LAVAPOOL))))
-                    || (Number(C.i32(C.display_read_rm_typ((C.display_address_dlevel_t_locations(C.display_address_instance_globals_saved_l_level(C.svl)) + Number(x) * (C.sizes["struct rm"] * 21)) + Number(y) * C.sizes["struct rm"])) == C.LAVAWALL)))))))))) {
-                    map_trap(trap, Number(!(see_self)));
-                } else if (Number(!!(Number(!!(Number(!!((Number(!!(Number(!!(Number(C.i32(C.display_read_rm_typ((C.display_address_dlevel_t_locations(C.display_address_instance_globals_saved_l_level(C.svl)) + Number((x)) * (C.sizes["struct rm"] * 21)) + Number((y)) * C.sizes["struct rm"])) == C.CORR)
-                    || Number(C.i32(C.display_read_rm_typ((C.display_address_dlevel_t_locations(C.display_address_instance_globals_saved_l_level(C.svl)) + Number((x)) * (C.sizes["struct rm"] * 21)) + Number((y)) * C.sizes["struct rm"])) == C.ICE)))
-                    || Number(C.i32(C.display_read_rm_typ((C.display_address_dlevel_t_locations(C.display_address_instance_globals_saved_l_level(C.svl)) + Number((x)) * (C.sizes["struct rm"] * 21)) + Number((y)) * C.sizes["struct rm"])) == C.ROOM))))
-                    && Number(((ml_ep = C.engr_at(x, y))) != 0)))
-                    && C.i32(C.field(ml_ep, "engr", "erevealed").value)))
-                    && Number(!((Number(!!(Number(!!((Number(!!(C.i32(C.is_pool(x, y))
-                    && Number(!((C.field(C.u, "you", "uinwater").value))))))
-                    || (Number(C.i32(C.display_read_rm_typ((C.display_address_dlevel_t_locations(C.display_address_instance_globals_saved_l_level(C.svl)) + Number(x) * (C.sizes["struct rm"] * 21)) + Number(y) * C.sizes["struct rm"])) == C.LAVAPOOL))))
-                    || (Number(C.i32(C.display_read_rm_typ((C.display_address_dlevel_t_locations(C.display_address_instance_globals_saved_l_level(C.svl)) + Number(x) * (C.sizes["struct rm"] * 21)) + Number(y) * C.sizes["struct rm"])) == C.LAVAWALL)))))))))) {
-                    map_engraving(ml_ep, Number(!(see_self)));
-                } else {
-                    map_background(x, y, Number(!(see_self)));
-                }
-                C.update_lastseentyp(x, y);
-                if (Number(!!(Number(!!(Number(!(see_self))
-                    && Number(!((Number(!!((Number(!!(C.display_read_prop_intrinsic(C.display_address_you_uprops(C.u) + Number(C.BLINDED) * C.sizes["struct prop"])
-                    || C.display_read_prop_extrinsic(C.display_address_you_uprops(C.u) + Number(C.BLINDED) * C.sizes["struct prop"]))))
-                    && Number(!(C.display_read_prop_blocked(C.display_address_you_uprops(C.u) + Number(C.BLINDED) * C.sizes["struct prop"]))))))))))
-                    && Number(((_ml_reg = C.visible_region_at(x, y))) != 0)))) C.show_region(_ml_reg, x, y);
-            } while (0);
+            map_location(x, y, Number(!see_self));
             if (see_self) show_glyph(C.display_read_you_ux(C.u), C.display_read_you_uy(C.u), heroDisplayGlyph());
         } else {
             let show = (C.i8(0));
@@ -1450,44 +1375,7 @@ export function newsym(x, y)
                         || Number((tt) == C.SPIKED_PIT))))))
                         || Number(tt == C.WEB)))) (C.field(trap, "trap", "tseen").value = C.u32(1));
                 }
-                do {
-                    let obj;
-                    let trap;
-                    let ml_ep;
-                    let _ml_reg;
-                    if (Number(!!(((obj = (C.readPointerAt(((C.display_address_dlevel_t_objects(C.display_address_instance_globals_saved_l_level(C.svl)) + Number(x) * (8 * 21)) + Number(y) * 8)))))
-                        && Number(!((Number(!!(Number(!!((Number(!!(C.i32(C.is_pool(x, y))
-                        && Number(!((C.field(C.u, "you", "uinwater").value))))))
-                        || (Number(C.i32(C.display_read_rm_typ((C.display_address_dlevel_t_locations(C.display_address_instance_globals_saved_l_level(C.svl)) + Number(x) * (C.sizes["struct rm"] * 21)) + Number(y) * C.sizes["struct rm"])) == C.LAVAPOOL))))
-                        || (Number(C.i32(C.display_read_rm_typ((C.display_address_dlevel_t_locations(C.display_address_instance_globals_saved_l_level(C.svl)) + Number(x) * (C.sizes["struct rm"] * 21)) + Number(y) * C.sizes["struct rm"])) == C.LAVAWALL)))))))))) {
-                        map_object(obj, C.i32(show));
-                    } else if (Number(!!(Number(!!(((trap = C.t_at(x, y)))
-                        && C.i32(C.field(trap, "trap", "tseen").value)))
-                        && Number(!((Number(!!(Number(!!((Number(!!(C.i32(C.is_pool(x, y))
-                        && Number(!((C.field(C.u, "you", "uinwater").value))))))
-                        || (Number(C.i32(C.display_read_rm_typ((C.display_address_dlevel_t_locations(C.display_address_instance_globals_saved_l_level(C.svl)) + Number(x) * (C.sizes["struct rm"] * 21)) + Number(y) * C.sizes["struct rm"])) == C.LAVAPOOL))))
-                        || (Number(C.i32(C.display_read_rm_typ((C.display_address_dlevel_t_locations(C.display_address_instance_globals_saved_l_level(C.svl)) + Number(x) * (C.sizes["struct rm"] * 21)) + Number(y) * C.sizes["struct rm"])) == C.LAVAWALL)))))))))) {
-                        map_trap(trap, C.i32(show));
-                    } else if (Number(!!(Number(!!(Number(!!((Number(!!(Number(!!(Number(C.i32(C.display_read_rm_typ((C.display_address_dlevel_t_locations(C.display_address_instance_globals_saved_l_level(C.svl)) + Number((x)) * (C.sizes["struct rm"] * 21)) + Number((y)) * C.sizes["struct rm"])) == C.CORR)
-                        || Number(C.i32(C.display_read_rm_typ((C.display_address_dlevel_t_locations(C.display_address_instance_globals_saved_l_level(C.svl)) + Number((x)) * (C.sizes["struct rm"] * 21)) + Number((y)) * C.sizes["struct rm"])) == C.ICE)))
-                        || Number(C.i32(C.display_read_rm_typ((C.display_address_dlevel_t_locations(C.display_address_instance_globals_saved_l_level(C.svl)) + Number((x)) * (C.sizes["struct rm"] * 21)) + Number((y)) * C.sizes["struct rm"])) == C.ROOM))))
-                        && Number(((ml_ep = C.engr_at(x, y))) != 0)))
-                        && C.i32(C.field(ml_ep, "engr", "erevealed").value)))
-                        && Number(!((Number(!!(Number(!!((Number(!!(C.i32(C.is_pool(x, y))
-                        && Number(!((C.field(C.u, "you", "uinwater").value))))))
-                        || (Number(C.i32(C.display_read_rm_typ((C.display_address_dlevel_t_locations(C.display_address_instance_globals_saved_l_level(C.svl)) + Number(x) * (C.sizes["struct rm"] * 21)) + Number(y) * C.sizes["struct rm"])) == C.LAVAPOOL))))
-                        || (Number(C.i32(C.display_read_rm_typ((C.display_address_dlevel_t_locations(C.display_address_instance_globals_saved_l_level(C.svl)) + Number(x) * (C.sizes["struct rm"] * 21)) + Number(y) * C.sizes["struct rm"])) == C.LAVAWALL)))))))))) {
-                        map_engraving(ml_ep, C.i32(show));
-                    } else {
-                        map_background(x, y, C.i32(show));
-                    }
-                    C.update_lastseentyp(x, y);
-                    if (Number(!!(Number(!!(C.i32(show)
-                        && Number(!((Number(!!((Number(!!(C.display_read_prop_intrinsic(C.display_address_you_uprops(C.u) + Number(C.BLINDED) * C.sizes["struct prop"])
-                        || C.display_read_prop_extrinsic(C.display_address_you_uprops(C.u) + Number(C.BLINDED) * C.sizes["struct prop"]))))
-                        && Number(!(C.display_read_prop_blocked(C.display_address_you_uprops(C.u) + Number(C.BLINDED) * C.sizes["struct prop"]))))))))))
-                        && Number(((_ml_reg = C.visible_region_at(x, y))) != 0)))) C.show_region(_ml_reg, x, y);
-                } while (0);
+                map_location(x, y, show);
                 /* map under the monster */
                 /* also gets rid of any invisibility glyph */
                 display_monster(x, y, mon, (see_it ? 1 : 2), worm_tail);
@@ -1502,44 +1390,7 @@ export function newsym(x, y)
             } else if ((Number((C.display_read_rm_glyph(lev)) == C.GLYPH_INVIS_OFF))) {
                 map_invisible(x, y);
             } else {
-                do {
-                    let obj;
-                    let trap;
-                    let ml_ep;
-                    let _ml_reg;
-                    if (Number(!!(((obj = (C.readPointerAt(((C.display_address_dlevel_t_objects(C.display_address_instance_globals_saved_l_level(C.svl)) + Number(x) * (8 * 21)) + Number(y) * 8)))))
-                        && Number(!((Number(!!(Number(!!((Number(!!(C.i32(C.is_pool(x, y))
-                        && Number(!((C.field(C.u, "you", "uinwater").value))))))
-                        || (Number(C.i32(C.display_read_rm_typ((C.display_address_dlevel_t_locations(C.display_address_instance_globals_saved_l_level(C.svl)) + Number(x) * (C.sizes["struct rm"] * 21)) + Number(y) * C.sizes["struct rm"])) == C.LAVAPOOL))))
-                        || (Number(C.i32(C.display_read_rm_typ((C.display_address_dlevel_t_locations(C.display_address_instance_globals_saved_l_level(C.svl)) + Number(x) * (C.sizes["struct rm"] * 21)) + Number(y) * C.sizes["struct rm"])) == C.LAVAWALL)))))))))) {
-                        map_object(obj, 1);
-                    } else if (Number(!!(Number(!!(((trap = C.t_at(x, y)))
-                        && C.i32(C.field(trap, "trap", "tseen").value)))
-                        && Number(!((Number(!!(Number(!!((Number(!!(C.i32(C.is_pool(x, y))
-                        && Number(!((C.field(C.u, "you", "uinwater").value))))))
-                        || (Number(C.i32(C.display_read_rm_typ((C.display_address_dlevel_t_locations(C.display_address_instance_globals_saved_l_level(C.svl)) + Number(x) * (C.sizes["struct rm"] * 21)) + Number(y) * C.sizes["struct rm"])) == C.LAVAPOOL))))
-                        || (Number(C.i32(C.display_read_rm_typ((C.display_address_dlevel_t_locations(C.display_address_instance_globals_saved_l_level(C.svl)) + Number(x) * (C.sizes["struct rm"] * 21)) + Number(y) * C.sizes["struct rm"])) == C.LAVAWALL)))))))))) {
-                        map_trap(trap, 1);
-                    } else if (Number(!!(Number(!!(Number(!!((Number(!!(Number(!!(Number(C.i32(C.display_read_rm_typ((C.display_address_dlevel_t_locations(C.display_address_instance_globals_saved_l_level(C.svl)) + Number((x)) * (C.sizes["struct rm"] * 21)) + Number((y)) * C.sizes["struct rm"])) == C.CORR)
-                        || Number(C.i32(C.display_read_rm_typ((C.display_address_dlevel_t_locations(C.display_address_instance_globals_saved_l_level(C.svl)) + Number((x)) * (C.sizes["struct rm"] * 21)) + Number((y)) * C.sizes["struct rm"])) == C.ICE)))
-                        || Number(C.i32(C.display_read_rm_typ((C.display_address_dlevel_t_locations(C.display_address_instance_globals_saved_l_level(C.svl)) + Number((x)) * (C.sizes["struct rm"] * 21)) + Number((y)) * C.sizes["struct rm"])) == C.ROOM))))
-                        && Number(((ml_ep = C.engr_at(x, y))) != 0)))
-                        && C.i32(C.field(ml_ep, "engr", "erevealed").value)))
-                        && Number(!((Number(!!(Number(!!((Number(!!(C.i32(C.is_pool(x, y))
-                        && Number(!((C.field(C.u, "you", "uinwater").value))))))
-                        || (Number(C.i32(C.display_read_rm_typ((C.display_address_dlevel_t_locations(C.display_address_instance_globals_saved_l_level(C.svl)) + Number(x) * (C.sizes["struct rm"] * 21)) + Number(y) * C.sizes["struct rm"])) == C.LAVAPOOL))))
-                        || (Number(C.i32(C.display_read_rm_typ((C.display_address_dlevel_t_locations(C.display_address_instance_globals_saved_l_level(C.svl)) + Number(x) * (C.sizes["struct rm"] * 21)) + Number(y) * C.sizes["struct rm"])) == C.LAVAWALL)))))))))) {
-                        map_engraving(ml_ep, 1);
-                    } else {
-                        map_background(x, y, 1);
-                    }
-                    C.update_lastseentyp(x, y);
-                    if (Number(!!(Number(!!(1
-                        && Number(!((Number(!!((Number(!!(C.display_read_prop_intrinsic(C.display_address_you_uprops(C.u) + Number(C.BLINDED) * C.sizes["struct prop"])
-                        || C.display_read_prop_extrinsic(C.display_address_you_uprops(C.u) + Number(C.BLINDED) * C.sizes["struct prop"]))))
-                        && Number(!(C.display_read_prop_blocked(C.display_address_you_uprops(C.u) + Number(C.BLINDED) * C.sizes["struct prop"]))))))))))
-                        && Number(((_ml_reg = C.visible_region_at(x, y))) != 0)))) C.show_region(_ml_reg, x, y);
-                } while (0);
+                map_location(x, y, 1);
                 /* map the location */
             }
         }
