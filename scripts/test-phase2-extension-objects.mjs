@@ -127,6 +127,43 @@ for(const [from,to,error] of [
     } finally { await session.close(); }
 }
 
+// A counted pickup can split a module artifact into two physical objects.
+{
+    const record = structuredClone(saved), mod = record.config.jsModules[0];
+    mod.files[mod.entry] = mod.files[mod.entry].replace('export function install(api) {', `export function install(api) {
+        api.on('cmd_before', async command => {
+            if (command !== 'search') return;
+            const {x,y,inventory} = api.hero();
+            const spec = {id:'quendor:jeweled_egg', artifact:'quendor:egg_artifact'};
+            const held = inventory.find(o => o.artifact === spec.artifact);
+            if (held) await api.consume(held.oid);
+            const created = await api.createObject({...spec,quantity:2},x,y);
+            await api.pline(created ? 'Egg created.' : 'Egg already exists.');
+            return 'handled';
+        });`);
+    const game = await importLivesnap(record);
+    try {
+        for (const key of 's1,') await game.session.step(key);
+        const split = await game.session.exportLivesnap();
+        const result = await game.session.step('s');
+        assert.match(result.screen.cells[0].map(c => c.ch).join(''), /Egg already exists/);
+        const after = await game.session.exportLivesnap();
+        const artifact = 'mod:quendor:egg_artifact';
+        assert.equal(after.game.parts.global.progress.artifacts[artifact].levelDefined,true);
+        await game.session.step('\x1a');
+        assert.deepEqual(await game.session.exportLivesnap(),split);
+        for (const key of '#redo\n') await game.session.step(key);
+        assert.deepEqual(await game.session.exportLivesnap(),after);
+        // Older saves can lack the origin flag while a split copy remains.
+        delete after.game.parts.global.progress.artifacts[artifact].levelDefined;
+        const resumed = await importLivesnap(after);
+        try {
+            const denied = await resumed.session.step('s');
+            assert.match(denied.screen.cells[0].map(c => c.ch).join(''), /Egg already exists/);
+        } finally { await resumed.session.close(); }
+    } finally { await game.session.close(); }
+}
+
 // Stone prototypes inherit the portable meaning of the native corpsenm field.
 {
     const config = structuredClone(saved.config), mod = config.jsModules[0];
