@@ -22,6 +22,17 @@ const {program} = launch(()=>32);
 restoreLivesnap(program,validateLivesnap(record),record);
 const env = program.environment, L = Number(gameGlobals(env)('gl').luacore);
 const beforeItemCommands = captureCommand(program);
+// The native hero's conduct counter travels with its heap page in both directions.
+{
+    const count=env.undoConduct;
+    env.undoConduct++;
+    const branch=captureCommand(program);
+    assert.ok(beforeItemCommands());
+    assert.equal(env.undoConduct,count);
+    assert.ok(branch());
+    assert.equal(env.undoConduct,count+1n);
+    assert.ok(beforeItemCommands());
+}
 // A peek moves the repeat queue to native nodes, where callers can edit it.
 {
     const start=captureCommand(program);
