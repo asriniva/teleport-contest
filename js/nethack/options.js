@@ -242,6 +242,8 @@ export function enableOptions(environment, layouts) {
                 const fruitName = nativeViews.record('struct instance_globals_saved_p', environment.requireGlobal('svp')).pl_fruit.address;
                 // Only settings which cannot change through ordinary play (e.g. exclude @).
                 const menu = number_pad => ({
+                    // Enabling perm_invent alone promotes None to On without selecting a mode.
+                    perminv_mode:flags.perminv_mode || L.InvOptOn,
                     menustyle:f.menu_style, menuinvertmode:flags.menuinvertmode, msg_window:flags.prevmsg_window,
                     runmode:f.runmode, sortloot:f.sortloot, pile_limit:f.pile_limit, whatis_coord:flags.getpos_coords,
                     autounlock:f.autounlock, paranoid_confirmation:f.paranoia_bits, versinfo:f.versinfo,

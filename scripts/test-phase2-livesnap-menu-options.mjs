@@ -302,6 +302,7 @@ for(const [keys,expected] of [['~',/^OPTIONS=!bgcolors$/m],['Obb\x1bs',/^OPTIONS
     ['O>e\x1bs',/^OPTIONS=hilite_pet$/m],['O>f\x1bs',/^OPTIONS=hilite_pile$/m],
     ['O>g\x1bs',/^OPTIONS=showrace$/m],['O>h\x1bs',/^OPTIONS=!sparkle$/m],
     ['O>j\x1bs',/^OPTIONS=hitpointbar$/m],
+    ['#optionsfull\n>>>>>>a\nf s',/^OPTIONS=perminv_mode:full$/m],
     ['#optionsfull\n>>>>>>b\nbs',/^OPTIONS=petattr:bold$/m],
     ['#optionsfull\n>>>>>>h\n7top/2around/own\ns',/^OPTIONS=scores:7 top/m],
     ['#optionsfull\n>>>>>>h\ng\ns',/^(?![\s\S]*OPTIONS=scores:)/],

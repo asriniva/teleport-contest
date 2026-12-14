@@ -82,7 +82,7 @@ export function menuToggles(env,{commandContext,history}) {
             }
             continue;
         }
-        if (!entry.text.includes(' option toggled ') && !entry.text.includes('idlecheckpoint') && !entry.text.includes('sortvanquished')) continue;
+        if (!/ option toggled |idlecheckpoint|sortvanquished|perminv_mode/.test(entry.text)) continue;
         for (const text of entry.text.split('  ')) {
             if (text==="There is no underlying support for 'idlecheckpoint' compiled in.") {
                 (toggles ??= {}).idlecheckpoint=false;
@@ -90,6 +90,8 @@ export function menuToggles(env,{commandContext,history}) {
             }
             if (/^'sortvanquished' (changed to|not changed, still) ".: .+"\.$/.test(text))
                 (toggles ??= {}).sortvanquished=true;
+            if (/^'perminv_mode' (changed to|is still) '[^']+' \(.+\)\.$/.test(text))
+                (toggles ??= {}).perminv_mode=true;
             const match=/^'([a-zA-Z_]+)' option toggled (on|off)\.$/.exec(text);
             if (match) {
                 (toggles ??= {})[match[1]]=match[2]==='on';

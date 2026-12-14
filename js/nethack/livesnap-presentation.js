@@ -348,6 +348,7 @@ export function readPresentation(env,history,screen) {
 // Restore display preferences before identifying changes made through the options menu.
 export function writeDisplayFlags(env,i,presentation) {
     const d=presentation?.displayOptions??{},map=presentation?.mapWindow??{};
+    i.perminv_mode=inventoryModes.indexOf(d.persistentInventoryMode??'none');
     optionFlags(i,d,displayFlags,true);
     optionFlags(i,map,mapFlags,true);
     const style=map.coordinateDisplay??'none';
@@ -418,7 +419,6 @@ export function writePresentation(env, presentation, global, writeSlot) {
     G('gs').simple_options_help=Number(!!h.simpleOptionsHelpEnabled);
     G('gw').warn_obj_cnt=h.warningArtifactVisibleMonsterCount??0;
     const d=presentation?.displayOptions??{},map=presentation?.mapWindow??{};
-    i.perminv_mode=inventoryModes.indexOf(d.persistentInventoryMode??'none');
     (d.warningCodePoints??warningDefaults).forEach((value,n)=>{G('gw').warnsyms[n]=value;});
     i.getloc_filter=['none','view','area'].indexOf(map.locationFilter??'none');
     const call=(name,...args)=>env.resolve(name)(...args);
