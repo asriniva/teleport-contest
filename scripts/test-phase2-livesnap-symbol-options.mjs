@@ -5,6 +5,23 @@ import { Terminfo } from '../js/libraries/terminfo/index.js';
 import { createSession, importLivesnap } from '../phase2-adapter.mjs';
 
 const base=JSON.parse(await readFile(new URL('../phase2/example/base.livesnap.json',import.meta.url)));
+// RogueEpyx uses a control byte for coins. The status line displays a dollar sign.
+{
+    const save=structuredClone(base);
+    save.game.parts.presentation.displayOptions.rogueSymbolSet='RogueEpyx';
+    const {session}=await importLivesnap(save);
+    let copy;
+    try {
+        let view;
+        for (const key of '\x16rogue\n') view=await session.step(key);
+        while (view.phase==='prompt') view=await session.step(' ');
+        copy=(await importLivesnap(await session.exportLivesnap())).session;
+        const redraw=await session.step('\x12');
+        assert.match(redraw.screen.cells[23].map(cell=>cell.ch).join(''),/\$:\d/);
+        assert.deepEqual(await copy.step('\x12'),redraw);
+    } finally { await session.close(); await copy?.close(); }
+}
+
 // Farlook writes one DEC byte before the description. Recall uses it even after --More--.
 for(const keys of [';  hh.',';  hh.s',';  kk.',';  l. ']){
     const {session}=await importLivesnap(base);
