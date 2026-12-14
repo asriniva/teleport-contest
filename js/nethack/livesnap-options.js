@@ -16,6 +16,15 @@ export const ttyOptionsExtension = 'org.nethack.tty-options';
 export const mapOptionsExtension = 'org.nethack.map-options';
 const disclosures=['inventory','attributes','vanquished','genocided','conduct','overview'];
 const policyKeys='ny?+-#', policies=['prompt no','prompt yes','prompt choose order','always','never','always choose order'];
+function transferDisclosure(bytes,policy,writing) {
+    disclosures.forEach((key,n)=>{
+        const i=writing ? policies.indexOf(policy[key]) : policyKeys.indexOf(String.fromCharCode(bytes[n]));
+        if(i<0 || (policies[i].endsWith(' order') && key!=='vanquished' && key!=='genocided'))
+            throw Error('Invalid Livesnap disclosure policy');
+        if(writing)bytes[n]=policyKeys.charCodeAt(i);
+        else policy[key]=policies[i];
+    });
+}
 export const keypadDirections=[49,50,51,52,54,55,56,57];
 export function restoredLayoutOrder(keys,layout,spaceBound) {
     // Import resets once for non-default layouts. Each reset toggles the empty Space slot.
@@ -276,9 +285,7 @@ export function readOptions(env, extensions, toggles) {
         lootSort:order('lootSort','nlf'.indexOf(String.fromCharCode(f.sortloot))),inventoryClassOrder:classes(f.inv_order),
         menuStyle:enumKey('menuStyle',f.menu_style),lootLetterStyle:order('lootLetterStyle',Number(!!f.lootabc)),
         runDisplayMode:enumKey('runDisplayMode',f.runmode),disclosurePolicy:{}};
-    disclosures.forEach((key,n)=>{
-        out.disclosurePolicy[key]=policies[policyKeys.indexOf(String.fromCharCode(f.end_disclose[n]))];
-    });
+    transferDisclosure(f.end_disclose,out.disclosurePolicy,false);
     optionBits(G,f,i,out,false);
     if(i.num_pad)out.directionKeyLayout=layouts[i.num_pad_mode&3];
     else if(i.num_pad_mode&1)out.directionKeyLayout='vi with y-z swap';
@@ -567,9 +574,7 @@ export function writeOptions(env,saved,extensions) {
     for(const [a,keys] of [[f.inv_order,saved.inventoryClassOrder],[f.pickup_types,saved.pickupClasses??[]]]) {
         keys.forEach((key,j)=>{a[j]=enumIndex('objectClass',key);});a[keys.length]=0;
     }
-    disclosures.forEach((key,n)=>{
-        f.end_disclose[n]=policyKeys.charCodeAt(policies.indexOf(saved.disclosurePolicy[key]));
-    });
+    transferDisclosure(f.end_disclose,saved.disclosurePolicy,true);
     const layout=layouts.indexOf(saved.directionKeyLayout);
     i.num_pad=Number(layout>=0);i.num_pad_mode=layout>=0?layout:Number(saved.directionKeyLayout==='vi with y-z swap');
     i.menuinvertmode=invertModes.indexOf(saved.menuInvertBehavior??invertModes[1]);

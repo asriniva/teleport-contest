@@ -25,6 +25,21 @@ assert.deepEqual(options().commandAutocompletions,[{command:'version'}]);
 assert.equal(gameGlobals(env)('gc').Cmd.spkeys[1],120);
 assert.equal(env.resolve('map_menu_cmd')(126),62);
 const old=captureCommand(program), bind=(key,command)=>env.resolve('bind_key')(key,env.services.literal(command),1);
+// Only the two monster lists have a sorting menu.
+for(const [n,key] of ['inventory','attributes','vanquished','genocided','conduct','overview'].entries()){
+    for(const [code,policy] of [['?','prompt choose order'],['#','always choose order']]){
+        const input={...flags,disclosurePolicy:{...flags.disclosurePolicy,[key]:policy}};
+        if(key==='vanquished'||key==='genocided'){
+            writeOptions(env,input);
+            assert.equal(options().disclosurePolicy[key],policy);
+        }else{
+            assert.throws(()=>writeOptions(env,input),/Invalid Livesnap disclosure policy/);
+            gameGlobals(env)('flags','struct flag').end_disclose[n]=code.charCodeAt(0);
+            assert.throws(options,/Invalid Livesnap disclosure policy/);
+        }
+        assert.ok(old());
+    }
+}
 for(const [byte,key] of [[58,':'],[186,'M-:']]){
     bind(byte,'inventory');
     const saved=options();
