@@ -348,7 +348,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             // A departure replaces the inactive level document even when its ledger is reused.
             function omitInactive(id, source) {
                 const previous = neighbor?.record.game.parts[id];
-                if (inactiveSources.get(previous)?.deref() !== source) return false;
+                if (!inactiveSources.get(previous)?.has(source)) return false;
                 reused.set(id,previous);
                 omittedSize += sharedSizes.get(previous) - 4; // JSON null placeholder
                 return true;
@@ -390,7 +390,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 if (source) {
                     const part = record.game.parts[levelId];
                     sharedSizes.set(part,levelText.length);
-                    inactiveSources.set(part,new WeakRef(source));
+                    inactiveSources.set(part,new WeakSet([source]));
                 }
             }
             const parts = validateLivesnap(record, config, {ownedLevels:true, privateLevelSchemas});
