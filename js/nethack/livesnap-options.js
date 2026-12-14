@@ -70,14 +70,14 @@ export function writeCrashOptions(env, state) {
 
 // Recall is oldest first. A pending confirmation can outlive the repeat command.
 export function menuToggles(env,{commandContext,history}) {
-    let toggles = env.menuChanges?.(), messages = env.configuredOptionMessages, parsed=!!toggles?.scores, ambiguous, scoreAccepted;
+    const entries=[...(history.messages ?? []), history.pendingMessage];
+    let toggles = env.menuChanges?.(entries,history.oldestAtNextWrite), messages = env.configuredOptionMessages, parsed=!!toggles?.scores, ambiguous, scoreAccepted;
     // Even an invalid score list clears the old values before parsing.
     if (parsed) {
         const f=gameGlobals(env)('flags','struct flag');
         if (!f.end_top && !f.end_around && !f.end_own) delete toggles.scores;
     }
     const display={};
-    const entries=[...(history.messages ?? []), history.pendingMessage];
     for (const [index,entry] of entries.entries()) {
         if (!entry) continue;
         // getlin echoes have no move. Do not treat typed text as a confirmation.

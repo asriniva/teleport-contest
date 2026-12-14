@@ -263,7 +263,7 @@ export function enableOptions(environment, layouts) {
                 // tut-1.lua sets these via nh.parse_config before the player can open a menu.
                 const gg = nativeViews.record('struct instance_globals_g', environment.requireGlobal('gg'));
                 const tutorialOption = name => ['lit_corridor','mention_decor','mention_walls'].includes(name) && gg.gmst_stored;
-                environment.menuChanges = () => {
+                environment.menuChanges = (entries, wrapped) => {
                     let changes;
                     const now = menu(layout()), values = environment.booleanOptionValues();
                     for (const [i,name] of optionNames.entries()) if (values[i] !== initialValues[i] && !indirect.includes(name)
@@ -272,6 +272,11 @@ export function enableOptions(environment, layouts) {
                         && !(i===L.opt_menucolors && flags.use_menu_color && environment.resolve('count_menucolors')())
                         && memory.view.getInt32(optionTable+i*optionLayout.size+optionLayout.fields.setwhere.offset,true) === L.set_in_game)
                         (changes ??= {})[name] = true;
+                    // @ announces its change without setting a config mark. After recall wraps,
+                    // only infer a bulk boolean edit when the pickup class list stayed fixed.
+                    if (!initial[L.opt_autopickup] && values[L.opt_autopickup] !== initialValues[L.opt_autopickup]
+                        && !gp.plinemsg_types && (!wrapped || (changes && now.pickup_types===configured.pickup_types))
+                        && !entries.some(m => m?.text.includes('Autopickup: '))) (changes ??= {}).autopickup = true;
                     for (const name in configured) if (now[name] !== configured[name]) (changes ??= {})[name] = true;
                     // Adding a status rule can automatically enable a three-turn highlight.
                     if (flags.hilite_delta !== duration && flags.hilite_delta !== 3n) (changes ??= {}).statushilites = true;
