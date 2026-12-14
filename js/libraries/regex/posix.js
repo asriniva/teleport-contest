@@ -699,13 +699,16 @@ function matchBackreferences(root, bytes, flags, emptyGroups, emptyBoundary = fa
       const duplicatedRun = unboundedRun && (node.min > 1 || (node.min === 0 && node.max > 1));
       // A final backreference loses a multi-copy capture even with several starting offsets.
       const singleStart = states.size === 1;
+      // A fixed interval exposes its last capture only beyond the preceding copies' maximum reach.
+      const overlapEnd = singleStart && run?.min > 0 && run.max > run.min && node.min === node.max && node.min > 1
+          ? states.values().next().value.pos + (node.min - 1) * run.max : -1;
       const splitRun = unboundedRun && node.min === 1 && node.max !== 1 && !repeated
           && (singleStart || node === terminalRun);
       for (let count = 0; states.size; ++count) {
         if (count >= node.min) {
           for (const [key, state] of states) {
             if (node.max < 0 && next.has(key)) states.delete(key);
-            else if (node.child.kind === 'capture' && (duplicatedRun || (count > node.min && count < node.max)
+            else if (node.child.kind === 'capture' && (duplicatedRun || state.pos <= overlapEnd || (count > node.min && count < node.max)
                 || (splitRun && (count > 1 || singleStart && state.pos - state.captures[2 * node.child.group] >= 2 * run.min)))) {
               // glibc aliases directly nested captures. A partial optional copy supplies none of them.
               const captures = state.captures.slice();
