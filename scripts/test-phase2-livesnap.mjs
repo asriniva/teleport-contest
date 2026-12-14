@@ -413,6 +413,15 @@ for (const field of ['reserved2', 'reserved3', 'reserved4']) {
     global.identity.nextEntity = global.identity.nextLightSource = String(Number(global.identity.nextEntity) + 1);
     const row = { ...global.entities.objects['object:51'], id, placement:{kind:'deleted'}, inventoryLetter:'' };
     global.entities.objects[id] = row;
+    const ref = {$ref:'#/entities/objects/'+id};
+    for (const [name, target] of [
+        ['lockAttempt', {box:ref,usedTurns:1,successChance:15,method:{kind:'forcing',force:'blade'}}],
+        ['tin', {object:ref}], ['meal', {object:ref}], ['spellbook', {object:ref}],
+    ]) {
+        const invalid = structuredClone(record), context = invalid.game.parts.global.commandContext;
+        context[name] = {...context[name], ...target};
+        await assert.rejects(importLivesnap(invalid), /Deleted object in Livesnap command context/);
+    }
     const {session} = await importLivesnap(record);
     const savedObject = async () => (await session.exportLivesnap()).game.parts.global.entities.objects[id];
     try {
