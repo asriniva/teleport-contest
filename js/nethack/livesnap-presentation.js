@@ -123,12 +123,25 @@ export const statusHighlightsExtension = 'org.nethack.tty-status-highlights';
 export const displayedGoldExtension = 'org.nethack.tty-displayed-gold';
 export const displayedPowerExtension = 'org.nethack.tty-displayed-power';
 
+// When a temporary rule expires without a value change, botl can evaluate
+// percentage rules at zero. A full redraw would use the current percentage.
+function mixedRules(field) {
+    let temporary=false, percentage=false;
+    for(let r=field.thresholds;r;r=r.next){
+        temporary ||= r.behavior===layouts.botl.BL_TH_UPDOWN;
+        percentage ||= r.behavior===layouts.botl.BL_TH_VAL_PERCENTAGE;
+    }
+    return temporary && percentage;
+}
+
 function captureStatusHighlights(env) {
     const gb=gameGlobals(env)('gb'), fields=[];
     for (let index=0;index<layouts.botl.MAXBLSTATS;index++) {
         const field=gb.blstats[0][index], rule=field.hilite_rule;
-        if (rule && rule.behavior===layouts.botl.BL_TH_UPDOWN)
-            fields.push({index, relation:rule.rel, color:rule.coloridx, time:String(field.time), changed:field.chg});
+        const temporary=rule && rule.behavior===layouts.botl.BL_TH_UPDOWN;
+        if (temporary || mixedRules(field))
+            fields.push({index, relation:rule ? rule.rel : null, color:rule ? rule.coloridx : layouts.botl.NO_COLOR,
+                ...!temporary && {behavior:rule ? rule.behavior : null}, time:String(field.time), changed:field.chg});
     }
     if (fields.length) return {moves:String(gb.bl_hilite_moves),fields};
 }
@@ -141,14 +154,17 @@ function restoreStatusHighlights(env,G,saved) {
         throw Error('Invalid Livesnap status highlight timers');
     gb.bl_hilite_moves=BigInt(saved.moves);
     let previous=-1;
-    for (const {index,relation,color,time,changed} of saved.fields) {
+    for (const {index,relation,color,time,changed,behavior=layouts.botl.BL_TH_UPDOWN} of saved.fields) {
         if (!Number.isInteger(index) || index<=previous || index>=layouts.botl.MAXBLSTATS || !turn(time) || (changed!==0 && changed!==1))
             throw Error('Invalid Livesnap status highlight field');
         previous=index;
-        let rule=gb.blstats[0][index].thresholds;
-        while (rule && !(rule.behavior===layouts.botl.BL_TH_UPDOWN && rule.rel===relation && rule.coloridx===color))
+        const source=gb.blstats[0][index];
+        if (behavior!==layouts.botl.BL_TH_UPDOWN && !mixedRules(source)) throw Error('Unexpected status highlight selection');
+        let rule=source.thresholds;
+        while (rule && !(rule.behavior===behavior && rule.rel===relation && rule.coloridx===color))
             rule=rule.next;
-        if (!rule) throw Error('Missing temporary status highlight rule');
+        if (!rule && !(behavior===null && relation===null && color===layouts.botl.NO_COLOR))
+            throw Error('Missing status highlight rule');
         for (const bank of [0,1]) {
             const field=gb.blstats[bank][index];
             field.hilite_rule=rule;
