@@ -18,6 +18,8 @@ const disclosures=['inventory','attributes','vanquished','genocided','conduct','
 const policyKeys='ny?+-#', policies=['prompt no','prompt yes','prompt choose order','always','never','always choose order'];
 export const keypadDirections=[49,50,51,52,54,55,56,57];
 export function restoredLayoutOrder(keys,layout) {
+    // Import prepends Space, but a later layout reset can put movement keys ahead of it.
+    if(keys.indexOf(32)>0)return true;
     if(layouts.includes(layout)){
         // After reset_commands releases the vi directions, these keypad defaults normally appear as j, ^N, N, ^L, l, u, k, h.
         const positions=[106,14,78,12,108,117,107,104].map(key=>keys.indexOf(key)).filter(i=>i>=0);
@@ -672,6 +674,9 @@ export function writeOptions(env,saved,extensions) {
                 }
             }
         }
+        // A layout reset can leave an empty Space node that would capture the next rebind.
+        if(order?.keys && !f.rest_on_space && !bytes.has(32) && !order.keys.includes(32))
+            call('bind_key',32,env.services.literal('nothing'),0);
         if(order?.keys)restoreBindingOrder(env,G('gc').Cmd,new Set(order.keys),true,
             order.stock && new Set(order.stock),order.moved && new Set(order.moved));
         restoreBindingOrder(env,G('gc').Cmd,bytes);

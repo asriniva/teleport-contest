@@ -513,6 +513,8 @@ console.log('Livesnap command overrides, menu and special keys, unbinding, check
     const menu='#optionsfull\n:bind keys\n\n', unbind=key=>menu+'a'+key+':nothing: unbind\n \x1b';
     const rest='#optionsfull\n:rest_on_space\n\n\x1b';
     for(const [layout,key,route,resume] of [
+        ['vi',null,rest+'Obb\x1b',menu+'a :search\n \x1b'+menu+'a1:search\n \x1b'],
+        ['vi',null,'Obd\x1bObf\x1b',menu+'a :search\n \x1b'+menu+'ab:search\n \x1b'],
         ['vi','<space>',rest+unbind(' '),' '],
         ['vi','<space>',rest+menu+'a :wait:\n \x1b',rest+' '],
         ['vi','<space>',rest+unbind(' ')+menu+'a :search\n \x1b'+rest,menu+'a :wait:\n \x1b '],
@@ -526,7 +528,7 @@ console.log('Livesnap command overrides, menu and special keys, unbinding, check
         ['vi','<space>','Obb\x1b'+unbind(' ')+'Oba\x1b',' ']
     ]) {
         const input=structuredClone(record);
-        Object.assign(input.game.parts.global.gameplayFlags,{directionKeyLayout:layout,commandBindings:[binding(key,'search')]});
+        if(key)Object.assign(input.game.parts.global.gameplayFlags,{directionKeyLayout:layout,commandBindings:[binding(key,'search')]});
         const {session}=await importLivesnap(input);
         let copy;
         try {
@@ -538,7 +540,7 @@ console.log('Livesnap command overrides, menu and special keys, unbinding, check
                 await copy?.close();
                 ({session:copy}=await importLivesnap(snapshot));
             }
-            for(const k of resume+'\x1a#redo\n') assert.deepEqual(copy.step(k),session.step(k));
+            for(const k of resume+(saved.game.parts.global.gameplayFlags.directionKeyLayout==='vi with y-z swap'?'\x19':'\x1a')+'#redo\n') assert.deepEqual(copy.step(k),session.step(k));
             const end=await copy.exportLivesnap();
             assert.equal(end.game.parts.global.hero.conduct.reserved1, saved.game.parts.global.hero.conduct.reserved1);
             assert.deepEqual(end,await session.exportLivesnap());
