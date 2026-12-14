@@ -98,7 +98,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         const recentLimit = Math.min(limit + 1, moduleSession ? 4 : 8);
         while (recentCommands.size > recentLimit) {
             const entries = recentCommands.keys(), oldest = entries.next().value;
-            // Keep one branch or module Redo boundary while history can still reach it.
+            // Keep one branch or Redo boundary while history can still reach it.
             if (oldest.end === retainedEnd && oldest.end >= history[0].end && !spacedCommands.has(oldest)) {
                 if (recentCommands.size <= recentLimit + 1) break;
                 recentCommands.delete(entries.next().value);
@@ -522,7 +522,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         }
         for (const [prior,restoreCommand] of [...candidates].sort(([a],[b]) => b.end-a.end)) {
             if (opened && prior.end <= point.end && restoreCommand.restore()) {
-                if (knownSelection && prior === point && point.end > origin.end) retainedEnd = point.end;
+                if (prior === point && point.end > origin.end) retainedEnd = point.end;
                 extensionIndex = restoreCommand.extensionIndex;
                 nextKey = prior.end;
                 opened.program.terminal.frames.splice(0, opened.program.terminal.frames.length, prior.frame);
