@@ -183,6 +183,10 @@ for (const [operation, landing, upStairs] of [
                     }});
                 api.state.set('boxId',chest.oid);
             }});
+            const arrows = {id:'arrow',spe:0,buc:'uncursed',x:24,y:5};
+            await api.des.object({...arrows,quantity:3});
+            const stack = await api.des.object({...arrows,quantity:4});
+            api.state.set('floorStack',[stack.oid,stack.quantity,api.objects_at(24,5).some(o=>o.oid===stack.oid)]);
             const soldier = await api.des.monster({id:'soldier',x:22,y:5,inventory:async mon => {
                 await api.des.object({id:'plate mail',spe:0,buc:'uncursed'});
                 api.state.set('soldierId',mon.mid);
@@ -198,6 +202,8 @@ for (const [operation, landing, upStairs] of [
         const {monsters,objects} = parts[manifest.currentLevel].entities;
         const state = parts.global.extensions[moduleState].moduleState.quendor;
         assert.deepEqual(state.placed,[state.boxId,state.soldierId]);
+        const floorStack = Object.values(objects).find(o=>o.type==='arrow' && o.position?.join(',')==='24,5');
+        assert.deepEqual(state.floorStack,[Number(floorStack.id.slice(7)),7,true]);
         const box = objects['object:'+state.boxId], bag = objects[box.contents[0]];
         assert.equal(bag.type,'sack');
         assert.equal(objects[bag.contents[0]].quantity,'3');

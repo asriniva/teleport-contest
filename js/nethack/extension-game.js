@@ -369,7 +369,7 @@ export function extensionGame(env, scope = {}) {
         if(!journal)throw Error('Extension action outside gameplay callback: '+name);
         const op = {name,args:structuredClone(args)};
         journal.ops.push(op);
-        try { return ops[name](...args); }
+        try { return (journal.opsForResume ?? ops)[name](...args); }
         catch (error) {
             if (!env.isExtensionSuspension?.(error)) {
                 op.failed = true;
@@ -419,6 +419,8 @@ export function extensionGame(env, scope = {}) {
         const result = env.runExtensionBoundary('event:'+event,entry=>{
             let journal = suspended.get(entry);
             if (journal) {
+                // Builders already awaiting a prompt can finish through their original effect closure.
+                journal.opsForResume = ops;
                 const value = replayEffects(journal.ops);
                 journal.boundary = Promise.withResolvers();
                 journals.push(journal);
