@@ -1,3 +1,4 @@
+import { defsyms } from '../ported/drawing.js';
 import { createNativeRecordViews } from './native/record-views.js';
 import { nativeStateFor } from './native/state-bridge.js';
 import { enumKey, enumIndex, enums, gameGlobals, decodeNativeText, encodeNativeText } from './livesnap-state.js';
@@ -165,9 +166,23 @@ export const messageBytesExtension = 'org.nethack.message-history-bytes';
 export const wishBytesExtension = 'org.nethack.wish-history-bytes';
 
 // allmain copies the byte-limited plname into the greeting and first log entry.
-function historySpelling(env,G,text,extension) {
+function historySpelling(env,G,text,extension,line) {
     const bytes=encodeNativeText(text);
     if(extension!==messageBytesExtension || !text.includes('\uFFFD'))return bytes;
+    // Farlook prefixes its description with a single tty byte and eight spaces.
+    if(text.startsWith('\uFFFD        ')){
+        const shown=line?.slice(1)===text.slice(1) ? decBytes.get(line[0]) : undefined;
+        let symbol=shown && (shown.charCodeAt(0)|128);
+        if(!symbol){
+            const first=text.slice(9).split(/ or | \(|\n/,1)[0].replace(/^(?:an?|the) /,'');
+            for(const [i,row] of defsyms.entries())if(first && first===row.explanation){
+                const ch=G('gs').showsyms[i];
+                if(symbol!=null && symbol!==ch)return bytes;
+                symbol=ch;
+            }
+        }
+        if(symbol>=128 && symbol<=255)return String.fromCharCode(symbol)+encodeNativeText(text.slice(1));
+    }
     const raw=env.memory.readString(G('svp').plname.address), name=decodeNativeText(raw);
     if(name.endsWith('\uFFFD') && (text.includes(' '+name+', welcome to NetHack!')
         || (text.startsWith(name+' the ') && text.endsWith(' entered the dungeon'))))
@@ -175,12 +190,13 @@ function historySpelling(env,G,text,extension) {
     return bytes;
 }
 
-export function readHistory(env, extensions = {}) {
-    const G=gameGlobals(env), owner=nativeStateFor(env), {window:w,pointer}=tty(env);
+export function readHistory(env, extensions = {}, screen) {
+    const G=gameGlobals(env), owner=nativeStateFor(env), {window:w,pointer,display}=tty(env);
     const moves=owner.toplHistory.moves, capacity=Number(w.rows), cursor=Number(w.maxrow);
     function historyText(bytes, key, extension = messageBytesExtension) {
         const text=decodeNativeText(bytes);
-        if(text.includes('\uFFFD') && historySpelling(env,G,text,extension)!==bytes)
+        if(text.includes('\uFFFD') && historySpelling(env,G,text,extension,
+            key==='pendingMessage' && display.toplin && !w.cury ? screen?.cells[0].map(c=>c.ch).join('').trimEnd() : null)!==bytes)
             (extensions[extension]??={})[key]=Array.from(bytes,ch=>ch.charCodeAt(0));
         return text;
     }
@@ -346,9 +362,10 @@ export function writeDisplayFlags(env,i,presentation) {
 export function writePresentation(env, presentation, global, writeSlot) {
     const G=gameGlobals(env), owner=nativeStateFor(env), m=env.memory;
     const {window:w,display,pointer}=tty(env), h=global.history;
+    const lines=presentation?.messageWindow?.currentMessages??[];
     function historyBytes(text, key, extension = messageBytesExtension) {
         const raw=global.extensions?.[extension]?.[key];
-        return raw ? String.fromCharCode(...raw) : historySpelling(env,G,text,extension);
+        return raw ? String.fromCharCode(...raw) : historySpelling(env,G,text,extension,key==='pendingMessage'?lines[0]:null);
     }
     writeWishHistory(env,(h.wishHistory??[]).map((text,i)=>historyBytes(text,i,wishBytesExtension)));
     env.enableMthrowu().context.do_not_annoy=BigInt(h.returningWeaponMessageCooldownMove??0);
@@ -360,7 +377,6 @@ export function writePresentation(env, presentation, global, writeSlot) {
     hints.A_second_hint=h.autoSelectHintWithConfirmationCount??0;
     env.lastCannibalismCheckMove.value=BigInt(h.lastCannibalismCheckMove??0);
     const cap=Number(w.rows), ring=h.messages??[];
-    const lines=presentation?.messageWindow?.currentMessages??[];
     if (!lines.length && presentation?.messageWindow?.requiresAcknowledgement)
         throw Error('Invalid Livesnap acknowledgement without a visible message');
     if (ring.some(entry => entry.text.includes('\0')) || h.pendingMessage?.text.includes('\0')
@@ -395,27 +411,6 @@ export function writePresentation(env, presentation, global, writeSlot) {
         if(writeSlot>=cap)throw Error('Message history write slot exceeds tty capacity');
         cursor=writeSlot;
     }
-    for(const [i,entry] of ring.entries()){
-        const slot=h.oldestAtNextWrite&&i===0?cursor:(cursor+cap-ring.length+i)%cap;
-        const text=historyBytes(entry.text,'messages:'+i), bytes=text.length+1, addr=storage.slot(slot,bytes);
-        m.writeString(addr,text);
-        m.view.setBigUint64(Number(w.data)+8*slot,BigInt(addr),true);
-        m.view.setInt16(Number(w.datlen)+2*slot,bytes,true);
-        storage.moves[slot]=entry.move??null;
-    }
-    w.maxrow=BigInt(cursor);
-    // A negative distance distinguishes the oldest entry at the write slot from the live line.
-    w.maxcol=BigInt(h.oldestAtNextWrite && recall===ring.length ? -recall : (cursor-recall+cap)%cap);
-    for(const [buffer,key,text] of [[G('gt').toplines,'pendingMessage',h.pendingMessage?.text],
-        [G('gp').prevmsg,'repeatSuppressionMessage',h.repeatSuppressionMessage]]){
-        const bytes=historyBytes(text??'',key);
-        if(bytes.length>=buffer.length)throw Error('Message exceeds native buffer');
-        m.writeString(buffer.address,bytes);
-    }
-    storage.pendingMove=h.pendingMessage?.move??null;
-    if(h.versionInformationInitialized)env.resolve('get_lua_version')();
-    owner.chronicle.splice(0,owner.chronicle.length,...(h.gameLog??[]).map((e,i)=>({
-        turn:BigInt(e.move),text:historyBytes(e.text,'gameLog:'+i),flags:(e.attributes??[]).reduce((bits,key)=>bits|BigInt(enums.gameLogAttribute.find(a=>a.key===key).cValue),0n)})));
     const i=G('iflags','struct instance_flags');
     i.last_msg=messageKinds.indexOf(h.lastMessageKind??'none');
     i.prev_decor=enumIndex('terrain',h.lastMentionedDecor??'stone');
@@ -444,6 +439,27 @@ export function writePresentation(env, presentation, global, writeSlot) {
     // reglyph_darkroom also rewrites remembered tiles, which already came from the save.
     const {S_darkroom,S_room,SYM_OFF_X,SYM_NOTHING}=layouts.symbols, symbols=G('gs').showsyms;
     symbols[S_darkroom]=symbols[global.gameplayFlags.darkRoom && i.wc_color ? S_room : SYM_OFF_X+SYM_NOTHING];
+    for(const [i,entry] of ring.entries()){
+        const slot=h.oldestAtNextWrite&&i===0?cursor:(cursor+cap-ring.length+i)%cap;
+        const text=historyBytes(entry.text,'messages:'+i), bytes=text.length+1, addr=storage.slot(slot,bytes);
+        m.writeString(addr,text);
+        m.view.setBigUint64(Number(w.data)+8*slot,BigInt(addr),true);
+        m.view.setInt16(Number(w.datlen)+2*slot,bytes,true);
+        storage.moves[slot]=entry.move??null;
+    }
+    w.maxrow=BigInt(cursor);
+    // A negative distance distinguishes the oldest entry at the write slot from the live line.
+    w.maxcol=BigInt(h.oldestAtNextWrite && recall===ring.length ? -recall : (cursor-recall+cap)%cap);
+    for(const [buffer,key,text] of [[G('gt').toplines,'pendingMessage',h.pendingMessage?.text],
+        [G('gp').prevmsg,'repeatSuppressionMessage',h.repeatSuppressionMessage]]){
+        const bytes=historyBytes(text??'',key);
+        if(bytes.length>=buffer.length)throw Error('Message exceeds native buffer');
+        m.writeString(buffer.address,bytes);
+    }
+    storage.pendingMove=h.pendingMessage?.move??null;
+    if(h.versionInformationInitialized)env.resolve('get_lua_version')();
+    owner.chronicle.splice(0,owner.chronicle.length,...(h.gameLog??[]).map((e,i)=>({
+        turn:BigInt(e.move),text:historyBytes(e.text,'gameLog:'+i),flags:(e.attributes??[]).reduce((bits,key)=>bits|BigInt(enums.gameLogAttribute.find(a=>a.key===key).cValue),0n)})));
     if(global.gameplayFlags.terrainStatus)call('classify_terrain');
     call('status_initialize',1); // Reassess fields after restoring options and polymorph.
     const drawn = presentation?.drawnGlyphs;

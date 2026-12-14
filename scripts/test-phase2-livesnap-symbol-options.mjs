@@ -5,6 +5,41 @@ import { Terminfo } from '../js/libraries/terminfo/index.js';
 import { createSession, importLivesnap } from '../phase2-adapter.mjs';
 
 const base=JSON.parse(await readFile(new URL('../phase2/example/base.livesnap.json',import.meta.url)));
+// Farlook writes one DEC byte before the description. Recall uses it even after --More--.
+for(const keys of [';  hh.',';  kk.',';  l. ']){
+    const {session}=await importLivesnap(base);
+    let copy;
+    try{
+        for(const key of keys)await session.step(key);
+        const save=await session.exportLivesnap();
+        assert.match(save.game.parts.global.history.pendingMessage.text,/^\uFFFD {8}/);
+        assert.equal(save.game.parts.global.extensions['org.nethack.message-history-bytes'],undefined);
+        ({session:copy}=await importLivesnap(save));
+        assert.deepEqual(await copy.exportLivesnap(),save);
+        for(const key of '\x10 \x1a#redo\ns\x10\x10  \x1b\x12')
+            assert.deepEqual(await copy.step(key),await session.step(key));
+        assert.deepEqual(await copy.exportLivesnap(),await session.exportLivesnap());
+    }finally{await copy?.close();await session.close();}
+}
+
+// A module may print a literal replacement character with the same spacing.
+{
+    const record=JSON.parse(await readFile(new URL('../phase2/example/quendor.livesnap.json',import.meta.url)));
+    const mod=record.config.jsModules[0], message='\uFFFD        a doorway';
+    mod.files[mod.entry]=mod.files[mod.entry].replace('export function install(api) {',
+        'export function install(api) {api.on("hero_climb",async()=>{await api.pline('+JSON.stringify(message)+');return false;});');
+    const {session}=await importLivesnap(record);
+    let copy;
+    try{
+        await session.step('<');
+        const save=await session.exportLivesnap();
+        assert.equal(save.game.parts.global.history.pendingMessage.text,message);
+        ({session:copy}=await importLivesnap(save));
+        assert.deepEqual(await copy.exportLivesnap(),save);
+        for(const key of '\x10 \x1a#redo\n')assert.deepEqual(await copy.step(key),await session.step(key));
+    }finally{await copy?.close();await session.close();}
+}
+
 // NetHack uses basic glyph colors even on terminals without a 256-color palette.
 {
     const original=Terminfo.prototype.tgetnum;

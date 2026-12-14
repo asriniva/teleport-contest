@@ -329,7 +329,9 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
                     && Array.isArray(bytes) && bytes.length>0 && bytes.length<limit
                     && bytes.every(n=>Number.isInteger(n) && n>0 && n<=255), label);
                 const native=String.fromCharCode(...bytes);
-                requireValue(decodeNativeText(native)===name && (fruit || native!==encodeNativeText(name)), label);
+                // A literal U+FFFD can have the same spelling as a decoded farlook glyph.
+                requireValue(decodeNativeText(native)===name && (fruit || native!==encodeNativeText(name)
+                    || (key===messageBytesExtension && name.startsWith('\uFFFD        '))), label);
             }
         }
         if (own(part.extensions ?? {}, tutorialAlignmentCache)) {
