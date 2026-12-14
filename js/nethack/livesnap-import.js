@@ -237,7 +237,6 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
         for (const room of Object.values(level.rooms ?? {})) {
             requireValue(room.roomNumberIndex <= 127 && room.doorCount <= 127 && room.firstDoorIndex <= 0x7fffffff,
                 'room field outside native range');
-            requireValue(!room.doorCount || room.firstDoorIndex + room.doorCount <= (level.doors?.length ?? 0), 'room door range');
             requireValue((room.subrooms?.length ?? 0) <= 24, 'room subroom list');
         }
         const {fountainCount, sinkCount, temperature} = level.flags;

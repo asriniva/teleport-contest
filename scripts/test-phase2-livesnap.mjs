@@ -1029,11 +1029,23 @@ for (const [configured, saved, shown] of [
     } finally { await session.close(); }
 }
 {
+    // restore.c derives doorindex from the last main room, even if an earlier room ends later.
+    const {session}=await importLivesnap(base);
+    try {
+        await advance(session,'\x166\n\x167\n\x168\ns\x165\n\x161\n\x165\n');
+        const saved=await session.exportLivesnap(), level=saved.game.parts['level:5'];
+        const room=level.rooms['room:7'];
+        assert.ok(room.firstDoorIndex+room.doorCount > level.doors.length);
+        const {session:copy}=await importLivesnap(saved);
+        try { assert.deepEqual(await copy.exportLivesnap(),saved); }
+        finally { await copy.close(); }
+    } finally { await session.close(); }
+}
+{
     for(const change of [
         level=>{level.rooms['room:0'].roomNumberIndex=128;},
         level=>{level.rooms['room:0'].doorCount=128;},
         level=>{level.rooms['room:0'].firstDoorIndex=2147483648;},
-        level=>{level.rooms['room:0'].firstDoorIndex=level.doors.length;},
         level=>level.roomOrder.pop(),
         level=>level.roomOrder.reverse(),
         level=>{level.rooms['room:0'].subrooms=['room:41'];},
@@ -1042,7 +1054,7 @@ for (const [configured, saved, shown] of [
         const record=structuredClone(base), level=record.game.parts['level:1'];
         change(level);
         record.game.manifest.levels.find(row=>row.levelId===level.levelId).roomOrder=[...level.roomOrder];
-        await assert.rejects(()=>importLivesnap(record), /Invalid Livesnap: room (directory|filling mode|subroom|door range|field outside native range)/);
+        await assert.rejects(()=>importLivesnap(record), /Invalid Livesnap: room (directory|filling mode|subroom|field outside native range)/);
     }
 }
 {
