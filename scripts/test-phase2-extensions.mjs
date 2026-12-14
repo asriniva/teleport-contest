@@ -291,6 +291,15 @@ for(const request of ['node:fs','../escape.mjs','./absent.mjs']){
     state.set('text', limit);
     assert.throws(() => state.set('text', limit + 'x'), /string too long/);
     assert.equal(state.get('text'), limit);
+    let nested = 1;
+    const wrap = child => ({ get next() { return child; } });
+    for (let i = 0; i < 251; i++) nested = wrap(nested);
+    state.set('depth', nested);
+    const boundary = state.get('depth');
+    assert.throws(() => state.set('depth', wrap(nested)), TypeError);
+    for (let i = 0; i < 8192; i++) nested = wrap(nested);
+    assert.throws(() => state.set('depth', nested), TypeError);
+    assert.deepEqual(state.get('depth'), boundary);
     store.apis.get('first').on('cmd_before', () => { calls.push('late'); return false; });
     assert.equal(await store.dispatch('cmd_before', 'search'), false);
     assert.deepEqual(calls, ['first', 'late']);
