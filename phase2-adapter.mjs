@@ -1170,7 +1170,14 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 const previous = exportedPoints.get(token);
                 if (previous) return JSON.parse(previous);
                 const exact = replayPoints.find(saved => saved.exportToken === token);
-                if (exact) return structuredClone(exact.record);
+                function copy(text) {
+                    if (exportSize + text.length <= exportBudget) {
+                        exportedPoints.set(token, text);
+                        exportSize += text.length;
+                    }
+                    return JSON.parse(text);
+                }
+                if (exact) return copy(JSON.stringify(exact.record));
                 if (parked) {
                     parked = false;
                     if (!checkedRead) opened = undefined;
@@ -1216,10 +1223,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                         exportSize -= text.length;
                     }
                     rememberReplayPoint({exportedText:serialized});
-                    exportedPoints.set(token, serialized);
-                    exportSize += serialized.length;
                 }
-                return JSON.parse(serialized);
+                return copy(serialized);
             },
             close() {
                 if (closed) return;
