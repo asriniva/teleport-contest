@@ -720,8 +720,8 @@ for (const [record, padding] of [[quendor,'\x12'], [baseRecord,'#foo\n']]) {
         await assert.rejects(importLivesnap(expected), /Invalid Livesnap travel cursor/);
     } finally { await session.close(); await control.close(); }
 }
-{
-    const {session}=await start({nethackrc:config.nethackrc+'\nOPTIONS=!tips,!verbose,autodescribe\nMSGTYPE=hide "You are already here"\n'});
+for (const extra of ['', 'MSGTYPE=hide "Where do you want"\n']) {
+    const {session}=await start({nethackrc:config.nethackrc+'\nOPTIONS=!tips,!verbose,autodescribe\nMSGTYPE=hide "You are already here"\n'+extra});
     try {
         play(session,'_.');
         const saved=await session.exportLivesnap();
