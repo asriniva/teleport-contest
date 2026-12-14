@@ -247,7 +247,7 @@ export function enableOptions(environment, layouts) {
                     menustyle:f.menu_style, menuinvertmode:flags.menuinvertmode, msg_window:flags.prevmsg_window,
                     runmode:f.runmode, sortloot:f.sortloot, pile_limit:f.pile_limit, whatis_coord:flags.getpos_coords,
                     autounlock:f.autounlock, paranoid_confirmation:f.paranoia_bits, versinfo:f.versinfo,
-                    suppress_alert:f.suppress_alert,
+                    suppress_alert:f.suppress_alert, scores:[f.end_top,f.end_around,f.end_own].join(),
                     disclose:memory.readString(f.end_disclose.address), packorder:memory.readString(f.inv_order.address),
                     menu_objsyms:flags.menuobjsyms, menu_headings:[flags.menu_headings.color,flags.menu_headings.attr].join(),
                     statuslines:flags.wc2_statuslines===3, petattr:flags.wc2_petattr,

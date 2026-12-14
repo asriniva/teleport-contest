@@ -56,7 +56,12 @@ export function writeCrashOptions(env, state) {
 
 // Recall is oldest first. A pending confirmation can outlive the repeat command.
 export function menuToggles(env,{commandContext,history}) {
-    let toggles = env.menuChanges?.(), messages = env.configuredOptionMessages, parsed=false, ambiguous;
+    let toggles = env.menuChanges?.(), messages = env.configuredOptionMessages, parsed=!!toggles?.scores, ambiguous, scoreAccepted;
+    // Even an invalid score list clears the old values before parsing.
+    if (parsed) {
+        const f=gameGlobals(env)('flags','struct flag');
+        if (!f.end_top && !f.end_around && !f.end_own) delete toggles.scores;
+    }
     const display={};
     const entries=[...(history.messages ?? []), history.pendingMessage];
     for (const [index,entry] of entries.entries()) {
@@ -73,7 +78,7 @@ export function menuToggles(env,{commandContext,history}) {
                 if (answer || missing) parsed=true;
                 else if (name!=='scores') ambiguous=name;
                 if (name==='scores') {
-                    if (answer.trim() && !/^(Unknown scores parameter |Values for scores:)/.test(next)) toggles.scores=true;
+                    if (answer.trim()) scoreAccepted ||= !/^(Unknown scores parameter |Values for scores:)/.test(next);
                 } else if (answer || missing
                     || (name==='statushilites' && env.statusDurationReset())) toggles[name]=true;
             }
@@ -108,6 +113,8 @@ export function menuToggles(env,{commandContext,history}) {
             }
         }
     }
+    if (scoreAccepted) toggles.scores=true;
+    else if (scoreAccepted===false) delete toggles.scores;
     // Closing a menu clears redraw requests even if no option changed.
     const repeat=commandContext.repeatCommand;
     // Closing the compact menu restores give_opt_msg. A menu prefix opens the full menu instead.
