@@ -6,6 +6,14 @@ import { createSession, importLivesnap } from '../phase2-adapter.mjs';
 const load = async path => JSON.parse(await readFile(new URL('../phase2/example/'+path, import.meta.url)));
 const example = await load('session.json');
 const base = await load('base.livesnap.json');
+for (const [table,key,phrase] of [
+    ['objectDefinitions','aklys','silver bell'],
+    ['appearanceDefinitions','scroll appearance: ABRA KA DABRA','thonged club'],
+]) {
+    const record = structuredClone(base);
+    record.game.parts.global.staticOverlays[table][key].unidentifiedDescription = phrase;
+    await assert.rejects(importLivesnap(record), /Invalid Livesnap appearance/);
+}
 {
     const record = structuredClone(base);
     const parts = [record.game.parts.global, record.game.parts[record.game.manifest.currentLevel]];
