@@ -466,7 +466,7 @@ export function readOptions(env, extensions, toggles) {
         }
         if(extensions){
             const stock=[], moved=[], missing=[];
-            let passedExisting=false, needsOrder=false;
+            let passedExisting=keys[0]===32 && !active.has(32), needsOrder=false;
             for(const [key,at] of active){
                 const change=tracked.get(key);
                 const assigned=view.getUint8(at+fields.userbind.offset) && pointer(at+fields.cmd.offset);

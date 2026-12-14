@@ -54,6 +54,13 @@ for(const param of ['show(time)','time)','(time','café','☾','é'.repeat(15),'
     assert.ok(options().commandBindings.some(b=>b.key===entry.key&&b.command===entry.command));
     assert.ok(old());
 }
+// A layout reset can leave an empty Space slot ahead of a new alias.
+writeOptions(env,{...flags,directionKeyLayout:'numeric keypad',commandBindings:[binding('L','search')]});
+env.resolve('update_rest_on_space')();
+const order={};
+readOptions(env,order);
+assert.deepEqual(order['org.nethack.binding-order']?.keys.slice(0,2),[32,76]);
+assert.ok(old());
 // Even the only remaining binding can have a missing parameter.
 for(let key=1;key<256;key++)if(key!==126)bind(key,'nothing');
 bind(126,'toggle()');
