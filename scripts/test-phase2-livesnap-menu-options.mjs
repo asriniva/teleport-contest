@@ -449,6 +449,19 @@ for (const enabled of [true,false]) {
         await assert.rejects(importLivesnap(saved),/Invalid Livesnap tty options/);
     } finally { await session.close(); }
 }
+for (const binding of ['', 'BIND=~:toggle(undo)']) {
+    const {session}=await createSession({...base.config,nethackrc:base.config.nethackrc+'\n'+binding+'\n'});
+    let copy;
+    try {
+        for (const k of ' O\x1bs') await session.step(k);
+        const saved=await session.exportLivesnap();
+        assert.equal(!!saved.game.parts.global.extensions['org.nethack.map-options'],!!binding);
+        copy=(await importLivesnap(saved)).session;
+        assert.deepEqual(await copy.exportLivesnap(),saved);
+        for (const k of binding ? '~' : 'O\x1b\x1a#redo\n')
+            assert.deepEqual(await copy.step(k),await session.step(k));
+    } finally { await copy?.close(); await session.close(); }
+}
 for(const enabled of [true,false]){
     const config={...base.config,nethackrc:base.config.nethackrc+'\nOPTIONS='+(enabled?'':'!')+'bgcolors\nBIND=~:toggle(bgcolors)\n'};
     const {session}=await createSession(config);
