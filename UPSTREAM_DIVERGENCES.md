@@ -1,5 +1,11 @@
 ## Active Phase II profile and validation
 
+**Paging through single-choice tty menus.** Workspace `js/nethack/window-system.js:readMenuChoice` now retains the existing tty input continuation for multi-page PICK_ONE menus outside character selection. On 7387098b, reading inventory page two, returning to page one and closing the window each rewound the command and processed earlier page keys again. The existing continuation preserves the menu items and copies the two response arrays off the C stack. Page changes now resume that menu. Completing a choice still returns through the command replay path. Character selection and single-page PICK_ONE keep their previous behavior. The change is in recorder input handling. Upstream C, terminal capability selection, shadow recording, terminal emulation and save serialization are unchanged.
+
+Nine C recordings matched all 3,352 screens and cursors and 37,764 ordered RNG calls, covering paging, search, edited quantities, item selection and cancellation. Seven menu paths had identical observation and save hashes on parent and change, including Undo and Redo. All 91 local Linux C recordings matched across 102 segments, 8,560 observations, 348,279 RNG calls and 239 animation frames, both in ordinary play and with 572 inserted Search/Undo detours. The across-recording harness used the swapped undo key in the overflow number-pad case. The full Undo and menu-options suites and all four public worked-example segments passed.
+
+In fresh Darwin Node 25.6 processes with a 768 MiB heap, 30 inventory items and 250 retained moves, 64 inventory visits plus redraws and counted Undo/Redo took 10.10 and 9.92 CPU seconds on the parent and 5.75 and 6.15 with this change (parent/change/change/parent order) when paging forward and back before Escape. Paging with Space twice took 7.52/5.35/5.18/7.00 CPU seconds. Immediate Escape took 3.81/3.26/3.10/3.30. Other suites ran concurrently. Private timing and score impact are unverified.
+
 - **Cancelling a repeated extended command** (`phase2-adapter.mjs`,
   `scripts/test-phase2-undo.mjs`). Upstream parse consumes the first
   count unit and moveloop decrements multi before each repeat. Phase II
