@@ -243,9 +243,9 @@ export function readHistory(env, extensions = {}, screen) {
     if(indices[0]===cursor)out.oldestAtNextWrite=true;
     const recall=Number(w.maxcol), offset=recall<0 ? -recall : (cursor-recall+capacity)%capacity;
     if(offset)out.messageRecallOffset=Math.min(offset,messages.length);
-    const pending=env.memory.readString(G('gt').toplines.address), move=owner.toplHistory.pendingMove;
-    if(pending)out.pendingMessage={text:historyText(pending,'pendingMessage'),...move!=null&&{move}};
-    else if(owner.toplHistory.emptyPending)out.pendingMessage={...owner.toplHistory.emptyPending};
+    const text=env.memory.readString(G('gt').toplines.address), {pending}=owner.toplHistory;
+    if(text)out.pendingMessage={text:historyText(text,'pendingMessage'),...pending?.move!=null&&{move:pending.move}};
+    else if(pending?.text==='')out.pendingMessage=pending;
     const prev=env.memory.readString(G('gp').prevmsg.address);
     if(prev)out.repeatSuppressionMessage=historyText(prev,'repeatSuppressionMessage');
     const i=G('iflags','struct instance_flags');
@@ -480,8 +480,7 @@ export function writePresentation(env, presentation, global, writeSlot) {
         if(bytes.length>=buffer.length)throw Error('Message exceeds native buffer');
         m.writeString(buffer.address,bytes);
     }
-    storage.emptyPending=h.pendingMessage?.text==='' ? h.pendingMessage : undefined;
-    storage.pendingMove=storage.emptyPending ? null : h.pendingMessage?.move??null;
+    storage.pending=h.pendingMessage;
     if(h.versionInformationInitialized)env.resolve('get_lua_version')();
     owner.chronicle.splice(0,owner.chronicle.length,...(h.gameLog??[]).map((e,i)=>({
         turn:BigInt(e.move),text:historyBytes(e.text,'gameLog:'+i),flags:(e.attributes??[]).reduce((bits,key)=>bits|BigInt(enums.gameLogAttribute.find(a=>a.key===key).cValue),0n)})));
