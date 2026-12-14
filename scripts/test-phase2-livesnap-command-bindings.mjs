@@ -230,6 +230,7 @@ for(const param of ['', '(null)']){
     } finally {await session.close();await copy?.close();}
 }
 for(const [layout,key,command,edits,next] of [
+    ['vi','H','nothing','Oba\x1b','b\x1b'+bindMenu+'H:zap\n '],
     ['phone keypad with pc compatibility','h','nothing','Oba\x1b'+bindMenu+'h:nothing: unbind\n \x1bObe\x1b','e\x1b'+bindMenu+'h:help\n \x1bObf\x1bObc'],
     ['numeric keypad','M-1','nothing','Oba\x1b','a\x1b'+bindMenu+'\xb1:search\n '],
     ['numeric keypad','4','nothing','Obb\x1b','a\x1b'+bindMenu+'4:search\n '],
