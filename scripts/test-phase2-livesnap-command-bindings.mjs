@@ -243,6 +243,7 @@ for(const param of ['', '(null)']){
     } finally {await session.close();await copy?.close();}
 }
 for(const [layout,key,command,edits,next] of [
+    ['vi','z','wait','Obf\x1b'+bindMenu+'z:search\n \x1bObb\x1b'+bindMenu+'z:wait:\n \x1b','a'],
     ['vi with y-z swap','y','search','Obb\x1b'+bindMenu+'y:zap:\n \x1b','f'],
     ['phone keypad','M-2','nothing',bindMenu+'\xb2:search\n \x1bObe\x1b','e\x1b'+bindMenu+'\xb2:inventory\n '],
     ['numeric keypad','N','nothing','Oba\x1b'+bindMenu+'N:search\n \x1bObb\x1b','a'],
@@ -550,6 +551,21 @@ console.log('Livesnap command overrides, menu and special keys, unbinding, check
         assert.equal(prompt.phase,'prompt');
         assert.deepEqual(again.step('\x19'),prompt);
     } finally {await session.close();await copy?.close();await again?.close();}
+}
+// With Undo off a released Ctrl-Z must still search after reloading.
+{
+    const input=structuredClone(record);
+    input.settings.historyEnabled=false;
+    Object.assign(input.game.parts.global.gameplayFlags,{directionKeyLayout:'vi with y-z swap',commandBindings:[binding('^Y','search')]});
+    const {session}=await importLivesnap(input);
+    let copy;
+    try {
+        play(session,'Obb\x1b'+bindMenu+'\x1a:wait:\n \x1b'+bindMenu+'\x19:nothing: unbind\n \x1b'+bindMenu+'\x1a:search\n \x1bObf\x1bObb\x1b');
+        const saved=await session.exportLivesnap();
+        assert.deepEqual(saved.game.parts.global.gameplayFlags.commandBindings,[binding('^Z','search')]);
+        ({session:copy}=await importLivesnap(saved));
+        assert.deepEqual(copy.step('\x1a'),session.step('\x1a'));
+    } finally { await session.close();await copy?.close(); }
 }
 // A cleared northwest binding still participates in the next Y/Z swap.
 for(const [key,partner,press] of [['y','z','y'],['Y','Z','Y'],['^Y','^Z','\x19']]) {

@@ -373,17 +373,10 @@ export function readOptions(env, extensions, toggles) {
             if(cmd && nonDefault(byte,cmd) && !view.getUint8(at+fields.userbind.offset) && tracked.get(byte)?.command!==cmd)
                 tracked.set(byte,{command:cmd});
         }
-        // A fresh keypad or swapped layout leaves the three vi northwest keys unbound.
-        // A previous y/z swap can leave the z commands on those keys instead.
-        if(i.num_pad || (i.num_pad_mode&1))for(const byte of northwestKeys){
+        // The live Y/Z command can differ from its last assignment after a layout swap.
+        for(const byte of [...northwestKeys,...zKeys])if(emptyDirection(i,byte)){
             const at=active.get(byte), command=at && pointer(at+fields.cmd.offset);
-            if(command)tracked.set(byte,{command});
-        }
-        // Releasing a Y/Z backup can also replace the normal z command after a later rebind.
-        if(i.num_pad || !(i.num_pad_mode&1))for(const byte of zKeys){
-            const at=active.get(byte), command=at && pointer(at+fields.cmd.offset);
-            if(command && !view.getUint8(at+fields.userbind.offset) && view.getUint8(command+commandFields.key.offset)!==byte
-                && tracked.get(byte)?.command!==command)tracked.set(byte,{command});
+            if(command && view.getUint8(command+commandFields.key.offset)!==byte)tracked.set(byte,{command});
         }
         for(const [byte] of env.alternateCommandBindings??[])
             if(!active.has(byte))tracked.set(byte,{});

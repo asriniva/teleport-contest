@@ -1,5 +1,11 @@
 ## Active Phase II profile and validation
 
+**Reselected and released Y/Z commands.** In workspace `js/nethack/commands.js`, retain a reselected Y/Z assignment, including uppercase and control keys, if the command belongs to a different default key. A layout swap can make a custom command the original. In `js/nethack/livesnap-options.js` use the same export loop for both sets of keys outside movement, recording the live nondefault command independently of edit history. This resolves the Ctrl-Z regression in the previously rejected history-only change. No change to C, build settings or schema. Earlier saves can lack this information.
+
+The new tests in `scripts/test-phase2-livesnap-command-bindings.mjs` cover reselecting Wait on z through reload, Search, Undo and Redo, and pressing Ctrl-Z with Undo off after releasing Search. The former failed on 98fbd2f2. The latter caught the intermediate history-only implementation restoring Suspend. Three recordings from the inherited contest-patched Darwin C build matched 393 screens, 8,394 ordered draws and zero animation frames. JS additionally reloaded at eight boundaries and checked Search, Undo, Redo and Undo at six. The worked example passed.
+
+In temporary comparisons of 1,200 randomized Y/Z routes, two metadata mismatches on 98fbd2f2 fell to zero. All 1,944 targeted routes and 4,800 keypad routes matched. Across 2,100 mixed routes, dispatch matched and metadata differences fell from seven to five, involving Space and keypad edits. These are local checks only.
+
 **Reselecting keypad Y after a vi Y/Z swap.** Workspace `js/nethack/commands.js` keeps a nonzero keypad assignment for y, Y or Ctrl-Y when the player chooses its current command again. A prior layout swap can leave a Z command there. Discarding the last edit made Livesnap import invent assignment history. Existing saves missing it can still be ambiguous. No C, build or schema changes.
 
 The new menu case in `scripts/test-phase2-livesnap-command-bindings.mjs` failed on 9ffd29a7. It selects Zap on y, reloads, changes layout and checks complete saves through Search, Undo and Redo. A fresh inherited contest-patched Darwin C recording matched all 92 screens, 2,798 ordered random draws and zero animation frames. JS additionally reloaded and checked Search, Undo, Redo and Undo at three boundaries.
