@@ -63,6 +63,7 @@ async function checkBuilderHistory(lateListener) {
         }
         export const levels = {oracle: async api => {
             await api.des.level_init({style:'solidfill', fg:'.', lit:1});
+            await api.des.level_flags('noflip');
             await api.des.stair('up', 3, 3);
             await api.des.stair('down', 5, 5);
             const outside = api.selection.area(9, 8, 9, 8);
@@ -84,7 +85,11 @@ async function checkBuilderHistory(lateListener) {
             const sack = await api.des.object({id:'sack', x:10, y:8, contents:async () => {
                 child = (await api.des.object({id:'carrot'})).oid;
             }});
-            const blob = await api.des.monster({id:'acid blob', x:12, y:8, asleep:true});
+            const blob = await api.des.monster({id:'acid blob', x:12, y:8, asleep:true, inventory:async () => {
+                const first = await api.des.object({id:'gold piece',quantity:11});
+                const second = await api.des.object({id:'gold piece',quantity:13});
+                api.state.set('coins',[first.quantity,second.oid,second.quantity]);
+            }});
             fingerprint = [roll, sack.oid, child, blob.mid];
             api.state.set('built', fingerprint);
             api.state.set('visits', (api.state.get('visits') ?? 0) + 1);
@@ -121,6 +126,11 @@ async function checkBuilderHistory(lateListener) {
         assert.ok(roll >= 0 && roll < 101);
         assert.deepEqual(objects['object:' + sack].contents, ['object:' + carrot]);
         assert.equal(monsters['monster:' + blob].species, 'acid blob');
+        const [first, second, count] = state(built).coins;
+        assert.equal(first, 11);
+        assert.deepEqual(monsters['monster:' + blob].inventory, ['object:' + second]);
+        assert.equal(count, 24);
+        assert.equal(objects[monsters['monster:' + blob].inventory[0]].quantity, '24');
         await forge.session.step('\x1a');
         assert.deepEqual(await forge.session.exportLivesnap(), start);
         for (const key of '#redo\n') await forge.session.step(key);
