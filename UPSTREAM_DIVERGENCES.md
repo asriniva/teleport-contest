@@ -1,5 +1,38 @@
 ## Active Phase II profile and validation
 
+**Quendor checkpoint spacing.** In workspace `phase2-adapter.mjs`,
+`rememberCommand` targets a module checkpoint every four moves instead
+of seven, retaining the existing minimum of twelve intervals. At history
+limits 100 and 250 this changes the targets from 15 and 36 intervals to
+25 and 63. Rebuilding an earlier command can replay fewer moves before
+accepting a branch or the Redo editor. Base spacing, player history limits,
+public save format, pristine C and inherited recorder patches are unchanged.
+
+On Darwin Node 25.6.0, two alternating sets of 14 rewind depths after
+250 Quendor redraws took 450 and 539 ms to enter and complete Redo on
+3a8711e6, 293 and 389 ms at four moves, and 397 and 384 ms at five.
+Individual depths can be slower. Testing every depth at limits 100 and 250
+matched the original observation and final save digests. Command reads
+before the last input fell from 369 to 235 and 967 to 606 respectively.
+The six-branch floor travel test matched direct play at 222 observations
+and 30 saves. With V8 old space limited to 624 MiB, peak RSS rose from
+908,000 to 912,176 KiB. Step and export time went from 57.62 to 54.74 s
+in this pair under concurrent load. No hosted timing gain is established.
+
+Discarded two WINTTY experiments in the workspace port and native copy.
+Sharing the graphics mode between glyph and byte output and masking the
+shadow character directly matched 32,768 synthetic byte comparisons.
+Rotating the launch order across original, mask-only and combined trials
+made the first session fastest each time. Neither change is retained.
+
+The full Undo suite and 44 Linux C recordings passed over 3a8711e6
+(11,405 screens, 805,880 ordered draws, 1,423 animation frames). After
+integrating e759f92d, the tutorial handoff including Undo and rejection
+of out-of-range return moves and all four worked-example segments passed.
+
+On f2342451 with the spacing change, all four example segments passed
+and the 14-depth observation and save digest matched again.
+
 **Move numbers in saved history.** The workspace importer in `js/nethack/livesnap-import.js` checks the signed 64-bit range for moves in the committed messages, pending message, game log, returning-weapon and elemental-siege message cooldowns, and cannibalism check. On `e759f92d`, importing 9223372036854775808 wrapped all three gameplay counters to -9223372036854775808 and re-exported the out-of-range value in all three message and log locations. The regression in `scripts/test-phase2-livesnap.mjs` checks overflow in both directions at all six locations. On both public saves, the two exact limits and nullable message moves survived import, Undo and Redo. The chronicle displayed both limiting turn numbers correctly. The full Livesnap suite and all four worked-example segments passed. Neither pristine C nor the inherited contest-patched recorder changed.
 
 Four existing Linux C routes matched 186 screens and 8,137 ordered draws. A fresh two-segment Darwin C recording matched another 101 screens and 1,965 draws across annotation, the chronicle, save and resume, with JS adding three rewind and reload checks. Neither set emitted animation frames. The first fresh recording lacked its save directory and exercised a C filesystem error. The rerun used a writable save directory and verified the resume. On the public Quendor save, lever routes with and without hallucination matched direct controls through Undo, Redo, branching and reload at history limits 3, 17 and 100. The hallucination route acknowledged its extra message prompt before exporting. The latest published grade still covers `f0c984a4` at 81.4249/100. Private coverage of these history fields is unknown.
