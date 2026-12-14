@@ -6,7 +6,7 @@ import { createSession, importLivesnap } from '../phase2-adapter.mjs';
 
 const base=JSON.parse(await readFile(new URL('../phase2/example/base.livesnap.json',import.meta.url)));
 // Farlook writes one DEC byte before the description. Recall uses it even after --More--.
-for(const keys of [';  hh.',';  kk.',';  l. ']){
+for(const keys of [';  hh.',';  hh.s',';  kk.',';  l. ']){
     const {session}=await importLivesnap(base);
     let copy;
     try{

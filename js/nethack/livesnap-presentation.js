@@ -190,9 +190,14 @@ function historySpelling(env,G,text,extension,line) {
         const shown=line?.slice(1)===text.slice(1) ? decBytes.get(line[0]) : undefined;
         let symbol=shown && (shown.charCodeAt(0)|128);
         if(!symbol){
-            const first=text.slice(9).split(/ or | \(|\n/,1)[0].replace(/^(?:an?|the) /,'');
+            // pager.c lists the monster interior first when a map glyph doubles as a swallow symbol.
+            const body=text.slice(9), terrain=body.replace(/^the interior of a monster or /,'');
+            const first=terrain.split(/ or | \(|\n/,1)[0].replace(/^(?:an?|the) /,'');
+            const symbols=G('gs').showsyms, {S_sw_tl,S_sw_br}=layouts.pager;
+            const interior=body!==terrain && Array.from(symbols).slice(S_sw_tl,S_sw_br+1);
             for(const [i,row] of defsyms.entries())if(first && first===row.explanation){
-                const ch=G('gs').showsyms[i];
+                const ch=symbols[i];
+                if(interior && !interior.includes(ch))continue;
                 if(symbol!=null && symbol!==ch)return bytes;
                 symbol=ch;
             }
