@@ -648,6 +648,23 @@ for (const field of ['weight', 'nutritionRemaining']) {
         finally { await session.close(); }
     }
 }
+{
+    const record = structuredClone(base), level = record.game.manifest.currentLevel;
+    const monster = record.game.parts[level].entities.monsters['monster:14'];
+    for (const residue of [{unknown:1}, {mstate:1024}, {mstate:2**32}, {mstate:0x10000010}]) {
+        monster.unmodeledState = residue;
+        await assert.rejects(importLivesnap(record), /monster state bits/);
+    }
+    monster.unmodeledState = {mstate:0x10000000};
+    const {session} = await importLivesnap(record);
+    try {
+        await session.step('s');
+        await session.step('\x1a');
+        const restored = (await session.exportLivesnap()).game.parts[level].entities.monsters[monster.id];
+        assert.deepEqual(restored.unmodeledState, monster.unmodeledState);
+        assert.deepEqual(restored.transitState, monster.transitState);
+    } finally { await session.close(); }
+}
 for (const [type, field] of [['dagger','enchantment'], ['wand of light','charges'], ['food ration','spe']]) {
     const record = structuredClone(base), item = record.game.parts.global.entities.objects['object:51'];
     item.type = type;

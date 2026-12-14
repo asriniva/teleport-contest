@@ -528,7 +528,11 @@ function monsterState(env, c, row, writing, chainKind='floor', commandContext) {
         const bits={floor:0,following:0,detached:1,deleted:2,migrating:4,limbo:12};
         state=bits[row.placement];
         for(const [key,mask] of Object.entries(transitBits))if(row.transitState?.[key])state|=mask;
-        c.mstate=BigInt(row.unmodeledState?.mstate??state);
+        const residue=row.unmodeledState, raw=residue?.mstate??state;
+        // monst.h reserves bits 0..9 and the three terrain-effect bits.
+        if (residue && (Object.keys(residue).some(key=>key!=='mstate') || (raw & 0x700003ff)!==raw
+            || ((raw^state)&0x1f0))) unsupported('monster state bits');
+        c.mstate=BigInt(raw);
         c.migflags=row.speciesLeftovers?8192n:0n;
     }else{
         for(const [key,mask] of Object.entries(transitBits))if(state&mask)row.transitState[key]=true;
