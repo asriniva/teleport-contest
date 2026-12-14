@@ -420,6 +420,7 @@ for (const [pattern, text, matches] of [
   ['^(a{1,2}){2}\\1$', 'aaa', false], ['^(a{1,2}){2}\\1$', 'aaaa', true],
   ['^a d(.{1,2}){0,2}\\1er$', 'a dagger', false], ['^a d(.{1,2}){0,2}\\1er$', 'a daagger', true],
   ['^(a{1,2}){2,}\\1$', 'aaa', false], ['^(a{1,2}){2,}\\1$', 'aaaa', true],
+  ['^a?(a{1,2}){2,}\\1$', 'aaaa', false], ['^a?(a{1,2}){2,}\\1$', 'aaaaa', true],
   ['d.?(.{1,2}){2}\\1er', 'a dagger', false], ['d.?(.{1,2}){2}\\1er', 'a daaagger', true],
   ['^a d.?(.{1,2}){2}\\1er$', 'a daagger', false], ['^(abba|)(.{1,2}){2}\\2$', 'abbaba', true],
   ['^Marker$.', 'Marker\nSecond', true], ['^Marker$', 'Marker\nSecond', false],

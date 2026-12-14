@@ -715,7 +715,7 @@ function matchBackreferences(root, bytes, flags, emptyGroups, emptyBoundary = fa
         if (count >= node.min) {
           for (const [key, state] of states) {
             if (node.max < 0 && next.has(key)) states.delete(key);
-            else if (node.child.kind === 'capture' && (duplicatedRun || (count === overlapCount && state.pos <= overlapEnd) || (count > node.min && count < node.max)
+            else if (node.child.kind === 'capture' && (duplicatedRun || ((node.max < 0 || count === node.max) && state.pos <= overlapEnd) || (count > node.min && count < node.max)
                 || (splitRun && (count > 1 || singleStart && state.pos - state.captures[2 * node.child.group] >= 2 * run.min)))) {
               // glibc aliases directly nested captures. A partial optional copy supplies none of them.
               const captures = state.captures.slice();
