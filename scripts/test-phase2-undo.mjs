@@ -705,6 +705,20 @@ for (const [record, padding] of [[quendor,'\x12'], [baseRecord,'#foo\n']]) {
     } finally { await session.close(); await control.close(); }
 }
 {
+    const {session}=await start({nethackrc:config.nethackrc+'\nOPTIONS=!tips,!verbose,autodescribe\nMSGTYPE=hide "You are already here"\n'});
+    try {
+        play(session,'_.');
+        const saved=await session.exportLivesnap();
+        assert.ok(!saved.game.manifest.requirements?.includes('org.nethack.travel-cursor'));
+        const {session:copy}=await importLivesnap(saved);
+        try {
+            const cursor=play(copy,'\x14hh');
+            assert.deepEqual(cursor,play(session,'\x14hh'));
+            assert.match(cursor.screen.cells[0].map(cell=>cell.ch).join(''),/wall \(no travel path\)/);
+        } finally { await copy.close(); }
+    } finally { await session.close(); }
+}
+{
     const options={nethackrc:config.nethackrc+'\nOPTIONS=!tips,!verbose,autodescribe,msg_window:combination,msghistory:20\n'};
     const {session:on}=await start(options), {session:off}=await start(options), key='org.nethack.travel-cursor';
     try {
