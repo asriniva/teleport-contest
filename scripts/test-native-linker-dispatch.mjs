@@ -9,6 +9,11 @@ const legacy=value=>{assert.equal(C,moduleContext);env.transport.stackAlloc(16);
 const entry=env.register('_dispatch',{_native_dispatch_probe:native,_legacy_dispatch_probe:legacy},moduleContext,{initialize(){assert.equal(C,moduleContext);env.transport.stackAlloc(16);initialized++;}});
 const resolved=env.resolve('_native_dispatch_probe');assert.equal(initialized,0);
 assert.equal(env.services._native_dispatch_probe.nativeEntry,native);assert.equal(initialized,0);
+// The native stack retains its first chunk. Check cursor restoration as well as allocation count.
+const mark=env.transport.stackSave();
+env.transport.stackAlloc(16);
+env.transport.stackRestore(mark);
+const position=env.transport.stackPosition();
 const object={address:16},live=env.memory.live.size;
 withCEnvironment(marker,()=>{
  assert.equal(env.services._native_dispatch_probe(object),object);assert.equal(initialized,1);assert.equal(scopes,1,'only initialization opens a C scope');
@@ -22,7 +27,7 @@ withCEnvironment(marker,()=>{
  const asyncValue=()=>({then(){}});asyncValue.nativeDirect=true;entry.namespace._native_dispatch_probe=asyncValue;
  assert.throws(()=>resolved(0),{name:'TypeError',message:'C calls must be synchronous'});assert.equal(C,marker);
 });
-assert.equal(env.memory.live.size,live);assert.equal(C,undefined);
+assert.equal(env.transport.stackPosition(),position);assert.equal(env.memory.live.size,live);assert.equal(C,undefined);
 let prepared=0;const preparation=v=>{assert.equal(C,moduleContext);return v;};preparation.nativeDirect=true;
 env.register('_prepared',{_prepared_native_probe:preparation},moduleContext,{prepareArgs(_name,args){prepared++;return[args[0]+2];}});
 withCEnvironment(marker,()=>assert.equal(env.services._prepared_native_probe(3),5));assert.equal(prepared,1);
@@ -30,5 +35,5 @@ let retries=0;env.register('_retry',{_retry_native_probe:native},moduleContext,{
 withCEnvironment(marker,()=>{assert.throws(()=>env.services._retry_native_probe(object),/retry initialization/);assert.equal(env.services._retry_native_probe(object),object);});assert.equal(retries,2);
 env.register('_deferred',{},moduleContext);env.deferFunctions('_deferred',{_deferred_native_probe:native});
 withCEnvironment(marker,()=>assert.equal(env.resolve('_deferred_native_probe')(object),object));
-assert.equal(C,undefined);assert.equal(env.memory.live.size,live);
+assert.equal(C,undefined);assert.equal(env.transport.stackPosition(),position);assert.equal(env.memory.live.size,live);
 console.log(JSON.stringify({passed:true,directServiceResolveAndCall:true,lazyInitialization:true,dynamicReplacement:true,legacyBoundaries:true,preparedArguments:true,synchronousResults:true,exceptions:true,retry:true,deferredOwnership:true}));

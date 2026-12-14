@@ -1,3 +1,4 @@
+import {createScalarAdapter} from '../js/c-runtime/adapter-factories.js';
 import assert from 'node:assert/strict';
 import {CMemory,address} from '../js/c-runtime/index.js';
 import {descriptorArray,writeDescriptor,readIntegerCell,writeIntegerCell,narrowInteger,defineScalarField,defineScalarValue,definePointerField,initializeRecord,scalarMethod,typeSize,formatShape,indexedArray,pointerSequence} from '../js/c-runtime/adapter-memory.js';
@@ -50,4 +51,19 @@ const initializerWrites=[];
 memory.memset(aggregate,0xaa,8);
 initializeRecord(address,services,sizeof,(p,t,v)=>{initializerWrites.push([p-aggregate,v]);view()['set'+t.scalar](p,v,true);},(t,k)=>descriptions[k],{setBit(){throw new Error('Unexpected bitfield');}},v=>v,aggregate,aggregateType,{number:123,values:[7,-8]});
 assert.deepEqual(initializerWrites,[[0,123],[4,7],[6,-8]]);assert.equal(view().getInt32(aggregate,true),123);assert.equal(view().getInt16(aggregate+6,true),-8);
+for (const profile of ['cached-fields','signed-enum']) {
+    let heap = new Uint8Array(64);
+    const {env} = createScalarAdapter({heap:()=>heap},{},{schema:{},globals:[]},Number,{profile});
+    const first = env.cell(16,'int'), second = env.cell(20,'int'), unsigned = env.cell(16,'unsigned');
+    first.value = -1;
+    second.value = 42;
+    assert.equal(unsigned.value, 0xffffffff);
+    assert.equal(first.value, -1);
+    heap = heap.slice();
+    unsigned.value = 7;
+    assert.equal(first.value, 7);
+    assert.equal(second.value, 42);
+    assert.equal(new DataView(heap.buffer).getInt32(16,true), 7);
+    assert.deepEqual(Object.keys(first), ['address','value']);
+}
 console.log('PASS: shared descriptor-adapter profile: nested/cache/unchecked pointer arrays, growth, integer cells/narrowing, overlap copies and instance-local cache identities.');
