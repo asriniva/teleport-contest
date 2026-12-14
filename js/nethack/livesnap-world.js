@@ -139,8 +139,8 @@ export function transferWorld(environment, saved, extensions) {
                 obj.oc_prob = overlay.generationProbability;
                 if (obj.oc_prob !== overlay.generationProbability) throw Error('Invalid Livesnap generation weight for '+slot.key);
                 // Early v1 used "none" for both zero and NODIR.
-                const dir = spell && overlay.directionBehavior==='none'
-                    ? Number(obj.oc_dir!==0) : directions.indexOf(overlay.directionBehavior);
+                const dir = spell && overlay.directionBehavior==='none' && obj.oc_dir<=1
+                    ? obj.oc_dir : directions.indexOf(overlay.directionBehavior);
                 if(dir<0)throw Error('Invalid Livesnap direction for '+slot.key);
                 obj.oc_dir = dir;
             }

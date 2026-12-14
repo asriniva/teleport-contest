@@ -2164,6 +2164,8 @@ for (const damage of [
     record => { record.game.parts.global.hero.equipment.primaryWeapon.$ref = '#/entities/objects/object:99999'; },
     record => { record.game.manifest.requirements = ['missing']; },
     record => { record.game.parts.global.staticOverlays.objectDefinitions['wand of light'].directionBehavior='piercing'; },
+    record => { record.game.parts.global.staticOverlays.objectDefinitions['wand of striking'].directionBehavior='none'; },
+    record => { record.game.parts.global.staticOverlays.objectDefinitions['spellbook of fireball'].directionBehavior='none'; },
     record => { record.game.parts.global.staticOverlays.objectDefinitions['food ration'].directionBehavior='whacking'; },
     record => { record.game.parts.global.staticOverlays.objectDefinitions.quarterstaff.generationProbability=65536; },
     record => { const t=record.game.parts.global.staticOverlays.objectDefinitions; t.unknown=t.quarterstaff; },

@@ -1,5 +1,18 @@
 ## Active Phase II profile and validation
 
+- **Legacy Livesnap directions.** In `js/nethack/livesnap-world.js`,
+  `transferWorld` migrates wand and spellbook `none` only for initialized
+  zero or NODIR, as specified by `phase2/state/FIELDS.md`. Previously every
+  nonzero direction became NODIR. IMMEDIATE and RAY now reject that legacy
+  spelling. Explicit directions are unchanged. Added both rejection cases
+  to `scripts/test-phase2-livesnap.mjs`. The focused invalid-overlay checks,
+  both valid legacy cases, the worked example and a separate-session
+  21-boundary Undo/Redo comparison across naming and level travel passed.
+  Before editing, five local recordings from the inherited contest-patched
+  C recorder matched 1,370 observations through 173 reloads, with identical
+  saves to uninterrupted JS. Neither pristine nor patched C changed.
+  Full suites and hidden scoring remain unverified for this revision.
+
 **Self-referencing Livesnap appearances.** Workspace `js/nethack/livesnap-world.js` now treats only null or omitted descriptionSource as the entry's own appearance, as specified in `phase2/state/FIELDS.md`. An explicit source must resolve to a different slot. On b03a2e7b, both the Amulet of Yendor and the EIRIS SAZUN IDISI scroll appearance could point to themselves, and the next export silently dropped the source. The new cases in `scripts/test-phase2-livesnap.mjs` reject both and check explicit null against the omitted default. This does not impose a unique source across entries. Gem redirections can reuse a source. No change to C, schema or build settings.
 
 The focused appearance cases and four worked-example segments passed, including saves with exchanges between named and appearance-only slots. These tests do not establish private validation coverage.
