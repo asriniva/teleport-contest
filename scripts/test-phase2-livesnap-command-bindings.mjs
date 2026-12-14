@@ -243,6 +243,7 @@ for(const param of ['', '(null)']){
     } finally {await session.close();await copy?.close();}
 }
 for(const [layout,key,command,edits,next] of [
+    ['vi with y-z swap','y','search','Obb\x1b'+bindMenu+'y:zap:\n \x1b','f'],
     ['phone keypad','M-2','nothing',bindMenu+'\xb2:search\n \x1bObe\x1b','e\x1b'+bindMenu+'\xb2:inventory\n '],
     ['numeric keypad','N','nothing','Oba\x1b'+bindMenu+'N:search\n \x1bObb\x1b','a'],
     ['numeric keypad','h','cast','Oba\x1b'+bindMenu+'h:wait\n \x1bObb\x1b'+bindMenu+'h:search\n \x1b','a'],

@@ -66,7 +66,7 @@ export function enableCommands(environment, layouts) {
         // In either case the new binding may be out of stock order until removed.
         const moved = command && (prior?.moved || (!previous && original)
             || (!active && environment.alternateCommandBindings?.has(key)));
-        if (original === command && !moved) changes.delete(key);
+        if (original === command && !moved && !(command && layout === 'keypad' && [25,89,121].includes(key))) changes.delete(key);
         else changes.set(key, {original, command, layout, ...(moved && {moved:true})});
     };
     nativeStateFor(environment).repeatCommands = group.services.repeatCommands;
