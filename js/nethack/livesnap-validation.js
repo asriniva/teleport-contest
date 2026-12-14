@@ -311,12 +311,13 @@ export function validateReferences(manifest,parts) {
         if(owner!==global && (Object.hasOwn(value,bindingBytesExtension) || Object.hasOwn(value,rulePatternExtensions.messageRules) || Object.hasOwn(value,rulePatternExtensions.autopickupExceptions)))
             throw TypeError('Invalid Livesnap rule pattern owner');
         if (Object.hasOwn(value,bindingOrderExtension)) {
-            const state=value[bindingOrderExtension], keys=state?.keys, stock=state?.stock, moved=state?.moved;
+            const state=value[bindingOrderExtension], stock=state?.stock, moved=state?.moved;
+            const compact=state?.missing && Object.keys(state).length===1, keys=compact?state.missing:state?.keys;
             if(owner!==global || !Array.isArray(keys) || (!Object.hasOwn(value,coveredBindingsExtension) && !stock && !moved
                 && !global.gameplayFlags.commandBindings?.some(bind=>bind.command!=='nothing') && !restoredLayoutOrder(keys,global.gameplayFlags.directionKeyLayout))
                 || Object.keys(state).some(key=>!['keys','stock','moved','missing'].includes(key))
                 || [stock,moved,state.missing].some(list=>list!==undefined && (!Array.isArray(list) || !list.length || new Set(list).size!==list.length || list.some(key=>!keys.includes(key))))
-                || keys.length<2 || keys.length>255 || new Set(keys).size!==keys.length
+                || keys.length<(compact?1:2) || keys.length>255 || new Set(keys).size!==keys.length
                 || keys.some(key=>!Number.isInteger(key) || key<1 || key>255))
                 throw TypeError('Invalid Livesnap binding order');
         }

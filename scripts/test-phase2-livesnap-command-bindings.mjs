@@ -39,6 +39,13 @@ for(const param of ['show(time)','time)','(time','café','☾','é'.repeat(15),'
     assert.ok(options().commandBindings.some(b=>b.key===entry.key&&b.command===entry.command));
     assert.ok(old());
 }
+// Even the only remaining binding can have a missing parameter.
+for(let key=1;key<256;key++)if(key!==126)bind(key,'nothing');
+bind(126,'toggle()');
+const lone={};
+readOptions(env,lone);
+assert.deepEqual(lone['org.nethack.binding-order'],{missing:[126]});
+assert.ok(old());
 bind(254,'nothing');
 assert.deepEqual(options().commandBindings,[alternate]);
 bind(254,'inventory');
@@ -216,6 +223,7 @@ for(const param of ['', '(null)']){
     try {
         play(session,bindMenu+'~:toggle: toggle\n'+param+'\n \x1b');
         const saved=await session.exportLivesnap();
+        if(!param)assert.deepEqual(saved.game.parts.global.extensions['org.nethack.binding-order'],{missing:[126]});
         ({session:copy}=await importLivesnap(saved));
         assert.deepEqual(await copy.exportLivesnap(),saved);
         for(const k of 's\x1a#redo\n~')assert.deepEqual(copy.step(k),session.step(k));

@@ -443,7 +443,7 @@ export function readOptions(env, extensions, toggles) {
             }
             for(const [byte,change] of changes)if(affected.has(byte))remember('assignments',byte,nameOf(change.command),change);
         }
-        if(extensions && active.size>1){
+        if(extensions){
             const stock=[], moved=[], missing=[];
             let passedExisting=false, needsOrder=false;
             for(const [key,at] of active){
@@ -462,8 +462,9 @@ export function readOptions(env, extensions, toggles) {
                     stock.push(key);
             }
             // Rebinding an ordinary key after removing it moves it ahead of stock keys.
-            if(extensions[coveredBindingsExtension] || stock.length || moved.length || missing.length || needsOrder || restoredLayoutOrder(keys,out.directionKeyLayout))
-                extensions[bindingOrderExtension]={keys,...stock.length&&{stock},...moved.length&&{moved},...missing.length&&{missing}};
+            if(active.size>1 && (extensions[coveredBindingsExtension] || stock.length || moved.length || needsOrder || restoredLayoutOrder(keys,out.directionKeyLayout)))
+                extensions[bindingOrderExtension]={keys,...stock.length&&{stock},...moved.length&&{moved}};
+            if(missing.length)(extensions[bindingOrderExtension]??={}).missing=missing;
         }
     });
     for(const line of optionLines(env,'count_autocompletions','all_options_autocomplete')){
@@ -661,7 +662,7 @@ export function writeOptions(env,saved,extensions) {
                 }
             }
         }
-        if(order)restoreBindingOrder(env,G('gc').Cmd,new Set(order.keys),true,
+        if(order?.keys)restoreBindingOrder(env,G('gc').Cmd,new Set(order.keys),true,
             order.stock && new Set(order.stock),order.moved && new Set(order.moved));
         restoreBindingOrder(env,G('gc').Cmd,bytes);
         for(const {command,enabled} of saved.commandAutocompletions??[]){
