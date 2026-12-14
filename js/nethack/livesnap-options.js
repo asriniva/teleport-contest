@@ -37,6 +37,7 @@ export const directionBinding=byte=>byte===176 || viDirections.includes(byte) ||
 // Keep edits that the visible binding and keypad default cannot reconstruct.
 function keypadHistory(env,byte,layout,command,original){
     if(byte===176)return ['vi','keypad','pc meta-0'].includes(layout);
+    if(layout==='vi' && keypadDirections.includes(byte-128) && original)return true;
     if(!viDirections.includes(byte))return false;
     const stock=env.alternateCommandBindings?.get(byte)??0;
     return layout==='vi' || layout==='keypad' && (original!==stock || command===stock);
