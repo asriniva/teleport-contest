@@ -17,9 +17,10 @@ export const mapOptionsExtension = 'org.nethack.map-options';
 const disclosures=['inventory','attributes','vanquished','genocided','conduct','overview'];
 const policyKeys='ny?+-#', policies=['prompt no','prompt yes','prompt choose order','always','never','always choose order'];
 export const keypadDirections=[49,50,51,52,54,55,56,57];
-export function restoredLayoutOrder(keys,layout) {
-    // Import prepends Space, but a later layout reset can put movement keys ahead of it.
-    if(keys.indexOf(32)>0)return true;
+export function restoredLayoutOrder(keys,layout,spaceBound) {
+    // Import resets once for non-default layouts. Each reset toggles the empty Space slot.
+    const space=keys.indexOf(32);
+    if(space>0 || (!spaceBound && space!==(layout && layout!=='vi'?0:-1)))return true;
     if(layouts.includes(layout)){
         // After reset_commands releases the vi directions, these keypad defaults normally appear as j, ^N, N, ^L, l, u, k, h.
         const positions=[106,14,78,12,108,117,107,104].map(key=>keys.indexOf(key)).filter(i=>i>=0);
@@ -476,7 +477,7 @@ export function readOptions(env, extensions, toggles) {
                     stock.push(key);
             }
             // Rebinding an ordinary key after removing it moves it ahead of stock keys.
-            if(active.size>1 && (extensions[coveredBindingsExtension] || stock.length || moved.length || needsOrder || restoredLayoutOrder(keys,out.directionKeyLayout)))
+            if(active.size>1 && (extensions[coveredBindingsExtension] || stock.length || moved.length || needsOrder || restoredLayoutOrder(keys,out.directionKeyLayout,active.has(32))))
                 extensions[bindingOrderExtension]={keys,...stock.length&&{stock},...moved.length&&{moved}};
             if(missing.length)(extensions[bindingOrderExtension]??={}).missing=missing;
         }

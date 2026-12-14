@@ -514,6 +514,8 @@ console.log('Livesnap command overrides, menu and special keys, unbinding, check
     const menu='#optionsfull\n:bind keys\n\n', unbind=key=>menu+'a'+key+':nothing: unbind\n \x1b';
     const rest='#optionsfull\n:rest_on_space\n\n\x1b';
     for(const [layout,key,route,resume] of [
+        ['vi',null,'Oba\x1b',unbind(' ')],
+        ['vi',null,'Oba\x1bObb\x1b',unbind(' ')],
         ['vi',null,'Obb\x1b'+unbind(' ')+menu+'a0:search\n \x1b',menu+'a :search\n \x1b'],
         ['vi',null,'Obb\x1bOba\x1b'+unbind(' ')+'Obb\x1b'+menu+'aB:search\n \x1b',rest+menu+'a :retravel:\n \x1b'],
         ['vi',null,rest+'Obb\x1b',menu+'a :search\n \x1b'+menu+'a1:search\n \x1b'],
