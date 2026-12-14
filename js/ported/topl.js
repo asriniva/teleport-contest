@@ -172,6 +172,9 @@ export function remember_topl()
     let idx = C.int(cw.maxrow);
     let len = C.uint(C.strlen(C.gt.toplines) + C.long(1));
 
+    // An imported empty pending line has no bytes to commit.
+    if (C.historyStorage?.emptyPending && !(cw.flags & C.WIN_LOCKHISTORY) && !C.program_state.in_checkpoint)
+        C.historyStorage.emptyPending = undefined;
     if ((cw.flags & C.WIN_LOCKHISTORY) || !C.byte(C.gt.toplines).value)
         return;
 

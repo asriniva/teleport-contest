@@ -89,7 +89,7 @@ export function captureCommand(program) {
     const owner = nativeStateFor(env);
     // Repeat entries are read-only. Peeking materializes mutable nodes in the heap.
     const repeat = owner.repeatCommands.entries?.slice(), messages = { ...owner.plineState };
-    const history = owner.toplHistory, moves = history.moves.slice(), pending = history.pendingMove;
+    const history = owner.toplHistory, moves = history.moves.slice(), pending = history.pendingMove, emptyPending = history.emptyPending;
     const chronicle = owner.chronicle.slice();
     const { movement, turn, worms } = program.commandState;
     // The segment nodes are in the heap; their roots and growth clocks belong to WORM.
@@ -180,6 +180,7 @@ export function captureCommand(program) {
         owner.repeatCommands.entries = repeat?.slice() ?? null;
         history.moves = moves.slice();
         history.pendingMove = pending;
+        history.emptyPending = emptyPending;
         owner.chronicle.splice(0, owner.chronicle.length, ...chronicle);
         Object.assign(movement, movementState, { spotloc: { ...movementState.spotloc } });
         Object.assign(turn, turnState);

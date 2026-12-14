@@ -762,6 +762,23 @@ for (const [type, field] of [['dagger','enchantment'], ['wand of light','charges
     await assert.rejects(importLivesnap(record), /NUL in tty message/);
 }
 {
+    const record = structuredClone(base), pending = {text:'', move:'1'};
+    record.game.parts.global.history.pendingMessage = pending;
+    const {session} = await importLivesnap(record);
+    const readPending = async () => (await session.exportLivesnap()).game.parts.global.history.pendingMessage;
+    try {
+        assert.deepEqual(await readPending(), pending);
+        for (const key of '#quit\nn') await session.step(key);
+        const answer = await readPending();
+        assert.match(answer.text, /Really quit/);
+        assert.equal(answer.move, undefined);
+        await session.step('\x1a');
+        assert.deepEqual(await readPending(), pending);
+        for (const key of '#redo\n') await session.step(key);
+        assert.deepEqual(await readPending(), answer);
+    } finally { await session.close(); }
+}
+{
     const record = structuredClone(base), history = record.game.parts.global.history;
     history.messages = Array(record.game.parts.global.gameplayFlags.messageHistoryLimit).fill({text: 'hello'});
     delete history.oldestAtNextWrite;
