@@ -317,6 +317,7 @@ export function readOptions(env, extensions, toggles) {
             // A swapped direction can hide the explicit removal of its original command.
             if(slot && pointer(slot)===change.command && at
                 && (change.command || byte===32 || env.alternateCommandBindings?.has(coveredByte)
+                    || (i.num_pad && change.original && keypadDirections.includes(byte))
                     || (!i.num_pad && change.original && (paired || viDirections.includes(byte) && change.layout==='keypad'
                         && pointer(at+fields.cmd.offset)!==change.original)))
                 && (pointer(at+fields.cmd.offset)!==change.command || change.layout!==env.commandBindingLayout(byte))
