@@ -237,8 +237,8 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
         for (const room of Object.values(level.rooms ?? {})) {
             requireValue(room.roomNumberIndex <= 127 && room.doorCount <= 127 && room.firstDoorIndex <= 0x7fffffff,
                 'room field outside native range');
-            const children = room.subrooms;
-            requireValue(!children || (children.length <= 24 && new Set(children).size === children.length), 'room subroom list');
+            requireValue(!room.doorCount || room.firstDoorIndex + room.doorCount <= (level.doors?.length ?? 0), 'room door range');
+            requireValue((room.subrooms?.length ?? 0) <= 24, 'room subroom list');
         }
         const {fountainCount, sinkCount, temperature} = level.flags;
         requireValue(fountainCount <= 255 && sinkCount <= 255 && temperature >= -128 && temperature <= 127,
@@ -565,6 +565,13 @@ function installLevel(env, global, wire, actors, owned) {
         });
         if (isMain) main++; else sub++;
     }
+    // save_room recursively follows children starting from the main rooms.
+    const reached = new Set(order.slice(0,main));
+    for (const id of reached) for (const child of wire.rooms[id].subrooms ?? []) {
+        requireValue(!reached.has(child),'room subroom list');
+        reached.add(child);
+    }
+    requireValue(reached.size === order.length,'room subroom detached');
     G('svn').nroom=main; G('gn').nsubroom=sub;
     rooms[main].hx=-1; rooms[41+sub].hx=-1;
     const dungeons=Object.values(global.dungeon.dungeons).sort((a,b)=>a.ledgerStart-b.ledgerStart);
