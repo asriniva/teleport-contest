@@ -54,7 +54,7 @@ export function writeCrashOptions(env, state) {
 
 // Recall is oldest first. A pending confirmation can outlive the repeat command.
 export function menuToggles(env,{commandContext,history}) {
-    let toggles = env.menuChanges?.(gameGlobals(env)('gg').gmst_stored), messages = env.configuredOptionMessages, parsed=false, ambiguous;
+    let toggles = env.menuChanges?.(), messages = env.configuredOptionMessages, parsed=false, ambiguous;
     const display={};
     const entries=[...(history.messages ?? []), history.pendingMessage];
     for (const [index,entry] of entries.entries()) {

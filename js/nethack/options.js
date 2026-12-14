@@ -258,11 +258,14 @@ export function enableOptions(environment, layouts) {
                 const initialValues = environment.booleanOptionValues();
                 const configured = menu(pad), duration = flags.hilite_delta;
                 environment.statusDurationReset = () => duration !== 3n && flags.hilite_delta === 3n;
-                environment.menuChanges = tutorial => {
+                // tut-1.lua sets these via nh.parse_config before the player can open a menu.
+                const gg = nativeViews.record('struct instance_globals_g', environment.requireGlobal('gg'));
+                const tutorialOption = name => ['lit_corridor','mention_decor','mention_walls'].includes(name) && gg.gmst_stored;
+                environment.menuChanges = () => {
                     let changes;
                     const now = menu(layout()), values = environment.booleanOptionValues();
                     for (const [i,name] of optionNames.entries()) if (values[i] !== initialValues[i] && !indirect.includes(name)
-                        && !(tutorial && ['lit_corridor','mention_decor','mention_walls'].includes(name))
+                        && !tutorialOption(name)
                         && !(i===L.opt_mention_decor && initial[i])
                         && !(i===L.opt_menucolors && flags.use_menu_color && environment.resolve('count_menucolors')())
                         && memory.view.getInt32(optionTable+i*optionLayout.size+optionLayout.fields.setwhere.offset,true) === L.set_in_game)
@@ -273,7 +276,7 @@ export function enableOptions(environment, layouts) {
                     return changes;
                 };
                 environment.changedConfigOptions = repeated => optionNames.filter((name,i) =>
-                    (!initial[i] || name===repeated) && memory.HEAPU8[marks+i]);
+                    ((!initial[i] && !tutorialOption(name)) || name===repeated) && memory.HEAPU8[marks+i]);
                 const go = nativeViews.record('struct instance_globals_o', environment.requireGlobal('go'));
                 const initiallyFromFile = go.opt_from_file;
                 const usesParser = i => i === L.opt_pickup_types || !memory.HEAPU8[optionTable+i*optionLayout.size+optionLayout.fields.has_handler.offset];
@@ -288,9 +291,9 @@ export function enableOptions(environment, layouts) {
                     if (parsed) go.opt_from_file = 0;
                     go.opt_initial = go.opt_from_file;
                     memory.HEAPU8.set(initial, marks);
-                    for (const [i,name] of optionNames.entries()) if (selected.delete(name) || (!names && toggles?.[name]!=null)) {
+                    for (const [i,name] of optionNames.entries()) if (selected.delete(name) || tutorialOption(name) || (!names && toggles?.[name]!=null)) {
                         memory.HEAPU8[marks+i]=1;
-                        if (usesParser(i)) go.opt_initial = go.opt_from_file = 0;
+                        if (usesParser(i) && (!tutorialOption(name) || toggles?.[name]!=null)) go.opt_initial = go.opt_from_file = 0;
                     }
                     if (selected.size) throw TypeError('Unknown Livesnap configured option');
                 };
