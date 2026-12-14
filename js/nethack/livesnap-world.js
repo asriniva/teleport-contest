@@ -128,8 +128,8 @@ export function transferWorld(environment, saved, extensions) {
                     throw Error('Invalid Livesnap added object definition for '+slot.key);
             }
             obj.oc_name_idx = slot.cIndex;
-            const appearance = source ? objectTypes.byKey.get(source) ?? allObjects.find(o=>o.key===source) : slot;
-            if (!appearance || (overlay.unidentifiedDescription ?? null) !== appearancePhrase(appearance))
+            const appearance = source != null ? objectTypes.byKey.get(source) ?? allObjects.find(o=>o.key===source) : slot;
+            if (!appearance || source === slot.key || (overlay.unidentifiedDescription ?? null) !== appearancePhrase(appearance))
                 throw Error('Invalid Livesnap appearance for '+slot.key);
             obj.oc_descr_idx = appearance.cIndex;
             obj.oc_color = enumIndex('color',overlay.color);

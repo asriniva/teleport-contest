@@ -106,7 +106,9 @@ try {
     } finally { session.close(); }
 }
 
-for (const [setting, count, undo] of [['number_pad:1', 'n2', ctrlZ], ['number_pad:-1', '2', '\x19']]) {
+for (const mode of [-1, 0, 1, 2, 3, 4]) {
+    const setting = 'number_pad:' + mode, undo = mode === -1 ? '\x19' : ctrlZ;
+    const count = mode > 0 ? 'n2' : '2';
     const game = await start({ nethackrc: config.nethackrc + '\nOPTIONS=' + setting + '\n' });
     try {
         const tip = play(game.session, '..');
@@ -120,6 +122,21 @@ for (const [setting, count, undo] of [['number_pad:1', 'n2', ctrlZ], ['number_pa
         assert.equal(zero.phase, 'command');
         restored(game.session.step(undo), tip);
         restored(play(game.session, '#redo\n'), zero);
+        // Editing the count makes the control key ordinary input and forks the history.
+        restored(game.session.step(undo), tip);
+        const saved = await game.session.exportLivesnap();
+        for (const erase of ['\x08', '\x7f']) {
+            const branch = play(game.session, count + erase + undo);
+            assert.equal(branch.phase, 'command');
+            const after = await game.session.exportLivesnap();
+            assert.equal(after.game.parts.global.hero.conduct.reserved1, 1);
+            restored(play(game.session, '#redo\n'), branch);
+            restored(game.session.step(undo), tip);
+            assert.deepEqual(await game.session.exportLivesnap(), saved);
+            restored(play(game.session, '#redo\n'), branch);
+            assert.deepEqual(await game.session.exportLivesnap(), after);
+            restored(game.session.step(undo), tip);
+        }
     } finally { game.session.close(); }
 }
 const rebound = await start({ nethackrc: config.nethackrc + '\nOPTIONS=number_pad:1\nBIND=v:count,n:fight\n' });

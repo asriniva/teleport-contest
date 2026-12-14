@@ -6,6 +6,19 @@ import { createSession, importLivesnap } from '../phase2-adapter.mjs';
 const load = async path => JSON.parse(await readFile(new URL('../phase2/example/'+path, import.meta.url)));
 const example = await load('session.json');
 const base = await load('base.livesnap.json');
+// Own appearances have no redirection, even on slots with no named object.
+for (const [table,key] of [['objectDefinitions','Amulet of Yendor'],['appearanceDefinitions','scroll appearance: EIRIS SAZUN IDISI']]) {
+    const record = structuredClone(base);
+    const entry = record.game.parts.global.staticOverlays[table][key];
+    assert.equal(entry.descriptionSource, undefined);
+    entry.descriptionSource = key;
+    await assert.rejects(importLivesnap(record), /Invalid Livesnap appearance/);
+    entry.descriptionSource = null;
+    const {session} = await importLivesnap(record);
+    try {
+        assert.deepEqual((await session.exportLivesnap()).game.parts.global.staticOverlays[table][key], base.game.parts.global.staticOverlays[table][key]);
+    } finally { await session.close(); }
+}
 for (const [table,key,phrase] of [
     ['objectDefinitions','aklys','silver bell'],
     ['appearanceDefinitions','scroll appearance: ABRA KA DABRA','thonged club'],
