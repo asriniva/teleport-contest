@@ -273,6 +273,8 @@ export function enableOptions(environment, layouts) {
                         && memory.view.getInt32(optionTable+i*optionLayout.size+optionLayout.fields.setwhere.offset,true) === L.set_in_game)
                         (changes ??= {})[name] = true;
                     for (const name in configured) if (now[name] !== configured[name]) (changes ??= {})[name] = true;
+                    // Adding a status rule can automatically enable a three-turn highlight.
+                    if (flags.hilite_delta !== duration && flags.hilite_delta !== 3n) (changes ??= {}).statushilites = true;
                     // Setting petattr also changes highlighting without selecting hilite_pet.
                     if (changes?.petattr) delete changes.hilite_pet;
                     return changes;

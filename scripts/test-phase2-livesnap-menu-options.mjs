@@ -259,7 +259,7 @@ for(const answer of ['h\ng\n','h\n\n','n\n\n','n\n\x1b']){
 
 // Remember interactive parsing after the confirmation leaves message history.
 for(const [option,keys] of [['pile_limit',' #optionsfull\n>>>>>>e\n7\n'],['pickup_types',' Ooac\n\x1bs'],['undo',' ~ '],['showdamage',' v '],
-    ['mention_decor',' V '],['menucolors',' x ']]){
+    ['mention_decor',' V '],['menucolors',' x '],['statushilites',' #optionsfull\n>>>>>>l\n8\n']]){
     const config={...base.config,nethackrc:base.config.nethackrc+'\nOPTIONS=pile_limit:7\nBIND=~:toggle(undo)\nBIND=v:toggle(showdamage)\nBIND=V:toggle(mention_decor)\nBIND=x:toggle(menucolors)\n'};
     const {session}=await createSession(config);
     let copy;
@@ -271,6 +271,7 @@ for(const [option,keys] of [['pile_limit',' #optionsfull\n>>>>>>e\n7\n'],['picku
             if(option==='undo')assert.equal(save.settings.historyEnabled,false);
             else if(option==='mention_decor')assert.equal(save.game.parts.global.gameplayFlags.mentionDecor,true);
             else if(option==='menucolors')assert.equal(save.game.parts.presentation.displayOptions.useMenuColor,true);
+            else if(option==='statushilites')assert.equal(save.game.parts.presentation.displayOptions.statusHighlightTurns,8);
             else if(option==='showdamage')assert.equal(save.game.parts.global.gameplayFlags.showDamageMessages,true);
             else assert.deepEqual(save.game.parts.global.gameplayFlags.pickupClasses,['coin','weapon']);
             assert.deepEqual(save.game.manifest.requirements??[],[]);
