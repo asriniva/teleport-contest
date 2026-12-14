@@ -418,6 +418,7 @@ for (const [pattern, text, matches] of [
   ['^((a|b)*)([ab]*)\\1a*\\3$', 'ab', true],
   ['^b?(a*)(a*)\\2\\1b?$', 'ab', true], ['^b?(a*)(a*)\\2\\1b?$', 'ac', false],
   ['^(a{1,2}){2}\\1$', 'aaa', false], ['^(a{1,2}){2}\\1$', 'aaaa', true],
+  ['^a d(.{1,2}){0,2}\\1er$', 'a dagger', false], ['^a d(.{1,2}){0,2}\\1er$', 'a daagger', true],
   ['^Marker$.', 'Marker\nSecond', true], ['^Marker$', 'Marker\nSecond', false],
   ['.^Second', 'Marker\nSecond', true], ['^Second', 'Marker\nSecond', false],
 ]) {
