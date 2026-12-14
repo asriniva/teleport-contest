@@ -231,6 +231,9 @@ for(const param of ['', '(null)']){
 }
 for(const [layout,key,command,edits,next] of [
     ['phone keypad','M-2','nothing',bindMenu+'\xb2:search\n \x1bObe\x1b','e\x1b'+bindMenu+'\xb2:inventory\n '],
+    ['numeric keypad','N','nothing','Oba\x1b'+bindMenu+'N:search\n \x1bObb\x1b','a'],
+    ['numeric keypad','h','cast','Oba\x1b'+bindMenu+'h:wait\n \x1bObb\x1b'+bindMenu+'h:search\n \x1b','a'],
+    ['numeric keypad with pc compatibility','M-0','nothing','Oba\x1b','a\x1b'+bindMenu+'\xb0:wait\n '],
     ['phone keypad','M-7','nothing',bindMenu+'\xb7:search\n \x1bObe\x1b','e\x1b'+bindMenu+'\xb7:inventory\n '],
     ['vi','H','nothing','Obe\x1b'+bindMenu+'H:cast\n \x1b','f'],
     ['vi','H','nothing','Oba\x1b','b\x1b'+bindMenu+'H:zap\n '],
