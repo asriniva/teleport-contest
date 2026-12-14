@@ -677,9 +677,12 @@ export function writeOptions(env,saved,extensions) {
             }
         }
         // A layout reset can leave an empty Space node that would capture the next rebind.
-        if(order?.keys && !f.rest_on_space && !bytes.has(32) && !order.keys.includes(32))
+        // Without an explicit order, a saved empty Space could only have been first.
+        const head=Number(G('gc').Cmd.cmdbinds), space=boundCommand(env,32);
+        if(!f.rest_on_space && !bytes.has(32) && (order?.keys ? !order.keys.includes(32)
+            : space===null && env.memory.HEAPU8[head+cmdAbi.records.Cmd_bind.fields.key.offset]!==32))
             call('bind_key',32,env.services.literal('nothing'),0);
-        if(order?.keys?.includes(32) && !f.rest_on_space && boundCommand(env,32)===undefined)call('cmdbind_add',32,0,0);
+        if(order?.keys?.includes(32) && !f.rest_on_space && space===undefined)call('cmdbind_add',32,0,0);
         if(order?.keys)restoreBindingOrder(env,G('gc').Cmd,new Set(order.keys),true,
             order.stock && new Set(order.stock),order.moved && new Set(order.moved));
         restoreBindingOrder(env,G('gc').Cmd,bytes);
