@@ -27,7 +27,14 @@ for (const [kind,reason] of [['boulder','split_trap'],['pits','split_pit'],['wor
         (level.ordering.traps ??= []).push(id);
         (level.entities.traps ??= {})[id] = {id,type,position:[x,5],...fields};
     }
-    if (kind === 'boulder') add(20,'rolling boulder trap',{launchPosition:[19,5],secondaryLaunchPosition:[21,5]});
+    const descriptions = 'ai.mazesofmenace.phase2.map-descriptions.v1';
+    if (kind === 'boulder') {
+        add(20,'rolling boulder trap',{launchPosition:[19,5],secondaryLaunchPosition:[21,5]});
+        const rows = level.extensions[descriptions].descriptions;
+        for (const [x,color] of [[19,'red'],[36,'RED']])
+            rows.push({position:[x,5],text:'a stone panel',color});
+        rows.sort((a,b) => a.position[1]-b.position[1] || a.position[0]-b.position[0]);
+    }
     else if (kind === 'pits') {
         add(20,'pit',{adjacentPitMask:16});
         add(21,'spiked pit',{adjacentPitMask:1});
@@ -74,6 +81,8 @@ for (const [kind,reason] of [['boulder','split_trap'],['pits','split_pit'],['wor
     const moved = exportLivesnap(program,config).game.parts['level:72'];
     const traps = moved.entities.traps;
     if (kind === 'boulder') {
+        const panels = moved.extensions[descriptions].descriptions.filter(row => row.text === 'a stone panel');
+        assert.deepEqual(panels.map(row => [row.position,row.color]), [[[19,5],'RED'],[[36,5],'red']]);
         assert.deepEqual(traps['trap:37:5'].launchPosition,[36,5]);
         assert.deepEqual(traps['trap:37:5'].secondaryLaunchPosition,[38,5]);
         const tiles=gameGlobals(env)('svl').level.locations;
