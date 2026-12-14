@@ -1026,7 +1026,11 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             if (storage && files === undefined) files = snapshotFiles();
             const boundary = { end: keys.length, turn, frame, files, rng, options: env.undoOptions() };
             if (cancelled && position >= 0) {
-                forgetPoint(history[position]);
+                if (retainedEnd === point.end) {
+                    retainedEnd = boundary.end;
+                    retry = undefined;
+                }
+                forgetPoint(point);
                 history[position] = boundary;
             } else {
                 history.push(boundary);
