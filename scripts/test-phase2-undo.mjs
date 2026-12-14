@@ -362,6 +362,22 @@ for (const [redo, pending] of [[false, ''], [true, ''], [false, '#red'], [true, 
 }
 console.log('Verified that close publishes only the restored file state.');
 
+{
+    let saved;
+    const storage = { getItem: () => saved ?? null, setItem(k, v) { saved = v; } };
+    const launch = { ...config, configfile_path: 'options.rc' };
+    const first = await createSession({ ...launch, nethackrc: launch.nethackrc + '\nOPTIONS=!time\n' }, { storage });
+    try { play(first.session, ' #saveoptions\n   yes\n'); } finally { first.session.close(); }
+    assert.ok(JSON.parse(saved).files['/nethack/options.rc']);
+    const next = { ...launch, nethackrc: launch.nethackrc + '\nOPTIONS=time\n' };
+    const shared = await createSession(next, { storage }), fresh = await createSession(next);
+    try {
+        assert.deepEqual(shared.observation, fresh.observation);
+        assert.deepEqual(shared.session.step(' '), fresh.session.step(' '));
+        assert.equal((await shared.session.exportLivesnap()).game.parts.global.gameplayFlags.showTime, true);
+    } finally { shared.session.close(); fresh.session.close(); }
+}
+
 for (const redo of [false,true]) {
     const {session} = await start();
     try {
