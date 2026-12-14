@@ -778,6 +778,15 @@ for (const [type, field] of [['dagger','enchantment'], ['wand of light','charges
     time.birthDatetime = base.game.parts.global.time.birthDatetime;
     for (const value of ['9223372036854775808', '-9223372036854775809']) {
         const invalid = structuredClone(record);
+        const history = invalid.game.parts.global.history;
+        for (const [entry, field] of [[history, 'returningWeaponMessageCooldownMove'], [history, 'elementalSiegeMessageCooldownMove'],
+            [history, 'lastCannibalismCheckMove'], [history.messages[0], 'move'], [history.pendingMessage, 'move'], [history.gameLog[0], 'move']]) {
+            const original = entry[field];
+            entry[field] = value;
+            await assert.rejects(importLivesnap(invalid), /turn counter outside native range/);
+            if (original === undefined) delete entry[field];
+            else entry[field] = original;
+        }
         for (const field of ['lastBoulderPushMessageMove','lastMonsterCombatNoiseMove','lastWarningWailMove',
             'lastShopkeeperFollowMessageMove','lastShopkeeperPickComplaintMove']) {
             const context = {...record.game.parts.global.commandContext, [field]:value};

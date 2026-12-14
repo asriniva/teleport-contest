@@ -198,12 +198,18 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
     requireValue(Object.entries(reservedLuaStream(saved.seed)).every(([key,value]) => Array.isArray(value)
         ? value.every((word,i) => word === lua[key][i]) : value === lua[key]), 'reserved Lua RNG stream');
     const ctx = global.commandContext;
-    for (const counter of [global.time.moves, global.tutorial?.suspension?.moves ?? 0, global.identity.heroSequence, ctx.lastBoulderPushMessageMove,
-        ctx.lastMonsterCombatNoiseMove, ctx.lastWarningWailMove, ctx.lastShopkeeperFollowMessageMove,
-        ctx.lastShopkeeperPickComplaintMove ?? 0, ...levels.map(level => level.lastActiveMove)]) {
+    function checkTurn(counter) {
         const value = BigInt(counter);
         requireValue(BigInt.asIntN(64, value) === value, 'turn counter outside native range');
     }
+    const history = global.history;
+    for (const counter of [global.time.moves, global.tutorial?.suspension?.moves ?? 0, global.identity.heroSequence, ctx.lastBoulderPushMessageMove,
+        ctx.lastMonsterCombatNoiseMove, ctx.lastWarningWailMove, ctx.lastShopkeeperFollowMessageMove,
+        ctx.lastShopkeeperPickComplaintMove ?? 0, history.returningWeaponMessageCooldownMove ?? 0,
+        history.elementalSiegeMessageCooldownMove ?? 0, history.lastCannibalismCheckMove ?? 0,
+        history.pendingMessage?.move ?? 0, ...levels.map(level => level.lastActiveMove)]) checkTurn(counter);
+    for (const entry of history.messages ?? []) if (entry.move != null) checkTurn(entry.move);
+    for (const entry of history.gameLog ?? []) checkTurn(entry.move);
     requireValue(parts[manifest.currentLevel].lastActiveMove === global.time.moves, 'current level last active move');
     const birth = global.time.birthDatetime;
     requireValue(new Date(birth).toJSON() === birth.replace('Z', '.000Z'), 'birth datetime');
