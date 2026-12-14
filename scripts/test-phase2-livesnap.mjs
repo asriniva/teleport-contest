@@ -1684,6 +1684,11 @@ for (const drawn of [undefined, null, []]) {
     delete item.placement.migrationTraits;
     item.placement.destination = origin;
     await roundTrip();
+    item.type = 'saddle';
+    item.weight = 200;
+    delete item.species;
+    item.unmodeledState = {corpsenm:777};
+    await roundTrip();
 }
 
 // The drop refusal distinguishes a whole stack from a partial stack of cursed loadstones.

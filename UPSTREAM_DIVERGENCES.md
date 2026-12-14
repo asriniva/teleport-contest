@@ -1,5 +1,14 @@
 ## Active Phase II profile and validation
 
+- **Saddle history during delivery** (`js/nethack/livesnap-entities.js`,
+  `scripts/test-phase2-livesnap.mjs`). Upstream retains the former carrier
+  in `corpsenm` on ordinary migration. Phase II FIELDS reserves the carrier
+  extension for non-migrating saddles. JS dropped the ID in transit, so
+  preserve it as object residue until arrival. Species delivery still owns
+  the slot for traits. Checked redraw/Undo/Redo on a migrating saddle and
+  a Quendor transfer through arrival with and without reload. The separate
+  cursor shortcut showed no consistent speedup and was discarded.
+
 **Nesting limit for module State writes.** The workspace adapter in `js/nethack/extension-state.js` now tracks object depth during the JSON clone in `api.state.set`. The kit specifies a TypeError above 256 levels counted from the global part, with the module value at level five. On 7aa3f818, 8,192 nested getter-backed objects or objects returning arrays from `toJSON` exhausted the JS serializer stack before validation and raised RangeError. Detecting excess depth during traversal preserves the previous stored value. Descendant getters beyond the rejected depth need not run. The existing check on the cloned value still covers primitive leaves and omitted members. This changes the workspace module adapter only. The contest kit and reference C source are unchanged.
 
 The extension regression accepts a primitive leaf at level 256 and rejects both one extra level and an 8,192-level getter chain, preserving the previous value. Separate Node 25.6 checks exercised deep `toJSON` output, a user-thrown RangeError, a shared child and JSON omission and null conversions. The extension suite and all four worked-example segments passed. Private cases and score impact are unverified.
