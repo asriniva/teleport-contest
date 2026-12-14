@@ -773,8 +773,12 @@ for (const [type, field] of [['dagger','enchantment'], ['wand of light','charges
     window.requiresAcknowledgement = true;
     await assert.rejects(importLivesnap(record), /acknowledgement without a visible message/);
     delete window.requiresAcknowledgement;
-    record.game.parts.global.history.messages[0].text = 'left\0right';
-    await assert.rejects(importLivesnap(record), /NUL in tty message/);
+    const text = 'left\0right';
+    for (const fields of [{messages:[{text}]},{pendingMessage:{text}},{repeatSuppressionMessage:text},
+        {wishHistory:[text]},{gameLog:[{...base.game.parts.global.history.gameLog[0],text}]}]) {
+        record.game.parts.global.history = {...base.game.parts.global.history,...fields};
+        await assert.rejects(importLivesnap(record), /NUL in history text/);
+    }
 }
 {
     const record = structuredClone(base), pending = {text:'', move:'1'};

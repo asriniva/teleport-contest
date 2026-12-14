@@ -388,6 +388,7 @@ export function writePresentation(env, presentation, global, writeSlot) {
     const lines=presentation?.messageWindow?.currentMessages??[];
     const visible=lines.join('\n').replace(/ +(?=\n|$)/g,'');
     function historyBytes(text, key, extension = messageBytesExtension) {
+        if(text.includes('\0'))throw Error('Invalid Livesnap NUL in history text');
         const raw=global.extensions?.[extension]?.[key];
         return raw ? String.fromCharCode(...raw) : historySpelling(env,G,text,extension,key==='pendingMessage'?visible:null);
     }
@@ -403,9 +404,7 @@ export function writePresentation(env, presentation, global, writeSlot) {
     const cap=Number(w.rows), ring=h.messages??[];
     if (!lines.length && presentation?.messageWindow?.requiresAcknowledgement)
         throw Error('Invalid Livesnap acknowledgement without a visible message');
-    if (ring.some(entry => entry.text.includes('\0')) || h.pendingMessage?.text.includes('\0')
-        || h.repeatSuppressionMessage?.includes('\0') || lines.some(line => line.includes('\0')))
-        throw Error('Invalid Livesnap NUL in tty message');
+    if (visible.includes('\0')) throw Error('Invalid Livesnap NUL in tty message');
     if(ring.length>cap)throw Error('Message history exceeds tty capacity');
     if (h.oldestAtNextWrite ? !ring.length : ring.length === cap)
         throw Error('Invalid Livesnap message history replacement flag');
