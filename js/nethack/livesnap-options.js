@@ -32,10 +32,11 @@ const metaYZ=key=>key>127 && [25,26,89,90,121,122].includes(key&127);
 const emptyDirection=(i,byte)=>(i.num_pad ? viDirections.includes(byte) : keypadDirections.includes(byte&127))
     || (i.num_pad || (i.num_pad_mode&1)) && northwestKeys.includes(byte);
 export const viDirections=[...'bhjklnu'].flatMap(ch=>[ch.charCodeAt(0),ch.toUpperCase().charCodeAt(0),ch.charCodeAt(0)&31]);
-const metaDirection=(env,byte)=>keypadDirections.includes(byte-128) && !env?.alternateCommandBindings?.has(byte);
-export const directionBinding=(byte,env)=>viDirections.includes(byte) || keypadDirections.includes(byte) || byte<128 && !!pairedLayoutKey(byte) || metaDirection(env,byte);
+export const directionBinding=byte=>viDirections.includes(byte) || keypadDirections.includes(byte&127) || byte<128 && !!pairedLayoutKey(byte);
 const clearedViDirection=(byte,layout)=>layout==='vi' && viDirections.includes(byte);
-const movedDirection=(env,byte)=>directionBinding(byte,env) && (byte>127 || !pairedLayoutKey(byte));
+const movedDirection=byte=>directionBinding(byte) && (byte>127 || !pairedLayoutKey(byte));
+const clearedMetaDigit=(env,byte,layout)=>layout!=='vi' && keypadDirections.includes(byte-128) && !env.alternateCommandBindings?.has(byte);
+const releasedMetaDigits=state=>state?.backups?.some(row=>row.byte!==178 && keypadDirections.includes(row.byte-128) && row.command==='nothing');
 const layouts=['numeric keypad','numeric keypad with pc compatibility','phone keypad','phone keypad with pc compatibility'];
 const invertModes=['toggle every row','skip protected rows when selecting','never toggle protected rows'];
 const crashTextOptions = ['crash_email','crash_name'];
@@ -312,7 +313,7 @@ export function readOptions(env, extensions, toggles) {
         const remember=(kind,byte,command,change,swapped=false)=>{
             const state=extensions[coveredBindingsExtension]??={};
             (state[kind]??=[]).push({byte,command,...change.original!==undefined&&{original:nameOf(change.original),layout:change.layout},
-                ...swapped&&{swapped},...kind==='assignments' && change.moved && directionBinding(byte,env) && {moved:true}});
+                ...swapped&&{swapped},...kind==='assignments' && change.moved && directionBinding(byte) && {moved:true}});
         };
         const coveredKeys=new Set();
         if(extensions)for(const [byte,change] of [...tracked].sort(([a],[b])=>a-b)){
@@ -421,8 +422,15 @@ export function readOptions(env, extensions, toggles) {
                     const at=active.get(byte);
                     if(i.num_pad || (at && pointer(at+fields.cmd.offset))){affected.add(byte);continue;}
                 }
-                if((change.moved && movedDirection(env,byte))
-                    || (!change.command && change.original && change.layout!=='vi' && metaDirection(env,byte)
+                // Meta-2 has a stock two-weapon binding. Releasing keypad movement can silently remove it.
+                if(byte===178){
+                    const at=active.get(byte), live=at ? pointer(at+fields.cmd.offset) : 0;
+                    if(change.layout!==env.commandBindingLayout(byte) || live!==change.command || (!live && releasedMetaDigits(state))){
+                        affected.add(byte);continue;
+                    }
+                }
+                if((change.moved && movedDirection(byte))
+                    || (!change.command && change.original && clearedMetaDigit(env,byte,change.layout)
                         && (active.has(byte) || env.commandBindingLayout(byte)!==change.layout))){affected.add(byte);continue;}
                 // A layout swap can hide either ASCII assignment, even when only one key changed.
                 // Meta-digits lose their backup in the shared rush slot.
@@ -609,6 +617,7 @@ export function writeOptions(env,saved,extensions) {
         if(bindingState){
             const changes=env.commandBindingChanges??=new Map();
             const address=name=>name==='nothing' ? 0 : addresses.get(name);
+            if(bytes.get(178)==='nothing' && releasedMetaDigits(bindingState))changes.delete(178);
             const coveredSlots=new Set();
             for(const [kind,rows] of Object.entries(bindingState))for(const {byte,command,original,layout,swapped} of rows){
                 const cmd=address(command), prior=address(original);
@@ -648,9 +657,9 @@ export function writeOptions(env,saved,extensions) {
             if(bindingState.assignments){
                 const affected=new Set();
                 for(const {byte,layout,command,original,moved} of bindingState.assignments){
-                    if((command==='nothing' && original!=='nothing' && clearedViDirection(byte,layout))
-                        || (moved && movedDirection(env,byte))
-                        || (command==='nothing' && original!=='nothing' && layout!=='vi' && metaDirection(env,byte))){affected.add(byte);continue;}
+                    if(byte===178 || (command==='nothing' && original!=='nothing' && clearedViDirection(byte,layout))
+                        || (moved && movedDirection(byte))
+                        || (command==='nothing' && original!=='nothing' && clearedMetaDigit(env,byte,layout))){affected.add(byte);continue;}
                     if(i.num_pad && layout==='keypad' && viDirections.includes(byte)
                         && (env.alternateCommandBindings?.get(byte)===address(command) || order?.moved?.includes(byte) && original===command
                             || (commands.get(original)&1024))

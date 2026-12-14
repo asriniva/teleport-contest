@@ -230,6 +230,7 @@ for(const param of ['', '(null)']){
     } finally {await session.close();await copy?.close();}
 }
 for(const [layout,key,command,edits,next] of [
+    ['phone keypad','M-2','nothing',bindMenu+'\xb2:search\n \x1bObe\x1b','e\x1b'+bindMenu+'\xb2:inventory\n '],
     ['phone keypad','M-7','nothing',bindMenu+'\xb7:search\n \x1bObe\x1b','e\x1b'+bindMenu+'\xb7:inventory\n '],
     ['vi','H','nothing','Obe\x1b'+bindMenu+'H:cast\n \x1b','f'],
     ['vi','H','nothing','Oba\x1b','b\x1b'+bindMenu+'H:zap\n '],
