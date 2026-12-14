@@ -423,6 +423,17 @@ for (const field of ['reserved2', 'reserved3', 'reserved4']) {
         assert.deepEqual(await savedObject(), row);
         for (const key of '#redo\n') await session.step(key);
         assert.equal(await savedObject(), undefined);
+        for (const [wish, type, failure] of [
+            ['newt corpse', 'corpse', /Invalid Livesnap timer object/],
+            ['lit magic lamp', 'magic lamp', /Invalid Livesnap light target/],
+        ]) {
+            await advance(session, '\x17' + wish + '\n');
+            const invalid = await session.exportLivesnap(), g = invalid.game.parts.global;
+            const object = Object.values(g.entities.objects).find(o => o.type === type);
+            g.hero.inventory = g.hero.inventory.filter(id => id !== object.id);
+            object.placement = {kind:'deleted'};
+            await assert.rejects(importLivesnap(invalid), failure);
+        }
     } finally { await session.close(); }
 }
 // C stores a leashed pet's unsigned monster ID in a signed object field.
