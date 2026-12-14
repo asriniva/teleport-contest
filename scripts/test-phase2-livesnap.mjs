@@ -775,6 +775,7 @@ for (const [type, field] of [['dagger','enchantment'], ['wand of light','charges
     for (const size of [2, record.game.parts.global.gameplayFlags.messageHistoryLimit]) {
         const copy = structuredClone(record), ring = copy.game.parts.global.history;
         ring.messages = Array.from({length:size}, (_,i) => ({text:'Committed message '+i+'.'}));
+        ring.messages[1].text = '';
         ring.oldestAtNextWrite = true;
         ring.messageRecallOffset = size;
         const {session:s} = await importLivesnap(copy);

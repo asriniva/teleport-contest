@@ -226,7 +226,7 @@ export function readHistory(env, extensions = {}, screen) {
         const slot=(cursor+i)%capacity, addr=pointer(Number(w.data)+8*slot);
         if(!addr) continue;
         const text=historyText(env.memory.readString(addr),'messages:'+messages.length);
-        if(text){messages.push({text,...moves[slot]!=null&&{move:moves[slot]}});indices.push(slot);}
+        if(text || moves[slot]!==undefined){messages.push({text,...moves[slot]!=null&&{move:moves[slot]}});indices.push(slot);}
     }
     const out={messages,gameLog:owner.chronicle.map((entry,i)=>({
         move:String(entry.turn),text:historyText(entry.text,'gameLog:'+i),
@@ -414,7 +414,8 @@ export function writePresentation(env, presentation, global, writeSlot) {
     for(let slot=0;slot<cap;slot++){
         const at=Number(w.data)+8*slot,p=pointer(at);
         if(p)m.view.setUint8(p,0);
-        storage.moves[slot]=null;
+        // An imported empty string is still committed. Null means its move is unknown.
+        storage.moves[slot]=undefined;
     }
     // When the next write replaces the oldest entry, that entry sits at
     // the cursor followed by the unused slots, then the remaining history.
