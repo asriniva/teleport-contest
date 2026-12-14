@@ -1,5 +1,28 @@
 ## Active Phase II profile and validation
 
+**Undo heap copies at 4 KiB.** Workspace `js/nethack/command-checkpoint.js`
+now compares and shares 4 KiB heap pages, previously 8 KiB, so changes to one
+half no longer copy the other. This doubles page table entries and increases
+comparison work. No C, recorder, build or portable save format changes.
+The edge test in `scripts/test-phase2-command-retry.mjs` now straddles 4 KiB.
+It passed using both Node Buffer and the fallback word comparison.
+
+With Node 25.6.0, history limit 250, 251 initial redraws and 24 rounds of
+16 redraws, Search, counted Undo and Redo, copied heap bytes fell from
+6,135,296 to 4,361,728 in Base and 14,885,728 to 8,803,168 in Quendor.
+In a reverse-order repeat, peak RSS fell from 445,200 to 439,568 KiB and
+615,072 to 610,624 KiB respectively. Forward p95 varied in both directions.
+These are local measurements, with no established speed or private score gain.
+
+The two page sizes agreed on 2,822 observations and 42 saves across both
+public games at limits 1, 17 and 250. The worked example and 19 alternate
+branches after 26-move rewinds passed. Three fresh recordings from the
+inherited contest-patched Darwin C build matched all 164 observations,
+24,342 ordered draws and 30 animation frames with JS adding 35 Undo/Redo
+pairs. Before changing page size, those routes also matched through 38
+reloads. Two earlier short inputs stalled at More prompts and were extended
+for the timed-effect checks.
+
 - **Legacy Livesnap directions.** In `js/nethack/livesnap-world.js`,
   `transferWorld` migrates wand and spellbook `none` only for initialized
   zero or NODIR, as specified by `phase2/state/FIELDS.md`. Previously every
