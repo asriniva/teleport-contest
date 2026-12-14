@@ -216,6 +216,19 @@ for(const [layout,enter,leave,key,command] of [['vi','b','a','7','inventory'],
 }
 // A layout swap can cover an unbinding and later expose its assignment history.
 const bindMenu='#optionsfull\n:bind keys\n\na', unbindH=bindMenu+'H:nothing: unbind\n \x1b';
+// The C recorder reports an unknown command for both keys after this layout change.
+for(const [y,z,layout] of [['Y','Z','a'],['y','z','d']]){
+    const {session}=await importLivesnap(record);
+    let copy;
+    const clear=key=>bindMenu+key+':nothing: unbind\n \x1b';
+    try{
+        play(session,'Oba\x1b'+clear(y)+clear(z)+'Obf\x1b'+clear(z)+'Ob'+layout+'\x1b');
+        ({session:copy}=await importLivesnap(await session.exportLivesnap()));
+        const observation=session.step(z);
+        assert.equal(observation.screen.cells[0].map(cell=>cell.ch).join('').trim(),`Unknown command '${z}'.`);
+        assert.deepEqual(copy.step(z),observation);
+    }finally{await session.close();await copy?.close();}
+}
 // Empty input and literal "(null)" have the same printed binding but dispatch differently.
 for(const param of ['', '(null)']){
     const {session}=await importLivesnap(record);
