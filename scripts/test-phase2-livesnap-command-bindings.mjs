@@ -535,6 +535,19 @@ console.log('Livesnap command overrides, menu and special keys, unbinding, check
 {
     const menu='#optionsfull\n:bind keys\n\n', unbind=key=>menu+'a'+key+':nothing: unbind\n \x1b';
     const rest='#optionsfull\n:rest_on_space\n\n\x1b';
+    // Explicit vi initializes Space even though vi is the default layout.
+    for(const route of [' ', ' Oba\x1b']){
+        const {session}=await createSession({...record.config,nethackrc:record.config.nethackrc+'OPTIONS=number_pad:0\n'});
+        let copy;
+        try {
+            play(session,route);
+            const saved=await session.exportLivesnap();
+            assert.equal(!!saved.game.parts.global.extensions['org.nethack.binding-order'],route!==' ');
+            ({session:copy}=await importLivesnap(saved));
+            for(const k of unbind(' ')+'\x1a#redo\n')assert.deepEqual(copy.step(k),session.step(k));
+            assert.deepEqual(await copy.exportLivesnap(),await session.exportLivesnap());
+        } finally { session.close(); copy?.close(); }
+    }
     for(const [layout,key,route,resume] of [
         ['vi',null,'Oba\x1b',unbind(' ')],
         ['vi',null,'Oba\x1bObb\x1b',unbind(' ')],
