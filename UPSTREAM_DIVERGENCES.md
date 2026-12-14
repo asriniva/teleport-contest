@@ -1,5 +1,7 @@
 ## Active Phase II profile and validation
 
+**Experience-level highlights through Undo and Livesnap.** In `js/ported/botl-data.js` the experience-level row now uses `BL_XP` for its maximum field, matching `initblstats` in pristine f08b2abe `src/botl.c`. The separate experience-points row keeps `BL_EXP`. Previously a blessed gain-level potion could clear the level-up color as soon as the final points were assigned, before the command could be saved. No C, recording or snapshot format changes. Against the local contest-patched Darwin recorder, debug Valkyrie seed 2026 with time, showexp, statushilites:5 and experience-level/up/green went from 24 differing screens to zero over 58 observations. That run and a second with experience/>50%/yellow added each matched screen and RNG through 22 command-boundary reloads and separately 21 Undo/Redo pairs, including exported state checks. Separate percentage rules and the Phase II worked example passed. Direct first-segment comparisons to the historical status and status-hilites fixtures still reported 1 and 60 differences respectively, unchanged from 380bb6d4. Fresh C recordings of those segments matched all 169 and 228 observations. These local checks do not establish hidden-suite coverage.
+
 **Quendor checkpoint spacing.** In workspace `phase2-adapter.mjs`,
 `rememberCommand` targets a module checkpoint every four moves instead
 of seven, retaining the existing minimum of twelve intervals. At history
