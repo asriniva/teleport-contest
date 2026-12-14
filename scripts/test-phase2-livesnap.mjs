@@ -773,6 +773,16 @@ for (const [type, field] of [['dagger','enchantment'], ['wand of light','charges
     window.requiresAcknowledgement = true;
     await assert.rejects(importLivesnap(record), /acknowledgement without a visible message/);
     delete window.requiresAcknowledgement;
+    const line = 'Café ─ ☃ 😎\u00a0';
+    window.currentMessages = [line];
+    const {session, observation} = await importLivesnap(record);
+    try {
+        assert.equal(observation.screen.cells[0].map(c=>c.ch).join('').replace(/ +$/,''), line);
+        await session.step('s');
+        assert.deepEqual((await session.step('\x1a')).screen, observation.screen);
+        assert.deepEqual((await session.exportLivesnap()).game.parts.presentation.messageWindow, window);
+    } finally { await session.close(); }
+    delete window.currentMessages;
     const text = 'left\0right';
     for (const fields of [{messages:[{text}]},{pendingMessage:{text}},{repeatSuppressionMessage:text},
         {wishHistory:[text]},{gameLog:[{...base.game.parts.global.history.gameLog[0],text}]}]) {

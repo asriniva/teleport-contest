@@ -217,7 +217,7 @@ export function readHistory(env, extensions = {}, screen) {
     function historyText(bytes, key, extension = messageBytesExtension) {
         const text=decodeNativeText(bytes);
         if(text.includes('\uFFFD') && historySpelling(env,G,text,extension,
-            key==='pendingMessage' && display.toplin && !w.cury ? screen?.cells[0].map(c=>c.ch).join('').trimEnd() : null)!==bytes)
+            key==='pendingMessage' && display.toplin && !w.cury ? screen?.cells[0].map(c=>c.ch).join('').replace(/ +$/,'') : null)!==bytes)
             (extensions[extension]??={})[key]=Array.from(bytes,ch=>ch.charCodeAt(0));
         return text;
     }
@@ -313,7 +313,7 @@ export function readPresentation(env,history,screen) {
     if(history.pendingMessage)messageWindow.stagedMessages=[history.pendingMessage.text];
     if(display.toplin){
         messageWindow.currentMessages=screen?.cells?
-            [screen.cells.slice(0,Number(window.cury)+1).map(row=>row.map(cell=>cell.ch).join('').trimEnd()).join('\n')]:
+            [screen.cells.slice(0,Number(window.cury)+1).map(row=>row.map(cell=>cell.ch).join('').replace(/ +$/,'')).join('\n')]:
             messageWindow.stagedMessages?.slice()??[];
         if(display.toplin===1 && messageWindow.currentMessages.length)messageWindow.requiresAcknowledgement=true;
     }
@@ -525,7 +525,11 @@ export function writePresentation(env, presentation, global, writeSlot) {
                 call('graph_on');
                 call('addtopl',env.services.literal(Array.from(run,ch=>decBytes.get(ch)).join('')));
                 call('graph_off');
-            }else call('addtopl',env.services.literal(run));
+            }else{
+                storage.painting=true;
+                try { call('addtopl',env.services.literal(encodeNativeText(run))); }
+                finally { storage.painting=false; }
+            }
         }
     }
     display.toplin=!lines.length?0:presentation.messageWindow.requiresAcknowledgement?1:2;
