@@ -106,23 +106,38 @@ for (const [table,key,phrase] of [
     const files = {'module.json':JSON.stringify({id,entry,name:'Probe',version:1,description:'',defaultEnabled:true}),
         [entry]:`export const content = {namespace:'probe',objects:[
             {id:'probe:fruit',like:'slime mold',name:'probe fruit'},
+            {id:'probe:leash',like:'leash',name:'probe leash'},
             {id:'probe:corpse',like:'corpse',name:'probe corpse'}]};
-            export function install() {}`};
+            export function install(api) {
+                api.on('cmd_before', async () => {
+                    for (const {id} of content.objects) await api.createObject({id},12,12);
+                });
+            }`};
     const start = await createSession({...base.config,jsModules:[{id,entry,files}],
         nethackrc:base.config.nethackrc+'\nOPTIONS=mods:probe\n'});
     let save;
     try {
         let obs = start.observation;
         for (let i=0; i<12 && obs.phase==='prompt'; i++) obs = await start.session.step(' ');
+        const before = await start.session.exportLivesnap();
+        await start.session.step('s');
         save = await start.session.exportLivesnap();
+        await start.session.step('\x1a');
+        assert.deepEqual(await start.session.exportLivesnap(),before);
+        for (const key of '#redo\n') await start.session.step(key);
+        assert.deepEqual(await start.session.exportLivesnap(),save);
     } finally { await start.session.close(); }
+    const objects = Object.values(save.game.parts['level:1'].entities.objects);
+    const residue = type => objects.find(o=>o.type==='mod:probe:'+type).unmodeledState;
+    assert.equal(residue('fruit').spe,0);
+    for (const type of ['corpse','leash']) assert.equal(residue(type).corpsenm,-1);
     const global = save.game.parts.global;
     for (const appearance of [{kind:'object',value:'mod:probe:corpse',objectSpecies:'kitten'},
         {kind:'object',value:'mod:probe:fruit',fruit:global.staticOverlays.fruits[0].id}]) {
         global.hero.polymorph.appearance = appearance;
         const {session} = await importLivesnap(save);
         try {
-            assert.deepEqual((await session.exportLivesnap()).game.parts.global.hero.polymorph.appearance,appearance);
+            assert.deepEqual(await session.exportLivesnap(),save);
         } finally { await session.close(); }
     }
 }

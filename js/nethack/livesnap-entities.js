@@ -228,6 +228,11 @@ function objectState(env, c, row, placement, writing, commandContext) {
     } else if (['corpse','statue','figurine','egg'].includes(kind)) {
         if (writing) c.corpsenm = row.species ? typeIndex(env,'monster',row.species) : -1;
         else if (corpsenm >= 0) row.species = typeKey(env,'monster',corpsenm);
+        else if (kind !== 'egg' && def.baseIndex != null) {
+            // Module types skip native otyp initialization. Keep NON_PM behind a valid species.
+            row.species = typeKey(env,'monster',0);
+            residual('corpsenm',corpsenm);
+        }
         if (kind === 'egg') {
             if (writing && row.laidByHero && row.royalJellyUpgraded) unsupported('egg provenance');
             if (writing) c.spe = row.laidByHero ? 1 : row.royalJellyUpgraded ? 2 : 0;
@@ -262,12 +267,18 @@ function objectState(env, c, row, placement, writing, commandContext) {
             else if(c.spe!==0 && c.spe!==1)residual('spe',c.spe);
         }
     } else if(kind==='fruit'){
-        if(writing)c.spe=numericId(row.fruit,'fruit');else row.fruit='fruit:'+c.spe;
+        if(writing)c.spe=numericId(row.fruit,'fruit');
+        else if(env.resolve('fruit_from_indx')(c.spe))row.fruit='fruit:'+c.spe;
+        else {
+            row.fruit='fruit:'+gameGlobals(env)('svc').context.current_fruit;
+            residual('spe',c.spe);
+        }
     } else if(kind==='candy wrapper'){
         if(writing)c.spe=enumIndex('candyWrapper',row.wrapper);
         else{const wrapper=enums.candyWrapper.find(e=>e.cIndex===c.spe);row.wrapper=(wrapper??enums.candyWrapper[0]).key;if(!wrapper)residual('spe',c.spe);}
     } else if(kind==='leash'){
         if(writing)c.corpsenm=row.leashedMonster?numericId(row.leashedMonster.$ref.split('/').at(-1),'monster'):0;
+        else if(corpsenm===-1 && def.baseIndex!=null)residual('corpsenm',corpsenm);
         else if(corpsenm)row.leashedMonster={$ref:'#/entities/monsters/monster:'+(corpsenm >>> 0)};
     } else if(['towel','candelabrum','stack variant'].includes(kind)){
         const key={towel:'wetness',candelabrum:'attachedCandles','stack variant':'stackVariant'}[kind];
