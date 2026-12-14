@@ -419,15 +419,7 @@ export function readOptions(env, extensions, toggles) {
         }
         // Rebinding the visible key on import can attribute a swapped assignment to its partner.
         if(extensions){
-            const edits=new Map(env.commandBindingChanges);
-            // Re-selecting a restored alias can remove its last tracked change.
-            if(i.num_pad)for(const byte of viDirections){
-                const at=active.get(byte);
-                if(!at || edits.has(byte) || !view.getUint8(at+fields.userbind.offset))continue;
-                const command=pointer(at+fields.cmd.offset);
-                if(command && command!==env.alternateCommandBindings?.get(byte))
-                    edits.set(byte,{command,original:command,layout:'keypad'});
-            }
+            const edits=env.commandBindingChanges??new Map();
             const affected=new Set(), changes=[...edits].sort(([a],[b])=>a-b);
             for(const [byte,change] of changes){
                 const paired=pairedLayoutKey(byte,change.layout,env.commandBindingLayout(byte)), state=extensions[coveredBindingsExtension];
