@@ -699,9 +699,14 @@ function matchBackreferences(root, bytes, flags, emptyGroups, emptyBoundary = fa
       const duplicatedRun = unboundedRun && (node.min > 1 || (node.min === 0 && node.max > 1));
       // A final backreference loses a multi-copy capture even with several starting offsets.
       const singleStart = states.size === 1;
-      // At the repeat limit, the last capture must extend beyond the preceding copies' maximum reach.
-      const overlapEnd = singleStart && run?.min > 0 && run.max > run.min && node.max > 1
-          ? states.values().next().value.pos + (node.max - 1) * run.max : -1;
+      // Adjacent starts with identical earlier captures share the last possible closing boundary.
+      let overlapEnd = -1;
+      if (run?.min > 0 && run.max > run.min && node.max > 1) {
+        const first = states.values().next().value;
+        if (singleStart || Array.from(states.values()).every((state, i) =>
+            state.pos === first.pos + i && state.captures === first.captures))
+          overlapEnd = first.pos + states.size - 1 + (node.max - 1) * run.max;
+      }
       const splitRun = unboundedRun && node.min === 1 && node.max !== 1 && !repeated
           && (singleStart || node === terminalRun);
       for (let count = 0; states.size; ++count) {
