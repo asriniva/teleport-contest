@@ -2800,7 +2800,7 @@ function g_putch(in_ch) {
 /* WIN32CON */
 /* WIN32CON */
 /* Strip high bit for DEC graphics, matching putchar(ch ^ 0x80) */
-    C.nomux_putch(C.int(C.uchar(((((C.int((ch & 128)))) ? (C.int((ch ^ 128))) : ch)))));
+    C.nomux_putch(ch & 127);
     return;
 }
 
