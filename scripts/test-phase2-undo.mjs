@@ -58,6 +58,23 @@ try {
         .map(row => row.map(cell => cell.ch).join('')).join('\n').includes('You have used undo once.'), true);
 } finally { session.close(); }
 
+// Cancelling the second prompt still commits the completed search.
+{
+    const {session, first} = await start();
+    try {
+        for (const cancel of ['\x1b', '\n']) {
+            const tip = play(session, '2#search\n' + cancel);
+            assert.equal(tip.turn, first.turn + 1);
+            const saved = await session.exportLivesnap();
+            assert.equal(saved.game.parts.global.hero.conduct.reserved1, Number(cancel === '\n'));
+            restored(session.step(ctrlZ), first);
+            restored(play(session, '#redo\n'), tip);
+            assert.deepEqual(await session.exportLivesnap(), saved);
+            restored(session.step(ctrlZ), first);
+        }
+    } finally { session.close(); }
+}
+
 // Erasing an autocompleted command and cancelling joins the previous move.
 {
     const { session } = await start();

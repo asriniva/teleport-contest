@@ -1,5 +1,15 @@
 ## Active Phase II profile and validation
 
+- **Cancelling a repeated extended command** (`phase2-adapter.mjs`,
+  `scripts/test-phase2-undo.mjs`). Upstream parse consumes the first
+  count unit and moveloop decrements multi before each repeat. Phase II
+  excludes empty extended commands from history. JS now compares those
+  native counters on cancellation so a later empty prompt cannot erase
+  completed actions or revive a discarded Redo branch. No changes to C
+  or the Livesnap format. Checked Esc and Enter after a counted search,
+  including branch conduct and complete saves through Undo/Redo. Explicit
+  navigation commands retain their existing semantics.
+
 - **Saddle history during delivery** (`js/nethack/livesnap-entities.js`,
   `scripts/test-phase2-livesnap.mjs`). Upstream retains the former carrier
   in `corpsenm` on ordinary migration. Phase II FIELDS reserves the carrier
