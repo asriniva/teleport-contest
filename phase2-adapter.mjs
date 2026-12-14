@@ -774,6 +774,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         }
         // Fresh runtimes have independent writable files but the same installed assets.
         baseline = opened.baseline;
+        // The adapter consumes shadow colors and discards stdout.
+        opened.program.terminal.services.shadowColorsOnly = true;
         const env = opened.program.environment;
         extensionIndex = 0;
         attachExtensions(env);
