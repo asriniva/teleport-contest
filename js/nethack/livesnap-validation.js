@@ -314,8 +314,8 @@ export function validateReferences(manifest,parts) {
             const state=value[bindingOrderExtension], keys=state?.keys, stock=state?.stock, moved=state?.moved;
             if(owner!==global || !Array.isArray(keys) || (!Object.hasOwn(value,coveredBindingsExtension) && !stock && !moved
                 && !global.gameplayFlags.commandBindings?.some(bind=>bind.command!=='nothing') && !restoredLayoutOrder(keys,global.gameplayFlags.directionKeyLayout))
-                || Object.keys(state).some(key=>key!=='keys' && key!=='stock' && key!=='moved')
-                || [stock,moved].some(list=>list!==undefined && (!Array.isArray(list) || !list.length || new Set(list).size!==list.length || list.some(key=>!keys.includes(key))))
+                || Object.keys(state).some(key=>!['keys','stock','moved','missing'].includes(key))
+                || [stock,moved,state.missing].some(list=>list!==undefined && (!Array.isArray(list) || !list.length || new Set(list).size!==list.length || list.some(key=>!keys.includes(key))))
                 || keys.length<2 || keys.length>255 || new Set(keys).size!==keys.length
                 || keys.some(key=>!Number.isInteger(key) || key<1 || key>255))
                 throw TypeError('Invalid Livesnap binding order');

@@ -209,6 +209,18 @@ for(const [layout,enter,leave,key,command] of [['vi','b','a','7','inventory'],
 }
 // A layout swap can cover an unbinding and later expose its assignment history.
 const bindMenu='#optionsfull\n:bind keys\n\na', unbindH=bindMenu+'H:nothing: unbind\n \x1b';
+// Empty input and literal "(null)" have the same printed binding but dispatch differently.
+for(const param of ['', '(null)']){
+    const {session}=await importLivesnap(record);
+    let copy;
+    try {
+        play(session,bindMenu+'~:toggle: toggle\n'+param+'\n \x1b');
+        const saved=await session.exportLivesnap();
+        ({session:copy}=await importLivesnap(saved));
+        assert.deepEqual(await copy.exportLivesnap(),saved);
+        for(const k of 's\x1a#redo\n~')assert.deepEqual(copy.step(k),session.step(k));
+    } finally {await session.close();await copy?.close();}
+}
 for(const [layout,key,command,edits,next] of [
     ['numeric keypad','M-1','nothing','Oba\x1b','a\x1b'+bindMenu+'\xb1:search\n '],
     ['numeric keypad','4','nothing','Obb\x1b','a\x1b'+bindMenu+'4:search\n '],

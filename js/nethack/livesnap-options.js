@@ -439,11 +439,14 @@ export function readOptions(env, extensions, toggles) {
             for(const [byte,change] of changes)if(affected.has(byte))remember('assignments',byte,nameOf(change.command),change);
         }
         if(extensions && active.size>1){
-            const stock=[], moved=[];
+            const stock=[], moved=[], missing=[];
             let passedExisting=false, needsOrder=false;
             for(const [key,at] of active){
                 const change=tracked.get(key);
                 const assigned=view.getUint8(at+fields.userbind.offset) && pointer(at+fields.cmd.offset);
+                // The tty prints a null parameter and the literal text "(null)" identically.
+                if(assigned && (view.getUint32(assigned+commandFields.flags.offset,true)&16384) && !pointer(at+fields.param.offset))
+                    missing.push(key);
                 if(assigned && change?.moved)moved.push(key);
                 // Import prepends aliases on unused keys. A layout switch can put movement keys ahead of them.
                 if(assigned && ((change && !change.original && change.command===assigned)
@@ -454,8 +457,8 @@ export function readOptions(env, extensions, toggles) {
                     stock.push(key);
             }
             // Rebinding an ordinary key after removing it moves it ahead of stock keys.
-            if(extensions[coveredBindingsExtension] || stock.length || moved.length || needsOrder || restoredLayoutOrder(keys,out.directionKeyLayout))
-                extensions[bindingOrderExtension]={keys,...stock.length&&{stock},...moved.length&&{moved}};
+            if(extensions[coveredBindingsExtension] || stock.length || moved.length || missing.length || needsOrder || restoredLayoutOrder(keys,out.directionKeyLayout))
+                extensions[bindingOrderExtension]={keys,...stock.length&&{stock},...moved.length&&{moved},...missing.length&&{missing}};
         }
     });
     for(const line of optionLines(env,'count_autocompletions','all_options_autocomplete')){
@@ -559,7 +562,7 @@ export function writeOptions(env,saved,extensions) {
     const bindings=saved.commandBindings??[];
     const spellings=patternSpellings(bindings,extensions,bindingBytesExtension,'command');
     if(bindings.length || saved.commandAutocompletions?.length || bindingState || order) {
-        const commands=new Map(), addresses=bindingState && new Map(), bytes=new Map(), completions=new Set();
+        const commands=new Map(), addresses=(bindingState || order?.missing) && new Map(), bytes=new Map(), completions=new Set();
         const {fields,size}=cmdAbi.records.ext_func_tab, view=env.memory.view;
         for(let at=env.requireGlobal('extcmdlist');;at+=size){
             const name=Number(view.getBigUint64(at+fields.ef_txt.offset,true));
@@ -583,6 +586,10 @@ export function writeOptions(env,saved,extensions) {
                     || (param?.length>30 && (original!==undefined || decodeNativeText(param.slice(0,30))!==match[2]))))
                 || !call('bind_key',byte,env.services.literal(bytesToBind),1))throw Error('Invalid command binding '+key);
             bytes.set(byte,command);
+        }
+        for(const key of order?.missing??[]){
+            if(bytes.get(key)!=='toggle((null))')throw Error('Invalid missing binding parameter');
+            call('cmdbind_add',key,addresses.get('toggle'),1);
         }
         if(bindingState){
             const changes=env.commandBindingChanges??=new Map();
