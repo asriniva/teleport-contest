@@ -85,6 +85,7 @@ export async function prepareRecorderLaunch(input, profile, epoch, stdio) {
                 libc: { consumeIncompleteHexPrefix: profile.phase2 === true },
                 regexDialect: profile.phase2 ? 'linux' : 'native',
                 randomDevice: profile.randomDevice,
+                fixedClock: profile.phase2 === true,
                 allowPre1900: profile.phase2 === true,
                 filesystem: { caseInsensitive: !profile.phase2 },
                 now: () => epoch * 1000,

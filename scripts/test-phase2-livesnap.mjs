@@ -6,6 +6,22 @@ import { createSession, importLivesnap } from '../phase2-adapter.mjs';
 const load = async path => JSON.parse(await readFile(new URL('../phase2/example/'+path, import.meta.url)));
 const example = await load('session.json');
 const base = await load('base.livesnap.json');
+for (const [datetime, birth] of [['19691231195959','1969-12-31T23:59:59Z'], ['19691231200000','1970-01-01T00:00:00Z']]) {
+    const {session, observation} = await createSession({...example.segments[0].config, datetime, tzOffset:240});
+    try {
+        let start = observation;
+        while (start.phase === 'prompt') start = await session.step(' ');
+        const saved = await session.exportLivesnap();
+        assert.equal(saved.game.parts.global.time.birthDatetime, birth);
+        const copy = await importLivesnap(saved);
+        try {
+            assert.deepEqual(await copy.session.step('s'), await session.step('s'));
+            await copy.session.step('\x1a');
+            assert.deepEqual(await copy.session.exportLivesnap(), saved);
+        } finally { await copy.session.close(); }
+    } finally { await session.close(); }
+}
+
 // Own appearances have no redirection, even on slots with no named object.
 for (const [table,key] of [['objectDefinitions','Amulet of Yendor'],['appearanceDefinitions','scroll appearance: EIRIS SAZUN IDISI']]) {
     const record = structuredClone(base);
