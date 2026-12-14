@@ -409,9 +409,10 @@ export function readOptions(env, extensions, toggles) {
                         affected.add(byte);continue;
                     }
                 }
+                // A Y/Z swap also hides the prior assignment of a Meta key.
                 const partner=pairedLayoutKey(byte);
-                if(partner && (byte<128 || change.original && !change.command
-                    && !keypadDirections.includes(byte-128) && env.commandBindingChanges.has(partner))){
+                if(partner && (byte<128 || paired && !keypadDirections.includes(byte&127)
+                    || change.original && !change.command && !keypadDirections.includes(byte-128) && env.commandBindingChanges.has(partner))){
                     affected.add(byte);affected.add(partner);continue;
                 }
                 if(!paired || !change.command || state?.covered?.some(r=>r.byte===byte) || state?.released?.some(r=>r.byte===byte && r.original!==undefined))continue;
@@ -616,11 +617,11 @@ export function writeOptions(env,saved,extensions) {
                         && (env.alternateCommandBindings?.get(byte)===address(command) || order?.moved?.includes(byte) && original===command)
                         && bytes.get(byte)?.split('(')[0]===command){affected.add(byte);continue;}
                     const partner=pairedLayoutKey(byte);
-                    if(partner && (byte<128 || original!=='nothing' && command==='nothing'
-                        && bindingState.assignments.some(r=>r.byte===partner))){
+                    const paired=pairedLayoutKey(byte,layout,env.commandBindingLayout(byte));
+                    if(partner && (byte<128 || paired && !keypadDirections.includes(byte&127)
+                        || original!=='nothing' && command==='nothing' && bindingState.assignments.some(r=>r.byte===partner))){
                         affected.add(byte);affected.add(partner);continue;
                     }
-                    const paired=pairedLayoutKey(byte,layout,env.commandBindingLayout(byte));
                     if(paired && [byte,paired].some(key=>bytes.get(key)?.split('(')[0]===command)){
                         affected.add(byte);affected.add(paired);
                     }
