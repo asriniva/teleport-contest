@@ -385,9 +385,10 @@ export function writePresentation(env, presentation, global, writeSlot) {
     const G=gameGlobals(env), owner=nativeStateFor(env), m=env.memory;
     const {window:w,display,pointer}=tty(env), h=global.history;
     const lines=presentation?.messageWindow?.currentMessages??[];
+    const visible=lines.join('\n').replace(/ +(?=\n|$)/g,'');
     function historyBytes(text, key, extension = messageBytesExtension) {
         const raw=global.extensions?.[extension]?.[key];
-        return raw ? String.fromCharCode(...raw) : historySpelling(env,G,text,extension,key==='pendingMessage'?lines[0]:null);
+        return raw ? String.fromCharCode(...raw) : historySpelling(env,G,text,extension,key==='pendingMessage'?visible:null);
     }
     writeWishHistory(env,(h.wishHistory??[]).map((text,i)=>historyBytes(text,i,wishBytesExtension)));
     env.enableMthrowu().context.do_not_annoy=BigInt(h.returningWeaponMessageCooldownMove??0);
@@ -517,8 +518,7 @@ export function writePresentation(env, presentation, global, writeSlot) {
     call('tty_clear_nhwindow',id);
     w.curx=w.cury=0n;
     if(lines.length){
-        const text=lines.join('\n').replace(/ +(?=\n|$)/g,'');
-        for(const run of text.split(decRuns)){
+        for(const run of visible.split(decRuns)){
             if(!run)continue;
             if(decBytes.has(run[0])){
                 call('graph_on');

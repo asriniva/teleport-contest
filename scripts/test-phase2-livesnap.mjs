@@ -1139,18 +1139,23 @@ for (const [configured, saved, shown] of [
         await assert.rejects(()=>importLivesnap(record),error);
     }
 }
-{
+for (const wall of [false, true]) {
     const record = structuredClone(base);
     const messages = record.game.parts.presentation.messageWindow;
-    messages.currentMessages = ['first\nsecond'];
+    if (wall) {
+        record.game.parts.global.history.pendingMessage = {text:'�        a wall', move:'6'};
+        messages.stagedMessages = ['�        a wall'];
+    }
+    messages.currentMessages = [wall ? '─        a wall' : 'first\nsecond'];
     const plain = await importLivesnap(record);
     try {
-        messages.currentMessages = ['first'.padEnd(81), 'second   '];
+        messages.currentMessages = wall ? ['─        a wall   '] : ['first'.padEnd(81), 'second   '];
         const padded = await importLivesnap(record);
         try {
             assert.deepEqual(padded.observation, plain.observation);
             assert.deepEqual(await padded.session.exportLivesnap(), await plain.session.exportLivesnap());
-            assert.deepEqual(await padded.session.step('s'), await plain.session.step('s'));
+            const key = wall ? '\x10' : 's';
+            assert.deepEqual(await padded.session.step(key), await plain.session.step(key));
         } finally { await padded.session.close(); }
     } finally { await plain.session.close(); }
 }
