@@ -372,7 +372,8 @@ export function readOptions(env, extensions, toggles) {
         extensions?.[coveredBindingsExtension]?.backups?.sort((a,b)=>a.byte-b.byte);
         for(const byte of [32,...(i.num_pad ? viDirections : keypadDirections)]){
             const at=active.get(byte), cmd=at && pointer(at+fields.cmd.offset);
-            if(cmd && nonDefault(byte,cmd) && !view.getUint8(at+fields.userbind.offset) && tracked.get(byte)?.command!==cmd)
+            if(cmd && nonDefault(byte,cmd) && !view.getUint8(at+fields.userbind.offset)
+                && (tracked.get(byte)?.command!==cmd || tracked.get(byte)?.original===cmd))
                 tracked.set(byte,{command:cmd});
         }
         // The live Y/Z command can differ from its last assignment after a layout swap.

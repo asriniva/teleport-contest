@@ -242,7 +242,8 @@ for(const param of ['', '(null)']){
         for(const k of 's\x1a#redo\n~')assert.deepEqual(copy.step(k),session.step(k));
     } finally {await session.close();await copy?.close();}
 }
-for(const [layout,key,command,edits,next] of [
+for(const [layout,key,command,edits,next,released] of [
+    ['vi','7','search','Obb\x1b'+bindMenu+'7:nothing: unbind\n \x1bOba\x1b'+bindMenu+'7:search\n \x1b','b\x1bOba',true],
     ['numeric keypad','4','nothing','Oba\x1b','b'],
     ['vi','z','wait','Obf\x1b'+bindMenu+'z:search\n \x1bObb\x1b'+bindMenu+'z:wait:\n \x1b','a'],
     ['vi with y-z swap','y','search','Obb\x1b'+bindMenu+'y:zap:\n \x1b','f'],
@@ -280,6 +281,7 @@ for(const [layout,key,command,edits,next] of [
         assert.deepEqual(await copy.exportLivesnap(),saved);
         for(const k of 'Ob'+next+'\x1b')assert.deepEqual(copy.step(k),session.step(k));
         const before=await session.exportLivesnap();
+        if(released)assert.ok(before.game.parts.global.gameplayFlags.commandBindings.some(b=>b.key===key && b.command===command));
         const undo=before.game.parts.global.gameplayFlags.directionKeyLayout==='vi with y-z swap'?'\x19':'\x1a';
         for(const k of 's'+undo)assert.deepEqual(copy.step(k),session.step(k));
         assert.deepEqual(await copy.exportLivesnap(),before);

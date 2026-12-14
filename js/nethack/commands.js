@@ -66,9 +66,9 @@ export function enableCommands(environment, layouts) {
         // In either case the new binding may be out of stock order until removed.
         const moved = command && (prior?.moved || (!previous && original)
             || (!active && environment.alternateCommandBindings?.has(key)));
-        // A Y/Z swap can leave a custom command as the original binding.
+        // A Y/Z or keypad layout change can leave a custom command as the original binding.
         if (original === command && !moved
-            && !(command && [25,26,89,90,121,122].includes(key)
+            && !(command && [25,26,49,50,51,52,54,55,56,57,89,90,121,122].includes(key)
                 && ctypes.getField('ext_func_tab', command, 'key', 'uchar') !== key)) changes.delete(key);
         else changes.set(key, {original, command, layout, ...(moved && {moved:true})});
     };
