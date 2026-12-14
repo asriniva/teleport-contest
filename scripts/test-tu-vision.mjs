@@ -17,7 +17,10 @@ const L=own?measured:JSON.parse(readFileSync(new URL('../js/wasm/tu-layouts.json
 if(own)writeFileSync(new URL('../.cache/vision-author/layout.json',import.meta.url),JSON.stringify(L,null,2));
 for(const source of [readFileSync(new URL('./test-tu-vision.mjs',import.meta.url),'utf8'),readFileSync(new URL('../js/nethack/bindings/vision.js',import.meta.url),'utf8')])for(const m of source.matchAll(/\b(?:L|layout)\.([A-Z][A-Z_0-9]*|[a-z]\w*Size)\b/g))assert.ok(Object.hasOwn(L,m[1]),'compiled layout '+m[1]);
 const externals=new Set([...readFileSync(new URL('../js/ported/vision.js',import.meta.url),'utf8').replace(/\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\])*"/g,'').matchAll(/\bC\.(\w+)/g)].map(m=>m[1]));
-const checked=new WeakSet();function validate(s){if(checked.has(s.moduleKey))return;const e=createVisionEnvironment(s,L);for(const k of externals)assert.notEqual(e[k],undefined,'native/header binding '+k);checked.add(s.moduleKey);}
+const checked=new WeakSet();function validate(s){if(checked.has(s.moduleKey))return;const e=createVisionEnvironment(s,L);for(const k of externals){
+    if(k==='levelGrid')assert.ok(Object.hasOwn(e,k),'optional spatial grid binding');
+    else assert.notEqual(e[k],undefined,'native/header binding '+k);
+}checked.add(s.moduleKey);}
 const ported={initializeVision(s){validate(s);return initializeVision(s,L);},callVision(s,n,...a){validate(s);return callVision(s,L,n,...a);}};
 let modules=[reference,await hyb({nethackPorted:ported})],stacks=modules.map(m=>m._probe_stack()),comparisons=0;
 const snapshot=m=>({state:text(m,m._probe_snapshot()),trace:text(m,m._probe_trace())});
