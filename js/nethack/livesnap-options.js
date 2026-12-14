@@ -27,6 +27,7 @@ export function restoredLayoutOrder(keys,layout) {
     return layout!=='vi with y-z swap' && keys.includes(26) && keys.indexOf(26)<keys.indexOf(122);
 }
 const northwestKeys=[25,89,121];
+const metaYZ=key=>key>127 && [25,26,89,90,121,122].includes(key&127);
 // Retain empty nodes that can be reused by a later rebind or layout swap.
 const emptyDirection=(i,byte)=>(i.num_pad ? viDirections.includes(byte) : keypadDirections.includes(byte&127))
     || (i.num_pad || (i.num_pad_mode&1)) && northwestKeys.includes(byte);
@@ -425,21 +426,21 @@ export function readOptions(env, extensions, toggles) {
                         && (active.has(byte) || env.commandBindingLayout(byte)!==change.layout))){affected.add(byte);continue;}
                 // A layout swap can hide either ASCII assignment, even when only one key changed.
                 // Meta-digits lose their backup in the shared rush slot.
-                // A keypad rebind can retain the original vi command.
+                // A keypad rebind can retain the original vi command (MOVEMENTCMD).
                 if(i.num_pad && change.layout==='keypad' && viDirections.includes(byte) && change.command
-                    && env.alternateCommandBindings?.get(byte)===change.command){
+                    && (env.alternateCommandBindings?.get(byte)===change.command
+                        || change.original && (view.getUint32(change.original+commandFields.flags.offset,true)&1024))){
                     const key=env.memory.readString(Number(env.resolve('key2txt')(byte,buf)));
                     if(out.commandBindings?.some(row=>row.key===key && row.command.split('(')[0]===nameOf(change.command))){
                         affected.add(byte);continue;
                     }
                 }
-                // A Y/Z swap also hides the prior assignment of a Meta key.
+                // Meta Y/Z has no movement backup or stock command. Its visible bindings and order suffice.
                 const partner=pairedLayoutKey(byte);
-                if(partner && (byte<128 || paired && !keypadDirections.includes(byte&127)
-                    || change.original && !change.command && !keypadDirections.includes(byte-128) && env.commandBindingChanges.has(partner))){
+                if(partner && byte<128){
                     affected.add(byte);affected.add(partner);continue;
                 }
-                if(!paired || !change.command || state?.covered?.some(r=>r.byte===byte) || state?.released?.some(r=>r.byte===byte && r.original!==undefined))continue;
+                if(!paired || metaYZ(byte) || !change.command || state?.covered?.some(r=>r.byte===byte) || state?.released?.some(r=>r.byte===byte && r.original!==undefined))continue;
                 const other=env.commandBindingChanges.get(paired);
                 if([byte,paired].some(key=>{
                     // A fresh assignment on the other Meta-digit can use the same command.
@@ -460,10 +461,10 @@ export function readOptions(env, extensions, toggles) {
                 // The tty prints a null parameter and the literal text "(null)" identically.
                 if(assigned && (view.getUint32(assigned+commandFields.flags.offset,true)&16384) && !pointer(at+fields.param.offset))
                     missing.push(key);
-                if(assigned && change?.moved)moved.push(key);
+                if(assigned && change?.moved && !metaYZ(key))moved.push(key);
                 // Import prepends aliases on unused keys. A layout switch can put movement keys ahead of them.
                 if(assigned && ((change && !change.original && change.command===assigned)
-                    || (key>127 && [25,26,89,90,121,122].includes(key&127))
+                    || metaYZ(key)
                     || ((i.num_pad || (i.num_pad_mode&1)) && northwestKeys.includes(key))))needsOrder ||= passedExisting;
                 else passedExisting=true;
                 if(assigned && view.getUint8(assigned+commandFields.key.offset)===key)
@@ -651,7 +652,8 @@ export function writeOptions(env,saved,extensions) {
                         || (moved && movedDirection(env,byte))
                         || (command==='nothing' && original!=='nothing' && layout!=='vi' && metaDirection(env,byte))){affected.add(byte);continue;}
                     if(i.num_pad && layout==='keypad' && viDirections.includes(byte)
-                        && (env.alternateCommandBindings?.get(byte)===address(command) || order?.moved?.includes(byte) && original===command)
+                        && (env.alternateCommandBindings?.get(byte)===address(command) || order?.moved?.includes(byte) && original===command
+                            || (commands.get(original)&1024))
                         && bytes.get(byte)?.split('(')[0]===command){affected.add(byte);continue;}
                     const partner=pairedLayoutKey(byte);
                     const paired=pairedLayoutKey(byte,layout,env.commandBindingLayout(byte));

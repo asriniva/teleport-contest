@@ -231,6 +231,7 @@ for(const param of ['', '(null)']){
 }
 for(const [layout,key,command,edits,next] of [
     ['phone keypad','M-7','nothing',bindMenu+'\xb7:search\n \x1bObe\x1b','e\x1b'+bindMenu+'\xb7:inventory\n '],
+    ['vi','H','nothing','Obe\x1b'+bindMenu+'H:cast\n \x1b','f'],
     ['vi','H','nothing','Oba\x1b','b\x1b'+bindMenu+'H:zap\n '],
     ['phone keypad with pc compatibility','h','nothing','Oba\x1b'+bindMenu+'h:nothing: unbind\n \x1bObe\x1b','e\x1b'+bindMenu+'h:help\n \x1bObf\x1bObc'],
     ['numeric keypad','M-1','nothing','Oba\x1b','a\x1b'+bindMenu+'\xb1:search\n '],
@@ -239,6 +240,7 @@ for(const [layout,key,command,edits,next] of [
     ['numeric keypad with pc compatibility','H','cast','Obf\x1b'+unbindH+'Obe\x1b'+unbindH+'Oba\x1b','c\x1b'+bindMenu+'H:cast\n \x1bObf\x1bObc'],
     ['numeric keypad with pc compatibility','H','cast','Obf\x1b'+unbindH+'Obe\x1b'+unbindH+bindMenu+'H:cast\n \x1b','f\x1bObc'],
     ['vi','Z','nothing','Obf\x1b'+bindMenu+'Y:wait\n \x1bOba\x1b'+bindMenu+'Z:search\n \x1bObf\x1b','d'],
+    ['vi','M-^Y','search','Obf\x1b'+bindMenu+'\x9a:inventory\n \x1bOba\x1b'+bindMenu+'\x9a:cast\n \x1b','f'],
     ['vi','M-^Y','search','Obb\x1b'+bindMenu+'\x9a:inventory\n \x1bObf\x1b'+bindMenu+'\x99:search\n \x1b','b'],
     ['vi','h','help','Obe\x1b#optionsfull\n:bind keys\n\nah:help\n \x1b','f\x1bObc'],
     ['vi','z','nothing','Obf\x1b#optionsfull\n:bind keys\n\nay:search\n \x1b','b'],
@@ -254,7 +256,12 @@ for(const [layout,key,command,edits,next] of [
         const saved=await session.exportLivesnap();
         ({session:copy}=await importLivesnap(saved));
         assert.deepEqual(await copy.exportLivesnap(),saved);
-        for(const k of 'Ob'+next+'\x1bs\x1a#redo\n')assert.deepEqual(copy.step(k),session.step(k));
+        for(const k of 'Ob'+next+'\x1b')assert.deepEqual(copy.step(k),session.step(k));
+        const before=await session.exportLivesnap();
+        const undo=before.game.parts.global.gameplayFlags.directionKeyLayout==='vi with y-z swap'?'\x19':'\x1a';
+        for(const k of 's'+undo)assert.deepEqual(copy.step(k),session.step(k));
+        assert.deepEqual(await copy.exportLivesnap(),before);
+        for(const k of '#redo\n')assert.deepEqual(copy.step(k),session.step(k));
         assert.deepEqual(await copy.exportLivesnap(),await session.exportLivesnap());
     }finally{await session.close();await copy?.close();}
 }
