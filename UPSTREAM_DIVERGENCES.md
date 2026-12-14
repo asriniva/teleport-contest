@@ -1,5 +1,11 @@
 ## Active Phase II profile and validation
 
+**Conditional config during Livesnap import.** In workspace `js/nethack/livesnap-import.js`, start RNG logging after `initoptions` reconstructs the launch configuration. Upstream `cfgfiles.c` selects a CHOOSE section with rn2. The importer still selects it on the temporary startup stream, then installs the saved streams as before. That startup draw previously appeared in the restored command observation. New-game logging, pristine upstream, inherited recorder patches and the wire format are unchanged.
+
+The regression in `scripts/test-phase2-livesnap-menu-options.mjs` returned `rn2(2)=0` on ccce2709. It now requires an empty import log alongside the existing save, menu, Undo and Redo comparisons. Twenty conditional configurations across four seeds reproduced the extra draw before the change. All twenty matched the original screen, saves and subsequent steps after it. Hosted results are unverified.
+
+The example and session suite passed. In both Base and Quendor, a conditional config game and its reload matched through 150 redraws and Search, counted Undo and Redo of all 151 moves, and a new branch at the load point. Six ordinary and module history runs at limits 1, 17 and 250 retained their observation and save digests.
+
 **TTY character conversion during Undo capture.** In workspace `g_putch` in `js/ported/wintty.js` and `js/nethack/native/wintty.js`, sign-extend the incoming C int's low byte with shifts. The DEC high-bit test already yields an integer, so omit its extra cast. Keep the original input conversion, output order and contest shadow recording. Neither pristine upstream nor the inherited recorder patches changed.
 
 Compared with 961400a4, 98,304 cases across both copies matched terminal calls, graphics flags and hangup results. Ten paired batches of 300,000 calls with native bindings and counting output sinks took 51.1–51.7 ms before and 47.6–48.2 ms after. A broader trial also simplified the graphics flag condition and XOR, but was dropped to limit the weighted delta. These isolated measurements do not establish an end-to-end or hosted speedup.

@@ -13,7 +13,9 @@ const base=JSON.parse(await readFile(new URL('../phase2/example/base.livesnap.js
         await session.step(' ');
         const saved=await session.exportLivesnap();
         assert.equal(saved.game.parts.global.extensions['org.nethack.config-options'].initial,false);
-        ({session:copy}=await importLivesnap(saved));
+        const restored=await importLivesnap(saved);
+        copy=restored.session;
+        assert.deepEqual(restored.observation.rng,[]);
         assert.deepEqual(await copy.exportLivesnap(),saved);
         let observation;
         for (const key of '#optionsfull\n>>>>>>p\ng\n') {
