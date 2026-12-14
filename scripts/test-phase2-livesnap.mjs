@@ -2114,6 +2114,12 @@ for (const damage of [
     },
     record => { record.game.parts['level:1'].entities.objects['object:11'].placement.level = 'level:2'; },
     record => { delete record.game.parts['level:1'].entities.objects['object:39'].position; },
+    record => {
+        const g=record.game.parts.global, id=g.hero.inventory.pop(), bag=g.entities.objects[id];
+        bag.type='sack';
+        bag.contents=[id];
+        bag.placement={kind:'contained',container:{$ref:'#/entities/objects/'+id}};
+    },
     record => { record.game.parts.global.entities.objects['object:51'].position = [4,5]; },
     record => { Object.assign(record.game.parts.global.identity, {nextEntity:'4294967296', nextLightSource:'4294967296'}); },
     ...['mines','sokoban','castle'].map(key => record => {
@@ -2146,6 +2152,8 @@ for (const damage of [
     record => { Object.values(record.game.parts.global.entities.objects)[0].wornMask = '4294967296'; },
     record => { record.game.parts.global.entities.objects['object:47'].wornMask = '0'; },
     record => { delete record.game.parts.global.hero.equipment.shield; },
+    record => { record.game.parts['level:1'].entities.objects['object:11'].wornMask = '256'; },
+    record => { record.game.parts.global.entities.objects['object:51'].wornMask = '1048576'; },
     record => { record.game.parts.global.entities.objects['object:51'].wornMask = '8'; },
     record => { record.game.parts.global.hero.equipment.skin = record.game.parts.global.hero.equipment.shield; },
     record => { Object.values(record.game.parts['level:1'].entities.monsters)[0].wornMask = '536870912'; },

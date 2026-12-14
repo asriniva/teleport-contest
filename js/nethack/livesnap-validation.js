@@ -25,6 +25,7 @@ const heroMask = heroSlots.reduce((mask,[,bits]) => mask | bits, 0n);
 const ballBit = maskFor(ruleset.bitsets.punishmentSlots.ball), chainBit = maskFor(ruleset.bitsets.punishmentSlots.chain);
 const punishmentMask = ballBit | chainBit;
 const weaponBit = maskFor(['primary weapon']), monsterMask = maskFor(monsterAggregateFlags);
+const equipmentMask = heroMask | monsterMask;
 
 function validateHero(hero, objects, travel) {
     const {reserved1, reserved2, reserved3, reserved4} = hero.conduct;
@@ -45,7 +46,7 @@ function validateHero(hero, objects, travel) {
         expected.set(id,bits);
     }
     for (const id of hero.inventory ?? []) {
-        if (!objects?.[id] || (BigInt(objects[id].wornMask) & heroMask) !== (expected.get(id) ?? 0n))
+        if (!objects?.[id] || (BigInt(objects[id].wornMask) & equipmentMask) !== (expected.get(id) ?? 0n))
             throw TypeError('Inconsistent Livesnap hero equipment for '+id);
         expected.delete(id);
     }
@@ -475,6 +476,8 @@ export function validateReferences(manifest,parts) {
                 checkFruit(row.fruit ?? row.appearance?.fruit);
                 checkFruit(row.extra?.attachedMonster?.appearance?.fruit);
                 const worn = BigInt(row.wornMask), allowed = kind === 'objects' ? objectMask : monsterMask;
+                if (kind === 'objects' && (worn & equipmentMask) && ['contained','floor','buried'].includes(row.placement.kind))
+                    throw TypeError('Uncarried Livesnap equipment '+id);
                 if (kind === 'objects' && (worn & punishmentMask) && !attached.has(id))
                     throw TypeError('Unattached Livesnap punishment object '+id);
                 if ((worn & ~allowed) !== 0n ||
@@ -489,7 +492,8 @@ export function validateReferences(manifest,parts) {
                         const mask = BigInt(object.wornMask);
                         if (Boolean(mask & weaponBit) !== (item === wielded))
                             throw TypeError('Invalid Livesnap wielded weapon for '+id);
-                        if (armor & mask) throw TypeError('Competing Livesnap monster equipment for '+id);
+                        const slots = mask & equipmentMask;
+                        if ((slots & ~(monsterMask | weaponBit)) || (slots & (slots - 1n)) || (armor & mask)) throw TypeError('Competing Livesnap monster equipment for '+id);
                         armor |= mask & monsterMask;
                     }
                     if ((wielded && !pack.includes(wielded)) || armor !== worn)

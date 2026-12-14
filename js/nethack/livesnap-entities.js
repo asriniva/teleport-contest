@@ -795,8 +795,6 @@ export function writeEntities(env, global, levelPart) {
     if(global.tutorial?.suspension && global.hero.level)
         globals('gg').gmst_invent = objectChain(global.tutorial.suspension.hero.inventory,'free',global);
     globals('gi').invent = objectChain(global.hero.inventory,'hero-inventory',global);
-    for (const part of [global,levelPart]) for (const row of Object.values(part.entities.objects ?? {}))
-        lookup(objects,row.id).cobj = objectChain(row.contents,'contained',part,objects.get(row.id),row.id);
     level.objlist = objectChain(levelPart.ordering.floorObjects,'floor',levelPart);
     level.buriedobjlist = objectChain(levelPart.ordering.buriedObjects,'buried',levelPart);
     const gm=globals('gm'), steed=global.hero.riding?.steed?.$ref.split('/').at(-1);
@@ -847,6 +845,13 @@ export function writeEntities(env, global, levelPart) {
     gm.mydogs=monChain(global.ordering?.followersInTransit,global,'following');
     gm.migrating_objs=objectChain(global.ordering?.migratingObjects,'migrating',global);
     globals('gb').billobjs=objectChain(global.ordering?.billObjects,'shop-bill',global);
+    // Free and deleted objects have no ownership chain. Walk from all roots:
+    // link adds children to the same Set, so a disconnected cycle stays unlinked.
+    for (const [id,obj] of objects) if (obj.where === 0 || obj.where === 9) ordered.add(id);
+    for (const id of ordered) {
+        const part = owner.get(id), contents = part?.entities.objects[id].contents;
+        if (contents?.length) objects.get(id).cobj = objectChain(contents,'contained',part,objects.get(id),id);
+    }
     const piled = new Set();
     for (const {at:[x,y],objects:ids} of levelPart.ordering.piles ?? []) {
         let head = 0;
@@ -859,7 +864,7 @@ export function writeEntities(env, global, levelPart) {
     }
     for (const [id,obj] of objects) {
         if (obj.where === 1 && !piled.has(id)) throw Error('Missing pile entry ' + id);
-        if (!ordered.has(id) && obj.where !== 0 && obj.where !== 9) unsupported('unlinked object ' + id);
+        if (!ordered.has(id)) unsupported('unlinked object ' + id);
     }
     for(const id of monsters.keys())if(!ordered.has(id))throw Error('Unlinked monster '+id);
     for (const [slot,name] of Object.entries(equipmentSlots)) {
