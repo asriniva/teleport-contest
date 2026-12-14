@@ -19,8 +19,13 @@ function travelCursorFromHistory(context, history, env, move) {
     const pending=history.pendingMessage, travel=repeat?.[0]?.command==='travel';
     const question='Where do you want to travel to?', answer='You are already here.';
     const hidden=text=>env.resolve('msgtype_type')(env.services.literal(text),0)===2;
-    if (travel && pending?.move===String(move) && hidden(answer)
-        && (pending.text.startsWith(question) || hidden(question))) return true;
+    if (travel && pending?.move && hidden(answer)) {
+        if (pending.move===String(move) && pending.text.startsWith(question)) return true;
+        if (hidden(question)) {
+            const u=gameGlobals(env)('u','struct you');
+            if (pending.move===String(move) || (u.ux===u.ux0 && u.uy===u.uy0)) return true;
+        }
+    }
     let confirmation;
     for (let i=messages.length; i>=0; --i) {
         const message=i===messages.length ? pending : messages[i];
