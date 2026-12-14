@@ -1,5 +1,4 @@
 import { monsterEffects, recordedAsyncActions } from './extension-callback-history.js';
-import { isDeepStrictEqual } from 'node:util';
 import { glyphNumber, glyphRecord } from './livesnap-glyph.js';
 import layouts from '../wasm/tu-layouts.json' with {type:'json'};
 import { extensionObjectActions } from './extension-objects.js';
@@ -8,7 +7,7 @@ import { setMapDescription } from './map-descriptions.js';
 import { runtimeDes, runtimeMapBuilderApi, runtimeTrap } from './extension-build.js';
 import { extensionMap } from './extension-map.js';
 import { permuteRectangles } from './extension-permute.js';
-import { decodeNativeText, encodeNativeText, gameGlobals, enumKey, enumIndex } from './livesnap-state.js';
+import { sameJson, decodeNativeText, encodeNativeText, gameGlobals, enumKey, enumIndex } from './livesnap-state.js';
 import { nativeStateFor } from './native/state-bridge.js';
 import { createNativeRecordViews } from './native/record-views.js';
 
@@ -164,7 +163,7 @@ export function extensionGame(env, scope = {}) {
                 || seen.has(key) || !occupied(sx,sy) || entry[2] === undefined)
                 throw TypeError('Invalid reflection backing coordinates');
             const number = glyphNumber(glyph);
-            if (number === entry[2] || !isDeepStrictEqual(glyphRecord(number),glyph))
+            if (number === entry[2] || !sameJson(glyphRecord(number),glyph))
                 throw TypeError('Invalid reflection backing glyph');
             entry[2] = number;
             seen.add(key);
