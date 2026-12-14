@@ -248,6 +248,7 @@ for(const [layout,key,command,edits,next] of [
     ['vi','M-^Y','search','Obf\x1b'+bindMenu+'\x9a:inventory\n \x1bOba\x1b'+bindMenu+'\x9a:cast\n \x1b','f'],
     ['vi','M-^Y','search','Obb\x1b'+bindMenu+'\x9a:inventory\n \x1bObf\x1b'+bindMenu+'\x99:search\n \x1b','b'],
     ['vi','h','help','Obe\x1b#optionsfull\n:bind keys\n\nah:help\n \x1b','f\x1bObc'],
+    ['vi','Z','nothing','Obf\x1b'+bindMenu+'Z:nothing: unbind\n \x1bOba\x1b'+bindMenu+'z:nothing: unbind\n \x1b','b'],
     ['vi','z','nothing','Obf\x1b#optionsfull\n:bind keys\n\nay:search\n \x1b','b'],
     ['vi','z','nothing','Obf\x1b#optionsfull\n:bind keys\n\naz:search\n \x1bObb\x1b#optionsfull\n:bind keys\n\nay:wait\n \x1b','a'],
     ['vi with y-z swap','Y','wait','Obe\x1b#optionsfull\n:bind keys\n\naY:cast\n \x1b#optionsfull\n:bind keys\n\naZ:nothing: unbind\n \x1b','a']
@@ -519,6 +520,22 @@ console.log('Livesnap command overrides, menu and special keys, unbinding, check
             assert.deepEqual(end,await session.exportLivesnap());
         } finally { await session.close(); await copy?.close(); }
     }
+}
+// A second keypad reload must keep the live Ctrl-Y command after a Y/Z swap.
+{
+    const {session}=await importLivesnap(record);
+    const edit=(key,command)=>bindMenu+key+':'+command+'\n \x1b';
+    let copy,again;
+    try {
+        play(session,'Obc\x1b'+edit('\x19','wait')+edit('\x1a','adjust')+'Obf\x1b'
+            +edit('\x19','nothing: unbind')+'Obc\x1b'+edit('\x19','adjust'));
+        ({session:copy}=await importLivesnap(await session.exportLivesnap()));
+        for(const key of 'Obf\x1bObe\x1b')assert.deepEqual(copy.step(key),session.step(key));
+        ({session:again}=await importLivesnap(await copy.exportLivesnap()));
+        const prompt=session.step('\x19');
+        assert.equal(prompt.phase,'prompt');
+        assert.deepEqual(again.step('\x19'),prompt);
+    } finally {await session.close();await copy?.close();await again?.close();}
 }
 // A cleared northwest binding still participates in the next Y/Z swap.
 for(const [key,partner,press] of [['y','z','y'],['Y','Z','Y'],['^Y','^Z','\x19']]) {
