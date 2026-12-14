@@ -83,4 +83,12 @@ for(const text of cases){
  assert.deepEqual(a,b);checks++;
 }
 const carrierBytes=[];runtime.tputsNative(services,{address:e.services.literal('carrier')},1,b=>{carrierBytes.push(b);return b;});assert.deepEqual(carrierBytes,[99,97,114,114,105,101,114]);checks++;
+// Character pointer slots can be unaligned and exceed the safe Number range.
+const tty=e.start('wintty').environment.nativeContext,ttySlot=e.memory.malloc(16);
+try {
+ for(const offset of [0,1])for(const value of [0,ttySlot,Number.MAX_SAFE_INTEGER,1n<<53n,(1n<<64n)-1n]){
+  e.memory.view.setBigUint64(ttySlot+offset,BigInt(value),true);
+  assert.equal(tty.deref(ttySlot+offset,'char *'),value);checks++;
+ }
+} finally { e.memory.free(ttySlot); }
 console.log(JSON.stringify({passed:true,checks,scope:'Production termcap native bytes, every nonzero byte, NUL, padding, pointer/string input, zero per-byte binding entries, primary/foreign provider overrides, nested error restoration and stack cursor preservation. Full recording equivalence is separate.'}));
