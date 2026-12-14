@@ -406,6 +406,25 @@ for (const field of ['reserved2', 'reserved3', 'reserved4']) {
     record.game.parts.global.hero.conduct[field] = 17;
     await assert.rejects(() => importLivesnap(record), /reserved conduct counter/);
 }
+// Deferred object deletion survives a save until the next command cleans up the queue.
+{
+    const record = structuredClone(base), global = record.game.parts.global;
+    const id = 'object:' + global.identity.nextEntity;
+    global.identity.nextEntity = global.identity.nextLightSource = String(Number(global.identity.nextEntity) + 1);
+    const row = { ...global.entities.objects['object:51'], id, placement:{kind:'deleted'}, inventoryLetter:'' };
+    global.entities.objects[id] = row;
+    const {session} = await importLivesnap(record);
+    const savedObject = async () => (await session.exportLivesnap()).game.parts.global.entities.objects[id];
+    try {
+        assert.deepEqual(await savedObject(), row);
+        await session.step('\x12');
+        assert.equal(await savedObject(), undefined);
+        await session.step('\x1a');
+        assert.deepEqual(await savedObject(), row);
+        for (const key of '#redo\n') await session.step(key);
+        assert.equal(await savedObject(), undefined);
+    } finally { await session.close(); }
+}
 // C stores a leashed pet's unsigned monster ID in a signed object field.
 {
     const id = 'monster:2147483648';

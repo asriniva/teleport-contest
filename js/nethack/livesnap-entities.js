@@ -650,6 +650,7 @@ export function readEntities(env, levelId, {levelOnly=false,emptyEntityExtras}={
         }
         return nodes.map(objId);
     }
+    if (!levelOnly) objects(globals('go').objs_deleted,{kind:'deleted'},globalEntities);
     if(!levelOnly && globals('gg').gmst_invent) objects(globals('gg').gmst_invent,{kind:'free'},globalEntities);
     if (!levelOnly) for (const name of ['uball','uchain']) {
         const piece=views.record('struct obj',env.transport.pointer(env.requireGlobal(name)));
@@ -792,6 +793,8 @@ export function writeEntities(env, global, levelPart) {
             }
         });
     }
+    const deleted = Object.keys(global.entities.objects ?? {}).filter(id => global.entities.objects[id].placement.kind === 'deleted');
+    if (deleted.length) globals('go').objs_deleted = objectChain(deleted,'deleted',global);
     if(global.tutorial?.suspension && global.hero.level)
         globals('gg').gmst_invent = objectChain(global.tutorial.suspension.hero.inventory,'free',global);
     globals('gi').invent = objectChain(global.hero.inventory,'hero-inventory',global);
@@ -845,7 +848,7 @@ export function writeEntities(env, global, levelPart) {
     gm.mydogs=monChain(global.ordering?.followersInTransit,global,'following');
     gm.migrating_objs=objectChain(global.ordering?.migratingObjects,'migrating',global);
     globals('gb').billobjs=objectChain(global.ordering?.billObjects,'shop-bill',global);
-    // Free and deleted objects have no ownership chain. Walk from all roots:
+    // Free and deleted objects have no active ownership index. Walk from all roots:
     // link adds children to the same Set, so a disconnected cycle stays unlinked.
     for (const [id,obj] of objects) if (obj.where === 0 || obj.where === 9) ordered.add(id);
     for (const id of ordered) {
