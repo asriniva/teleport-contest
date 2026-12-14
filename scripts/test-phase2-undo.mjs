@@ -755,6 +755,8 @@ for (const extra of ['', 'MSGTYPE=hide "Where do you want"\n']) {
     const options={nethackrc:config.nethackrc+'\nOPTIONS=!tips,!verbose,autodescribe,msg_window:combination,msghistory:20\n'};
     const {session:on}=await start(options), {session:off}=await start(options), key='org.nethack.travel-cursor';
     try {
+        // Both routes start with the same More key after dismissing inventory.
+        for (const session of [on,off]) play(session,'i\x1b');
         play(on,'_.\x12\x12\x12\x12');
         play(off,'_.m_\x1b\x12');
         // The silent menu cancellation leaves the confirmation intact. Later both histories lose it.
