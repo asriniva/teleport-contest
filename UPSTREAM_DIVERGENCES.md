@@ -1,5 +1,9 @@
 ## Active Phase II profile and validation
 
+**Tutorial return move counter.** The workspace reader in `js/nethack/livesnap-import.js` checks `tutorial.suspension.moves` with the existing signed 64-bit turn-counter check before writing NetHack's `long gmst_moves`. Previously values one beyond either limit wrapped to the opposite limit on re-export. This counter becomes the active move number when the hero leaves the tutorial. Regressions in `scripts/test-phase2-livesnap.mjs` cover both overflows. A probe without the optional alignment-cache extension reproduced both on the parent and round-tripped both exact limits on the fix. Neither the reference C checkout nor the inherited contest-patched recorder changed.
+
+Six tutorial recordings from the contest-patched C recorder matched all 207 screens, 35,202 ordered RNG calls and zero animation frames. After import, all 120 subsequent observations and 60 saves matched continuous play. Rewinding ten moves and taking an alternate exit on each route matched 126 further C observations and all six final game states against direct play. The tutorial handoff tests and all four worked-example segments passed. The latest published grade still covers `f0c984a4` at 81.4249/100, with Livesnap at 19.9875/25 and Undo at 12.1574/25. Private coverage of this defect is unknown.
+
 **Undo preference across a Livesnap reload.** Added a regression in
 `scripts/test-phase2-undo.mjs` that toggles Undo off, saves, reloads and
 checks suspension, counted command rejection, re-enabling, rewinding the

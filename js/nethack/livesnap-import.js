@@ -198,7 +198,7 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
     requireValue(Object.entries(reservedLuaStream(saved.seed)).every(([key,value]) => Array.isArray(value)
         ? value.every((word,i) => word === lua[key][i]) : value === lua[key]), 'reserved Lua RNG stream');
     const ctx = global.commandContext;
-    for (const counter of [global.time.moves, global.identity.heroSequence, ctx.lastBoulderPushMessageMove,
+    for (const counter of [global.time.moves, global.tutorial?.suspension?.moves ?? 0, global.identity.heroSequence, ctx.lastBoulderPushMessageMove,
         ctx.lastMonsterCombatNoiseMove, ctx.lastWarningWailMove, ctx.lastShopkeeperFollowMessageMove,
         ctx.lastShopkeeperPickComplaintMove ?? 0, ...levels.map(level => level.lastActiveMove)]) {
         const value = BigInt(counter);

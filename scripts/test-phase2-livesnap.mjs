@@ -2536,6 +2536,11 @@ try {
     assert.deepEqual((await blank.session.exportLivesnap()).game.parts.global.tutorial.suspension.objectDiscoveries, []);
 } finally { await blank.session.close(); }
 const invalidTutorial=structuredClone(tutorialRecord);
+for (const moves of ['-9223372036854775809','9223372036854775808']) {
+    invalidTutorial.game.parts.global.tutorial.suspension.moves = moves;
+    await assert.rejects(importLivesnap(invalidTutorial), /turn counter outside native range/);
+}
+invalidTutorial.game.parts.global.tutorial.suspension.moves = suspended.moves;
 invalidTutorial.game.parts.global.tutorial.suspension.objectDiscoveries=['generic weapon'];
 await assert.rejects(async()=>importLivesnap(invalidTutorial),/Invalid Livesnap object discovery/);
 assert.equal(suspended.hero.level,'level:1');
