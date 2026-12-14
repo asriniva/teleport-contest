@@ -655,6 +655,14 @@ for (const field of ['weight', 'nutritionRemaining']) {
         monster.unmodeledState = residue;
         await assert.rejects(importLivesnap(record), /monster state bits/);
     }
+    for (const [placement, bits] of [['floor',1], ['floor',2], ['detached',0], ['deleted',0]]) {
+        monster.placement = placement;
+        monster.unmodeledState = {mstate:0x10000000 | bits};
+        await assert.rejects(importLivesnap(record), /monster placement conflicts/);
+    }
+    delete monster.unmodeledState;
+    await assert.rejects(importLivesnap(record), /monster placement conflicts/);
+    monster.placement = 'floor';
     monster.unmodeledState = {mstate:0x10000000};
     const {session} = await importLivesnap(record);
     try {

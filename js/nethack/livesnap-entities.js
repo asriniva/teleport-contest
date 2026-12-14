@@ -489,12 +489,19 @@ export function transferAppearance(env,c,a,writing){
         else if(c.mextra&&c.mextra.mcorpsenm>=0)a.objectSpecies=typeKey(env,'monster',c.mextra.mcorpsenm);
     }
 }
+function monsterPlacement(chain, state, hp) {
+    if (state & 8) return 'limbo';
+    if (chain === 'following' || chain === 'migrating') return chain;
+    if (state & 2) return hp <= 0 ? 'deleted' : 'detached';
+    return state & 1 ? 'detached' : 'floor';
+}
 function monsterState(env, c, row, writing, chainKind='floor', commandContext) {
     const views = createNativeRecordViews(env);
     function allocate(type) {
         return views.record(type, env.memory.calloc(1,env.ctypes.size(type)));
     }
     const remnant = chainKind === 'remnant';
+    let state=Number(c.mstate);
     if (writing) {
         if (remnant && (row.inventory?.length || row.wielded || row.wormState.kind !== 'none'))
             throw Error('Invalid live inventory, weapon or worm on a monster remnant');
@@ -512,17 +519,11 @@ function monsterState(env, c, row, writing, chainKind='floor', commandContext) {
         row.track?.forEach(([x,y],i) => { c.mtrack[i].x = x; c.mtrack[i].y = y; });
     } else {
 
-        Object.assign(row,{id:monId(c), species:typeKey(env,'monster',c.mnum), placement:remnant?'floor':chainKind, ...(c.mx || c.my ? {position:[c.mx,c.my]}:{}),
+        Object.assign(row,{id:monId(c), species:typeKey(env,'monster',c.mnum), placement:monsterPlacement(chainKind, state, c.mhp), ...(c.mx || c.my ? {position:[c.mx,c.my]}:{}),
             believedHeroPosition:[c.mux,c.muy], goal:[c.mgoal.x,c.mgoal.y], track:Array.from({length:4},(_,i)=>[c.mtrack[i].x,c.mtrack[i].y]),
             speed:label(speeds,c.mspeed), intrinsicSpeed:label(speeds,c.permspeed), weaponPreference:enumKey('weaponCheck',c.weapon_check),
             appearance:{kind:'self',value:null}, wormState:{kind:'none'}, transitState:{}, statuses:{}, extra:{}});
         if (c.cham >= 0) row.originalShapechangerSpecies = typeKey(env,'monster',c.cham);
-    }
-    let state=Number(c.mstate);
-    if(!writing && (state&8))row.placement='limbo';
-    else if(!writing && (chainKind==='floor' || remnant)){
-        if(state&2)row.placement=c.mhp<=0?'deleted':'detached';
-        else if(state&1)row.placement='detached';
     }
     if(writing){
         const bits={floor:0,following:0,detached:1,deleted:2,migrating:4,limbo:12};
@@ -532,6 +533,8 @@ function monsterState(env, c, row, writing, chainKind='floor', commandContext) {
         // monst.h reserves bits 0..9 and the three terrain-effect bits.
         if (residue && (Object.keys(residue).some(key=>key!=='mstate') || (raw & 0x700003ff)!==raw
             || ((raw^state)&0x1f0))) unsupported('monster state bits');
+        if (monsterPlacement(chainKind, raw, row.hitPoints) !== row.placement)
+            unsupported('monster placement conflicts with state bits');
         c.mstate=BigInt(raw);
         c.migflags=row.speciesLeftovers?8192n:0n;
     }else{
