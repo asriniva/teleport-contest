@@ -307,6 +307,40 @@ try {
     assert.match(suspended.screen.cells[0].map(cell => cell.ch).join(''), /Suspend command not available/);
     restored(play(disabled.session, '#redo\n'), suspended);
 } finally { disabled.session.close(); }
+// Reload with Undo off, then cross the option change in both directions.
+{
+    const game = await start({nethackrc: config.nethackrc + '\nBIND=~:toggle(undo)\n'});
+    function toggle(session) {
+        const result = session.step('~');
+        return result.phase === 'prompt' ? session.step(' ') : result;
+    }
+    let save;
+    try {
+        toggle(game.session);
+        save = await game.session.exportLivesnap();
+        assert.equal(save.settings.historyEnabled, false);
+    } finally { game.session.close(); }
+    const {session, observation} = await importLivesnap(save);
+    try {
+        const suspended = session.step(ctrlZ);
+        assert.match(suspended.screen.cells[0].map(c => c.ch).join(''), /Suspend command not available/);
+        const unknown = play(session, '#undo 2\n');
+        assert.match(unknown.screen.cells[0].map(c => c.ch).join(''), /#undo 2: unknown extended command/);
+        const disabledTip = await session.exportLivesnap();
+        const enabled = toggle(session);
+        assert.equal((await session.exportLivesnap()).settings.historyEnabled, true);
+        restored(session.step(ctrlZ), unknown);
+        for (const keys of ['#undo\n', '#redo\n', '#?\n\x1b\x1b'])
+            restored(play(session, keys), unknown);
+        assert.deepEqual(await session.exportLivesnap(), disabledTip);
+        assert.deepEqual(toggle(session), enabled);
+        assert.equal((await session.exportLivesnap()).game.parts.global.hero.conduct.reserved1, 1);
+        restored(play(session, '2' + ctrlZ), suspended);
+        toggle(session);
+        restored(play(session, '99' + ctrlZ), observation);
+        assert.deepEqual(await session.exportLivesnap(), save);
+    } finally { session.close(); }
+}
 console.log('Verified history limits, counted navigation, prompted moves, cancellation, branching, conduct and keypad modes.');
 
 for (const [redo, pending] of [[false, ''], [true, ''], [false, '#red'], [true, '12']]) {

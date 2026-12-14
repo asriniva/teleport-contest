@@ -1,5 +1,29 @@
 ## Active Phase II profile and validation
 
+**Undo preference across a Livesnap reload.** Added a regression in
+`scripts/test-phase2-undo.mjs` that toggles Undo off, saves, reloads and
+checks suspension, counted command rejection, re-enabling, rewinding the
+option itself, bare navigation and help cancellation with Redo pending.
+Replacing the waiting move must mark conduct once and counted Undo must
+reach moves recorded while disabled, stopping at the imported save.
+No runtime, build, pristine C or inherited recorder changes.
+
+The expanded Undo suite passed on e54035dc with this test. Temporary checks
+also passed for 247 and 250 moves back in a 250-move history. The initial
+250-move probe wrongly expected two evicted points to remain accessible.
+The corrected check compared the full save at the oldest retained boundary.
+Fourteen branches starting with #conduct showed the new count immediately,
+and a quit after a branch showed the past tense after declining the debug
+core dump. Three fresh inherited contest-patched Darwin C recordings of
+option toggles, prefixes and cancellations matched 61 observations, 8,394
+ordered draws and zero animation frames through 30 reloads.
+
+Separate help and history probes differed on three build screens because
+Darwin reports /dev/random and the Linux profile reports /dev/urandom.
+A mixed prefix probe reached a command boundary after unknown M, where
+Ctrl-Z navigated in JS and suspended in C. The dedicated prefix recording
+kept Ctrl-Z at actual prompts. Hidden cases and score effects are unverified.
+
 **Quendor Undo timing on `e54035dc`.** The latest published grade covers `f0c984a4` at 81.4249/100, including 12.1574/25 for Undo (31/64 fully passing). On one ARM64 Linux CPU with 1 GiB RAM, a six-branch route from the public Quendor save matched direct play at 222 observations and 30 exports on `e54035dc`. Its step and export calls took 50.36 seconds. That measurement excludes startup, import, comparison and close. The private cases and their timing remain unknown.
 
 Two workspace trials in `js/ported/vision.js` and `js/nethack/native/vision.js` were discarded. Deferring a terrain lookup on cells with no incoming visibility increased Darwin redraw p95. Resolving the live level grid once per visibility scan reduced Quendor redraw p95 from 9.92–11.66 ms to 8.14–8.45 ms on Darwin, while Linux redraw timings overlapped. Over `4f891143` this second trial passed the full Undo suite, the 44 Linux C recordings (11,405 screens, 805,880 ordered RNG calls, 1,423 animation frames) and 27,128 isolated C vision comparisons. After integration with `e54035dc`, the worked example passed. The long Quendor route matched every observation and export in both runs, but step and export calls took 54.53 and 57.99 seconds. The second run took 62.55 seconds for the whole process including the comparison harness. The active vision implementation, inherited C recorder and build are unchanged by these trials.
