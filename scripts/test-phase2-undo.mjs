@@ -737,10 +737,11 @@ for (const [record, padding] of [[quendor,'\x12'], [baseRecord,'#foo\n']]) {
         await assert.rejects(importLivesnap(expected), /Invalid Livesnap travel cursor/);
     } finally { await session.close(); await control.close(); }
 }
-for (const extra of ['', 'MSGTYPE=hide "Where do you want"\n']) {
+for (const prefix of ['', 'ss', '#annotate\nHi\n']) {
+    const extra=prefix ? 'MSGTYPE=hide "Where do you want"\n' : '';
     const {session}=await start({nethackrc:config.nethackrc+'\nOPTIONS=!tips,!verbose,autodescribe\nMSGTYPE=hide "You are already here"\n'+extra});
     try {
-        play(session,extra ? 'ss_.' : '_.');
+        play(session,prefix+'_.');
         const saved=await session.exportLivesnap();
         assert.ok(!saved.game.manifest.requirements?.includes('org.nethack.travel-cursor'));
         const {session:copy}=await importLivesnap(saved);
