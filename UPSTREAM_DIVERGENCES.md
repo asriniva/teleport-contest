@@ -1,5 +1,13 @@
 ## Active Phase II profile and validation
 
+**TTY character conversion during Undo capture.** In workspace `g_putch` in `js/ported/wintty.js` and `js/nethack/native/wintty.js`, sign-extend the incoming C int's low byte with shifts. The DEC high-bit test already yields an integer, so omit its extra cast. Keep the original input conversion, output order and contest shadow recording. Neither pristine upstream nor the inherited recorder patches changed.
+
+Compared with 961400a4, 98,304 cases across both copies matched terminal calls, graphics flags and hangup results. Ten paired batches of 300,000 calls with native bindings and counting output sinks took 51.1–51.7 ms before and 47.6–48.2 ms after. A broader trial also simplified the graphics flag condition and XOR, but was dropped to limit the weighted delta. These isolated measurements do not establish an end-to-end or hosted speedup.
+
+All four example segments, 89 terminal output checks and the native source comparison passed. Base and Quendor observation and save digests matched at history limits 1, 17 and 250 through counted Undo, Redo, branching and reload. The separate terminal transport test could not start because the generated unixtty reference and Emscripten were unavailable.
+
+Livesnap symbol options passed. All 91 local C recordings matched 8,560 observations including 348,279 random calls and 239 animation frames. The replay included 333 detours with counted Undo, cancellation and save equality checks.
+
 **Preserve monster spotting on Livesnap import.** In workspace `js/nethack/livesnap-import.js`, block monster notices while deriving line of sight and balance the counter in `finally`. The existing presentation guard began after this calculation. Upstream `vision.c` calls `notice_all_mons(TRUE)` and `hack.c` updates spotting flags. Reconstructing vision during a load must preserve the saved flags. Normal gameplay, upstream C, recorder patches and the wire format are unchanged.
 
 With `spot_monsters,mention_map`, the old importer set monster 46's `currentlySpotted` on the first Base boundary. After Search and moving east the restored game omitted “You see your kitten.” The regression in `scripts/test-phase2-livesnap.mjs` failed on a5029317 and passed with the fix, including save equality and observations through Undo and Redo. Five focused option combinations matched through movement, redraw and recall. No private case result is known.
