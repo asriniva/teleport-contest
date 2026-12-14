@@ -1246,6 +1246,20 @@ for (const wall of [false, true]) {
     } finally { await plain.session.close(); }
 }
 {
+    // Rebuilding vision must not mark a monster spotted before the player sees it.
+    const {session,observation}=await createSession({...base.config,nethackrc:base.config.nethackrc+'\nOPTIONS=spot_monsters,mention_map\n'});
+    try {
+        let first=observation;
+        while (first.phase==='prompt') first=await session.step(' ');
+        const save=await session.exportLivesnap();
+        const {session:copy}=await importLivesnap(save);
+        try {
+            assert.deepEqual(await copy.exportLivesnap(),save);
+            for (const key of 'sl\x1a#redo\n') assert.deepEqual(await copy.step(key),await session.step(key));
+        } finally { await copy.close(); }
+    } finally { await session.close(); }
+}
+{
     const record = structuredClone(base), sequence = 9007199254740993n;
     const moves = String(sequence / 8n), counter = String(sequence);
     Object.assign(record.game.parts.global.identity, {heroSequence:counter, nextTimer:counter, nextEntity:'4294967295', nextLightSource:'4294967295'});

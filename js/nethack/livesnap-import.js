@@ -731,8 +731,11 @@ export function installLivesnapCore(program, saved, resumeModuleLoad = false) {
     env.resolve('max_rank_sz')();
     env.resolve('vision_reset')();
     // Derive line of sight without revealing terrain, actors or engravings.
+    const notices=G('a11y','struct accessibility_data');
     state.restoring=1;
-    try { env.resolve('vision_recalc')(0); } finally { state.restoring=0; }
+    notices.mon_notices_blocked++;
+    try { env.resolve('vision_recalc')(0); }
+    finally { notices.mon_notices_blocked--; state.restoring=0; }
     installMap(env,G('svl'),currentLevel.map,saved.ownedLevels);
     state.something_worth_saving=1;
     state.beyond_savefile_load=1;
