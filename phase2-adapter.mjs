@@ -522,7 +522,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         }
         for (const [prior,restoreCommand] of [...candidates].sort(([a],[b]) => b.end-a.end)) {
             if (opened && prior.end <= point.end && restoreCommand.restore()) {
-                if (prior === point && point.end > origin.end) retainedEnd = point.end;
+                if (prior === point && delta > 0) retainedEnd = point.end;
                 extensionIndex = restoreCommand.extensionIndex;
                 nextKey = prior.end;
                 opened.program.terminal.frames.splice(0, opened.program.terminal.frames.length, prior.frame);
