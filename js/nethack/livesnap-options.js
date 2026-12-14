@@ -423,7 +423,10 @@ export function readOptions(env, extensions, toggles) {
                     affected.add(byte);affected.add(partner);continue;
                 }
                 if(!paired || !change.command || state?.covered?.some(r=>r.byte===byte) || state?.released?.some(r=>r.byte===byte && r.original!==undefined))continue;
+                const other=env.commandBindingChanges.get(paired);
                 if([byte,paired].some(key=>{
+                    // A fresh assignment on the other Meta-digit can use the same command.
+                    if(key===paired && other?.command===change.command && other.layout===env.commandBindingLayout(key))return false;
                     const at=active.get(key);
                     return at && view.getUint8(at+fields.userbind.offset) && pointer(at+fields.cmd.offset)===change.command
                         && view.getUint8(change.command+commandFields.key.offset)!==key;

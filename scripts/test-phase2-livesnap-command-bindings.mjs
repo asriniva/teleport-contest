@@ -210,6 +210,7 @@ for(const [layout,enter,leave,key,command] of [['vi','b','a','7','inventory'],
 // A layout swap can cover an unbinding and later expose its assignment history.
 const bindMenu='#optionsfull\n:bind keys\n\na', unbindH=bindMenu+'H:nothing: unbind\n \x1b';
 for(const [layout,key,command,edits,next] of [
+    ['numeric keypad','M-1','cast','Oba\x1b','d\x1b'+bindMenu+'\xb7:cast\n '],
     ['numeric keypad with pc compatibility','H','cast','Obf\x1b'+unbindH+'Obe\x1b'+unbindH+'Oba\x1b','c\x1b'+bindMenu+'H:cast\n \x1bObf\x1bObc'],
     ['numeric keypad with pc compatibility','H','cast','Obf\x1b'+unbindH+'Obe\x1b'+unbindH+bindMenu+'H:cast\n \x1b','f\x1bObc'],
     ['vi','Z','nothing','Obf\x1b'+bindMenu+'Y:wait\n \x1bOba\x1b'+bindMenu+'Z:search\n \x1bObf\x1b','d'],
