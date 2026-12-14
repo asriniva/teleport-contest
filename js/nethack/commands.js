@@ -62,7 +62,8 @@ export function enableCommands(environment, layouts) {
         const changes = environment.commandBindingChanges ??= new Map();
         const prior = changes.get(key), layout = environment.commandBindingLayout(key);
         const active = previous ? Number(ctypes.getField('Cmd_bind', previous, 'cmd', 'struct ext_func_tab *')) : 0;
-        const original = prior && (layout === prior.layout || active === prior.command) ? prior.original : active;
+        // rest_on_space can replace Space's command without changing its layout.
+        const original = prior && (active === prior.command || (key !== 32 && layout === prior.layout)) ? prior.original : active;
         // Layout changes can remove a default key or leave it in an empty slot.
         // In either case the new binding may be out of stock order until removed.
         const moved = command && (prior?.moved || (!previous && original)

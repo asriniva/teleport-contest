@@ -461,7 +461,8 @@ export function readOptions(env, extensions, toggles) {
                 // The tty prints a null parameter and the literal text "(null)" identically.
                 if(assigned && (view.getUint32(assigned+commandFields.flags.offset,true)&16384) && !pointer(at+fields.param.offset))
                     missing.push(key);
-                if(assigned && change?.moved && !metaYZ(key))moved.push(key);
+                // Space already retains its list position through the option backup or assignment.
+                if(assigned && change?.moved && key!==32 && !metaYZ(key))moved.push(key);
                 // Import prepends aliases on unused keys. A layout switch can put movement keys ahead of them.
                 if(assigned && ((change && !change.original && change.command===assigned)
                     || metaYZ(key)
@@ -665,7 +666,9 @@ export function writeOptions(env,saved,extensions) {
                 for(const byte of affected)changes.delete(byte);
                 for(const {byte,command,original,layout,moved} of bindingState.assignments){
                     if(!affected.has(byte))throw Error('Invalid saved assignment history');
-                    changes.set(byte,{command:address(command),original:address(original),layout,...moved && {moved}});
+                    // The option's Wait and the bindable Wait have different native addresses.
+                    const prior=byte===32 && original==='wait' ? env.requireGlobal('cmd.update_rest_on_space.restonspace') : address(original);
+                    changes.set(byte,{command:address(command),original:prior,layout,...moved && {moved}});
                 }
             }
         }

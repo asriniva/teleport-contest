@@ -511,7 +511,11 @@ console.log('Livesnap command overrides, menu and special keys, unbinding, check
 // A layout can restore an earlier command after the visible key was unbound or replaced.
 {
     const menu='#optionsfull\n:bind keys\n\n', unbind=key=>menu+'a'+key+':nothing: unbind\n \x1b';
+    const rest='#optionsfull\n:rest_on_space\n\n\x1b';
     for(const [layout,key,route,resume] of [
+        ['vi','<space>',rest+unbind(' '),' '],
+        ['vi','<space>',rest+menu+'a :wait:\n \x1b',rest+' '],
+        ['vi','<space>',rest+unbind(' ')+menu+'a :search\n \x1b'+rest,menu+'a :wait:\n \x1b '],
         ['vi','H',unbind('H')+'Obc\x1b'+unbind('H'),'s'],
         ['vi with y-z swap','Y','Obc\x1b'+menu+'aZ:cast\n \x1b','s'],
         ['numeric keypad with pc compatibility','M-2','Oba\x1b'+menu+'a\xb8:help\n \x1b','s'],
