@@ -17,13 +17,18 @@ export const mapOptionsExtension = 'org.nethack.map-options';
 const disclosures=['inventory','attributes','vanquished','genocided','conduct','overview'];
 const policyKeys='ny?+-#', policies=['prompt no','prompt yes','prompt choose order','always','never','always choose order'];
 export const keypadDirections=[49,50,51,52,54,55,56,57];
-// Leaving swapped vi reinserts Ctrl-Z before z. A fresh command table has z first.
-export function restoredZOrder(keys,layout) {
+export function restoredLayoutOrder(keys,layout) {
+    if(layouts.includes(layout)){
+        // After reset_commands releases the vi directions, these keypad defaults normally appear as j, ^N, N, ^L, l, u, k, h.
+        const positions=[106,14,78,12,108,117,107,104].map(key=>keys.indexOf(key)).filter(i=>i>=0);
+        if(positions.some((position,i)=>i>0 && position<positions[i-1]))return true;
+    }
+    // Leaving swapped vi reinserts Ctrl-Z before z. A fresh command table has z first.
     return layout!=='vi with y-z swap' && keys.includes(26) && keys.indexOf(26)<keys.indexOf(122);
 }
 const northwestKeys=[25,89,121];
-// A cleared Y entry can still swap with Z after leaving swapped vi.
-const emptyDirection=(i,byte)=>!i.num_pad && keypadDirections.includes(byte&127)
+// Retain empty nodes that can be reused by a later rebind or layout swap.
+const emptyDirection=(i,byte)=>(i.num_pad ? viDirections.includes(byte) : keypadDirections.includes(byte&127))
     || (i.num_pad || (i.num_pad_mode&1)) && northwestKeys.includes(byte);
 export const viDirections=[...'bhjklnu'].flatMap(ch=>[ch.charCodeAt(0),ch.toUpperCase().charCodeAt(0),ch.charCodeAt(0)&31]);
 export const directionBinding=byte=>viDirections.includes(byte) || keypadDirections.includes(byte) || byte<128 && !!pairedLayoutKey(byte);
@@ -440,7 +445,7 @@ export function readOptions(env, extensions, toggles) {
                     stock.push(key);
             }
             // Rebinding an ordinary key after removing it moves it ahead of stock keys.
-            if(extensions[coveredBindingsExtension] || stock.length || moved.length || needsOrder || restoredZOrder(keys,out.directionKeyLayout))
+            if(extensions[coveredBindingsExtension] || stock.length || moved.length || needsOrder || restoredLayoutOrder(keys,out.directionKeyLayout))
                 extensions[bindingOrderExtension]={keys,...stock.length&&{stock},...moved.length&&{moved}};
         }
     });
@@ -578,7 +583,7 @@ export function writeOptions(env,saved,extensions) {
                 const cmd=address(command), prior=address(original);
                 if(cmd===undefined || (original!==undefined && prior===undefined))throw Error('Invalid saved command binding');
                 if(kind==='assignments')continue;
-                if(kind==='backups' && emptyDirection(i,byte) && !cmd && (!bytes.has(byte) || byte>127 && bytes.get(byte)==='nothing')){
+                if(kind==='backups' && emptyDirection(i,byte) && !cmd && (!bytes.has(byte) || (byte>127 || viDirections.includes(byte)) && bytes.get(byte)==='nothing')){
                     call('cmdbind_add',byte,0,0);
                     continue;
                 }

@@ -389,6 +389,24 @@ for(const [key,command,route] of [['z','inventory','fb'],['Z','search','fd'],['9
         } finally {b.close();}
     } finally {a.close();}
 }
+// A cleared vi key keeps its place in #saveoptions after a keypad handoff.
+for(const [key,other,expected] of [['H','1',['BIND=1:cast','BIND=H:search']],['h','j',['BIND=h:search','BIND=j:cast']]]){
+    const path='/nethack/options.rc', config={...record.config,configfile_path:path};
+    const storage=()=>({getItem:()=>null,setItem(key,value){this.files=JSON.parse(value).files;}});
+    const direct=storage(), restored=storage(), {session}=await createSession(config,{storage:direct});
+    let copy;
+    try {
+        play(session,' '+bindMenu+key+':nothing: unbind\n \x1bObd\x1b');
+        const saved=await session.exportLivesnap();
+        ({session:copy}=await importLivesnap(saved,config,{storage:restored}));
+        assert.deepEqual(await copy.exportLivesnap(),saved);
+        for(const input of 'Obe\x1b'+bindMenu+key+':search\n \x1b'+bindMenu+other+':cast\n \x1b#saveoptions\n   yes\n\x1a#redo\n')
+            assert.deepEqual(copy.step(input),session.step(input));
+        assert.deepEqual(await copy.exportLivesnap(),await session.exportLivesnap());
+    } finally {await session.close();await copy?.close();}
+    assert.deepEqual(Buffer.from(direct.files[path],'base64').toString().split('\n').filter(line=>expected.includes(line)),expected);
+    assert.equal(restored.files[path],direct.files[path]);
+}
 // Saving options exposes native truncation of toggle parameters and status title text.
 {
     const prefix='a'.repeat(29), title='b'.repeat(78), path='/nethack/options.rc';
