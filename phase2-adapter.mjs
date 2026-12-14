@@ -1005,7 +1005,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 if (replayPoints[0]?.prefix.length > branchStart) {
                     replayPoints = replayPoints.filter(point => point.prefix.length <= branchStart);
                     nextDeparture = branchStart;
-                    nextPeriodic = branchStart + 128;
+                    nextPeriodic = branchStart + (knownSelection && !replayPoints.length ? 0 : 128);
                 }
                 for (const offset of conductMarks) if (offset >= branchStart) conductMarks.delete(offset);
                 conductMarks.add(branchStart);
