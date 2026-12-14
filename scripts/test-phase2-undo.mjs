@@ -435,11 +435,19 @@ for (const [record, padding] of [[quendor,'\x12'], [baseRecord,'#foo\n']]) {
         const {session} = await importLivesnap(baseRecord, {...baseRecord.config, historyLimit:5});
         try {
             const start = await navigate(session, '\x162\ns\x163\ns');
-            const tip = await navigate(session, trip + 's');
-            restored(await navigate(session, '2' + ctrlZ), start);
-            restored(await navigate(session, '#redo 2\n'), tip);
-            restored(await navigate(session, '2' + ctrlZ), start);
-            return [await session.step('.'), await session.step('s'), await session.exportLivesnap()];
+            const tip = await navigate(session, trip + '#annotate\nabandoned route\ns');
+            const tipSave = await session.exportLivesnap();
+            const annotated = tipSave.game.manifest.currentLevel;
+            assert.equal(tipSave.game.parts.global.knowledge.levelOverview[annotated].customName, 'abandoned route');
+            restored(await navigate(session, '3' + ctrlZ), start);
+            restored(await navigate(session, '#redo 3\n'), tip);
+            assert.deepEqual(await session.exportLivesnap(), tipSave);
+            restored(await navigate(session, '3' + ctrlZ), start);
+            const branch = [await session.step('.'), await session.step('s')];
+            branch.push(await navigate(session, '\x164\n'));
+            const save = await session.exportLivesnap();
+            assert.equal(save.game.parts.global.knowledge.levelOverview[annotated]?.customName, undefined);
+            return [...branch, save];
         } finally { await session.close(); }
     }
     assert.deepEqual(await branch('\x164\n'), await branch('\x12'));
