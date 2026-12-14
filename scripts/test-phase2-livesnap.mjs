@@ -6,6 +6,22 @@ import { createSession, importLivesnap } from '../phase2-adapter.mjs';
 const load = async path => JSON.parse(await readFile(new URL('../phase2/example/'+path, import.meta.url)));
 const example = await load('session.json');
 const base = await load('base.livesnap.json');
+// Escape at the inventory prompt leaves Ctrl-A available on the next text page.
+{
+    const {session} = await importLivesnap(base);
+    let resumed;
+    try {
+        await session.step('i');
+        await session.step('\x1b');
+        resumed = (await importLivesnap(await session.exportLivesnap())).session;
+        let page;
+        for (const key of '?n\x01') {
+            page = await resumed.step(key);
+            assert.deepEqual(page, await session.step(key));
+        }
+        assert.match(page.screen.cells[0].map(cell => cell.ch).join(''), /^deprive anyone else/);
+    } finally { await session.close(); await resumed?.close(); }
+}
 for (const [datetime, birth] of [['19691231195959','1969-12-31T23:59:59Z'], ['19691231200000','1970-01-01T00:00:00Z']]) {
     const {session, observation} = await createSession({...example.segments[0].config, datetime, tzOffset:240});
     try {

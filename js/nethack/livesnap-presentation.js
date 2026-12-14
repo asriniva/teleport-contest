@@ -117,6 +117,7 @@ export function restoreUtf8Shadow(env, bytes, cells) {
 
 export const overlapRowExtension = 'org.nethack.tty-overlapping-status-row';
 const overlapOffset=21*80*4;
+export const moreKeyExtension = 'org.nethack.tty-more-key';
 export const combinationRecallExtension = 'org.nethack.tty-combination-recall';
 export const inactiveMessageRowExtension = 'org.nethack.tty-inactive-message-row';
 export const statusHighlightsExtension = 'org.nethack.tty-status-highlights';
@@ -328,6 +329,7 @@ export function readPresentation(env,history,screen) {
     if(i.wc2_petattr!==7)mapWindow.petHighlightAttribute=attrs[i.wc2_petattr];
     if(i.wc2_statuslines===3)displayOptions.statusLines='three';
     const extensions={};
+    if (display.dismiss_more) extensions[moreKeyExtension]={key:display.dismiss_more};
     const capacity=Number(window.rows), cursor=Number(window.maxrow);
     if (history.messages.length===capacity && cursor!==1%capacity)
         extensions[combinationRecallExtension]={messagesUntilWrap:(capacity-cursor)%capacity};
@@ -385,6 +387,12 @@ export function writeDisplayFlags(env,i,presentation) {
 export function writePresentation(env, presentation, global, writeSlot) {
     const G=gameGlobals(env), owner=nativeStateFor(env), m=env.memory;
     const {window:w,display,pointer}=tty(env), h=global.history;
+    const extra=presentation?.extensions;
+    if (extra && Object.hasOwn(extra,moreKeyExtension)) {
+        const key=extra[moreKeyExtension]?.key;
+        if (!Number.isInteger(key) || key < -128 || key > 127) throw TypeError('Invalid Livesnap More key');
+        display.dismiss_more=key;
+    }
     const lines=presentation?.messageWindow?.currentMessages??[];
     const visible=lines.join('\n').replace(/ +(?=\n|$)/g,'');
     function historyBytes(text, key, extension = messageBytesExtension) {
