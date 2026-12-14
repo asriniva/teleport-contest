@@ -184,7 +184,7 @@ export function boundCommand(env, byte) {
         if (view.getUint8(at + fields.key.offset) !== byte) continue;
         const command = pointer(at + fields.cmd.offset);
         if (command) return env.memory.readString(pointer(command + cmdAbi.records.ext_func_tab.fields.ef_txt.offset));
-        return;
+        return null;
     }
 }
 
@@ -313,6 +313,8 @@ export function readOptions(env, extensions, toggles) {
         for(let at=Number(G('gc').Cmd.cmdbinds);at;at=pointer(at+fields.next.offset)){
             const byte=view.getUint8(at+fields.key.offset), command=pointer(at+fields.cmd.offset);
             if(!command){
+                // Rebinding an empty Space slot keeps its position in the changed-key menu.
+                if(byte===32){keys.push(byte);continue;}
                 // A later Y/Z or phone layout swap requires both nodes, even when one command is empty.
                 if(!extensions || !emptyDirection(i,byte))continue;
                 const state=extensions[coveredBindingsExtension]??={};
@@ -677,6 +679,7 @@ export function writeOptions(env,saved,extensions) {
         // A layout reset can leave an empty Space node that would capture the next rebind.
         if(order?.keys && !f.rest_on_space && !bytes.has(32) && !order.keys.includes(32))
             call('bind_key',32,env.services.literal('nothing'),0);
+        if(order?.keys?.includes(32) && !f.rest_on_space && boundCommand(env,32)===undefined)call('cmdbind_add',32,0,0);
         if(order?.keys)restoreBindingOrder(env,G('gc').Cmd,new Set(order.keys),true,
             order.stock && new Set(order.stock),order.moved && new Set(order.moved));
         restoreBindingOrder(env,G('gc').Cmd,bytes);
