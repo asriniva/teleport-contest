@@ -73,7 +73,11 @@ try {
         const engravings = saved.game.parts[saved.game.manifest.currentLevel].entities.engravings;
         const row = Object.values(engravings).find(r=>r.actualText.includes('\uFFFD'));
         assert.ok(row);
-        copy = (await importLivesnap(saved)).session;
+        const nativeBuffer = globalThis.Buffer;
+        try {
+            globalThis.Buffer = undefined;
+            copy = (await importLivesnap(saved)).session;
+        } finally { globalThis.Buffer = nativeBuffer; }
         for (const keys of ['h: ', '2\x1a', '#redo 2\n', '2\x1a', 's', '#redo\n']) {
             for (const key of keys) assert.deepEqual(await copy.step(key),await session.step(key));
             assert.deepEqual(await copy.exportLivesnap(),await session.exportLivesnap());

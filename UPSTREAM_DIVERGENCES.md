@@ -1,5 +1,9 @@
 ## Active Phase II profile and validation
 
+**Smudged engravings without Node Buffer.** Upstream wiping can leave an incomplete UTF-8 sequence. The workspace reader in `js/nethack/livesnap-level.js` now converts each validated engraving byte to one character directly, preserving the contest save's original bytes without a Node global. This changes no C, build settings or wire fields. An array conversion avoids spreading an unbounded engraving into function arguments.
+
+In `scripts/test-phase2-engraving.mjs` the import with Buffer unset failed before the change. It now passes, including the subsequent observation and save comparisons during Undo, Redo and branching. All four worked-example segments passed. The simulated missing global does not test a complete browser or establish a judge score increase.
+
 **Empty Space before a keypad alias.** Upstream command resets can put an empty Space node at the front of the list. The contest saves bindings in Livesnap. In `js/nethack/livesnap-options.js`, count that node when deciding whether to save key order. Skipping it let a fresh alias displace Space on reload, changing the next unbind response. The existing order extension suffices for new exports. Older saves that omitted the order remain ambiguous.
 
 `scripts/test-phase2-livesnap-command-bindings.mjs` checks Space followed by L on the numeric keypad. A second import of this layout also reproduced the response difference before the fix.
