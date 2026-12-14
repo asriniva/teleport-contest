@@ -243,6 +243,7 @@ for(const param of ['', '(null)']){
     } finally {await session.close();await copy?.close();}
 }
 for(const [layout,key,command,edits,next,released] of [
+    ['vi','z','nothing','Obf\x1b'+bindMenu+'z:search\n \x1bObd\x1b'+bindMenu+'z:nothing: unbind\n \x1b','a'],
     ['numeric keypad','h','nothing','Oba\x1b'+bindMenu+'h:cast\n \x1bObb\x1b'+bindMenu+'h:nothing: unbind\n \x1b','a'],
     ['numeric keypad','l','search','Oba\x1b'+bindMenu+'l:cast\n \x1bObb\x1b'+bindMenu+'l:search\n \x1b','a'],
     ['vi','7','search','Obb\x1b'+bindMenu+'7:nothing: unbind\n \x1bOba\x1b'+bindMenu+'7:search\n \x1b','b\x1bOba',true],

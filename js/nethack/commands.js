@@ -69,7 +69,8 @@ export function enableCommands(environment, layouts) {
         const moved = command && (prior?.moved || (!previous && original)
             || (!active && environment.alternateCommandBindings?.has(key)));
         // A Y/Z or keypad layout change can leave a custom command as the original binding.
-        if (original !== command || moved
+        // A cleared Z key still overrides its stock command on reload after a Y/Z swap.
+        if (original !== command || moved || (!command && [26,90,122].includes(key))
             || (layout === 'keypad' && viDirections.includes(key) && command !== (environment.alternateCommandBindings?.get(key) ?? 0))
             || (command && [25,26,49,50,51,52,54,55,56,57,89,90,121,122].includes(key)
                 && ctypes.getField('ext_func_tab', command, 'key', 'uchar') !== key))
