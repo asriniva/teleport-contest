@@ -1012,6 +1012,9 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 conductMarks.add(branchStart);
                 for (const cache of [recentCommands, spacedCommands])
                     for (const prior of cache.keys()) if (prior.end > branchStart) cache.delete(prior);
+                // A branch at the history floor supersedes every older spaced checkpoint.
+                if (!position && recentCommands.has(point))
+                    spacedCommands = new Map([[point, recentCommands.get(point)]]);
                 while (history.length > position + 1) forgetPoint(history.pop());
                 if (alternateRuntime && ((alternateRuntime.scope && alternateRuntime.scope !== moduleScope)
                     || !history.includes(alternateRuntime.point))) alternateRuntime = undefined;
