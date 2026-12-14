@@ -99,7 +99,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         while (recentCommands.size > recentLimit) {
             const entries = recentCommands.keys(), oldest = entries.next().value;
             // Keep one branch or Redo boundary while history can still reach it.
-            if (oldest.end === retainedEnd && oldest.end >= history[0].end && !spacedCommands.has(oldest)) {
+            if (oldest.end === retainedEnd && oldest.end >= history[0].end) {
                 if (recentCommands.size <= recentLimit + 1) break;
                 recentCommands.delete(entries.next().value);
             } else recentCommands.delete(oldest);
@@ -1002,7 +1002,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         if (phase === 'command') {
             tipCounts = undefined;
             if (branchStart !== null) {
-                retainedEnd = branchStart;
+                retainedEnd = position ? branchStart : keys.length;
                 if (replayPoints[0]?.prefix.length > branchStart) {
                     replayPoints = replayPoints.filter(point => point.prefix.length <= branchStart);
                     nextDeparture = branchStart;
