@@ -1,5 +1,9 @@
 ## Active Phase II profile and validation
 
+**Quendor Undo timing on `e54035dc`.** The latest published grade covers `f0c984a4` at 81.4249/100, including 12.1574/25 for Undo (31/64 fully passing). On one ARM64 Linux CPU with 1 GiB RAM, a six-branch route from the public Quendor save matched direct play at 222 observations and 30 exports on `e54035dc`. Its step and export calls took 50.36 seconds. That measurement excludes startup, import, comparison and close. The private cases and their timing remain unknown.
+
+Two workspace trials in `js/ported/vision.js` and `js/nethack/native/vision.js` were discarded. Deferring a terrain lookup on cells with no incoming visibility increased Darwin redraw p95. Resolving the live level grid once per visibility scan reduced Quendor redraw p95 from 9.92–11.66 ms to 8.14–8.45 ms on Darwin, while Linux redraw timings overlapped. Over `4f891143` this second trial passed the full Undo suite, the 44 Linux C recordings (11,405 screens, 805,880 ordered RNG calls, 1,423 animation frames) and 27,128 isolated C vision comparisons. After integration with `e54035dc`, the worked example passed. The long Quendor route matched every observation and export in both runs, but step and export calls took 54.53 and 57.99 seconds. The second run took 62.55 seconds for the whole process including the comparison harness. The active vision implementation, inherited C recorder and build are unchanged by these trials.
+
 **Undo heap copies at 4 KiB.** Workspace `js/nethack/command-checkpoint.js`
 now compares and shares 4 KiB heap pages, previously 8 KiB, so changes to one
 half no longer copy the other. This doubles page table entries and increases
