@@ -359,6 +359,9 @@ assert.equal(regex.freePosixRegex(first.handle), false);
 assert.equal(regex.execPosixRegex(first.handle, 'first'), regex.REG_BADPAT);
 assert.ok(regex.matchPosixRegex(second.handle, 'second'));
 for (const [pattern, text, matches] of [
+  ['(.+){0,2}\\1', 'a dagger', false], ['(.+){1,2}\\1', 'a dagger', true],
+  ['(.){0,2}\\1', 'a dagger', true], ['(.+){2}b\\1', 'aaaba', false],
+  ['(.+){0,2}(b|\\1)', 'b', true], ['((.+){0,2})\\1', 'aa', true],
   ['(g){0,2}\\1', 'a dagger', false], ['(g){0,2}\\1', 'ggg', true],
   ['((g)){0,2}\\2', 'a dagger', false], ['(((g))){0,2}\\3', 'ggg', true],
   ['^(a){1,3}\\1$', 'aa', true], ['^(a){1,3}\\1$', 'aaa', false], ['^(a){1,3}\\1$', 'aaaa', true],
