@@ -21,6 +21,29 @@ function restored(observation, expected) {
     assert.deepEqual(observation, { ...expected, rng: [], animationFrames: [] });
 }
 
+// Adding an always rule in the menu leaves gold uncolored until its next update.
+{
+    const { session } = await start();
+    let copy;
+    try {
+        const before = play(session, '#optionsfull\n:status highlight rules\n\njab\n \x1b\x1b');
+        const reloaded = await importLivesnap(await session.exportLivesnap());
+        copy = reloaded.session;
+        restored(reloaded.observation, before);
+        const gold = obs => obs.screen.cells[23].find(cell => cell.ch === '$').color;
+        assert.equal(gold(before), 'default');
+        for (const [keys, color] of [['s\x17100 gold pieces\n', 1], [ctrlZ, 'default'], ['#redo\n', 1]]) {
+            const expected = play(session, keys);
+            assert.equal(gold(expected), color);
+            assert.deepEqual(play(copy, keys), expected);
+        }
+        assert.deepEqual(await copy.exportLivesnap(), await session.exportLivesnap());
+    } finally {
+        await session.close();
+        await copy?.close();
+    }
+}
+
 const { session, first } = await start({ historyLimit: 2 });
 try {
     restored(session.step(ctrlZ), first);

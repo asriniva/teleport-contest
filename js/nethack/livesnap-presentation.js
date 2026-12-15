@@ -126,9 +126,11 @@ export const displayedPowerExtension = 'org.nethack.tty-displayed-power';
 
 // When a temporary rule expires without a value change, botl can evaluate
 // percentage rules at zero. A full redraw would use the current percentage.
-function mixedRules(field) {
+function retainSelection(field, unselected) {
     let temporary=false, percentage=false;
     for(let r=field.thresholds;r;r=r.next){
+        // A menu rule can be installed before this field next changes.
+        if (unselected && r.behavior===layouts.botl.BL_TH_ALWAYS_HILITE) return true;
         temporary ||= r.behavior===layouts.botl.BL_TH_UPDOWN;
         percentage ||= r.behavior===layouts.botl.BL_TH_VAL_PERCENTAGE;
     }
@@ -140,7 +142,7 @@ function captureStatusHighlights(env) {
     for (let index=0;index<layouts.botl.MAXBLSTATS;index++) {
         const field=gb.blstats[0][index], rule=field.hilite_rule;
         const temporary=rule && rule.behavior===layouts.botl.BL_TH_UPDOWN;
-        if (temporary || mixedRules(field))
+        if (temporary || retainSelection(field,!rule))
             fields.push({index, relation:rule ? rule.rel : null, color:rule ? rule.coloridx : layouts.botl.NO_COLOR,
                 ...!temporary && {behavior:rule ? rule.behavior : null}, time:String(field.time), changed:field.chg});
     }
@@ -160,7 +162,7 @@ function restoreStatusHighlights(env,G,saved) {
             throw Error('Invalid Livesnap status highlight field');
         previous=index;
         const source=gb.blstats[0][index];
-        if (behavior!==layouts.botl.BL_TH_UPDOWN && !mixedRules(source)) throw Error('Unexpected status highlight selection');
+        if (behavior!==layouts.botl.BL_TH_UPDOWN && !retainSelection(source,behavior===null)) throw Error('Unexpected status highlight selection');
         let rule=source.thresholds;
         while (rule && !(rule.behavior===behavior && rule.rel===relation && rule.coloridx===color))
             rule=rule.next;
