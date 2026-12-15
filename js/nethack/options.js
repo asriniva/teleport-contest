@@ -1,7 +1,7 @@
 import { createNativeMessageFilter } from './native/message-filter.js';
 import { nativeStateFor } from './native/state-bridge.js';
 import { createNativeRecordViews } from './native/record-views.js';
-import { readCrashOptions, readMapOptionState, readWizardOptions } from './livesnap-options.js';
+import { optionLines, readCrashOptions, readMapOptionState, readWizardOptions } from './livesnap-options.js';
 // Unchanged OPTIONS adapter owns its initializer tables and option policies.
 import abi from './options-abi.json' with { type: 'json' };
 import records from './records.json' with { type: 'json' };
@@ -266,6 +266,11 @@ export function enableOptions(environment, layouts) {
                 const configured = menu(pad), duration = flags.hilite_delta;
                 const conditions = Array.from({length:layouts.botl.CONDITION_COUNT}, (_,i) =>
                     nativeViews.record('struct condtests_t', environment.requireGlobal('condtests') + i*layouts.botl.condtests_tSize));
+                const completions = () => optionLines(environment,'count_autocompletions','all_options_autocomplete');
+                const configuredCompletions = completions();
+                // Undo rc overrides before the saved command list replaces them, even when empty.
+                if (environment.restoringConfig) for (const line of configuredCompletions)
+                    environment.resolve('parseautocomplete')(services.literal(line.slice('AUTOCOMPLETE='.length)),0);
                 const enabled = conditions.map(row => row.enabled);
                 environment.statusDurationReset = () => duration !== 3n && flags.hilite_delta === 3n;
                 // tut-1.lua sets these via nh.parse_config before the player can open a menu.
@@ -292,7 +297,7 @@ export function enableOptions(environment, layouts) {
                     if (changes?.petattr) delete changes.hilite_pet;
                     // These menu edits clear redraw requests without setting a scalar option mark.
                     if (!changes && (flags.hilite_delta !== duration || conditions.some((row,i) => row.enabled !== enabled[i])
-                        || (!environment.configuredAutocomplete && environment.resolve('count_autocompletions')()))) return {};
+                        || completions().join() !== configuredCompletions.join())) return {};
                     return changes;
                 };
                 // all_options_strbuf skips OthrOpt marks and writes their contents separately.

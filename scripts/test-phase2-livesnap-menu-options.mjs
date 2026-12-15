@@ -296,14 +296,16 @@ for(const [option,keys] of [['pile_limit',' #optionsfull\n>>>>>>e\n7\n'],['picku
     } finally {await copy?.close();await session.close();}
 }
 
-// A launch AUTOCOMPLETE does not imply that a menu cleared pending redraws.
-{
+// Editing launch completions clears pending redraws, even when the override count stays fixed.
+for (const keys of [' s', ...['a','ab'].map(edit=>' #optionsfull\n:autocompletions\n\n'+edit+'\n\x1a#redo\ns')]) {
     const {session}=await createSession({...base.config,nethackrc:base.config.nethackrc+
         '\nAUTOCOMPLETE=!adjust\nBIND=~:toggle(undo)\n'});
     let copy;
     try {
-        for (const key of ' s') await session.step(key);
-        ({session:copy}=await importLivesnap(await session.exportLivesnap()));
+        for (const key of keys) await session.step(key);
+        const save=await session.exportLivesnap();
+        assert.deepEqual(save.game.manifest.requirements??[],[]);
+        ({session:copy}=await importLivesnap(save));
         assert.deepEqual(await copy.step('~'),await session.step('~'));
     } finally { await copy?.close();await session.close(); }
 }
