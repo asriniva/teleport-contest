@@ -57,7 +57,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     const exportBudget = 8 * 1024 * 1024;
     let exportSize = 0;
     function forgetPoint(point) {
-        editors.delete(point);
+        point.editor = undefined;
         const text = point.exportToken && exportedPoints.get(point.exportToken);
         if (text !== undefined) {
             exportedPoints.delete(point.exportToken);
@@ -261,8 +261,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
 
     // A repeated history command has the same editor frames at the same history
     // point. Keep the current runtime parked until the input follows or leaves it.
-    const editors = new Map();
-    let editor, editorFrames, tipCounts, parked = false;
+    let editorFrames, tipCounts, parked = false;
     let replayPoints = [], nextDeparture = 0, nextPeriodic;
     // Charge a shared config or level document once, including after a checkpoint is evicted.
     const sharedSizes = new WeakMap(), privateLevelSchemas = new WeakMap();
@@ -522,8 +521,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         // Only order the fallback checkpoints when the requested one is unavailable.
         const restored = opened && (restoreFrom(point, candidates.get(point))
             || [...candidates].sort(([a],[b]) => b.end-a.end).some(([p,c]) => p !== point && restoreFrom(p,c)));
-        editor = editors.get(point);
-        parked = !!opened && !!editor;
+        parked = opened && point.editor;
         if (!restored && (switchRuntime || !parked)) {
             // Keep the native tip when Redo would otherwise have to replay a level crossing.
             const tip = keepTip && recentCommands.get(origin) && (origin.end - point.end >= 128
@@ -561,9 +559,9 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         if (editorFrames) {
             const point = history[position], text = keys.slice(point.end);
             if (/^(?:(?:undo|redo)(?: +[0-9]+)?[\n\r]|[\n\r\x1b])$/i.test(text.slice(1)) && editorFrames.length === text.length - 1) {
-                editors.delete(point);
-                editors.set(point, {point, text, frames: editorFrames, delta: navigation.delta});
-                if (editors.size > 8) editors.delete(editors.keys().next().value);
+                // Bound cached screen text to 32K code units per retained history point.
+                if (editorFrames.reduce((n, frame) => n + frame.screen.length, 0) <= 32768)
+                    point.editor = {text, frames: editorFrames, delta: navigation.delta};
             }
         }
         throw navigation;
@@ -1146,16 +1144,16 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 }
                 keys += key;
                 if (parked) {
-                    const text = keys.slice(editor.point.end);
-                    if (editor.text.startsWith(text)) {
-                        if (text === editor.text)
-                            return restore(editor.delta);
+                    const text = keys.slice(tip.end);
+                    if (parked.text.startsWith(text)) {
+                        if (text === parked.text)
+                            return restore(parked.delta);
                         phase = 'prompt';
-                        return restoredObservation(editor.point, editor.frames[text.length - 1]);
+                        return restoredObservation(tip, parked.frames[text.length - 1]);
                     }
                     parked = false;
                     // Replay from the retained checkpoint through the verified editor boundary.
-                    if (opened && checkedRead?.offset === editor.point.end) phase = 'command';
+                    if (opened && checkedRead?.offset === tip.end) phase = 'command';
                     else opened = undefined;
                 }
                 return advance();
@@ -1238,12 +1236,11 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 pendingPhase = discardedPrompt = undefined;
                 history.length = 0;
                 exportedPoints.clear();
-                editors.clear();
                 replayPoints = [];
                 checkpoint = saved = config = identities = callbackHistory = startupGlyphMemo = undefined;
                 conductMarks.clear();
                 extensionCalls.length = 0;
-                alternateRuntime = redoRuntime = redoScope = redoCalls = editor = editorFrames = tipCounts = undefined;
+                alternateRuntime = redoRuntime = redoScope = redoCalls = parked = editorFrames = tipCounts = undefined;
                 moduleScope = opened = knownSelection = preparedModules = pendingModuleRestore = launch = initialFiles = baseline = storage = files = retry = lastRead = checkedRead = undefined;
                 timeline = keys = '';
             }
