@@ -136,7 +136,14 @@ for(const [from,to,error] of [
             const {x,y,inventory} = api.hero();
             const spec = {id:'quendor:jeweled_egg', artifact:'quendor:egg_artifact'};
             const held = inventory.find(o => o.artifact === spec.artifact);
-            if (held) await api.consume(held.oid);
+            if (held) {
+                const oid = held.oid;
+                held.oid = -1;
+                if (!api.hero().inventory.some(o => o.oid === oid) || !api.hero(oid).carries)
+                    throw Error('Hero inventory leaked a caller edit');
+                await api.consume(oid);
+                if (api.hero().inventory.some(o => o.oid === oid)) throw Error('Stale hero after consumption');
+            }
             const created = await api.createObject({...spec,quantity:2},x,y);
             await api.pline(created ? 'Egg created.' : 'Egg already exists.');
             return 'handled';

@@ -1009,7 +1009,11 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 if (replayPoints[0]?.prefix.length > branchStart) {
                     replayPoints = replayPoints.filter(point => point.prefix.length <= branchStart);
                     nextDeparture = branchStart;
-                    nextPeriodic = branchStart + (knownSelection && !replayPoints.length ? 0 : 128);
+                    // Short same-level forks can reuse native history until the next periodic save.
+                    const replace = knownSelection && !replayPoints.length && (!position
+                        || timeline.length - branchStart >= 128
+                        || redoCalls?.findLast(call => call.key === 'event:level_travel')?.offset > branchStart);
+                    nextPeriodic = branchStart + (replace ? 0 : 128);
                 }
                 for (const offset of conductMarks) if (offset >= branchStart) conductMarks.delete(offset);
                 conductMarks.add(branchStart);
