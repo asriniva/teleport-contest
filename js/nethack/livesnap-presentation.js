@@ -58,7 +58,12 @@ function transferStatusOptions(env, display, writing, extensions) {
         for(let n=0;n<gc.cond_hilites.length;n++)gc.cond_hilites[n]=0n;
         const rules=display.statusHighlightRules??[], spellings=patternSpellings(rules,extensions,statusRuleBytesExtension,null);
         for(const [index,rule] of rules.entries()){
-            if(!env.resolve('parse_status_hl1')(env.services.literal(spellings?.get(index)??encodeNativeText(rule)),1))throw Error('Invalid status highlight '+rule);
+            // The writer coalesces conditions, but botl.c splitsubfields accepts only 15 at once.
+            const text=spellings?.get(index)??encodeNativeText(rule);
+            const group=/^condition\/([^/]+)\/([^/]+)$/.exec(text);
+            const parts=group ? group[1].split('+').map(key=>'condition/'+key+'/'+group[2]) : [text];
+            for(const part of parts)
+                if(!env.resolve('parse_status_hl1')(env.services.literal(part),1))throw Error('Invalid status highlight '+rule);
         }
     }else{
         if(changed)display.statusConditions=enabled;

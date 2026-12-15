@@ -2830,6 +2830,23 @@ try {
     } finally { await session.close(); }
 }
 
+// Canonical output can group more conditions than one native option can parse.
+{
+    const {session}=await createSession({...base.config,nethackrc:base.config.nethackrc+
+        '\nOPTIONS=statushilites:4,cond_barehanded\nOPTIONS=hilite_status:condition/stone/red\n'+
+        'OPTIONS=hilite_status:condition/all/green&inverse\n'});
+    let copy;
+    try {
+        await session.step(' ');
+        const saved=await session.exportLivesnap();
+        const rules=saved.game.parts.presentation.displayOptions.statusHighlightRules;
+        assert.equal(rules[0].split('/')[1].split('+').length,29);
+        ({session:copy}=await importLivesnap(saved));
+        assert.deepEqual(await copy.exportLivesnap(),saved);
+        for(const key of 'w-  s\x1a#redo\n')assert.deepEqual(await copy.step(key),await session.step(key));
+    } finally { await copy?.close(); await session.close(); }
+}
+
 const highlightMenu=await createSession(base.config);
 try {
     const chosen=await advance(highlightMenu.session,' O n bab\n');
