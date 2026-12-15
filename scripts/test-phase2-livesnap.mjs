@@ -2795,6 +2795,15 @@ try {
     await statusCopy.session.close();
 }
 
+{
+    const input=structuredClone(base);
+    const rules=input.game.parts.presentation.displayOptions.statusHighlightRules=['title/abc\nxyz/red','hitpoints/always/blue'];
+    const {session}=await importLivesnap(input);
+    try {
+        assert.deepEqual((await session.exportLivesnap()).game.parts.presentation.displayOptions.statusHighlightRules,rules);
+    } finally { await session.close(); }
+}
+
 const highlightMenu=await createSession(base.config);
 try {
     const chosen=await advance(highlightMenu.session,' O n bab\n');

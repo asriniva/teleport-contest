@@ -182,7 +182,8 @@ export function optionLines(env,counter,writer) {
         try {
             env.resolve(writer)(at);
             const str=env.ctypes.getField('struct strbuf',at,'str','char *');
-            return str?env.memory.readString(Number(str)).trimEnd().split('\n'):[];
+            // Status titles can contain newlines. The parser lowercases selectors, keeping directive names distinct.
+            return str?env.memory.readString(Number(str)).trimEnd().split(/\n(?=OPTIONS=|AUTOCOMPLETE=)/):[];
         } finally {env.resolve('strbuf_empty')(at);}
     });
 }
