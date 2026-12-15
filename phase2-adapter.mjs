@@ -521,7 +521,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         // Only order the fallback checkpoints when the requested one is unavailable.
         const restored = opened && (restoreFrom(point, candidates.get(point))
             || [...candidates].sort(([a],[b]) => b.end-a.end).some(([p,c]) => p !== point && restoreFrom(p,c)));
-        parked = opened && point.editor;
+        parked = point.editor;
         if (!restored && (switchRuntime || !parked)) {
             // Keep the native tip when Redo would otherwise have to replay a level crossing.
             const tip = keepTip && recentCommands.get(origin) && (origin.end - point.end >= 128
@@ -535,7 +535,6 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 spacedCommands = new Map();
             }
             opened = undefined;
-            parked = false;
         }
         editorFrames = [];
         phase = 'command';
