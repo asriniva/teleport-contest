@@ -341,6 +341,8 @@ export function readOptions(env, extensions, toggles) {
             if(byte && !present[byte])addBinding(keyOf(byte),'nothing');
         }
         const tracked=new Map(env.commandBindingChanges);
+        // Space already has its live binding and rest_on_space backup. Only explicit removal needs tracking.
+        if(tracked.get(32)?.command)tracked.delete(32);
         const remember=(kind,byte,command,change,swapped=false)=>{
             const state=extensions[coveredBindingsExtension]??={};
             (state[kind]??=[]).push({byte,command,...change.original!==undefined&&{original:nameOf(change.original),layout:change.layout},
