@@ -95,7 +95,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         recentCommands.delete(point);
         recentCommands.set(point, captured);
         const moduleSession = usesExtensions();
-        const recentLimit = Math.min(limit + 1, moduleSession ? 4 : 8);
+        const recentLimit = moduleSession ? limit + 1 : Math.min(limit + 1, 8);
         while (recentCommands.size > recentLimit) {
             const entries = recentCommands.keys(), oldest = entries.next().value;
             // Keep one branch or Redo boundary while history can still reach it.
@@ -104,28 +104,15 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 recentCommands.delete(entries.next().value);
             } else recentCommands.delete(oldest);
         }
-        const spaced = spacedCommands.get(point);
-        if (spaced) spacedCommands.set(point, { ...captured, extra:spaced.extra });
-        // Counts and prompts change how often we capture. Keep the older
-        // checkpoints spread across the retained moves regardless of that rate.
-        const intervals = Math.max(moduleSession ? 12 : 6, Math.ceil(limit / 4));
+        // Modules already capture each command for callbacks. Keep those checkpoints directly.
+        if (moduleSession) return;
+        if (spacedCommands.has(point)) spacedCommands.set(point, captured);
+        const intervals = Math.max(6, Math.ceil(limit / 4));
         const cutoff = history[position - Math.ceil(limit / intervals)];
-        let oldestExtra;
-        for (const [prior, saved] of spacedCommands) {
-            if (saved.extra) oldestExtra ??= prior;
-            else if (!cutoff || prior.end > cutoff.end) {
-                if (!moduleSession || spacedCommands.size > intervals) return;
-                captured.extra = true;
-            }
-        }
-        if (captured.extra) {
-            // Use vacant slots while module history is short. Regular checkpoints take priority.
-            const cutoff = history[position - Math.ceil((position + 1) / intervals)];
-            if (!cutoff) return;
-            for (const prior of spacedCommands.keys()) if (prior.end > cutoff.end) return;
-        }
+        for (const prior of spacedCommands.keys()) if (!cutoff || prior.end > cutoff.end) return;
         spacedCommands.set(point, captured);
-        if (spacedCommands.size > Math.min(limit, intervals) + 1) spacedCommands.delete(oldestExtra ?? spacedCommands.keys().next().value);
+        if (spacedCommands.size > Math.min(limit, intervals) + 1)
+            spacedCommands.delete(spacedCommands.keys().next().value);
     }
     class DeferredCallback {}
     let pendingPhase, discardedPrompt, insideEditor = false, allowPreview = true;
