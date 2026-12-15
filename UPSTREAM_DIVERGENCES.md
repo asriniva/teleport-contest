@@ -1,5 +1,13 @@
 ## Active Phase II profile and validation
 
+**Map callback lookup during Undo capture.** In workspace js/nethack/native/window-callbacks.js, createNativeWindowCallbacks now locates the win_print_glyph slot once after constructing the per-game table. Its identity is fixed. Each glyph still supplies its current function token to callbackFor, so replacement, validation and foreign dispatch remain live. Upstream C, inherited recorder changes, terminal output and save format are unchanged.
+
+On Darwin ARM64 Node 25.6, one million dispatches to a counting callback took roughly 8.33/4.46/4.46/8.36 ms in parent/change/change/parent process order with the same checksum. The whole-game effect was smaller. After 251 redraws, each run timed 24 batches of 16 redraws plus Search and checked counted Undo and Redo. In change/parent/parent/change order Quendor capture p95 was 5.72/5.93/5.77/5.60 ms and Base was 2.80/2.88/2.84/2.81 ms. Hosted credit is unknown.
+
+The native window suite passed 1,127 checks. Production tests covered 25 bindings across eight owners with live replacements and 50 rejected pointers or signatures. The four worked segments and six paired history digests passed. In each public game four 250-move rewinds through multiple level changes matched a short-detour control on branch screens, complete saves and persistent files. A first trial using Mines left an unanswered destination prompt. The checked routes used numbered levels.
+
+Ten local C recordings matched over 1,729 observations, 30,150 random draws and five animation frames with 59 inserted branch detours.
+
 **Idle highlight clocks across Livesnap and Undo.** Upstream src/botl.c hilite_reset_needed ignores zero deadlines. status_eval_next_unhilite refreshes bl_hilite_moves from svm.moves before assigning deadlines. Workspace js/nethack/livesnap-presentation.js writes zero in the optional tty highlight clock when every recorded deadline is zero. Otherwise it preserves the live clock. The reader still accepts previous saves. No C, inherited recorder, standard field or schema changes.
 
 On 23bff03b, wishing for gold before another timed move exposed a stale clock after import. A prior menu removal also reproduced this difference. The screen already matched. The regression in scripts/test-phase2-undo.mjs failed with clocks 0 and 3 before the fix and compares observations and complete saves through the wish, Undo, Redo and expiry. Six local C recordings matched over 199 observations, 16,878 draws and 62 reloads with no re-export or continuation save drift. They also passed 12 inserted branch detours. Twelve startup configurations, four worked segments and six paired ordinary and Quendor histories passed.
