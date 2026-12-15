@@ -29,8 +29,22 @@ function travelCursorFromHistory(context, history, env, move) {
         // Choosing the current square costs no turn. Older lines predate a completed trip.
         if (travel && message?.move!=null && message.move!==String(move)) break;
         if (message?.text.startsWith(question)) {
-            // A later command can commit the question even when MSGTYPE hid the answer.
-            if (!confirmation && repeat?.length && hidden(answer)) return true;
+            if (!confirmation && repeat?.length && hidden(answer)) {
+                // A later command can replace travel in the repeat queue. settrack
+                // records the destination before the move counter advances.
+                const age=Number(BigInt(move)-BigInt(message.move??move));
+                if (age<=0 || message===pending) return true;
+                const next=messages[i+1]??pending;
+                if (next?.move===message.move && /^(Pardon me, |You move right into )/.test(next.text)) return false;
+                const {utrack,utcnt,utpnt}=env.state('track'), size=utrack.length-1;
+                if (age>utcnt || age===size) return true;
+                if (age===utcnt) {
+                    const u=gameGlobals(env)('u','struct you');
+                    return u.ux===u.ux0 && u.uy===u.uy0;
+                }
+                const at=(utpnt+size-age)%size, before=utrack[(at+size-1)%size], after=utrack[at];
+                return before.x===after.x && before.y===after.y;
+            }
             return !!confirmation && (message.move==null || confirmation.move==null || message.move===confirmation.move);
         }
         if (message?.text===answer) {
