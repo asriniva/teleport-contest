@@ -612,9 +612,10 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
 
     function readKey(isCommand) {
         const env = opened.program.environment;
-        // While exporting a restored boundary, keep a starting point for further rewinds.
-        const exporting = phase === 'command' && !retry && nextKey >= history[0]?.end;
-        if ((rebuildingScope || exporting) && isCommand && nextKey < keys.length && env.lastScopeCheckpoint !== nextKey) {
+        // Keep a starting point when replaying to export or resume a restored command.
+        const replaying = !retry && nextKey >= history[0]?.end
+            && (phase === 'command' || (checkedRead?.park && nextKey < checkedRead.offset));
+        if ((rebuildingScope || replaying) && isCommand && nextKey < keys.length && env.lastScopeCheckpoint !== nextKey) {
             env.lastScopeCheckpoint = nextKey;
             throw historicalCommand;
         }
