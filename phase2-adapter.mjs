@@ -647,8 +647,11 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         const wait = env.waitingForSpace || (boundary && env.endgameQuestion && !usesExtensions() && disclosureAnswer);
         const startupMore = position < 0 && env.extensions.installed && !extensionCalls.length
             && (env.waitingForSpace?.page || (env.savedExtensionState && env.waitingForSpace?.message));
+        // A one-page inventory can close on Space or Escape. An item choice replays from retry.
+        const inventory = boundary && retry && env.waitingForSpace && !wait.message && !wait.page && !usesExtensions()
+            && history[position]?.end === nextKey - 1 && boundCommand(env, recorderKey(keys.charCodeAt(nextKey - 1))) === 'inventory';
         if (nextKey === keys.length && !isCommand && !insideEditor
-            && allowPreview && (!retry || opened.program.environment.filePagerDepth)
+            && allowPreview && (!retry || env.filePagerDepth || inventory)
             && wait && !rebuildSave && pendingSpaces.length < (wait.page?.file ? 16
                 : wait === disclosureAnswer || pendingSpaces.some(p => p.wait === disclosureAnswer) ? 24 : 8)
             // A module waiting on its own prompt still needs the player's actual response.
@@ -658,7 +661,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             phase = 'prompt';
             if (storage && files === undefined) files = snapshotFiles();
             if (wait.page) env.pendingTextPage = wait.page;
-            const kind = wait !== disclosureAnswer && !usesExtensions() && (wait.message ? 'message' : wait.previewKey === '\n' ? 'menu' : null);
+            const kind = inventory ? 'inventory' : wait !== disclosureAnswer && !usesExtensions() && (wait.message ? 'message' : wait.previewKey === '\n' ? 'menu' : null);
             const predicted = preferEscape[kind] ? '\x1b' : wait.previewKey;
             pendingSpaces.push({ observation: observationAtBoundary(true), files, wait, read:boundary, kind, predicted,
                 endgameMenu: kind === 'menu' && !!gameGlobals(env)('program_state','struct sinfo').gameover });
@@ -1130,7 +1133,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                         phase = pendingPhase;
                         return observationAtBoundary();
                     }
-                    if (page?.file && retryOffset <= offset && rewindCommand(true)) {
+                    if ((page?.file || head.kind === 'inventory') && retryOffset <= offset && rewindCommand(true)) {
                         keys = keys.slice(0,offset) + key;
                         pendingSpaces.length = 0;
                         pendingPhase = undefined;

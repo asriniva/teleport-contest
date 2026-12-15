@@ -216,6 +216,21 @@ const baseRecord = JSON.parse(readFileSync(new URL('../phase2/example/base.lives
         assert.equal((await session.exportLivesnap()).game.parts.global.hero.conduct.reserved1,1);
     } finally { await session.close(); }
 }
+// After repeated dismissals an item choice must still reach its own menu.
+{
+    const {session}=await start();
+    try {
+        const before=play(session,'i i i\x1bi\x1b');
+        const item=play(session,'ia');
+        assert.equal(item.phase,'prompt');
+        assert.match(item.screen.cells[0].map(c=>c.ch).join(''),/Do what with the spear/);
+        const after=session.step('\x1b'), saved=await session.exportLivesnap();
+        restored(session.step(ctrlZ),before);
+        restored(play(session,'#redo\n'),after);
+        assert.deepEqual(await session.exportLivesnap(),saved);
+    } finally { session.close(); }
+}
+
 // Drop everything, then resume with the schema default for an empty inventory.
 {
     const {session} = await importLivesnap(baseRecord);
