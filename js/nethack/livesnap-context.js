@@ -41,9 +41,9 @@ function travelCursorFromHistory(context, history, env, move) {
     return false;
 }
 
-// Named special levels normally run level_init. Revisits can retain another builder's flags.
+// The Oracle uses des.room without level_init. Revisits can retain another builder's flags.
 function terrainInitialized(dungeon,level) {
-    return Object.values(dungeon.specialLevels??{}).some(special=>special.level===level);
+    return level!==dungeon.levelAnchors.oracle && Object.values(dungeon.specialLevels??{}).some(special=>special.level===level);
 }
 
 export function readContext(env, extensions = {}, history, dungeon, globalEntities) {

@@ -1249,6 +1249,18 @@ try {
         const {game} = await session.exportLivesnap();
         assert.equal(game.manifest.currentLevel,'level:71');
         assert.equal(game.parts['level:71'].map.columns.iceOrigin[10*80+31],'pool');
+
+        // The Oracle builds rooms without level_init, so ice has no inherited moat origin.
+        await command('\x16Oracle\n');
+        const oracle = await session.exportLivesnap();
+        assert.ok(!oracle.game.manifest.requirements.includes('org.nethack.terrain-placement'));
+        const copy = (await importLivesnap(oracle)).session;
+        try {
+            assert.deepEqual(await copy.step('\x12'),await command('\x12'));
+            assert.deepEqual(await copy.exportLivesnap(),await session.exportLivesnap());
+        } finally { await copy.close(); }
+        await command(ctrlZ);
+        assert.deepEqual(await session.exportLivesnap(),oracle);
     } finally { await session.close(); }
 }
 
