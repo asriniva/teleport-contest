@@ -194,6 +194,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 entry = {key, offset: nextKey};
                 // A later callback cannot reconstruct a missing earlier one.
                 if (index && !extensionCalls[index - 1]?.callback) entry.callback = false;
+                else callbackHistory.resumeBudget(extensionCalls[index - 1]);
                 extensionCalls.push(entry);
             }
             // The abandoned future may have changed private JS variables.

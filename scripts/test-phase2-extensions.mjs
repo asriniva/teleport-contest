@@ -80,6 +80,11 @@ import { callbackArguments, callbackPlayback, createCallbackHistory } from '../j
     for (let i = 0; i < 600 && !exhausted; i++)
         exhausted = !record(scan, 'x'.repeat(4096) + i).callback;
     assert.ok(exhausted);
+    assert.equal(record(scan).callback, undefined);
+    history.resumeBudget(entry);
+    const branch = record(full);
+    assert.ok(branch.callback.bytes > entry.callback.bytes);
+    replay(branch, full);
     replay(entry, keys);
 }
 
