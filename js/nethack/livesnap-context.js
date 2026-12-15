@@ -41,9 +41,12 @@ function travelCursorFromHistory(context, history, env, move) {
     return false;
 }
 
-// The Oracle uses des.room without level_init. Revisits can retain another builder's flags.
-function terrainInitialized(dungeon,level) {
-    return level!==dungeon.levelAnchors.oracle && Object.values(dungeon.specialLevels??{}).some(special=>special.level===level);
+// The Oracle and room-based towns skip level_init. Revisits may retain other flags.
+function terrainInitialized(dungeon,level,G) {
+    const special=Object.values(dungeon.specialLevels??{}).find(s=>s.level===level);
+    if(!special?.flags?.town)return !!special && level!==dungeon.levelAnchors.oracle;
+    const flags=G('svl').level.flags;
+    return !!(flags.is_maze_lev || flags.is_cavernous_lev);
 }
 
 export function readContext(env, extensions = {}, history, dungeon, globalEntities) {
@@ -170,7 +173,7 @@ export function readContext(env, extensions = {}, history, dungeon, globalEntiti
     if(env.extensions?.installed?.identities.modules.length){
         const initialized=Boolean(env.memory.HEAPU8[env.requireGlobal('sp_lev.splev_init_present')]);
         const icedPools=Boolean(env.memory.HEAPU8[env.requireGlobal('sp_lev.icedpools')]);
-        if(initialized!==terrainInitialized(dungeon,activeLevel) || icedPools)extensions[terrainBuilderExtension]={initialized,icedPools};
+        if(initialized!==terrainInitialized(dungeon,activeLevel,G) || icedPools)extensions[terrainBuilderExtension]={initialized,icedPools};
     }
     const active=Boolean(iFlags.getloc_travelmode);
     if(history && active!==travelCursorFromHistory(out,history,env,move))extensions[travelCursorExtension]={active};
@@ -314,7 +317,7 @@ export function writeContext(env, global, entities) {
         trap.force_bungle=Number(setting.forceBungle);
     }
     const terrain=extensions[terrainBuilderExtension];
-    env.memory.HEAPU8[env.requireGlobal('sp_lev.splev_init_present')]=Number(terrain?.initialized??terrainInitialized(global.dungeon,global.hero.level));
+    env.memory.HEAPU8[env.requireGlobal('sp_lev.splev_init_present')]=Number(terrain?.initialized??terrainInitialized(global.dungeon,global.hero.level,G));
     env.memory.HEAPU8[env.requireGlobal('sp_lev.icedpools')]=Number(terrain?.icedPools??false);
     iFlags.getloc_travelmode=Number(extensions[travelCursorExtension]?.active??travelCursorFromHistory(s,history,env,global.time.moves));
     [iFlags.travelcc.x,iFlags.travelcc.y]=s.rememberedTravelTarget??[0,0];
