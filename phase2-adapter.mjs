@@ -557,18 +557,23 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         }
         navigation.delta = history[position].options.enabled ? (action === 'undo' ? -count : count) : 0;
         if (editorFrames) {
-            const point = history[position], text = keys.slice(point.end);
-            if (/^(?:(?:undo|redo)(?: +[0-9]+)?[\n\r]|[\n\r\x1b])$/i.test(text.slice(1)) && editorFrames.length === text.length - 1) {
-                // Undo and Redo can revisit the same point. Share its 32K screen text budget.
-                const size = editorFrames.reduce((n, frame) => n + frame.screen.length, 0);
-                if (size <= 32768) {
-                    const prior = point.editor?.[0];
-                    point.editor = [{text, frames: editorFrames, delta: navigation.delta, size}];
-                    if (prior && prior.text !== text && size + prior.size <= 32768) point.editor.push(prior);
-                }
-            }
+            const text = keys.slice(history[position].end);
+            if (/^(?:(?:undo|redo)(?: +[0-9]+)?[\n\r]|[\n\r\x1b])$/i.test(text.slice(1)))
+                rememberEditor(text, navigation.delta);
         }
         throw navigation;
+    }
+
+    function rememberEditor(text, delta) {
+        if (!editorFrames?.length || editorFrames.length !== text.length - 1) return;
+        const point = history[position];
+        // Undo and Redo can revisit the same point. Share its 32K screen text budget.
+        const size = editorFrames.reduce((n, frame) => n + frame.screen.length, 0);
+        if (size <= 32768) {
+            const prior = point.editor?.[0];
+            point.editor = [{text, frames: editorFrames, delta, size}];
+            if (prior && prior.text !== text && size + prior.size <= 32768) point.editor.push(prior);
+        }
     }
 
     function controlUndo(key, savedCount = false) {
@@ -577,7 +582,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         const { enabled, numberPad, swapYZ } = point.options;
         if (!enabled || key !== (swapYZ ? '\x19' : '\x1a')) return 0;
         if (phase === 'command') return 1;
-        if (!savedCount && !opened?.program.environment.resumeCountInput) return 0;
+        if (parked ? !parked.some(entry => entry.text.endsWith(key))
+            : !savedCount && !opened?.program.environment.resumeCountInput) return 0;
         const prefix = keys.slice(point.end);
         if (numberPad && prefix === 'n') return 1;
         const match = (numberPad ? /^n([0-9]+)$/ : /^([0-9]+)$/).exec(prefix);
@@ -992,7 +998,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         if (editorFrames) {
             const length = keys.length - point.end;
             if (unchanged && length === editorFrames.length + 1 && length <= 20
-                && (keys[point.end] === '#' || env.resumeLineInput?.extendedCommand)
+                && (keys[point.end] === '#' || env.resumeLineInput?.extendedCommand || env.resumeCountInput)
                 && (!storage || (files ??= snapshotFiles()) === point.files))
                 editorFrames.push(frame);
             else editorFrames = undefined;
@@ -1135,7 +1141,10 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 allowPreview = true;
                 const undo = controlUndo(key, savedCount);
                 if (undo && position === 0 && phase === 'command') return restoredObservation(history[0]);
-                if (undo) return restore(-undo);
+                if (undo) {
+                    if (phase === 'prompt' && !parked) rememberEditor(keys.slice(tip.end) + key, -undo);
+                    return restore(-undo);
+                }
                 // Replay the cached digits and the new key together only after ruling out Undo.
                 if (savedCount) phase = 'command';
                 if (phase === 'command' && position < history.length - 1) {
