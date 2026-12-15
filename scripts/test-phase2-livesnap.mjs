@@ -2732,6 +2732,20 @@ const tutorial = await createSession({seed:2026,datetime:'20260115120000',tzOffs
 await advance(tutorial.session,' y       ...');
 const tutorialRecord=await tutorial.session.exportLivesnap();
 assert.equal(tutorialRecord.game.parts.global.player.preferredPet,'pony');
+// Cancelling a replayed # must unwind before the one-time warning can request input.
+const hungryRecord=structuredClone(tutorialRecord);
+hungryRecord.game.parts.global.hero.hunger={nutrition:146,category:'hungry'};
+const hungryTutorial=await importLivesnap(hungryRecord);
+try {
+    const game=hungryTutorial.session, start=await game.exportLivesnap();
+    assert.equal((await advance(game,'4s  ')).phase,'command');
+    const warned=await game.exportLivesnap();
+    assert.equal(warned.game.parts.global.tutorial.hungerWarningCompleted,true);
+    assert.deepEqual(await advance(game,'\x1a#redo\n\x1a#\x1b'),hungryTutorial.observation);
+    assert.deepEqual(await game.exportLivesnap(),start);
+    await advance(game,'#redo\n');
+    assert.deepEqual(await game.exportLivesnap(),warned);
+} finally { await hungryTutorial.session.close(); }
 const suspended=tutorialRecord.game.parts.global.tutorial.suspension;
 const undiscovered = structuredClone(tutorialRecord);
 delete undiscovered.game.parts.global.tutorial.suspension.objectDiscoveries;

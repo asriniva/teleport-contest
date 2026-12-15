@@ -548,7 +548,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             // A repeated # prompt may follow a completed action in this move.
             const G = gameGlobals(opened.program.environment);
             if (G('gc').command_count > G('gm').multi + 1n) return;
-            if (!insideEditor || branchStart === null) {
+            if (branchStart === null) {
                 cancelled = true;
                 return;
             }
@@ -974,7 +974,6 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             phase = 'prompt';
             return pendingSpaces[0].observation;
         }
-        if (cancelled && branchStart !== null) return restore();
         const { environment: env, terminal } = opened.program;
         const bytes = drainRngLog(env.filesystem);
         const frames = terminal.frames;
