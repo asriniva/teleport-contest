@@ -289,8 +289,10 @@ export function enableOptions(environment, layouts) {
                     if (changes?.petattr) delete changes.hilite_pet;
                     return changes;
                 };
+                // all_options_strbuf skips OthrOpt marks and writes their contents separately.
                 environment.changedConfigOptions = repeated => optionNames.filter((name,i) =>
-                    ((!initial[i] && !tutorialOption(name)) || name===repeated) && memory.HEAPU8[marks+i]);
+                    ((!initial[i] && !tutorialOption(name)) || name===repeated) && memory.HEAPU8[marks+i]
+                    && i!==L.pfx_cond_ && memory.view.getInt32(optionTable+i*optionLayout.size+optionLayout.fields.opttyp.offset,true)!==L.OthrOpt);
                 const go = nativeViews.record('struct instance_globals_o', environment.requireGlobal('go'));
                 const initiallyFromFile = go.opt_from_file;
                 const usesParser = i => i === L.opt_pickup_types || !memory.HEAPU8[optionTable+i*optionLayout.size+optionLayout.fields.has_handler.offset];
@@ -298,13 +300,15 @@ export function enableOptions(environment, layouts) {
                     && !optionNames.some((name,i) => (names ? names.includes(name) : toggles?.[name]!=null) && usesParser(i));
                 environment.needsExplicitOptionMarks = toggles => toggles && optionNames.some((name,i) =>
                     Object.hasOwn(toggles,name) && (!memory.HEAPU8[marks+i] || (go.opt_from_file && usesParser(i))));
-                environment.restoreConfigOptions = (names,toggles,parsed) => {
+                environment.restoreConfigOptions = (names,toggles,parsed,conditions) => {
                     environment.resolve('heed_this_option')(L.opt_mention_decor);
                     const selected = new Set(names);
                     // Deferred OPTIONS lines leave parseoptions in file mode until an interactive parse.
                     if (parsed) go.opt_from_file = 0;
                     go.opt_initial = go.opt_from_file;
                     memory.HEAPU8.set(initial, marks);
+                    // all_options_conds emits only differences from the default conditions.
+                    if (conditions) memory.HEAPU8[marks+L.pfx_cond_]=1;
                     for (const [i,name] of optionNames.entries()) if (selected.delete(name) || tutorialOption(name) || (!names && toggles?.[name]!=null)) {
                         memory.HEAPU8[marks+i]=1;
                         if (usesParser(i) && (!tutorialOption(name) || toggles?.[name]!=null)) go.opt_initial = go.opt_from_file = 0;

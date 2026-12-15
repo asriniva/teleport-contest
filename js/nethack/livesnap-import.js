@@ -807,7 +807,7 @@ export function restoreLivesnap(program,saved,record,resumeModuleLoad=false) {
         writeRng(env,global.rng);
     }
     const configured=ext[configOptionsExtension];
-    env.restoreConfigOptions(configured?.names, toggles, parsed || configured?.parsed);
+    env.restoreConfigOptions(configured?.names, toggles, parsed || configured?.parsed, saved.presentation?.displayOptions?.statusConditions);
     if (configured?.initial!==undefined) G('go').opt_initial=Number(configured.initial);
     env.memory.HEAPU8[env.requireGlobal('options.give_opt_msg')]=Number(configured?.messages ?? messages);
     env.resolve('nomux_capture_write_input_boundary')();

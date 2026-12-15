@@ -298,6 +298,9 @@ for(const [option,keys] of [['pile_limit',' #optionsfull\n>>>>>>e\n7\n'],['picku
 
 // Silent changes survive after search replaces the menu in repeat history.
 for(const [keys,expected] of [['~',/^OPTIONS=!bgcolors$/m],['Obb\x1bs',/^OPTIONS=number_pad:1$/m],['Obf\x1bs',/^OPTIONS=number_pad:-1$/m],
+    ['#optionsfull\n:autocompletions\n\na\n\x1a#redo\n',/^AUTOCOMPLETE=!adjust$/m],
+    ['#optionsfull\n:bind keys\n\nav:search\n \x1b\x1a#redo\n',/^BIND=v:search$/m],
+    ['#optionsfull\n:status condition fields\n\na\n\x1a#redo\n',/^OPTIONS=cond_barehanded$/m],
     ['#optionsfull\n>>>>>a\nu\ns',/^OPTIONS=autounlock:/m],
     ['#optionsfull\n>>>>>q\nC\ns',/^OPTIONS=paranoid_confirmation:/m],
     ['#optionsfull\n>>>>>p\n$!)\ns',/^OPTIONS=packorder:/m],

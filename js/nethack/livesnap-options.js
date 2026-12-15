@@ -108,11 +108,7 @@ export function menuToggles(env,{commandContext,history}) {
                 } else if (answer || missing
                     || (name==='statushilites' && env.statusDurationReset())) toggles[name]=true;
             }
-            const prompt=/^What new (autopickup exception|menucolor|message) pattern\?/.exec(entry.text);
-            if (prompt) {
-                const name={'autopickup exception':'autopickup exceptions',menucolor:'menu colors',message:'message types'}[prompt[1]];
-                (toggles ??= {})[name]=true;
-            }
+            if (/^What new (autopickup exception|menucolor|message) pattern\?/.test(entry.text)) toggles ??= {};
             continue;
         }
         if (!/ option toggled |idlecheckpoint|sortvanquished|perminv_mode/.test(entry.text)) continue;
