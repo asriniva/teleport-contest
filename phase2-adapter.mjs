@@ -597,6 +597,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 alteredAllocationLayout = true;
                 retryOffset = nextKey;
                 retryExtensionIndex = extensionIndex;
+                if (!rebuildingScope) rememberCommand(history.find(point => point.end === nextKey));
                 run = resumeNativeCommand;
             }
         }
@@ -611,7 +612,9 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
 
     function readKey(isCommand) {
         const env = opened.program.environment;
-        if (rebuildingScope && isCommand && nextKey < keys.length && env.lastScopeCheckpoint !== nextKey) {
+        // While exporting a restored boundary, keep a starting point for further rewinds.
+        const exporting = phase === 'command' && !retry && nextKey >= history[0]?.end;
+        if ((rebuildingScope || exporting) && isCommand && nextKey < keys.length && env.lastScopeCheckpoint !== nextKey) {
             env.lastScopeCheckpoint = nextKey;
             throw historicalCommand;
         }
