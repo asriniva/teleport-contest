@@ -559,9 +559,13 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         if (editorFrames) {
             const point = history[position], text = keys.slice(point.end);
             if (/^(?:(?:undo|redo)(?: +[0-9]+)?[\n\r]|[\n\r\x1b])$/i.test(text.slice(1)) && editorFrames.length === text.length - 1) {
-                // Bound cached screen text to 32K code units per retained history point.
-                if (editorFrames.reduce((n, frame) => n + frame.screen.length, 0) <= 32768)
-                    point.editor = {text, frames: editorFrames, delta: navigation.delta};
+                // Undo and Redo can revisit the same point. Share its 32K screen text budget.
+                const size = editorFrames.reduce((n, frame) => n + frame.screen.length, 0);
+                if (size <= 32768) {
+                    const prior = point.editor?.[0];
+                    point.editor = [{text, frames: editorFrames, delta: navigation.delta, size}];
+                    if (prior && prior.text !== text && size + prior.size <= 32768) point.editor.push(prior);
+                }
             }
         }
         throw navigation;
@@ -1145,11 +1149,13 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 keys += key;
                 if (parked) {
                     const text = keys.slice(tip.end);
-                    if (parked.text.startsWith(text)) {
-                        if (text === parked.text)
-                            return restore(parked.delta);
+                    const match = parked.find(entry => entry.text.startsWith(text));
+                    if (match) {
+                        if (text === match.text) return restore(match.delta);
                         phase = 'prompt';
-                        return restoredObservation(tip, parked.frames[text.length - 1]);
+                        const frame = match.frames[text.length - 1];
+                        editorFrames?.push(frame);
+                        return restoredObservation(tip, frame);
                     }
                     parked = false;
                     // Replay from the retained checkpoint through the verified editor boundary.
