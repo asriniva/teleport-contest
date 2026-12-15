@@ -763,7 +763,7 @@ for (const [record, padding] of [[quendor,'\x12'], [baseRecord,'#foo\n']]) {
     } finally { await session.close(); await control.close(); }
 }
 const hideQuestion='MSGTYPE=hide "Where do you want"\n', hideAnswer='MSGTYPE=hide "You are already here"\n';
-for (const [keys,filters,active=true,ambiguous=false] of [
+for (const [keys,filters,active=true,ambiguous=false,coords=''] of [
     ['_._h.\x1a#redo\n',hideAnswer,false], ['_._h.\x1a#redo\n',hideQuestion,false],
     ['_h.s\x1a#redo\n',hideAnswer,false], ['_h.@',hideAnswer,false], ['_l.s',hideAnswer,false],
     ['_.h@',hideAnswer,true,true], ['h_.s@',hideAnswer], ['_h._l.s',hideAnswer,false],
@@ -771,6 +771,9 @@ for (const [keys,filters,active=true,ambiguous=false] of [
     ['h_.\x1a#redo\n',hideAnswer+hideQuestion], ['l_.',hideAnswer+hideQuestion],
     ['_h._.\x1a#redo\n',hideAnswer+hideQuestion], ['_h._lh.',hideAnswer+hideQuestion],
     ['_hl.\x1a#redo\n',hideAnswer+hideQuestion], ['_h._l.',hideAnswer+hideQuestion,false],
+    ['_h.\x1a#redo\n',hideAnswer+hideQuestion+'OPTIONS=whatis_coord:map\n',false,false,' <2,5>'],
+    ...[['map',' <2,5>'],['screen',' [07,02]'],['compass',' (2w)'],['full compass',' (2west)']]
+        .map(([mode,suffix])=>['_hl.\x1a#redo\n',hideAnswer+hideQuestion+'OPTIONS=whatis_coord:'+mode+'\n',true,false,suffix]),
     ['_.',hideAnswer], ['ss_.',hideAnswer+hideQuestion], ['#annotate\nHi\n_.',hideAnswer+hideQuestion],
     ['_.s',hideAnswer], ['_.\x12',hideQuestion], ['_.@',hideAnswer], ['_.@',hideQuestion]
 ]) {
@@ -783,7 +786,7 @@ for (const [keys,filters,active=true,ambiguous=false] of [
         try {
             const look='\x14'+'h'.repeat(saved.game.parts.global.hero.position[0]-2), cursor=play(copy,look);
             assert.deepEqual(cursor,play(session,look));
-            assert.equal(cursor.screen.cells[0].map(cell=>cell.ch).join('').trim(),active?'wall (no travel path)':'wall');
+            assert.equal(cursor.screen.cells[0].map(cell=>cell.ch).join('').trim(),'wall'+coords+(active?' (no travel path)':''));
         } finally { await copy.close(); }
     } finally { await session.close(); }
 }

@@ -25,7 +25,10 @@ function travelCursorFromHistory(context, history, env, move, presentation) {
         if (G('iflags','struct instance_flags').autodescribe) {
             if (!presentation) return !!pending;
             const line=presentation.messageWindow.currentMessages?.at(-1)?.trimEnd();
-            return !line || line.endsWith(' called '+env.memory.readString(G('svp').plname.address));
+            // getpos.c can append map, screen or compass coordinates to self_lookat.
+            const label=(presentation.mapWindow?.coordinateDisplay??'none')==='none' ? line
+                : line?.replace(/ (?:<\d+,\d+>|\[\d+,\d+\]|\(here\))$/, '');
+            return !line || label.endsWith(' called '+env.memory.readString(G('svp').plname.address));
         }
         if (pending && (pending.move===String(move) || (u.ux===u.ux0 && u.uy===u.uy0))) return true;
     }
