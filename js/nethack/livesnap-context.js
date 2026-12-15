@@ -26,6 +26,8 @@ function travelCursorFromHistory(context, history, env, move) {
     let confirmation;
     for (let i=messages.length; i>=0; --i) {
         const message=i===messages.length ? pending : messages[i];
+        // Choosing the current square costs no turn. Older lines predate a completed trip.
+        if (travel && message?.move!=null && message.move!==String(move)) break;
         if (message?.text.startsWith(question)) {
             // A later command can commit the question even when MSGTYPE hid the answer.
             if (!confirmation && repeat?.length && hidden(answer)) return true;

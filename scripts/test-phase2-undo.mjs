@@ -763,7 +763,8 @@ for (const [record, padding] of [[quendor,'\x12'], [baseRecord,'#foo\n']]) {
     } finally { await session.close(); await control.close(); }
 }
 const hideQuestion='MSGTYPE=hide "Where do you want"\n', hideAnswer='MSGTYPE=hide "You are already here"\n';
-for (const [keys,filters] of [
+for (const [keys,filters,active=true] of [
+    ['_._h.\x1a#redo\n',hideAnswer,false], ['_._h.\x1a#redo\n',hideQuestion,false],
     ['_.',hideAnswer], ['ss_.',hideAnswer+hideQuestion], ['#annotate\nHi\n_.',hideAnswer+hideQuestion],
     ['_.s',hideAnswer], ['_.\x12',hideQuestion], ['_.@',hideAnswer], ['_.@',hideQuestion]
 ]) {
@@ -774,9 +775,9 @@ for (const [keys,filters] of [
         assert.ok(!saved.game.manifest.requirements?.includes('org.nethack.travel-cursor'));
         const {session:copy}=await importLivesnap(saved);
         try {
-            const cursor=play(copy,'\x14hh');
-            assert.deepEqual(cursor,play(session,'\x14hh'));
-            assert.match(cursor.screen.cells[0].map(cell=>cell.ch).join(''),/wall \(no travel path\)/);
+            const look=active?'\x14hh':'\x14h', cursor=play(copy,look);
+            assert.deepEqual(cursor,play(session,look));
+            assert.equal(cursor.screen.cells[0].map(cell=>cell.ch).join('').trim(),active?'wall (no travel path)':'wall');
         } finally { await copy.close(); }
     } finally { await session.close(); }
 }
