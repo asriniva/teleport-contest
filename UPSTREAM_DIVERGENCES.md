@@ -1,5 +1,11 @@
 ## Active Phase II profile and validation
 
+**Livesnap key binding boundaries.** Upstream src/cmd.c get_changed_key_binds writes one BIND line per override for the options file. A portable toggle parameter can itself contain a newline. On 5bf119ea three such imports failed on the next export and a fourth turned one v binding into bindings for v and x. In workspace js/nethack/livesnap-options.js read the same user overrides in command-list order, followed by absent default keys in extended-command order, using the existing binding traversal and key2txt. This preserves parameters and the native (null) spelling. The options file writer and inherited recorder are unchanged. scripts/test-phase2-livesnap-command-bindings.mjs covers both failures.
+
+In eight local Base and Quendor cases the binding survived export, fresh import, x, Undo, Redo, Undo and v with matching observations and saves. All four Base bundles passed the kit schema. As with the public Quendor input, the stock vocabulary alone rejected level 72. The four Quendor bundles passed a local schema check extending type choices with module keys at their declared like types per phase2/state/FIELDS.md. No kit files changed.
+
+On Darwin Node 25.6, 3,001 option and extension comparisons across generated binding and layout changes matched the parent for ordinary parameters. All 255 nonzero key bytes passed the search binding sweep. The full command binding and Undo suites, the worked example and six paired histories at limits 1, 17 and 250 passed. Private score impact is unknown.
+
 **Checkpoint lookup during Undo and Redo.** In the workspace phase2-adapter.mjs restore function, look up the requested history point first. Only sort the fallback list in descending key order when the checkpoint is absent or fails to restore. Without spaced checkpoints the active map is already the complete index. A failed Redo preservation then also removes that entry from consideration for the alternate runtime. This retains the existing native restore checks and does not change upstream gameplay, the inherited recorder or the Livesnap format.
 
 Temporary trials caching live heap views, shortening cursor handling and writing the shadow cell directly showed no consistent capture improvement. Skipping repeated Redo preservation checks saved little and was also discarded.
