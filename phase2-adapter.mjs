@@ -872,7 +872,6 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
 
     function advance(resumingHook = false, finishTurn) {
         const previousPhase = phase;
-        if (!finishTurn) cancelled = false;
         phase = 'terminal';
         try {
             let status;
@@ -1053,6 +1052,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             step(key) {
                 if (closed || phase === 'terminal') throw Error('NetHack session has ended');
                 if (typeof key !== 'string' || key.length !== 1) throw TypeError('Expected one key');
+                // Dismissing a post-cancel message can replay the same move.
+                if (phase === 'command') cancelled = false;
                 // A repeated count at the same tip can navigate without materializing the discarded command.
                 const tip = history[position];
                 let savedCount = false;

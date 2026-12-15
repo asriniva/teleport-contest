@@ -2746,6 +2746,18 @@ try {
     await advance(game,'#redo\n');
     assert.deepEqual(await game.exportLivesnap(),warned);
 } finally { await hungryTutorial.session.close(); }
+// At the history floor, dismissing the warning with Escape must not make cancellation a move.
+const cancelledTutorial=await importLivesnap(hungryRecord);
+try {
+    const game=cancelledTutorial.session;
+    assert.equal((await advance(game,'#\x1b\x1b')).phase,'command');
+    const cancelled=await game.exportLivesnap();
+    assert.equal(cancelled.game.parts.global.tutorial.hungerWarningCompleted,true);
+    await game.step('\x1a');
+    assert.deepEqual(await game.exportLivesnap(),cancelled);
+    await game.step('s');
+    assert.equal((await game.exportLivesnap()).game.parts.global.hero.conduct.reserved1,0);
+} finally { await cancelledTutorial.session.close(); }
 const suspended=tutorialRecord.game.parts.global.tutorial.suspension;
 const undiscovered = structuredClone(tutorialRecord);
 delete undiscovered.game.parts.global.tutorial.suspension.objectDiscoveries;
