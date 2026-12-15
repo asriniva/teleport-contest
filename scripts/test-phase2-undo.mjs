@@ -21,18 +21,20 @@ function restored(observation, expected) {
     assert.deepEqual(observation, { ...expected, rng: [], animationFrames: [] });
 }
 
-// Adding an always rule in the menu leaves gold uncolored until its next update.
-{
-    const { session } = await start();
+// A new rule takes effect on the next gold update, even with a prior color.
+for (const [edit, prior] of [['jab', 'default'], ['jn<110\nb', 'default'], ['gold/<110/red', 4]]) {
+    const { session } = await start(prior === 4 ? {
+        nethackrc: config.nethackrc + '\nOPTIONS=statushilites:4,hilite_status:gold/always/blue\n'
+    } : {});
     let copy;
     try {
-        const before = play(session, '#optionsfull\n:status highlight rules\n\njab\n \x1b\x1b');
+        const before = play(session, '#optionsfull\n:status highlight rules\n\n' + edit + '\n \x1b\x1b');
         const reloaded = await importLivesnap(await session.exportLivesnap());
         copy = reloaded.session;
         restored(reloaded.observation, before);
         const gold = obs => obs.screen.cells[23].find(cell => cell.ch === '$').color;
-        assert.equal(gold(before), 'default');
-        for (const [keys, color] of [['s\x17100 gold pieces\n', 1], [ctrlZ, 'default'], ['#redo\n', 1]]) {
+        assert.equal(gold(before), prior);
+        for (const [keys, color] of [['s\x17100 gold pieces\n', 1], [ctrlZ, prior], ['#redo\n', 1]]) {
             const expected = play(session, keys);
             assert.equal(gold(expected), color);
             assert.deepEqual(play(copy, keys), expected);

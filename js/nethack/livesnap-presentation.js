@@ -124,17 +124,12 @@ export const statusHighlightsExtension = 'org.nethack.tty-status-highlights';
 export const displayedGoldExtension = 'org.nethack.tty-displayed-gold';
 export const displayedPowerExtension = 'org.nethack.tty-displayed-power';
 
-// When a temporary rule expires without a value change, botl can evaluate
-// percentage rules at zero. A full redraw would use the current percentage.
+// A menu edit can leave a matching rule pending until the next field update.
+// A redraw can also select a different percentage rule after a temporary one.
 function retainSelection(field, unselected) {
-    let temporary=false, percentage=false;
-    for(let r=field.thresholds;r;r=r.next){
-        // A menu rule can be installed before this field next changes.
-        if (unselected && r.behavior===layouts.botl.BL_TH_ALWAYS_HILITE) return true;
-        temporary ||= r.behavior===layouts.botl.BL_TH_UPDOWN;
-        percentage ||= r.behavior===layouts.botl.BL_TH_VAL_PERCENTAGE;
-    }
-    return temporary && percentage;
+    for (let r=field.thresholds;r;r=r.next)
+        if (r.behavior!==layouts.botl.BL_TH_UPDOWN) return unselected || !!field.thresholds.next;
+    return false;
 }
 
 function captureStatusHighlights(env) {
@@ -142,9 +137,13 @@ function captureStatusHighlights(env) {
     for (let index=0;index<layouts.botl.MAXBLSTATS;index++) {
         const field=gb.blstats[0][index], rule=field.hilite_rule;
         const temporary=rule && rule.behavior===layouts.botl.BL_TH_UPDOWN;
-        if (temporary || retainSelection(field,!rule))
-            fields.push({index, relation:rule ? rule.rel : null, color:rule ? rule.coloridx : layouts.botl.NO_COLOR,
+        if (temporary || retainSelection(field,!rule)) {
+            // The parser uses LT_VALUE for rules without a comparison, the menu leaves zero.
+            const relation=rule && (rule.behavior===layouts.botl.BL_TH_ALWAYS_HILITE
+                || rule.behavior===layouts.botl.BL_TH_CRITICALHP) ? layouts.botl.LT_VALUE : rule?.rel ?? null;
+            fields.push({index, relation, color:rule ? rule.coloridx : layouts.botl.NO_COLOR,
                 ...!temporary && {behavior:rule ? rule.behavior : null}, time:String(field.time), changed:field.chg});
+        }
     }
     if (fields.length) return {moves:String(gb.bl_hilite_moves),fields};
 }
