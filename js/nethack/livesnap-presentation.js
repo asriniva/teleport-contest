@@ -33,6 +33,8 @@ function optionFlags(i,wire,flags,writing){
 }
 
 export const statusRuleBytesExtension='org.nethack.status-rule-bytes';
+export const literalStatusExtension='org.nethack.status-literals';
+const ambiguousText=/^(?:weapon|armor|terrain|dungeon-level|version)\/(?:always|changed|up|down|[^/]*\/.*)\/[^/]+$/i;
 function transferStatusOptions(env, display, writing, extensions) {
     const G=gameGlobals(env), gc=G('gc'), tests=env.requireGlobal('condtests');
     const views=createNativeRecordViews(env), type='struct condtests_t', size=env.ctypes.size(type);
@@ -57,13 +59,17 @@ function transferStatusOptions(env, display, writing, extensions) {
         env.resolve('clear_status_hilites')();
         for(let n=0;n<gc.cond_hilites.length;n++)gc.cond_hilites[n]=0n;
         const rules=display.statusHighlightRules??[], spellings=patternSpellings(rules,extensions,statusRuleBytesExtension,null);
+        const literals=extensions?.[literalStatusExtension]?.indices;
+        if(extensions && Object.hasOwn(extensions,literalStatusExtension) && (!Array.isArray(literals)
+            || !literals.length || literals.some((i,n)=>!Number.isInteger(i) || i<=(literals[n-1]??-1) || !ambiguousText.test(rules[i]))))
+            throw Error('Invalid status literal');
         for(const [index,rule] of rules.entries()){
             // The writer coalesces conditions, but botl.c splitsubfields accepts only 15 at once.
             const text=spellings?.get(index)??encodeNativeText(rule);
             const group=/^condition\/([^/]+)\/([^/]+)$/.exec(text);
             const parts=group ? group[1].split('+').map(key=>'condition/'+key+'/'+group[2]) : [text];
             for(const part of parts)
-                if(!env.resolve('parse_status_hl1')(env.services.literal(part),2))throw Error('Invalid status highlight '+rule);
+                if(!env.resolve('parse_status_hl1')(env.services.literal(part),literals?.includes(index)?3:2))throw Error('Invalid status highlight '+rule);
         }
     }else{
         if(changed)display.statusConditions=enabled;
@@ -72,6 +78,15 @@ function transferStatusOptions(env, display, writing, extensions) {
             if(!line.startsWith(prefix))throw Error('Unexpected status highlight '+line);
             const rules=display.statusHighlightRules??=[];
             rules.push(savePattern(line.slice(prefix.length),extensions,statusRuleBytesExtension,rules.length));
+        }
+        // Match status_hilite_linestr_gather order. Grouped conditions follow all field rules.
+        const rules=display.statusHighlightRules;
+        if(rules?.some(rule=>ambiguousText.test(rule))){
+            let index=0;
+            for(const field of G('gb').blstats[0])
+                for(let r=field.thresholds;r;r=r.next,index++)
+                    if(r.behavior===layouts.botl.BL_TH_TEXTMATCH && ambiguousText.test(rules[index]))
+                        (extensions[literalStatusExtension]??={indices:[]}).indices.push(index);
         }
     }
 }

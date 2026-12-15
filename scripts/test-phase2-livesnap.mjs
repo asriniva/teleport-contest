@@ -2877,3 +2877,18 @@ try {
             ['title/"Stripling"/red&normal','title/"Skirmisher"/blue&normal']);
     } finally { await copy?.close(); await session.close(); }
 }
+
+// Literal text typed in the menu can look like a threshold or a rule separator.
+for(const [keys,rule] of [['tt1','dungeon-level/1'],[' btchanged','weapon/changed'],[' dt1/2','terrain/1/2']]){
+    const {session}=await createSession(base.config);
+    let copy;
+    try {
+        await advance(session,' O n'+keys+'\nb\n\x1b\x1b\x1b\x1b');
+        const saved=await session.exportLivesnap();
+        assert.deepEqual(saved.game.parts.presentation.displayOptions.statusHighlightRules,[rule+'/red&normal']);
+        ({session:copy}=await importLivesnap(saved));
+        assert.deepEqual(await copy.exportLivesnap(),saved);
+        for(const key of 's\x1a#redo\nO n\x1b\x1b\x1b\x1b')
+            assert.deepEqual(await copy.step(key),await session.step(key));
+    } finally { await copy?.close(); await session.close(); }
+}
