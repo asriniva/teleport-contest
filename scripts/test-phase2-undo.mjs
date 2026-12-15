@@ -1250,8 +1250,8 @@ try {
         assert.equal(game.manifest.currentLevel,'level:71');
         assert.equal(game.parts['level:71'].map.columns.iceOrigin[10*80+31],'pool');
 
-        // The two room layouts skip level_init. The next Mines floor uses minefill.
-        for (const place of ['Oracle','minetn','3']) {
+        // Rooms, minefill and the Valkyrie quest use different ice origins.
+        for (const place of ['Oracle','minetn','3','Val-loca','4']) {
             await command('\x16'+place+'\n');
             const arrival = await session.exportLivesnap();
             assert.ok(!arrival.game.manifest.requirements.includes('org.nethack.terrain-placement'));
