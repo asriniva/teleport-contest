@@ -12,7 +12,7 @@ export const engravingCommandBytes = 'org.nethack.engraving-command-bytes';
 export const terrainBuilderExtension = 'org.nethack.terrain-placement';
 
 function travelCursorFromHistory(context, history, env, move) {
-    if (context.travel || context.rememberedTravelTarget) return false;
+    if (context.travel || context.rememberedTravelTarget || context.runMode==='automatic travel') return false;
     const repeat=context.repeatCommand, messages=history.messages??[];
     if (repeat?.[0]?.command==='reqmenu' && repeat[1]?.command==='travel') return false;
     // Esc clears repeat. Hiding both messages leaves the prior line pending.
@@ -20,8 +20,9 @@ function travelCursorFromHistory(context, history, env, move) {
     const question='Where do you want to travel to?', answer='You are already here.';
     const hidden=text=>env.resolve('msgtype_type')(env.services.literal(text),0)===2;
     if (travel && pending && hidden(answer) && hidden(question)) {
-        const u=gameGlobals(env)('u','struct you');
-        if (pending.move===String(move) || (u.ux===u.ux0 && u.uy===u.uy0)) return true;
+        // Describing another square would have displaced the pending message.
+        const G=gameGlobals(env), u=G('u','struct you');
+        if (G('iflags','struct instance_flags').autodescribe || pending.move===String(move) || (u.ux===u.ux0 && u.uy===u.uy0)) return true;
     }
     let confirmation;
     for (let i=messages.length; i>=0; --i) {
