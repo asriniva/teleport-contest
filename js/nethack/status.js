@@ -87,6 +87,7 @@ export function enableStatus(environment, layouts) {
     const cptr = v => typeof v === 'string' ? services.literal(v) : environment.address(v);
     Object.assign(local, {
         nativeOwner: owner,
+        nativeGlobalBindings: true,
         dataInitialized: false,
         moduleKey: environment,
         branchDisplayName: dnum => {
