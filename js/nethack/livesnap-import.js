@@ -778,7 +778,7 @@ export function restoreLivesnap(program,saved,record,resumeModuleLoad=false) {
     if(ext[crashOptionsExtension])writeCrashOptions(env,ext[crashOptionsExtension]);
     const padding=ext[ttyOptionsExtension]?.nullPadding ?? toggles?.null;
     if(padding!=null)G('flags','struct flag').null=Number(padding);
-    writeContext(env,global,actors);
+    writeContext(env,global,actors,saved.presentation);
     const notices = G('a11y','struct accessibility_data');
     const hero = saved.displayedPower === undefined ? null : G('u','struct you');
     const gold=saved.presentation?.extensions?.[displayedGoldExtension];

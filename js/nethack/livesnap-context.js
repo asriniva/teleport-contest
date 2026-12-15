@@ -11,7 +11,7 @@ export const travelCursorExtension = 'org.nethack.travel-cursor';
 export const engravingCommandBytes = 'org.nethack.engraving-command-bytes';
 export const terrainBuilderExtension = 'org.nethack.terrain-placement';
 
-function travelCursorFromHistory(context, history, env, move) {
+function travelCursorFromHistory(context, history, env, move, presentation) {
     if (context.travel || context.rememberedTravelTarget || context.runMode==='automatic travel') return false;
     const repeat=context.repeatCommand, messages=history.messages??[];
     if (repeat?.[0]?.command==='reqmenu' && repeat[1]?.command==='travel') return false;
@@ -19,10 +19,15 @@ function travelCursorFromHistory(context, history, env, move) {
     const pending=history.pendingMessage, travel=repeat?.[0]?.command==='travel';
     const question='Where do you want to travel to?', answer='You are already here.';
     const hidden=text=>env.resolve('msgtype_type')(env.services.literal(text),0)===2;
-    if (travel && pending && hidden(answer) && hidden(question)) {
-        // Describing another square would have displaced the pending message.
+    if (travel && hidden(answer) && hidden(question)) {
+        // Moving the cursor replaces the top line even if an earlier trip cleared the pending message.
         const G=gameGlobals(env), u=G('u','struct you');
-        if (G('iflags','struct instance_flags').autodescribe || pending.move===String(move) || (u.ux===u.ux0 && u.uy===u.uy0)) return true;
+        if (G('iflags','struct instance_flags').autodescribe) {
+            if (!presentation) return !!pending;
+            const line=presentation.messageWindow.currentMessages?.at(-1)?.trimEnd();
+            return !line || line.endsWith(' called '+env.memory.readString(G('svp').plname.address));
+        }
+        if (pending && (pending.move===String(move) || (u.ux===u.ux0 && u.uy===u.uy0))) return true;
     }
     let confirmation;
     for (let i=messages.length; i>=0; --i) {
@@ -69,7 +74,7 @@ function terrainDefaults(dungeon,level,G) {
     return {initialized,icedPools:quest && enumKey('role',G('flags','struct flag').initrole)==='valkyrie'};
 }
 
-export function readContext(env, extensions = {}, history, dungeon, globalEntities) {
+export function readContext(env, extensions = {}, history, dungeon, globalEntities, presentation) {
     const G=gameGlobals(env);
     const initiator=G('gc').Cmd.extcmd_char&255;
     if(initiator!==env.promptKey())extensions[extendedPromptKey]={byte:initiator};
@@ -198,11 +203,11 @@ export function readContext(env, extensions = {}, history, dungeon, globalEntiti
             extensions[terrainBuilderExtension]={initialized,icedPools};
     }
     const active=Boolean(iFlags.getloc_travelmode);
-    if(history && active!==travelCursorFromHistory(out,history,env,move))extensions[travelCursorExtension]={active};
+    if(history && active!==travelCursorFromHistory(out,history,env,move,presentation))extensions[travelCursorExtension]={active};
     return out;
 }
 
-export function writeContext(env, global, entities) {
+export function writeContext(env, global, entities, presentation) {
     const {commandContext:s,history,extensions={}}=global;
     const G=gameGlobals(env),c=G('svc').context,b=G('gb');
     G('gc').Cmd.extcmd_char=extensions[extendedPromptKey]?.byte??env.promptKey();
@@ -341,7 +346,7 @@ export function writeContext(env, global, entities) {
     const terrain=extensions[terrainBuilderExtension]??terrainDefaults(global.dungeon,global.hero.level,G);
     env.memory.HEAPU8[env.requireGlobal('sp_lev.splev_init_present')]=Number(terrain.initialized);
     env.memory.HEAPU8[env.requireGlobal('sp_lev.icedpools')]=Number(terrain.icedPools);
-    iFlags.getloc_travelmode=Number(extensions[travelCursorExtension]?.active??travelCursorFromHistory(s,history,env,global.time.moves));
+    iFlags.getloc_travelmode=Number(extensions[travelCursorExtension]?.active??travelCursorFromHistory(s,history,env,global.time.moves,presentation));
     [iFlags.travelcc.x,iFlags.travelcc.y]=s.rememberedTravelTarget??[0,0];
     // #retravel checks travelcc but pathfinds with the hero's target.
     if(!s.travel && s.rememberedTravelTarget){

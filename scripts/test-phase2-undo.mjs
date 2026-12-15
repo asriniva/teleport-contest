@@ -769,6 +769,8 @@ for (const [keys,filters,active=true,ambiguous=false] of [
     ['_.h@',hideAnswer,true,true], ['h_.s@',hideAnswer], ['_h._l.s',hideAnswer,false],
     ['_l.\x1a#redo\n',hideAnswer+hideQuestion,false], ['_l._.',hideAnswer+hideQuestion],
     ['h_.\x1a#redo\n',hideAnswer+hideQuestion], ['l_.',hideAnswer+hideQuestion],
+    ['_h._.\x1a#redo\n',hideAnswer+hideQuestion], ['_h._lh.',hideAnswer+hideQuestion],
+    ['_hl.\x1a#redo\n',hideAnswer+hideQuestion], ['_h._l.',hideAnswer+hideQuestion,false],
     ['_.',hideAnswer], ['ss_.',hideAnswer+hideQuestion], ['#annotate\nHi\n_.',hideAnswer+hideQuestion],
     ['_.s',hideAnswer], ['_.\x12',hideQuestion], ['_.@',hideAnswer], ['_.@',hideQuestion]
 ]) {
