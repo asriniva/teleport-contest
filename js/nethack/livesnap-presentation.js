@@ -518,6 +518,12 @@ export function writePresentation(env, presentation, global, writeSlot) {
         for(let y=0;y<21;y++)for(let x=1;x<80;x++)call('show_glyph',x,y,overlay.get(80*y+x)??locations[x][y].glyph);
     }
     call('flush_screen',1);
+    // A redraw can rotate the status buffers without calculating the percentage twice.
+    const stats=G('gb').blstats;
+    for(const index of [layouts.botl.BL_HP,layouts.botl.BL_ENE,layouts.botl.BL_EXP]){
+        const a=stats[0][index], b=stats[1][index];
+        a.percent_value=b.percent_value=a.percent_value || b.percent_value;
+    }
     // Restore visible map cells before message and status rows can cover them.
     for (const {row,col} of presentation?.extensions?.[mapTtyExtension]?.cells??[])
         env.restoreUtf8ShadowCell({cury:row,curx:col});

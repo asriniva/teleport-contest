@@ -1407,6 +1407,27 @@ for (const toggled of [false,true]) {
         assert.ok(lines.includes('OPTIONS='+option), option);
 }
 
+// A giant eel on dry land loses HP. Reload must compare against the displayed health.
+{
+    const { session } = await start({ nethackrc: config.nethackrc +
+        '\nOPTIONS=statushilites:3,hilite_status:hitpoints/up/green/down/red\n' });
+    let copy;
+    try {
+        const before = play(session, 'ss#polyself\ngiant eel\n ');
+        ({ session: copy } = await importLivesnap(await session.exportLivesnap()));
+        const loss = session.step('s');
+        assert.equal(loss.screen.cells.at(-1).find(cell => cell.ch === 'H').color, 1);
+        assert.deepEqual(copy.step('s'), loss);
+        restored(copy.step(ctrlZ), before);
+        restored(play(copy, '#redo\n'), loss);
+        for (const key of 'ss\x12ss') assert.deepEqual(copy.step(key), session.step(key));
+        assert.deepEqual(await copy.exportLivesnap(), await session.exportLivesnap());
+    } finally {
+        await session.close();
+        await copy?.close();
+    }
+}
+
 // A wish can change gold without advancing the clock after a reload.
 {
     const { session } = await start({ nethackrc: config.nethackrc +
