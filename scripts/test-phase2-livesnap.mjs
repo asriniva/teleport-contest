@@ -2857,3 +2857,23 @@ try {
     const saved=await highlightMenu.session.exportLivesnap();
     assert.deepEqual(saved.game.parts.presentation.displayOptions.statusHighlightRules,['weapon/always/red&normal']);
 } finally { await highlightMenu.session.close(); }
+
+// The title menu preserves rank spelling across reload, undo and redo.
+{
+    const {session}=await createSession(base.config);
+    let copy;
+    try {
+        await advance(session,' O natab\n\x1b\x1b\x1b\x1b');
+        const saved=await session.exportLivesnap();
+        assert.deepEqual(saved.game.parts.presentation.displayOptions.statusHighlightRules,['title/"Stripling"/red&normal']);
+        ({session:copy}=await importLivesnap(saved));
+        assert.deepEqual(await copy.exportLivesnap(),saved);
+        for(const key of 's\x1a#redo\nO nb\x1b\x1b\x1b\x1b')
+            assert.deepEqual(await copy.step(key),await session.step(key));
+        await copy.close();
+        saved.game.parts.presentation.displayOptions.statusHighlightRules=['title/"Stripling"/red&normal/"Skirmisher"/blue&normal'];
+        ({session:copy}=await importLivesnap(saved));
+        assert.deepEqual((await copy.exportLivesnap()).game.parts.presentation.displayOptions.statusHighlightRules,
+            ['title/"Stripling"/red&normal','title/"Skirmisher"/blue&normal']);
+    } finally { await copy?.close(); await session.close(); }
+}

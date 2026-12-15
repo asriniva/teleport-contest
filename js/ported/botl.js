@@ -2220,7 +2220,8 @@ const MAX_THRESH = 21;
         hsbuf[i][0] = 0;
     }
     while ((+!!((+!!(C.loadChar(op) && fldnum < MAX_THRESH)) && ccount < (C.QBUFSZ - 2)))) {
-        c = C.lowc(C.loadChar(op));
+        // Source 2 restores a serialized menu rule with its original selector spelling.
+        c = from_configfile === 2 && (fldnum & 1) ? C.loadChar(op) : C.lowc(C.loadChar(op));
         if (c == 32) {
             if (fldnum >= 1) {
                 if ((+!!(fldnum == 1 && C.strcmpi(hsbuf[0], "title") == 0))) {

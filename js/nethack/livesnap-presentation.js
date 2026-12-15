@@ -63,7 +63,7 @@ function transferStatusOptions(env, display, writing, extensions) {
             const group=/^condition\/([^/]+)\/([^/]+)$/.exec(text);
             const parts=group ? group[1].split('+').map(key=>'condition/'+key+'/'+group[2]) : [text];
             for(const part of parts)
-                if(!env.resolve('parse_status_hl1')(env.services.literal(part),1))throw Error('Invalid status highlight '+rule);
+                if(!env.resolve('parse_status_hl1')(env.services.literal(part),2))throw Error('Invalid status highlight '+rule);
         }
     }else{
         if(changed)display.statusConditions=enabled;
