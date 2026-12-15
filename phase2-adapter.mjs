@@ -178,6 +178,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         env.runExtensionBoundary = (key, execute, replay) => {
             if (pendingSpaces.length) {
                 const paused = new DeferredCallback();
+                if (key === 'event:end_turn' && pendingSpaces[0].kind === 'inventory') paused.deferEndTurn = true;
                 if (key === 'event:level_travel' && branchStart === null && !extensionCalls[extensionIndex] && !moduleScope.entries[extensionIndex]) {
                     paused.canResumeArrival = true;
                     paused.invoke = () => env.runExtensionBoundary(key, execute, replay);
@@ -648,7 +649,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         const startupMore = position < 0 && env.extensions.installed && !extensionCalls.length
             && (env.waitingForSpace?.page || (env.savedExtensionState && env.waitingForSpace?.message));
         // A one-page inventory can close on Space or Escape. An item choice replays from retry.
-        const inventory = boundary && retry && env.waitingForSpace && !wait.message && !wait.page && !usesExtensions()
+        const inventory = boundary && retry && env.waitingForSpace && !wait.message && !wait.page
             && history[position]?.end === nextKey - 1 && boundCommand(env, recorderKey(keys.charCodeAt(nextKey - 1))) === 'inventory';
         if (nextKey === keys.length && !isCommand && !insideEditor
             && allowPreview && (!retry || env.filePagerDepth || inventory)
@@ -656,7 +657,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 : wait === disclosureAnswer || pendingSpaces.some(p => p.wait === disclosureAnswer) ? 24 : 8)
             // A module waiting on its own prompt still needs the player's actual response.
             && (!usesExtensions() || startupMore || (position >= 0 && branchStart === null
-                && (env.waitingForSpace.message || (pendingSpaces.at(-1)?.wait.message && env.waitingForSpace.page?.file === false))
+                && (inventory || env.waitingForSpace.message || (pendingSpaces.at(-1)?.wait.message && env.waitingForSpace.page?.file === false))
                 && extensionCalls.every(entry => Object.hasOwn(entry,'value'))))) {
             phase = 'prompt';
             if (storage && files === undefined) files = snapshotFiles();
@@ -1116,6 +1117,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                         if (pendingPhase instanceof DeferredCallback) {
                             const paused = pendingPhase;
                             pendingPhase = undefined;
+                            if (paused.resumeEndTurn) return advance(false, paused.resumeEndTurn);
                             if (paused.confirmArrival) return advance(false, () => {
                                 try { paused.confirmArrival(); }
                                 catch (error) {

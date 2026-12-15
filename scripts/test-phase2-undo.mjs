@@ -1117,6 +1117,16 @@ try {
     assert.deepEqual(await windowGame.exportLivesnap(), saves[1]);
     await navigate(windowGame, '#redo\n');
     assert.deepEqual(await windowGame.exportLivesnap(), saves[2]);
+    const menu=await windowGame.step('i');
+    assert.equal(menu.phase,'prompt');
+    assert.doesNotMatch(menu.screen.cells[0].map(c=>c.ch).join(''),/The marker is still there/);
+    const closed=await windowGame.step(' '), after=await windowGame.exportLivesnap();
+    assert.match(closed.screen.cells[0].map(c=>c.ch).join(''),/The marker is still there/);
+    assert.equal(after.game.parts.global.extensions['ai.mazesofmenace.phase2.modules.v1'].moduleState.quendor.windowTurns,4);
+    await windowGame.step(ctrlZ);
+    assert.deepEqual(await windowGame.exportLivesnap(),saves[2]);
+    restored(await navigate(windowGame,'#redo\n'),closed);
+    assert.deepEqual(await windowGame.exportLivesnap(),after);
 } finally { await windowGame.close(); }
 
 // The first callback saw the bat before moving it out of sight.
