@@ -44,7 +44,8 @@ function travelCursorFromHistory(context, history, env, move) {
 // The Oracle and room-based towns skip level_init. Revisits may retain other flags.
 function terrainInitialized(dungeon,level,G) {
     const special=Object.values(dungeon.specialLevels??{}).find(s=>s.level===level);
-    if(!special?.flags?.town)return !!special && level!==dungeon.levelAnchors.oracle;
+    if(!special)return !!dungeon.dungeons[dungeon.generatedLevels[level].address.dungeon].fillLevel;
+    if(!special.flags?.town)return level!==dungeon.levelAnchors.oracle;
     const flags=G('svl').level.flags;
     return !!(flags.is_maze_lev || flags.is_cavernous_lev);
 }
