@@ -77,19 +77,21 @@ export function enableOptions(environment, layouts) {
     }
     local.__isspace = c => services.isspace(c);
     // Rebinding alone leaves the prompt unchanged until reset_commands runs.
-    let pad = 0, boundPad = 0;
+    let pad = 0, rebound = false, promptPad = 0;
     const layout = () => flags.num_pad ? flags.num_pad_mode + 1 : -flags.num_pad_mode;
-    environment.promptKey = () => layout() === boundPad ? 35
+    environment.promptKey = () => layout() === promptPad ? 35
         : environment.resolve('cmd_from_func')(environment.functionPointer('doextcmd', 'i')) & 255;
     local.bind_key = (key, command, user) => {
         if (user && environment.phase2 && !environment.changedConfigOptions && (key === 35 || memory.readString(command) === '#'))
-            boundPad = pad;
+            rebound = true;
         return environment.restoringConfig && user ? 1 : environment.resolve('bind_key')(key, command, user);
     };
     local.reset_commands = initial => {
-        if (!initial) {
+        if (!initial && !environment.changedConfigOptions) {
             pad = layout();
-            if (!environment.changedConfigOptions) environment.configuredViReset = !pad;
+            environment.configuredViReset = !pad;
+            // Even a reset to the same layout picks up earlier prompt bindings.
+            promptPad = rebound ? undefined : pad;
         }
         if (environment.restoringConfig && !initial) {
             // Apply the saved layout only after parsing the rc file to preserve alternate bindings.
