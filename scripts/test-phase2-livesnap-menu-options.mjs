@@ -296,6 +296,21 @@ for(const [option,keys] of [['pile_limit',' #optionsfull\n>>>>>>e\n7\n'],['picku
     } finally {await copy?.close();await session.close();}
 }
 
+// A filtered bound toggle clears pending redraws. Ordinary @ and a bare #toggle do not.
+for (const [name,keys] of [['autopickup','v'],['autodescribe','v'],['whatis_menu','v'],
+    ['whatis_moveskip','v'],['perm_invent','v'],['autopickup','@'],['autopickup','@#toggle\n'],['time','@v']]) {
+    const pattern=keys==='@v'?'option toggled':name+"' option toggled";
+    const {session}=await createSession({...base.config,nethackrc:base.config.nethackrc.replace('!autopickup,','')+
+        `\nBIND=v:toggle(${name})\nBIND=~:toggle(undo)\nMSGTYPE=hide "${pattern}"\n`});
+    let copy;
+    try {
+        for (const key of ' '+keys+'\x1a#redo\n') await session.step(key);
+        const save=await session.exportLivesnap();
+        assert.deepEqual(save.game.manifest.requirements??[],[]);
+        ({session:copy}=await importLivesnap(save));
+        assert.deepEqual(await copy.step('~'),await session.step('~'));
+    } finally { await copy?.close();await session.close(); }
+}
 // Editing launch completions clears pending redraws, even when the override count stays fixed.
 for (const keys of [' s', ...['a','ab'].map(edit=>' #optionsfull\n:autocompletions\n\n'+edit+'\n\x1a#redo\ns')]) {
     const {session}=await createSession({...base.config,nethackrc:base.config.nethackrc+
