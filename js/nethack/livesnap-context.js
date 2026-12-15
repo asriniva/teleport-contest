@@ -19,22 +19,21 @@ function travelCursorFromHistory(context, history, env, move) {
     const pending=history.pendingMessage, travel=repeat?.[0]?.command==='travel';
     const question='Where do you want to travel to?', answer='You are already here.';
     const hidden=text=>env.resolve('msgtype_type')(env.services.literal(text),0)===2;
-    if (travel && pending && hidden(answer)) {
-        if (pending.move===String(move) && pending.text.startsWith(question)) return true;
-        if (hidden(question)) {
-            const u=gameGlobals(env)('u','struct you');
-            if (pending.move===String(move) || (u.ux===u.ux0 && u.uy===u.uy0)) return true;
-        }
+    if (travel && pending && hidden(answer) && hidden(question)) {
+        const u=gameGlobals(env)('u','struct you');
+        if (pending.move===String(move) || (u.ux===u.ux0 && u.uy===u.uy0)) return true;
     }
     let confirmation;
     for (let i=messages.length; i>=0; --i) {
         const message=i===messages.length ? pending : messages[i];
         if (message?.text.startsWith(question)) {
+            // A later command can commit the question even when MSGTYPE hid the answer.
+            if (!confirmation && repeat?.length && hidden(answer)) return true;
             return !!confirmation && (message.move==null || confirmation.move==null || message.move===confirmation.move);
         }
         if (message?.text===answer) {
             // MSGTYPE can suppress the question without suppressing its answer.
-            if (message===pending && travel) return true;
+            if ((message===pending && travel) || (repeat?.length && hidden(question))) return true;
             confirmation=message;
         }
     }
