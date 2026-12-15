@@ -264,6 +264,9 @@ export function enableOptions(environment, layouts) {
                     + 'ascii_map bgcolors guicolor null sounds tiled_map wraptext idlecheckpoint').split(' ');
                 const initialValues = environment.booleanOptionValues();
                 const configured = menu(pad), duration = flags.hilite_delta;
+                const conditions = Array.from({length:layouts.botl.CONDITION_COUNT}, (_,i) =>
+                    nativeViews.record('struct condtests_t', environment.requireGlobal('condtests') + i*layouts.botl.condtests_tSize));
+                const enabled = conditions.map(row => row.enabled);
                 environment.statusDurationReset = () => duration !== 3n && flags.hilite_delta === 3n;
                 // tut-1.lua sets these via nh.parse_config before the player can open a menu.
                 const gg = nativeViews.record('struct instance_globals_g', environment.requireGlobal('gg'));
@@ -287,6 +290,9 @@ export function enableOptions(environment, layouts) {
                     if (flags.hilite_delta !== duration && flags.hilite_delta !== 3n) (changes ??= {}).statushilites = true;
                     // Setting petattr also changes highlighting without selecting hilite_pet.
                     if (changes?.petattr) delete changes.hilite_pet;
+                    // These menu edits clear redraw requests without setting a scalar option mark.
+                    if (!changes && (flags.hilite_delta !== duration || conditions.some((row,i) => row.enabled !== enabled[i])
+                        || (!environment.configuredAutocomplete && environment.resolve('count_autocompletions')()))) return {};
                     return changes;
                 };
                 // all_options_strbuf skips OthrOpt marks and writes their contents separately.

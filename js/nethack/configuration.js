@@ -68,6 +68,7 @@ export function enableConfiguration(environment, layouts) {
     });
     group.expose(['rcfile_only_this_option']);
     group.services.parseautocomplete = (name, enabled) => {
+        if (!environment.changedConfigOptions) environment.configuredAutocomplete = true;
         if (!environment.restoringConfig) environment.resolve('parseautocomplete')(name, enabled);
     };
     group.services.recordedUserConfigPath = () => environment.recordedUserConfigPath

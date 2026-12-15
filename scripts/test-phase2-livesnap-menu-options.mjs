@@ -296,11 +296,23 @@ for(const [option,keys] of [['pile_limit',' #optionsfull\n>>>>>>e\n7\n'],['picku
     } finally {await copy?.close();await session.close();}
 }
 
+// A launch AUTOCOMPLETE does not imply that a menu cleared pending redraws.
+{
+    const {session}=await createSession({...base.config,nethackrc:base.config.nethackrc+
+        '\nAUTOCOMPLETE=!adjust\nBIND=~:toggle(undo)\n'});
+    let copy;
+    try {
+        for (const key of ' s') await session.step(key);
+        ({session:copy}=await importLivesnap(await session.exportLivesnap()));
+        assert.deepEqual(await copy.step('~'),await session.step('~'));
+    } finally { await copy?.close();await session.close(); }
+}
 // Silent changes survive after search replaces the menu in repeat history.
 for(const [keys,expected] of [['~',/^OPTIONS=!bgcolors$/m],['Obb\x1bs',/^OPTIONS=number_pad:1$/m],['Obf\x1bs',/^OPTIONS=number_pad:-1$/m],
-    ['#optionsfull\n:autocompletions\n\na\n\x1a#redo\n',/^AUTOCOMPLETE=!adjust$/m],
-    ['#optionsfull\n:bind keys\n\nav:search\n \x1b\x1a#redo\n',/^BIND=v:search$/m],
-    ['#optionsfull\n:status condition fields\n\na\n\x1a#redo\n',/^OPTIONS=cond_barehanded$/m],
+    ['#optionsfull\n:autocompletions\n\na\n\x1a#redo\ns',/^AUTOCOMPLETE=!adjust$/m],
+    ['#optionsfull\n:bind keys\n\nav:search\n \x1b\x1a#redo\ns',/^BIND=v:search$/m],
+    ['#optionsfull\n:status condition fields\n\na\n\x1a#redo\ns',/^OPTIONS=cond_barehanded$/m],
+    ['#optionsfull\n:status highlight rules\n\njab\n \x1b\x1b\x1a#redo\ns',/^OPTIONS=hilite_status: gold\/always\/red/m],
     ['#optionsfull\n>>>>>a\nu\ns',/^OPTIONS=autounlock:/m],
     ['#optionsfull\n>>>>>q\nC\ns',/^OPTIONS=paranoid_confirmation:/m],
     ['#optionsfull\n>>>>>p\n$!)\ns',/^OPTIONS=packorder:/m],
@@ -352,6 +364,8 @@ for(const [keys,expected] of [['~',/^OPTIONS=!bgcolors$/m],['Obb\x1bs',/^OPTIONS
         }
         assert.deepEqual(save.game.manifest.requirements ?? [],keys.startsWith('Ob')?['org.nethack.binding-order']:[]);
         ({session:copy}=await importLivesnap(save,config,context(1)));
+        if (keys.startsWith('#optionsfull\n:'))
+            for (const key of '~\x1a') assert.deepEqual(await copy.step(key),await session.step(key));
         for(const key of '#saveoptions\n   yes\n')
             assert.deepEqual(await copy.step(key),await session.step(key));
     } finally { await session.close();await copy?.close(); }

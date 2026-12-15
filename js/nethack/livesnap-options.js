@@ -111,6 +111,7 @@ export function menuToggles(env,{commandContext,history}) {
             if (/^What new (autopickup exception|menucolor|message) pattern\?/.test(entry.text)) toggles ??= {};
             continue;
         }
+        if (entry.text.trimEnd()==='Bind which key?' || entry.text.startsWith('Added hilite ')) toggles ??= {};
         if (!/ option toggled |idlecheckpoint|sortvanquished|perminv_mode/.test(entry.text)) continue;
         for (const text of entry.text.split('  ')) {
             if (text==="There is no underlying support for 'idlecheckpoint' compiled in.") {
