@@ -779,6 +779,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         // The adapter consumes shadow colors and discards stdout.
         opened.program.terminal.services.shadowColorsOnly = true;
         const env = opened.program.environment;
+        // Command checkpoints copy the free ranges and retain no allocator aliases.
+        env.memory.privateFreeList = true;
         extensionIndex = 0;
         attachExtensions(env);
         enableLevelCapture(env);
