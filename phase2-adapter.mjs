@@ -472,8 +472,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             && !rebuildSave && !rebuildingScope && !moduleScope.dynamicRegistration
             && retry && retryOffset === origin.end && retryExtensionIndex === extensionCalls.length;
         retry = checkedRead = undefined;
-        let restored;
-        let candidates = new Map([...spacedCommands,...recentCommands]);
+        let candidates = spacedCommands.size ? new Map([...spacedCommands,...recentCommands]) : recentCommands;
         const alternate = alternateRuntime;
         const resumeModule = alternate?.scope && alternate.scope === moduleScope
             && !rebuildSave && !rebuildingScope && !moduleScope.dynamicRegistration
@@ -506,8 +505,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 spacedCommands.delete(prior);
             }
         }
-        for (const [prior,restoreCommand] of [...candidates].sort(([a],[b]) => b.end-a.end)) {
-            if (opened && prior.end <= point.end && restoreCommand.restore()) {
+        function restoreFrom(prior, restoreCommand) {
+            if (prior.end <= point.end && restoreCommand?.restore()) {
                 if (prior === point && delta > 0) retainedEnd = point.end;
                 extensionIndex = restoreCommand.extensionIndex;
                 nextKey = prior.end;
@@ -517,10 +516,12 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 files = prior.files;
                 checkedRead = { command: true, frame: point.frame, rng: point.rng, offset: point.end, park: prior.end < point.end,
                     prior, checkpoint: restoreCommand };
-                restored = true;
-                break;
+                return true;
             }
         }
+        // Only order the fallback checkpoints when the requested one is unavailable.
+        const restored = opened && (restoreFrom(point, candidates.get(point))
+            || [...candidates].sort(([a],[b]) => b.end-a.end).some(([p,c]) => p !== point && restoreFrom(p,c)));
         editor = editors.get(point);
         parked = !!opened && !!editor;
         if (!restored && (switchRuntime || !parked)) {
