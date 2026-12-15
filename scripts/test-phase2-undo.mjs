@@ -1404,6 +1404,24 @@ for (const toggled of [false,true]) {
         assert.ok(lines.includes('OPTIONS='+option), option);
 }
 
+// A wish can change gold without advancing the clock after a reload.
+{
+    const { session } = await start({ nethackrc: config.nethackrc +
+        '\nOPTIONS=statushilites:4,hilite_status:gold/up/blue\n' });
+    let copy;
+    try {
+        play(session, 'ss');
+        ({ session: copy } = await importLivesnap(await session.exportLivesnap()));
+        for (const keys of ['\x17100 gold pieces\n', ctrlZ, '#redo\n', '.....']) {
+            assert.deepEqual(play(copy, keys), play(session, keys));
+            assert.deepEqual(await copy.exportLivesnap(), await session.exportLivesnap());
+        }
+    } finally {
+        await session.close();
+        await copy?.close();
+    }
+}
+
 // A temporary status color must expire on the same move after a level-crossing Undo.
 {
     const record = structuredClone(quendor);

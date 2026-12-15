@@ -145,7 +145,7 @@ function captureStatusHighlights(env) {
                 ...!temporary && {behavior:rule ? rule.behavior : null}, time:String(field.time), changed:field.chg});
         }
     }
-    if (fields.length) return {moves:String(gb.bl_hilite_moves),fields};
+    if (fields.length) return {moves:fields.some(f=>f.time!=='0') ? String(gb.bl_hilite_moves) : '0',fields};
 }
 
 function restoreStatusHighlights(env,G,saved) {
