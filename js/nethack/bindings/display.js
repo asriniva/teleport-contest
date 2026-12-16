@@ -44,6 +44,9 @@ export function createDisplayEnvironment(services){
  if(envOwner&&arena){
   // The bound sites enforce their own callback boundary for foreign handlers.
   env.indirect.nativeAddress=true;
+  // Keep per-game geometry and the owner local during redraws. Module hooks stay live.
+  env.nativeEnvironment=envOwner;
+  Object.defineProperty(env,'isok',{value:env.isok});
   const {ctypes}=envOwner;
   const base=ctypes.fieldAddress('struct instance_globals_g',envOwner.requireGlobal('gg'),'gbuf');
   const glyphOffset=ctypes.record('gbuf_entry').fields.glyphinfo.offset+
