@@ -399,3 +399,34 @@ for (const offMap of [0n,1n]) {
     assert.equal(arrived.game.parts['level:1'].entities.monsters[id].placement,'floor');
     assert.deepEqual(exportLivesnap(copy,record.config),arrived);
 }
+
+// An Undo restart shares only pointer-free glyph names. A native lookup or insertion detaches.
+{
+    const memo = {};
+    for (let i = 0; i < 2; i++) {
+        const {program: game} = launch(()=>32);
+        restoreLivesnap(game,validateLivesnap(record),record);
+        const runtime = game.environment, glyphs = runtime.enableGlyphs();
+        runtime.startupGlyphMemo = () => memo;
+        const fill = runtime.resolve('fill_glyphid_cache'), free = runtime.resolve('free_glyphid_cache');
+        fill();
+        free();
+        const [number, slot] = memo.byGlyph.entries().next().value;
+        const cache = glyphs.services.glyphCache;
+        for (const insert of [false, true]) {
+            fill();
+            assert.equal(cache.entries, memo.entries);
+            if (insert) {
+                glyphs.call('add_glyph_to_cache', 55555, runtime.services.literal('G_test_entry'));
+                assert.ok(cache.byGlyph.has(55555));
+                assert.ok(!memo.byGlyph.has(55555));
+            }
+            const ptr = glyphs.call('find_glyphid_in_cache_by_glyphnum', number);
+            assert.equal(runtime.memory.readString(ptr), memo.entries[slot].original);
+            assert.equal(memo.entries[slot].pointer, 0);
+            free();
+            assert.equal(cache.byGlyph.size, 0);
+            assert.equal(memo.byGlyph.get(number), slot);
+        }
+    }
+}
