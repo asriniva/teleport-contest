@@ -6,6 +6,27 @@ import { createSession, importLivesnap } from '../phase2-adapter.mjs';
 const load = async path => JSON.parse(await readFile(new URL('../phase2/example/'+path, import.meta.url)));
 const example = await load('session.json');
 const base = await load('base.livesnap.json');
+// Property-less rings share slot zero, which is absent from the portable property table.
+{
+    const {session} = await importLivesnap(base);
+    let resumed;
+    try {
+        for (const key of '\x17uncursed ring of gain strength\nPel\x17uncursed ring of increase accuracy\nPf')
+            await session.step(key);
+        const worn = await session.exportLivesnap();
+        const {leftRing, rightRing} = worn.game.parts.global.hero.equipment;
+        assert.ok(leftRing && rightRing);
+        resumed = (await importLivesnap(worn)).session;
+        for (const key of 'ReR') assert.deepEqual(await resumed.step(key), await session.step(key));
+        const removed = await session.exportLivesnap();
+        assert.equal(removed.game.parts.global.hero.equipment.rightRing, undefined);
+        assert.deepEqual(await resumed.exportLivesnap(), removed);
+        for (const key of '2\x1a') await resumed.step(key);
+        assert.deepEqual(await resumed.exportLivesnap(), worn);
+        for (const key of '#redo 2\n') await resumed.step(key);
+        assert.deepEqual(await resumed.exportLivesnap(), removed);
+    } finally { await session.close(); await resumed?.close(); }
+}
 // Escape at the inventory prompt leaves Ctrl-A available on the next text page.
 {
     const {session} = await importLivesnap(base);
