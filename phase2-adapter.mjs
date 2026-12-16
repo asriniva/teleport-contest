@@ -75,7 +75,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     const retryFromLaunch = {}, reachedRestoredCommand = {};
     const pendingSpaces = [];
     // Disclosures often repeat a response. Keep the actual question visible until its key arrives.
-    const disclosureAnswer = {previewKey: 'y'};
+    const disclosureAnswer = {previewKey: 'y'}, decline = {previewKey: 'n'};
     const dismissals = {};
     let recentCommands = new Map(), spacedCommands = new Map();
     let commandsSinceCapture = 0, alternateRuntime, retainedEnd = -1;
@@ -658,14 +658,15 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         }
         const boundary = nextKey === keys.length && { inputEnd: nextKey, command: isCommand,
             frame: opened.program.terminal.frames.at(-1), rng: env.state('rnd').rng_call_count };
-        const wait = env.waitingForSpace || (boundary && env.endgameQuestion && !usesExtensions() && disclosureAnswer);
+        const wait = env.waitingForSpace || (boundary && env.promptAnswer && !usesExtensions()
+            && (env.promptAnswer === 'y' ? disclosureAnswer : retry && pendingSpaces.at(-1)?.wait.message && decline));
         const startupMore = position < 0 && env.extensions.installed && !extensionCalls.length
             && (env.waitingForSpace?.page || (env.savedExtensionState && env.waitingForSpace?.message));
         // Repeat and extended commands use the same single-page inventory window.
         const inventory = boundary && retry && env.pickWindow !== undefined
             && env.pickWindow === gameGlobals(env)('gc').cached_pickinv_win;
         if (nextKey === keys.length && !isCommand && !insideEditor
-            && allowPreview && (!retry || env.filePagerDepth || wait?.page || inventory || (wait?.message && !usesExtensions()))
+            && allowPreview && (!retry || env.filePagerDepth || wait === decline || wait?.page || inventory || (wait?.message && !usesExtensions()))
             && wait && !rebuildSave && pendingSpaces.length < (wait.page?.file ? 16
                 : wait === disclosureAnswer || pendingSpaces.some(p => p.wait === disclosureAnswer) ? 24 : 8)
             // A module waiting on its own prompt still needs the player's actual response.
@@ -1149,7 +1150,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                         phase = pendingPhase;
                         return observationAtBoundary();
                     }
-                    if ((page || head.kind === 'inventory' || head.kind === 'message') && retryOffset <= offset && rewindCommand(true)) {
+                    if ((page || head.kind === 'inventory' || head.kind === 'message' || head.wait === decline) && retryOffset <= offset && rewindCommand(true)) {
                         keys = keys.slice(0,offset) + key;
                         pendingSpaces.length = 0;
                         pendingPhase = undefined;

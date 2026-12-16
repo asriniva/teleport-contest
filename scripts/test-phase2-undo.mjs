@@ -37,6 +37,18 @@ function restored(observation, expected) {
         restored(session.step(ctrlZ), before);
         restored(play(session, '#redo\n'), end);
         assert.deepEqual(await session.exportLivesnap(), save);
+
+        restored(session.step(ctrlZ), before);
+        const prior = play(session, 'j    ');
+        const question = play(session, 'k    ');
+        assert.match(question.screen.cells[0].map(c => c.ch).join(''), /Die\? \[yn\] \(n\)/);
+        const survived = play(session, 'n    ');
+        const alive = await session.exportLivesnap();
+        restored(session.step(ctrlZ), prior);
+        restored(play(session, '#redo\n'), survived);
+        assert.deepEqual(await session.exportLivesnap(), alive);
+        restored(session.step(ctrlZ), prior);
+        assert.match(play(session, 'k    y').screen.cells[0].map(c => c.ch).join(''), /possessions identified/);
     } finally { await session.close(); }
 }
 
