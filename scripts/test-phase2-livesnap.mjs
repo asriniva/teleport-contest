@@ -2556,11 +2556,14 @@ for (const [source,target] of [['level:72','level:1'],['level:1','level:72']]) {
     const monster = {$ref:target+'#/entities/monsters/'+id};
     level.entities.regions = {[cloud.id]:{...cloud,expirationMove:null,attachment:{kind:'monster',monster}}};
     level.ordering.regions = [cloud.id];
-    level.regionAllocationCapacity = 1;
+    level.regionAllocationCapacity = 10;
     const {session} = await importLivesnap(record);
     try {
-        const saved = await session.exportLivesnap();
-        assert.deepEqual(saved.game.parts[source].entities.regions[cloud.id].attachment.monster,monster);
+        const saved = await session.exportLivesnap(), part = saved.game.parts[source];
+        const active = source === saved.game.manifest.currentLevel;
+        assert.equal(part.regionAllocationCapacity, active ? 10 : 1);
+        assert.equal(part.entities.regions[cloud.id].monsterRosterCapacity, active ? 5 : 0);
+        assert.deepEqual(part.entities.regions[cloud.id].attachment.monster,monster);
         const copy = await importLivesnap(saved);
         await copy.session.close();
     } finally { await session.close(); }
