@@ -11,7 +11,7 @@ function state(env) {
     if(!env.landmarks){
         const G=gameGlobals(env);
         env.landmarks={levels:new Map(),colors:new Map(enums.color.map(c=>[c.key,c])),symbols:new Map(),
-            drawingPositions:new Uint8Array(80*21),hero:G('u','struct you'),dungeons:G('svd').dungeons,
+            drawingPositions:new Uint8Array(80*21),hero:G('u'),dungeons:G('svd').dungeons,
             symbolsShown:G('gs').showsyms,views:createNativeRecordViews(env)};
     }
     return env.landmarks;

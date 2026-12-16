@@ -436,7 +436,7 @@ function initializeRuntime(env, saved) {
         }
         env.resolve('rng_log_init')();
         // The tty windows and level glyph map initialize before presentation restore.
-        const flags=G('iflags','struct instance_flags');
+        const flags=G('iflags');
         flags.msg_history=saved.global.gameplayFlags.messageHistoryLimit;
         const statusLines=saved.presentation?.displayOptions?.statusLines==='three'?3:2;
         // Selecting three lines during play clips the 80x24 tty to 20 map rows.
@@ -453,7 +453,7 @@ function initializeRuntime(env, saved) {
     });
     env.resolve('vision_init')();
     env.resolve('init_sound_disp_gamewindows')();
-    check(G('iflags','struct instance_flags').msg_history===saved.global.gameplayFlags.messageHistoryLimit, 'messageHistoryLimit');
+    check(G('iflags').msg_history===saved.global.gameplayFlags.messageHistoryLimit, 'messageHistoryLimit');
 }
 
 function setString(env, target, text) {
@@ -467,7 +467,7 @@ function setString(env, target, text) {
 }
 
 function installPlayer(env, global) {
-    const G = gameGlobals(env), flags = G('flags','struct flag'), p = global.player;
+    const G = gameGlobals(env), flags = G('flags'), p = global.player;
     flags.initrole = enumIndex('role',p.role); flags.initrace = enumIndex('race',p.race);
     flags.initgend = enumIndex('gender',p.initialGender); flags.female = enumIndex('gender',p.gender);
     flags.initalign = enums.alignment.find(a=>a.key === p.alignment).cIndex;
@@ -636,7 +636,7 @@ function restoreEmptyEntityExtras(env, actors, ids) {
 }
 
 function installInactiveLevels(env,saved) {
-    const G=gameGlobals(env),u=G('u','struct you'),V=createNativeRecordViews(env);
+    const G=gameGlobals(env),u=G('u'),V=createNativeRecordViews(env);
     env.importedArrivalDefaults=new Map();
     env.livesnapLevels=new Map();
     env.livesnapQueues=new Map();
@@ -703,7 +703,7 @@ export function installLivesnapCore(program, saved, resumeModuleLoad = false) {
     installPlayer(env,global);
     const G=gameGlobals(env);
     G('svh').hackpid=env.services.getpid();
-    G('gl').locknum=global.gameplayFlags.debugMode?0:G('sysopt','struct sysopt_s').maxplayers;
+    G('gl').locknum=global.gameplayFlags.debugMode?0:G('sysopt').maxplayers;
     env.resolve('getlock')();
     env.resolve('set_savefile_name')(1);
     installScripts(env,global);
@@ -719,12 +719,12 @@ export function installLivesnapCore(program, saved, resumeModuleLoad = false) {
         installPendingTransfer(env, global.extensions[snap.transfer]);
     }
     if(global.tutorial?.suspension)transferTutorialSuspension(env,global.tutorial.suspension,actors);
-    const hero=gameGlobals(env)('u','struct you');
+    const hero=gameGlobals(env)('u');
     env.resolve('adj_erinys')(hero.ualign.abuse);
-    const state=G('program_state','struct sinfo');
-    G('iflags','struct instance_flags').tux_penalty=Number(Boolean(
+    const state=G('program_state');
+    G('iflags').tux_penalty=Number(Boolean(
         global.hero.equipment.armor && global.player.role==='monk' && G('gu').urole.spelarmr));
-    const clock=G('urealtime','struct u_realtime');
+    const clock=G('urealtime');
     clock.realtime=BigInt(global.time.realTimeSeconds);
     clock.start_timing=env.resolve('getnow')();
     // level_finalize_topology clears script coordinate offsets for regular play.
@@ -737,16 +737,16 @@ export function installLivesnapCore(program, saved, resumeModuleLoad = false) {
     monster.mnum=hero.umonnum;
     monster.data=env.requireGlobal('mons')+hero.umonnum*env.ctypes.size('struct permonst');
     monster.cham=hero.mcham;
-    if (saved.wizardFlags) Object.assign(G('iflags','struct instance_flags'), saved.wizardFlags);
+    if (saved.wizardFlags) Object.assign(G('iflags'), saved.wizardFlags);
     else if (global.extensions?.[snap.wizardOptions]) {
-        const flags = G('iflags','struct instance_flags');
+        const flags = G('iflags');
         for (const [name,value] of Object.entries(global.extensions[snap.wizardOptions])) flags[wizardOptionFields[name]] = Number(value);
     }
     env.resolve('reset_glyphmap')(2);
     env.resolve('max_rank_sz')();
     env.resolve('vision_reset')();
     // Derive line of sight without revealing terrain, actors or engravings.
-    const notices=G('a11y','struct accessibility_data');
+    const notices=G('a11y');
     state.restoring=1;
     notices.mon_notices_blocked++;
     try { env.resolve('vision_recalc')(0); }
@@ -771,7 +771,7 @@ export function restoreLivesnap(program,saved,record,resumeModuleLoad=false) {
     const {global}=saved, {extensions:ext={},gameplayFlags}=global, G=gameGlobals(env);
     program.commandState.turn.mvl_change=delayedShapeChanges.indexOf(global.history.pendingDelayedShapeChange ?? 'none');
     writeOptions(env,gameplayFlags,ext);
-    const flags=G('iflags','struct instance_flags');
+    const flags=G('iflags');
     env.memory.HEAPU8[env.requireGlobal('options.undo')]=Number(record.settings.historyEnabled);
     writeDisplayFlags(env,flags,saved.presentation);
     const {toggles,messages,parsed,display}=menuToggles(env,global), map=ext[snap.mapOptions];
@@ -792,10 +792,10 @@ export function restoreLivesnap(program,saved,record,resumeModuleLoad=false) {
             if(Object.hasOwn(wizardOptionFields,name) && ext[snap.wizardOptions]?.[name]==null)flags[wizardOptionFields[name]]=Number(value);
     if(ext[snap.crashOptions])writeCrashOptions(env,ext[snap.crashOptions]);
     const padding=ext[snap.ttyOptions]?.nullPadding ?? toggles?.null;
-    if(padding!=null)G('flags','struct flag').null=Number(padding);
+    if(padding!=null)G('flags').null=Number(padding);
     writeContext(env,global,actors,saved.presentation);
-    const notices = G('a11y','struct accessibility_data');
-    const hero = saved.displayedPower === undefined ? null : G('u','struct you');
+    const notices = G('a11y');
+    const hero = saved.displayedPower === undefined ? null : G('u');
     const gold=saved.presentation?.extensions?.[snap.displayedGold];
     if (gold!==undefined) {
         if (typeof gold?.current!=='string' || Object.keys(gold).length!==1 || !/^(0|[1-9]\d{0,18})$/.test(gold.current)

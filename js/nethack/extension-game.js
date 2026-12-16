@@ -20,7 +20,7 @@ function chain(node, next) {
 
 export function extensionGame(env, scope = {}) {
     const G = gameGlobals(env), V = createNativeRecordViews(env);
-    const u = G('u','struct you'), level = G('svl').level;
+    const u = G('u'), level = G('svl').level;
     const floorGrid = level.objects.address, pointerSize = env.ctypes.size('struct obj *');
     const installed = () => env.extensions.installed;
     const text = p => p ? decodeNativeText(env.memory.readString(Number(p))) : null;
@@ -75,7 +75,7 @@ export function extensionGame(env, scope = {}) {
         else if (call('In_W_tower',u.ux,u.uy,u.uz.address)) zone = 'wizard_tower';
         else if (dnum === topology.d_sokoban_dnum && !def) zone = 'sokoban';
         return {x:u.ux,y:u.uy,...env.extensionHeroSenses(),dex:call('acurr',3),cha:call('acurr',5),
-            female:!!G('flags','struct flag').female,role:text(G('gu').urole.name.m),
+            female:!!G('flags').female,role:text(G('gu').urole.name.m),
             inventory:chain(inventory,'nobj').map(o=>({...object(o),lit:!!o.lamplit})),amulet:!!u.uhave.amulet,
             level:floorId(def),dungeon:name,
             place:`dungeon:${dnum}:${dlevel}`,zone, ...(oid!=null&&{carries:!!findIn(inventory,oid)})};
@@ -173,7 +173,7 @@ export function extensionGame(env, scope = {}) {
         const m = level.monsters[sx][sy], o = level.objects[sx][sy];
         const self=u.ux===sx && u.uy===sy;
         if (self || m) {
-            const flags=G('flags','struct flag'), polymorphed=u.umonnum!==u.umonster;
+            const flags=G('flags'), polymorphed=u.umonnum!==u.umonster;
             const female=self?(polymorphed?u.mfemale:flags.female):m.female;
             let species;
             if(env.extensionHeroSenses().hallucinating)species=env.services.rn2_on_display_rng(layouts.mon.NUMMONS);

@@ -398,7 +398,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             parts.implicitThreeLineClip = !!env.implicitThreeLineClip;
             // Public saves canonicalize this host marker even if the module changed it.
             const markers = parts.enabledModules.map(id => [id, structuredClone(store.readState(id, '__host_enabled'))]);
-            const flags = gameGlobals(env)('iflags','struct instance_flags');
+            const flags = gameGlobals(env)('iflags');
             parts.wizardFlags = Object.fromEntries(Object.values(wizardOptionFields).map(name => [name,flags[name]]));
             const {opt_need_redraw, opt_need_glyph_reset} = gameGlobals(env)('go');
             const point = {record, parts, size, disk, optionsFile, exportToken:history[position].exportToken ??= Symbol(),
@@ -667,7 +667,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             frame: opened.program.terminal.frames.at(-1), rng: env.state('rnd').rng_call_count };
         const wait = env.waitingForSpace || (boundary && env.promptAnswer && !usesExtensions()
             && (env.promptAnswer === 'y' ? disclosureAnswer
-                : (retry && pendingSpaces.at(-1)?.wait.message || gameGlobals(env)('program_state','struct sinfo').gameover) && decline));
+                : (retry && pendingSpaces.at(-1)?.wait.message || gameGlobals(env)('program_state').gameover) && decline));
         const startupMore = position < 0 && env.extensions.installed && !extensionCalls.length
             && (env.waitingForSpace?.page || (env.savedExtensionState && env.waitingForSpace?.message));
         // Repeat and extended commands use the same single-page inventory window.
@@ -687,7 +687,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             const kind = inventory ? 'inventory' : wait !== disclosureAnswer && !usesExtensions() && (wait.message ? 'message' : wait.previewKey === '\n' ? 'menu' : null);
             const predicted = dismissals[kind] ?? wait.previewKey;
             pendingSpaces.push({ observation: observationAtBoundary(true), files, wait, read:boundary, kind, predicted,
-                endgameMenu: kind === 'menu' && !!gameGlobals(env)('program_state','struct sinfo').gameover });
+                endgameMenu: kind === 'menu' && !!gameGlobals(env)('program_state').gameover });
             phase = 'terminal';
             keys += predicted;
         }
@@ -755,7 +755,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         if (rebuildSave) replayPoints = [];
         const restoredPrompt = !knownSelection && replayPoints.length && opened && lastRead && !lastRead.command
             && ((waiting.travelCursor && lastRead.inputEnd === keys.length - 1)
-                || (nextKey === keys.length - 1 && gameGlobals(opened.program.environment)('program_state','struct sinfo').gameover));
+                || (nextKey === keys.length - 1 && gameGlobals(opened.program.environment)('program_state').gameover));
         // A provisional branch can need its own redo runtime. Drop the extra module tip before launching another game.
         if (alternateRuntime?.navigationOnly || (alternateRuntime?.scope && redoRuntime?.opened && alternateRuntime.opened !== redoRuntime.opened))
             alternateRuntime = undefined;

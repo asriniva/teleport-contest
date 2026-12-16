@@ -103,12 +103,17 @@ export function writeRng(environment, saved) {
     }
 }
 
+// Globals whose C record tag differs from their symbol.
+const globalRecords = {
+    u:'you', flags:'flag', iflags:'instance_flags', a11y:'accessibility_data',
+    urealtime:'u_realtime', program_state:'sinfo', sysopt:'sysopt_s', tty_procs:'window_procs'
+};
 export function gameGlobals(environment) {
     const views = createNativeRecordViews(environment), cache = new Map();
     return (name, type) => {
         if (!cache.has(name)) {
             type ??= name.startsWith('sv') ? 'struct instance_globals_saved_'+name.slice(2)
-                : name.length===2 && name[0]==='g' ? 'struct instance_globals_'+name[1] : 'struct '+name;
+                : name.length===2 && name[0]==='g' ? 'struct instance_globals_'+name[1] : 'struct '+(globalRecords[name] ?? name);
             cache.set(name, views.record(type,environment.requireGlobal(name)));
         }
         return cache.get(name);

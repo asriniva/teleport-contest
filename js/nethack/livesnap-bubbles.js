@@ -9,7 +9,7 @@ function planeKind(G, here) {
 }
 
 export function readBubbles(env, inactive) {
-    const G = gameGlobals(env), kind = planeKind(G, G('u', 'struct you').uz);
+    const G = gameGlobals(env), kind = planeKind(G, G('u').uz);
     if (!kind) return;
     const x = G('svx'), y = G('svy'), bubbles = {}, order = [];
     const state = {kind, bounds:{lowX:x.xmin+1, highX:x.xmax-1, lowY:y.ymin+1, highY:y.ymax-1}, bubbles, order};

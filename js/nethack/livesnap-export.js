@@ -21,7 +21,7 @@ const defaultRuleset={name:'NetHack',variant:'upstream',version:'5.0.0'};
 const partRef=(id,format)=>({partId:id,format:'nethack-livesnap-'+format+'-1'});
 
 function collectLevel(env, levelOnly, emptyEntityExtras = levelOnly ? [] : undefined) {
-    const G=gameGlobals(env), u=G('u','struct you'), ledger=Number(env.resolve('ledger_no')(u.uz.address));
+    const G=gameGlobals(env), u=G('u'), ledger=Number(env.resolve('ledger_no')(u.uz.address));
     const levelId='level:'+ledger;
     const identity={levelId,ledger,depth:Number(env.resolve('depth')(u.uz.address)),
         dungeon:env.memory.readString(G('svd').dungeons[u.uz.dnum].dname.address)};
@@ -60,7 +60,7 @@ export function exportLivesnap(program,config,options) {
 
 export function serializeLivesnap(program,config,{inputSequence=0,screen,omitInactive}={}) {
     const emptyEntityExtras = [];
-    const env=program.environment,G=gameGlobals(env), f=G('flags','struct flag');
+    const env=program.environment,G=gameGlobals(env), f=G('flags');
     const text=p=>decodeNativeText(env.memory.readString(p.address));
     const extensions={};
     const {level,data,queues}=collectLevel(env,false,emptyEntityExtras),levelId=level.levelId, world=transferWorld(env,undefined,extensions);
@@ -101,7 +101,7 @@ export function serializeLivesnap(program,config,{inputSequence=0,screen,omitIna
     const global={...partRef('global','global'),schemaVersion:1,ruleset,...world,hero,entities:data.globalEntities,ordering:data.globalOrdering,
         player,rng:readRng(env,config.seed),history,gameplayFlags:readOptions(env,extensions,toggles),commandContext,scheduler:{},
         scriptState:{kind:'upstream-5.0.0',data:{...transferCallbacks(env),...questTextLoaded(env,layouts.questpgr)&&{questTextLoaded:true}}},
-        extensions,time:{moves,turnSequence:moves,elapsedSimulationSeconds:'0',realTimeSeconds:String(G('urealtime','struct u_realtime').realtime),
+        extensions,time:{moves,turnSequence:moves,elapsedSimulationSeconds:'0',realTimeSeconds:String(G('urealtime').realtime),
             birthDatetime:new Date(Number(born)*1000).toISOString().replace('.000Z','Z')},
         identity:{gameId,nextEntity,nextLightSource:nextEntity,nextTimer:String(G('svt').timer_id),
             nextDungeonBranch:String(Object.keys(world.dungeon.branches).length),heroSequence:String(G('gh').hero_seq)}};

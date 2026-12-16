@@ -822,7 +822,7 @@ export function writeEntities(env, global, levelPart) {
                     invalidState('steed placement '+id);
             } else if(row.placement==='floor')level.monsters[mon.mx][mon.my]=mon;
             if(part===levelPart){
-                if(row.placement==='deleted')globals('iflags','struct instance_flags').purge_monsters++;
+                if(row.placement==='deleted')globals('iflags').purge_monsters++;
                 globals('gp').pending_terrain_effects|=Number(mon.mstate)&0x70000000;
             }
         });

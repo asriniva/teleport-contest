@@ -81,7 +81,7 @@ export function menuToggles(env,{commandContext,history}) {
     let toggles = env.menuChanges?.(entries,history.oldestAtNextWrite,toggle), messages = env.configuredOptionMessages, parsed=!!toggles?.scores, ambiguous, scoreAccepted;
     // Even an invalid score list clears the old values before parsing.
     if (parsed) {
-        const f=gameGlobals(env)('flags','struct flag');
+        const f=gameGlobals(env)('flags');
         if (!f.end_top && !f.end_around && !f.end_own) delete toggles.scores;
     }
     const display={};
@@ -141,7 +141,7 @@ export function menuToggles(env,{commandContext,history}) {
 }
 
 export function readMapOptionState(env) {
-    const G=gameGlobals(env), options=G('go'), flags=G('iflags','struct instance_flags');
+    const G=gameGlobals(env), options=G('go'), flags=G('iflags');
     return {backgroundColors:Boolean(flags.bgcolors), guiColor:Boolean(flags.wc2_guicolor), wrapText:Boolean(flags.wc2_wraptext),
         asciiMap:Boolean(flags.wc_ascii_map), tiledMap:Boolean(flags.wc_tiled_map),
         pendingRedraw:Boolean(options.opt_need_redraw), pendingGlyphReset:Boolean(options.opt_need_glyph_reset)};
@@ -153,7 +153,7 @@ export const wizardOptionFields = {
 };
 
 export function readWizardOptions(env) {
-    const flags = gameGlobals(env)('iflags','struct instance_flags');
+    const flags = gameGlobals(env)('iflags');
     return Object.fromEntries(Object.entries(wizardOptionFields).map(([name,field]) => [name,Boolean(flags[field])]));
 }
 
@@ -294,7 +294,7 @@ function coveredSlot(env, byte, allowShared=false) {
 }
 
 export function readOptions(env, extensions, toggles) {
-    const G=gameGlobals(env), f=G('flags','struct flag'), i=G('iflags','struct instance_flags');
+    const G=gameGlobals(env), f=G('flags'), i=G('iflags');
     if(extensions && env.configuredSounds!==undefined && Boolean(i.sounds)!==(toggles?.sounds ?? env.configuredSounds))
         extensions[snap.soundOption]={enabled:Boolean(i.sounds)};
     const text=a=>env.memory.readString(a.address);
@@ -543,7 +543,7 @@ function optionBits(G,f,i,out,writing) {
     booleans(i,out,writing,{commandAssistance:'cmdassist',fireAssist:'fireassist',autoDescribe:'autodescribe',eightBitInput:'wc_eight_bit_input',
         inventorySelectionMenus:'force_invmenu',locationCommandMenu:'herecmd_menu',queryMenus:'query_menu',popupDialogs:'wc_popup_dialog',
         showDamageMessages:'showdamage',showPriceQuotes:'pricequotes',extendedCommandMenu:'extmenu'});
-    booleans(G('a11y','struct accessibility_data'),out,writing,{accessibleMessages:'accessiblemsg',announceMonsterSpots:'mon_notices',
+    booleans(G('a11y'),out,writing,{accessibleMessages:'accessiblemsg',announceMonsterSpots:'mon_notices',
         announceMonsterMovement:'mon_movement',announceMapChanges:'glyph_updates'});
 }
 
@@ -584,7 +584,7 @@ function restoreBindingOrder(env,cmd,bytes,includeHidden=false,stock,moved) {
 }
 
 export function writeOptions(env,saved,extensions) {
-    const G=gameGlobals(env), f=G('flags','struct flag'), i=G('iflags','struct instance_flags');
+    const G=gameGlobals(env), f=G('flags'), i=G('iflags');
     if(extensions?.[snap.soundOption])i.sounds=Number(extensions[snap.soundOption].enabled);
     const oldPad=i.num_pad, oldMode=i.num_pad_mode, oldRest=f.rest_on_space;
     optionBits(G,f,i,saved,true);

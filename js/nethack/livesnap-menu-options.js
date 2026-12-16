@@ -27,7 +27,7 @@ export function patternSpellings(rules,extensions,extension,field='pattern') {
 }
 
 export function transferMenuOptions(env, display, writing, extensions) {
-    const G=gameGlobals(env), flags=G('iflags','struct instance_flags');
+    const G=gameGlobals(env), flags=G('iflags');
     const heading=flags.menu_headings, menu=G('gm');
     const call=(name,...args)=>env.resolve(name)(...args);
     const nameOf=(kind,value)=>{

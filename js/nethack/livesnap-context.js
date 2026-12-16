@@ -12,10 +12,10 @@ function travelCursorFromHistory(context, history, env, move, presentation) {
     const pending=history.pendingMessage, travel=repeat?.[0]?.command==='travel';
     const question='Where do you want to travel to?', answer='You are already here.';
     const hidden=text=>env.resolve('msgtype_type')(env.services.literal(text),0)===2;
-    const autoDescribe=travel && gameGlobals(env)('iflags','struct instance_flags').autodescribe;
+    const autoDescribe=travel && gameGlobals(env)('iflags').autodescribe;
     if (travel && hidden(answer) && hidden(question)) {
         // Moving the cursor replaces the top line even if an earlier trip cleared the pending message.
-        const G=gameGlobals(env), u=G('u','struct you');
+        const G=gameGlobals(env), u=G('u');
         if (autoDescribe) {
             if (!presentation) return !!pending;
             const line=presentation.messageWindow.currentMessages?.at(-1)?.trimEnd();
@@ -46,7 +46,7 @@ function travelCursorFromHistory(context, history, env, move, presentation) {
                 if (age===utcnt) {
                     // A blocked final step resets the previous position but retains
                     // a direction. Picking the starting square sets no direction.
-                    const u=gameGlobals(env)('u','struct you');
+                    const u=gameGlobals(env)('u');
                     return !u.dx && !u.dy && u.ux===u.ux0 && u.uy===u.uy0;
                 }
                 const at=(utpnt+size-age)%size, before=utrack[(at+size-1)%size], after=utrack[at];
@@ -72,7 +72,7 @@ function terrainDefaults(dungeon,level,G) {
         const flags=G('svl').level.flags;
         initialized=!!(flags.is_maze_lev || flags.is_cavernous_lev);
     }
-    return {initialized,icedPools:quest && enumKey('role',G('flags','struct flag').initrole)==='valkyrie'};
+    return {initialized,icedPools:quest && enumKey('role',G('flags').initrole)==='valkyrie'};
 }
 
 function transferContextFields(G,c,s,writing) {
@@ -98,7 +98,7 @@ export function readContext(env, extensions = {}, history, dungeon, globalEntiti
     if(initiator!==env.promptKey())extensions[snap.promptKey]={byte:initiator};
     const c=G('svc').context, b=G('gb'), text=p=>env.memory.readString(Number(p.address??p));
     const coord=p=>[p.x,p.y], dig=c.digging, meal=c.victual, engr=c.engraving;
-    const activeLevel='level:'+env.resolve('ledger_no')(G('u','struct you').uz.address);
+    const activeLevel='level:'+env.resolve('ledger_no')(G('u').uz.address);
     const engravingText = text(engr.text);
     const out={jingle:text(c.jingle),heroMovesThisCycle:true,
         digging:{position:coord(dig.pos)},tin:{},spellbook:{},meal:{},takeoff:{verb:text(c.takeoff.disrobing)},
@@ -112,7 +112,7 @@ export function readContext(env, extensions = {}, history, dungeon, globalEntiti
     if (out.engraving.text.includes('\uFFFD') && encodeNativeText(out.engraving.text) !== engravingText)
         extensions[snap.stylusBytes] = {bytes:Array.from(engravingText, ch => ch.charCodeAt(0))};
     transferContextFields(G,c,out,false);
-    const iFlags=G('iflags','struct instance_flags');
+    const iFlags=G('iflags');
     if(iFlags.travelcc.x)out.rememberedTravelTarget=coord(iFlags.travelcc);
     if(iFlags.defer_decor)out.deferredDecorPending=true;
     if(G('gd').did_nothing_flag)out.unsafeWaitWarningCount=G('gd').did_nothing_flag;
@@ -225,7 +225,7 @@ export function writeContext(env, global, entities, presentation) {
     G('ga').already_found_flag=s.unsafeSearchWarningCount??0;
     if(BigInt(s.lastShopkeeperPickComplaintMove??0)){
         // SHK initializes its statics on first use. A room lookup does no gameplay work.
-        const hero=G('u','struct you');
+        const hero=G('u');
         env.resolve('inside_shop')(hero.ux,hero.uy);
         env.ctypes.store('long',env.requireGlobal('shk.pick_pick.pickmovetime'),BigInt(s.lastShopkeeperPickComplaintMove));
     }
@@ -325,7 +325,7 @@ export function writeContext(env, global, entities, presentation) {
     G('gw').wailmsg=BigInt(s.lastWarningWailMove);G('gf').followmsg=BigInt(s.lastShopkeeperFollowMessageMove);
     G('gd').disintegested=Number(!!s.lastMonsterCorpseDestroyed);
     scalars(b.bhitpos,s.lastHitPosition??[0,0],'0:x 1:y',true);G('gl').lastinvnr=s.inventoryLetterCursor??51;
-    const iFlags=G('iflags','struct instance_flags');
+    const iFlags=G('iflags');
     const setting=extensions[snap.trapSetting];
     if(setting){
         const trap=G('gt').trapinfo;
@@ -341,7 +341,7 @@ export function writeContext(env, global, entities, presentation) {
     [iFlags.travelcc.x,iFlags.travelcc.y]=s.rememberedTravelTarget??[0,0];
     // #retravel checks travelcc but pathfinds with the hero's target.
     if(!s.travel && s.rememberedTravelTarget){
-        const hero=G('u','struct you');
+        const hero=G('u');
         [hero.tx,hero.ty]=s.rememberedTravelTarget;
     }
     iFlags.defer_decor=Number(!!s.deferredDecorPending);
