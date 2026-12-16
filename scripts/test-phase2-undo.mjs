@@ -1111,6 +1111,23 @@ try {
 } finally { await helpGame.session.close(); }
 console.log('Verified Quendor retained counts, redo and cancellation, restored game parts, branch conduct and empty imported history.');
 
+// Escaping inventory leaves Ctrl-A available at the next ordinary More prompt.
+{
+    const {session}=await importLivesnap(baseRecord);
+    try {
+        const before=await navigate(session,'i\x1b');
+        const first=await navigate(session,'\x16valley\n');
+        const top=o=>o.screen.cells[0].map(c=>c.ch).join('');
+        assert.match(top(first),/materialize.*--More--/);
+        assert.match(top(await session.step('\x01')),/Valley of the Dead.*--More--/);
+        const arrived=await session.step('\x1b');
+        const saved=await session.exportLivesnap();
+        restored(await session.step(ctrlZ),before);
+        restored(await navigate(session,'#redo\n'),arrived);
+        assert.deepEqual(await session.exportLivesnap(),saved);
+    } finally { await session.close(); }
+}
+
 // The Valley's three arrival messages precede the module's level_travel callback.
 for (const dismiss of ['\x1b', ' ']) {
     const record = structuredClone(quendor), mod = record.config.jsModules[0];

@@ -640,6 +640,36 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         return opened.program.resumeCommand();
     }
 
+    function previewInput(env,boundary) {
+        const base = !usesExtensions(), previous = pendingSpaces.at(-1)?.wait.message;
+        const wait = env.waitingForSpace || (base && env.promptAnswer
+            && (env.promptAnswer === 'y' ? disclosureAnswer
+                : (retry && previous || gameGlobals(env)('program_state').gameover) && decline));
+        if (!wait) return;
+        const startupMore = position < 0 && env.extensions.installed && !extensionCalls.length
+            && (wait.page || (env.savedExtensionState && wait.message));
+        // Repeat and extended commands use the same single-page inventory window.
+        const inventory = retry && env.pickWindow !== undefined
+            && env.pickWindow === gameGlobals(env)('gc').cached_pickinv_win;
+        if ((!retry || env.filePagerDepth || wait === decline || wait.page || inventory || (wait.message && base))
+            && pendingSpaces.length < (wait.page?.file ? 16
+                : wait === disclosureAnswer || pendingSpaces.some(p => p.wait === disclosureAnswer) ? 24 : 8)
+            // A module waiting on its own prompt still needs the player's actual response.
+            && (base || startupMore || (position >= 0 && branchStart === null
+                && (inventory || wait.message || (previous && wait.page?.file === false))
+                && extensionCalls.every(entry => Object.hasOwn(entry,'value'))))) {
+            phase = 'prompt';
+            if (storage && files === undefined) files = snapshotFiles();
+            if (wait.page) env.pendingTextPage = wait.page;
+            const kind = inventory ? 'inventory' : base && wait !== disclosureAnswer && (wait.message ? 'message' : wait.previewKey === '\n' ? 'menu' : null);
+            const predicted = dismissals[kind] ?? wait.previewKey;
+            pendingSpaces.push({ observation: observationAtBoundary(true), files, wait, read:boundary, kind, predicted,
+                endgameMenu: kind === 'menu' && !!gameGlobals(env)('program_state').gameover });
+            phase = 'terminal';
+            keys += predicted;
+        }
+    }
+
     function readKey(isCommand) {
         const env = opened.program.environment;
         // Keep a starting point when replaying to export or resume a restored command.
@@ -665,32 +695,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         }
         const boundary = nextKey === keys.length && { inputEnd: nextKey, command: isCommand,
             frame: opened.program.terminal.frames.at(-1), rng: env.state('rnd').rng_call_count };
-        const wait = env.waitingForSpace || (boundary && env.promptAnswer && !usesExtensions()
-            && (env.promptAnswer === 'y' ? disclosureAnswer
-                : (retry && pendingSpaces.at(-1)?.wait.message || gameGlobals(env)('program_state').gameover) && decline));
-        const startupMore = position < 0 && env.extensions.installed && !extensionCalls.length
-            && (env.waitingForSpace?.page || (env.savedExtensionState && env.waitingForSpace?.message));
-        // Repeat and extended commands use the same single-page inventory window.
-        const inventory = boundary && retry && env.pickWindow !== undefined
-            && env.pickWindow === gameGlobals(env)('gc').cached_pickinv_win;
-        if (nextKey === keys.length && !isCommand && !insideEditor
-            && allowPreview && (!retry || env.filePagerDepth || wait === decline || wait?.page || inventory || (wait?.message && !usesExtensions()))
-            && wait && !rebuildSave && pendingSpaces.length < (wait.page?.file ? 16
-                : wait === disclosureAnswer || pendingSpaces.some(p => p.wait === disclosureAnswer) ? 24 : 8)
-            // A module waiting on its own prompt still needs the player's actual response.
-            && (!usesExtensions() || startupMore || (position >= 0 && branchStart === null
-                && (inventory || env.waitingForSpace.message || (pendingSpaces.at(-1)?.wait.message && env.waitingForSpace.page?.file === false))
-                && extensionCalls.every(entry => Object.hasOwn(entry,'value'))))) {
-            phase = 'prompt';
-            if (storage && files === undefined) files = snapshotFiles();
-            if (wait.page) env.pendingTextPage = wait.page;
-            const kind = inventory ? 'inventory' : wait !== disclosureAnswer && !usesExtensions() && (wait.message ? 'message' : wait.previewKey === '\n' ? 'menu' : null);
-            const predicted = dismissals[kind] ?? wait.previewKey;
-            pendingSpaces.push({ observation: observationAtBoundary(true), files, wait, read:boundary, kind, predicted,
-                endgameMenu: kind === 'menu' && !!gameGlobals(env)('program_state').gameover });
-            phase = 'terminal';
-            keys += predicted;
-        }
+        if (boundary && !isCommand && !insideEditor && allowPreview && !rebuildSave) previewInput(env,boundary);
         if (nextKey === keys.length) {
             delete waiting.travelCursor;
             lastRead = boundary;
