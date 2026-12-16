@@ -1601,3 +1601,21 @@ for (const record of [baseRecord,quendor]) {
         assert.deepEqual(await session.exportLivesnap(), expected);
     } finally { await session.close(); await control.close(); }
 }
+
+// Redo across levels, then rewind one command farther and branch at the history floor.
+for (const record of [baseRecord, quendor]) {
+    const {session} = await importLivesnap(record, {...record.config, historyLimit:4});
+    const {session:control} = await importLivesnap(record);
+    try {
+        const prefix = '\x12'.repeat(251) + '\x162\ns';
+        const start = await navigate(session, prefix);
+        await navigate(control, prefix + 'i ' + ctrlZ);
+        const fork = await navigate(session, 'i ');
+        const tip = await navigate(session, '\x162\n\x169\n\x1611\n');
+        restored(await navigate(session, '3' + ctrlZ), fork);
+        restored(await navigate(session, '#redo 3\n'), tip);
+        restored(await navigate(session, '4' + ctrlZ), start);
+        assert.deepEqual(await session.step('s'), await control.step('s'));
+        assert.deepEqual((await session.exportLivesnap()).game.parts, (await control.exportLivesnap()).game.parts);
+    } finally { await session.close(); await control.close(); }
+}

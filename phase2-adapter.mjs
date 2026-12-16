@@ -440,8 +440,14 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         const point = nearest(end);
         if (!point) return;
         const command = commandAt(point);
-        if (!knownSelection) return {opened, point, command};
-        return {opened, point, command, scope:moduleScope, hosts:moduleScope.hosts,
+        // A second rewind can land just before the editor used to Redo.
+        const previous = nearest(point.end - 1);
+        const commands = new Map();
+        if (previous) commands.set(previous, commandAt(previous));
+        commands.set(point, command);
+        const runtime = {opened, point, command, previous, commands};
+        if (!knownSelection) return runtime;
+        return {...runtime, scope:moduleScope, hosts:moduleScope.hosts,
             recordStateWrite:moduleScope.recordStateWrite, last:extensionCalls[command.extensionIndex - 1]};
     }
 
@@ -485,10 +491,11 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         const resumeModule = alternate?.scope && alternate.scope === moduleScope
             && !rebuildSave && !rebuildingScope && !moduleScope.dynamicRegistration
             && alternate.last === extensionCalls[alternate.command.extensionIndex - 1];
-        const nearer = alternate && alternate.point.end <= point.end
-            && (nearest(point.end)?.end ?? -1) < alternate.point.end;
-        const switchRuntime = knownSelection ? resumeModule && (alternate.point === point
-            || (nearer && alternate.point.end >= (replayPointForInput()?.prefix.length ?? 0))) : nearer;
+        const candidate = alternate?.point.end > point.end ? alternate.previous : alternate?.point;
+        const nearer = candidate && candidate.end <= point.end
+            && (nearest(point.end)?.end ?? -1) < candidate.end;
+        const switchRuntime = knownSelection ? resumeModule && (candidate === point
+            || (nearer && candidate.end >= (replayPointForInput()?.prefix.length ?? 0))) : nearer;
         if (switchRuntime) {
             alternateRuntime = retainRuntime(origin.end);
             if (alternateRuntime && alternate.navigationOnly) alternateRuntime.navigationOnly = true;
@@ -499,7 +506,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 moduleScope.recordStateWrite = alternate.recordStateWrite;
                 opened.program.environment.extensions.useScope(moduleScope);
             }
-            recentCommands = new Map([[alternate.point, alternate.command]]);
+            recentCommands = alternate.commands;
             spacedCommands = new Map();
             commandsSinceCapture = 0;
             alteredAllocationLayout = true;
