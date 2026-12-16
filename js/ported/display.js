@@ -3106,6 +3106,8 @@ export function reset_glyphmap(trigger)
          *  Warning:  For speed, this makes an assumption on the order of
          *            offsets.  The order is set in display.h.
          */
+        // Skip the upper ranges together when rebuilding lower glyphs.
+        if (glyph >= C.GLYPH_EXPLODE_DARK_OFF) {
         if (Number(((offset = (C.i32((glyph - C.GLYPH_NOTHING_OFF))))) >= 0)) {
             (C.field(C.display_address_glyph_map_entry_sym(gmap), "classic_representation", "symidx").value = C.i32((C.SYM_NOTHING + (C.i32(((C.i32(((C.i32(((C.i32(((0) + C.MAXPCHARS))) + C.MAXOCLASSES))) + C.MAXMCLASSES))) + 6))))));
             (color = 8);
@@ -3196,6 +3198,7 @@ export function reset_glyphmap(trigger)
             (C.field(C.display_address_glyph_map_entry_sym(gmap), "classic_representation", "symidx").value = C.i32((C.i32((C.S_expl_tl + offset)) + (0))));
             (color = (C.i32((colorOption
                 ?? C.display_read_instance_flags_wc_color(C.iflags))) ? C.readInt32At((C.staticAddress("explodecolors") + Number(C.expl_dark) * 4)) : 8));
+        }
         } else if (Number(((offset = (C.i32((glyph - C.GLYPH_SWALLOW_OFF))))) >= 0)) {
             /* see swallow_to_glyph() in display.c */
             (C.field(C.display_address_glyph_map_entry_sym(gmap), "classic_representation", "symidx").value = C.i32(((C.i32((C.S_sw_tl + (C.i32((offset & 7)))))) + (0))));
