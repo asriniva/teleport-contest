@@ -2495,6 +2495,39 @@ for (const damage of [
 // An imported landmark changes the native map display at its square while
 // preserving the underlying memory glyph. Exercise the normal public adapter.
 const quendor = await load('quendor.livesnap.json');
+// Equal deadlines and a shared native timer ID across two level batches.
+{
+    const record = structuredClone(quendor);
+    const parts = record.game.parts, g = parts.global;
+    const alias = 'timer:18446744073709551615', key = 'org.nethack.timer-identities';
+    g.identity.nextTimer = '100';
+    g.extensions[key] = {[alias]:'timer:2'};
+    record.game.manifest.requirements.push(key);
+    g.scheduler.timerQueue = ['timer:90','timer:2','timer:4',alias];
+    g.entities.timers = Object.fromEntries(g.scheduler.timerQueue.map((id,i) => [id,{
+        id, deadline:'99999', kind:'level', action:'melt ice',
+        target:{level:i<2?'level:72':'level:1',position:[5+i,5]}
+    }]));
+    g.ordering.lightSources = [];
+    for (const name of ['level:72','level:1']) {
+        const level = parts[name], monster = level.ordering.monsters[0], id = 'light:'+monster;
+        level.entities.lightSources = {[id]:{id,target:{$ref:'#/entities/monsters/'+monster},radius:2}};
+        level.ordering.lightSources = [id];
+        g.ordering.lightSources.push({$ref:name+'#/entities/lightSources/'+id});
+    }
+    for (const [order,i] of [[g.scheduler.timerQueue,2],[g.ordering.lightSources,1]]) {
+        [order[0],order[i]] = [order[i],order[0]];
+        await assert.rejects(importLivesnap(record), /batch order/);
+        [order[0],order[i]] = [order[i],order[0]];
+    }
+    const {session} = await importLivesnap(record);
+    try {
+        const saved = (await session.exportLivesnap()).game.parts.global;
+        assert.deepEqual(saved.scheduler.timerQueue,g.scheduler.timerQueue);
+        assert.deepEqual(saved.entities.timers,g.entities.timers);
+        assert.deepEqual(saved.ordering.lightSources,g.ordering.lightSources);
+    } finally { await session.close(); }
+}
 {
     const record = structuredClone(quendor);
     const target = {$ref:'level:1#/entities/monsters/monster:14'};

@@ -17,7 +17,7 @@ import { menuToggles, writeCrashOptions, wizardOptionFields, writeOptions } from
 import { writeContext } from './livesnap-context.js';
 import { nativeSpelling, transferWorld } from './livesnap-world.js';
 import { validateDocuments, validateReferences } from './livesnap-validation.js';
-import { installQueues, savedLevelQueues, validateTimers, validateLights } from './livesnap-queues.js';
+import { installQueues, validateQueues } from './livesnap-queues.js';
 import { partitionBillObjects, writeEntities } from './livesnap-entities.js';
 
 // Validate the portable envelope before allocating a game or opening a file.
@@ -415,9 +415,8 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
         if (entry.kind === 'direction') check(Object.values(entry.direction).every(n => range(n,-128,127)), 'repeat command direction');
     }
     validateReferences(manifest,parts);
-    validateTimers(global,levels,manifest.currentLevel);
-    validateLights(global,levels,manifest.currentLevel);
-    return { config, enabledModules:[...enabledIds], emptyEntityExtras, global, levels, ownedLevels, currentLevel: parts[manifest.currentLevel], presentation, mapClip:mapTty?.viewport, displayedPower:power?.current };
+    const queues=validateQueues(global,levels,manifest.currentLevel);
+    return { config, queues, enabledModules:[...enabledIds], emptyEntityExtras, global, levels, ownedLevels, currentLevel: parts[manifest.currentLevel], presentation, mapClip:mapTty?.viewport, displayedPower:power?.current };
 }
 
 function initializeRuntime(env, saved) {
@@ -650,7 +649,8 @@ function installInactiveLevels(env,saved) {
         const inventory=partitionBillObjects(saved.global,level.levelId,false);
         const actors=writeEntities(env,inventory,level);
         const emptyEntityExtras=restoreEmptyEntityExtras(env,actors,saved.emptyEntityExtras);
-        installQueues(env,saved.global,level,actors,false);
+        const batch=saved.queues.get(level.levelId);
+        installQueues(env,saved.global,level,actors,batch);
         installLevel(env,saved.global,level,actors,saved.ownedLevels);
         const file=env.resolve('create_levelfile')(ledger,0);
         check(file,'cannot create inactive level file '+level.levelId);
@@ -675,7 +675,7 @@ function installInactiveLevels(env,saved) {
         const {rememberedGlyph,lastSeenTerrain:seen} = cached.map.memory;
         cached.map.memory = {rememberedGlyph,lastSeenTerrain:seen?.includes(null) ? seen.map(t => t ?? 'stone') : seen};
         env.livesnapLevels.set(level.levelId,cached);
-        env.livesnapQueues.set(level.levelId,{...savedLevelQueues(saved.global,level.levelId),
+        env.livesnapQueues.set(level.levelId,{...batch,
             emptyEntityExtras,billObjects:inventory.ordering.billObjects,billRecords:inventory.entities.objects});
     }
     G('svm').moves=BigInt(saved.global.time.moves);
@@ -712,7 +712,7 @@ export function installLivesnapCore(program, saved, resumeModuleLoad = false) {
     const actors=writeEntities(env,partitionBillObjects(global,currentLevel.levelId,true),currentLevel);
     installLevel(env,global,currentLevel,actors,saved.ownedLevels);
     transferHero(env,global.hero,actors);
-    installQueues(env,global,currentLevel,actors,true);
+    installQueues(env,global,currentLevel,actors,saved.queues.get(currentLevel.levelId));
     if (global.extensions?.[snap.pendingRegions]) installPendingRegions(env,G,global.extensions[snap.pendingRegions]);
     if (global.extensions?.[snap.transfer]) {
         check(global.hero.destinationType.deferred && global.hero.destinationLevel, 'pending hero transfer destination');
