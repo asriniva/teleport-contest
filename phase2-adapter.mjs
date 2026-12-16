@@ -75,7 +75,12 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     const retryFromLaunch = {}, reachedRestoredCommand = {};
     const pendingSpaces = [];
     // Disclosures often repeat a response. Keep the actual question visible until its key arrives.
-    const disclosureAnswer = {previewKey: 'y'}, decline = {previewKey: 'n'};
+    // Endgame ynq and ynaq ring and reprompt on other printable keys. Ctrl-P can change the next read.
+    const disclosureAnswer = {previewKey: 'y',
+        rejects: code => code > 32 && code < 127 && !'ynaqYNAQ'.includes(String.fromCharCode(code))
+            && !keys.includes('\x10', history[position]?.end),
+        ring: () => opened.program.environment.resolve('tty_nhbell')()
+    }, decline = {previewKey: 'n'};
     const dismissals = {};
     let recentCommands = new Map(), spacedCommands = new Map();
     let commandsSinceCapture = 0, alternateRuntime, retainedEnd = -1;
