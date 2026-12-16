@@ -212,7 +212,7 @@ export function writeCemetery(env,entries,extensions,id){
     const views=createNativeRecordViews(env);
     let head=0;
     for(let i=(entries?.length??0)-1;i>=0;i--){
-        const row=entries[i], p=views.record('struct cemetery',env.memory.calloc(1,env.ctypes.size('struct cemetery')));
+        const row=entries[i], p=views.allocate('struct cemetery');
         for(const [field,key] of [[p.who,'who'],[p.how,'deathReason'],[p.when,'deathDatetime']]){
             const raw=extensions?.[snap.cemeteryBytes]?.[id+':'+i+':'+key];
             const bytes=raw ? String.fromCharCode(...raw) : encodeNativeText(row[key]);
@@ -226,12 +226,11 @@ export function writeCemetery(env,entries,extensions,id){
 }
 
 export function writeLevelFeatures(env,wire) {
-    const G=gameGlobals(env),V=createNativeRecordViews(env);
-    const make=(type,extra=0)=>V.record(type,env.memory.calloc(1,env.ctypes.size(type)+extra));
+    const G=gameGlobals(env),{allocate}=createNativeRecordViews(env);
     scalars(G('svl').level.flags,wire.flags,levelFields,true);
     let head=0;
     for(const row of (wire.entities.shopDamage??[]).toReversed()){
-        const damage=make('struct damage');
+        const damage=allocate('struct damage');
         damage.when=BigInt(row.createdMove);
         damage.cost=BigInt(row.repairCost);
         [damage.place.x,damage.place.y]=row.position;
@@ -242,7 +241,7 @@ export function writeLevelFeatures(env,wire) {
     G('svl').level.bonesinfo=writeCemetery(env,wire.entities.cemetery,wire.extensions,wire.levelId);
     head=0;
     for(const row of (wire.exclusions??[]).toReversed()){
-        const p=make('struct exclusion_zone'),r=row.rectangle;
+        const p=allocate('struct exclusion_zone'),r=row.rectangle;
         p.zonetype=exclusionTypes.indexOf(row.type);
         if(p.zonetype<0)throw Error('Unknown exclusion '+row.type);
         rect(p,'',r);
@@ -251,7 +250,7 @@ export function writeLevelFeatures(env,wire) {
     G('sve').exclusion_zones=head;
     head=0;
     for(const id of (wire.ordering.traps??[]).toReversed()){
-        const row=wire.entities.traps[id],p=make('struct trap');
+        const row=wire.entities.traps[id],p=allocate('struct trap');
         [p.tx,p.ty]=row.position;p.ttyp=enumIndex('trap',row.type);
         scalars(p,row,trapFields,true);
         if(row.destinationLevel)[p.dst.dnum,p.dst.dlevel]=nativeLevel(env,row.destinationLevel);
@@ -272,7 +271,7 @@ export function writeLevelFeatures(env,wire) {
         const recoverable=[row.recoverableText==null?visible[0]:engravingText(row,'recoverableText'),
             row.recoverableRememberedText==null?visible[1]:engravingText(row,'recoverableRememberedText'),visible[2]];
         const size=Math.max(...recoverable.map(v=>v.length))+1;
-        const p=make('struct engr',3*size),base=p.address+env.ctypes.size('struct engr');
+        const p=allocate('struct engr',3*size),base=p.address+env.ctypes.size('struct engr');
         p.engr_alloc=3*size;p.engr_szeach=size;
         [p.engr_x,p.engr_y]=row.position;
         p.engr_type=engravingTypes.indexOf(row.type);

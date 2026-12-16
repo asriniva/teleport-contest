@@ -63,6 +63,10 @@ assert.ok(Object.getOwnPropertyDescriptor(cellA,'lit').get===Object.getOwnProper
 const previousBytes=memory.buffer.byteLength;memory.grow(previousBytes+1);left.mhp=19;assert.equal(memory.view.getInt32(ctypes.fieldAddress('struct monst',left.address,'mhp'),true),19);assert.equal(unaligned.y,321);assert.equal(cellA.lit,1);
 // Pointer/aggregate/wide caches belong to records, not to the shared accessor.
 left.nmon=right;right.nmon=left;assert.equal(left.nmon,right);assert.equal(right.nmon,left);
+left.nmon=0;assert.equal(left.nmon,0);left.nmon=right;assert.equal(left.nmon,right);
+const allocated=native.allocate('struct monst',8);
+assert.equal(allocated.nmon,0);assert.equal(allocated.mstrategy,0n);
+assert.equal(memory.view.getBigUint64(allocated.address+ctypes.size('struct monst'),true),0n);
 left.mstrategy=-1n;right.mstrategy=123n;assert.equal(left.mstrategy,2n**64n-1n);assert.equal(right.mstrategy,123n);
 const strategy=ctypes.fieldAddress('struct monst',pairAt,'mstrategy');memory.view.setBigUint64(strategy,7n,true);assert.equal(left.mstrategy,7n);assert.equal(right.mstrategy,123n);
 left.mtrack[0].x=11;right.mtrack[0].x=22;assert.equal(left.mtrack[0].x,11);assert.equal(right.mtrack[0].x,22);assert.notEqual(left.mtrack,right.mtrack);

@@ -744,7 +744,7 @@ export function writeOptions(env,saved,extensions) {
         for(let index=rules.length-1;index>=0;index--){
             const entry=rules[index];
             if(entry.pattern.includes('\0'))throw Error('Invalid '+name+' expression');
-            const node=V.record(type,env.memory.calloc(1,env.ctypes.size(type)));
+            const node=V.allocate(type);
             const pattern=env.services.literal(spellings?.get(index)??encodeNativeText(entry.pattern));
             node.regex=call('regex_init');
             if(!call('regex_compile',pattern,env.address(node.regex)))throw Error('Invalid '+name+' expression');

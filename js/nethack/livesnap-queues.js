@@ -192,11 +192,11 @@ export function readQueues(env,levelId,data,levelOnly) {
 }
 
 export function installQueues(env,global,level,actors,{timers,timerQueue,lights}) {
-    const G=gameGlobals(env),V=createNativeRecordViews(env),newNode=type=>V.record(type,env.memory.calloc(1,env.ctypes.size(type)));
+    const G=gameGlobals(env),{allocate}=createNativeRecordViews(env);
     let head=0;
     for(const id of timerQueue.toReversed()){
         const t=timers[id];
-        const p=newNode('struct fe');
+        const p=allocate('struct fe');
         p.tid=BigInt(t.id.slice(6));p.timeout=BigInt(t.deadline);p.kind=enumIndex('timerKind',t.kind);p.func_index=enumIndex('timerAction',t.action);
         if(t.kind==='level')p.arg.a_long=(BigInt(t.target.position[0])<<16n)|BigInt(t.target.position[1]);
         else {
@@ -210,7 +210,7 @@ export function installQueues(env,global,level,actors,{timers,timerQueue,lights}
     head=0;
     for(const ref of lights.toReversed()){
         const [scope,id]=ref.$ref.split('#/entities/lightSources/');
-        const light=(scope?level:global).entities.lightSources[id],p=newNode('struct ls_t');
+        const light=(scope?level:global).entities.lightSources[id],p=allocate('struct ls_t');
         const mon=light.heroAttached||light.target.$ref.includes('/monsters/');
         const actor=light.heroAttached?G('gy').youmonst:(mon?actors.monsters:actors.objects).get(light.target.$ref.split('/').at(-1));
         if(!actor)throw Error('Missing target for '+id);

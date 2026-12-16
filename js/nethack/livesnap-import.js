@@ -565,7 +565,7 @@ function installLevel(env, wire, actors, owned) {
     let next=0;
     for (const id of (wire.ordering.stairs ?? []).toReversed()) {
         const stair=wire.entities.stairs[id];
-        const p=V.record('struct stairway',env.memory.calloc(1,env.ctypes.size('struct stairway')));
+        const p=V.allocate('struct stairway');
         [p.sx,p.sy]=stair.position;
         scalars(p,stair,stairFields,true);
         [p.tolev.dnum,p.tolev.dlevel]=nativeLevel(env,stair.destinationLevel);

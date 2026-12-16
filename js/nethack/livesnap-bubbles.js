@@ -48,7 +48,7 @@ export function writeBubbles(env, wire) {
         const [bx,by] = row.origin;
         if (bx < lowX || bx > highX - row.width + 1 || by < lowY || by > highY - row.height + 1)
             throw Error('Plane bubble outside movement bounds: ' + id);
-        const b = views.record('struct bubble', env.memory.calloc(1,env.ctypes.size('struct bubble')));
+        const b = views.allocate('struct bubble');
         b.x = bx; b.y = by;
         b.dx = row.velocity.dx; b.dy = row.velocity.dy;
         b.bm[0] = row.width; b.bm[1] = row.height;

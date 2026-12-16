@@ -482,10 +482,7 @@ function monsterPlacement(chain, state, hp) {
     return state & 1 ? 'detached' : 'floor';
 }
 function monsterState(env, c, row, writing, chainKind='floor', commandContext) {
-    const views = createNativeRecordViews(env);
-    function allocate(type) {
-        return views.record(type, env.memory.calloc(1,env.ctypes.size(type)));
-    }
+    const {allocate} = createNativeRecordViews(env);
     const remnant = chainKind === 'remnant';
     let state=Number(c.mstate);
     if (writing) {
@@ -595,7 +592,7 @@ export function readStashTree(env, box, levelId) {
 export function restoreStashTree(env, rows, root) {
     const views=createNativeRecordViews(env);
     function restore(row) {
-        const obj=views.record('struct obj',env.memory.calloc(1,env.ctypes.size('struct obj')));
+        const obj=views.allocate('struct obj');
         objectState(env,obj,row,row.placement,true);
         let last;
         for (const id of row.contents ?? []) {
@@ -721,17 +718,16 @@ export function writeEntities(env, saved, levelPart) {
         ordering:{...active&&source.ordering,billObjects}};
     const globals = gameGlobals(env), views = createNativeRecordViews(env), level = globals('svl').level;
     const monsters = new Map(), objects = new Map(), owner = new Map();
-    function make(type) { return views.record(type,env.memory.calloc(1,env.ctypes.size(type))); }
     for (const part of [global,levelPart]) {
         for (const [id,row] of Object.entries(part.entities?.objects ?? {})) {
-            const obj = make('struct obj');
+            const obj = views.allocate('struct obj');
             objectState(env,obj,row,row.placement,true,global.commandContext);
             const prizes = global.commandContext?.achievementTracking;
             if (id === prizes?.sokobanPrize || id === prizes?.minesPrize) obj.nomerge = 1;
             objects.set(id,obj); owner.set(id, part);
         }
         for (const [id,row] of Object.entries(part.entities?.monsters ?? {})) {
-            const mon = make('struct monst');
+            const mon = views.allocate('struct monst');
             monsterState(env,mon,row,true,row.placement,global.commandContext); monsters.set(id,mon);
         }
     }

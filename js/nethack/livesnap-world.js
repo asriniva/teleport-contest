@@ -265,7 +265,7 @@ export function transferWorld(environment, saved, extensions) {
         for(let fruit=gf.ffruit;fruit;fruit=fruit.nextf)launchNames.set(fruit.fid,text(fruit.fname));
         gf.ffruit=0;
         for(const fruit of [...(overlays.fruits ?? [])].reverse()){
-            const rec=views.record('struct fruit',memory.calloc(1,ctypes.size('struct fruit')));
+            const rec=views.allocate('struct fruit');
             rec.fid=Number(fruit.id.slice(6));
             if(fruit.name.includes('\0'))invalidState('fruit name');
             const original=fruit.id===saved.commandContext.currentFruit?preferred:launchNames.get(rec.fid);
@@ -382,7 +382,7 @@ export function transferWorld(environment, saved, extensions) {
         if(writing){
             group[field]=0;
             for(const id of (ids ?? []).toReversed()){
-                const item=views.record(type,memory.calloc(1,ctypes.size(type)));
+                const item=views.allocate(type);
                 item.next=group[field];group[field]=item;transfer(item,id);
             }
         } else {
