@@ -12,7 +12,14 @@ const nativeReturns = {"addtopl":"void","alloc":"long *","backsp":"void","bot":"
 const states = new WeakMap();
 export function createWinttyEnvironment(services,L,state){
     const C=Object.assign(Object.create(services),L);
-    const memo=fn=>{const values=new Map();return key=>{if(!values.has(key))values.set(key,fn(key));return values.get(key);};};
+    const memo=fn=>{
+        const values=new Map();
+        return key=>{
+            let value=values.get(key);
+            if(value===undefined) values.set(key,value=fn(key));
+            return value;
+        };
+    };
     const clean=memo(t=>t.replace(/\b(?:const|volatile)\b/g,'').replace(/\s+/g,' ').trim());
     const canonical=memo(t=>{t=clean(t);const seen=new Set();while(schema.aliases[t]&&!seen.has(t)){seen.add(t);const enumKey='enum_signed_'+t.replace(/\W+/g,'_').replace(/^_|_$/g,'');t=t.startsWith('enum ')&&L[enumKey]!==undefined?(Number(L[enumKey])?'int':'unsigned int'):clean(schema.aliases[t]);}return t;});
     const key=memo(t=>canonical(t).replace(/\W+/g,'_').replace(/^_|_$/g,''));
