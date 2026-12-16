@@ -6,6 +6,25 @@ import { createSession, importLivesnap } from '../phase2-adapter.mjs';
 const load = async path => JSON.parse(await readFile(new URL('../phase2/example/'+path, import.meta.url)));
 const example = await load('session.json');
 const base = await load('base.livesnap.json');
+// A partially filled imported trail can wrap before it fills the ring.
+{
+    const record = structuredClone(base);
+    const track = record.game.parts['level:1'].heroTrack;
+    track.count = 3;
+    track.nextIndex = 1;
+    track.slots = Array.from({length:track.capacity}, () => [0,0]);
+    track.slots[98] = [6,7];
+    track.slots[99] = [5,7];
+    track.slots[0] = [4,7];
+    const {session} = await importLivesnap(record);
+    try {
+        for (const keys of ['\x162\n','\x161\n','\x1a','#redo\n']) {
+            for (const key of keys) await session.step(key);
+            const saved = await session.exportLivesnap();
+            assert.deepEqual(saved.game.parts['level:1'].heroTrack, track);
+        }
+    } finally { await session.close(); }
+}
 // A magic trap can clear FROMFORM while the hero remains a stalker.
 {
     const {session} = await createSession({
