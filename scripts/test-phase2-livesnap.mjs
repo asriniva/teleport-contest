@@ -2465,6 +2465,24 @@ for (const damage of [
 // preserving the underlying memory glyph. Exercise the normal public adapter.
 const quendor = await load('quendor.livesnap.json');
 {
+    const record = structuredClone(quendor);
+    const target = {$ref:'level:1#/entities/monsters/monster:14'};
+    record.game.parts.global.commandContext.polearm.lastTarget = target;
+    const {session} = await importLivesnap(record);
+    try {
+        for (const [keys,level,expected] of [
+            ['',72,target],['\x161\n',1,target],['\x1a',72,target],['#redo\n',1,target],
+            ['\x162\n',2],['\x161\n',1]
+        ]) {
+            let obs = await advance(session,keys);
+            for (let i=0; i<5 && obs?.phase==='prompt'; i++) obs = await session.step(' ');
+            const {game} = await session.exportLivesnap();
+            assert.equal(game.manifest.currentLevel,'level:'+level);
+            assert.deepEqual(game.parts.global.commandContext.polearm.lastTarget,expected);
+        }
+    } finally { await session.close(); }
+}
+{
     const {session} = await importLivesnap(quendor);
     let resumed;
     try {
