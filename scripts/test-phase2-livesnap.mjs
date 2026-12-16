@@ -1918,7 +1918,10 @@ for (const [key,empty,value] of [['background','unexplored','tree'], ['object',n
     legacyMemory[key] = Array(1680).fill(empty);
     legacyMemory[key][1679] = value;
 }
+const unseen = legacyMemory.lastSeenTerrain.indexOf('stone');
+legacyMemory.lastSeenTerrain[unseen] = null;
 const alternate = await importLivesnap(nullableArrival);
+assert.equal(legacyMemory.lastSeenTerrain[unseen], null);
 // The caller still owns its input, including the legacy columns normalized by import.
 assert.equal(legacyMemory.object[1679], 'dagger');
 legacyMemory.rememberedGlyph[0] = {kind:'warning',level:4};

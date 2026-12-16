@@ -151,8 +151,6 @@ export function readMap(level, lastSeen) {
 }
 
 export function writeMap(level, lastSeen, map) {
-    if (map.width !== 80 || map.height !== 21 || map.cellOrder !== 'row-major-yx')
-        throw Error('Unsupported NetHack map dimensions or cell order');
     const booleans=bits.filter(([key])=>map.columns[key]);
     const tiles=mapColumns(level.locations), seen=mapColumns(lastSeen);
     for(let y=0;y<21;y++)for(let x=0;x<80;x++){
