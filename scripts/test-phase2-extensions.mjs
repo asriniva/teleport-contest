@@ -134,6 +134,28 @@ import { callbackArguments, callbackPlayback, createCallbackHistory } from '../j
 }
 
 {
+    // Walking back and forth should retain both hero views across hundreds of callbacks.
+    const history = createCallbackHistory(), playback = callbackPlayback(), entries = [];
+    const inventory = Array.from({length:32}, (_, oid) => ({oid, called:'a stack of arrows', quantity:10}));
+    for (let turn = 0; turn < 1500; turn++) {
+        const entry = {key:'event:end_turn'};
+        history.begin(entry, {turn});
+        history.host('fixture', 'hero', [], {x:10 + turn % 2, inventory});
+        history.end(entry);
+        assert.ok(entry.callback, 'lost callback at turn ' + turn);
+        entries.push(entry);
+    }
+    for (const [turn, entry] of entries.entries()) {
+        playback.start(entry);
+        const view = playback.consume('fixture', 'hero', '');
+        assert.equal(view.x, 10 + turn % 2);
+        assert.equal(view.inventory[0].quantity, 10);
+        view.inventory[0].quantity = 0;
+        playback.finish();
+    }
+}
+
+{
     // A changing prefix and suffix must not force a complete copy of each scan.
     const history = createCallbackHistory();
     // An object appears halfway through the map and stays there.

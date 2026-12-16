@@ -77,7 +77,7 @@ export function createCallbackHistory() {
         }
     }
     function discard() {
-        if (active) delete active.callback;
+        delete active?.callback;
         active = undefined;
         paused = false;
     }
@@ -93,7 +93,7 @@ export function createCallbackHistory() {
             samples.clear();
         },
         begin(entry, payload) {
-            if (active) { discard(); return; }
+            if (active) return discard();
             if (entry.callback === false || bytes > limit) return;
             let size;
             try { size = typeof payload === 'string' ? payload.length : JSON.stringify(payload)?.length ?? 0; }
@@ -110,13 +110,13 @@ export function createCallbackHistory() {
         get recording() { return !paused && active?.callback; },
         host(id, method, args, value, promised) {
             if (!active || paused) return;
-            if (value && typeof value.then === 'function') { discard(); return; }
+            if (value && typeof value.then === 'function') return discard();
             try { this.note(id, method, callbackArguments(args), value, promised); }
             catch { discard(); }
         },
         note(id, method, key, value, promised) {
             if (!active || paused) return;
-            if (typeof key !== 'string') { discard(); return; }
+            if (typeof key !== 'string') return discard();
             let text;
             if (method === 'objects_at' && Array.isArray(value) && !value.length && !('toJSON' in value)) text = '[]';
             // extension-game.hero builds JSON scalars and a flat inventory before the module sees them.
@@ -128,18 +128,18 @@ export function createCallbackHistory() {
                         && (!Number.isFinite(field) || Object.is(field, -0))) safe = false;
                     return field;
                 });
-                if (!safe) { discard(); return; }
+                if (!safe) return discard();
             } else text = JSON.stringify(value);
-            // Map scans often ask the same question of every square each turn.
-            // Keep the latest answer per method and argument list.
-            const methods = previous[id] ??= Object.create(null);
-            const answers = methods[method] ??= Object.create(null);
-            let call = answers[key];
-            if (call && call.text === text && call.promised === promised) {
+            // A changed result need not evict a prior answer. Movement often revisits the same squares.
+            const args = (previous[id] ??= Object.create(null))[method] ??= Object.create(null);
+            const answers = args[key] ??= new Map();
+            let call = answers.get(text);
+            if (call && call.promised === promised) {
                 if (!charge(8)) return;
             } else {
-                if (!charge(100 + 2 * (id.length + method.length + key.length + (text?.length ?? 0)))) return;
-                answers[key] = call = {id, method, key, text, promised};
+                // Include the result map on its first insertion.
+                if (!charge((answers.size ? 100 : 300) + 2 * (id.length + method.length + key.length + (text?.length ?? 0)))) return;
+                answers.set(text, call = {id, method, key, text, promised});
             }
             active.callback.calls.push(call);
         }
