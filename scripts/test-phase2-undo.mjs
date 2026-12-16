@@ -1481,6 +1481,21 @@ for (const toggled of [false,true]) {
     }
 }
 
+// Undoing a symbol change must not suppress the next gold increase highlight.
+{
+    const { session } = await start({ nethackrc: config.nethackrc +
+        '\nOPTIONS=statushilites:4,hilite_status:gold/up/blue\n' });
+    try {
+        const before = session.step('s');
+        play(session, '#optionsfull\n:symset\n\nac\x12');
+        restored(play(session, '2' + ctrlZ), before);
+        const gold = play(session, '\x17100 gold pieces\n');
+        assert.equal(gold.screen.cells[23].find(cell => cell.ch === '$').color, 4);
+        restored(session.step(ctrlZ), before);
+        restored(play(session, '#redo\n'), gold);
+    } finally { await session.close(); }
+}
+
 // A wish can change gold without advancing the clock after a reload.
 {
     const { session } = await start({ nethackrc: config.nethackrc +
