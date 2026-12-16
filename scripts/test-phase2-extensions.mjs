@@ -134,6 +134,25 @@ import { callbackArguments, callbackPlayback, createCallbackHistory } from '../j
 }
 
 {
+    // Many coordinates return the same floor contents. Keep their distinct arguments and owners.
+    const history = createCallbackHistory(), playback = callbackPlayback();
+    for (let i = 0; i < 8; i++) {
+        const id = 'fixture' + i, entry = {key:'event:end_turn'};
+        history.begin(entry, {});
+        for (let x = 1; x < 80; x++) for (let y = 0; y < 21; y++)
+            history.host(id, 'objects_at', [x,y], x === 2 && y === i ? [{oid:i}] : []);
+        history.end(entry);
+        assert.ok(entry.callback, 'lost floor scan for ' + id);
+        playback.start(entry);
+        for (let x = 1; x < 80; x++) for (let y = 0; y < 21; y++) {
+            const items = playback.consume(id, 'objects_at', JSON.stringify([x,y]));
+            assert.deepEqual(items, x === 2 && y === i ? [{oid:i}] : []);
+        }
+        playback.finish();
+    }
+}
+
+{
     // Walking back and forth should retain both hero views across hundreds of callbacks.
     const history = createCallbackHistory(), playback = callbackPlayback(), entries = [];
     const inventory = Array.from({length:32}, (_, oid) => ({oid, called:'a stack of arrows', quantity:10}));

@@ -27,7 +27,8 @@ export function callbackArguments(args) {
 // private JS variables. Record the inputs of flat event handlers so
 // a fresh installation can reconstruct those variables without running NetHack.
 export function createCallbackHistory() {
-    let bytes = 0, active, paused, previous = Object.create(null);
+    const dictionary = () => Object.create(null);
+    let bytes = 0, active, paused, previous = dictionary();
     const samples = new Map();
     const limit = 4 * 1024 * 1024;
     function charge(size) {
@@ -89,7 +90,7 @@ export function createCallbackHistory() {
             const retained = prior?.callback.bytes ?? 0;
             if (retained <= bytes && bytes - retained <= limit - bytes) return;
             bytes = retained;
-            previous = Object.create(null);
+            previous = dictionary();
             samples.clear();
         },
         begin(entry, payload) {
@@ -130,16 +131,18 @@ export function createCallbackHistory() {
                 });
                 if (!safe) return discard();
             } else text = JSON.stringify(value);
-            // A changed result need not evict a prior answer. Movement often revisits the same squares.
-            const args = (previous[id] ??= Object.create(null))[method] ??= Object.create(null);
-            const answers = args[key] ??= new Map();
-            let call = answers.get(text);
+            // Floor scans have many coordinates with the same contents.
+            // State and hero calls typically have a stable key and changing answers.
+            const [group, index] = method === 'objects_at' ? [text, key] : [key, text];
+            const table = (previous[id] ??= dictionary())[method] ??= dictionary();
+            const bucket = table[group] ??= new Map();
+            let call = bucket.get(index);
             if (call && call.promised === promised) {
                 if (!charge(8)) return;
             } else {
-                // Include the result map on its first insertion.
-                if (!charge((answers.size ? 100 : 300) + 2 * (id.length + method.length + key.length + (text?.length ?? 0)))) return;
-                answers.set(text, call = {id, method, key, text, promised});
+                // Include the map on its first insertion.
+                if (!charge((bucket.size ? 100 : 300) + 2 * (id.length + method.length + key.length + (text?.length ?? 0)))) return;
+                bucket.set(index, call = {id, method, key, text, promised});
             }
             active.callback.calls.push(call);
         }
