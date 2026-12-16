@@ -417,7 +417,8 @@ export function createNativeRecordViews(environment) {
             return old;
         }
         memory.bounds(at, row.size);
-        const out = (sharedType ? owner.records.get(sharedType + ':' + at) : undefined) ?? { address: at };
+        const prior = sharedType && owner.records.get(sharedType + ':' + at);
+        const out = prior ?? { address: at };
         byAddress.set(at, out);
         if (sharedType) owner.records.set(sharedType + ':' + at, out);
         viewDefinitions.set(out, row);
@@ -430,7 +431,7 @@ export function createNativeRecordViews(environment) {
         const recordShape = shape(row);
         for (const { name, field, shared, counted }
             of recordShape.fields)
-            if (!Object.hasOwn(out, name)) {
+            if (!prior || !Object.hasOwn(out, name)) {
                 if (shared && counted) owner.fields++;
                 Object.defineProperty(out, name, shared ?? descriptor(type, at, name, field));
             }

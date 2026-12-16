@@ -51,7 +51,10 @@ for(const [type,rows]of Object.entries(fieldAliases))for(const [alias,path]of Ob
  }
  held.push({type,alias,p,view,plan});
 }
-const old=env.memory.buffer;assert.ok(env.memory.grow(old.byteLength+8));assert.notEqual(env.memory.buffer,old);checks++;
+const old=env.memory.buffer, sizeBefore=old.byteLength;
+assert.ok(env.memory.grow(sizeBefore+8));
+assert.ok(env.memory.buffer.byteLength>=sizeBefore+8);
+assert.equal(env.memory.buffer===old,env.memory.stableBuffer);checks++;
 for(const {type,alias,p,view,plan}of held){
  if(!plan.record){const scalar=plan.ctype.replace(new RegExp('\\b'+alias+'$'),'').trim();env.ctypes.setField(type,p,alias,scalar,scalar.includes('*')?p:1);equal(view[alias]?.address??view[alias],scalar.includes('*')?p:typeof env.ctypes.getField(type,p,alias,scalar)==='bigint'?1n:1,'alias survives growth');}
  env.memory.free(p);
