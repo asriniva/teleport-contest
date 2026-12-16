@@ -243,12 +243,16 @@ export function readHistory(env, extensions = {}, screen) {
             (extensions[extension]??={})[key]=Array.from(bytes,ch=>ch.charCodeAt(0));
         return text;
     }
-    const messages=[],indices=[];
+    const messages=[], data=Number(w.data);
+    let oldest;
     for(let i=0;i<capacity;i++) {
-        const slot=(cursor+i)%capacity, addr=pointer(Number(w.data)+8*slot);
+        const slot=(cursor+i)%capacity, addr=pointer(data+8*slot);
         if(!addr) continue;
-        const text=historyText(env.memory.readString(addr),'messages:'+messages.length);
-        if(text || moves[slot]!==undefined){messages.push({text,...moves[slot]!=null&&{move:moves[slot]}});indices.push(slot);}
+        const move=moves[slot], text=historyText(env.memory.readString(addr),'messages:'+messages.length);
+        if(text || move!==undefined){
+            oldest??=slot;
+            messages.push({text,...move!=null&&{move}});
+        }
     }
     const out={messages,gameLog:owner.chronicle.map((entry,i)=>({
         move:String(entry.turn),text:historyText(entry.text,'gameLog:'+i),
@@ -262,7 +266,7 @@ export function readHistory(env, extensions = {}, screen) {
     if(env.lastCannibalismCheckMove.value)out.lastCannibalismCheckMove=String(env.lastCannibalismCheckMove.value);
     if(env.memory.HEAPU8[G('gl').lua_ver.address])out.versionInformationInitialized=true;
     if(env.memory.HEAPU8[env.requireGlobal('pager.whatDoesIntroShown')])out.whatDoesIntroShown=true;
-    if(indices[0]===cursor)out.oldestAtNextWrite=true;
+    if(oldest===cursor)out.oldestAtNextWrite=true;
     const recall=Number(w.maxcol), offset=recall<0 ? -recall : (cursor-recall+capacity)%capacity;
     if(offset)out.messageRecallOffset=Math.min(offset,messages.length);
     const text=env.memory.readString(G('gt').toplines.address), {pending}=owner.toplHistory;
