@@ -468,6 +468,7 @@ export function validateReferences(manifest,parts) {
         }
         for(const kind of ['objects','monsters']){
             for(const [id,row] of Object.entries(doc.entities?.[kind]??{})){
+                if(row.id!==id)throw Error('Invalid '+kind.slice(0,-1)+' identity '+id);
                 checkFruit(row.fruit ?? row.appearance?.fruit);
                 checkFruit(row.extra?.attachedMonster?.appearance?.fruit);
                 const worn = BigInt(row.wornMask), allowed = kind === 'objects' ? objectMask : monsterMask;
@@ -528,13 +529,6 @@ export function validateReferences(manifest,parts) {
         visit(part,'',doc);
     }
     if(billed.size)throw TypeError('Missing Livesnap shop bill for '+billed.values().next().value);
-    let previousLedger = 0;
-    for (const id of global.ordering.billObjects ?? []) {
-        const level = global.entities.objects[id].placement.shopkeeper.$ref.split('#')[0];
-        const ledger = level === manifest.currentLevel ? 0 : parts[level].identity.ledger;
-        if (ledger < previousLedger) invalid('shop bill batch order');
-        previousLedger = ledger;
-    }
     if(JSON.stringify([...requirements].sort())!==JSON.stringify(manifest.requirements??[]))
         throw TypeError('Livesnap extension requirements do not match parts');
 }

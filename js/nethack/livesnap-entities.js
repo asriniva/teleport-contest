@@ -713,33 +713,17 @@ export function readEntities(env, levelId, {levelOnly=false,emptyEntityExtras}={
 
 }
 
-// Bill objects are globally named, but each level file owns its shopkeepers' batch.
-export function partitionBillObjects(global,levelId,active) {
-    const all=global.entities.objects??{},belongs=new Set(),batch=[];
-    function mark(id){
-        if(belongs.has(id))throw Error('Repeated billed object '+id);
-        belongs.add(id);
-        for(const child of all[id].contents??[])mark(child);
-    }
-    for(const id of global.ordering.billObjects??[]){
-        const obj=all[id];
-        const part=obj?.placement?.shopkeeper?.$ref.split('#')[0];
-        if(!part)throw Error('Missing bill owner for '+id);
-        if(part===levelId)batch.push(id);
-        if(active ? part!==levelId : part===levelId)mark(id);
-    }
-    const objects=Object.fromEntries(Object.entries(all).filter(([id])=>active!==belongs.has(id)));
-    return {...global,hero:active?global.hero:{inventory:[],equipment:{}},
-        entities:{...active&&global.entities,objects},ordering:{...active&&global.ordering,billObjects:batch}};
-}
-
-export function writeEntities(env, global, levelPart) {
+export function writeEntities(env, saved, levelPart) {
+    const {billObjects,billRecords}=saved.queues.get(levelPart.levelId);
+    const active=levelPart===saved.currentLevel, source=saved.global;
+    const global={commandContext:source.commandContext,hero:active?source.hero:{inventory:[],equipment:{}},
+        tutorial:active&&source.tutorial,entities:{...active&&source.entities,objects:billRecords},
+        ordering:{...active&&source.ordering,billObjects}};
     const globals = gameGlobals(env), views = createNativeRecordViews(env), level = globals('svl').level;
     const monsters = new Map(), objects = new Map(), owner = new Map();
     function make(type) { return views.record(type,env.memory.calloc(1,env.ctypes.size(type))); }
     for (const part of [global,levelPart]) {
         for (const [id,row] of Object.entries(part.entities?.objects ?? {})) {
-            if (row.id !== id || objects.has(id)) throw Error('Invalid object identity ' + id);
             const obj = make('struct obj');
             objectState(env,obj,row,row.placement,true,global.commandContext);
             const prizes = global.commandContext?.achievementTracking;
@@ -747,7 +731,6 @@ export function writeEntities(env, global, levelPart) {
             objects.set(id,obj); owner.set(id, part);
         }
         for (const [id,row] of Object.entries(part.entities?.monsters ?? {})) {
-            if (row.id !== id || monsters.has(id)) throw Error('Invalid monster identity ' + id);
             const mon = make('struct monst');
             monsterState(env,mon,row,true,row.placement,global.commandContext); monsters.set(id,mon);
         }

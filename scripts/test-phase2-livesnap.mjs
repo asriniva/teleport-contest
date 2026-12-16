@@ -1126,11 +1126,19 @@ for (const [configured, saved, shown] of [
         other.extra.shopkeeper.bill[0].objectId=secondId;
         secondGlobal.entities.objects[secondId]={...secondGlobal.entities.objects[id],id:secondId,
             placement:{kind:'shop-bill',shopkeeper:{$ref:'level:2#/entities/monsters/'+other.id}}};
+        secondGlobal.entities.objects[secondId].id=id;
+        await assert.rejects(importLivesnap(twoLevels),/Invalid object identity/);
+        secondGlobal.entities.objects[secondId].id=secondId;
         const batch=secondGlobal.ordering.billObjects;
         batch.push(secondId);
         const ordered=await importLivesnap(twoLevels);
         try{assert.deepEqual((await ordered.session.exportLivesnap()).game.parts.global.ordering.billObjects,batch);}
         finally{await ordered.session.close();}
+        for (const index of [0,1]) {
+            batch.splice(index,0,batch[index]);
+            await assert.rejects(importLivesnap(twoLevels),/repeated shop bill object/);
+            batch.splice(index,1);
+        }
         batch.reverse();
         await assert.rejects(importLivesnap(twoLevels),/shop bill batch order/);
         const shop=monsters[monster].extra.shopkeeper;

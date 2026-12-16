@@ -29,7 +29,7 @@ export function collectTimers(global,batches) {
 // A level file has its own lists. Global targets share the current level's
 // lists, in wire order even when deadlines or native timer IDs coincide.
 export function validateQueues(global, levels, currentLevel) {
-    const batches=new Map(levels.map(level=>[level.levelId,{timers:{},timerQueue:[],lights:[]}]));
+    const batches=new Map(levels.map(level=>[level.levelId,{timers:{},timerQueue:[],lights:[],billObjects:[],billRecords:{}}]));
     let previousLedger=0;
     function batch(part,kind) {
         const id=part===global ? currentLevel : part.levelId;
@@ -41,6 +41,20 @@ export function validateQueues(global, levels, currentLevel) {
     const timers=global.entities.timers??{}, queue=global.scheduler.timerQueue??[];
     const remaining=new Set(Object.keys(timers)), counts=new Map();
     const owners=new Map(levels.map(level=>[level.levelId,level]));
+    // Bill objects have global IDs but travel with their shopkeeper's level file.
+    const billed=new Map(), active=batches.get(currentLevel);
+    function assign(id,target){
+        if(billed.has(id))invalid('repeated shop bill object '+id);
+        billed.set(id,target);
+        for(const child of global.entities.objects[id].contents??[])assign(child,target);
+    }
+    for(const id of global.ordering.billObjects??[]){
+        const level=global.entities.objects[id].placement.shopkeeper.$ref.split('#')[0];
+        const target=batch(owners.get(level),'shop bill');
+        target.billObjects.push(id);
+        assign(id,target);
+    }
+    previousLedger=0;
     const aliases=global.extensions?.[snap.timerIds];
     const next=BigInt(global.identity.nextTimer);
     if(next<0n || next>maxTimerId)invalid('timer allocation counter');
@@ -81,9 +95,11 @@ export function validateQueues(global, levels, currentLevel) {
     }
     if(remaining.size)invalid('timer missing from queue');
     for(const part of [global,...levels])
-        for(const object of Object.values(part.entities.objects??{}))
+        for(const object of Object.values(part.entities.objects??{})){
             if((object.timersAttached??0)!==(counts.get(object)??0))
                 invalid('timer count for '+object.id);
+            if(part===global)(billed.get(object.id)??active).billRecords[object.id]=object;
+        }
 
     const seen=new Set(), localOrders=new Map();
     previousLedger=0;

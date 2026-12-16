@@ -18,7 +18,7 @@ import { writeContext } from './livesnap-context.js';
 import { nativeSpelling, transferWorld } from './livesnap-world.js';
 import { validateDocuments, validateReferences } from './livesnap-validation.js';
 import { installQueues, validateQueues } from './livesnap-queues.js';
-import { partitionBillObjects, writeEntities } from './livesnap-entities.js';
+import { writeEntities } from './livesnap-entities.js';
 
 // Validate the portable envelope before allocating a game or opening a file.
 const own = Object.hasOwn;
@@ -641,8 +641,7 @@ function installInactiveLevels(env,saved) {
         const ledger=level.identity.ledger;
         [u.uz.dnum,u.uz.dlevel]=nativeLevel(env,level.levelId);
         G('svm').moves=BigInt(level.lastActiveMove);
-        const inventory=partitionBillObjects(saved.global,level.levelId,false);
-        const actors=writeEntities(env,inventory,level);
+        const actors=writeEntities(env,saved,level);
         const emptyEntityExtras=restoreEmptyEntityExtras(env,actors,saved.emptyEntityExtras);
         const batch=saved.queues.get(level.levelId);
         installQueues(env,saved.global,level,actors,batch);
@@ -670,8 +669,7 @@ function installInactiveLevels(env,saved) {
         const {rememberedGlyph,lastSeenTerrain:seen} = cached.map.memory;
         cached.map.memory = {rememberedGlyph,lastSeenTerrain:seen?.includes(null) ? seen.map(t => t ?? 'stone') : seen};
         env.livesnapLevels.set(level.levelId,cached);
-        env.livesnapQueues.set(level.levelId,{...batch,
-            emptyEntityExtras,billObjects:inventory.ordering.billObjects,billRecords:inventory.entities.objects});
+        env.livesnapQueues.set(level.levelId,{...batch,emptyEntityExtras});
     }
     G('svm').moves=BigInt(saved.global.time.moves);
 }
@@ -704,7 +702,7 @@ export function installLivesnapCore(program, saved, resumeModuleLoad = false) {
     installScripts(env,global);
     transferWorld(env,global);
     installInactiveLevels(env,saved);
-    const actors=writeEntities(env,partitionBillObjects(global,currentLevel.levelId,true),currentLevel);
+    const actors=writeEntities(env,saved,currentLevel);
     installLevel(env,currentLevel,actors,saved.ownedLevels);
     transferHero(env,global.hero,actors);
     installQueues(env,global,currentLevel,actors,saved.queues.get(currentLevel.levelId));
