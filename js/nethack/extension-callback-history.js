@@ -2,14 +2,15 @@ export const monsterEffects = {
     'monster.transfer': 'monsterTransfer', 'monster.remove': 'monsterRemove', 'monster.flee': 'monsterFlee', 'monster.stow': 'monsterStow',
     'monster.create': 'createMonster', 'monster.take': 'monsterTake', 'monster.name': 'monsterName', 'monster.anger': 'monsterAnger',
 };
-const replayableMonsterEffects = new Set(Object.values(monsterEffects));
 
 export const recordedAsyncActions = ['step', 'shove', 'hurtle', 'moveObject', 'transfer', 'sendObject', 'consume', 'createObject', 'setLock', 'teleport', 'pline', 'yn', 'passage', 'map.reflect', 'map.unreflect',
     'map.canSee', 'map.setDescription', 'map.setStructure', 'map.setTerrain', 'map.reveal', 'des.trap', ...Object.keys(monsterEffects)];
 
+const replayable = new Set(['stateWrite','rn2','displayRn2','permuteRectangles','markPrize','trap',
+    ...Object.values(monsterEffects), ...recordedAsyncActions]);
+
 export function canReplayEffect(op) {
-    return !op.failed && (op.name === 'stateWrite' || op.name === 'rn2' || op.name === 'displayRn2' || op.name === 'permuteRectangles' || op.name === 'markPrize'
-        || op.name === 'trap' || replayableMonsterEffects.has(op.name) || recordedAsyncActions.includes(op.name) || recordedAsyncActions.includes('map.' + op.name));
+    return !op.failed && (replayable.has(op.name) || replayable.has('map.' + op.name));
 }
 
 const squareArguments = new Array(80 * 21).fill(undefined);
@@ -81,13 +82,15 @@ export function createCallbackHistory() {
         paused = false;
     }
     return {
-        // Exhaustion cleared both lookup tables. A fork can retain the charged
-        // prefix without paying for callbacks in its discarded future.
+        // Keep reusable map scans until the discarded charge exceeds free space.
+        // Redo can also return to a larger prefix after a cache reset.
         resumeBudget(prior) {
-            if (!previous) {
-                bytes = prior?.callback.bytes ?? 0;
-                previous = Object.create(null);
-            }
+            if (active) return;
+            const retained = prior?.callback.bytes ?? 0;
+            if (retained <= bytes && bytes - retained <= limit - bytes) return;
+            bytes = retained;
+            previous = Object.create(null);
+            samples.clear();
         },
         begin(entry, payload) {
             if (active) { discard(); return; }

@@ -86,6 +86,17 @@ import { callbackArguments, callbackPlayback, createCallbackHistory } from '../j
         assert.ok(recorded.callback);
         if (i >= 4498) replay(recorded, squares);
     }
+    // Fork before exhaustion, then restore the other branch's budget.
+    const large = Array.from({length:300}, (_,i) => 'x'.repeat(2048) + i);
+    const future = record(large);
+    assert.ok(future.callback);
+    history.resumeBudget(entry);
+    const fork = record(keys);
+    assert.ok(fork.callback.bytes < future.callback.bytes);
+    history.resumeBudget(future);
+    assert.ok(record(full).callback.bytes > future.callback.bytes);
+    replay(fork, keys);
+    replay(future, large);
     // Distinct long event names retain separate samples under the same journal budget.
     let exhausted = false;
     for (let i = 0; i < 600 && !exhausted; i++)
