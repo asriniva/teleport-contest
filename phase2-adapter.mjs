@@ -425,15 +425,21 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             // Optional capture must leave a playable command eligible for ordinary replay.
         }
     }
+    const commandAt = point => recentCommands.get(point) ?? spacedCommands.get(point);
+    function nearest(end) {
+        let point;
+        for (const cache of [recentCommands, spacedCommands])
+            for (const candidate of cache.keys())
+                if (candidate.end <= end && (!point || candidate.end > point.end)) point = candidate;
+        return point;
+    }
     // A level-file write can invalidate every checkpoint in the active game.
     // Keep one other runtime with its own files, Lua state and module host bindings.
-    function retainRuntime(candidates, end) {
+    function retainRuntime(end) {
         if (!opened) return;
-        let point;
-        for (const candidate of candidates.keys())
-            if (candidate.end <= end && (!point || candidate.end > point.end)) point = candidate;
+        const point = nearest(end);
         if (!point) return;
-        const command = candidates.get(point);
+        const command = commandAt(point);
         if (!knownSelection) return {opened, point, command};
         return {opened, point, command, scope:moduleScope, hosts:moduleScope.hosts,
             recordStateWrite:moduleScope.recordStateWrite, last:extensionCalls[command.extensionIndex - 1]};
@@ -475,17 +481,16 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             && !rebuildSave && !rebuildingScope && !moduleScope.dynamicRegistration
             && retry && retryOffset === origin.end && retryExtensionIndex === extensionCalls.length;
         retry = checkedRead = undefined;
-        let candidates = spacedCommands.size ? new Map([...spacedCommands,...recentCommands]) : recentCommands;
         const alternate = alternateRuntime;
         const resumeModule = alternate?.scope && alternate.scope === moduleScope
             && !rebuildSave && !rebuildingScope && !moduleScope.dynamicRegistration
             && alternate.last === extensionCalls[alternate.command.extensionIndex - 1];
         const nearer = alternate && alternate.point.end <= point.end
-            && ![...candidates.keys()].some(prior => prior.end <= point.end && prior.end >= alternate.point.end);
+            && (nearest(point.end)?.end ?? -1) < alternate.point.end;
         const switchRuntime = knownSelection ? resumeModule && (alternate.point === point
             || (nearer && alternate.point.end >= (replayPointForInput()?.prefix.length ?? 0))) : nearer;
         if (switchRuntime) {
-            alternateRuntime = retainRuntime(candidates, origin.end);
+            alternateRuntime = retainRuntime(origin.end);
             if (alternateRuntime && alternate.navigationOnly) alternateRuntime.navigationOnly = true;
             opened = alternate.opened;
             if (resumeModule) {
@@ -496,35 +501,30 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             }
             recentCommands = new Map([[alternate.point, alternate.command]]);
             spacedCommands = new Map();
-            candidates = recentCommands;
             commandsSinceCapture = 0;
             alteredAllocationLayout = true;
             rebuildSave = false;
             lastRead = undefined;
         }
-        for (const [prior,captured] of candidates) {
-            if (prior.end > point.end && !captured.restore.keepForRedo()) {
-                recentCommands.delete(prior);
-                spacedCommands.delete(prior);
-            }
+        for (const cache of [recentCommands, spacedCommands])
+            for (const [prior, captured] of cache)
+                if (prior.end > point.end && !captured.restore.keepForRedo()) cache.delete(prior);
+        let restored = false;
+        for (let prior = point; opened && prior; prior = nearest(prior.end - 1)) {
+            const checkpoint = commandAt(prior);
+            if (!checkpoint?.restore()) continue;
+            if (prior === point && delta > 0) retainedEnd = point.end;
+            extensionIndex = checkpoint.extensionIndex;
+            nextKey = prior.end;
+            opened.program.terminal.frames.splice(0, opened.program.terminal.frames.length, prior.frame);
+            const env = opened.program.environment;
+            env.resumeMoreInput = env.resumeCountInput = env.resumeLineInput = env.resumePositionInput = undefined;
+            files = prior.files;
+            checkedRead = { command: true, frame: point.frame, rng: point.rng, offset: point.end,
+                park: prior.end < point.end, prior, checkpoint };
+            restored = true;
+            break;
         }
-        function restoreFrom(prior, restoreCommand) {
-            if (prior.end <= point.end && restoreCommand?.restore()) {
-                if (prior === point && delta > 0) retainedEnd = point.end;
-                extensionIndex = restoreCommand.extensionIndex;
-                nextKey = prior.end;
-                opened.program.terminal.frames.splice(0, opened.program.terminal.frames.length, prior.frame);
-                const env = opened.program.environment;
-                env.resumeMoreInput = env.resumeCountInput = env.resumeLineInput = env.resumePositionInput = undefined;
-                files = prior.files;
-                checkedRead = { command: true, frame: point.frame, rng: point.rng, offset: point.end, park: prior.end < point.end,
-                    prior, checkpoint: restoreCommand };
-                return true;
-            }
-        }
-        // Only order the fallback checkpoints when the requested one is unavailable.
-        const restored = opened && (restoreFrom(point, candidates.get(point))
-            || [...candidates].sort(([a],[b]) => b.end-a.end).some(([p,c]) => p !== point && restoreFrom(p,c)));
         parked = point.editor;
         if (!restored && (switchRuntime || !parked)) {
             // Keep the native tip when Redo would otherwise have to replay a level crossing.
@@ -534,7 +534,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             else if (tip || !knownSelection) {
                 // Another Base rewind must not evict the exact full-Redo checkpoint.
                 if (tip || alternate?.point !== history.at(-1))
-                    alternateRuntime = retainRuntime(candidates, origin.end) ?? alternate;
+                    alternateRuntime = retainRuntime(origin.end) ?? alternate;
                 recentCommands = new Map();
                 spacedCommands = new Map();
             }
@@ -900,7 +900,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                     commandsSinceCapture = 0;
                     // Replay can start at an earlier checkpoint than the requested boundary.
                     const {prior, checkpoint} = checkedRead ?? {};
-                    retry = checkpoint && prior.end === nextKey && (recentCommands.get(prior) === checkpoint || spacedCommands.get(prior) === checkpoint)
+                    retry = checkpoint && prior.end === nextKey && commandAt(prior) === checkpoint
                         ? checkpoint.restore : captureCommand(opened.program);
                     alteredAllocationLayout = true;
                     retryOffset = nextKey;

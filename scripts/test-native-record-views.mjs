@@ -71,6 +71,10 @@ let late=0;owner.registerSchemas(new Map([['struct monst',p=>{if(p===right.addre
 const signedAt=memory.calloc(2,ctypes.size('struct prop')),signedA=native.record('struct prop',signedAt),signedB=native.record('struct prop',signedAt+ctypes.size('struct prop'));
 signedA.intrinsic=-1n;signedB.intrinsic=2n**63n;assert.equal(signedA.intrinsic,-1n);assert.equal(signedB.intrinsic,-(2n**63n));memory.view.setUint32(ctypes.fieldAddress('struct prop',signedAt,'intrinsic'),7,true);assert.equal(signedA.intrinsic,-4294967289n);assert.equal(signedB.intrinsic,-(2n**63n));
 const wideUnalignedAt=memory.calloc(1,ctypes.size('struct prop')+1)+1,wideUnaligned=native.record('struct prop',wideUnalignedAt);wideUnaligned.intrinsic=-123n;assert.equal(wideUnaligned.intrinsic,-123n);assert.equal(memory.view.getBigInt64(ctypes.fieldAddress('struct prop',wideUnalignedAt,'intrinsic'),true),-123n);
-const second=createStandaloneEnvironment(),other=createNativeRecordViews(second),otherAt=second.memory.calloc(1,second.ctypes.size('struct monst'));
+const second=createStandaloneEnvironment({resizable:false}),other=createNativeRecordViews(second),otherAt=second.memory.calloc(1,second.ctypes.size('struct monst'));
 assert.notEqual(other.record('struct monst',otherAt),monster);
+// Value conversion can replace the buffer before the field is written.
+const wide=other.record('UValue',second.memory.calloc(1,second.ctypes.size('UValue')));
+wide.u={valueOf(){assert.ok(second.memory.grow(second.memory.buffer.byteLength+1));return 42.25;}};
+assert.equal(wide.u,42.25);
 console.log(JSON.stringify({passed:true,recordTypes:types.length,fields,checks,canonicalIdentity:true,aliases:true,narrowing:true,arrays:true,growth:true,isolation:true,sharedScalarAndBitAccessors:true,sharedPointerAggregateAndWideAccessors:true,projectionCacheIsolation:true,lateProviderRefresh:true,ownEnumerableFields:true,fixedStorageAddress:true,unalignedRecords:true}));
