@@ -540,6 +540,23 @@ for(const [key,other,expected] of [['H','1',['BIND=1:cast','BIND=H:search']],['h
     } finally {await session.close();await copy?.close();}
 }
 console.log('Livesnap command overrides, menu and special keys, unbinding, checkpoints and validation passed.');
+// The default Space wait precedes an alias when rest_on_space is switched on.
+{
+    const input=structuredClone(record);
+    input.game.parts.global.gameplayFlags.commandBindings=[binding('~','toggle(rest_on_space)')];
+    const {session}=await importLivesnap(input);
+    let copy;
+    try {
+        play(session,'~ ');
+        const saved=await session.exportLivesnap();
+        assert.equal(saved.game.parts.global.gameplayFlags.restOnSpace,true);
+        assert.equal(saved.game.parts.global.extensions['org.nethack.binding-order'],undefined);
+        ({session:copy}=await importLivesnap(saved));
+        assert.deepEqual(await copy.exportLivesnap(),saved);
+        for(const key of ' \x1a#redo\n~   ~ ')assert.deepEqual(copy.step(key),session.step(key));
+        assert.deepEqual(await copy.exportLivesnap(),await session.exportLivesnap());
+    } finally {session.close();copy?.close();}
+}
 // A layout can restore an earlier command after the visible key was unbound or replaced.
 {
     const menu='#optionsfull\n:bind keys\n\n', unbind=key=>menu+'a'+key+':nothing: unbind\n \x1b';
