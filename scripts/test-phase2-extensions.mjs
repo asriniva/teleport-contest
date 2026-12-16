@@ -135,6 +135,19 @@ const simple = { id: 'simple', entry: 'start.mjs', files: {
         "api.state.set('base',value); api.on('cmd_before', cmd => cmd === 'foo' ? 'handled' : undefined); }",
     'lib/init.mjs': 'export const value = {nested:[1,2]};'
 } };
+// A caller can edit either copy without changing later replay imports.
+{
+    const input = structuredClone(simple);
+    const catalogue = createExtensionCatalogue([input]);
+    input.id = 'changed';
+    input.files['start.mjs'] = '';
+    const [selected] = catalogue.enabledConfig();
+    assert.deepEqual(selected, simple);
+    selected.entry = 'other.mjs';
+    delete selected.files['module.json'];
+    assert.deepEqual(catalogue.enabledConfig(), [simple]);
+    assert.throws(() => createExtensionCatalogue([{...simple, files:{...simple.files, 'x.mjs':{}}}]), /UTF-8 text/);
+}
 const catalog = createExtensionCatalogue([quendor, simple]);
 assert.equal(catalog.optionValue(), 'simple');
 const errors = [];
