@@ -194,13 +194,19 @@ function offsets({fields}) {
 const bindAt = offsets(cmdAbi.records.Cmd_bind);
 const commandAt = offsets(cmdAbi.records.ext_func_tab);
 
+export const commandSize = cmdAbi.records.ext_func_tab.size;
+export function commandName(env, at) {
+    const p = Number(env.memory.view.getBigUint64(at + commandAt.ef_txt, true));
+    return p ? env.memory.readString(p) : null;
+}
+
 export function boundCommand(env, byte) {
     const view = env.memory.view;
     const pointer = at => Number(view.getBigUint64(at, true));
     for (let at = Number(gameGlobals(env)('gc').Cmd.cmdbinds); at; at = pointer(at + bindAt.next)) {
         if (view.getUint8(at + bindAt.key) !== byte) continue;
         const command = pointer(at + bindAt.cmd);
-        if (command) return env.memory.readString(pointer(command + commandAt.ef_txt));
+        if (command) return commandName(env, command);
         return null;
     }
 }
@@ -319,7 +325,7 @@ export function readOptions(env, extensions, toggles) {
         const buf=env.transport.stackAlloc(128);
         const view=env.memory.view;
         const pointer=at=>Number(view.getBigUint64(at,true));
-        const nameOf=cmd=>cmd ? env.memory.readString(pointer(cmd+commandAt.ef_txt)) : 'nothing';
+        const nameOf=cmd=>cmd ? commandName(env,cmd) : 'nothing';
         const keyOf=byte=>env.memory.readString(Number(env.resolve('key2txt')(byte,buf)));
         const active=new Map(), keys=[], present=new Uint8Array(256);
         for(let at=Number(G('gc').Cmd.cmdbinds);at;at=pointer(at+bindAt.next)){
@@ -342,7 +348,7 @@ export function readOptions(env, extensions, toggles) {
             keys.push(byte);
             if(byte<128 || command)active.set(byte,at);
         }
-        for(let at=env.requireGlobal('extcmdlist');pointer(at+commandAt.ef_txt);at+=cmdAbi.records.ext_func_tab.size){
+        for(let at=env.requireGlobal('extcmdlist');pointer(at+commandAt.ef_txt);at+=commandSize){
             const byte=view.getUint8(at+commandAt.key);
             if(byte && !present[byte])addBinding(keyOf(byte),'nothing');
         }
@@ -426,7 +432,7 @@ export function readOptions(env, extensions, toggles) {
                         || !i.num_pad && keypadDirections.includes(byte) && change.layout==='vi');
                 if(cmd===change.original && !releasedKeypad || (explicit ? view.getUint8(cmd+commandAt.key)!==byte
                     : cmd!==change.command || coveredKeys.has(byte)))continue;
-                command=env.memory.readString(pointer(cmd+commandAt.ef_txt));
+                command=nameOf(cmd);
                 const param=pointer(at+bindAt.param);
                 const missingParam=!param && (view.getUint32(cmd+commandAt.flags,true)&16384);
                 // C's binding menu suppresses released assignments once their user flag is clear.
@@ -610,13 +616,12 @@ export function writeOptions(env,saved,extensions) {
     const spellings=patternSpellings(bindings,extensions,bindingBytesExtension,'command');
     if(bindings.length || saved.commandAutocompletions?.length || bindingState || order) {
         const commands=new Map(), addresses=(bindingState || order?.missing) && new Map(), bytes=new Map(), completions=new Set();
-        const {size}=cmdAbi.records.ext_func_tab, view=env.memory.view;
-        for(let at=env.requireGlobal('extcmdlist');;at+=size){
-            const name=Number(view.getBigUint64(at+commandAt.ef_txt,true));
-            if(!name)break;
+        const view=env.memory.view;
+        for(let at=env.requireGlobal('extcmdlist');;at+=commandSize){
+            const command=commandName(env,at);
+            if(command===null)break;
             const flags=view.getUint32(at+commandAt.flags,true);
             if(flags&64)continue;
-            const command=env.memory.readString(name);
             commands.set(command,flags);
             addresses?.set(command,at);
         }

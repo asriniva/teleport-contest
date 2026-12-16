@@ -1,4 +1,4 @@
-import cmdAbi from './command-abi.json' with { type: 'json' };
+import { commandName, commandSize } from './livesnap-options.js';
 import { decodeNativeText, encodeNativeText, enumKey, enums, gameGlobals } from './livesnap-state.js';
 import { nativeTextBytes, typeIndex, typeKey } from './livesnap-entities.js';
 import { hungerCategories } from './livesnap-hero.js';
@@ -190,7 +190,7 @@ export function readContext(env, extensions = {}, history, dungeon, globalEntiti
     if(queue.length)out.repeatCommand=queue.map(p=>{
         switch(p.typ){
             case 0:return {kind:'key',character:String.fromCharCode(p.key&255)};
-            case 1:{const at=env.address(p.ec_entry)+cmdAbi.records.ext_func_tab.fields.ef_txt.offset;return {kind:'command',command:text(env.memory.view.getBigUint64(at,true))};}
+            case 1:return {kind:'command',command:commandName(env,env.address(p.ec_entry))};
             case 2:return {kind:'direction',direction:{dx:p.dirx,dy:p.diry,dz:p.dirz}};
             case 3:return {kind:'user input'};
             case 4:return {kind:'integer',value:p.intval};
@@ -367,12 +367,11 @@ export function writeContext(env, global, entities, presentation) {
         case 'user input':call('cmdq_add_userinput',1);break;
         case 'integer':call('cmdq_add_int',1,entry.value);break;
         case 'command':{
-            const {fields,size}=cmdAbi.records.ext_func_tab;
             let addr=env.requireGlobal('extcmdlist');
-            for(;;addr+=size){
-                const p=env.memory.view.getBigUint64(addr+fields.ef_txt.offset,true);
-                if(!p)throw Error('Unknown repeat command '+entry.command);
-                if(env.memory.readString(Number(p))===entry.command)break;
+            for(;;addr+=commandSize){
+                const name=commandName(env,addr);
+                if(name===null)throw Error('Unknown repeat command '+entry.command);
+                if(name===entry.command)break;
             }
             // "name" and "call" share a function, but cmd_before receives the entry's name.
             env.repeatCommandEntries().push({typ:1,ec_entry:addr});break;
