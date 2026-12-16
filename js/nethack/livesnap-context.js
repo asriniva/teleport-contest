@@ -1,7 +1,7 @@
 import { commandName, commandLookup } from './livesnap-options.js';
 import { decodeNativeText, encodeNativeText, enumKey, enums, gameGlobals } from './livesnap-state.js';
 import { nativeTextBytes, typeIndex, typeKey } from './livesnap-entities.js';
-import { hungerCategories } from './livesnap-hero.js';
+import { hungerCategories, scalars } from './livesnap-hero.js';
 
 export const tutorialAlignmentCache = 'org.nethack.tutorial-alignment-cache';
 export const extendedPromptKey='org.nethack.extended-prompt-key';
@@ -82,6 +82,23 @@ function terrainDefaults(dungeon,level,G) {
     return {initialized,icedPools:quest && enumKey('role',G('flags','struct flag').initrole)==='valkyrie'};
 }
 
+function transferContextFields(G,c,s,writing) {
+    scalars(c,s,'wizardCount:no_of_wizards mysteriousForceCounter:mysteryforce randomizedEscapeIntroducer:rndencode warningLevel:warnlevel '
+        + 'nextAttributeCheckMove:$next_attrib_check nextClairvoyanceMove:$seer_turn lastSnickersneeMove:$snickersnee_turn lastStethoscopeMove:$stethoscope_seq tipsShown:$tips '
+        + 'travel:?travel firstTravelStep:?travel1 forceFight:?forcefight suppressPickup:?nopick madeAmulet:?made_amulet monstersMoving:?mon_moving '
+        + 'movementInProgress:?mv objectBypassesPresent:?bypasses doorOpenedThisMonsterTurn:?door_opened resumeWish:?resume_wish',writing);
+    scalars(G('gm'),s,'makeObjectTrapWarningCount:mkot_trap_warn_count',writing);
+    scalars(c.digging,s.digging,'effort lastDigMove:$lastdigtime down:?down chewing:?chew warned:?warned quiet:?quiet',writing);
+    const turns='usedTurns:usedtime requiredTurns:reqtime';
+    scalars(c.tin,s.tin,turns,writing);
+    scalars(c.victual,s.meal,turns+' nutritionPerTurnCode:nmod couldChoke:?canchoke fullWarningGiven:?fullwarn eating:?eating resetAtTurnEnd:?doreset',writing);
+    scalars(c.spbook,s.spellbook,'remainingDelay:delay',writing);
+    scalars(c.takeoff,s.takeoff,'remainingMask:$mask currentMask:$what remainingDelay:delay cancelledPuttingOn:?cancelled_don',writing);
+    scalars(c.engraving,s.engraving,'actionCount:actionct',writing);
+    scalars(c.tribute,s.tribute,'enabled:?enabled bookStocked:?bookstock deathNoticed:?Deathnotice',writing);
+    scalars(c.lifelist,s.lifeLists,'seenUpClose:$total_seen_upclose photographed:$total_photographed',writing);
+}
+
 export function readContext(env, extensions = {}, history, dungeon, globalEntities, presentation) {
     const G=gameGlobals(env);
     const initiator=G('gc').Cmd.extcmd_char&255;
@@ -90,32 +107,18 @@ export function readContext(env, extensions = {}, history, dungeon, globalEntiti
     const coord=p=>[p.x,p.y], dig=c.digging, meal=c.victual, engr=c.engraving;
     const activeLevel='level:'+env.resolve('ledger_no')(G('u','struct you').uz.address);
     const engravingText = text(engr.text);
-    const out={wizardCount:c.no_of_wizards,mysteriousForceCounter:c.mysteryforce,randomizedEscapeIntroducer:c.rndencode,
-        warningLevel:c.warnlevel,nextAttributeCheckMove:String(c.next_attrib_check),nextClairvoyanceMove:String(c.seer_turn),
-        lastSnickersneeMove:String(c.snickersnee_turn),lastStethoscopeMove:String(c.stethoscope_seq),makeObjectTrapWarningCount:G('gm').mkot_trap_warn_count,
-        tipsShown:String(c.tips),jingle:text(c.jingle),heroMovesThisCycle:true,
-        digging:{effort:dig.effort,position:coord(dig.pos),lastDigMove:String(dig.lastdigtime)},
-        tin:{usedTurns:c.tin.usedtime,requiredTurns:c.tin.reqtime},spellbook:{remainingDelay:c.spbook.delay},
-        takeoff:{remainingMask:String(c.takeoff.mask),currentMask:String(c.takeoff.what),remainingDelay:c.takeoff.delay,verb:text(c.takeoff.disrobing)},
-        meal:{usedTurns:meal.usedtime,requiredTurns:meal.reqtime,nutritionPerTurnCode:meal.nmod},
-        engraving:{text:decodeNativeText(engravingText),type:['none','dust','engraving','burn','mark','blood','headstone'][engr.type],actionCount:engr.actionct,
+    const out={jingle:text(c.jingle),heroMovesThisCycle:true,
+        digging:{position:coord(dig.pos)},tin:{},spellbook:{},meal:{},takeoff:{verb:text(c.takeoff.disrobing)},
+        engraving:{text:decodeNativeText(engravingText),type:['none','dust','engraving','burn','mark','blood','headstone'][engr.type],
             position:coord(engr.pos),nextCharacterIndex:engr.nextc?Number(engr.nextc)-engr.text.address:0},
         warningTarget:{},polearm:{},splitObjects:{},tribute:{},novel:{passageCount:c.novel.count},achievementTracking:{},
-        lifeLists:{seenUpClose:String(c.lifelist.total_seen_upclose),photographed:String(c.lifelist.total_photographed)},
+        lifeLists:{},
         lastBoulderPushMessageMove:String(b.bldrpushtime),lastMonsterCombatNoiseMove:String(G('gn').noisetime),
         lastWarningWailMove:String(G('gw').wailmsg),lastShopkeeperFollowMessageMove:String(G('gf').followmsg),
         lastHitPosition:coord(b.bhitpos),inventoryLetterCursor:G('gl').lastinvnr};
     if (out.engraving.text.includes('\uFFFD') && encodeNativeText(out.engraving.text) !== engravingText)
         extensions[engravingCommandBytes] = {bytes:Array.from(engravingText, ch => ch.charCodeAt(0))};
-    const copyBools=(result,source,fields)=>{
-        for(const [key,field] of Object.entries(fields))if(source[field])result[key]=true;
-    };
-    copyBools(out,c,{travel:'travel',firstTravelStep:'travel1',forceFight:'forcefight',suppressPickup:'nopick',madeAmulet:'made_amulet',
-        monstersMoving:'mon_moving',movementInProgress:'mv',objectBypassesPresent:'bypasses',doorOpenedThisMonsterTurn:'door_opened',resumeWish:'resume_wish'});
-    copyBools(out.digging,dig,{down:'down',chewing:'chew',warned:'warned',quiet:'quiet'});
-    copyBools(out.takeoff,c.takeoff,{cancelledPuttingOn:'cancelled_don'});
-    copyBools(out.meal,meal,{couldChoke:'canchoke',fullWarningGiven:'fullwarn',eating:'eating',resetAtTurnEnd:'doreset'});
-    copyBools(out.tribute,c.tribute,{enabled:'enabled',bookStocked:'bookstock',deathNoticed:'Deathnotice'});
+    transferContextFields(G,c,out,false);
     const iFlags=G('iflags','struct instance_flags');
     if(iFlags.travelcc.x)out.rememberedTravelTarget=coord(iFlags.travelcc);
     if(iFlags.defer_decor)out.deferredDecorPending=true;
@@ -223,11 +226,7 @@ export function writeContext(env, global, entities, presentation) {
     const {commandContext:s,history,extensions={}}=global;
     const G=gameGlobals(env),c=G('svc').context,b=G('gb');
     G('gc').Cmd.extcmd_char=extensions[extendedPromptKey]?.byte??env.promptKey();
-    const scalars=(node,wire,fields)=>{for(const [key,field] of Object.entries(fields)){
-        const value=typeof node[field]==='bigint'?BigInt(wire[key]??0):Number(wire[key]??0);
-        node[field]=value;
-        if(node[field]!==value)throw Error('Livesnap command context '+key+' outside native range');
-    }};
+    transferContextFields(G,c,s,true);
     const id=value=>value?Number(value.split(':').at(-1)):0;
     G('gd').did_nothing_flag=s.unsafeWaitWarningCount??0;
     G('ga').already_found_flag=s.unsafeSearchWarningCount??0;
@@ -275,35 +274,24 @@ export function writeContext(env, global, entities, presentation) {
     lock.box=liveObject(box);
     lock.door=door?G('svl').level.locations[door[0]][door[1]]:0;
     lock.usedtime=attempt?.usedTurns??0;
-    scalars(lock,attempt??{},{successChance:'chance'});
+    scalars(lock,attempt??{},'successChance:chance',true);
     lock.magic_key=Number(!!attempt?.magicKey);
     lock.picktyp=attempt?.method.kind==='picking'?typeIndex(env,'object',attempt.method.tool):
         Number(attempt?.method.force==='blade');
-    scalars(c,s,{wizardCount:'no_of_wizards',mysteriousForceCounter:'mysteryforce',randomizedEscapeIntroducer:'rndencode',
-        warningLevel:'warnlevel',nextAttributeCheckMove:'next_attrib_check',nextClairvoyanceMove:'seer_turn',
-        lastSnickersneeMove:'snickersnee_turn',lastStethoscopeMove:'stethoscope_seq',tipsShown:'tips',travel:'travel',firstTravelStep:'travel1',
-        forceFight:'forcefight',suppressPickup:'nopick',madeAmulet:'made_amulet',monstersMoving:'mon_moving',movementInProgress:'mv',
-        objectBypassesPresent:'bypasses',doorOpenedThisMonsterTurn:'door_opened',resumeWish:'resume_wish'});
     c.move=1;c.run=enums.commandRunMode.find(a=>a.key===(s.runMode??'none')).cValue;
     c.current_fruit=id(s.currentFruit);c.startingpet_mid=id(s.startingPet);
     c.startingpet_typ=s.startingPetSpecies?typeIndex(env,'monster',s.startingPetSpecies):-1;
     if(s.jingle.includes('\0'))throw Error('Invalid Livesnap jingle');
     env.memory.writeString(c.jingle.address,s.jingle);
     const dig=c.digging;
-    scalars(dig,s.digging,{effort:'effort',lastDigMove:'lastdigtime',down:'down',chewing:'chew',warned:'warned',quiet:'quiet'});
-    scalars(dig.pos,s.digging.position,['x','y']);
+    scalars(dig.pos,s.digging.position,'0:x 1:y',true);
     if(s.digging.level)env.resolve('get_level')(dig.level.address,id(s.digging.level));
     else{dig.level.dnum=0;dig.level.dlevel=0;}
-    scalars(c.tin,s.tin,{usedTurns:'usedtime',requiredTurns:'reqtime'});
     restoreTarget(c.tin,'tin',s.tin.object);
-    scalars(c.spbook,s.spellbook,{remainingDelay:'delay'});
     if (c.spbook.delay > 0) throw Error('Invalid Livesnap positive spellbook delay');
     restoreTarget(c.spbook,'book',s.spellbook.object);
-    scalars(c.takeoff,s.takeoff,{remainingMask:'mask',currentMask:'what',remainingDelay:'delay',cancelledPuttingOn:'cancelled_don'});
     if (!['', 'disrobing', 'disarming'].includes(s.takeoff.verb)) throw Error('Invalid Livesnap takeoff verb');
     env.memory.writeString(c.takeoff.disrobing.address,s.takeoff.verb);
-    scalars(c.victual,s.meal,{usedTurns:'usedtime',requiredTurns:'reqtime',nutritionPerTurnCode:'nmod',couldChoke:'canchoke',
-        fullWarningGiven:'fullwarn',eating:'eating',resetAtTurnEnd:'doreset'});
     restoreTarget(c.victual,'piece',s.meal.object);
     const engr=c.engraving, e=s.engraving;
     const bytes=nativeTextBytes(global,engravingCommandBytes,'engraving command bytes',e.text,engr.text.length) ?? encodeNativeText(e.text);
@@ -313,7 +301,7 @@ export function writeContext(env, global, entities, presentation) {
     engr.stylus=e.text && !e.stylus ? env.requireGlobal('hands_obj') : resolve('objects',e.stylus);
     env.engravingStylusAllocation=env.memory.live.get(engr.stylus?.address);
     engr.type=['none','dust','engraving','burn','mark','blood','headstone'].indexOf(e.type);
-    scalars(engr,e,{actionCount:'actionct'});scalars(engr.pos,e.position,['x','y']);
+    scalars(engr.pos,e.position,'0:x 1:y',true);
     for(const [key,field] of [['objectTraits','obj'],['polymorphedTraits','polyd']]){
         c.warntype[field]=(s.warningTarget[key]??[]).reduce((mask,k)=>mask|BigInt(enums.migrationTrait.find(t=>t.key===k).cValue),0n);
     }
@@ -323,7 +311,6 @@ export function writeContext(env, global, entities, presentation) {
     }else{c.warntype.species=0;c.warntype.speciesidx=-1;}
     restoreTarget(c.polearm,'hitmon',s.polearm.lastTarget);
     c.objsplit.parent_oid=id(s.splitObjects.parent);c.objsplit.child_oid=id(s.splitObjects.child);
-    scalars(c.tribute,s.tribute,{enabled:'enabled',bookStocked:'bookstock',deathNoticed:'Deathnotice'});
     const passages=s.novel.passageIndices??[];
     if(passages.length!==s.novel.passageCount || passages.length>c.novel.pasg.length)
         throw Error('Invalid Livesnap novel passage count');
@@ -340,13 +327,11 @@ export function writeContext(env, global, entities, presentation) {
         if (!c.achieveo[field] && prizeType != null) throw TypeError('Livesnap '+key+' prize type without an object identity');
         c.achieveo[type]=c.achieveo[field] ? typeIndex(env,'object',prizeType) : 0;
     }
-    scalars(c.lifelist,s.lifeLists,{seenUpClose:'total_seen_upclose',photographed:'total_photographed'});
-    scalars(G('gm'),s,{makeObjectTrapWarningCount:'mkot_trap_warn_count'});
     b.bldrpush_oid=id(s.lastPushedBoulder);b.bldrpushtime=BigInt(s.lastBoulderPushMessageMove);
     G('gn').noisetime=BigInt(s.lastMonsterCombatNoiseMove);G('gf').far_noise=Number(!!s.lastMonsterCombatNoiseWasFar);
     G('gw').wailmsg=BigInt(s.lastWarningWailMove);G('gf').followmsg=BigInt(s.lastShopkeeperFollowMessageMove);
     G('gd').disintegested=Number(!!s.lastMonsterCorpseDestroyed);
-    scalars(b.bhitpos,s.lastHitPosition??[0,0],['x','y']);G('gl').lastinvnr=s.inventoryLetterCursor??51;
+    scalars(b.bhitpos,s.lastHitPosition??[0,0],'0:x 1:y',true);G('gl').lastinvnr=s.inventoryLetterCursor??51;
     const iFlags=G('iflags','struct instance_flags');
     const setting=extensions[trapSettingExtension];
     if(setting){

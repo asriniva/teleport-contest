@@ -8,13 +8,13 @@ export const hungerCategories = ['satiated', 'not hungry', 'hungry', 'weak', 'fa
 const traps = ['none', 'bear trap', 'pit', 'web', 'lava', 'embedded in floor', 'buried ball'];
 // The source names and wire keys below apply in both directions. Prefixes
 // describe the schema encoding of an individual scalar (boolean or decimal).
-function scalars(c, out, mapping, writing) {
+export function scalars(c, out, mapping, writing) {
     for (const pair of mapping.split(' ')) {
         let [key, field] = pair.split(':');
         field ??= key;
         const mode = field[0];
         if (mode === '?' || mode === '$') field = field.slice(1);
-        if (!(field in c)) throw Error('Missing NetHack hero field ' + field);
+        if (!(field in c)) throw Error('Missing NetHack field ' + field);
         if (writing) {
             if (mode === '?') c[field] = Number(!!out[key]);
             else writeNumber(c, field, out[key] ?? 0, key);
@@ -25,7 +25,7 @@ function scalars(c, out, mapping, writing) {
 function writeNumber(c, field, value, key) {
     c[field] = typeof c[field] === 'bigint' ? BigInt(value) : Number(value);
     if (typeof value === 'string' ? BigInt(c[field]) !== BigInt(value) : Number(c[field]) !== value)
-        throw Error('Invalid Livesnap hero ' + key + ' outside native range');
+        throw Error('Invalid Livesnap ' + key + ' outside native range');
 }
 
 export function transferHero(environment, saved, entities, suspended) {
