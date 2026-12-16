@@ -1,5 +1,5 @@
 import { commandName, commandLookup } from './livesnap-options.js';
-import { decodeNativeText, encodeNativeText, enumKey, enums, gameGlobals } from './livesnap-state.js';
+import { invalidState, decodeNativeText, encodeNativeText, enumKey, enums, gameGlobals } from './livesnap-state.js';
 import { nativeTextBytes, typeIndex, typeKey } from './livesnap-entities.js';
 import { hungerCategories, scalars } from './livesnap-hero.js';
 
@@ -269,8 +269,8 @@ export function writeContext(env, global, entities, presentation) {
     const legacy=attempt&&!attempt.box&&!attempt.door?attempt.target:null;
     const box=attempt?.box??(legacy?.kind==='box'?legacy.object:null);
     const door=attempt?.door??(legacy?.kind==='door'?legacy.position:null);
-    if (attempt && !box && !door && !attempt.usedTurns) throw Error('Invalid Livesnap empty lock attempt');
-    if (door && (door[0]<1 || door[0]>=80 || door[1]<0 || door[1]>=21)) throw Error('Invalid Livesnap lock door position');
+    if (attempt && !box && !door && !attempt.usedTurns) invalidState('empty lock attempt');
+    if (door && (door[0]<1 || door[0]>=80 || door[1]<0 || door[1]>=21)) invalidState('lock door position');
     lock.box=liveObject(box);
     lock.door=door?G('svl').level.locations[door[0]][door[1]]:0;
     lock.usedtime=attempt?.usedTurns??0;
@@ -281,22 +281,22 @@ export function writeContext(env, global, entities, presentation) {
     c.move=1;c.run=enums.commandRunMode.find(a=>a.key===(s.runMode??'none')).cValue;
     c.current_fruit=id(s.currentFruit);c.startingpet_mid=id(s.startingPet);
     c.startingpet_typ=s.startingPetSpecies?typeIndex(env,'monster',s.startingPetSpecies):-1;
-    if(s.jingle.includes('\0'))throw Error('Invalid Livesnap jingle');
+    if(s.jingle.includes('\0'))invalidState('jingle');
     env.memory.writeString(c.jingle.address,s.jingle);
     const dig=c.digging;
     scalars(dig.pos,s.digging.position,'0:x 1:y',true);
     if(s.digging.level)env.resolve('get_level')(dig.level.address,id(s.digging.level));
     else{dig.level.dnum=0;dig.level.dlevel=0;}
     restoreTarget(c.tin,'tin',s.tin.object);
-    if (c.spbook.delay > 0) throw Error('Invalid Livesnap positive spellbook delay');
+    if (c.spbook.delay > 0) invalidState('positive spellbook delay');
     restoreTarget(c.spbook,'book',s.spellbook.object);
-    if (!['', 'disrobing', 'disarming'].includes(s.takeoff.verb)) throw Error('Invalid Livesnap takeoff verb');
+    if (!['', 'disrobing', 'disarming'].includes(s.takeoff.verb)) invalidState('takeoff verb');
     env.memory.writeString(c.takeoff.disrobing.address,s.takeoff.verb);
     restoreTarget(c.victual,'piece',s.meal.object);
     const engr=c.engraving, e=s.engraving;
     const bytes=nativeTextBytes(global,engravingCommandBytes,'engraving command bytes',e.text,engr.text.length) ?? encodeNativeText(e.text);
     if(bytes.length>=engr.text.length)throw Error('Livesnap engraving text exceeds its native field');
-    if(bytes.includes('\0') || e.nextCharacterIndex>bytes.length)throw Error('Invalid Livesnap engraving text or cursor');
+    if(bytes.includes('\0') || e.nextCharacterIndex>bytes.length)invalidState('engraving text or cursor');
     env.memory.writeString(engr.text.address,bytes);engr.nextc=e.text?engr.text.address+e.nextCharacterIndex:0;
     engr.stylus=e.text && !e.stylus ? env.requireGlobal('hands_obj') : resolve('objects',e.stylus);
     env.engravingStylusAllocation=env.memory.live.get(engr.stylus?.address);
@@ -313,7 +313,7 @@ export function writeContext(env, global, entities, presentation) {
     c.objsplit.parent_oid=id(s.splitObjects.parent);c.objsplit.child_oid=id(s.splitObjects.child);
     const passages=s.novel.passageIndices??[];
     if(passages.length!==s.novel.passageCount || passages.length>c.novel.pasg.length)
-        throw Error('Invalid Livesnap novel passage count');
+        invalidState('novel passage count');
     c.novel.id=id(s.novel.object);c.novel.count=passages.length;
     passages.forEach((value,i)=>{
         c.novel.pasg[i]=value;
