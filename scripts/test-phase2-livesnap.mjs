@@ -2498,6 +2498,7 @@ const quendor = await load('quendor.livesnap.json');
 {
     const record = structuredClone(quendor);
     const target = {$ref:'level:1#/entities/monsters/monster:14'};
+    delete record.game.parts.global.dungeon.generatedLevels['level:1'].visited;
     record.game.parts.global.commandContext.polearm.lastTarget = target;
     const {session} = await importLivesnap(record);
     try {
@@ -2509,6 +2510,8 @@ const quendor = await load('quendor.livesnap.json');
             for (let i=0; i<5 && obs?.phase==='prompt'; i++) obs = await session.step(' ');
             const {game} = await session.exportLivesnap();
             assert.equal(game.manifest.currentLevel,'level:'+level);
+            // The arrival insurance checkpoint sets VISITED. Undo restores the earlier flag.
+            assert.equal(!!game.parts.global.dungeon.generatedLevels['level:1'].visited,level!==72);
             assert.deepEqual(game.parts.global.commandContext.polearm.lastTarget,expected);
         }
     } finally { await session.close(); }
