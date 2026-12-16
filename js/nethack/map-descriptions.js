@@ -1,8 +1,8 @@
+import * as snap from './livesnap-extensions.js';
 import { gameGlobals, enums } from './livesnap-state.js';
 import { createNativeRecordViews } from './native/record-views.js';
 import layouts from '../wasm/tu-layouts.json' with {type:'json'};
 
-export const mapDescriptionExtension='ai.mazesofmenace.phase2.map-descriptions.v1';
 const display=layouts.detect;
 const room=display.GLYPH_CMAP_A_OFF+display.S_room-display.S_ndoor;
 const darkRoom=display.GLYPH_CMAP_A_OFF+display.S_darkroom-display.S_ndoor;
@@ -122,7 +122,7 @@ export function readMapDescriptions(env,levelId) {
 
 export function installMapDescriptions(env,parts) {
     for(const part of parts){
-        const data=part.extensions?.[mapDescriptionExtension];
+        const data=part.extensions?.[snap.descriptions];
         if(!data)continue;
         forgetMapDescriptions(env,part.levelId);
         for(const {position:[x,y],...row} of data.descriptions)change(env,part.levelId,{x,y,...row},false,true);

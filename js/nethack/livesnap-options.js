@@ -1,19 +1,11 @@
+import * as snap from './livesnap-extensions.js';
 import { patternSpellings, savePattern } from './livesnap-menu-options.js';
 import cmdAbi from './command-abi.json' with {type:'json'};
 import { createNativeRecordViews } from './native/record-views.js';
 import { decodeNativeText, encodeNativeText, enumKey, enumIndex, enums, gameGlobals } from './livesnap-state.js';
 
 // Option names from optlist.h and their fields in struct instance_flags.
-export const wizardOptionsExtension = 'org.nethack.wizard-options';
-export const bindingOrderExtension = 'org.nethack.binding-order';
-export const coveredBindingsExtension = 'org.nethack.covered-bindings';
-export const rulePatternExtensions={autopickupExceptions:'org.nethack.pickup-pattern-bytes',messageRules:'org.nethack.message-pattern-bytes'};
-export const configOptionsExtension = 'org.nethack.config-options';
-export const crashOptionsExtension = 'org.nethack.crash-options';
-export const bindingBytesExtension='org.nethack.binding-bytes';
-export const soundOptionExtension='org.nethack.sound-option';
-export const ttyOptionsExtension = 'org.nethack.tty-options';
-export const mapOptionsExtension = 'org.nethack.map-options';
+const rulePatternExtensions = {autopickupExceptions:snap.pickupPattern, messageRules:snap.messagePattern};
 const disclosures=['inventory','attributes','vanquished','genocided','conduct','overview'];
 const policyKeys='ny?+-#', policies=['prompt no','prompt yes','prompt choose order','always','never','always choose order'];
 function transferDisclosure(bytes,policy,writing) {
@@ -304,7 +296,7 @@ function coveredSlot(env, byte, allowShared=false) {
 export function readOptions(env, extensions, toggles) {
     const G=gameGlobals(env), f=G('flags','struct flag'), i=G('iflags','struct instance_flags');
     if(extensions && env.configuredSounds!==undefined && Boolean(i.sounds)!==(toggles?.sounds ?? env.configuredSounds))
-        extensions[soundOptionExtension]={enabled:Boolean(i.sounds)};
+        extensions[snap.soundOption]={enabled:Boolean(i.sounds)};
     const text=a=>env.memory.readString(a.address);
     const classes=a=>Array.from(text(a),c=>enumKey('objectClass',c.charCodeAt(0)));
     const order=(group,index)=>enums[group][index].key;
@@ -338,7 +330,7 @@ export function readOptions(env, extensions, toggles) {
         addRule('messageRules',rule,messageActions[Math.abs(rule.msgtype)]);
     const addBinding=(key,bytes)=>{
         const rows=out.commandBindings??=[];
-        rows.push({key,command:savePattern(bytes,extensions,bindingBytesExtension,rows.length)});
+        rows.push({key,command:savePattern(bytes,extensions,snap.bindingBytes,rows.length)});
     };
     if(env.alternateCommandBindings?.size || env.commandBindingChanges?.size || env.resolve('count_bind_keys')())env.transport.scoped(()=>{
         const buf=env.transport.stackAlloc(128);
@@ -362,7 +354,7 @@ export function readOptions(env, extensions, toggles) {
                 if(byte===32){keys.push(byte);continue;}
                 // A later Y/Z or phone layout swap requires both nodes, even when one command is empty.
                 if(!extensions || !emptyDirection(i,byte))continue;
-                const state=extensions[coveredBindingsExtension]??={};
+                const state=extensions[snap.covered]??={};
                 (state.backups??=[]).push({byte,command:'nothing'});
             }
             keys.push(byte);
@@ -377,7 +369,7 @@ export function readOptions(env, extensions, toggles) {
         // Space already has its live binding and rest_on_space backup. Only explicit removal needs tracking.
         if(tracked.get(32)?.command)tracked.delete(32);
         const remember=(kind,byte,command,change,swapped=false)=>{
-            const state=extensions[coveredBindingsExtension]??={};
+            const state=extensions[snap.covered]??={};
             (state[kind]??=[]).push({byte,command,...change.original!==undefined&&{original:nameOf(change.original),layout:change.layout},
                 ...swapped&&{swapped},...kind==='assignments' && change.moved && directionBinding(byte) && {moved:true}});
         };
@@ -412,7 +404,7 @@ export function readOptions(env, extensions, toggles) {
         if(extensions)for(const byte of [32,...(i.num_pad ? [...keypadDirections,...keypadDirections.map(b=>b+128)] : viDirections)]){
             const backup=pointer(coveredSlot(env,byte,true));
             if(nonDefault(byte,backup) && !coveredKeys.has(byte)){
-                const state=extensions[coveredBindingsExtension]??={};
+                const state=extensions[snap.covered]??={};
                 (state.backups??=[]).push({byte,command:nameOf(backup)});
             }
         }
@@ -421,10 +413,10 @@ export function readOptions(env, extensions, toggles) {
             const swap=!!(i.num_pad_mode&1), byte=normal+Number(swap), cmd=pointer(coveredSlot(env,byte));
             if(swap ? cmd && view.getUint8(cmd+commandAt.key)===byte : !cmd)continue;
             if(coveredKeys.has(byte))continue;
-            const state=extensions[coveredBindingsExtension]??={};
+            const state=extensions[snap.covered]??={};
             (state.backups??=[]).push({byte,command:nameOf(cmd)});
         }
-        extensions?.[coveredBindingsExtension]?.backups?.sort((a,b)=>a.byte-b.byte);
+        extensions?.[snap.covered]?.backups?.sort((a,b)=>a.byte-b.byte);
         for(const byte of [32,...(i.num_pad ? viDirections : keypadDirections)]){
             const at=active.get(byte), cmd=bound(at);
             if(cmd && nonDefault(byte,cmd) && !view.getUint8(at+bindAt.userbind)
@@ -476,7 +468,7 @@ export function readOptions(env, extensions, toggles) {
         if(extensions){
             const affected=new Set();
             for(const [byte,change] of changes){
-                const paired=pairedLayoutKey(byte,change.layout,env.commandBindingLayout(byte)), state=extensions[coveredBindingsExtension];
+                const paired=pairedLayoutKey(byte,change.layout,env.commandBindingLayout(byte)), state=extensions[snap.covered];
                 // Layout changes can cover both the original command and its position in the binding list.
                 // Meta-2 has a stock two-weapon binding. Releasing keypad movement can silently remove it.
                 if(byte===178){
@@ -525,9 +517,9 @@ export function readOptions(env, extensions, toggles) {
                     stock.push(key);
             }
             // Rebinding an ordinary key after removing it moves it ahead of stock keys.
-            if(active.size>1 && (extensions[coveredBindingsExtension] || stock.length || moved.length || needsOrder || restoredLayoutOrder(keys,out.directionKeyLayout,active.has(32),env.configuredViReset)))
-                extensions[bindingOrderExtension]={keys,...stock.length&&{stock},...moved.length&&{moved}};
-            if(missing.length)(extensions[bindingOrderExtension]??={}).missing=missing;
+            if(active.size>1 && (extensions[snap.covered] || stock.length || moved.length || needsOrder || restoredLayoutOrder(keys,out.directionKeyLayout,active.has(32),env.configuredViReset)))
+                extensions[snap.bindingOrder]={keys,...stock.length&&{stock},...moved.length&&{moved}};
+            if(missing.length)(extensions[snap.bindingOrder]??={}).missing=missing;
         }
     });
     for(const line of optionLines(env,'count_autocompletions','all_options_autocomplete')){
@@ -593,7 +585,7 @@ function restoreBindingOrder(env,cmd,bytes,includeHidden=false,stock,moved) {
 
 export function writeOptions(env,saved,extensions) {
     const G=gameGlobals(env), f=G('flags','struct flag'), i=G('iflags','struct instance_flags');
-    if(extensions?.[soundOptionExtension])i.sounds=Number(extensions[soundOptionExtension].enabled);
+    if(extensions?.[snap.soundOption])i.sounds=Number(extensions[snap.soundOption].enabled);
     const oldPad=i.num_pad, oldMode=i.num_pad_mode, oldRest=f.rest_on_space;
     optionBits(G,f,i,saved,true);
     const index=(group,key)=>enums[group].findIndex(row=>row.key===key);
@@ -622,8 +614,8 @@ export function writeOptions(env,saved,extensions) {
     f.nopick_dropped=Number(!saved.pickupDropped);i.status_updates=Number(saved.statusUpdates!==false);
     if('altmeta' in i)i.altmeta=Number(!!saved.combineMetaEscape);
     const call=(name,...args)=>env.resolve(name)(...args);
-    const bindingState=extensions?.[coveredBindingsExtension];
-    const order=extensions?.[bindingOrderExtension];
+    const bindingState=extensions?.[snap.covered];
+    const order=extensions?.[snap.bindingOrder];
     const bindings=saved.commandBindings??[];
     // With an explicit vi reset either Space position can occur, including in older saves.
     if(order && !bindingState && !order.stock && !order.moved
@@ -632,7 +624,7 @@ export function writeOptions(env,saved,extensions) {
         throw TypeError('Invalid Livesnap binding order');
     if (oldPad!==i.num_pad || oldMode!==i.num_pad_mode || oldRest!==f.rest_on_space || (env.configuredViReset && !order?.keys))
         call('reset_commands',0);
-    const spellings=patternSpellings(bindings,extensions,bindingBytesExtension,'command');
+    const spellings=patternSpellings(bindings,extensions,snap.bindingBytes,'command');
     if(bindings.length || saved.commandAutocompletions?.length || bindingState || order) {
         const lookup=commandLookup(env,64), bytes=new Map(), completions=new Set();
         for(let index=bindings.length-1;index>=0;index--){

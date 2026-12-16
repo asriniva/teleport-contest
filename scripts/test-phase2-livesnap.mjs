@@ -2617,6 +2617,19 @@ for (const [group, suffix] of [['objectTypes', ':visitor_guide'], ['monsterTypes
     types[group] = types[group].filter(row => !row.key.endsWith(suffix));
     await assert.rejects(importLivesnap(record), /Invalid Livesnap schema/);
 }
+// Never accept a required capability and silently drop it on re-export.
+for (const [key, target] of [
+    ['org.example.needs-support', 'global'],
+    ['org.nethack.fruit-name-bytes', 'object'],
+    ['org.nethack.pending-level-regions', 'object'],
+    ['org.nethack.object-name-bytes', 'manifest'],
+]) {
+    const record = structuredClone(base), {manifest, parts:{global}} = record.game;
+    const owner = target === 'object' ? Object.values(global.entities.objects)[0] : target === 'global' ? global : manifest;
+    (owner.extensions ??= {})[key] = {unexpected:true};
+    if (owner !== manifest) manifest.requirements = [key];
+    await assert.rejects(importLivesnap(record), /unsupported extension|extension owner/);
+}
 const levelId = quendor.game.manifest.currentLevel;
 const namespace = 'ai.mazesofmenace.phase2.map-descriptions.v1';
 for (const key of ['ai.mazesofmenace.phase2.modules.v1',namespace]) {

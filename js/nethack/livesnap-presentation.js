@@ -1,3 +1,4 @@
+import * as snap from './livesnap-extensions.js';
 import { defsyms } from '../ported/drawing.js';
 import { createNativeRecordViews } from './native/record-views.js';
 import { nativeStateFor } from './native/state-bridge.js';
@@ -32,8 +33,6 @@ function optionFlags(i,wire,flags,writing){
     }
 }
 
-export const statusRuleBytesExtension='org.nethack.status-rule-bytes';
-export const literalStatusExtension='org.nethack.status-literals';
 const ambiguousText=/^(?:weapon|armor|terrain|dungeon-level|version)\/(?:always|changed|up|down|[^/]*\/.*)\/[^/]+$/i;
 function transferStatusOptions(env, display, writing, extensions) {
     const G=gameGlobals(env), gc=G('gc'), tests=env.requireGlobal('condtests');
@@ -58,9 +57,9 @@ function transferStatusOptions(env, display, writing, extensions) {
     if(writing){
         env.resolve('clear_status_hilites')();
         for(let n=0;n<gc.cond_hilites.length;n++)gc.cond_hilites[n]=0n;
-        const rules=display.statusHighlightRules??[], spellings=patternSpellings(rules,extensions,statusRuleBytesExtension,null);
-        const literals=extensions?.[literalStatusExtension]?.indices;
-        if(extensions && Object.hasOwn(extensions,literalStatusExtension) && (!Array.isArray(literals)
+        const rules=display.statusHighlightRules??[], spellings=patternSpellings(rules,extensions,snap.statusBytes,null);
+        const literals=extensions?.[snap.statusLiterals]?.indices;
+        if(extensions && Object.hasOwn(extensions,snap.statusLiterals) && (!Array.isArray(literals)
             || !literals.length || literals.some((i,n)=>!Number.isInteger(i) || i<=(literals[n-1]??-1) || !ambiguousText.test(rules[i]))))
             throw Error('Invalid status literal');
         for(const [index,rule] of rules.entries()){
@@ -77,7 +76,7 @@ function transferStatusOptions(env, display, writing, extensions) {
         for(const line of optionLines(env,'count_status_hilites','all_options_statushilites')){
             if(!line.startsWith(prefix))throw Error('Unexpected status highlight '+line);
             const rules=display.statusHighlightRules??=[];
-            rules.push(savePattern(line.slice(prefix.length),extensions,statusRuleBytesExtension,rules.length));
+            rules.push(savePattern(line.slice(prefix.length),extensions,snap.statusBytes,rules.length));
         }
         // Match status_hilite_linestr_gather order. Grouped conditions follow all field rules.
         const rules=display.statusHighlightRules;
@@ -86,7 +85,7 @@ function transferStatusOptions(env, display, writing, extensions) {
             for(const field of G('gb').blstats[0])
                 for(let r=field.thresholds;r;r=r.next,index++)
                     if(r.behavior===layouts.botl.BL_TH_TEXTMATCH && ambiguousText.test(rules[index]))
-                        (extensions[literalStatusExtension]??={indices:[]}).indices.push(index);
+                        (extensions[snap.statusLiterals]??={indices:[]}).indices.push(index);
         }
     }
 }
@@ -113,7 +112,6 @@ export function captureUtf8Shadow(env) {
 }
 
 const clipBounds = ['clipx','clipy','clipxmax','clipymax'];
-export const mapTtyExtension = 'org.nethack.tty-map';
 export function initialThreeLineClip(heroY) {
     const clipy=Number(heroY>=19);
     return {clipx:0,clipy,clipxmax:80,clipymax:clipy+20};
@@ -135,14 +133,7 @@ export function restoreUtf8Shadow(env, bytes, cells) {
     };
 }
 
-export const overlapRowExtension = 'org.nethack.tty-overlapping-status-row';
 const overlapOffset=21*80*4;
-export const moreKeyExtension = 'org.nethack.tty-more-key';
-export const combinationRecallExtension = 'org.nethack.tty-combination-recall';
-export const inactiveMessageRowExtension = 'org.nethack.tty-inactive-message-row';
-export const statusHighlightsExtension = 'org.nethack.tty-status-highlights';
-export const displayedGoldExtension = 'org.nethack.tty-displayed-gold';
-export const displayedPowerExtension = 'org.nethack.tty-displayed-power';
 
 // A menu edit can leave a matching rule pending until the next field update.
 // A redraw can also select a different percentage rule after a temporary one.
@@ -200,13 +191,10 @@ function restoreStatusHighlights(env,G,saved) {
     update(layouts.botl.BL_FLUSH,0,0,0,0,0);
 }
 
-export const messageBytesExtension = 'org.nethack.message-history-bytes';
-export const wishBytesExtension = 'org.nethack.wish-history-bytes';
-
 // allmain copies the byte-limited plname into the greeting and first log entry.
 function historySpelling(env,G,text,extension,line) {
     const bytes=encodeNativeText(text);
-    if(extension!==messageBytesExtension || !text.includes('\uFFFD'))return bytes;
+    if(extension!==snap.messageBytes || !text.includes('\uFFFD'))return bytes;
     // Farlook prefixes its description with a single tty byte and eight spaces.
     if(text.startsWith('\uFFFD        ')){
         const shown=line?.slice(1)===text.slice(1) ? decBytes.get(line[0]) : undefined;
@@ -236,7 +224,7 @@ function historySpelling(env,G,text,extension,line) {
 export function readHistory(env, extensions = {}, screen) {
     const G=gameGlobals(env), owner=nativeStateFor(env), {window:w,pointer,display}=tty(env);
     const moves=owner.toplHistory.moves, capacity=Number(w.rows), cursor=Number(w.maxrow);
-    function historyText(bytes, key, extension = messageBytesExtension) {
+    function historyText(bytes, key, extension = snap.messageBytes) {
         const text=decodeNativeText(bytes);
         if(text.includes('\uFFFD') && historySpelling(env,G,text,extension,
             key==='pendingMessage' && display.toplin && !w.cury ? screen?.cells[0].map(c=>c.ch).join('').replace(/ +$/,'') : null)!==bytes)
@@ -259,7 +247,7 @@ export function readHistory(env, extensions = {}, screen) {
         ...(entry.flags && {attributes:enums.gameLogAttribute.filter(a=>BigInt(a.cValue)&entry.flags).map(a=>a.key)})
     }))};
     const wishes=readWishHistory(env);
-    if(wishes.length)out.wishHistory=wishes.map((bytes,i)=>historyText(bytes,i,wishBytesExtension));
+    if(wishes.length)out.wishHistory=wishes.map((bytes,i)=>historyText(bytes,i,snap.wishBytes));
     const weaponMove=env.enableMthrowu().context.do_not_annoy, siegeMove=env.enableMonsterLifecycle().siegeMessageMove.value;
     if(weaponMove)out.returningWeaponMessageCooldownMove=String(weaponMove);
     if(siegeMove)out.elementalSiegeMessageCooldownMove=String(siegeMove);
@@ -354,10 +342,10 @@ export function readPresentation(env,history,screen) {
     if(i.wc2_petattr!==7)mapWindow.petHighlightAttribute=attrs[i.wc2_petattr];
     if(i.wc2_statuslines===3)displayOptions.statusLines='three';
     const extensions={};
-    if (display.dismiss_more) extensions[moreKeyExtension]={key:display.dismiss_more};
+    if (display.dismiss_more) extensions[snap.moreKey]={key:display.dismiss_more};
     const capacity=Number(window.rows), cursor=Number(window.maxrow);
     if (history.messages.length===capacity && cursor!==1%capacity)
-        extensions[combinationRecallExtension]={messagesUntilWrap:(capacity-cursor)%capacity};
+        extensions[snap.recall]={messagesUntilWrap:(capacity-cursor)%capacity};
     transferStatusOptions(env,displayOptions,false,extensions);
     transferMenuOptions(env,displayOptions,false,extensions);
     if(i.hilite_delta)displayOptions.statusHighlightTurns=Number(i.hilite_delta);
@@ -375,19 +363,19 @@ export function readPresentation(env,history,screen) {
         // A tty menu can leave part of row zero visible after the logical message was cleared.
         let end=bytes.length;
         while(end && (!bytes[end-4] || bytes[end-4]===32) && (!bytes[end-3] || bytes[end-3]===7) && !bytes[end-2])end-=4;
-        if(end)extensions[inactiveMessageRowExtension]={bytes:Array.from(bytes.subarray(0,end))};
+        if(end)extensions[snap.inactiveRow]={bytes:Array.from(bytes.subarray(0,end))};
     }
     // Map row 20 and status row 0 share terminal row 21 in this layout.
     if (i.wc2_statuslines===3 && !env.memory.HEAPU8[env.requireGlobal('clipping')]
         && !(env.implicitOverlapRow && env.positionInputOffset?.()===0)) {
         const at=env.requireGlobal('nomux_buf')+overlapOffset;
-        extensions[overlapRowExtension]={bytes:Array.from(env.memory.HEAPU8.subarray(at,at+320))};
+        extensions[snap.overlapRow]={bytes:Array.from(env.memory.HEAPU8.subarray(at,at+320))};
     }
-    if (mapTty) extensions[mapTtyExtension]=mapTty;
-    if (highlights) extensions[statusHighlightsExtension]=highlights;
+    if (mapTty) extensions[snap.ttyMap]=mapTty;
+    if (highlights) extensions[snap.statusHighlights]=highlights;
     const gold=G('gb').blstats[idx][layouts.botl.BL_GOLD].rawval.a_long;
-    if (gold!==env.resolve('money_cnt')(G('gi').invent?.address??0)) extensions[displayedGoldExtension]={current:String(gold)};
-    if (power!==G('u','struct you').uen) extensions[displayedPowerExtension]={current:power};
+    if (gold!==env.resolve('money_cnt')(G('gi').invent?.address??0)) extensions[snap.displayedGold]={current:String(gold)};
+    if (power!==G('u','struct you').uen) extensions[snap.displayedPower]={current:power};
     return {format:'nethack-livesnap-presentation-1',schemaVersion:1,partId:'presentation',
         ...Object.keys(extensions).length && {extensions},
         terminal:{columns:display.cols,rows:display.rows},messageWindow,drawnGlyphs,displayOptions,
@@ -413,19 +401,19 @@ export function writePresentation(env, presentation, global, writeSlot) {
     const G=gameGlobals(env), owner=nativeStateFor(env), m=env.memory;
     const {window:w,display,pointer}=tty(env), h=global.history;
     const extra=presentation?.extensions;
-    if (extra && Object.hasOwn(extra,moreKeyExtension)) {
-        const key=extra[moreKeyExtension]?.key;
+    if (extra && Object.hasOwn(extra,snap.moreKey)) {
+        const key=extra[snap.moreKey]?.key;
         if (!Number.isInteger(key) || key < -128 || key > 127) throw TypeError('Invalid Livesnap More key');
         display.dismiss_more=key;
     }
     const lines=presentation?.messageWindow?.currentMessages??[];
     const visible=lines.join('\n').replace(/ +(?=\n|$)/g,'');
-    function historyBytes(text, key, extension = messageBytesExtension) {
+    function historyBytes(text, key, extension = snap.messageBytes) {
         if(text.includes('\0'))invalidState('NUL in history text');
         const raw=global.extensions?.[extension]?.[key];
         return raw ? String.fromCharCode(...raw) : historySpelling(env,G,text,extension,key==='pendingMessage'?visible:null);
     }
-    writeWishHistory(env,(h.wishHistory??[]).map((text,i)=>historyBytes(text,i,wishBytesExtension)));
+    writeWishHistory(env,(h.wishHistory??[]).map((text,i)=>historyBytes(text,i,snap.wishBytes)));
     env.enableMthrowu().context.do_not_annoy=BigInt(h.returningWeaponMessageCooldownMove??0);
     env.enableMonsterLifecycle().siegeMessageMove.value=BigInt(h.elementalSiegeMessageCooldownMove??0);
     m.HEAPU8[env.requireGlobal('pager.whatDoesIntroShown')]=Number(h.whatDoesIntroShown ?? false);
@@ -458,8 +446,8 @@ export function writePresentation(env, presentation, global, writeSlot) {
     let cursor=ring.length;
     if(ring.length===cap)cursor=1%cap;
     else if(ring.length && h.oldestAtNextWrite)cursor--;
-    if (Object.hasOwn(presentation?.extensions??{},combinationRecallExtension)) {
-        const state=presentation.extensions[combinationRecallExtension], wrap=state?.messagesUntilWrap;
+    if (Object.hasOwn(presentation?.extensions??{},snap.recall)) {
+        const state=presentation.extensions[snap.recall], wrap=state?.messagesUntilWrap;
         if (!Number.isInteger(wrap) || wrap<0 || wrap>=cap || ring.length!==cap || Object.keys(state).length!==1)
             invalidState('combination message recall');
         cursor=(cap-wrap)%cap;
@@ -544,7 +532,7 @@ export function writePresentation(env, presentation, global, writeSlot) {
         a.percent_value=b.percent_value=a.percent_value || b.percent_value;
     }
     // Restore visible map cells before message and status rows can cover them.
-    for (const {row,col} of presentation?.extensions?.[mapTtyExtension]?.cells??[])
+    for (const {row,col} of presentation?.extensions?.[snap.ttyMap]?.cells??[])
         env.restoreUtf8ShadowCell({cury:row,curx:col});
     if(presentation?.statusTimeShown!=null){
         const shown = BigInt(presentation.statusTimeShown);
@@ -555,8 +543,8 @@ export function writePresentation(env, presentation, global, writeSlot) {
             call('timebot');
         } finally {svm.moves=moves;gu.update_all=update;}
     }
-    if (Object.hasOwn(presentation?.extensions??{},statusHighlightsExtension))
-        restoreStatusHighlights(env,G,presentation.extensions[statusHighlightsExtension]);
+    if (Object.hasOwn(presentation?.extensions??{},snap.statusHighlights))
+        restoreStatusHighlights(env,G,presentation.extensions[snap.statusHighlights]);
     const id=m.view.getInt32(env.requireGlobal('WIN_MESSAGE'),true);
     call('tty_clear_nhwindow',id);
     w.curx=w.cury=0n;
@@ -576,8 +564,8 @@ export function writePresentation(env, presentation, global, writeSlot) {
     }
     display.toplin=!lines.length?0:presentation.messageWindow.requiresAcknowledgement?1:2;
     call('curs_on_u');
-    const row=presentation?.extensions?.[inactiveMessageRowExtension];
+    const row=presentation?.extensions?.[snap.inactiveRow];
     if(row)m.HEAPU8.set(row.bytes,env.requireGlobal('nomux_buf'));
-    const overlap=presentation?.extensions?.[overlapRowExtension];
+    const overlap=presentation?.extensions?.[snap.overlapRow];
     if(overlap)m.HEAPU8.set(overlap.bytes,env.requireGlobal('nomux_buf')+overlapOffset);
 }

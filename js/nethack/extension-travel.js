@@ -23,8 +23,6 @@ function checkLanding(at) {
         at[0] >= 1 && at[0] < 80 && at[1] >= 0 && at[1] < 21)) throw TypeError('Invalid transfer landing');
 }
 
-export const pendingTransferExtension = 'org.nethack.pending-hero-transfer';
-
 const sameLevel = (a,b) => a.dnum === b.dnum && a.dlevel === b.dlevel;
 
 export function readPendingTransfer(env) {

@@ -1,3 +1,4 @@
+import * as snap from './js/nethack/livesnap-extensions.js';
 import { prepareRecorderLaunch, recorderKey } from './js/standalone-recorder-adapter.js';
 import { phase2RecordingProfile } from './js/recording-profile.js';
 import { DEFAULT_RECORDING_EPOCH, shouldPersistGameFile } from './js/wasm-replay-support.js';
@@ -144,7 +145,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     let moduleScope = {}, knownSelection, preparedModules, pendingModuleRestore, extensionIndex = 0;
     let callbackHistory = createCallbackHistory();
     const kinds = ['monster','object','artifact'];
-    let identities = saved?.global.extensions?.['ai.mazesofmenace.phase2.modules.v1'];
+    let identities = saved?.global.extensions?.[snap.modules];
     let savedTableSizes;
     if (saved?.enabledModules.length && kinds.every(kind => Array.isArray(identities?.[kind + 'Types'])))
         savedTableSizes = Object.fromEntries(kinds.map(kind => [kind, identities[kind + 'Types'].length]));
@@ -364,7 +365,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             if (text.includes('\uFFFD')) {
                 // History preserves native bytes, and staged messages duplicate its pending line.
                 const {global, presentation} = record.game.parts;
-                const state = global.extensions?.['ai.mazesofmenace.phase2.modules.v1']?.moduleState;
+                const state = global.extensions?.[snap.modules]?.moduleState;
                 const staged = presentation?.messageWindow?.stagedMessages;
                 const nativeText = JSON.stringify(record.game, (key, value) =>
                     value === state || value === global.history || value === staged ? undefined : value);

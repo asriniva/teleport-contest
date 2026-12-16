@@ -1,15 +1,8 @@
+import * as snap from './livesnap-extensions.js';
 import { commandName, commandLookup } from './livesnap-options.js';
 import { invalidState, decodeNativeText, encodeNativeText, enumKey, enums, gameGlobals } from './livesnap-state.js';
 import { nativeTextBytes, typeIndex, typeKey } from './livesnap-entities.js';
 import { hungerCategories, scalars } from './livesnap-hero.js';
-
-export const tutorialAlignmentCache = 'org.nethack.tutorial-alignment-cache';
-export const extendedPromptKey='org.nethack.extended-prompt-key';
-export const trapSettingExtension = 'org.nethack.trap-setting';
-export const travelCursorExtension = 'org.nethack.travel-cursor';
-
-export const engravingCommandBytes = 'org.nethack.engraving-command-bytes';
-export const terrainBuilderExtension = 'org.nethack.terrain-placement';
 
 function travelCursorFromHistory(context, history, env, move, presentation) {
     if (context.travel || context.rememberedTravelTarget || context.runMode==='automatic travel') return false;
@@ -102,7 +95,7 @@ function transferContextFields(G,c,s,writing) {
 export function readContext(env, extensions = {}, history, dungeon, globalEntities, presentation) {
     const G=gameGlobals(env);
     const initiator=G('gc').Cmd.extcmd_char&255;
-    if(initiator!==env.promptKey())extensions[extendedPromptKey]={byte:initiator};
+    if(initiator!==env.promptKey())extensions[snap.promptKey]={byte:initiator};
     const c=G('svc').context, b=G('gb'), text=p=>env.memory.readString(Number(p.address??p));
     const coord=p=>[p.x,p.y], dig=c.digging, meal=c.victual, engr=c.engraving;
     const activeLevel='level:'+env.resolve('ledger_no')(G('u','struct you').uz.address);
@@ -117,7 +110,7 @@ export function readContext(env, extensions = {}, history, dungeon, globalEntiti
         lastWarningWailMove:String(G('gw').wailmsg),lastShopkeeperFollowMessageMove:String(G('gf').followmsg),
         lastHitPosition:coord(b.bhitpos),inventoryLetterCursor:G('gl').lastinvnr};
     if (out.engraving.text.includes('\uFFFD') && encodeNativeText(out.engraving.text) !== engravingText)
-        extensions[engravingCommandBytes] = {bytes:Array.from(engravingText, ch => ch.charCodeAt(0))};
+        extensions[snap.stylusBytes] = {bytes:Array.from(engravingText, ch => ch.charCodeAt(0))};
     transferContextFields(G,c,out,false);
     const iFlags=G('iflags','struct instance_flags');
     if(iFlags.travelcc.x)out.rememberedTravelTarget=coord(iFlags.travelcc);
@@ -129,7 +122,7 @@ export function readContext(env, extensions = {}, history, dungeon, globalEntiti
     const selection=env.start('monster-selection').environment;
     const move=G('svm').moves, cached=selection.oldmoves;
     if(cached>0n && (cached>=move || (G('gg').gmst_stored && cached>=G('gg').gmst_moves))){
-        const target=cached===move ? out : (extensions[tutorialAlignmentCache]={});
+        const target=cached===move ? out : (extensions[snap.alignmentCache]={});
         target.monsterAlignmentCacheMove=String(cached);
         if(selection.lev)target.monsterAlignmentCacheSpecialLevel='level:'+env.resolve('ledger_no')(selection.lev.dlevel.address);
     }
@@ -215,17 +208,17 @@ export function readContext(env, extensions = {}, history, dungeon, globalEntiti
         const icedPools=Boolean(env.memory.HEAPU8[env.requireGlobal('sp_lev.icedpools')]);
         const defaults=terrainDefaults(dungeon,activeLevel,G);
         if(initialized!==defaults.initialized || icedPools!==defaults.icedPools)
-            extensions[terrainBuilderExtension]={initialized,icedPools};
+            extensions[snap.terrain]={initialized,icedPools};
     }
     const active=Boolean(iFlags.getloc_travelmode);
-    if(history && active!==travelCursorFromHistory(out,history,env,move,presentation))extensions[travelCursorExtension]={active};
+    if(history && active!==travelCursorFromHistory(out,history,env,move,presentation))extensions[snap.travelCursor]={active};
     return out;
 }
 
 export function writeContext(env, global, entities, presentation) {
     const {commandContext:s,history,extensions={}}=global;
     const G=gameGlobals(env),c=G('svc').context,b=G('gb');
-    G('gc').Cmd.extcmd_char=extensions[extendedPromptKey]?.byte??env.promptKey();
+    G('gc').Cmd.extcmd_char=extensions[snap.promptKey]?.byte??env.promptKey();
     transferContextFields(G,c,s,true);
     const id=value=>value?Number(value.split(':').at(-1)):0;
     G('gd').did_nothing_flag=s.unsafeWaitWarningCount??0;
@@ -238,7 +231,7 @@ export function writeContext(env, global, entities, presentation) {
     }
     env.savedMealHunger=s.savedMealHungerCategory==null?null:hungerCategories.indexOf(s.savedMealHungerCategory);
     const selection=env.start('monster-selection').environment;
-    const historicalCache=extensions[tutorialAlignmentCache], cache=historicalCache??s, cachedMove=BigInt(cache.monsterAlignmentCacheMove??0);
+    const historicalCache=extensions[snap.alignmentCache], cache=historicalCache??s, cachedMove=BigInt(cache.monsterAlignmentCacheMove??0);
     selection.oldmoves=historicalCache || cachedMove===G('svm').moves ? cachedMove : 0n;
     selection.lev=0;
     if(selection.oldmoves && cache.monsterAlignmentCacheSpecialLevel){
@@ -294,7 +287,7 @@ export function writeContext(env, global, entities, presentation) {
     env.memory.writeString(c.takeoff.disrobing.address,s.takeoff.verb);
     restoreTarget(c.victual,'piece',s.meal.object);
     const engr=c.engraving, e=s.engraving;
-    const bytes=nativeTextBytes(global,engravingCommandBytes,'engraving command bytes',e.text,engr.text.length) ?? encodeNativeText(e.text);
+    const bytes=nativeTextBytes(global,snap.stylusBytes,'engraving command bytes',e.text,engr.text.length) ?? encodeNativeText(e.text);
     if(bytes.length>=engr.text.length)throw Error('Livesnap engraving text exceeds its native field');
     if(bytes.includes('\0') || e.nextCharacterIndex>bytes.length)invalidState('engraving text or cursor');
     env.memory.writeString(engr.text.address,bytes);engr.nextc=e.text?engr.text.address+e.nextCharacterIndex:0;
@@ -333,7 +326,7 @@ export function writeContext(env, global, entities, presentation) {
     G('gd').disintegested=Number(!!s.lastMonsterCorpseDestroyed);
     scalars(b.bhitpos,s.lastHitPosition??[0,0],'0:x 1:y',true);G('gl').lastinvnr=s.inventoryLetterCursor??51;
     const iFlags=G('iflags','struct instance_flags');
-    const setting=extensions[trapSettingExtension];
+    const setting=extensions[snap.trapSetting];
     if(setting){
         const trap=G('gt').trapinfo;
         trap.tobj=entities.objects.get(setting.object);
@@ -341,10 +334,10 @@ export function writeContext(env, global, entities, presentation) {
         trap.time_needed=setting.remainingTurns;
         trap.force_bungle=Number(setting.forceBungle);
     }
-    const terrain=extensions[terrainBuilderExtension]??terrainDefaults(global.dungeon,global.hero.level,G);
+    const terrain=extensions[snap.terrain]??terrainDefaults(global.dungeon,global.hero.level,G);
     env.memory.HEAPU8[env.requireGlobal('sp_lev.splev_init_present')]=Number(terrain.initialized);
     env.memory.HEAPU8[env.requireGlobal('sp_lev.icedpools')]=Number(terrain.icedPools);
-    iFlags.getloc_travelmode=Number(extensions[travelCursorExtension]?.active??travelCursorFromHistory(s,history,env,global.time.moves,presentation));
+    iFlags.getloc_travelmode=Number(extensions[snap.travelCursor]?.active??travelCursorFromHistory(s,history,env,global.time.moves,presentation));
     [iFlags.travelcc.x,iFlags.travelcc.y]=s.rememberedTravelTarget??[0,0];
     // #retravel checks travelcc but pathfinds with the hero's target.
     if(!s.travel && s.rememberedTravelTarget){

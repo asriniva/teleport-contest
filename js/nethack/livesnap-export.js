@@ -1,20 +1,20 @@
-import { reflectionBacking } from './livesnap-glyph.js';
-import { pendingRegionExtension, readPendingRegions, resolveRegionAttachments } from './livesnap-regions.js';
-import { readPendingTransfer, pendingTransferExtension } from './extension-travel.js';
+import * as snap from './livesnap-extensions.js';
+import { readPendingRegions, resolveRegionAttachments } from './livesnap-regions.js';
+import { readPendingTransfer } from './extension-travel.js';
 import { transferTutorialWarning } from './livesnap-tutorial-warning.js';
 import { transferTutorialSuspension } from './livesnap-tutorial.js';
 import { transferCallbacks } from './livesnap-callbacks.js';
-import { readMapDescriptions,mapDescriptionExtension } from './map-descriptions.js';
+import { readMapDescriptions } from './map-descriptions.js';
 import layouts from '../wasm/tu-layouts.json' with {type:'json'};
 import { questTextLoaded } from './bindings/questpgr.js';
 import { transferHero } from './livesnap-hero.js';
 import { readCurrentLevel } from './livesnap-level.js';
-import { emptyExtrasExtension, readEntities } from './livesnap-entities.js';
+import { readEntities } from './livesnap-entities.js';
 import { decodeNativeText,delayedShapeChanges,enums,enumKey,gameGlobals,readRng } from './livesnap-state.js';
-import { overviewFallbackExtension, transferWorld } from './livesnap-world.js';
+import { transferWorld } from './livesnap-world.js';
 import { collectTimers, readQueues } from './livesnap-queues.js';
-import { readContext, trapSettingExtension } from './livesnap-context.js';
-import { coveredBindingsExtension, menuToggles, configOptionsExtension, crashOptionsExtension, readCrashOptions, ttyOptionsExtension, mapOptionsExtension, readMapOptionState, readOptions, readWizardOptions, wizardOptionsExtension } from './livesnap-options.js';
+import { readContext } from './livesnap-context.js';
+import { menuToggles, readCrashOptions, readMapOptionState, readOptions, readWizardOptions } from './livesnap-options.js';
 import { readHistory,readPresentation } from './livesnap-presentation.js';
 
 const defaultRuleset={name:'NetHack',variant:'upstream',version:'5.0.0'};
@@ -27,7 +27,7 @@ function collectLevel(env, levelOnly, emptyEntityExtras = levelOnly ? [] : undef
         dungeon:env.memory.readString(G('svd').dungeons[u.uz.dnum].dname.address)};
     const level=readCurrentLevel(env,env.livesnapRuleset??defaultRuleset,identity,levelOnly), data=readEntities(env,levelId,{levelOnly,emptyEntityExtras});
     const descriptions=readMapDescriptions(env,levelId);
-    if(descriptions)(level.extensions??={})[mapDescriptionExtension]=descriptions;
+    if(descriptions)(level.extensions??={})[snap.descriptions]=descriptions;
     const queues=readQueues(env,levelId,data,levelOnly);
     Object.assign(level.entities,data.levelEntities);
     Object.assign(level.ordering,data.levelOrdering);
@@ -66,7 +66,7 @@ export function serializeLivesnap(program,config,{inputSequence=0,screen,omitIna
     const {level,data,queues}=collectLevel(env,false,emptyEntityExtras),levelId=level.levelId, world=transferWorld(env,undefined,extensions);
     const {ruleset}=level;
     const backing = env.readReflectionBacking?.();
-    if (backing) (level.extensions??={})[reflectionBacking] = backing;
+    if (backing) (level.extensions??={})[snap.reflection] = backing;
     const parts=new Map(env.livesnapLevels);
     parts.set(levelId,level);
     for(const part of parts.values())if(part instanceof Error)throw part;
@@ -109,20 +109,20 @@ export function serializeLivesnap(program,config,{inputSequence=0,screen,omitIna
     const configOptions=env.changedConfigOptions?.(ambiguous && !parsed && !G('go').opt_from_file ? ambiguous : undefined);
     if (configOptions) {
         const actual=Boolean(env.memory.HEAPU8[env.requireGlobal('options.give_opt_msg')]);
-        if (actual!==messages || env.needsExplicitOptionMarks(toggles)) extensions[configOptionsExtension]={names:configOptions,messages:actual};
-        else if (configOptions.some(name=>toggles?.[name]==null)) extensions[configOptionsExtension]={names:configOptions};
-        if (!parsed && env.missingOptionParse(extensions[configOptionsExtension]?.names,toggles))
-            (extensions[configOptionsExtension] ??= {names:configOptions}).parsed=true;
+        if (actual!==messages || env.needsExplicitOptionMarks(toggles)) extensions[snap.configOptions]={names:configOptions,messages:actual};
+        else if (configOptions.some(name=>toggles?.[name]==null)) extensions[snap.configOptions]={names:configOptions};
+        if (!parsed && env.missingOptionParse(extensions[snap.configOptions]?.names,toggles))
+            (extensions[snap.configOptions] ??= {names:configOptions}).parsed=true;
         const options=G('go');
         if (options.opt_initial!==options.opt_from_file)
-            (extensions[configOptionsExtension] ??= {names:configOptions}).initial=Boolean(options.opt_initial);
+            (extensions[snap.configOptions] ??= {names:configOptions}).initial=Boolean(options.opt_initial);
     }
     if (env.configuredCrashOptions) {
         const changes=Object.entries(readCrashOptions(env)).filter(([key,value])=>value!==env.configuredCrashOptions[key]);
-        if (changes.length) extensions[crashOptionsExtension]=Object.fromEntries(changes);
+        if (changes.length) extensions[snap.crashOptions]=Object.fromEntries(changes);
     }
     if (env.configuredNullPadding !== undefined && Boolean(f.null) !== (toggles?.null ?? env.configuredNullPadding))
-        extensions[ttyOptionsExtension] = {nullPadding:Boolean(f.null)};
+        extensions[snap.ttyOptions] = {nullPadding:Boolean(f.null)};
     if(env.configuredMapOptions){
         const state=readMapOptionState(env);
         const initial=env.configuredMapOptions;
@@ -132,15 +132,15 @@ export function serializeLivesnap(program,config,{inputSequence=0,screen,omitIna
         // Both option menus clear redraw requests before use. Only a bound toggle can consume them first.
         const pending=state.pendingRedraw || state.pendingGlyphReset;
         if (Object.keys(state).length>3 || state.backgroundColors!==(toggles?.bgcolors ?? initial.backgroundColors)
-            || (toggles ? pending : (pending || extensions[coveredBindingsExtension]
+            || (toggles ? pending : (pending || extensions[snap.covered]
                 || global.gameplayFlags.commandBindings?.some(b=>b.command.startsWith('toggle(')))
-                && Object.keys(state).some(k=>state[k]!==initial[k]))) extensions[mapOptionsExtension]=state;
+                && Object.keys(state).some(k=>state[k]!==initial[k]))) extensions[snap.mapOptions]=state;
     }
     if (f.debug && env.configuredWizardOptions) {
         const overrides = Object.entries(readWizardOptions(env)).filter(([name,value]) => value !== (toggles?.[name] ?? env.configuredWizardOptions[name]));
-        if (overrides.length) extensions[wizardOptionsExtension] = Object.fromEntries(overrides);
+        if (overrides.length) extensions[snap.wizardOptions] = Object.fromEntries(overrides);
     }
-    if (overviewFallbacks.length) global.extensions[overviewFallbackExtension] = {levels:overviewFallbacks.sort()};
+    if (overviewFallbacks.length) global.extensions[snap.overviewFallback] = {levels:overviewFallbacks.sort()};
     const suspension=transferTutorialSuspension(env);
     const hungerWarningCompleted=transferTutorialWarning(env);
     if(suspension || hungerWarningCompleted)global.tutorial={hungerWarningCompleted,suspension};
@@ -155,10 +155,10 @@ export function serializeLivesnap(program,config,{inputSequence=0,screen,omitIna
         }
         if(batch.lights.length)(global.ordering.lightSources??=[]).push(...batch.lights);
     }
-    if (emptyEntityExtras.length) global.extensions[emptyExtrasExtension] = {
+    if (emptyEntityExtras.length) global.extensions[snap.emptyExtras] = {
         entities:emptyEntityExtras.sort()
     };
-    if (data.trapSetting) extensions[trapSettingExtension] = data.trapSetting;
+    if (data.trapSetting) extensions[snap.trapSetting] = data.trapSetting;
     if (data.engravingStylus) global.commandContext.engraving.stylus = data.engravingStylus;
     const manifest={format:'nethack-livesnap-manifest-1',schemaVersion:1,profile:'continuous',ruleset,gameId,
         generation:String(BigInt(inputSequence)+1n),checkpoint:{kind:'top-level-command-boundary',moves,turnSequence:moves,inputSequence:String(inputSequence)},
@@ -166,10 +166,10 @@ export function serializeLivesnap(program,config,{inputSequence=0,screen,omitIna
         levels:[...parts.keys()].sort().map(levelId=>({
             levelId,part:partRef(levelId,'level'),roomOrder:parts.get(levelId).roomOrder??[]}))};
     const extensionState=env.extensions?.exportState();
-    if(extensionState)global.extensions['ai.mazesofmenace.phase2.modules.v1']=extensionState;
-    if (env.pendingExtensionTransfer) global.extensions[pendingTransferExtension] = readPendingTransfer(env);
+    if(extensionState)global.extensions[snap.modules]=extensionState;
+    if (env.pendingExtensionTransfer) global.extensions[snap.transfer] = readPendingTransfer(env);
     const pendingRegions = readPendingRegions(env,G);
-    if (pendingRegions) global.extensions[pendingRegionExtension] = pendingRegions;
+    if (pendingRegions) global.extensions[snap.pendingRegions] = pendingRegions;
     const requirements=new Set();
     for(const part of [global,...parts.values()]){
         for(const key of Object.keys(part.extensions??{}))requirements.add(key);

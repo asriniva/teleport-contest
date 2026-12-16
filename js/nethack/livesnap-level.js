@@ -1,19 +1,19 @@
+import * as snap from './livesnap-extensions.js';
 import { readBubbles } from './livesnap-bubbles.js';
 import { readRegions } from './livesnap-regions.js';
 import { invalid, decodeNativeText, encodeNativeText, enumIndex, enumKey, gameGlobals, savedLedger } from './livesnap-state.js';
 import { glyphRecord, glyphNumber } from './livesnap-glyph.js';
 import { createNativeRecordViews } from './native/record-views.js';
 
-export const engravingBytesExtension = 'org.nethack.engraving-text-bytes';
 const visibleTextKeys = ['actualText','rememberedText','pristineText'];
 const recoverableTextKeys = ['recoverableText','recoverableRememberedText'];
 function engravingText(row, key) {
     if (row[key].includes('\0')) invalid('engraving text containing NUL');
-    const bytes = row.extensions?.[engravingBytesExtension]?.[key];
+    const bytes = row.extensions?.[snap.engravingBytes]?.[key];
     return bytes ? bytes.map(b => String.fromCharCode(b)).join('') : encodeNativeText(row[key]);
 }
 export function validateEngravingBytes(row) {
-    const fields = row.extensions[engravingBytesExtension];
+    const fields = row.extensions[snap.engravingBytes];
     if (!fields || typeof fields !== 'object' || Array.isArray(fields) || !Object.keys(fields).length)
         invalid('engraving text bytes');
     for (const [key,bytes] of Object.entries(fields)) {
@@ -31,7 +31,7 @@ export function validateEngravingBytes(row) {
 function recordEngravingText(row,key,raw) {
     const value = row[key] = decodeNativeText(raw);
     if (value.includes('\uFFFD') && encodeNativeText(value)!==raw)
-        ((row.extensions??={})[engravingBytesExtension]??={})[key]=Array.from(raw,ch=>ch.charCodeAt(0));
+        ((row.extensions??={})[snap.engravingBytes]??={})[key]=Array.from(raw,ch=>ch.charCodeAt(0));
 }
 
 function readTerrainFlags(typ,flags,column){
@@ -187,7 +187,6 @@ const dest=c=>({area:rect(c),exclusionArea:rect(c,'n')});
 const exclusionTypes=['down stair','up stair','portal','branch','teleport','up teleport','down teleport','monster generation'];
 const engravingTypes=['none','dust','engraving','burn','mark','blood','headstone'];
 
-export const cemeteryBytesExtension = 'org.nethack.cemetery-text-bytes';
 export function readCemetery(env,head,extensions,id){
     const entries=[];
     for(let p=head;p;p=p.next){
@@ -196,7 +195,7 @@ export function readCemetery(env,head,extensions,id){
             const raw=env.memory.readString(field.address);
             row[key]=decodeNativeText(raw);
             if(row[key].includes('\uFFFD') && encodeNativeText(row[key])!==raw)
-                (extensions[cemeteryBytesExtension]??={})[id+':'+entries.length+':'+key]=Array.from(raw,ch=>ch.charCodeAt(0));
+                (extensions[snap.cemeteryBytes]??={})[id+':'+entries.length+':'+key]=Array.from(raw,ch=>ch.charCodeAt(0));
         }
         entries.push(row);
     }
@@ -209,7 +208,7 @@ export function writeCemetery(env,entries,extensions,id){
     for(let i=(entries?.length??0)-1;i>=0;i--){
         const row=entries[i], p=views.record('struct cemetery',env.memory.calloc(1,env.ctypes.size('struct cemetery')));
         for(const [field,key] of [[p.who,'who'],[p.how,'deathReason'],[p.when,'deathDatetime']]){
-            const raw=extensions?.[cemeteryBytesExtension]?.[id+':'+i+':'+key];
+            const raw=extensions?.[snap.cemeteryBytes]?.[id+':'+i+':'+key];
             const bytes=raw ? String.fromCharCode(...raw) : encodeNativeText(row[key]);
             if(bytes.length>=field.length)throw Error('Livesnap cemetery text exceeds its native field');
             env.memory.writeString(field.address,bytes);

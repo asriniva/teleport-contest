@@ -1,8 +1,8 @@
+import * as snap from './livesnap-extensions.js';
 import { invalid, gameGlobals,enumKey,enumIndex,enums } from './livesnap-state.js';
 import { createNativeRecordViews } from './native/record-views.js';
 import lightAbi from './light-abi.json' with { type: 'json' };
 
-export const timerIdentities = 'org.nethack.timer-identities';
 const maxTimerId = 0xffffffffffffffffn;
 
 // Bones preserve native IDs. A repeated ID needs its own directory key in a portable save.
@@ -18,7 +18,7 @@ export function collectTimers(global,batches) {
                 // Reserve even the native IDs on floors that have not been written yet.
                 reserved??=new Set(batches.flatMap(batch=>Object.values(batch.timers).map(timer=>timer.id)));
                 do { id='timer:'+candidate--; } while(reserved.has(id));
-                (global.extensions[timerIdentities]??={})[id]=native;
+                (global.extensions[snap.timerIds]??={})[id]=native;
             }
             timers[id]=id===native?timer:{...timer,id};
             (global.scheduler.timerQueue??=[]).push(id);
@@ -30,7 +30,7 @@ export function validateTimers(global, levels, currentLevel) {
     const timers=global.entities.timers??{}, queue=global.scheduler.timerQueue??[];
     const remaining=new Set(Object.keys(timers)), counts=new Map();
     const owners=new Map(levels.map(level=>[level.levelId,level]));
-    const aliases=global.extensions?.[timerIdentities];
+    const aliases=global.extensions?.[snap.timerIds];
     const next=BigInt(global.identity.nextTimer);
     if(next<0n || next>maxTimerId)invalid('timer allocation counter');
     // Bones keep the previous game’s timer IDs and do not advance this game’s allocation counter.
@@ -178,7 +178,7 @@ export function installQueues(env,global,level,actors,active) {
         const t=timers[id],part=t.kind==='level'?t.target.level:scope(t.target.$ref);
         if(!participates(part))continue;
         const p=newNode('struct fe');
-        p.tid=BigInt((global.extensions?.[timerIdentities]?.[id]??id).slice(6));p.timeout=BigInt(t.deadline);p.kind=enumIndex('timerKind',t.kind);p.func_index=enumIndex('timerAction',t.action);
+        p.tid=BigInt((global.extensions?.[snap.timerIds]?.[id]??id).slice(6));p.timeout=BigInt(t.deadline);p.kind=enumIndex('timerKind',t.kind);p.func_index=enumIndex('timerAction',t.action);
         if(t.kind==='level')p.arg.a_long=(BigInt(t.target.position[0])<<16n)|BigInt(t.target.position[1]);
         else {
             const obj=actors.objects.get(t.target.$ref.split('/').at(-1));
@@ -210,7 +210,7 @@ export function savedLevelQueues(global,levelId) {
         return t.kind==='level'?t.target.level===levelId:t.target.$ref.startsWith(levelId+'#');
     });
     const timers=Object.fromEntries(timerQueue.map(id=>{
-        const timer=global.entities.timers[id], native=global.extensions?.[timerIdentities]?.[id];
+        const timer=global.entities.timers[id], native=global.extensions?.[snap.timerIds]?.[id];
         return [id,native?{...timer,id:native}:timer];
     }));
     return {timerQueue,timers,

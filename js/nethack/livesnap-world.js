@@ -1,3 +1,4 @@
+import * as snap from './livesnap-extensions.js';
 // World tables which remain mutable after NetHack initializes its ruleset.
 import { createNativeRecordViews } from './native/record-views.js';
 import { readCemetery, writeCemetery } from './livesnap-level.js';
@@ -60,13 +61,6 @@ export function transferVitality(environment,vitals,progress,knowledge,writing) 
         }
     }
 }
-
-export const overviewFallbackExtension = 'org.nethack.overview-cemetery-fallback';
-
-export const killerBytesExtension = 'org.nethack.killer-name-bytes';
-export const typeNameBytesExtension = 'org.nethack.object-type-name-bytes';
-export const annotationBytesExtension = 'org.nethack.level-annotation-bytes';
-export const fruitBytesExtension = 'org.nethack.fruit-name-bytes';
 
 // A launch spelling can already reproduce a truncated native UTF-8 string.
 export function nativeSpelling(name, original) {
@@ -165,9 +159,9 @@ export function transferWorld(environment, saved, extensions) {
         flags(obj,known,{nameKnown:'oc_name_known',encountered:'oc_encountered'},writing);
         if (writing) {
             if (known.userName?.includes('\0')) invalidState('object type name');
-            const spelling=saved.extensions?.[typeNameBytesExtension]?.[slot.key];
+            const spelling=saved.extensions?.[snap.typeBytes]?.[slot.key];
             obj.oc_uname=known.userName == null ? 0 : memory.cstring(spelling ? String.fromCharCode(...spelling) : encodeNativeText(known.userName));
-        } else if (obj.oc_uname) known.userName=portableName(typeNameBytesExtension,slot.key,text(obj.oc_uname));
+        } else if (obj.oc_uname) known.userName=portableName(snap.typeBytes,slot.key,text(obj.oc_uname));
         for (const kind of ['buy','sell']) {
             const min = 'oc_'+kind+'_minseen', max = 'oc_'+kind+'_maxseen';
             const low = kind+'PriceMinimumSeen', high = kind+'PriceMaximumSeen';
@@ -224,11 +218,11 @@ export function transferWorld(environment, saved, extensions) {
     const killer=global('svk').killer, formats=['killed by an','killed by','no prefix'];
     function transferKiller(raw, entry, key) {
         if (writing) {
-            const bytes=saved.extensions?.[killerBytesExtension]?.[key];
+            const bytes=saved.extensions?.[snap.killerBytes]?.[key];
             if(bytes)memory.writeString(raw.name.address,Uint8Array.from(bytes));
             else storeText(raw.name,entry?.name??'');
             raw.format=formats.indexOf(entry?.format??formats[0]);
-        } else return {name:portableName(killerBytesExtension,key,text(raw.name)),format:formats[raw.format]};
+        } else return {name:portableName(snap.killerBytes,key,text(raw.name)),format:formats[raw.format]};
     }
     if (writing) transferKiller(killer,progress.immediateKiller,'immediate');
     else if (killer.name[0]) progress.immediateKiller=transferKiller(killer,undefined,'immediate');
@@ -286,7 +280,7 @@ export function transferWorld(environment, saved, extensions) {
     const gf=global('gf');
     const preferred=text(global('svp').pl_fruit);
     if(writing) {
-        const launchNames=new Map(), spellings=saved.extensions?.[fruitBytesExtension];
+        const launchNames=new Map(), spellings=saved.extensions?.[snap.fruitBytes];
         for(let fruit=gf.ffruit;fruit;fruit=fruit.nextf)launchNames.set(fruit.fid,text(fruit.fname));
         gf.ffruit=0;
         for(const fruit of [...(overlays.fruits ?? [])].reverse()){
@@ -302,10 +296,10 @@ export function transferWorld(environment, saved, extensions) {
         }
     } else {
         const configured=environment.configuredFruit, current=global('svc').context.current_fruit;
-        portableName(fruitBytesExtension,'preferred',preferred,configured?.bytes);
+        portableName(snap.fruitBytes,'preferred',preferred,configured?.bytes);
         for(let fruit=gf.ffruit;fruit;fruit=fruit.nextf) {
             const id='fruit:'+fruit.fid, original=fruit.fid===current ? preferred : id===configured?.id ? configured.bytes : undefined;
-            overlays.fruits.push({id,name:portableName(fruitBytesExtension,id,text(fruit.fname),original)});
+            overlays.fruits.push({id,name:portableName(snap.fruitBytes,id,text(fruit.fname),original)});
         }
     }
     const topology = svd.dungeon_topology;
@@ -475,9 +469,9 @@ export function transferWorld(environment, saved, extensions) {
         const altar=[null,'chaotic','neutral','lawful'];
         if(writing){
             writeLevel(item.lev,id);
-            item.final_resting_place=saved.extensions?.[overviewFallbackExtension]?.levels.includes(id)?0:writeCemetery(environment,wire.finalRestingPlaces,saved.extensions,id);
+            item.final_resting_place=saved.extensions?.[snap.overviewFallback]?.levels.includes(id)?0:writeCemetery(environment,wire.finalRestingPlaces,saved.extensions,id);
             item.br=branchPointers.get(wire.knownBranch)??0;
-            const spelling=saved.extensions?.[annotationBytesExtension]?.[id];
+            const spelling=saved.extensions?.[snap.annotationBytes]?.[id];
             const annotation=spelling ? String.fromCharCode(...spelling) : encodeNativeText(wire.customName??'');
             item.custom=annotation?memory.cstring(annotation):0;
             item.custom_lth=annotation.length;
@@ -492,7 +486,7 @@ export function transferWorld(environment, saved, extensions) {
         } else {
             if(item.final_resting_place)wire.finalRestingPlaces=readCemetery(environment,item.final_resting_place,extensions,id);
             if(item.br)wire.knownBranch='branch:'+item.br.id;
-            if(item.custom)wire.customName=portableName(annotationBytesExtension,id,text(item.custom));
+            if(item.custom)wire.customName=portableName(snap.annotationBytes,id,text(item.custom));
             if(item.feat.msalign)wire.features.altarAlignment=altar[item.feat.msalign];
             if(item.feat.shoptype)wire.features.shopType=item.feat.shoptype===13?'untended':enumKey('roomType',item.feat.shoptype);
             for(let i=0;i<item.msrooms.length;i++)if(item.msrooms[i].seen||item.msrooms[i].untended){

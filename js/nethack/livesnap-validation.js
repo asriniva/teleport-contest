@@ -1,22 +1,18 @@
+import * as snap from './livesnap-extensions.js';
 import { invalid } from './livesnap-state.js';
 // Compile the assertions actually used by the version-1 interchange schema.
 // The supplied module catalogue extends object and monster enums by base type.
-import { pendingTransferExtension } from './extension-travel.js';
-import { killerBytesExtension } from './livesnap-world.js';
-import { timerIdentities } from './livesnap-queues.js';
-import { reflectionBacking } from './livesnap-glyph.js';
-import { extendedPromptKey, engravingCommandBytes, terrainBuilderExtension, trapSettingExtension, travelCursorExtension } from './livesnap-context.js';
-import { literalStatusExtension, moreKeyExtension, combinationRecallExtension, overlapRowExtension, statusRuleBytesExtension, inactiveMessageRowExtension, displayedGoldExtension, displayedPowerExtension, mapTtyExtension, statusHighlightsExtension } from './livesnap-presentation.js';
-import { directionBinding, viDirections, keypadDirections, bindingOrderExtension, bindingBytesExtension, soundOptionExtension, rulePatternExtensions, coveredBindingsExtension, configOptionsExtension, crashOptionsExtension, ttyOptionsExtension, mapOptionsExtension, wizardOptionFields, wizardOptionsExtension } from './livesnap-options.js';
-import { menuPatternBytesExtension } from './livesnap-menu-options.js';
-import { mapDescriptionExtension } from './map-descriptions.js';
-import { cemeteryBytesExtension, engravingBytesExtension, validateEngravingBytes } from './livesnap-level.js';
-import { customerNameBytes, monsterNameBytes, objectNameBytes, saddleHistory } from './livesnap-entities.js';
-import { absentAttachment } from './livesnap-regions.js';
+import { directionBinding, viDirections, keypadDirections, wizardOptionFields } from './livesnap-options.js';
+import { validateEngravingBytes } from './livesnap-level.js';
 import schema from '../../phase2/state/livesnap.schema.json' with {type:'json'};
 import ruleset from '../../phase2/state/nethack-5.0.0.json' with {type:'json'};
 
-const optionalTtyExtensions = [literalStatusExtension, moreKeyExtension, combinationRecallExtension, overlapRowExtension, menuPatternBytesExtension, statusRuleBytesExtension, inactiveMessageRowExtension, statusHighlightsExtension, displayedGoldExtension, displayedPowerExtension, mapTtyExtension];
+const supported = new Set(Object.values(snap));
+const globalOnly = [snap.timerIds, snap.killerBytes, snap.stylusBytes, snap.bindingBytes,
+    snap.messagePattern, snap.pickupPattern, snap.fruitBytes, snap.wishBytes, snap.messageBytes,
+    snap.annotationBytes, snap.typeBytes, snap.alignmentCache, snap.emptyExtras, snap.pendingRegions,
+    snap.overviewFallback];
+const optionalTtyExtensions = [snap.statusLiterals, snap.moreKey, snap.recall, snap.overlapRow, snap.menuPatternBytes, snap.statusBytes, snap.inactiveRow, snap.statusHighlights, snap.displayedGold, snap.displayedPower, snap.ttyMap];
 const {objectWornMask, monsterAggregateFlags} = ruleset.bitsets;
 const objectMask = BigInt(objectWornMask.allowedMask);
 const maskFor = names => objectWornMask.flags.reduce((mask, flag) =>
@@ -182,7 +178,7 @@ function compile(types = []) {
 }
 let standard, lastModuleSchema;
 export function validateDocuments(manifest, global, levels, presentation, privateLevelSchemas) {
-    const modules=global.extensions?.['ai.mazesofmenace.phase2.modules.v1'];
+    const modules=global.extensions?.[snap.modules];
     let checks;
     if (modules) {
         const types=groups.map(group=>modules[group+'Types']??[]), key=JSON.stringify(types);
@@ -270,26 +266,31 @@ export function validateReferences(manifest,parts) {
     for(const timer of Object.values(parts.global.entities.timers??{}))
         if(timer.kind==='level' && !onMap(timer.target.position))invalid('timer position '+timer.id);
     function checkKitExtensionOwner(value,owner,part) {
-        if (Object.hasOwn(value,absentAttachment)) {
-            const state=value[absentAttachment], id=state?.monster;
+        if (Object.hasOwn(value,snap.absentMonster)) {
+            const state=value[snap.absentMonster], id=state?.monster;
             if (part.entities?.regions?.[owner.id]!==owner || owner.attachment.kind!=='none'
                 || typeof id!=='string' || !/^monster:[1-9]\d*$/.test(id) || Number(id.slice(8))>0xffffffff
                 || Object.keys(state).length!==1 || Object.values(parts).some(p=>p.entities?.monsters?.[id]))
                 invalid('absent region monster');
         }
-        if (Object.hasOwn(value,timerIdentities) && owner!==global)
-            invalid('timer identity aliases owner');
-        if (Object.hasOwn(value,killerBytesExtension) && owner!==global)
-            invalid('killer name bytes owner');
-        if(Object.hasOwn(value,extendedPromptKey)){
-            const state=value[extendedPromptKey],byte=state?.byte;
+        for (const key of Object.keys(value)) {
+            if (!supported.has(key)) {
+                if (owner !== manifest || manifest.requirements?.includes(key)) invalid('unsupported extension ' + key);
+                continue;
+            }
+            if (owner === manifest) invalid('manifest extension owner');
+            if (optionalTtyExtensions.includes(key)) {
+                if (owner !== parts.presentation) invalid('tty presentation owner');
+            } else requirements.add(key);
+        }
+        if (owner !== global && globalOnly.some(key => Object.hasOwn(value,key))) invalid('global extension owner');
+        if(Object.hasOwn(value,snap.promptKey)){
+            const state=value[snap.promptKey],byte=state?.byte;
             if(owner!==global || !Number.isInteger(byte) || byte<0 || byte>255 || Object.keys(state).length!==1)
                 invalid('extended command prompt key');
         }
-        if (Object.hasOwn(value,engravingCommandBytes) && owner!==global)
-            invalid('engraving command bytes owner');
-        if (Object.hasOwn(value,trapSettingExtension)) {
-            const setting=value[trapSettingExtension], id=setting?.object;
+        if (Object.hasOwn(value,snap.trapSetting)) {
+            const setting=value[snap.trapSetting], id=setting?.object;
             const tool=global.entities.objects?.[id] ?? parts[manifest.currentLevel].entities.objects?.[id];
             if (owner!==global || typeof id!=='string' || (tool?.type!=='beartrap' && tool?.type!=='land mine')
                 || !Array.isArray(setting.position) || setting.position.length!==2 || !setting.position.every(Number.isInteger)
@@ -298,23 +299,19 @@ export function validateReferences(manifest,parts) {
                 || Object.keys(setting).length!==4)
                 invalid('trap-setting state');
         }
-        if (Object.hasOwn(value,terrainBuilderExtension)) {
-            const flags=value[terrainBuilderExtension];
+        if (Object.hasOwn(value,snap.terrain)) {
+            const flags=value[snap.terrain];
             if (owner!==global || typeof flags?.initialized!=='boolean' || typeof flags.icedPools!=='boolean'
                 || Object.keys(flags).length!==2)
                 invalid('terrain placement flags');
         }
-        if (Object.hasOwn(value,travelCursorExtension)) {
-            const cursor=value[travelCursorExtension];
+        if (Object.hasOwn(value,snap.travelCursor)) {
+            const cursor=value[snap.travelCursor];
             if (owner!==global || typeof cursor?.active!=='boolean' || Object.keys(cursor).length!==1)
                 invalid('travel cursor');
         }
-        if (owner!==parts.presentation && optionalTtyExtensions.some(key=>Object.hasOwn(value,key)))
-            invalid('tty presentation owner');
-        if(owner!==global && (Object.hasOwn(value,bindingBytesExtension) || Object.hasOwn(value,rulePatternExtensions.messageRules) || Object.hasOwn(value,rulePatternExtensions.autopickupExceptions)))
-            invalid('rule pattern owner');
-        if (Object.hasOwn(value,bindingOrderExtension)) {
-            const state=value[bindingOrderExtension], stock=state?.stock, moved=state?.moved;
+        if (Object.hasOwn(value,snap.bindingOrder)) {
+            const state=value[snap.bindingOrder], stock=state?.stock, moved=state?.moved;
             const compact=state?.missing && Object.keys(state).length===1, keys=compact?state.missing:state?.keys;
             if(owner!==global || !Array.isArray(keys)
                 || Object.keys(state).some(key=>!['keys','stock','moved','missing'].includes(key))
@@ -323,8 +320,8 @@ export function validateReferences(manifest,parts) {
                 || keys.some(key=>!Number.isInteger(key) || key<1 || key>255))
                 invalid('binding order');
         }
-        if (Object.hasOwn(value,coveredBindingsExtension)) {
-            const state=value[coveredBindingsExtension], layouts=['vi','vi swapped y/z','keypad','phone digit','pc meta-0','space'];
+        if (Object.hasOwn(value,snap.covered)) {
+            const state=value[snap.covered], layouts=['vi','vi swapped y/z','keypad','phone digit','pc meta-0','space'];
             if(owner!==global || !state || !Object.keys(state).length || !Object.entries(state).every(([kind,rows])=>
                 ['covered','released','backups','assignments'].includes(kind) && Array.isArray(rows) && rows.length && rows.every((r,i)=>{
                     if(!r || !Number.isInteger(r.byte) || r.byte<1 || r.byte>255 || (i && rows[i-1].byte>=r.byte)
@@ -336,8 +333,8 @@ export function validateReferences(manifest,parts) {
                 })) || state.covered?.some(c=>state.released?.some(r=>r.byte===c.byte && (!c.swapped || r.original!==undefined))))
                 invalid('covered bindings');
         }
-        if (Object.hasOwn(value,configOptionsExtension)) {
-            const state=value[configOptionsExtension], names=state?.names;
+        if (Object.hasOwn(value,snap.configOptions)) {
+            const state=value[snap.configOptions], names=state?.names;
             if (owner!==global || !Array.isArray(names) ||
                 (Object.hasOwn(state,'parsed') && state.parsed!==true) ||
                 (Object.hasOwn(state,'initial') && typeof state.initial!=='boolean') ||
@@ -347,8 +344,8 @@ export function validateReferences(manifest,parts) {
                 !names.every(name=>typeof name==='string') || new Set(names).size!==names.length)
                 invalid('configured options');
         }
-        if (Object.hasOwn(value,crashOptionsExtension)) {
-            const state=value[crashOptionsExtension];
+        if (Object.hasOwn(value,snap.crashOptions)) {
+            const state=value[snap.crashOptions];
             if (owner!==global || !state || typeof state!=='object' || !Object.keys(state).length)
                 invalid('crash options');
             for (const [key,v] of Object.entries(state)) {
@@ -359,61 +356,59 @@ export function validateReferences(manifest,parts) {
                 invalid('crash options');
             }
         }
-        if (Object.hasOwn(value,soundOptionExtension)) {
-            const state=value[soundOptionExtension];
+        if (Object.hasOwn(value,snap.soundOption)) {
+            const state=value[snap.soundOption];
             if(owner!==global || typeof state?.enabled!=='boolean' || Object.keys(state).length!==1)
                 invalid('sound option');
         }
-        if (Object.hasOwn(value,ttyOptionsExtension)) {
-            const state = value[ttyOptionsExtension];
+        if (Object.hasOwn(value,snap.ttyOptions)) {
+            const state = value[snap.ttyOptions];
             if (owner !== global || typeof state?.nullPadding !== 'boolean' || Object.keys(state).length !== 1)
                 invalid('tty options');
         }
-        if (Object.hasOwn(value,mapOptionsExtension)) {
-            const state=value[mapOptionsExtension];
+        if (Object.hasOwn(value,snap.mapOptions)) {
+            const state=value[snap.mapOptions];
             const required=['backgroundColors','pendingRedraw','pendingGlyphReset'];
             const allowed=[...required,'guiColor','wrapText','asciiMap','tiledMap'];
             if (owner!==global || !state || !required.every(k=>Object.hasOwn(state,k))
                 || !Object.entries(state).every(([k,v])=>allowed.includes(k) && typeof v==='boolean'))
                 invalid('map options');
         }
-        if (Object.hasOwn(value,wizardOptionsExtension)) {
-            const flags = value[wizardOptionsExtension];
+        if (Object.hasOwn(value,snap.wizardOptions)) {
+            const flags = value[snap.wizardOptions];
             if (owner!==global || !global.gameplayFlags.debugMode || !flags || typeof flags!=='object' || Array.isArray(flags)
                 || !Object.keys(flags).length || !Object.entries(flags).every(([k,v])=>Object.hasOwn(wizardOptionFields,k) && typeof v==='boolean'))
                 invalid('wizard options');
         }
-        if (Object.hasOwn(value,pendingTransferExtension) && owner!==global)
+        if (Object.hasOwn(value,snap.transfer) && owner!==global)
             invalid('pending hero transfer owner');
-        if (Object.hasOwn(value,'ai.mazesofmenace.phase2.modules.v1') && owner!==global)
+        if (Object.hasOwn(value,snap.modules) && owner!==global)
             invalid('module extension owner');
-        if (Object.hasOwn(value,reflectionBacking) && (owner!==parts[manifest.currentLevel]
-            || !global.extensions?.['ai.mazesofmenace.phase2.modules.v1']))
+        if (Object.hasOwn(value,snap.reflection) && (owner!==parts[manifest.currentLevel]
+            || !global.extensions?.[snap.modules]))
             invalid('reflection backing owner');
-        if (Object.hasOwn(value,cemeteryBytesExtension) && owner!==global && (owner!==part || owner.format!=='nethack-livesnap-level-1'))
+        if (Object.hasOwn(value,snap.cemeteryBytes) && owner!==global && (owner!==part || owner.format!=='nethack-livesnap-level-1'))
             invalid('cemetery text bytes owner');
-        if (Object.hasOwn(value,mapDescriptionExtension) && (owner!==part || owner.format!=='nethack-livesnap-level-1'))
+        if (Object.hasOwn(value,snap.descriptions) && (owner!==part || owner.format!=='nethack-livesnap-level-1'))
             invalid('map description extension owner');
     }
     function visit(part,key,value,owner){
         if(key==='extensions'){
             checkKitExtensionOwner(value,owner,parts[part]);
-            if (Object.hasOwn(value,engravingBytesExtension)) {
+            if (Object.hasOwn(value,snap.engravingBytes)) {
                 if (parts[part].entities?.engravings?.[owner.id]!==owner)
                     invalid('engraving text bytes owner');
                 validateEngravingBytes(owner);
             }
-            if (Object.hasOwn(value,saddleHistory) && parts[part].entities?.objects?.[owner.id]!==owner)
+            if (Object.hasOwn(value,snap.saddleHistory) && parts[part].entities?.objects?.[owner.id]!==owner)
                 invalid('saddle carrier history owner');
-            if (Object.hasOwn(value,objectNameBytes) && parts[part].entities?.objects?.[owner.id]!==owner)
+            if (Object.hasOwn(value,snap.objectBytes) && parts[part].entities?.objects?.[owner.id]!==owner)
                 invalid('object name bytes owner');
-            if (Object.hasOwn(value,customerNameBytes) && !owner.extra?.shopkeeper)
+            if (Object.hasOwn(value,snap.customerBytes) && !owner.extra?.shopkeeper)
                 invalid('shop customer name bytes owner');
-            if ((Object.hasOwn(value,monsterNameBytes) || Object.hasOwn(value,customerNameBytes)) && parts[part].entities?.monsters?.[owner.id]!==owner
+            if ((Object.hasOwn(value,snap.monsterBytes) || Object.hasOwn(value,snap.customerBytes)) && parts[part].entities?.monsters?.[owner.id]!==owner
                 && !Object.values(parts[part].entities?.objects??{}).some(obj=>obj.extra.attachedMonster===owner))
                 invalid('monster name bytes owner');
-            // A reader can restore gameplay without transient tty values.
-            for (const k of Object.keys(value)) if (!optionalTtyExtensions.includes(k)) requirements.add(k);
             return; // Extension payloads own their internal identifiers.
         }
         if(Object.hasOwn(value,'$ref')){

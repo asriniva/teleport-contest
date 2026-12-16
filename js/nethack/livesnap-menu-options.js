@@ -1,8 +1,7 @@
+import * as snap from './livesnap-extensions.js';
 import { decodeNativeText, encodeNativeText, gameGlobals } from './livesnap-state.js';
 
 const objectSymbols=['none','headers','entries','headers and entries','entries without headers','headers or entries'];
-
-export const menuPatternBytesExtension='org.nethack.menu-pattern-bytes';
 
 export function savePattern(bytes,extensions,extension,index) {
     const pattern=decodeNativeText(bytes);
@@ -52,7 +51,7 @@ export function transferMenuOptions(env, display, writing, extensions) {
             rules.push({bytes:env.memory.readString(rule.origstr),colorSpec:nameOf('color',rule.color)+attr});
         }
         if(rules.length)display.menuColorRules=rules.reverse().map(({bytes,colorSpec},index)=>
-            ({pattern:savePattern(bytes,extensions,menuPatternBytesExtension,index),colorSpec}));
+            ({pattern:savePattern(bytes,extensions,snap.menuPatternBytes,index),colorSpec}));
         return;
     }
     const symbols=objectSymbols.indexOf(display.menuObjectSymbols??'entries without headers');
@@ -70,7 +69,7 @@ export function transferMenuOptions(env, display, writing, extensions) {
     }
     // free_menu_coloring also destroys the separate color-selection menu's rules.
     while(menu.menu_colorings)call('free_one_menu_coloring',0);
-    const rules=display.menuColorRules??[], spellings=patternSpellings(rules,extensions,menuPatternBytesExtension);
+    const rules=display.menuColorRules??[], spellings=patternSpellings(rules,extensions,snap.menuPatternBytes);
     for(const [index,{pattern,colorSpec}] of rules.entries()){
         const [colorName,attribute='none',extra]=colorSpec.split('&');
         if(extra!==undefined || pattern.includes('\0') || !call('add_menu_coloring_parsed',env.services.literal(spellings?.get(index)??encodeNativeText(pattern)),

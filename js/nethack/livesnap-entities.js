@@ -1,3 +1,4 @@
+import * as snap from './livesnap-extensions.js';
 import { createNativeRecordViews } from './native/record-views.js';
 import { nativeSpelling } from './livesnap-world.js';
 import { readSavedTerrain, writeSavedTerrain } from './livesnap-level.js';
@@ -35,11 +36,6 @@ const where = ['free','floor','contained','hero-inventory','monster-inventory','
 const equipmentRef = id => ({ $ref: '#/entities/objects/' + id });
 const objId = node => 'object:' + node.o_id;
 const monId = node => 'monster:' + node.m_id;
-export const emptyExtrasExtension = 'org.nethack.empty-entity-extras';
-export const monsterNameBytes = 'org.nethack.monster-name-bytes';
-export const objectNameBytes = 'org.nethack.object-name-bytes';
-export const customerNameBytes = 'org.nethack.shop-customer-name-bytes';
-export const saddleHistory = 'org.nethack.saddle-carrier-history';
 function numericId(id, prefix) {
     if (!new RegExp('^' + prefix + ':[1-9][0-9]*$').test(id)) invalidState('entity ID ' + id);
     const number = Number(id.slice(prefix.length + 1));
@@ -165,7 +161,7 @@ function objectState(env, c, row, placement, writing, commandContext) {
         const named = extra.givenName != null;
         if (row.nameSource !== (named ? row.artifact ? 'artifact' : row.ghostly ? 'bones' : 'player' : 'none'))
             unsupported('object name source');
-        const rawNamePointer = givenNameSource(env,row,objectNameBytes,'object name bytes');
+        const rawNamePointer = givenNameSource(env,row,snap.objectBytes,'object name bytes');
         if(named || extra.associatedIdentity || extra.billingWeight || extra.attachedMonster){
             c.oextra=env.memory.calloc(1,env.ctypes.size('struct oextra'));
             if(extra.attachedMonster){
@@ -185,7 +181,7 @@ function objectState(env, c, row, placement, writing, commandContext) {
             monsterState(env,c.oextra.omonst,row.extra.attachedMonster,false,'remnant');
         }
         if(c.oextra?.oname){
-            exportGivenName(env,row,c.oextra.oname,objectNameBytes);
+            exportGivenName(env,row,c.oextra.oname,snap.objectBytes);
             row.nameSource=row.artifact?'artifact':c.ghostly?'bones':'player';
         }
         if(c.oextra?.omid){
@@ -207,7 +203,7 @@ function objectState(env, c, row, placement, writing, commandContext) {
     const toSpecies = placement.toSpecies;
     if (toSpecies && (['corpse','statue','figurine'].includes(kind) || row.species != null ||
         row.tinContents === 'monster' || row.preparation != null || row.leashedMonster || row.novelIndex || row.fromSink ||
-        row.unmodeledState?.corpsenm != null || row.extensions?.[saddleHistory]))
+        row.unmodeledState?.corpsenm != null || row.extensions?.[snap.saddleHistory]))
         unsupported('object state conflicts with species-targeted migration');
     const corpsenm = toSpecies ? (kind === 'egg' || kind === 'tin' ? -1 : 0) : c.corpsenm;
     const residual=(name,value)=>{ (row.unmodeledState??={})[name]=value; };
@@ -303,8 +299,8 @@ function objectState(env, c, row, placement, writing, commandContext) {
     if (writing && (baseType === 'loadstone' || baseType === 'boulder' || (base === row.type && def.class === 'gem'))) c.corpsenm = 0;
     const saddle = baseType === 'saddle' && !toSpecies, migrating = placement.kind === 'migrating';
     const wornBy = saddle && placement.kind === 'monster-inventory' && (c.owornmask & 0x100000n) && placement.monster.$ref;
-    if (writing && Object.hasOwn(row.extensions ?? {}, saddleHistory)) {
-        const history = row.extensions[saddleHistory];
+    if (writing && Object.hasOwn(row.extensions ?? {}, snap.saddleHistory)) {
+        const history = row.extensions[snap.saddleHistory];
         if (!saddle || migrating || !history?.formerCarrier || Object.keys(history).length !== 1 ||
             row.unmodeledState?.corpsenm != null || (wornBy && wornBy !== '#/entities/monsters/' + history.formerCarrier))
             unsupported('saddle carrier history');
@@ -315,7 +311,7 @@ function objectState(env, c, row, placement, writing, commandContext) {
         const formerCarrier = 'monster:' + (c.corpsenm >>> 0);
         if (migrating || c.corpsenm === 0 || (wornBy && wornBy !== '#/entities/monsters/' + formerCarrier))
             residual('corpsenm',c.corpsenm);
-        else (row.extensions??={})[saddleHistory]={formerCarrier};
+        else (row.extensions??={})[snap.saddleHistory]={formerCarrier};
     }
     if (writing) {
         const residue = row.unmodeledState ?? {};
@@ -350,7 +346,7 @@ function monsterExtra(env,c,row,writing,allocate,commandContext){
     }
     const extra=row.extra;
     if(writing){
-        let source=givenNameSource(env,row,monsterNameBytes,'monster name bytes');
+        let source=givenNameSource(env,row,snap.monsterBytes,'monster name bytes');
         if(!source && row.id===commandContext?.startingPet && extra.givenName?.includes('\uFFFD')){
             const G=gameGlobals(env), species=commandContext.startingPetSpecies;
             const name=species==='kitten' ? G('gc').catname
@@ -360,7 +356,7 @@ function monsterExtra(env,c,row,writing,allocate,commandContext){
         }
         if(extra.givenName != null)ensure().mgivenname=importGivenName(env,extra.givenName,source);
     }
-    if(!writing&&c.mextra?.mgivenname)exportGivenName(env,row,c.mextra.mgivenname,monsterNameBytes);
+    if(!writing&&c.mextra?.mgivenname)exportGivenName(env,row,c.mextra.mgivenname,snap.monsterBytes);
     function level(p,r,key){
         if(writing){
             const ledger=savedLedger(env,r[key]);
@@ -449,7 +445,7 @@ function monsterExtra(env,c,row,writing,allocate,commandContext){
             const player = customer ? env.memory.readString(gameGlobals(env)('svp').plname.address) : undefined;
             if(writing){
                 let bytes=nativeSpelling(r[name],player);
-                if(customer) bytes=nativeTextBytes(row,customerNameBytes,'shop customer name bytes',r[name],p[f].length,bytes) ?? bytes;
+                if(customer) bytes=nativeTextBytes(row,snap.customerBytes,'shop customer name bytes',r[name],p[f].length,bytes) ?? bytes;
                 if(bytes.includes('\0'))invalidState(name);
                 if(bytes.length>=p[f].length)throw Error('Shopkeeper name too long');
                 env.memory.writeString(p[f].address,bytes);
@@ -457,7 +453,7 @@ function monsterExtra(env,c,row,writing,allocate,commandContext){
                 const bytes=env.memory.readString(p[f].address);
                 r[name]=decodeNativeText(bytes);
                 if(customer && r[name].includes('\uFFFD') && bytes!==nativeSpelling(r[name],player))
-                    (row.extensions??={})[customerNameBytes]={bytes:Array.from(bytes,ch=>ch.charCodeAt(0))};
+                    (row.extensions??={})[snap.customerBytes]={bytes:Array.from(bytes,ch=>ch.charCodeAt(0))};
             }
         }
         const ptr=env.ctypes.locate('struct eshk',p.address,'bill_p').at;
