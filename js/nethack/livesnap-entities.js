@@ -1,8 +1,7 @@
 import * as snap from './livesnap-extensions.js';
 import { createNativeRecordViews } from './native/record-views.js';
-import { nativeSpelling } from './livesnap-world.js';
 import { readSavedTerrain, writeSavedTerrain } from './livesnap-level.js';
-import { scalars, invalidState, enums, objectTypes, enumIndex, enumKey, gameGlobals, decodeNativeText, encodeNativeText, nativeLevel } from './livesnap-state.js';
+import { nativeSpelling, portableText, textSpelling, scalars, invalidState, enums, objectTypes, enumIndex, enumKey, gameGlobals, decodeNativeText, encodeNativeText, nativeLevel } from './livesnap-state.js';
 
 const losses = ['none', 'other', 'dropped', 'stolen', 'destroyed'];
 const speeds = ['normal', 'slowed', 'fast'];
@@ -53,22 +52,16 @@ function index(labels, value) {
 function unsupported(name) { throw Error('Unsupported Livesnap ' + name); }
 export function nativeTextBytes(row, key, label, name, limit, fallback) {
     if (!Object.hasOwn(row.extensions ?? {},key)) return;
-    const spelling = row.extensions[key], bytes = spelling?.bytes;
-    if (name == null || !Array.isArray(bytes) || Object.keys(spelling).length!==1 || bytes.length < 1 || bytes.length >= limit
-        || !bytes.every(byte=>Number.isInteger(byte) && byte>0 && byte<=255)) unsupported(label);
-    const raw = String.fromCharCode(...bytes);
-    if (decodeNativeText(raw)!==name || raw===(fallback ?? encodeNativeText(name))) unsupported(label);
-    return raw;
+    const spelling = row.extensions[key];
+    if (name == null || !spelling || Object.keys(spelling).length !== 1) unsupported(label);
+    return textSpelling(spelling.bytes,name,limit,fallback) ?? unsupported(label);
 }
 function givenNameSource(env, row, key, label) {
     const raw = nativeTextBytes(row,key,label,row.extra.givenName,63);
     return raw && env.services.literal(raw);
 }
 function exportGivenName(env, row, pointer, key) {
-    const bytes=env.memory.readString(pointer), name=decodeNativeText(bytes);
-    row.extra.givenName=name;
-    if(name.includes('\uFFFD') && bytes!==encodeNativeText(name))
-        (row.extensions??={})[key]={bytes:Array.from(bytes,ch=>ch.charCodeAt(0))};
+    row.extra.givenName=portableText(env.memory.readString(pointer),bytes => (row.extensions??={})[key]={bytes});
 }
 function importGivenName(env, name, source) {
     if (name.includes('\0')) unsupported('given name containing NUL');
@@ -428,9 +421,8 @@ function monsterExtra(env,c,row,writing,allocate,commandContext){
                 env.memory.writeString(p[f].address,bytes);
             }else{
                 const bytes=env.memory.readString(p[f].address);
-                r[name]=decodeNativeText(bytes);
-                if(customer && r[name].includes('\uFFFD') && bytes!==nativeSpelling(r[name],player))
-                    (row.extensions??={})[snap.customerBytes]={bytes:Array.from(bytes,ch=>ch.charCodeAt(0))};
+                r[name]=customer ? portableText(bytes,raw => (row.extensions??={})[snap.customerBytes]={bytes:raw},player)
+                    : decodeNativeText(bytes);
             }
         }
         const ptr=env.ctypes.locate('struct eshk',p.address,'bill_p').at;
@@ -773,10 +765,7 @@ export function writeEntities(env, saved, levelPart) {
             if(!row || (placements.length && !placements.includes(row.placement)))throw Error('Invalid monster owner '+id);
             mon.minvent=objectChain(row.inventory,'monster-inventory',part,mon,id);
             if(row.wielded)mon.mw=lookup(objects,row.wielded.$ref.split('/').at(-1));
-            if(id===steed){
-                if(part!==levelPart || row.placement!=='floor' || mon.mx!==global.hero.position[0] || mon.my!==global.hero.position[1])
-                    invalidState('steed placement '+id);
-            } else if(row.placement==='floor')level.monsters[mon.mx][mon.my]=mon;
+            if(id!==steed && row.placement==='floor')level.monsters[mon.mx][mon.my]=mon;
             if(part===levelPart){
                 if(row.placement==='deleted')globals('iflags').purge_monsters++;
                 globals('gp').pending_terrain_effects|=Number(mon.mstate)&0x70000000;

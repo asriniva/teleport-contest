@@ -1,6 +1,6 @@
 import * as snap from './livesnap-extensions.js';
 import { commandName, commandLookup } from './livesnap-options.js';
-import { engravingTypes, scalars, invalidState, decodeNativeText, encodeNativeText, enumIndex, enumKey, enums, gameGlobals } from './livesnap-state.js';
+import { engravingTypes, scalars, invalidState, portableText, encodeNativeText, enumIndex, enumKey, enums, gameGlobals } from './livesnap-state.js';
 import { nativeTextBytes, typeIndex, typeKey } from './livesnap-entities.js';
 import { hungerCategories } from './livesnap-hero.js';
 
@@ -130,13 +130,11 @@ export function readContext(env, extensions = {}, history, dungeon, globalEntiti
     const engravingText = text(engr.text);
     const out={jingle:text(c.jingle),heroMovesThisCycle:true,
         digging:{position:coord(dig.pos)},tin:{},spellbook:{},meal:{},takeoff:{verb:text(c.takeoff.disrobing)},
-        engraving:{text:decodeNativeText(engravingText),type:engravingTypes[engr.type],
+        engraving:{text:portableText(engravingText,bytes => extensions[snap.stylusBytes]={bytes}),type:engravingTypes[engr.type],
             position:coord(engr.pos),nextCharacterIndex:engr.nextc?Number(engr.nextc)-engr.text.address:0},
         warningTarget:{},polearm:{},splitObjects:{},tribute:{},novel:{passageCount:c.novel.count},achievementTracking:{},
         lifeLists:{},
         lastHitPosition:coord(b.bhitpos),inventoryLetterCursor:G('gl').lastinvnr};
-    if (out.engraving.text.includes('\uFFFD') && encodeNativeText(out.engraving.text) !== engravingText)
-        extensions[snap.stylusBytes] = {bytes:Array.from(engravingText, ch => ch.charCodeAt(0))};
     transferContextFields(env,G,c,out,false);
     const iFlags=G('iflags');
     if(iFlags.travelcc.x)out.rememberedTravelTarget=coord(iFlags.travelcc);

@@ -1,13 +1,12 @@
 import * as snap from './livesnap-extensions.js';
-import { decodeNativeText, encodeNativeText, gameGlobals } from './livesnap-state.js';
+import { portableText, textSpelling, encodeNativeText, gameGlobals } from './livesnap-state.js';
 
 const objectSymbols=['none','headers','entries','headers and entries','entries without headers','headers or entries'];
 
 export function savePattern(bytes,extensions,extension,index) {
-    const pattern=decodeNativeText(bytes);
-    if(extensions && pattern.includes('\uFFFD') && bytes!==encodeNativeText(pattern))
-        (extensions[extension]??={})[index]=Array.from(bytes,c=>c.charCodeAt(0));
-    return pattern;
+    return portableText(bytes, raw => {
+        if (extensions) (extensions[extension]??={})[index]=raw;
+    });
 }
 
 export function patternSpellings(rules,extensions,extension,field='pattern') {
@@ -17,10 +16,9 @@ export function patternSpellings(rules,extensions,extension,field='pattern') {
     if(!raw || typeof raw!=='object' || Array.isArray(raw) || !Object.keys(raw).length)
         throw Error('Invalid rule pattern bytes');
     for(const [key,bytes] of Object.entries(raw)){
-        if(!/^(0|[1-9][0-9]*)$/.test(key) || !rules[key] || !Array.isArray(bytes) || !bytes.length ||
-            !bytes.every(b=>Number.isInteger(b) && b>0 && b<=255))throw Error('Invalid rule pattern bytes');
-        const text=bytes.map(b=>String.fromCharCode(b)).join(''), pattern=field===null ? rules[key] : rules[key][field];
-        if(decodeNativeText(text)!==pattern || text===encodeNativeText(pattern))throw Error('Invalid rule pattern bytes');
+        const entry=/^(0|[1-9][0-9]*)$/.test(key) && rules[key];
+        const text=entry && textSpelling(bytes,field===null ? entry : entry[field]);
+        if(!text)throw Error('Invalid rule pattern bytes');
         spellings.set(Number(key),text);
     }
     return spellings;

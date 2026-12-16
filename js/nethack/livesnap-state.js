@@ -56,6 +56,26 @@ export function encodeNativeText(text) {
     return Array.from(utf8Encoder.encode(text), b => String.fromCharCode(b)).join('');
 }
 
+// A launch spelling can already reproduce a truncated native UTF-8 string.
+export function nativeSpelling(name, original) {
+    return original !== undefined && decodeNativeText(original) === name ? original : encodeNativeText(name);
+}
+
+// Preserve bytes only when the decoded text loses the original spelling.
+export function portableText(raw, store, original) {
+    const text = decodeNativeText(raw);
+    if (text.includes('\uFFFD') && raw !== nativeSpelling(text,original))
+        store(Array.from(raw,c=>c.charCodeAt(0)));
+    return text;
+}
+
+export function textSpelling(bytes, text, limit = Infinity, fallback) {
+    if (!Array.isArray(bytes) || !bytes.length || bytes.length >= limit) return;
+    for (const b of bytes) if (!Number.isInteger(b) || b < 1 || b > 255) return;
+    const raw = bytes.map(b=>String.fromCharCode(b)).join('');
+    if (decodeNativeText(raw) === text && raw !== (fallback ?? encodeNativeText(text))) return raw;
+}
+
 export function enumKey(group, index) {
     const row = enumTables[group].byIndex.get(Number(index));
     if (!row) throw Error(`Unknown ${group} value ${index}`);

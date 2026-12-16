@@ -2,7 +2,7 @@ import * as snap from './livesnap-extensions.js';
 // World tables which remain mutable after NetHack initializes its ruleset.
 import { createNativeRecordViews } from './native/record-views.js';
 import { readCemetery, writeCemetery } from './livesnap-level.js';
-import { scalars, gameGlobals, scalarFields, invalidState, enums, objectTypes, enumKey, enumIndex, decodeNativeText, encodeNativeText, nativeLevel } from './livesnap-state.js';
+import { nativeSpelling, portableText, scalars, gameGlobals, scalarFields, invalidState, enums, objectTypes, enumKey, enumIndex, decodeNativeText, encodeNativeText, nativeLevel } from './livesnap-state.js';
 
 const objectSlots = [...enums.object, ...enums.objectAppearance].sort((a,b) => a.cIndex-b.cIndex);
 const spellDirections = ['not applicable','non-directional','immediate','ray'];
@@ -46,11 +46,6 @@ export function transferVitality(environment,vitals,progress,knowledge,writing) 
     }
 }
 
-// A launch spelling can already reproduce a truncated native UTF-8 string.
-export function nativeSpelling(name, original) {
-    return original !== undefined && decodeNativeText(original) === name ? original : encodeNativeText(name);
-}
-
 export function transferWorld(environment, saved, extensions) {
     const { ctypes, memory, requireGlobal } = environment;
     const views = createNativeRecordViews(environment);
@@ -66,10 +61,7 @@ export function transferWorld(environment, saved, extensions) {
     const {knowledge, progress, staticOverlays: overlays, dungeon} = world;
     const text = p => p ? memory.readString(Number(p.address ?? p)) : '';
     function portableName(extension,key,bytes,original) {
-        const name=decodeNativeText(bytes);
-        if (name.includes('\uFFFD') && bytes!==nativeSpelling(name,original))
-            (extensions[extension] ??= {})[key]=Array.from(bytes,ch=>ch.charCodeAt(0));
-        return name;
+        return portableText(bytes, raw => (extensions[extension] ??= {})[key]=raw, original);
     }
     const readChar = n => n ? String.fromCharCode(n & 255) : '';
     const bonesByte = key => {

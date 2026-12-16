@@ -1,7 +1,7 @@
 import * as snap from './livesnap-extensions.js';
 import { readBubbles } from './livesnap-bubbles.js';
 import { readRegions } from './livesnap-regions.js';
-import { engravingTypes, defs, scalars, writeNumber, invalid, decodeNativeText, encodeNativeText, enums, enumIndex, enumKey, gameGlobals, nativeLevel } from './livesnap-state.js';
+import { engravingTypes, defs, scalars, writeNumber, invalid, portableText, textSpelling, encodeNativeText, enums, enumIndex, enumKey, gameGlobals, nativeLevel } from './livesnap-state.js';
 import { glyphRecord, glyphNumber } from './livesnap-glyph.js';
 import { createNativeRecordViews } from './native/record-views.js';
 
@@ -18,10 +18,7 @@ export function validateEngravingBytes(row) {
         invalid('engraving text bytes');
     for (const [key,bytes] of Object.entries(fields)) {
         if ((!visibleTextKeys.includes(key) && !recoverableTextKeys.includes(key)) || typeof row[key] !== 'string'
-            || !Array.isArray(bytes) || !bytes.every(b=>Number.isInteger(b) && b>0 && b<=255))
-            invalid('engraving text bytes');
-        const raw = engravingText(row,key);
-        if (decodeNativeText(raw)!==row[key] || encodeNativeText(row[key])===raw)
+            || !textSpelling(bytes,row[key]))
             invalid('engraving text bytes');
     }
     for (const [i,key] of recoverableTextKeys.entries())
@@ -29,9 +26,7 @@ export function validateEngravingBytes(row) {
             throw TypeError('Invalid recoverable engraving text '+row.id);
 }
 function recordEngravingText(row,key,raw) {
-    const value = row[key] = decodeNativeText(raw);
-    if (value.includes('\uFFFD') && encodeNativeText(value)!==raw)
-        ((row.extensions??={})[snap.engravingBytes]??={})[key]=Array.from(raw,ch=>ch.charCodeAt(0));
+    row[key]=portableText(raw, bytes => ((row.extensions??={})[snap.engravingBytes]??={})[key]=bytes);
 }
 
 const terrainFields=new Set(), formats=[];
@@ -199,9 +194,7 @@ export function readCemetery(env,head,extensions,id){
         const row={deathDatetime:env.memory.readString(p.when.address),position:[p.frpx,p.frpy],...(p.bonesknown&&{known:true})};
         for(const [key,field] of [['who',p.who],['deathReason',p.how]]){
             const raw=env.memory.readString(field.address);
-            row[key]=decodeNativeText(raw);
-            if(row[key].includes('\uFFFD') && encodeNativeText(row[key])!==raw)
-                (extensions[snap.cemeteryBytes]??={})[id+':'+entries.length+':'+key]=Array.from(raw,ch=>ch.charCodeAt(0));
+            row[key]=portableText(raw, bytes => (extensions[snap.cemeteryBytes]??={})[id+':'+entries.length+':'+key]=bytes);
         }
         entries.push(row);
     }

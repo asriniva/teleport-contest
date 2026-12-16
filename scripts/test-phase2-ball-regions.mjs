@@ -100,6 +100,14 @@ try {
     while (observation.phase === 'prompt') observation = await session.step(' ');
     const swallowed = await session.exportLivesnap(), hero = swallowed.game.parts.global.hero;
     assert.equal(hero.swallowing.active,true);
+    const misplaced = structuredClone(swallowed), rider = misplaced.game.parts.global.hero;
+    const id = rider.swallowing.stuckTo.$ref.split('/').at(-1);
+    const monster = misplaced.game.parts[rider.level].entities.monsters[id];
+    monster.position = [x+1,y];
+    await assert.rejects(importLivesnap(misplaced), /swallower placement/);
+    monster.position = [...rider.position];
+    rider.riding.steed = rider.swallowing.stuckTo;
+    await assert.rejects(importLivesnap(misplaced), /mounted while swallowed/);
     const {program} = launch(()=>32);
     restoreLivesnap(program,validateLivesnap(swallowed),swallowed);
     const env = program.environment, G = gameGlobals(env);

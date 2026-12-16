@@ -9,13 +9,13 @@ import { transferCallbacks } from './livesnap-callbacks.js';
 import { installNativeTypes } from './extension-types.js';
 import { installMapDescriptions } from './map-descriptions.js';
 import { createNativeRecordViews } from './native/record-views.js';
-import { ruleset, scalars, invalid, sameJson, decodeNativeText, encodeNativeText, delayedShapeChanges, enumIndex, enums, gameGlobals, writeRng, reservedLuaStream, nativeLevel } from './livesnap-state.js';
+import { nativeSpelling, textSpelling, ruleset, scalars, invalid, sameJson, decodeNativeText, encodeNativeText, delayedShapeChanges, enumIndex, enums, gameGlobals, writeRng, reservedLuaStream, nativeLevel } from './livesnap-state.js';
 import { rect, roomFields, stairFields, writeLevelFeatures, writeMap } from './livesnap-level.js';
 import { transferHero } from './livesnap-hero.js';
 import { initialThreeLineClip, restoreUtf8Shadow, writeDisplayFlags, writePresentation } from './livesnap-presentation.js';
 import { menuToggles, writeCrashOptions, wizardOptionFields, writeOptions } from './livesnap-options.js';
 import { writeContext } from './livesnap-context.js';
-import { nativeSpelling, transferWorld } from './livesnap-world.js';
+import { transferWorld } from './livesnap-world.js';
 import { documentChecks, validateReferences } from './livesnap-validation.js';
 import { installQueues, validateQueues } from './livesnap-queues.js';
 import { writeEntities } from './livesnap-entities.js';
@@ -318,13 +318,10 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
                     else if (id==='repeatSuppressionMessage') name=global.history.repeatSuppressionMessage;
                     limit=entry?.[1]==='gameLog' ? 512 : id==='repeatSuppressionMessage' ? 256 : 300;
                 }
+                // Fruit and farlook use context-dependent spellings checked during restore.
+                const contextual = fruit || (key===snap.messageBytes && name?.startsWith?.('\uFFFD        '));
                 check(typeof name==='string' && name.includes('\uFFFD') && !name.includes('\0')
-                    && Array.isArray(bytes) && bytes.length>0 && bytes.length<limit
-                    && bytes.every(n=>Number.isInteger(n) && n>0 && n<=255), label);
-                const native=String.fromCharCode(...bytes);
-                // A literal U+FFFD can have the same spelling as a decoded farlook glyph.
-                check(decodeNativeText(native)===name && (fruit || native!==encodeNativeText(name)
-                    || (key===snap.messageBytes && name.startsWith('\uFFFD        '))), label);
+                    && textSpelling(bytes,name,limit,contextual ? '' : undefined), label);
             }
         }
         if (own(part.extensions ?? {}, snap.alignmentCache)) {

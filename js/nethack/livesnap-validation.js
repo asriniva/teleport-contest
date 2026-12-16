@@ -1,5 +1,5 @@
 import * as snap from './livesnap-extensions.js';
-import { ruleset, defs, invalid } from './livesnap-state.js';
+import { ruleset, defs, invalid, sameJson } from './livesnap-state.js';
 // Compile the assertions actually used by the version-1 interchange schema.
 // The supplied module catalogue extends object and monster enums by base type.
 import { directionBinding, viDirections, keypadDirections, wizardOptionFields } from './livesnap-options.js';
@@ -22,8 +22,19 @@ const punishmentMask = ballBit | chainBit;
 const weaponBit = maskFor(['primary weapon']), monsterMask = maskFor(monsterAggregateFlags);
 const equipmentMask = heroMask | monsterMask;
 
-function validateHero(hero, objects, travel) {
-    if (hero.swallowing.active && !hero.swallowing.stuckTo) invalid('missing swallower');
+function validateHero(hero, parts, travel) {
+    const {objects} = parts.global.entities;
+    const {active, stuckTo} = hero.swallowing, steed = hero.riding.steed;
+    if (active && !stuckTo) invalid('missing swallower');
+    if (active && steed) invalid('mounted while swallowed');
+    // Ordinary grabs can be adjacent. Engulfing puts both actors on one square.
+    const sharedSquare = active ? stuckTo : steed;
+    if (sharedSquare) {
+        const [level,id] = sharedSquare.$ref.split('#/entities/monsters/');
+        const monster = parts[level]?.entities.monsters?.[id];
+        if (level !== hero.level || monster?.placement !== 'floor' || !sameJson(monster.position,hero.position))
+            invalid(active ? 'swallower placement' : 'steed placement');
+    }
     const {reserved1, reserved2, reserved3, reserved4} = hero.conduct;
     if (reserved1 < 0) invalid('negative undo count');
     if (reserved2 || reserved3 || reserved4) invalid('reserved conduct counter');
@@ -233,8 +244,8 @@ export function validateReferences(manifest,parts) {
     checkFruit(global.tutorial?.suspension?.hero.polymorph.appearance?.fruit);
     for (const memory of Object.values(global.knowledge.levelOverview ?? {})) validateCemetery(memory.finalRestingPlaces);
     validateBoundaryStreams(global.rng.boundaryReseeding);
-    validateHero(global.hero, global.entities.objects, global.commandContext.travel);
-    if (global.tutorial?.suspension) validateHero(global.tutorial.suspension.hero, global.entities.objects, false);
+    validateHero(global.hero, parts, global.commandContext.travel);
+    if (global.tutorial?.suspension) validateHero(global.tutorial.suspension.hero, parts, false);
     const punishment = global.hero.punishment, attached = new Set();
     if (Boolean(punishment.ball) !== Boolean(punishment.chain)) throw TypeError('Incomplete Livesnap punishment');
     for (const [slot,type,bit] of [['ball','heavy iron ball',ballBit],['chain','iron chain',chainBit]]) {
@@ -287,16 +298,16 @@ export function validateReferences(manifest,parts) {
                 || Object.keys(setting).length!==4)
                 invalid('trap-setting state');
         }
-        if (Object.hasOwn(value,snap.terrain)) {
-            const flags=value[snap.terrain];
-            if (owner!==global || typeof flags?.initialized!=='boolean' || typeof flags.icedPools!=='boolean'
-                || Object.keys(flags).length!==2)
-                invalid('terrain placement flags');
-        }
-        if (Object.hasOwn(value,snap.travelCursor)) {
-            const cursor=value[snap.travelCursor];
-            if (owner!==global || typeof cursor?.active!=='boolean' || Object.keys(cursor).length!==1)
-                invalid('travel cursor');
+        for (const [key,label,...fields] of [
+            [snap.terrain,'terrain placement flags','initialized','icedPools'],
+            [snap.travelCursor,'travel cursor','active'],
+            [snap.soundOption,'sound option','enabled'],
+            [snap.ttyOptions,'tty options','nullPadding'],
+        ]) {
+            if (!Object.hasOwn(value,key)) continue;
+            const state = value[key];
+            if (owner !== global || !fields.every(k => typeof state?.[k] === 'boolean')
+                || Object.keys(state).length !== fields.length) invalid(label);
         }
         if (Object.hasOwn(value,snap.bindingOrder)) {
             const state=value[snap.bindingOrder], stock=state?.stock, moved=state?.moved;
@@ -343,16 +354,6 @@ export function validateReferences(manifest,parts) {
                     (v===null || (typeof v==='string' && v.length<=128 && !/[^\x01-\xff]/.test(v)))) continue;
                 invalid('crash options');
             }
-        }
-        if (Object.hasOwn(value,snap.soundOption)) {
-            const state=value[snap.soundOption];
-            if(owner!==global || typeof state?.enabled!=='boolean' || Object.keys(state).length!==1)
-                invalid('sound option');
-        }
-        if (Object.hasOwn(value,snap.ttyOptions)) {
-            const state = value[snap.ttyOptions];
-            if (owner !== global || typeof state?.nullPadding !== 'boolean' || Object.keys(state).length !== 1)
-                invalid('tty options');
         }
         if (Object.hasOwn(value,snap.mapOptions)) {
             const state=value[snap.mapOptions];
