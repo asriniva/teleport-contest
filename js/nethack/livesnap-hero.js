@@ -1,7 +1,7 @@
 import { createNativeRecordViews } from './native/record-views.js';
 import { transferAppearance, typeIndex, typeKey } from './livesnap-entities.js';
 import { glyphRecord, glyphNumber } from './livesnap-glyph.js';
-import { scalars, gameGlobals, writeNumber, invalidState, enums, enumKey, enumIndex, savedLedger } from './livesnap-state.js';
+import { scalars, gameGlobals, writeNumber, invalidState, enums, enumKey, enumIndex, nativeLevel } from './livesnap-state.js';
 
 const attributes = ['strength', 'intelligence', 'wisdom', 'dexterity', 'constitution', 'charisma'];
 export const hungerCategories = ['satiated', 'not hungry', 'hungry', 'weak', 'fainting', 'fainted', 'starved'];
@@ -42,11 +42,8 @@ export function transferHero(environment, saved, entities, suspended) {
         else if(!optional || c[field]>=0)out[key]=typeKey(environment,'monster',c[field]);
     }
     function level(c,key) {
-        if (writing) {
-            const ledger=saved[key] == null ? 0 : savedLedger(environment,saved[key]);
-            c.dnum=ledger ? environment.resolve('ledger_to_dnum')(ledger) : 0;
-            c.dlevel=ledger ? environment.resolve('ledger_to_dlev')(ledger) : 0;
-        } else if(c.dlevel)hero[key]='level:'+environment.resolve('ledger_no')(c.address);
+        if(writing)[c.dnum,c.dlevel]=saved[key]==null?[0,0]:nativeLevel(environment,saved[key]);
+        else if(c.dlevel)hero[key]='level:'+environment.resolve('ledger_no')(c.address);
     }
     coord(u,hero,'position','ux','uy');
     coord(u,hero,'previousPosition','ux0','uy0');

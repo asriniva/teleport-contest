@@ -2,7 +2,7 @@ import * as snap from './livesnap-extensions.js';
 // World tables which remain mutable after NetHack initializes its ruleset.
 import { createNativeRecordViews } from './native/record-views.js';
 import { readCemetery, writeCemetery } from './livesnap-level.js';
-import { scalars, gameGlobals, scalarFields, invalidState, enums, objectTypes, enumKey, enumIndex, decodeNativeText, encodeNativeText, savedLedger } from './livesnap-state.js';
+import { scalars, gameGlobals, scalarFields, invalidState, enums, objectTypes, enumKey, enumIndex, decodeNativeText, encodeNativeText, nativeLevel } from './livesnap-state.js';
 
 const objectSlots = [...enums.object, ...enums.objectAppearance].sort((a,b) => a.cIndex-b.cIndex);
 const spellDirections = ['not applicable','non-directional','immediate','ray'];
@@ -293,8 +293,9 @@ export function transferWorld(environment, saved, extensions) {
         else wire.alignment=enumKey('alignmentMask',raw.align);
     };
     const names = [];
-    if(writing) count.n_dgns=Object.keys(dungeon.dungeons).length;
+    if(writing) environment.levelAddresses=new Map();
     const ordered=writing ? Object.values(dungeon.dungeons).sort((a,b)=>a.ledgerStart-b.ledgerStart) : [];
+    if(writing) count.n_dgns=ordered.length;
     for(let i=0;i<count.n_dgns;i++){
         const d=svd.dungeons[i], wire=writing ? ordered[i] : {};
         if(writing){
@@ -304,6 +305,7 @@ export function transferWorld(environment, saved, extensions) {
                 reachedLevelNumber<0 || reachedLevelNumber>levelCount || depthStart!==(depthStart|0) ||
                 ledgerStart!==(previous ? previous.ledgerStart+previous.levelCount : 0))
                 throw TypeError('Invalid Livesnap dungeon bounds for '+wire.displayName);
+            for(let n=1;n<=levelCount;n++) environment.levelAddresses.set('level:'+(ledgerStart+n),[i,n]);
         }
         scalars(d,wire,dungeonFields,writing); scalars(d.flags,wire,dungeonFlags,writing); alignment(d.flags,wire);
         for(const [key,field] of [['displayName','dname'],['prototype','proto'],['fillLevel','fill_lvl'],['themedRooms','themerms']]){
@@ -352,8 +354,7 @@ export function transferWorld(environment, saved, extensions) {
         return raw.dlevel && raw.dnum<names.length ? 'level:'+(svd.dungeons[raw.dnum].ledger_start+raw.dlevel) : null;
     }
     function writeLevel(raw,id) {
-        const ledger=id == null ? 0 : savedLedger(environment,id), i=byLedger(ledger);
-        raw.dnum=i<0?0:i;raw.dlevel=i<0?0:ledger-svd.dungeons[i].ledger_start;
+        [raw.dnum,raw.dlevel]=id==null?[0,0]:nativeLevel(environment,id);
     }
     const anchors={oracle:'oracle',bigRoom:'bigroom',rogueLevel:'rogue',medusa:'medusa',castle:'stronghold',
         valley:'valley',wizardTower1:'wiz1',wizardTower2:'wiz2',wizardTower3:'wiz3',juiblex:'juiblex',

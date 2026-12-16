@@ -1,7 +1,7 @@
 import * as snap from './livesnap-extensions.js';
 import { readBubbles } from './livesnap-bubbles.js';
 import { readRegions } from './livesnap-regions.js';
-import { invalid, decodeNativeText, encodeNativeText, enumIndex, enumKey, gameGlobals, savedLedger } from './livesnap-state.js';
+import { invalid, decodeNativeText, encodeNativeText, enumIndex, enumKey, gameGlobals, nativeLevel } from './livesnap-state.js';
 import { glyphRecord, glyphNumber } from './livesnap-glyph.js';
 import { createNativeRecordViews } from './native/record-views.js';
 
@@ -247,10 +247,7 @@ export function writeLevelFeatures(env,wire) {
         const row=wire.entities.traps[id],p=make('struct trap');
         [p.tx,p.ty]=row.position;p.ttyp=enumIndex('trap',row.type);
         p.tseen=Number(!!row.seen);p.once=Number(!!row.triggeredOnce);p.madeby_u=Number(!!row.madeByHero);
-        if(row.destinationLevel){
-            const ledger=savedLedger(env,row.destinationLevel);
-            p.dst.dnum=env.resolve('ledger_to_dnum')(ledger);p.dst.dlevel=env.resolve('ledger_to_dlev')(ledger);
-        }
+        if(row.destinationLevel)[p.dst.dnum,p.dst.dlevel]=nativeLevel(env,row.destinationLevel);
         if(row.type==='teleportation trap')[p.launch.x,p.launch.y]=row.destinationPosition??[-1,-1];
         if(row.type==='rolling boulder trap'){
             [p.launch.x,p.launch.y]=row.launchPosition;

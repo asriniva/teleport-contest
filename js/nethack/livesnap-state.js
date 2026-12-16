@@ -37,11 +37,8 @@ export const delayedShapeChanges = ['none', 'polymorph', 'lycanthropy'];
 const utf8Decoder = new TextDecoder('utf-8', {ignoreBOM:true});
 const utf8Encoder = new TextEncoder();
 
-export function savedLedger(env, id) {
-    const ledger = Number(id.slice(6));
-    if (id !== 'level:' + ledger || !Number.isInteger(ledger) || ledger < 1 || ledger > env.resolve('maxledgerno')())
-        invalid('level ID ' + id);
-    return ledger;
+export function nativeLevel(env, id) {
+    return env.levelAddresses.get(id) ?? invalid('level ID ' + id);
 }
 
 export function decodeNativeText(bytes) {

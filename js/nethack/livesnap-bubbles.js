@@ -1,4 +1,4 @@
-import { gameGlobals } from './livesnap-state.js';
+import { gameGlobals, nativeLevel } from './livesnap-state.js';
 import { createNativeRecordViews } from './native/record-views.js';
 
 function planeKind(G, here) {
@@ -26,10 +26,8 @@ export function readBubbles(env, inactive) {
 }
 
 export function writeBubbles(env, wire) {
-    const state = wire.waterLevel, ledger = wire.identity.ledger;
-    const G = gameGlobals(env), kind = planeKind(G, {
-        dnum:env.resolve('ledger_to_dnum')(ledger), dlevel:env.resolve('ledger_to_dlev')(ledger)
-    });
+    const state = wire.waterLevel, [dnum,dlevel] = nativeLevel(env,wire.levelId);
+    const G = gameGlobals(env), kind = planeKind(G, {dnum,dlevel});
     if (!kind && !state) return;
     if (state?.kind !== kind || !state) throw Error('Missing or misplaced Livesnap plane bubble state');
     const views = createNativeRecordViews(env), order = state.order ?? [], registry = state.bubbles;

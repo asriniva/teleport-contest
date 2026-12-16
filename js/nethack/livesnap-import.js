@@ -9,7 +9,7 @@ import { transferCallbacks } from './livesnap-callbacks.js';
 import { installNativeTypes } from './extension-types.js';
 import { installMapDescriptions } from './map-descriptions.js';
 import { createNativeRecordViews } from './native/record-views.js';
-import { sameJson, decodeNativeText, encodeNativeText, delayedShapeChanges, enumIndex, enums, gameGlobals, writeRng, reservedLuaStream, savedLedger } from './livesnap-state.js';
+import { sameJson, decodeNativeText, encodeNativeText, delayedShapeChanges, enumIndex, enums, gameGlobals, writeRng, reservedLuaStream, nativeLevel } from './livesnap-state.js';
 import { levelFlags, writeLevelFeatures, writeMap } from './livesnap-level.js';
 import { transferHero } from './livesnap-hero.js';
 import { initialThreeLineClip, restoreUtf8Shadow, writeDisplayFlags, writePresentation } from './livesnap-presentation.js';
@@ -516,7 +516,7 @@ function installMap(env, state, map, owned) {
     packedMaps.set(map,{tiles:heap.slice(tiles,tiles + count * env.ctypes.size('struct rm')),seen:heap.slice(seen,seen + count)});
 }
 
-function installLevel(env, global, wire, actors, owned) {
+function installLevel(env, wire, actors, owned) {
     const G = gameGlobals(env), V = createNativeRecordViews(env);
     const level = G('svl').level, flags = level.flags;
     writeBubbles(env,wire);
@@ -574,16 +574,12 @@ function installLevel(env, global, wire, actors, owned) {
     check(reached.size === order.length,'room subroom detached');
     G('svn').nroom=main; G('gn').nsubroom=sub;
     rooms[main].hx=-1; rooms[41+sub].hx=-1;
-    const dungeons=Object.values(global.dungeon.dungeons).sort((a,b)=>a.ledgerStart-b.ledgerStart);
     let next=0;
     for (const id of (wire.ordering.stairs ?? []).toReversed()) {
         const stair=wire.entities.stairs[id];
         const p=V.record('struct stairway',env.memory.calloc(1,env.ctypes.size('struct stairway')));
         [p.sx,p.sy]=stair.position; p.up=Number(!!stair.up); p.isladder=Number(!!stair.ladder); p.u_traversed=Number(!!stair.traversedByHero);
-        const ledger=savedLedger(env,stair.destinationLevel);
-        const dnum=dungeons.findIndex(d=>ledger>d.ledgerStart && ledger<=d.ledgerStart+d.levelCount);
-        check(dnum!==-1,'stair destination '+stair.destinationLevel);
-        p.tolev.dnum=dnum; p.tolev.dlevel=ledger-dungeons[dnum].ledgerStart;
+        [p.tolev.dnum,p.tolev.dlevel]=nativeLevel(env,stair.destinationLevel);
         p.next=next; next=p;
     }
     G('gs').stairs=next;
@@ -643,15 +639,14 @@ function installInactiveLevels(env,saved) {
     for (const level of saved.levels) {
         if (level===saved.currentLevel) continue;
         const ledger=level.identity.ledger;
-        u.uz.dnum=env.resolve('ledger_to_dnum')(ledger);
-        u.uz.dlevel=env.resolve('ledger_to_dlev')(ledger);
+        [u.uz.dnum,u.uz.dlevel]=nativeLevel(env,level.levelId);
         G('svm').moves=BigInt(level.lastActiveMove);
         const inventory=partitionBillObjects(saved.global,level.levelId,false);
         const actors=writeEntities(env,inventory,level);
         const emptyEntityExtras=restoreEmptyEntityExtras(env,actors,saved.emptyEntityExtras);
         const batch=saved.queues.get(level.levelId);
         installQueues(env,saved.global,level,actors,batch);
-        installLevel(env,saved.global,level,actors,saved.ownedLevels);
+        installLevel(env,level,actors,saved.ownedLevels);
         const file=env.resolve('create_levelfile')(ledger,0);
         check(file,'cannot create inactive level file '+level.levelId);
         const nhfp=V.record('struct nh_file',env.address(file));
@@ -710,7 +705,7 @@ export function installLivesnapCore(program, saved, resumeModuleLoad = false) {
     transferWorld(env,global);
     installInactiveLevels(env,saved);
     const actors=writeEntities(env,partitionBillObjects(global,currentLevel.levelId,true),currentLevel);
-    installLevel(env,global,currentLevel,actors,saved.ownedLevels);
+    installLevel(env,currentLevel,actors,saved.ownedLevels);
     transferHero(env,global.hero,actors);
     installQueues(env,global,currentLevel,actors,saved.queues.get(currentLevel.levelId));
     if (global.extensions?.[snap.pendingRegions]) installPendingRegions(env,G,global.extensions[snap.pendingRegions]);
@@ -719,7 +714,8 @@ export function installLivesnapCore(program, saved, resumeModuleLoad = false) {
         installPendingTransfer(env, global.extensions[snap.transfer]);
     }
     if(global.tutorial?.suspension)transferTutorialSuspension(env,global.tutorial.suspension,actors);
-    const hero=gameGlobals(env)('u');
+    delete env.levelAddresses;
+    const hero=G('u');
     env.resolve('adj_erinys')(hero.ualign.abuse);
     const state=G('program_state');
     G('iflags').tux_penalty=Number(Boolean(
