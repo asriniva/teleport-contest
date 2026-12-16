@@ -211,7 +211,9 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
     for (const entry of history.gameLog ?? []) checkTurn(entry.move);
     requireValue(parts[manifest.currentLevel].lastActiveMove === global.time.moves, 'current level last active move');
     const birth = global.time.birthDatetime;
-    requireValue(new Date(birth).toJSON() === birth.replace('Z', '.000Z'), 'birth datetime');
+    const local = new Date(Date.parse(birth) - saved.tzOffset * 60000);
+    requireValue(new Date(birth).toJSON() === birth.replace('Z', '.000Z')
+        && local.toJSON()?.replace(/\D/g, '') === saved.datetime + '000', 'birth datetime');
     requireValue(global.time.elapsedSimulationSeconds === '0' && global.time.realTimeSeconds === '0', 'pinned clock counters');
     function checkLevelAddress(address) {
         const dungeon = global.dungeon.dungeons[address.dungeon];

@@ -96,8 +96,11 @@ const base = await load('base.livesnap.json');
         assert.match(page.screen.cells[0].map(cell => cell.ch).join(''), /^deprive anyone else/);
     } finally { await session.close(); await resumed?.close(); }
 }
-for (const [datetime, birth] of [['19691231195959','1969-12-31T23:59:59Z'], ['19691231200000','1970-01-01T00:00:00Z']]) {
-    const {session, observation} = await createSession({...example.segments[0].config, datetime, tzOffset:240});
+for (const [datetime, birth, tzOffset=240] of [
+    ['19691231195959','1969-12-31T23:59:59Z'], ['19691231200000','1970-01-01T00:00:00Z'],
+    ['20260101010000','2025-12-31T19:15:00Z',-345]
+]) {
+    const {session, observation} = await createSession({...example.segments[0].config, datetime, tzOffset});
     try {
         let start = observation;
         while (start.phase === 'prompt') start = await session.step(' ');
@@ -993,11 +996,14 @@ for (const [type, field] of [['dagger','enchantment'], ['wand of light','charges
     player.gameSeed = String(record.config.seed + 1);
     await assert.rejects(importLivesnap(record), /player game seed/);
     player.gameSeed = String(record.config.seed);
-    for (const date of ['2026-02-30T12:00:00Z', '2026-05-02T24:00:00Z']) {
+    for (const date of ['2026-02-30T12:00:00Z', '2026-05-02T24:00:00Z', '2026-01-15T12:00:01Z']) {
         time.birthDatetime = date;
         await assert.rejects(importLivesnap(record), /birth datetime/);
     }
     time.birthDatetime = base.game.parts.global.time.birthDatetime;
+    record.config.tzOffset++;
+    await assert.rejects(importLivesnap(record), /birth datetime/);
+    record.config.tzOffset--;
     for (const value of ['9223372036854775808', '-9223372036854775809']) {
         const invalid = structuredClone(record);
         const history = invalid.game.parts.global.history;
