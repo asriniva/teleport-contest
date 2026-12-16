@@ -70,6 +70,23 @@ import { callbackArguments, callbackPlayback, createCallbackHistory } from '../j
 
 {
     const history = createCallbackHistory();
+    // Scalar states and strings containing JSON must never share a replay entry.
+    const values = [undefined, null, 'null', false, 'false', 0, '0', [], '[]', {}, '{}', ':{}', [1], '[1]'];
+    for (const method of ['get', 'set']) {
+        const entry = {};
+        history.begin(entry, {});
+        for (const value of values) history.note('fixture', method, 'same', value);
+        history.end(entry);
+        assert.equal(new Set(entry.callback.calls).size, values.length);
+        const replay = callbackPlayback();
+        replay.start(entry);
+        for (const value of values) replay.consume('fixture', method, 'same', structuredClone(value));
+        replay.finish();
+    }
+}
+
+{
+    const history = createCallbackHistory();
     const scan = Array.from({length:260}, (_, i) => 'square' + i);
     const full = Array.from({length:1024}, (_, i) => 'map' + i);
     function record(keys, key = 'event:end_turn') {
@@ -319,6 +336,11 @@ assert.deepEqual(state.moduleState.simple.base,{nested:[1,2]});
 assert.equal(installed.definitions.get('quendor').levels.length,5);
 state.moduleState.simple.base.nested[0]=42;
 assert.equal(catalog.exportState().moduleState.simple.base.nested[0],1);
+const reordered = structuredClone(state);
+reordered.modules = reordered.modules.map(row => Object.fromEntries(Object.entries(row).reverse()));
+catalog.restoreState(reordered);
+reordered.modules.reverse();
+assert.throws(() => catalog.restoreState(reordered), /extension identities/);
 catalog.restoreState(state);
 assert.equal(catalog.exportState().moduleState.simple.base.nested[0],42);
 const restoreCommand=installed.captureCommand(), sampleState=installed.apis.get('simple').state;
@@ -438,6 +460,12 @@ assert.notEqual(native.next,fresh.next);
 assert.notEqual(fresh.order,another.order);
 assert.equal(fresh.next(),12);
 assert.equal(another.next(),12);
+
+// A cache hit requires the same own files as a fresh load.
+const inherited = Object.assign(Object.create(tree.files), tree.files);
+delete inherited['common.mjs'];
+inherited['unrelated.mjs'] = '';
+await assert.rejects(open({...tree, files:inherited}), /missing import common.mjs/);
 
 // A semicolonless import separates the expressions on either side.
 const separated = {id:'scope',entry:'index.mjs',files:{

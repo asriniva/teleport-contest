@@ -1,7 +1,7 @@
 import * as snap from './livesnap-extensions.js';
 import { installNativeTypes } from './extension-types.js';
 import { installPendingTransfer, readPendingTransfer } from './extension-travel.js';
-import { sameModule } from './livesnap-import.js';
+import { sameModule } from './extension-loader.js';
 import { installMapDescriptions, readMapDescriptions } from './map-descriptions.js';
 
 export function attachExtensionSave(env, beforeSave) {

@@ -1,3 +1,4 @@
+import { sameModule, isObject as object } from './extension-loader.js';
 import * as snap from './livesnap-extensions.js';
 import { installPendingTransfer } from './extension-travel.js';
 import { transferTutorialWarning } from './livesnap-tutorial-warning.js';
@@ -26,9 +27,6 @@ const coordxy = n => range(n,-32768,32767);
 const int32 = n => range(n,-2147483648,2147483647);
 function check(test, message) {
     if (!test) throw new TypeError('Invalid Livesnap: ' + message);
-}
-function object(value) {
-    return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 function closed(value, required, optional = []) {
     return object(value) && required.every(key => own(value, key)) &&
@@ -65,14 +63,6 @@ function validateMapDescriptions(part, isLevel) {
         check(range(x,1,79) && range(y,0,20) && index > previous, 'map description position or order');
         previous = index;
     }
-}
-
-export function sameModule(installed, saved) {
-    if (!installed || installed.id !== saved.id || installed.entry !== saved.entry ||
-        !object(installed.files) || !object(saved.files)) return false;
-    return Object.keys(installed.files).length === Object.keys(saved.files).length &&
-        Object.keys(saved.files).every(name => own(installed.files, name) &&
-            typeof saved.files[name] === 'string' && installed.files[name] === saved.files[name]);
 }
 
 export function validateLivesnap(record, config = record?.config, {ownedLevels = false, privateLevelSchemas} = {}) {

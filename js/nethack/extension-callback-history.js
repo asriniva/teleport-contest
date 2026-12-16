@@ -13,6 +13,14 @@ export function canReplayEffect(op) {
     return !op.failed && (replayable.has(op.name) || replayable.has('map.' + op.name));
 }
 
+// Module state is already a private JSON copy. Keep scalar types, and
+// distinguish literal strings from serialized objects and arrays.
+function stateValue(value) {
+    if (typeof value === 'string') return ':' + value;
+    if (!value || typeof value !== 'object') return value;
+    return Array.isArray(value) && !value.length ? '[]' : JSON.stringify(value);
+}
+
 const squareArguments = new Array(80 * 21).fill(undefined);
 export function callbackArguments(args) {
     if (args.length === 2 && !('toJSON' in args)) {
@@ -119,9 +127,10 @@ export function createCallbackHistory() {
             if (!active || paused) return;
             if (typeof key !== 'string') return discard();
             let text;
-            if (method === 'objects_at' && Array.isArray(value) && !value.length && !('toJSON' in value)) text = '[]';
+            if (method === 'get' || method === 'set') text = stateValue(value);
+            else if (method === 'objects_at' && Array.isArray(value) && !value.length && !('toJSON' in value)) text = '[]';
             // extension-game.hero builds JSON scalars and a flat inventory before the module sees them.
-            else if (method !== 'get' && method !== 'set' && method !== 'hero' && value !== undefined) {
+            else if (method !== 'hero' && value !== undefined) {
                 // A JSON replay must preserve every own property and number.
                 let safe = true;
                 text = JSON.stringify(value, (name, field) => {
@@ -180,8 +189,7 @@ export function callbackPlayback() {
             }
             if (method === 'get' || method === 'set') {
                 // State values are already private JSON copies.
-                if (text === '[]' ? !Array.isArray(value) || value.length : JSON.stringify(value) !== text)
-                    unsupported();
+                if (stateValue(value) !== text) unsupported();
                 return;
             }
             const result = text && JSON.parse(text);
