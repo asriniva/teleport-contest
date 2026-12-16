@@ -291,18 +291,10 @@ export function readOptions(env, extensions, toggles) {
         extensions[snap.soundOption]={enabled:Boolean(i.sounds)};
     const text=a=>env.memory.readString(a.address);
     const classes=a=>Array.from(text(a),c=>enumKey('objectClass',c.charCodeAt(0)));
-    const order=(group,index)=>enums[group][index].key;
-    const out={paranoidConfirmations:String(f.paranoia_bits),versionComponents:String(f.versinfo),
-        autoUnlockActions:String(f.autounlock),pileLimit:f.pile_limit,scoreListTop:f.end_top,scoreListAround:f.end_around,
-        messageHistoryLimit:i.msg_history,pickupBurden:enumKey('burden',f.pickup_burden),vanquishedSort:order('vanquishedSort',f.vanq_sortmode),
-        selectedPantheon:enumKey('pantheon',f.pantheon),suppressAlertsBefore:f.suppress_alert?
-            [24n,16n,8n].map(n=>String(f.suppress_alert>>n&255n)).join('.'):'',
-        discoverySort:order('discoverySort','osca'.indexOf(String.fromCharCode(f.discosort))),
-        lootSort:order('lootSort','nlf'.indexOf(String.fromCharCode(f.sortloot))),inventoryClassOrder:classes(f.inv_order),
-        menuStyle:enumKey('menuStyle',f.menu_style),lootLetterStyle:order('lootLetterStyle',Number(!!f.lootabc)),
-        runDisplayMode:enumKey('runDisplayMode',f.runmode),disclosurePolicy:{}};
-    transferDisclosure(f.end_disclose,out.disclosurePolicy,false);
-    optionBits(G,f,i,out,false);
+    const out={suppressAlertsBefore:f.suppress_alert?
+        [24n,16n,8n].map(n=>String(f.suppress_alert>>n&255n)).join('.'):'',
+        inventoryClassOrder:classes(f.inv_order),disclosurePolicy:{}};
+    transferOptions(G,f,i,out,false);
     if(i.num_pad)out.directionKeyLayout=layouts[i.num_pad_mode&3];
     else if(i.num_pad_mode&1)out.directionKeyLayout='vi with y-z swap';
     if(i.menuinvertmode!==1)out.menuInvertBehavior=invertModes[i.menuinvertmode];
@@ -522,8 +514,27 @@ export function readOptions(env, extensions, toggles) {
     return out;
 }
 
-function optionBits(G,f,i,out,writing) {
-    scalars(f,out,`?acoustics armorStatus:?armorstatus autoDig:?autodig autoQuiver:?autoquiver autoOpen:?autoopen
+function transferOptions(G,f,i,out,writing) {
+    transferDisclosure(f.end_disclose,out.disclosurePolicy,writing);
+    for(const [key,field,group=key] of [['pickupBurden','pickup_burden','burden'],['selectedPantheon','pantheon','pantheon'],
+        ['menuStyle','menu_style'],['runDisplayMode','runmode']]){
+        if(writing)f[field]=enumIndex(group,out[key]);
+        else out[key]=enumKey(group,f[field]);
+    }
+    // These choices use registry order, with character codes for the two sort options.
+    for(const [key,field,codes] of [['vanquishedSort','vanq_sortmode'],['lootLetterStyle','lootabc'],
+        ['discoverySort','discosort','osca'],['lootSort','sortloot','nlf']]){
+        if(writing){
+            const index=enums[key].findIndex(row=>row.key===out[key]);
+            f[field]=codes?codes.charCodeAt(index):index;
+        }else{
+            const index=codes?codes.indexOf(String.fromCharCode(f[field])):field==='lootabc'?Number(!!f[field]):f[field];
+            out[key]=enums[key][index].key;
+        }
+    }
+    scalars(f,out,`paranoidConfirmations:$paranoia_bits versionComponents:$versinfo autoUnlockActions:$autounlock
+        pileLimit:pile_limit scoreListTop:end_top scoreListAround:end_around
+        ?acoustics armorStatus:?armorstatus autoDig:?autodig autoQuiver:?autoquiver autoOpen:?autoopen
         ?beginner mailEnabled:?biff bonesEnabled:?bones confirmTameAttack:?confirm darkRoom:?dark_room
         debugMode:?debug showOwnScores:?end_own exploreMode:?explore goldUsesUnknownClass:?goldX
         helpEnabled:?help tipsEnabled:?tips tutorialEnabled:?tutorial ignoreInterrupts:?ignintr
@@ -536,7 +547,7 @@ function optionBits(G,f,i,out,writing) {
         sparkleEffects:?sparkle standoutMore:?standout terrainStatus:?terrainstatus showTime:?time
         ?tombstone verboseCombat:?verbose weaponStatus:?weaponstatus showHeroAsRace:?showrace
         travelCommandEnabled:?travelcmd fruitCreated:?made_fruit`,writing);
-    scalars(i,out,`commandAssistance:?cmdassist fireAssist:?fireassist autoDescribe:?autodescribe
+    scalars(i,out,`messageHistoryLimit:msg_history commandAssistance:?cmdassist fireAssist:?fireassist autoDescribe:?autodescribe
         eightBitInput:?wc_eight_bit_input inventorySelectionMenus:?force_invmenu
         locationCommandMenu:?herecmd_menu queryMenus:?query_menu popupDialogs:?wc_popup_dialog
         showDamageMessages:?showdamage showPriceQuotes:?pricequotes extendedCommandMenu:?extmenu`,writing);
@@ -584,26 +595,17 @@ export function writeOptions(env,saved,extensions) {
     const G=gameGlobals(env), f=G('flags'), i=G('iflags');
     if(extensions?.[snap.soundOption])i.sounds=Number(extensions[snap.soundOption].enabled);
     const oldPad=i.num_pad, oldMode=i.num_pad_mode, oldRest=f.rest_on_space;
-    optionBits(G,f,i,saved,true);
-    const index=(group,key)=>enums[group].findIndex(row=>row.key===key);
-    f.paranoia_bits=Number(saved.paranoidConfirmations);f.versinfo=Number(saved.versionComponents);
-    f.autounlock=Number(saved.autoUnlockActions);f.pile_limit=saved.pileLimit;
-    f.end_top=saved.scoreListTop;f.end_around=saved.scoreListAround;i.msg_history=saved.messageHistoryLimit;
-    f.pickup_burden=enumIndex('burden',saved.pickupBurden);f.vanq_sortmode=index('vanquishedSort',saved.vanquishedSort);
-    f.pantheon=enumIndex('pantheon',saved.selectedPantheon);f.suppress_alert=0n;
+    transferOptions(G,f,i,saved,true);
+    f.suppress_alert=0n;
     if(saved.suppressAlertsBefore){
         const parts=saved.suppressAlertsBefore.split('.');
         if(parts.length!==3 || parts.some(n=>!/^(?:0|[1-9][0-9]{0,2})$/.test(n) || Number(n)>255)
             || saved.suppressAlertsBefore==='0.0.0')throw Error('Invalid Livesnap alert version');
         f.suppress_alert=parts.reduce((v,n,j)=>v|(BigInt(n)<<BigInt(24-j*8)),0n);
     }
-    f.discosort='osca'.charCodeAt(index('discoverySort',saved.discoverySort));
-    f.sortloot='nlf'.charCodeAt(index('lootSort',saved.lootSort));f.menu_style=enumIndex('menuStyle',saved.menuStyle);
-    f.lootabc=index('lootLetterStyle',saved.lootLetterStyle);f.runmode=enumIndex('runDisplayMode',saved.runDisplayMode);
     for(const [a,keys] of [[f.inv_order,saved.inventoryClassOrder],[f.pickup_types,saved.pickupClasses??[]]]) {
         keys.forEach((key,j)=>{a[j]=enumIndex('objectClass',key);});a[keys.length]=0;
     }
-    transferDisclosure(f.end_disclose,saved.disclosurePolicy,true);
     const layout=layouts.indexOf(saved.directionKeyLayout);
     i.num_pad=Number(layout>=0);i.num_pad_mode=layout>=0?layout:Number(saved.directionKeyLayout==='vi with y-z swap');
     i.menuinvertmode=invertModes.indexOf(saved.menuInvertBehavior??invertModes[1]);

@@ -1,6 +1,6 @@
 import * as snap from './livesnap-extensions.js';
 import { commandName, commandLookup } from './livesnap-options.js';
-import { scalars, invalidState, decodeNativeText, encodeNativeText, enumKey, enums, gameGlobals } from './livesnap-state.js';
+import { scalars, invalidState, decodeNativeText, encodeNativeText, enumIndex, enumKey, enums, gameGlobals } from './livesnap-state.js';
 import { nativeTextBytes, typeIndex, typeKey } from './livesnap-entities.js';
 import { hungerCategories } from './livesnap-hero.js';
 
@@ -75,7 +75,36 @@ function terrainDefaults(dungeon,level,G) {
     return {initialized,icedPools:quest && enumKey('role',G('flags').initrole)==='valkyrie'};
 }
 
-function transferContextFields(G,c,s,writing) {
+const engravingTypes=['none','dust','engraving','burn','mark','blood','headstone'];
+const id=value=>value?Number(value.split(':').at(-1)):0;
+function transferContextFields(env,G,c,s,writing) {
+    scalars(G('gb'),s,'lastBoulderPushMessageMove:$bldrpushtime',writing);
+    scalars(G('gn'),s,'lastMonsterCombatNoiseMove:$noisetime',writing);
+    scalars(G('gw'),s,'lastWarningWailMove:$wailmsg',writing);
+    scalars(G('gf'),s,'lastShopkeeperFollowMessageMove:$followmsg lastMonsterCombatNoiseWasFar:?far_noise',writing);
+    scalars(G('gd'),s,'lastMonsterCorpseDestroyed:?disintegested',writing);
+    scalars(G('iflags'),s,'deferredDecorPending:?defer_decor',writing);
+    const a=c.achieveo, tracking=s.achievementTracking;
+    scalars(a,tracking,'minetownReached:?minetn_reached',writing);
+    for(const [key,field,type] of [['mines','mines_prize_oid','mines_prize_otyp'],['sokoban','soko_prize_oid','soko_prize_otyp'],
+            ['castle','castle_prize_old','castle_prize_otyp']]){
+        const prize=key+'Prize',kind=prize+'Type';
+        if(writing){
+            a[field]=id(tracking[prize]);
+            if(!a[field] && tracking[kind]!=null)throw TypeError('Livesnap '+key+' prize type without an object identity');
+            a[type]=a[field]?typeIndex(env,'object',tracking[kind]):0;
+        }else if(a[field]){
+            tracking[prize]='object:'+a[field];
+            tracking[kind]=typeKey(env,'object',a[type]);
+        }
+    }
+    for(const [key,field] of [['objectTraits','obj'],['polymorphedTraits','polyd']]){
+        if(writing)c.warntype[field]=(s.warningTarget[key]??[]).reduce((mask,k)=>mask|BigInt(enumIndex('migrationTrait',k)),0n);
+        else{
+            const traits=enums.migrationTrait.filter(row=>c.warntype[field]&BigInt(row.cValue));
+            if(traits.length)s.warningTarget[key]=traits.map(row=>row.key);
+        }
+    }
     scalars(c,s,'wizardCount:no_of_wizards mysteriousForceCounter:mysteryforce randomizedEscapeIntroducer:rndencode warningLevel:warnlevel '
         + 'nextAttributeCheckMove:$next_attrib_check nextClairvoyanceMove:$seer_turn lastSnickersneeMove:$snickersnee_turn lastStethoscopeMove:$stethoscope_seq tipsShown:$tips '
         + 'travel:?travel firstTravelStep:?travel1 forceFight:?forcefight suppressPickup:?nopick madeAmulet:?made_amulet monstersMoving:?mon_moving '
@@ -102,19 +131,16 @@ export function readContext(env, extensions = {}, history, dungeon, globalEntiti
     const engravingText = text(engr.text);
     const out={jingle:text(c.jingle),heroMovesThisCycle:true,
         digging:{position:coord(dig.pos)},tin:{},spellbook:{},meal:{},takeoff:{verb:text(c.takeoff.disrobing)},
-        engraving:{text:decodeNativeText(engravingText),type:['none','dust','engraving','burn','mark','blood','headstone'][engr.type],
+        engraving:{text:decodeNativeText(engravingText),type:engravingTypes[engr.type],
             position:coord(engr.pos),nextCharacterIndex:engr.nextc?Number(engr.nextc)-engr.text.address:0},
         warningTarget:{},polearm:{},splitObjects:{},tribute:{},novel:{passageCount:c.novel.count},achievementTracking:{},
         lifeLists:{},
-        lastBoulderPushMessageMove:String(b.bldrpushtime),lastMonsterCombatNoiseMove:String(G('gn').noisetime),
-        lastWarningWailMove:String(G('gw').wailmsg),lastShopkeeperFollowMessageMove:String(G('gf').followmsg),
         lastHitPosition:coord(b.bhitpos),inventoryLetterCursor:G('gl').lastinvnr};
     if (out.engraving.text.includes('\uFFFD') && encodeNativeText(out.engraving.text) !== engravingText)
         extensions[snap.stylusBytes] = {bytes:Array.from(engravingText, ch => ch.charCodeAt(0))};
-    transferContextFields(G,c,out,false);
+    transferContextFields(env,G,c,out,false);
     const iFlags=G('iflags');
     if(iFlags.travelcc.x)out.rememberedTravelTarget=coord(iFlags.travelcc);
-    if(iFlags.defer_decor)out.deferredDecorPending=true;
     if(G('gd').did_nothing_flag)out.unsafeWaitWarningCount=G('gd').did_nothing_flag;
     if(G('ga').already_found_flag)out.unsafeSearchWarningCount=G('ga').already_found_flag;
     const pickMove=env.ctypes.load('long',env.requireGlobal('shk.pick_pick.pickmovetime'));
@@ -171,25 +197,12 @@ export function readContext(env, extensions = {}, history, dungeon, globalEntiti
             }
         }
     }
-    for(const [key,field] of [['objectTraits','obj'],['polymorphedTraits','polyd']]){
-        const traits=enums.migrationTrait.filter(row=>c.warntype[field]&BigInt(row.cValue));
-        if(traits.length)out.warningTarget[key]=traits.map(row=>row.key);
-    }
     if(c.warntype.species)out.warningTarget.species=typeKey(env,'monster',c.warntype.speciesidx);
     if(c.objsplit.parent_oid)out.splitObjects.parent='object:'+c.objsplit.parent_oid;
     if(c.objsplit.child_oid)out.splitObjects.child='object:'+c.objsplit.child_oid;
     if(c.novel.id)out.novel.object='object:'+c.novel.id;
     if(c.novel.count)out.novel.passageIndices=Array.from(c.novel.pasg).slice(0,c.novel.count);
     if(b.bldrpush_oid)out.lastPushedBoulder='object:'+b.bldrpush_oid;
-    if(G('gd').disintegested)out.lastMonsterCorpseDestroyed=true;
-    if(G('gf').far_noise)out.lastMonsterCombatNoiseWasFar=true;
-    if(c.achieveo.minetn_reached)out.achievementTracking.minetownReached=true;
-    for(const [k,id,type] of [['mines','mines_prize_oid','mines_prize_otyp'],['sokoban','soko_prize_oid','soko_prize_otyp'],['castle','castle_prize_old','castle_prize_otyp']]){
-        if(c.achieveo[id]){
-            out.achievementTracking[k+'Prize']='object:'+c.achieveo[id];
-            out.achievementTracking[k+'PrizeType']=env.extensionTypes?.find('object',c.achieveo[type])?.key ?? enumKey('object',c.achieveo[type]);
-        }
-    }
     const queue=env.repeatCommandEntries()?.slice()??[];
     for(let p=G('gc').command_queue[1];p;p=p.next)queue.push(p);
     if(queue.length)out.repeatCommand=queue.map(p=>{
@@ -219,8 +232,7 @@ export function writeContext(env, global, entities, presentation) {
     const {commandContext:s,history,extensions={}}=global;
     const G=gameGlobals(env),c=G('svc').context,b=G('gb');
     G('gc').Cmd.extcmd_char=extensions[snap.promptKey]?.byte??env.promptKey();
-    transferContextFields(G,c,s,true);
-    const id=value=>value?Number(value.split(':').at(-1)):0;
+    transferContextFields(env,G,c,s,true);
     G('gd').did_nothing_flag=s.unsafeWaitWarningCount??0;
     G('ga').already_found_flag=s.unsafeSearchWarningCount??0;
     if(BigInt(s.lastShopkeeperPickComplaintMove??0)){
@@ -271,7 +283,7 @@ export function writeContext(env, global, entities, presentation) {
     lock.magic_key=Number(!!attempt?.magicKey);
     lock.picktyp=attempt?.method.kind==='picking'?typeIndex(env,'object',attempt.method.tool):
         Number(attempt?.method.force==='blade');
-    c.move=1;c.run=enums.commandRunMode.find(a=>a.key===(s.runMode??'none')).cValue;
+    c.move=1;c.run=enumIndex('commandRunMode',s.runMode??'none');
     c.current_fruit=id(s.currentFruit);c.startingpet_mid=id(s.startingPet);
     c.startingpet_typ=s.startingPetSpecies?typeIndex(env,'monster',s.startingPetSpecies):-1;
     if(s.jingle.includes('\0'))invalidState('jingle');
@@ -293,11 +305,8 @@ export function writeContext(env, global, entities, presentation) {
     env.memory.writeString(engr.text.address,bytes);engr.nextc=e.text?engr.text.address+e.nextCharacterIndex:0;
     engr.stylus=e.text && !e.stylus ? env.requireGlobal('hands_obj') : resolve('objects',e.stylus);
     env.engravingStylusAllocation=env.memory.live.get(engr.stylus?.address);
-    engr.type=['none','dust','engraving','burn','mark','blood','headstone'].indexOf(e.type);
+    engr.type=engravingTypes.indexOf(e.type);
     scalars(engr.pos,e.position,'0:x 1:y',true);
-    for(const [key,field] of [['objectTraits','obj'],['polymorphedTraits','polyd']]){
-        c.warntype[field]=(s.warningTarget[key]??[]).reduce((mask,k)=>mask|BigInt(enums.migrationTrait.find(t=>t.key===k).cValue),0n);
-    }
     if(s.warningTarget.species){
         c.warntype.speciesidx=typeIndex(env,'monster',s.warningTarget.species);
         c.warntype.species=env.requireGlobal('mons')+c.warntype.speciesidx*env.ctypes.size('struct permonst');
@@ -312,18 +321,7 @@ export function writeContext(env, global, entities, presentation) {
         c.novel.pasg[i]=value;
         if(c.novel.pasg[i]!==value)throw Error('Livesnap novel passage index outside native range');
     });
-    c.achieveo.minetn_reached=Number(!!s.achievementTracking.minetownReached);
-    for(const [key,field,type] of [['mines','mines_prize_oid','mines_prize_otyp'],['sokoban','soko_prize_oid','soko_prize_otyp'],
-            ['castle','castle_prize_old','castle_prize_otyp']]){
-        c.achieveo[field]=id(s.achievementTracking[key+'Prize']);
-        const prizeType = s.achievementTracking[key+'PrizeType'];
-        if (!c.achieveo[field] && prizeType != null) throw TypeError('Livesnap '+key+' prize type without an object identity');
-        c.achieveo[type]=c.achieveo[field] ? typeIndex(env,'object',prizeType) : 0;
-    }
-    b.bldrpush_oid=id(s.lastPushedBoulder);b.bldrpushtime=BigInt(s.lastBoulderPushMessageMove);
-    G('gn').noisetime=BigInt(s.lastMonsterCombatNoiseMove);G('gf').far_noise=Number(!!s.lastMonsterCombatNoiseWasFar);
-    G('gw').wailmsg=BigInt(s.lastWarningWailMove);G('gf').followmsg=BigInt(s.lastShopkeeperFollowMessageMove);
-    G('gd').disintegested=Number(!!s.lastMonsterCorpseDestroyed);
+    b.bldrpush_oid=id(s.lastPushedBoulder);
     scalars(b.bhitpos,s.lastHitPosition??[0,0],'0:x 1:y',true);G('gl').lastinvnr=s.inventoryLetterCursor??51;
     const iFlags=G('iflags');
     const setting=extensions[snap.trapSetting];
@@ -344,8 +342,7 @@ export function writeContext(env, global, entities, presentation) {
         const hero=G('u');
         [hero.tx,hero.ty]=s.rememberedTravelTarget;
     }
-    iFlags.defer_decor=Number(!!s.deferredDecorPending);
-    G('go').oldcap=enums.burden.find(row=>row.key===(s.lastReportedBurden??'unencumbered')).cIndex;
+    G('go').oldcap=enumIndex('burden',s.lastReportedBurden??'unencumbered');
     const call=(name,...args)=>env.resolve(name)(...args);
     call('cmdq_clear',1);
     const lookup=commandLookup(env);
