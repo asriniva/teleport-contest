@@ -21,6 +21,25 @@ function restored(observation, expected) {
     assert.deepEqual(observation, { ...expected, rng: [], animationFrames: [] });
 }
 
+// On Air a single move can show several messages before returning to the command prompt.
+{
+    const { session } = await start();
+    try {
+        const before = play(session, '\x16?\n  M' + ' '.repeat(15) + '\x1b\x1bsh');
+        const first = session.step('j');
+        assert.equal(first.phase, 'prompt');
+        assert.deepEqual(session.step(ctrlZ).screen, first.screen);
+        const next = session.step('\r');
+        assert.match(next.screen.cells[0].map(c => c.ch).join(''), /Wizard of Yendor.*--More--/);
+        const end = session.step('\x1b');
+        assert.equal(end.phase, 'command');
+        const save = await session.exportLivesnap();
+        restored(session.step(ctrlZ), before);
+        restored(play(session, '#redo\n'), end);
+        assert.deepEqual(await session.exportLivesnap(), save);
+    } finally { await session.close(); }
+}
+
 // A report opened on a new branch sees the mark before its last page closes.
 {
     const { session, first } = await start();
