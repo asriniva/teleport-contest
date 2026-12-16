@@ -91,7 +91,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     function invalidateRetry() {
         retry = undefined;
         retainedEnd = -1;
-        if (opened?.program.environment.luaLookupUndo) opened.program.environment.luaLookupUndo.length = 0;
+        if (opened) opened.program.environment.luaLookupUndo = undefined;
         recentCommands.clear();
         spacedCommands.clear();
     }
@@ -535,8 +535,6 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             extensionIndex = checkpoint.extensionIndex;
             nextKey = prior.end;
             opened.program.terminal.frames.splice(0, opened.program.terminal.frames.length, prior.frame);
-            const env = opened.program.environment;
-            env.resumeMoreInput = env.resumeCountInput = env.resumeLineInput = env.resumePositionInput = undefined;
             files = prior.files;
             checkedRead = { command: true, frame: point.frame, rng: point.rng, offset: point.end,
                 park: prior.end < point.end, prior, checkpoint };
@@ -895,8 +893,6 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         if (!opened || !retry?.(discardReadFile)) return false;
         nextKey = retryOffset;
         extensionIndex = retryExtensionIndex;
-        const env = opened.program.environment;
-        env.resumeMoreInput = env.resumeCountInput = env.resumeLineInput = env.resumePositionInput = undefined;
         return true;
     }
 

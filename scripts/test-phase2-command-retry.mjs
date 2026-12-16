@@ -159,6 +159,10 @@ assert.equal(invalidations,0,'exporting a settled game must preserve its Lua che
 const size = () => [lua('gettop'),lua('gc',3,0),lua('gc',4,0)];
 const initial = size(), core = env.services.literal('nhcore'), key = env.services.literal('missing_lookup_key');
 const before = captureCommand(program);
+const editors = ['resumeMoreInput','resumeCountInput','resumeLineInput','resumePositionInput'];
+for (const name of editors) env[name] = () => assert.fail('abandoned input handler');
+assert.ok(before());
+for (const name of editors) assert.equal(env[name], undefined, name);
 for (let i=0;i<3;i++) {
     invalidations=0;
     lua('getglobal',core);
