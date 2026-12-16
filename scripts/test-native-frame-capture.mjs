@@ -2,6 +2,7 @@ import fs from 'node:fs';import assert from 'node:assert/strict';
 import {CMemory} from '../js/c-runtime/heap.js';import {createCStdlib} from '../js/c-runtime/stdlib.js';
 import {createNativeTermcap} from '../js/nethack/native/termcap.js';
 import {serializeNativeFrame,createNativeFrameCapture} from '../js/nethack/native/frame-capture.js';
+import {createRecorderFrameEncoder} from '../js/ported/frame-encoding.js';
 import {encodeRecorderScreen} from '../js/wasm-replay-support.js';
 let checks=0,formats=0,frames=0;const memory=new CMemory({initialBytes:262144,maximumBytes:1048576}),base=memory.calloc(1,7680),out=memory.malloc(160000),libc=createCStdlib(memory);
 const views=()=>({bytes:new Uint8Array(memory.buffer,base,7680),signed:new Int8Array(memory.buffer,base,7680),heap8:memory.HEAP8});
@@ -18,6 +19,17 @@ for(let group=0;group<69;group++){fill();const b=views().bytes;for(let i=0;i<192
 let seed=0x12345678;const random=()=>seed=(Math.imul(seed,1664525)+1013904223)>>>0;
 for(let sample=0;sample<8;sample++){const b=views().bytes;for(let i=0;i<b.length;i++)b[i]=random()>>>24;compare('deterministic mixed frame '+sample);}
 const old=memory.buffer;memory.grow(old.byteLength+1);assert.notEqual(memory.buffer,old);checks++;compare('replacement backing buffer');
+// Repeated redraws can share text until a cell changes, including a newline.
+const encode = createRecorderFrameEncoder();
+fill();
+for (const [field, value] of [[0,65],[1,2],[2,1],[3,1],[0,10],[0,66]]) {
+    const bytes = views().bytes;
+    bytes[bytes.length - 4 + field] = value;
+    const expected = encodeRecorderScreen(serializeNativeFrame(bytes));
+    assert.equal(encode(bytes), expected);
+    assert.equal(encode(bytes.slice()), expected);
+    checks += 2;
+}
 const events=[],captured=[];let kind='input';fill();views().bytes[0]=88;
 const context={NULL:0,nomuxScreenViews:()=>{events.push('snapshot');return views();},fflush:()=>{events.push('flush');kind='anim';views().bytes[0]=89;}},namespace={nomux_get_cursor:(x,y)=>{events.push('cursor');x.value=17;y.value=9;}},services={nativeMarkerKind:()=>{events.push('kind');return kind;},nativeFrameCapture:(...args)=>{events.push('sink');captured.push(args);}};
 const expected=serializeNativeFrame(views().bytes),capture=createNativeFrameCapture(context,namespace,services);capture(123);
