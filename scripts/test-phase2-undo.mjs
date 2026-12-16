@@ -1272,8 +1272,13 @@ try {
     let reference, expected;
     try {
         reference = await visit(direct, 3);
-        expected = await direct.exportLivesnap();
+        const exported = await direct.exportLivesnap();
+        expected = structuredClone(exported);
         assert.equal(expected.game.manifest.currentLevel, 'level:3');
+        // An inactive level shared by later Undo checkpoints remains private.
+        exported.game.parts['level:1'].entities = {};
+        await navigate(direct, '\x12'.repeat(126) + ctrlZ);
+        assert.deepEqual((await direct.exportLivesnap()).game.parts['level:1'], expected.game.parts['level:1']);
     } finally { direct.close(); }
     const game = (await importLivesnap(baseRecord)).session;
     try {

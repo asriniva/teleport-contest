@@ -369,7 +369,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             for (const {levelId} of record.game.manifest.levels) {
                 if (reused.has(levelId)) continue;
                 const previous = neighbor?.record.game.parts[levelId];
-                const source = !supplied && levelId !== record.game.manifest.currentLevel && env.livesnapLevels.get(levelId);
+                // A fresh export describes this runtime. A cached export may predate a replay.
+                const source = (!supplied || exportedText) && levelId !== record.game.manifest.currentLevel && env.livesnapLevels.get(levelId);
                 if (!previous && !source) continue;
                 const levelText = JSON.stringify(record.game.parts[levelId]);
                 if (previous && JSON.stringify(previous) === levelText) {
