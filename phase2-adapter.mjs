@@ -426,6 +426,12 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         }
     }
     const commandAt = point => recentCommands.get(point) ?? spacedCommands.get(point);
+    function trimCommands(end, redo) {
+        for (const cache of [recentCommands, spacedCommands])
+            cache.forEach((command, point) => {
+                if (point.end > end && !(redo && command.restore.keepForRedo())) cache.delete(point);
+            });
+    }
     function nearest(end) {
         let point;
         for (const cache of [recentCommands, spacedCommands])
@@ -513,9 +519,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             rebuildSave = false;
             lastRead = undefined;
         }
-        for (const cache of [recentCommands, spacedCommands])
-            for (const [prior, captured] of cache)
-                if (prior.end > point.end && !captured.restore.keepForRedo()) cache.delete(prior);
+        trimCommands(point.end, true);
         let restored = false;
         for (let prior = point; opened && prior; prior = nearest(prior.end - 1)) {
             const checkpoint = commandAt(prior);
@@ -1032,8 +1036,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 }
                 for (const offset of conductMarks) if (offset >= branchStart) conductMarks.delete(offset);
                 conductMarks.add(branchStart);
-                for (const cache of [recentCommands, spacedCommands])
-                    for (const prior of cache.keys()) if (prior.end > branchStart) cache.delete(prior);
+                trimCommands(branchStart);
                 // A branch at the history floor supersedes every older spaced checkpoint.
                 if (!position && recentCommands.has(point))
                     spacedCommands = new Map([[point, recentCommands.get(point)]]);
