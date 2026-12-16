@@ -1165,7 +1165,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                         return advance(true);
                     }
                     if (replayPoints.length && position === history.length - 1
-                        && (head.wait === disclosureAnswer || head.kind === 'message' || head.endgameMenu || (!knownSelection && cursorAfterMenu)))
+                        && (!knownSelection || head.wait === disclosureAnswer || head.kind === 'message' || head.endgameMenu))
                         discardedPrompt = { ...head.read, offset };
                     discardPending();
                     phase = 'prompt';
