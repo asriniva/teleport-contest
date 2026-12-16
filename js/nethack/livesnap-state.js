@@ -125,7 +125,7 @@ export function writeRng(environment, saved) {
     }
 }
 
-// Static wire key -> native field mappings. ? marks a flag, $ a decimal
+// Static wire key -> native field mappings. ? and ! mark flags defaulting to false and true, $ a decimal
 // string. Omit the wire key and colon when the two names are identical.
 const mappings = new Map();
 export function scalarFields(mapping) {
@@ -133,7 +133,7 @@ export function scalarFields(mapping) {
         mappings.set(mapping, mapping.split(/\s+/).map(pair => {
             const [key, field = key] = pair.split(':');
             const mode = field[0];
-            const name = mode === '?' || mode === '$' ? field.slice(1) : field;
+            const name = mode === '?' || mode === '!' || mode === '$' ? field.slice(1) : field;
             return [key === field ? name : key, name, mode];
         }));
     }
@@ -143,10 +143,11 @@ export function scalarFields(mapping) {
 export function scalars(c, out, mapping, writing) {
     for (const [key, field, mode] of scalarFields(mapping)) {
         if (!(field in c)) throw Error('Missing NetHack field ' + field);
-        if (writing) {
-            if (mode === '?') c[field] = Number(!!out[key]);
-            else writeNumber(c, field, out[key] ?? 0, key);
-        } else if (mode === '?') { if (c[field]) out[key] = true; }
+        if (mode === '?' || mode === '!') {
+            const fallback = mode === '!';
+            if (writing) c[field] = Number(out[key] ?? fallback);
+            else if (Boolean(c[field]) !== fallback) out[key] = !fallback;
+        } else if (writing) writeNumber(c, field, out[key] ?? 0, key);
         else out[key] = mode === '$' ? String(c[field]) : Number(c[field]);
     }
 }

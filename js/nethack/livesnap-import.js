@@ -13,7 +13,7 @@ import { nativeSpelling, textSpelling, ruleset, scalars, invalid, sameJson, deco
 import { rect, roomFields, stairFields, writeLevelFeatures, writeMap } from './livesnap-level.js';
 import { transferHero } from './livesnap-hero.js';
 import { initialThreeLineClip, restoreUtf8Shadow, writeDisplayFlags, writePresentation } from './livesnap-presentation.js';
-import { menuToggles, writeCrashOptions, wizardOptionFields, writeOptions } from './livesnap-options.js';
+import { menuToggles, writeCrashOptions, wizardOptionFields, writeOptions, mapOptionFields } from './livesnap-options.js';
 import { writeContext } from './livesnap-context.js';
 import { transferWorld } from './livesnap-world.js';
 import { documentChecks, validateReferences } from './livesnap-validation.js';
@@ -751,7 +751,7 @@ export function restoreLivesnap(program,saved,record,resumeModuleLoad=false) {
         options.opt_need_glyph_reset=Number(!!map?.pendingGlyphReset);
         const colors=map?.backgroundColors ?? toggles?.bgcolors;
         if(colors!=null)flags.bgcolors=Number(colors);
-        for (const [name,field] of Object.entries({guiColor:'wc2_guicolor',wrapText:'wc2_wraptext',asciiMap:'wc_ascii_map',tiledMap:'wc_tiled_map'})) {
+        for (const [name,field] of Object.entries(mapOptionFields)) {
             const value=map?.[name] ?? display[name];
             if(value!=null)flags[field]=Number(value);
         }

@@ -2,7 +2,7 @@ import * as snap from './livesnap-extensions.js';
 import { ruleset, defs, invalid, sameJson } from './livesnap-state.js';
 // Compile the assertions actually used by the version-1 interchange schema.
 // The supplied module catalogue extends object and monster enums by base type.
-import { directionBinding, viDirections, keypadDirections, wizardOptionFields } from './livesnap-options.js';
+import { directionBinding, viDirections, keypadDirections, wizardOptionFields, mapOptionFields } from './livesnap-options.js';
 import { validateEngravingBytes } from './livesnap-level.js';
 
 const supported = new Set(Object.values(snap));
@@ -358,7 +358,7 @@ export function validateReferences(manifest,parts) {
         if (Object.hasOwn(value,snap.mapOptions)) {
             const state=value[snap.mapOptions];
             const required=['backgroundColors','pendingRedraw','pendingGlyphReset'];
-            const allowed=[...required,'guiColor','wrapText','asciiMap','tiledMap'];
+            const allowed=[...required,...Object.keys(mapOptionFields)];
             if (owner!==global || !state || !required.every(k=>Object.hasOwn(state,k))
                 || !Object.entries(state).every(([k,v])=>allowed.includes(k) && typeof v==='boolean'))
                 invalid('map options');

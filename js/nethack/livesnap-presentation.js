@@ -2,10 +2,10 @@ import * as snap from './livesnap-extensions.js';
 import { defsyms } from '../ported/drawing.js';
 import { createNativeRecordViews } from './native/record-views.js';
 import { nativeStateFor } from './native/state-bridge.js';
-import { defs, invalidState, enumKey, enumIndex, enums, gameGlobals, decodeNativeText, encodeNativeText } from './livesnap-state.js';
+import { defs, scalars, invalidState, enumKey, enumIndex, enums, gameGlobals, decodeNativeText, encodeNativeText } from './livesnap-state.js';
 import { readWishHistory, writeWishHistory } from './zap.js';
 import layouts from '../wasm/tu-layouts.json' with {type:'json'};
-import { optionLines } from './livesnap-options.js';
+import { optionLines, conditionRows } from './livesnap-options.js';
 import { patternSpellings, savePattern, transferMenuOptions } from './livesnap-menu-options.js';
 import { prepareSymbolSet, transferSymbolOptions } from './livesnap-symbol-options.js';
 import { descriptionDrawing } from './map-descriptions.js';
@@ -15,37 +15,29 @@ import { DEC_TO_UNICODE } from '../dec-graphics.js';
 const decBytes=new Map(Object.entries(DEC_TO_UNICODE).map(([byte,glyph])=>[glyph,byte]));
 const decRuns=new RegExp('(['+[...decBytes.keys()].join('')+']+)','u');
 const messageKinds=defs.historyState.properties.lastMessageKind.enum;
-const displayFlags={useColor:['wc_color',true],useInverse:['wc_inverse',true],customColors:['customcolors',true],
-    customSymbols:['customsymbols',true],hitPointBar:['wc2_hitpointbar',false],persistentInventory:['perm_invent',false],
-    menuOverlay:['menu_overlay',true],useMenuColor:['use_menu_color',false],topScoresWindow:['toptenwin',false]};
-const mapFlags={highlightPets:['wc_hilite_pet',false],highlightObjectPiles:['hilite_pile',false],
-    useLocationMenus:['getloc_usemenu',false],skipSimilarTerrain:['getloc_moveskip',false]};
+const displayFlags=`useColor:!wc_color useInverse:!wc_inverse customColors:!customcolors customSymbols:!customsymbols
+    hitPointBar:?wc2_hitpointbar persistentInventory:?perm_invent menuOverlay:!menu_overlay
+    useMenuColor:?use_menu_color topScoresWindow:?toptenwin`;
+const mapFlags=`highlightPets:?wc_hilite_pet highlightObjectPiles:?hilite_pile
+    useLocationMenus:?getloc_usemenu skipSimilarTerrain:?getloc_moveskip`;
 const coordStyles={'n':'none','m':'map','c':'compass','f':'full compass','s':'screen'};
 const attrs=['none','bold','dim','italic','underline','blink',null,'inverse'];
 const inventoryModes=['none','all except gold','full including gold',null,null,'all except gold with unused letters',
     'full including gold with unused letters',null,'items in use'];
 const warningDefaults=[48,49,50,51,52,53];
-function optionFlags(i,wire,flags,writing){
-    for(const [key,[field,def]] of Object.entries(flags)){
-        if(writing)i[field]=Number(wire[key]??def);
-        else if(Boolean(i[field])!==def)wire[key]=Boolean(i[field]);
-    }
-}
-
 const ambiguousText=/^(?:weapon|armor|terrain|dungeon-level|version)\/(?:always|changed|up|down|[^/]*\/.*)\/[^/]+$/i;
 function transferStatusOptions(env, display, writing, extensions) {
-    const G=gameGlobals(env), gc=G('gc'), tests=env.requireGlobal('condtests');
-    const views=createNativeRecordViews(env), type='struct condtests_t', size=env.ctypes.size(type);
+    const G=gameGlobals(env), gc=G('gc');
     if(writing)gc.condmenu_sortorder=Number(display.statusConditionSort==='ranking');
     else if(gc.condmenu_sortorder)display.statusConditionSort='ranking';
     const enabled=[];
     let changed=false;
-    for(let n=0;n<layouts.botl.CONDITION_COUNT;n++){
-        const row=views.record(type,tests+n*size), key=env.memory.readString(row.useroption);
+    for(const [n,row] of conditionRows(env,layouts.botl).entries()){
+        const key=env.memory.readString(row.useroption);
         if(writing){
             const chosen=display.statusConditions?display.statusConditions.includes(key):!!row.opt;
             if(chosen!==!!row.enabled){
-                const choice=env.ctypes.locate(type,row.address,'choice').at;
+                const choice=env.ctypes.locate('struct condtests_t',row.address,'choice').at;
                 env.resolve('condopt')(n,choice,Number(!chosen));
             }
         }else{
@@ -344,11 +336,11 @@ export function readPresentation(env,history,screen) {
         if(display.toplin===1 && messageWindow.currentMessages.length)messageWindow.requiresAcknowledgement=true;
     }
     const displayOptions={},mapWindow={},i=G('iflags');
-    optionFlags(i,displayOptions,displayFlags,false);
+    scalars(i,displayOptions,displayFlags,false);
     if(i.perminv_mode)displayOptions.persistentInventoryMode=inventoryModes[i.perminv_mode];
     const warnings=warningDefaults.map((_,n)=>G('gw').warnsyms[n]);
     if(warnings.some((value,n)=>value!==warningDefaults[n]))displayOptions.warningCodePoints=warnings;
-    optionFlags(i,mapWindow,mapFlags,false);
+    scalars(i,mapWindow,mapFlags,false);
     if(i.getpos_coords!==110)mapWindow.coordinateDisplay=coordStyles[String.fromCharCode(i.getpos_coords)];
     if(i.getloc_filter)mapWindow.locationFilter=['none','view','area'][i.getloc_filter];
     if(i.wc2_petattr!==7)mapWindow.petHighlightAttribute=attrs[i.wc2_petattr];
@@ -398,8 +390,8 @@ export function readPresentation(env,history,screen) {
 export function writeDisplayFlags(env,i,presentation) {
     const d=presentation?.displayOptions??{},map=presentation?.mapWindow??{};
     i.perminv_mode=inventoryModes.indexOf(d.persistentInventoryMode??'none');
-    optionFlags(i,d,displayFlags,true);
-    optionFlags(i,map,mapFlags,true);
+    scalars(i,d,displayFlags,true);
+    scalars(i,map,mapFlags,true);
     const style=map.coordinateDisplay??'none';
     i.getpos_coords=Object.entries(coordStyles).find(([,key])=>key===style)[0].charCodeAt(0);
     i.wc2_petattr=attrs.indexOf(map.petHighlightAttribute??'inverse');

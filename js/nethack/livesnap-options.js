@@ -2,7 +2,7 @@ import * as snap from './livesnap-extensions.js';
 import { patternSpellings, savePattern } from './livesnap-menu-options.js';
 import cmdAbi from './command-abi.json' with {type:'json'};
 import { createNativeRecordViews } from './native/record-views.js';
-import { defs, scalars, decodeNativeText, encodeNativeText, enumKey, enumIndex, enums, gameGlobals } from './livesnap-state.js';
+import { defs, scalars, scalarFields, decodeNativeText, encodeNativeText, enumKey, enumIndex, enums, gameGlobals } from './livesnap-state.js';
 
 // Option names from optlist.h and their fields in struct instance_flags.
 const rulePatternExtensions = {autopickupExceptions:snap.pickupPattern, messageRules:snap.messagePattern};
@@ -142,22 +142,27 @@ export function menuToggles(env,{commandContext,history}) {
     return {toggles,messages,parsed,ambiguous,display};
 }
 
+export function conditionRows(env,botl) {
+    const views=createNativeRecordViews(env), at=env.requireGlobal('condtests');
+    return Array.from({length:botl.CONDITION_COUNT}, (_,i) =>
+        views.record('struct condtests_t', at + i*botl.condtests_tSize));
+}
+
+export const mapOptionFields = {
+    guiColor:'wc2_guicolor', wrapText:'wc2_wraptext', asciiMap:'wc_ascii_map', tiledMap:'wc_tiled_map'
+};
+function booleanOptions(flags,fields) {
+    return Object.fromEntries(Object.entries(fields).map(([name,field]) => [name,Boolean(flags[field])]));
+}
 export function readMapOptionState(env) {
     const G=gameGlobals(env), options=G('go'), flags=G('iflags');
-    return {backgroundColors:Boolean(flags.bgcolors), guiColor:Boolean(flags.wc2_guicolor), wrapText:Boolean(flags.wc2_wraptext),
-        asciiMap:Boolean(flags.wc_ascii_map), tiledMap:Boolean(flags.wc_tiled_map),
+    return {backgroundColors:Boolean(flags.bgcolors), ...booleanOptions(flags,mapOptionFields),
         pendingRedraw:Boolean(options.opt_need_redraw), pendingGlyphReset:Boolean(options.opt_need_glyph_reset)};
 }
-export const wizardOptionFields = {
-    debug_hunger:'debug_hunger', debug_mongen:'debug_mongen', debug_overwrite_stairs:'debug_overwrite_stairs',
-    menu_tab_sep:'menu_tab_sep', monpolycontrol:'mon_polycontrol', montelecontrol:'mon_telecontrol',
-    sanity_check:'sanity_check', travel_debug:'trav_debug', wizmgender:'wizmgender', wizweight:'wizweight'
-};
-
-export function readWizardOptions(env) {
-    const flags = gameGlobals(env)('iflags');
-    return Object.fromEntries(Object.entries(wizardOptionFields).map(([name,field]) => [name,Boolean(flags[field])]));
-}
+export const wizardOptionFields = Object.fromEntries(scalarFields(`debug_hunger debug_mongen debug_overwrite_stairs
+    menu_tab_sep monpolycontrol:mon_polycontrol montelecontrol:mon_telecontrol
+    sanity_check travel_debug:trav_debug wizmgender wizweight`));
+export const readWizardOptions = env => booleanOptions(gameGlobals(env)('iflags'),wizardOptionFields);
 
 export function optionLines(env,counter,writer) {
     if(!env.resolve(counter)())return [];
@@ -302,7 +307,6 @@ export function readOptions(env, extensions, toggles) {
     if(i.menuinvertmode!==1)out.menuInvertBehavior=invertModes[i.menuinvertmode];
     if(i.prevmsg_window!==messageCodes[0])out.previousMessageDisplay=previousMessages[messageCodes.indexOf(i.prevmsg_window)];
     if(!f.nopick_dropped)out.pickupDropped=true;
-    if(!i.status_updates)out.statusUpdates=false;
     if(i.altmeta)out.combineMetaEscape=true;
     if(f.pickup_types[0])out.pickupClasses=classes(f.pickup_types);
     function addRule(field,rule,action){
@@ -549,7 +553,7 @@ function transferOptions(G,f,i,out,writing) {
         sparkleEffects:?sparkle standoutMore:?standout terrainStatus:?terrainstatus showTime:?time
         ?tombstone verboseCombat:?verbose weaponStatus:?weaponstatus showHeroAsRace:?showrace
         travelCommandEnabled:?travelcmd fruitCreated:?made_fruit`,writing);
-    scalars(i,out,`messageHistoryLimit:msg_history commandAssistance:?cmdassist fireAssist:?fireassist autoDescribe:?autodescribe
+    scalars(i,out,`messageHistoryLimit:msg_history statusUpdates:!status_updates commandAssistance:?cmdassist fireAssist:?fireassist autoDescribe:?autodescribe
         eightBitInput:?wc_eight_bit_input inventorySelectionMenus:?force_invmenu
         locationCommandMenu:?herecmd_menu queryMenus:?query_menu popupDialogs:?wc_popup_dialog
         showDamageMessages:?showdamage showPriceQuotes:?pricequotes extendedCommandMenu:?extmenu`,writing);
@@ -612,7 +616,7 @@ export function writeOptions(env,saved,extensions) {
     i.num_pad=Number(layout>=0);i.num_pad_mode=layout>=0?layout:Number(saved.directionKeyLayout==='vi with y-z swap');
     i.menuinvertmode=invertModes.indexOf(saved.menuInvertBehavior??invertModes[1]);
     i.prevmsg_window=messageCodes[previousMessages.indexOf(saved.previousMessageDisplay??previousMessages[0])];
-    f.nopick_dropped=Number(!saved.pickupDropped);i.status_updates=Number(saved.statusUpdates!==false);
+    f.nopick_dropped=Number(!saved.pickupDropped);
     if('altmeta' in i)i.altmeta=Number(!!saved.combineMetaEscape);
     const call=(name,...args)=>env.resolve(name)(...args);
     const bindingState=extensions?.[snap.covered];

@@ -5,6 +5,26 @@ import { Terminfo } from '../js/libraries/terminfo/index.js';
 import { createSession, importLivesnap } from '../phase2-adapter.mjs';
 
 const base=JSON.parse(await readFile(new URL('../phase2/example/base.livesnap.json',import.meta.url)));
+// Preserve explicit false values alongside flags whose default is false.
+{
+    const options='!status_updates,!color,!use_inverse,!customcolors,!customsymbols,!menu_overlay,hilite_pet,hilite_pile,hitpointbar';
+    const {session}=await createSession({...base.config,nethackrc:base.config.nethackrc+'\nOPTIONS='+options+'\n'});
+    let copy;
+    try {
+        await session.step(' ');
+        const save=await session.exportLivesnap(), {global,presentation}=save.game.parts;
+        assert.equal(global.gameplayFlags.statusUpdates,false);
+        for (const field of ['useColor','useInverse','customColors','customSymbols','menuOverlay'])
+            assert.equal(presentation.displayOptions[field],false);
+        assert.equal(presentation.displayOptions.hitPointBar,true);
+        assert.equal(presentation.mapWindow.highlightPets,true);
+        assert.equal(presentation.mapWindow.highlightObjectPiles,true);
+        copy=(await importLivesnap(save)).session;
+        assert.deepEqual(await copy.exportLivesnap(),save);
+        for (const key of 's\x1a#redo\n\x12') assert.deepEqual(await copy.step(key),await session.step(key));
+        assert.deepEqual(await copy.exportLivesnap(),await session.exportLivesnap());
+    } finally { await copy?.close();await session.close(); }
+}
 // RogueEpyx uses a control byte for coins. The status line displays a dollar sign.
 {
     const save=structuredClone(base);

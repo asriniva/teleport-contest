@@ -14,7 +14,7 @@ import { decodeNativeText,delayedShapeChanges,enums,enumKey,gameGlobals,readRng 
 import { transferWorld } from './livesnap-world.js';
 import { collectTimers, readQueues } from './livesnap-queues.js';
 import { readContext } from './livesnap-context.js';
-import { menuToggles, readCrashOptions, readMapOptionState, readOptions, readWizardOptions } from './livesnap-options.js';
+import { menuToggles, readCrashOptions, readMapOptionState, readOptions, readWizardOptions, mapOptionFields } from './livesnap-options.js';
 import { readHistory,readPresentation } from './livesnap-presentation.js';
 
 const defaultRuleset={name:'NetHack',variant:'upstream',version:'5.0.0'};
@@ -127,7 +127,7 @@ export function serializeLivesnap(program,config,{inputSequence=0,screen,omitIna
         const state=readMapOptionState(env);
         const initial=env.configuredMapOptions;
         // Omit flags recoverable from the launch config and retained toggle messages.
-        for (const name of ['guiColor','wrapText','asciiMap','tiledMap'])
+        for (const name of Object.keys(mapOptionFields))
             if (state[name]===(display[name] ?? initial[name])) delete state[name];
         // Both option menus clear redraw requests before use. Only a bound toggle can consume them first.
         const pending=state.pendingRedraw || state.pendingGlyphReset;
