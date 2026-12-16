@@ -1,8 +1,8 @@
 import * as snap from './livesnap-extensions.js';
 import { commandName, commandLookup } from './livesnap-options.js';
-import { invalidState, decodeNativeText, encodeNativeText, enumKey, enums, gameGlobals } from './livesnap-state.js';
+import { scalars, invalidState, decodeNativeText, encodeNativeText, enumKey, enums, gameGlobals } from './livesnap-state.js';
 import { nativeTextBytes, typeIndex, typeKey } from './livesnap-entities.js';
-import { hungerCategories, scalars } from './livesnap-hero.js';
+import { hungerCategories } from './livesnap-hero.js';
 
 function travelCursorFromHistory(context, history, env, move, presentation) {
     if (context.travel || context.rememberedTravelTarget || context.runMode==='automatic travel') return false;

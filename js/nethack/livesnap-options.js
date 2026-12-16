@@ -2,7 +2,7 @@ import * as snap from './livesnap-extensions.js';
 import { patternSpellings, savePattern } from './livesnap-menu-options.js';
 import cmdAbi from './command-abi.json' with {type:'json'};
 import { createNativeRecordViews } from './native/record-views.js';
-import { decodeNativeText, encodeNativeText, enumKey, enumIndex, enums, gameGlobals } from './livesnap-state.js';
+import { scalars, decodeNativeText, encodeNativeText, enumKey, enumIndex, enums, gameGlobals } from './livesnap-state.js';
 
 // Option names from optlist.h and their fields in struct instance_flags.
 const rulePatternExtensions = {autopickupExceptions:snap.pickupPattern, messageRules:snap.messagePattern};
@@ -155,14 +155,6 @@ export const wizardOptionFields = {
 export function readWizardOptions(env) {
     const flags = gameGlobals(env)('iflags');
     return Object.fromEntries(Object.entries(wizardOptionFields).map(([name,field]) => [name,Boolean(flags[field])]));
-}
-
-function booleans(record, output, writing, mapping) {
-    for (const [key,field] of Object.entries(mapping)) {
-        if (!(field in record)) throw Error('Missing option '+field);
-        if (writing) record[field]=Number(!!output[key]);
-        else if (record[field]) output[key]=true;
-    }
 }
 
 export function optionLines(env,counter,writer) {
@@ -531,20 +523,25 @@ export function readOptions(env, extensions, toggles) {
 }
 
 function optionBits(G,f,i,out,writing) {
-    booleans(f,out,writing,{acoustics:'acoustics',armorStatus:'armorstatus',autoDig:'autodig',autoQuiver:'autoquiver',autoOpen:'autoopen',
-        beginner:'beginner',mailEnabled:'biff',bonesEnabled:'bones',confirmTameAttack:'confirm',darkRoom:'dark_room',debugMode:'debug',
-        showOwnScores:'end_own',exploreMode:'explore',goldUsesUnknownClass:'goldX',helpEnabled:'help',tipsEnabled:'tips',tutorialEnabled:'tutorial',
-        ignoreInterrupts:'ignintr',implicitUncursed:'implicit_uncursed',insuranceCheckpoint:'ins_chkpt',constantInventoryLetters:'invlet_constant',
-        litCorridor:'lit_corridor',mentionDecor:'mention_decor',mentionWalls:'mention_walls',timedDelay:'nap',pickup:'pickup',pickupStolen:'pickup_stolen',
-        pickupThrown:'pickup_thrown',pushOldWeapon:'pushweapon',quickFarsight:'quick_farsight',restOnSpace:'rest_on_space',safePet:'safe_dog',
-        safeWait:'safe_wait',showExperience:'showexp',showScore:'showscore',showVersion:'showvers',silentBell:'silent',sortInventory:'sortpack',
-        sparkleEffects:'sparkle',standoutMore:'standout',terrainStatus:'terrainstatus',showTime:'time',tombstone:'tombstone',verboseCombat:'verbose',
-        weaponStatus:'weaponstatus',showHeroAsRace:'showrace',travelCommandEnabled:'travelcmd',fruitCreated:'made_fruit'});
-    booleans(i,out,writing,{commandAssistance:'cmdassist',fireAssist:'fireassist',autoDescribe:'autodescribe',eightBitInput:'wc_eight_bit_input',
-        inventorySelectionMenus:'force_invmenu',locationCommandMenu:'herecmd_menu',queryMenus:'query_menu',popupDialogs:'wc_popup_dialog',
-        showDamageMessages:'showdamage',showPriceQuotes:'pricequotes',extendedCommandMenu:'extmenu'});
-    booleans(G('a11y'),out,writing,{accessibleMessages:'accessiblemsg',announceMonsterSpots:'mon_notices',
-        announceMonsterMovement:'mon_movement',announceMapChanges:'glyph_updates'});
+    scalars(f,out,`?acoustics armorStatus:?armorstatus autoDig:?autodig autoQuiver:?autoquiver autoOpen:?autoopen
+        ?beginner mailEnabled:?biff bonesEnabled:?bones confirmTameAttack:?confirm darkRoom:?dark_room
+        debugMode:?debug showOwnScores:?end_own exploreMode:?explore goldUsesUnknownClass:?goldX
+        helpEnabled:?help tipsEnabled:?tips tutorialEnabled:?tutorial ignoreInterrupts:?ignintr
+        implicitUncursed:?implicit_uncursed insuranceCheckpoint:?ins_chkpt
+        constantInventoryLetters:?invlet_constant litCorridor:?lit_corridor mentionDecor:?mention_decor
+        mentionWalls:?mention_walls timedDelay:?nap ?pickup pickupStolen:?pickup_stolen
+        pickupThrown:?pickup_thrown pushOldWeapon:?pushweapon quickFarsight:?quick_farsight
+        restOnSpace:?rest_on_space safePet:?safe_dog safeWait:?safe_wait showExperience:?showexp
+        showScore:?showscore showVersion:?showvers silentBell:?silent sortInventory:?sortpack
+        sparkleEffects:?sparkle standoutMore:?standout terrainStatus:?terrainstatus showTime:?time
+        ?tombstone verboseCombat:?verbose weaponStatus:?weaponstatus showHeroAsRace:?showrace
+        travelCommandEnabled:?travelcmd fruitCreated:?made_fruit`,writing);
+    scalars(i,out,`commandAssistance:?cmdassist fireAssist:?fireassist autoDescribe:?autodescribe
+        eightBitInput:?wc_eight_bit_input inventorySelectionMenus:?force_invmenu
+        locationCommandMenu:?herecmd_menu queryMenus:?query_menu popupDialogs:?wc_popup_dialog
+        showDamageMessages:?showdamage showPriceQuotes:?pricequotes extendedCommandMenu:?extmenu`,writing);
+    scalars(G('a11y'),out,`accessibleMessages:?accessiblemsg announceMonsterSpots:?mon_notices
+        announceMonsterMovement:?mon_movement announceMapChanges:?glyph_updates`,writing);
 }
 
 const messageActions=['show','suppress repeats','hide','stop for acknowledgement'];

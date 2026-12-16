@@ -2,7 +2,7 @@ import * as snap from './livesnap-extensions.js';
 import { createNativeRecordViews } from './native/record-views.js';
 import { nativeSpelling } from './livesnap-world.js';
 import { readSavedTerrain, writeSavedTerrain } from './livesnap-level.js';
-import { invalidState, enums, objectTypes, enumIndex, enumKey, gameGlobals, decodeNativeText, encodeNativeText, savedLedger } from './livesnap-state.js';
+import { scalars, invalidState, enums, objectTypes, enumIndex, enumKey, gameGlobals, decodeNativeText, encodeNativeText, savedLedger } from './livesnap-state.js';
 
 const losses = ['none', 'other', 'dropped', 'stolen', 'destroyed'];
 const speeds = ['normal', 'slowed', 'fast'];
@@ -12,26 +12,25 @@ const equipmentSlots = {
     helmet:'uarmh', shield:'uarms', gloves:'uarmg', boots:'uarmf', shirt:'uarmu', amulet:'uamul',
     leftRing:'uleft', rightRing:'uright', facewear:'ublindf', skin:'uskin'
 };
-const objectBools = {blessed:'blessed', cursed:'cursed', knownExact:'known', knownDescription:'dknown',
-    knownBuc:'bknown', knownErosionProof:'rknown', knownContents:'cknown', knownLock:'lknown', knownTrap:'tknown',
-    unpaid:'unpaid', noCharge:'no_charge', lit:'lamplit', greased:'greased', globby:'globby',
-    pickedUpPreviously:'pickup_prev', ghostly:'ghostly'};
-const monBools = {female:'female', invisible:'minvis', invisibilityBlocked:'invis_blkd', intrinsicallyInvisible:'perminvis',
-    cancelled:'mcan', buried:'mburied', undetected:'mundetected', canSee:'mcansee', revived:'mrevived', cloned:'mcloned',
-    vengeful:'mavenge', fleeing:'mflee', sleeping:'msleeping', stunned:'mstun', canMove:'mcanmove', confused:'mconf',
-    peaceful:'mpeaceful', trapped:'mtrapped', leashed:'mleashed', shopkeeper:'isshk', minion:'isminion',
-    vaultGuard:'isgd', priest:'ispriest', wizard:'iswiz', temporarilyLit:'mtemplit', everSeen:'meverseen',
-    currentlySpotted:'mspotted', wandExperienced:'mwandexp', generatedWithLevel:'mgenmklev'};
-const monInts = {hitPoints:'mhp', maximumHitPoints:'mhpmax', level:'m_lev', alignmentValue:'malign',
-    movement:'movement', specialCooldown:'mspec_used', eatingTurns:'meating', tameness:'mtame',
-    fleeTurns:'mfleetim', blindTurns:'mblinded', frozenTurns:'mfrozen'};
-const monLongs = {lastMove:'mlstmv', strategy:'mstrategy', trapKnowledge:'mtrapseen', intrinsicResistances:'mintrinsics',
-    extrinsicResistances:'mextrinsics', observedHeroResistances:'seen_resistance', wornMask:'misc_worn_check'};
-const petInts = {abuse:'abuse', apport:'apport', lastDropDistance:'dropdist', maximumHpPenalty:'mhpmax_penalty', revivals:'revivals'};
-const petLongs = {hungryAtMove:'hungrytime', lastDropMove:'droptime', lastWhistleMove:'whistletime'};
-const objInts = {weight:'owt', nutritionRemaining:'oeaten', timersAttached:'timed'};
-const objLongs = {quantity:'quan', age:'age', wornMask:'owornmask'};
-const conditionInts = {primaryDamage:'oeroded', secondaryDamage:'oeroded2', rechargeCount:'recharged'};
+const objectFields = `?blessed ?cursed knownExact:?known knownDescription:?dknown knownBuc:?bknown
+        knownErosionProof:?rknown knownContents:?cknown knownLock:?lknown knownTrap:?tknown ?unpaid
+        noCharge:?no_charge lit:?lamplit ?greased ?globby pickedUpPreviously:?pickup_prev ?ghostly
+        weight:owt nutritionRemaining:oeaten timersAttached:timed quantity:$quan $age wornMask:$owornmask`;
+const monBools = `?female invisible:?minvis invisibilityBlocked:?invis_blkd intrinsicallyInvisible:?perminvis
+        cancelled:?mcan buried:?mburied undetected:?mundetected canSee:?mcansee revived:?mrevived
+        cloned:?mcloned vengeful:?mavenge fleeing:?mflee sleeping:?msleeping stunned:?mstun
+        canMove:?mcanmove confused:?mconf peaceful:?mpeaceful trapped:?mtrapped leashed:?mleashed
+        shopkeeper:?isshk minion:?isminion vaultGuard:?isgd priest:?ispriest wizard:?iswiz
+        temporarilyLit:?mtemplit everSeen:?meverseen currentlySpotted:?mspotted wandExperienced:?mwandexp
+        generatedWithLevel:?mgenmklev`;
+const monsterFields = `hitPoints:mhp maximumHitPoints:mhpmax level:m_lev alignmentValue:malign movement
+        specialCooldown:mspec_used eatingTurns:meating tameness:mtame fleeTurns:mfleetim blindTurns:mblinded
+        frozenTurns:mfrozen lastMove:$mlstmv strategy:$mstrategy trapKnowledge:$mtrapseen
+        intrinsicResistances:$mintrinsics extrinsicResistances:$mextrinsics
+        observedHeroResistances:$seen_resistance wornMask:$misc_worn_check`;
+const petFields = `abuse apport lastDropDistance:dropdist maximumHpPenalty:mhpmax_penalty revivals
+        hungryAtMove:$hungrytime lastDropMove:$droptime lastWhistleMove:$whistletime`;
+const conditionInts = 'primaryDamage:oeroded secondaryDamage:oeroded2 rechargeCount:recharged';
 const where = ['free','floor','contained','hero-inventory','monster-inventory','migrating','buried','shop-bill',null,'deleted'];
 const equipmentRef = id => ({ $ref: '#/entities/objects/' + id });
 const objId = node => 'object:' + node.o_id;
@@ -41,19 +40,6 @@ function numericId(id, prefix) {
     const number = Number(id.slice(prefix.length + 1));
     if (!Number.isSafeInteger(number) || number > 0xffffffff) throw Error('Out-of-range entity ID ' + id);
     return number;
-}
-function transfer(c, record, fields, writing, mode) {
-    for (const [key, field] of Object.entries(fields)) {
-        if (!(field in c)) throw Error('Unmapped native entity field ' + field);
-        if (writing) {
-            const value = record[key] ?? 0;
-            c[field] = typeof c[field] === 'bigint' ? BigInt(value) : Number(value);
-            if (mode === 'long' ? BigInt(c[field]) !== BigInt(value) : mode !== 'bool' && Number(c[field]) !== value)
-                unsupported(key + ' outside native range');
-        } else if (mode === 'bool') {
-            if (c[field]) record[key] = true;
-        } else record[key] = mode === 'long' ? String(c[field]) : Number(c[field]);
-    }
 }
 function label(labels, value) {
     if (labels[value] == null) throw Error('Unsupported native entity value ' + value);
@@ -189,9 +175,9 @@ function objectState(env, c, row, placement, writing, commandContext) {
             else row.extra.associatedIdentity='monster:'+c.oextra.omid;
         }
     }
-    transfer(c,row,objectBools,writing,'bool'); transfer(c,row,objInts,writing); transfer(c,row,objLongs,writing,'long');
-    transfer(c,row.condition,conditionInts,writing);
-    transfer(c,row.condition,{damageProof:'oerodeproof',locked:'olocked',broken:'obroken',hazardActive:'otrapped'},writing,'bool');
+    scalars(c,row,objectFields,writing);
+    scalars(c,row.condition,conditionInts,writing);
+    scalars(c,row.condition,'damageProof:?oerodeproof locked:?olocked broken:?obroken hazardActive:?otrapped',writing);
     const kind = def.stateKind;
     if (writing && (row.condition.onIce ?? false) !== (kind === 'corpse' && c.recharged !== 0))
         unsupported('object recharge count or ice state');
@@ -248,9 +234,9 @@ function objectState(env, c, row, placement, writing, commandContext) {
         }
         if (!writing && kind === 'corpse' && c.recharged) row.condition.onIce = true;
     } else if (kind === 'novel' || kind === 'spellbook study') {
-        if (writing) transfer(c,row,{studyCount:'usecount'},true); else if(c.usecount)row.studyCount=c.usecount;
+        if (writing) scalars(c,row,'studyCount:usecount',true); else if(c.usecount)row.studyCount=c.usecount;
         if (kind==='novel'){
-            if(writing)transfer(c,row,{novelIndex:'corpsenm'},true);else if(corpsenm)row.novelIndex=corpsenm;
+            if(writing)scalars(c,row,'novelIndex:corpsenm',true);else if(corpsenm)row.novelIndex=corpsenm;
         }
     } else if (kind === 'potion origin') {
         if (writing) c.corpsenm = Number(!!row.fromSink);
@@ -328,7 +314,7 @@ function objectState(env, c, row, placement, writing, commandContext) {
 
 }
 function petState(c, row, writing, parent) {
-    transfer(c,row,petInts,writing); transfer(c,row,petLongs,writing,'long');
+    scalars(c,row,petFields,writing);
     if (writing) {
         if (row.parentMonster !== parent) throw Error('Mismatched pet owner');
         [c.ogoal.x,c.ogoal.y] = row.previousGoal;
@@ -389,9 +375,8 @@ function monsterExtra(env,c,row,writing,allocate,commandContext){
         }else r.parentMonster=row.id;
         if(key==='pet'){petState(p,r,writing,row.id);continue;}
         if(key==='vaultGuard'){
-            transfer(p,r,{restoreCursor:'fcbeg',constructedLength:'fcend',warningCount:'warncnt',dropGoldDemandCount:'dropgoldcnt'},writing);
-            transfer(p,r,{released:'gddone'},writing,'bool');
-            transfer(p,r,{witnessFlags:'witness'},writing,'long');
+            scalars(p,r,`restoreCursor:fcbeg constructedLength:fcend warningCount:warncnt dropGoldDemandCount:dropgoldcnt
+        released:?gddone witnessFlags:$witness`,writing);
             level(p.gdlevel,r,'homeLevel');
             if(writing){
                 p.vroom=Number(r.vaultRoom.slice(5));
@@ -417,29 +402,27 @@ function monsterExtra(env,c,row,writing,allocate,commandContext){
         if(key==='bones'){
             enumField(p,r,'role','role','role');enumField(p,r,'race','race','race');enumField(p,r,'species','mnum','monster');
             const align=r.oldAlignment??={};enumField(p.oldalign,align,'type','type','alignment');
-            transfer(p.oldalign,align,{record:'record',abuse:'abuse'},writing);
-            transfer(p,r,{experienceLevelAtDeath:'deathlevel',luck:'luck'},writing);
-            transfer(p,r,{female:'female',demigod:'demigod',crowned:'crowned'},writing,'bool');
+            scalars(p.oldalign,align,'record abuse',writing);
+            scalars(p,r,'experienceLevelAtDeath:deathlevel luck ?female ?demigod ?crowned',writing);
             continue;
         }
         if(key==='minion'){
             enumField(p,r,'alignment','min_align','alignment');
-            transfer(p,r,{renegade:'renegade'},writing,'bool');continue;
+            scalars(p,r,'?renegade',writing);continue;
         }
         if(key==='priest'){
             enumField(p,r,'shrineAlignment','shralign','alignment');
             room(p,'shroom',r,'shrineRoom');
             coord(p.shrpos,r,'shrinePosition');level(p.shrlevel,r,'shrineLevel');
-            transfer(p,r,{cheapskateCount:'cheapskate_count'},writing);
-            transfer(p,r,{lastIntoneMove:'intone_time',lastEnterMove:'enter_time',lastHostileMove:'hostile_time',lastPeacefulMove:'peaceful_time'},writing,'long');
+            scalars(p,r,`cheapskateCount:cheapskate_count lastIntoneMove:$intone_time lastEnterMove:$enter_time
+        lastHostileMove:$hostile_time lastPeacefulMove:$peaceful_time`,writing);
             continue;
         }
         enumField(p,r,'shopType','shoptype','roomType');
         room(p,'shoproom',r,'shopRoom');
         coord(p.shk,r,'homePosition');coord(p.shd,r,'doorPosition');level(p.shoplevel,r,'shopLevel');
-        transfer(p,r,{robbed:'robbed',credit:'credit',debit:'debit',loan:'loan'},writing,'long');
-        transfer(p,r,{following:'following',surcharge:'surcharge',dismissKops:'dismiss_kops',sequenceWasPeaceful:'seq_peaceful'},writing,'bool');
-        transfer(p,r,{breakSequence:'break_seq',visitCount:'visitct'},writing);
+        scalars(p,r,`$robbed $credit $debit $loan ?following ?surcharge dismissKops:?dismiss_kops
+        sequenceWasPeaceful:?seq_peaceful breakSequence:break_seq visitCount:visitct`,writing);
         for(const [name,f] of [['customerName','customer'],['shopkeeperName','shknam']]){
             const customer = name === 'customerName';
             const player = customer ? env.memory.readString(gameGlobals(env)('svp').plname.address) : undefined;
@@ -466,8 +449,7 @@ function monsterExtra(env,c,row,writing,allocate,commandContext){
         for(let i=0;i<p.billct;i++){
             const b=p.bill[i],entry=writing?r.bill[i]:{};
             if(writing)b.bo_id=numericId(entry.objectId,'object');else entry.objectId='object:'+b.bo_id;
-            transfer(b,entry,{usedUp:'useup'},writing,'bool');
-            transfer(b,entry,{unitPrice:'price',usedQuantity:'bquan'},writing,'long');
+            scalars(b,entry,'usedUp:?useup unitPrice:$price usedQuantity:$bquan',writing);
             if(!writing)(r.bill??=[]).push(entry);
         }
     }
@@ -585,7 +567,8 @@ function monsterState(env, c, row, writing, chainKind='floor', commandContext) {
         }else row.wormState={kind:'level worm',wormId:'worm:'+c.wormno};
     }
     monsterExtra(env,c,row,writing,allocate,commandContext);
-    transfer(c,row,monInts,writing); transfer(c,row,monLongs,writing,'long'); transfer(c,row.statuses,monBools,writing,'bool');
+    scalars(c,row,monsterFields,writing);
+    scalars(c,row.statuses,monBools,writing);
     if(writing && row.gearRecheckPending)c.misc_worn_check|=0x20000000n;
     else if(!writing && c.misc_worn_check&0x20000000n){
         row.gearRecheckPending=true;row.wornMask=String(c.misc_worn_check&~0x20000000n);

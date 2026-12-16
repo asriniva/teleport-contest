@@ -1,38 +1,16 @@
 import { createNativeRecordViews } from './native/record-views.js';
 import { transferAppearance, typeIndex, typeKey } from './livesnap-entities.js';
 import { glyphRecord, glyphNumber } from './livesnap-glyph.js';
-import { invalidState, enums, enumKey, enumIndex, savedLedger } from './livesnap-state.js';
+import { scalars, gameGlobals, writeNumber, invalidState, enums, enumKey, enumIndex, savedLedger } from './livesnap-state.js';
 
 const attributes = ['strength', 'intelligence', 'wisdom', 'dexterity', 'constitution', 'charisma'];
 export const hungerCategories = ['satiated', 'not hungry', 'hungry', 'weak', 'fainting', 'fainted', 'starved'];
 const traps = ['none', 'bear trap', 'pit', 'web', 'lava', 'embedded in floor', 'buried ball'];
-// The source names and wire keys below apply in both directions. Prefixes
-// describe the schema encoding of an individual scalar (boolean or decimal).
-export function scalars(c, out, mapping, writing) {
-    for (const pair of mapping.split(' ')) {
-        let [key, field] = pair.split(':');
-        field ??= key;
-        const mode = field[0];
-        if (mode === '?' || mode === '$') field = field.slice(1);
-        if (!(field in c)) throw Error('Missing NetHack field ' + field);
-        if (writing) {
-            if (mode === '?') c[field] = Number(!!out[key]);
-            else writeNumber(c, field, out[key] ?? 0, key);
-        } else if (mode === '?') { if (c[field]) out[key] = true; }
-        else out[key] = mode === '$' ? String(c[field]) : Number(c[field]);
-    }
-}
-function writeNumber(c, field, value, key) {
-    c[field] = typeof c[field] === 'bigint' ? BigInt(value) : Number(value);
-    if (typeof value === 'string' ? BigInt(c[field]) !== BigInt(value) : Number(c[field]) !== value)
-        invalidState(key + ' outside native range');
-}
-
 export function transferHero(environment, saved, entities, suspended) {
     const { ctypes, memory, requireGlobal } = environment;
     const views = createNativeRecordViews(environment);
-    const global = (name,type) => views.record(type, requireGlobal(name));
-    const u = suspended ? views.record('struct you',environment.address(suspended.gmst_ubak)) : global('u','struct you');
+    const global = gameGlobals(environment);
+    const u = suspended ? views.record('struct you',environment.address(suspended.gmst_ubak)) : global('u');
     const writing = saved !== undefined;
     const hero = saved ?? {};
     function group(key, c, mapping) {
@@ -74,7 +52,7 @@ export function transferHero(environment, saved, entities, suspended) {
     coord(u,hero,'previousPosition','ux0','uy0');
     level(u.uz,'level'); level(u.uz0,'previousLevel'); level(u.ucamefrom,'cameFromLevel');
     if(writing ? hero.destinationLevel : u.utotype)level(u.utolev,'destinationLevel');
-    const context=global('svc','struct instance_globals_saved_c').context;
+    const context=global('svc').context;
     if(!suspended && (writing ? hero.travelTarget : context.travel))coord(u,hero,'travelTarget','tx','ty');
     const transition=hero.destinationType ??= {};
     if (writing) u.utotype = enumIndex('arrivalMask',transition.mechanism)
@@ -157,7 +135,7 @@ export function transferHero(environment, saved, entities, suspended) {
             if(rooms.length)hero.rooms[key]=rooms;
         }
     }
-    const spellbook = suspended?.gmst_spl_book ?? global('svs','struct instance_globals_saved_s').spl_book;
+    const spellbook = suspended?.gmst_spl_book ?? global('svs').spl_book;
     if(writing){
         if (hero.spells.length >= spellbook.length) invalidState('spell list length');
         const firstSpell = enumIndex('object', 'spellbook of dig'), blankPaper = enumIndex('object', 'spellbook of blank paper');
@@ -173,7 +151,7 @@ export function transferHero(environment, saved, entities, suspended) {
         hero.spells=[];
         for(const spell of spellbook){if(!spell.sp_id)break;hero.spells.push({spell:enumKey('object',spell.sp_id),level:spell.sp_lev,knowledge:spell.sp_know});}
     }
-    const monster=global('gy','struct instance_globals_y').youmonst;
+    const monster=global('gy').youmonst;
     if(suspended) {
         if(!writing) pol.appearance={kind:'self',value:null};
     }
@@ -206,7 +184,7 @@ export function transferHero(environment, saved, entities, suspended) {
             (hero.achievements??=[]).push(row);
         }
     }
-    const l=global('svl','struct instance_globals_saved_l').level;
+    const l=global('svl').level;
     function entityRef(target,key,node,pool) {
         if(!writing&&node){
             const id=pool==='monsters'?'monster:'+node.m_id:'object:'+node.o_id;
