@@ -1730,7 +1730,7 @@
     },
     {
       "file": "js/nethack/bindings/termcap.js",
-      "sha256": "3ef95e1bd1ba629498bd4161c143b978e581cba38f382b0308582a542ec5c670"
+      "sha256": "f2626089f348a574fe61452aeedfdf06db6b00d5edb6ed04e515279984df73ec"
     },
     {
       "file": "js/nethack/bindings/timeout.js",

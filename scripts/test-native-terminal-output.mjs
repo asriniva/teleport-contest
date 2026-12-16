@@ -99,7 +99,9 @@ const shadow=e.memory.HEAPU8.subarray(at,at+4), prior=shadow.slice();
 const oldColor=e.memory.HEAPU8[fg], oldAttr=e.memory.HEAPU8[attr];
 try {
  e.memory.view.setBigUint64(displaySlot,BigInt(display),true);
- const draw=(ch,flags)=>e.drawBasicGlyph(tty,{framecolor:8},ch,8,flags,8,8);
+ const screen=tty.ttyDisplay;
+ screen.framecolor=8;
+ const draw=(ch,flags,color=8)=>e.drawBasicGlyph(tty,screen,ch,color,flags,8,8);
  assert.equal(draw(32,2048),false);
  local.shadowColorsOnly=true;
  e.memory.HEAPU8[fg]=2;
@@ -109,7 +111,14 @@ try {
  assert.equal(draw(254,0),false);
  assert.equal(draw(64,tty.MG_PET),false);
  assert.deepEqual([...shadow],[32,2,1,0]);
- checks+=6;
+ assert.equal(draw(65,0,3),true);
+ assert.deepEqual([...shadow],[65,3,1,0]);
+ assert.equal(e.memory.HEAPU8[fg],7);
+ assert.equal(e.memory.HEAPU8[attr],0);
+ screen.framecolor=1;
+ assert.equal(draw(66,0,3),false);
+ assert.deepEqual([...shadow],[65,3,1,0]);
+ checks+=12;
 } finally {
  delete local.shadowColorsOnly;
  shadow.set(prior);
