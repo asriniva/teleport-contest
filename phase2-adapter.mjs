@@ -721,7 +721,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     }
 
     function replayPointForInput(verifyPrompt = false) {
-        if (rebuildingScope || !(knownSelection ? moduleScope.installed : verifyPrompt || position < history.length - 1)) return;
+        // A full Redo can leave the runtime parked far behind the latest move.
+        if (rebuildingScope || !(knownSelection ? moduleScope.installed : verifyPrompt || editorFrames || position < history.length - 1)) return;
         return replayPoints.find(point => keys.startsWith(point.prefix)
             && (branchStart === null || branchStart >= point.prefix.length)
             && extensionCalls[point.extensionIndex - 1] === point.last);
