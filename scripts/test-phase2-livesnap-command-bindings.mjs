@@ -553,6 +553,8 @@ console.log('Livesnap command overrides, menu and special keys, unbinding, check
         } finally { session.close(); copy?.close(); }
     }
     for(const [layout,key,route,resume] of [
+        ['vi',null,menu+'a :wait:\n \x1bOba\x1b',menu+'a :search\n \x1b'],
+        ['vi',null,menu+'a :toggle: toggle\ntime\n \x1bOba\x1b',menu+'a :search\n \x1b'],
         ['vi',null,'Oba\x1b',unbind(' ')],
         ['vi',null,rest+menu+'a :search\n \x1bObc\x1b'+unbind(' ')+rest+menu+'a :search\n \x1b','Obd\x1b'+rest],
         ['vi',null,'Oba\x1bObb\x1b',unbind(' ')],
