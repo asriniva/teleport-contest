@@ -58,7 +58,6 @@ export function enableAddressPort(environment,name,{only,definition:providedDefi
         bind:key=>bind(key),
     });
     const local=binding.services,keys=binding.layout,resolve=binding.resolve;
-    if(['invent','pickup','dothrow'].includes(name)) local.moduleProjectileGlyph = obj => environment.moduleProjectileGlyph?.(obj);
     if(name==='dothrow') {
         local.extensionWaterSupport = (x,y) => environment.extensionWaterSupport?.(x,y);
         local.moduleProjectileHit = mon => nativeState.extensionAttackMonster?.(mon,'projectile',false);
@@ -95,12 +94,13 @@ export function enableAddressPort(environment,name,{only,definition:providedDefi
         local.builderEntity = (kind,ptr) => environment.builderEntity?.(kind,ptr);
         local.deferBuilderClose = (...args) => environment.deferBuilderClose?.(...args);
     }
-    if(name==='display' || name==='pickup' || name==='shk')local.objectGlyph = obj => environment.objectGlyph(obj);
+    if(['display','pickup','shk','invent','dothrow'].includes(name))local.objectGlyph = obj => environment.objectGlyph(obj);
     if (name === 'dothrow') local.simpleonames = obj => environment.resolve('simpleonames')(obj);
     if (name === 'shk') {
         local.glyphInfoSize = ctypes.size('struct glyphinfo');
         local.map_glyphinfo = (...args) => environment.resolve('map_glyphinfo')(...args);
     }
+    if(name==='detect')local.fn_cmap_to_glyph = symbol => environment.resolve('fn_cmap_to_glyph')(symbol);
     if(name==='display' || name==='detect')
         local.extensionGlyphIndex=(group,index)=>environment.extensionTypes?.find(group,index)?.baseIndex ?? index;
     if(name==='display'){
