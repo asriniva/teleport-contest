@@ -2315,10 +2315,11 @@ for (const alter of [
     (_,c) => c.travel = true,
     (h) => h.corridorTurnBias = -3,
     (h) => h.corridorTurnBias = 3,
+    (h) => h.swallowing.active = true,
 ]) {
     const save = structuredClone(base), {hero,commandContext} = save.game.parts.global;
     alter(hero,commandContext);
-    await assert.rejects(()=>importLivesnap(save), /hero transition destination|hero travel target|corridor turn bias/);
+    await assert.rejects(()=>importLivesnap(save), /hero transition destination|hero travel target|corridor turn bias|missing swallower/);
 }
 
 // Merged scales and ordinary armor both occupy the body-armor bit.
