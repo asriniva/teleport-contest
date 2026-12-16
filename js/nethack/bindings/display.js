@@ -69,6 +69,7 @@ export function createDisplayEnvironment(services){
  env.nativeFields=createNativeAddressFields(env,services,schema,decode,ptr);
  installNativeDisplayValues(env,services,schema,decode);
  installTetherDisplay(env);
+ env.heroDisplayGlyph=()=>heroDisplayGlyph(env);
  env.nativeNamespace=createNativeAddressNamespace(env);
  return env;
 }
@@ -91,4 +92,35 @@ export function callDisplay(services,name,...args){
   const stackFrame=services.stackSave();
   try{return fn(...args)??0;}finally{services.stackRestore(stackFrame);}
  }finally{state.services=previous;}
+}
+
+function heroDisplayGlyph(C) {
+    const steed = C.display_read_you_usteed(C.u);
+    if (steed && C.nativeNamespace.mon_visible(steed)) {
+        const props = C.display_address_you_uprops(C.u), size = C.sizes["struct prop"];
+        const resist = props + C.HALLUC_RES * size;
+        const hallucinating = C.display_read_prop_intrinsic(props + C.HALLUC * size)
+            && !C.display_read_prop_intrinsic(resist) && !C.display_read_prop_extrinsic(resist);
+        let species = hallucinating ? C.rn2_on_display_rng(C.NUMMONS)
+            : C.display_read_permonst_pmidx(C.display_read_monst_data(steed));
+        if (species >= C.NUMMONS) species = C.extensionGlyphIndex('monster', species);
+        return species + (C.field(steed, "monst", "female").value ? C.GLYPH_RIDDEN_FEM_OFF : C.GLYPH_RIDDEN_MALE_OFF);
+    }
+    const self = C.display_address_instance_globals_y_youmonst(C.gy);
+    const kind = C.display_read_monst_m_ap_type(self) & 7;
+    const appearance = C.display_read_monst_mappearance(self);
+    if (kind === C.M_AP_FURNITURE) return C.nativeNamespace.fn_cmap_to_glyph(appearance);
+    if (kind === C.M_AP_OBJECT) {
+        const object = appearance >= C.NUM_OBJECTS ? C.extensionGlyphIndex('object', appearance) : appearance;
+        return object + C.GLYPH_OBJ_OFF;
+    }
+    const form = C.display_read_you_umonnum(C.u), polymorphed = form !== C.display_read_you_umonster(C.u);
+    const female = polymorphed ? C.field(C.u, "you", "mfemale").value : C.display_read_flag_female(C.flags);
+    let species = appearance;
+    if (kind === C.M_AP_NOTHING) {
+        species = polymorphed || !C.display_read_flag_showrace(C.flags) ? form
+            : C.display_read_Race_mnum(C.display_address_instance_globals_u_urace(C.gu));
+    }
+    if (species >= C.NUMMONS) species = C.extensionGlyphIndex('monster', species);
+    return species + (female ? C.GLYPH_MON_FEM_OFF : C.GLYPH_MON_MALE_OFF);
 }

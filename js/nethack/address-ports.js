@@ -24,7 +24,7 @@ import {callInvent} from './bindings/invent.js';
 import * as dothrow from '../ported/dothrow.js';
 import {callDothrow} from './bindings/dothrow.js';
 import * as display from '../ported/display.js';
-import {callDisplay} from './bindings/display.js';
+import {callDisplay,initializeDisplay} from './bindings/display.js';
 import * as dungeon from '../ported/dungeon.js';
 import {callDungeon} from './bindings/dungeon.js';
 import * as mkobj from '../ported/mkobj.js';
@@ -100,10 +100,11 @@ export function enableAddressPort(environment,name,{only,definition:providedDefi
         local.glyphInfoSize = ctypes.size('struct glyphinfo');
         local.map_glyphinfo = (...args) => environment.resolve('map_glyphinfo')(...args);
     }
-    if(name==='detect')local.fn_cmap_to_glyph = symbol => environment.resolve('fn_cmap_to_glyph')(symbol);
+    if(name==='detect')local.heroDisplayGlyph = () => environment.heroDisplayGlyph();
     if(name==='display' || name==='detect')
         local.extensionGlyphIndex=(group,index)=>environment.extensionTypes?.find(group,index)?.baseIndex ?? index;
     if(name==='display'){
+        environment.heroDisplayGlyph = () => initializeDisplay(local).heroDisplayGlyph();
         local.isVaultGuard = mon => ctypes.getField('struct monst', environment.address(mon), 'isgd', 'unsigned int');
         Object.defineProperty(local,'extensionReflection',{get:()=>environment.extensionReflection});
         local.refreshReflections = () => environment.refreshReflections?.();

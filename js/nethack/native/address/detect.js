@@ -217,23 +217,6 @@ function monsterGlyph(mon, male = C.GLYPH_MON_MALE_OFF, female = C.GLYPH_MON_FEM
     return species + (R68(mon) ? female : male);
 }
 
-function showDetectedHero() {
-    const steed = R132(C.u), self = A56(C.gy);
-    const kind = R66(self) & 7, appearance = R65(self);
-    let glyph;
-    if (steed && C.mon_visible(steed)) glyph = monsterGlyph(steed, C.GLYPH_RIDDEN_MALE_OFF, C.GLYPH_RIDDEN_FEM_OFF);
-    else if (kind === C.M_AP_FURNITURE) glyph = C.fn_cmap_to_glyph(appearance);
-    else if (kind === C.M_AP_OBJECT) glyph = appearance + C.GLYPH_OBJ_OFF;
-    else {
-        const form = R124(C.u), polymorphed = form !== R123(C.u);
-        const female = polymorphed ? R127(C.u) : R25(C.flags);
-        const species = kind !== C.M_AP_NOTHING ? appearance : polymorphed || !R28(C.flags)
-            ? form : R1(A54(C.gu));
-        glyph = species + (female ? C.GLYPH_MON_FEM_OFF : C.GLYPH_MON_MALE_OFF);
-    }
-    C.show_glyph(R119(C.u), R120(C.u), glyph);
-}
-
 function monsterGlyphIndex(mon) {
     const index = R97(R61(mon));
     return index >= C.NUMMONS && C.extensionGlyphIndex ? C.extensionGlyphIndex('monster',index) : index;
@@ -850,7 +833,7 @@ function monster_detect(otmp,mclass)
                 (woken=(C.i8(1)));
             }
         }
-        if (!swallowed) showDetectedHero();
+        if (!swallowed) C.show_glyph(R119(C.u), R120(C.u), C.heroDisplayGlyph());
         C.variadic(15,C.literal("sense the presence of monsters."));
         if(woken) C.variadic(16,C.literal("Monsters sense the presence of you."));
         if(Number(!!((Number(!!(otmp&&C.i32(R89(otmp)))))&&Number(!(unconstrained))))) {
@@ -1784,7 +1767,7 @@ function find_trap(trap)
         /* There's too much clutter to see your find otherwise */
         C.cls();
         C.map_trap(trap,1);
-        showDetectedHero();
+        C.show_glyph(R119(C.u), R120(C.u), C.heroDisplayGlyph());
         (cleared=(C.i8(1)));
     }
     C.set_msg_xy(R112(trap),R113(trap));

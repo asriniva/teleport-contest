@@ -82,23 +82,6 @@ function monsterGlyph(mon, male = C.GLYPH_MON_MALE_OFF, female = C.GLYPH_MON_FEM
     return species + (C.field(mon, "monst", "female").value ? female : male);
 }
 
-function showDetectedHero() {
-    const steed = C.field(C.u, "you", "usteed").value, self = C.field(C.gy, "instance_globals_y", "youmonst").address;
-    const kind = C.field(self, "monst", "m_ap_type").value & 7, appearance = C.field(self, "monst", "mappearance").value;
-    let glyph;
-    if (steed && C.mon_visible(steed)) glyph = monsterGlyph(steed, C.GLYPH_RIDDEN_MALE_OFF, C.GLYPH_RIDDEN_FEM_OFF);
-    else if (kind === C.M_AP_FURNITURE) glyph = C.fn_cmap_to_glyph(appearance);
-    else if (kind === C.M_AP_OBJECT) glyph = appearance + C.GLYPH_OBJ_OFF;
-    else {
-        const form = C.field(C.u, "you", "umonnum").value, polymorphed = form !== C.field(C.u, "you", "umonster").value;
-        const female = polymorphed ? C.field(C.u, "you", "mfemale").value : C.field(C.flags, "flag", "female").value;
-        const species = kind !== C.M_AP_NOTHING ? appearance : polymorphed || !C.field(C.flags, "flag", "showrace").value
-            ? form : C.field(C.field(C.gu, "instance_globals_u", "urace").address, "Race", "mnum").value;
-        glyph = species + (female ? C.GLYPH_MON_FEM_OFF : C.GLYPH_MON_MALE_OFF);
-    }
-    C.show_glyph(C.field(C.u, "you", "ux").value, C.field(C.u, "you", "uy").value, glyph);
-}
-
 function monsterGlyphIndex(mon) {
     const index = C.field((C.field((mon), "monst", "data").value), "permonst", "pmidx").value;
     return index >= C.NUMMONS && C.extensionGlyphIndex ? C.extensionGlyphIndex('monster',index) : index;
@@ -892,7 +875,7 @@ export function monster_detect(otmp, mclass)
                 (woken = (C.i8(1)));
             }
         }
-        if (!swallowed) showDetectedHero();
+        if (!swallowed) C.show_glyph(C.field(C.u, "you", "ux").value, C.field(C.u, "you", "uy").value, C.heroDisplayGlyph());
         C.variadic(15, C.literal("sense the presence of monsters."));
         if (woken) C.variadic(16, C.literal("Monsters sense the presence of you."));
         if (Number(!!((Number(!!(otmp && C.i32(C.field(otmp, "obj", "blessed").value)))) && Number(!(unconstrained))))) {
@@ -2063,7 +2046,7 @@ export function find_trap(trap)
         /* There's too much clutter to see your find otherwise */
         C.cls();
         C.map_trap(trap, 1);
-        showDetectedHero();
+        C.show_glyph(C.field(C.u, "you", "ux").value, C.field(C.u, "you", "uy").value, C.heroDisplayGlyph());
         (cleared = (C.i8(1)));
     }
     C.set_msg_xy(C.field(trap, "trap", "tx").value, C.field(trap, "trap", "ty").value);

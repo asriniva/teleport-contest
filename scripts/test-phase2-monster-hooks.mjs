@@ -32,6 +32,19 @@ function start() {
 // The public level already contains a registered Stone Guardian.
 start().env.resolve('mon_sanity_check')();
 
+// Exercise rendering only. A Guardian is not a legal mount in gameplay.
+{
+    const {env,guardian} = start();
+    const hero = gameGlobals(env)('u','struct you');
+    const species = env.extensionTypes.find('monster',guardian.mnum).baseIndex;
+    hero.usteed = guardian.address;
+    for (const female of [0,1]) {
+        guardian.female = female;
+        const offset = female ? layouts.detect.GLYPH_RIDDEN_FEM_OFF : layouts.detect.GLYPH_RIDDEN_MALE_OFF;
+        assert.equal(env.heroDisplayGlyph(), species + offset);
+    }
+}
+
 async function exercise(invoke,verify) {
     const entries = [];
     for (;;) {

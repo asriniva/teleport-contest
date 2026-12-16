@@ -123,36 +123,6 @@ import { C } from '../c-runtime/context.js';
  */
 /*#define WA_VERBOSE*/
 /* give (x,y) locations for all "bad" spots */
-function heroDisplayGlyph() {
-    const steed = C.display_read_you_usteed(C.u);
-    if (steed && mon_visible(steed)) {
-        const props = C.display_address_you_uprops(C.u), size = C.sizes["struct prop"];
-        const resist = props + C.HALLUC_RES * size;
-        const hallucinating = C.display_read_prop_intrinsic(props + C.HALLUC * size)
-            && !C.display_read_prop_intrinsic(resist) && !C.display_read_prop_extrinsic(resist);
-        const species = hallucinating ? C.rn2_on_display_rng(C.NUMMONS)
-            : C.display_read_permonst_pmidx(C.display_read_monst_data(steed));
-        return species + (C.field(steed, "monst", "female").value ? C.GLYPH_RIDDEN_FEM_OFF : C.GLYPH_RIDDEN_MALE_OFF);
-    }
-    const self = C.display_address_instance_globals_y_youmonst(C.gy);
-    const kind = C.display_read_monst_m_ap_type(self) & 7;
-    const appearance = C.display_read_monst_mappearance(self);
-    if (kind === C.M_AP_FURNITURE) return fn_cmap_to_glyph(appearance);
-    if (kind === C.M_AP_OBJECT) {
-        const object = appearance >= C.NUM_OBJECTS ? C.extensionGlyphIndex('object', appearance) : appearance;
-        return object + C.GLYPH_OBJ_OFF;
-    }
-    const form = C.display_read_you_umonnum(C.u), polymorphed = form !== C.display_read_you_umonster(C.u);
-    const female = polymorphed ? C.field(C.u, "you", "mfemale").value : C.display_read_flag_female(C.flags);
-    let species = appearance;
-    if (kind === C.M_AP_NOTHING) {
-        species = polymorphed || !C.display_read_flag_showrace(C.flags) ? form
-            : C.display_read_Race_mnum(C.display_address_instance_globals_u_urace(C.gu));
-    }
-    if (species >= C.NUMMONS) species = C.extensionGlyphIndex('monster', species);
-    return species + (female ? C.GLYPH_MON_FEM_OFF : C.GLYPH_MON_MALE_OFF);
-}
-
 /*
  *      See display.h for descriptions of tp_sensemon() through
  *      is_safemon().  Some of these were generating an awful lot of
@@ -1220,7 +1190,7 @@ export function newsym(x, y)
     }
     /* only permit updating the hero when swallowed */
     if (C.field(C.u, "you", "uswallow").value) {
-        if (heroPosition(x, y)) show_glyph(x, y, heroDisplayGlyph());
+        if (heroPosition(x, y)) show_glyph(x, y, C.heroDisplayGlyph());
         return;
     }
     if (Number(!!(C.i32((C.field(C.u, "you", "uinwater").value))
@@ -1303,7 +1273,7 @@ export function newsym(x, y)
                and object/known trap/terrain glyph) but only display it if
                hero can't see him/herself, then show self if appropriate */
             map_location(x, y, Number(!see_self));
-            if (see_self) show_glyph(x, y, heroDisplayGlyph());
+            if (see_self) show_glyph(x, y, C.heroDisplayGlyph());
         } else {
             let show = (C.i8(0));
             (see_it = Number(!!(mon
@@ -1376,7 +1346,7 @@ export function newsym(x, y)
                 && Number(!(C.field(C.u, "you", "uundetected").value))))))))
                 || (Number(!!((C.display_read_prop_extrinsic(C.display_address_you_uprops(C.u) + Number(C.TELEPAT) * C.sizes["struct prop"]))
                 || (Number(!!(C.display_read_prop_intrinsic(C.display_address_you_uprops(C.u) + Number(C.DETECT_MONSTERS) * C.sizes["struct prop"])
-                || C.display_read_prop_extrinsic(C.display_address_you_uprops(C.u) + Number(C.DETECT_MONSTERS) * C.sizes["struct prop"]))))))))))) show_glyph(C.display_read_you_ux(C.u), C.display_read_you_uy(C.u), heroDisplayGlyph());
+                || C.display_read_prop_extrinsic(C.display_address_you_uprops(C.u) + Number(C.DETECT_MONSTERS) * C.sizes["struct prop"]))))))))))) show_glyph(C.display_read_you_ux(C.u), C.display_read_you_uy(C.u), C.heroDisplayGlyph());
         } else if (Number(!!(Number(((mon = (C.readPointerAt(((C.display_address_dlevel_t_monsters(C.display_address_instance_globals_saved_l_level(C.svl)) + Number(x) * (8 * 21)) + Number(y) * 8))))) != 0)
             && (Number(!!(Number(((see_it = (Number(!!(Number(!!((Number(!!((Number(!((Number((C.u64((C.display_read_permonst_mflags1(C.display_read_monst_data(mon)) & C.u64(65536n)))) != C.u64(0n))))))
             && (Number(!!((Number(!!((Number(!!((Number(!!(C.display_read_prop_intrinsic(C.display_address_you_uprops(C.u) + Number(C.BLINDED) * C.sizes["struct prop"])
@@ -1709,7 +1679,7 @@ export function swallowed(first)
         if (rght_ok) show_glyph(C.i16(C.i32((C.i32(C.display_read_you_ux(C.u)) + 1))), C.i16(C.i32((C.i32(C.display_read_you_uy(C.u)) - 1))), swallow_to_glyph(swallower, C.S_sw_tr));
     }
     if (left_ok) show_glyph(C.i16(C.i32((C.i32(C.display_read_you_ux(C.u)) - 1))), C.display_read_you_uy(C.u), swallow_to_glyph(swallower, C.S_sw_ml));
-    show_glyph(C.display_read_you_ux(C.u), C.display_read_you_uy(C.u), heroDisplayGlyph());
+    show_glyph(C.display_read_you_ux(C.u), C.display_read_you_uy(C.u), C.heroDisplayGlyph());
     if (rght_ok) show_glyph(C.i16(C.i32((C.i32(C.display_read_you_ux(C.u)) + 1))), C.display_read_you_uy(C.u), swallow_to_glyph(swallower, C.S_sw_mr));
     if (C.isok(C.display_read_you_ux(C.u), C.i16(C.i32((C.i32(C.display_read_you_uy(C.u)) + 1))))) {
         if (left_ok) show_glyph(C.i16(C.i32((C.i32(C.display_read_you_ux(C.u)) - 1))), C.i16(C.i32((C.i32(C.display_read_you_uy(C.u)) + 1))), swallow_to_glyph(swallower, C.S_sw_bl));
