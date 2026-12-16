@@ -236,7 +236,7 @@ const baseRecord = JSON.parse(readFileSync(new URL('../phase2/example/base.lives
 for (const open of ['i','\x01','#inventory\n']) {
     const {session}=await start();
     try {
-        const before=play(session,'i i i\x1bi\x1b');
+        const before=play(session,'i i i\x1bi\x1bi\ni\ni\ri\r');
         const item=play(session,open+'a');
         assert.equal(item.phase,'prompt');
         assert.match(item.screen.cells[0].map(c=>c.ch).join(''),/Do what with the spear/);

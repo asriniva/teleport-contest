@@ -76,7 +76,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     const pendingSpaces = [];
     // Disclosures often repeat a response. Keep the actual question visible until its key arrives.
     const disclosureAnswer = {previewKey: 'y'};
-    const preferEscape = { message:false, menu:false };
+    const dismissals = {};
     let recentCommands = new Map(), spacedCommands = new Map();
     let commandsSinceCapture = 0, alternateRuntime, retainedEnd = -1;
     // Before the first command the player may still select a module.
@@ -664,7 +664,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             if (storage && files === undefined) files = snapshotFiles();
             if (wait.page) env.pendingTextPage = wait.page;
             const kind = inventory ? 'inventory' : wait !== disclosureAnswer && !usesExtensions() && (wait.message ? 'message' : wait.previewKey === '\n' ? 'menu' : null);
-            const predicted = preferEscape[kind] ? '\x1b' : wait.previewKey;
+            const predicted = dismissals[kind] ?? wait.previewKey;
             pendingSpaces.push({ observation: observationAtBoundary(true), files, wait, read:boundary, kind, predicted,
                 endgameMenu: kind === 'menu' && !!gameGlobals(env)('program_state','struct sinfo').gameover });
             phase = 'terminal';
@@ -1091,7 +1091,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                     const code = recorderKey(key.charCodeAt(0));
                     if (head.wait === disclosureAnswer && 'ynYN \n'.includes(String.fromCharCode(code)))
                         disclosureAnswer.previewKey = String.fromCharCode(code);
-                    if (head.kind && (code === 10 || code === 27 || code === 32)) preferEscape[head.kind] = code === 27;
+                    if (head.kind && (code === 10 || code === 27 || code === 32))
+                        dismissals[head.kind] = code === 27 || head.kind === 'inventory' ? String.fromCharCode(code) : undefined;
                     const defaultPrediction = head.predicted === head.wait.previewKey;
                     // The unobserved cancellation flag belonged to a now-destroyed
                     // read-only window. Preserve the actual tty response and input tape.
