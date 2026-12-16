@@ -1649,14 +1649,18 @@ function throwit(obj,wep_mask,twoweap,oldslot)
                         redrawTarget();
                     }
                     if(Number(!(dmg.value))) {
-                        if (tethered_weapon)
+                        if (tethered_weapon) {
                             C.variadic(53, C.literal("Your tethered %s snaps back but the tether slips from your %s."), C.simpleonames(obj.value), C.body_part(C.ARM));
-                        else C.variadic(52,((Number(!!((Number(!!(R133(A161(C.u)+Number(C.BLINDED)*C.sizes["struct prop"])||R131(A161(C.u)+Number(C.BLINDED)*C.sizes["struct prop"]))))&&Number(!(R132(A161(C.u)+Number(C.BLINDED)*C.sizes["struct prop"]))))))?C.literal("%s lands %s your %s."):C.literal("%s back to you, landing %s your %s.")),((Number(!!((Number(!!(R133(A161(C.u)+Number(C.BLINDED)*C.sizes["struct prop"])||R131(A161(C.u)+Number(C.BLINDED)*C.sizes["struct prop"]))))&&Number(!(R132(A161(C.u)+Number(C.BLINDED)*C.sizes["struct prop"]))))))?R6(C.c_common_strings):C.Tobjnam(obj.value,C.literal("return"))),((Number(!!((Number(!!(R133(A161(C.u)+Number(C.LEVITATION)*C.sizes["struct prop"])||R131(A161(C.u)+Number(C.LEVITATION)*C.sizes["struct prop"]))))&&Number(!(R132(A161(C.u)+Number(C.LEVITATION)*C.sizes["struct prop"]))))))?C.literal("beneath"):C.literal("at")),C.makeplural(C.body_part(C.FOOT)));
+                        } else {
+                            C.variadic(52,((Number(!!((Number(!!(R133(A161(C.u)+Number(C.BLINDED)*C.sizes["struct prop"])||R131(A161(C.u)+Number(C.BLINDED)*C.sizes["struct prop"]))))&&Number(!(R132(A161(C.u)+Number(C.BLINDED)*C.sizes["struct prop"]))))))?C.literal("%s lands %s your %s."):C.literal("%s back to you, landing %s your %s.")),((Number(!!((Number(!!(R133(A161(C.u)+Number(C.BLINDED)*C.sizes["struct prop"])||R131(A161(C.u)+Number(C.BLINDED)*C.sizes["struct prop"]))))&&Number(!(R132(A161(C.u)+Number(C.BLINDED)*C.sizes["struct prop"]))))))?R6(C.c_common_strings):C.Tobjnam(obj.value,C.literal("return"))),((Number(!!((Number(!!(R133(A161(C.u)+Number(C.LEVITATION)*C.sizes["struct prop"])||R131(A161(C.u)+Number(C.LEVITATION)*C.sizes["struct prop"]))))&&Number(!(R132(A161(C.u)+Number(C.LEVITATION)*C.sizes["struct prop"]))))))?C.literal("beneath"):C.literal("at")),C.makeplural(C.body_part(C.FOOT)));
+                        }
                     } else {
                         (dmg.value=C.i32(dmg.value+((C.i32(C.rng_log_enabled())?((C.nativeRngCaller("dothrow.c",1739,"throwit"),C.rnd(3))):C.rnd(3)))));
-                        if (tethered_weapon)
+                        if (tethered_weapon) {
                             C.variadic(53, C.literal("Your tethered %s returns and hits your %s!"), C.simpleonames(obj.value), C.body_part(C.ARM));
-                        else C.variadic(53,((Number(!!((Number(!!(R133(A161(C.u)+Number(C.BLINDED)*C.sizes["struct prop"])||R131(A161(C.u)+Number(C.BLINDED)*C.sizes["struct prop"]))))&&Number(!(R132(A161(C.u)+Number(C.BLINDED)*C.sizes["struct prop"]))))))?C.literal("%s your %s!"):C.literal("%s back toward you, hitting your %s!")),C.Tobjnam(obj.value,((Number(!!((Number(!!(R133(A161(C.u)+Number(C.BLINDED)*C.sizes["struct prop"])||R131(A161(C.u)+Number(C.BLINDED)*C.sizes["struct prop"]))))&&Number(!(R132(A161(C.u)+Number(C.BLINDED)*C.sizes["struct prop"]))))))?C.literal("hit"):C.literal("fly"))),C.body_part(C.ARM));
+                        } else {
+                            C.variadic(53,((Number(!!((Number(!!(R133(A161(C.u)+Number(C.BLINDED)*C.sizes["struct prop"])||R131(A161(C.u)+Number(C.BLINDED)*C.sizes["struct prop"]))))&&Number(!(R132(A161(C.u)+Number(C.BLINDED)*C.sizes["struct prop"]))))))?C.literal("%s your %s!"):C.literal("%s back toward you, hitting your %s!")),C.Tobjnam(obj.value,((Number(!!((Number(!!(R133(A161(C.u)+Number(C.BLINDED)*C.sizes["struct prop"])||R131(A161(C.u)+Number(C.BLINDED)*C.sizes["struct prop"]))))&&Number(!(R132(A161(C.u)+Number(C.BLINDED)*C.sizes["struct prop"]))))))?C.literal("hit"):C.literal("fly"))),C.body_part(C.ARM));
+                        }
                         if(R93(obj.value)) C.artifact_hit(0,A48(C.gy),obj.value,dmg.address,0);
                         C.losehp(((((Number(!!(R133(A161(C.u)+Number(C.HALF_PHDAM)*C.sizes["struct prop"])||R131(A161(C.u)+Number(C.HALF_PHDAM)*C.sizes["struct prop"])))))?(C.i32(Math.trunc(((C.i32(((dmg.value)+1)))/2)))):(dmg.value))),C.killer_xname(obj.value),C.i8(1));
                     }

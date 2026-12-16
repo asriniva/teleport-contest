@@ -37,7 +37,7 @@ import * as detect from '../ported/detect.js';
 import {createDetectEnvironment} from './bindings/detect.js';
 import * as spLev from '../ported/sp_lev.js';
 import {callSpLev} from './bindings/sp_lev.js';
-import {withCEnvironment} from '../c-runtime/context.js';
+import {C, withCEnvironment} from '../c-runtime/context.js';
 const publicFunctionNames = Object.keys(publicFunctions.functions);
 const ports={mklev:[mklev,callMklev],mkmaze:[mkmaze,callMkmaze],pickup:[pickup,callPickup],shk:[shk,callShk],invent:[invent,callInvent],dothrow:[dothrow,callDothrow],display:[display,callDisplay],dungeon:[dungeon,callDungeon],
     mkobj:[mkobj,createMkobjEnvironment,'factory'],muse:[muse,createMuseEnvironment,'factory'],pray:[pray,createPrayEnvironment,'factory'],detect:[detect,createDetectEnvironment,'factory'],sp_lev:[spLev,(s,l,n,...a)=>callSpLev(s,l,spLev,n,...a),'layout']};
@@ -92,7 +92,12 @@ export function enableAddressPort(environment,name,{only,definition:providedDefi
     if(name==='sp_lev') {
         local.extensionTypeIndex=(group,p)=>p&&environment.extensionTypes?.find(group,environment.memory.readString(p))?.cIndex;
         local.builderEntity = (kind,ptr) => environment.builderEntity?.(kind,ptr);
-        local.deferBuilderClose = (...args) => environment.deferBuilderClose?.(...args);
+        // Ported callbacks use the current C scope after the builder returns.
+        // Native callbacks already close over their own environment.
+        local.deferBuilderClose = function (close, ...args) {
+            if (this === C) close = withCEnvironment.bind(null, C, close);
+            return environment.deferBuilderClose?.(close, ...args);
+        };
     }
     if(['display','pickup','shk','invent','dothrow'].includes(name))local.objectGlyph = obj => environment.objectGlyph(obj);
     if (name === 'dothrow') local.simpleonames = obj => environment.resolve('simpleonames')(obj);
