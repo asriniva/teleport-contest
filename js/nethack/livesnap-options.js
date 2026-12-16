@@ -196,18 +196,19 @@ const commandAt = offsets(cmdAbi.records.ext_func_tab);
 
 export const commandSize = cmdAbi.records.ext_func_tab.size;
 export function commandName(env, at) {
-    const p = Number(env.memory.view.getBigUint64(at + commandAt.ef_txt, true));
+    const p = at && Number(env.memory.view.getBigUint64(at + commandAt.ef_txt, true));
     return p ? env.memory.readString(p) : null;
+}
+
+function nextBinding(view, at) {
+    return Number(view.getBigUint64(at + bindAt.next, true));
 }
 
 export function boundCommand(env, byte) {
     const view = env.memory.view;
-    const pointer = at => Number(view.getBigUint64(at, true));
-    for (let at = Number(gameGlobals(env)('gc').Cmd.cmdbinds); at; at = pointer(at + bindAt.next)) {
+    for (let at = Number(gameGlobals(env)('gc').Cmd.cmdbinds); at; at = nextBinding(view, at)) {
         if (view.getUint8(at + bindAt.key) !== byte) continue;
-        const command = pointer(at + bindAt.cmd);
-        if (command) return commandName(env, command);
-        return null;
+        return commandName(env, Number(view.getBigUint64(at + bindAt.cmd, true)));
     }
 }
 
@@ -219,7 +220,7 @@ export function undoKeyBindings(env, saved) {
     const cmd = gameGlobals(env)('gc').Cmd;
     const nodes = new Map();
     let view = env.memory.view;
-    for (let p = Number(cmd.cmdbinds); p; p = Number(view.getBigUint64(p + bindAt.next, true)))
+    for (let p = Number(cmd.cmdbinds); p; p = nextBinding(view, p))
         nodes.set(view.getUint8(p + bindAt.key), p);
     const isEmpty = p => {
         if (view.getBigUint64(p + bindAt.cmd, true)) return false;
@@ -328,7 +329,7 @@ export function readOptions(env, extensions, toggles) {
         const nameOf=cmd=>cmd ? commandName(env,cmd) : 'nothing';
         const keyOf=byte=>env.memory.readString(Number(env.resolve('key2txt')(byte,buf)));
         const active=new Map(), keys=[], present=new Uint8Array(256);
-        for(let at=Number(G('gc').Cmd.cmdbinds);at;at=pointer(at+bindAt.next)){
+        for(let at=Number(G('gc').Cmd.cmdbinds);at;at=nextBinding(view,at)){
             const byte=view.getUint8(at+bindAt.key), command=pointer(at+bindAt.cmd);
             present[byte]=1;
             // Match get_changed_key_binds without splitting a parameter at embedded newlines.
@@ -542,7 +543,7 @@ const messageActions=['show','suppress repeats','hide','stop for acknowledgement
 function restoreBindingOrder(env,cmd,bytes,includeHidden=false,stock,moved) {
     if(bytes.size<2)return;
     const view=env.memory.view, nodes=[], indices=[], visible=new Map();
-    for(let p=Number(cmd.cmdbinds);p;p=Number(view.getBigUint64(p+bindAt.next,true))){
+    for(let p=Number(cmd.cmdbinds);p;p=nextBinding(view,p)){
         const byte=view.getUint8(p+bindAt.key), command=Number(view.getBigUint64(p+bindAt.cmd,true));
         if(moved?.delete(byte)){
             if(!command)throw Error('Invalid moved binding');
