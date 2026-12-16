@@ -924,6 +924,31 @@ for (const [type, field] of [['dagger','enchantment'], ['wand of light','charges
     }
 }
 {
+    // Move counters must retain all 64 bits. Hint and warning counts are native ints.
+    const record = structuredClone(base);
+    const counters = {
+        returningWeaponMessageCooldownMove: '9223372036854775807',
+        elementalSiegeMessageCooldownMove: '9007199254740993',
+        lastCannibalismCheckMove: '9007199254740995',
+        autoSelectHintWithoutConfirmationCount: 1,
+        autoSelectHintWithConfirmationCount: 2,
+        warningArtifactVisibleMonsterCount: 3
+    };
+    Object.assign(record.game.parts.global.history, counters);
+    const {session} = await importLivesnap(record);
+    const history = async () => (await session.exportLivesnap()).game.parts.global.history;
+    try {
+        const before = await history();
+        for (const [key, value] of Object.entries(counters)) assert.equal(before[key], value, key);
+        await session.step('s');
+        const after = await history();
+        await session.step('\x1a');
+        assert.deepEqual(await history(), before);
+        for (const key of '#redo\n') await session.step(key);
+        assert.deepEqual(await history(), after);
+    } finally { await session.close(); }
+}
+{
     const record = structuredClone(base), pending = {text:'', move:'1'};
     record.game.parts.global.history.pendingMessage = pending;
     const {session} = await importLivesnap(record);

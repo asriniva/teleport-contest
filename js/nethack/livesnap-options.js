@@ -2,7 +2,7 @@ import * as snap from './livesnap-extensions.js';
 import { patternSpellings, savePattern } from './livesnap-menu-options.js';
 import cmdAbi from './command-abi.json' with {type:'json'};
 import { createNativeRecordViews } from './native/record-views.js';
-import { scalars, decodeNativeText, encodeNativeText, enumKey, enumIndex, enums, gameGlobals } from './livesnap-state.js';
+import { defs, scalars, decodeNativeText, encodeNativeText, enumKey, enumIndex, enums, gameGlobals } from './livesnap-state.js';
 
 // Option names from optlist.h and their fields in struct instance_flags.
 const rulePatternExtensions = {autopickupExceptions:snap.pickupPattern, messageRules:snap.messagePattern};
@@ -52,8 +52,10 @@ function keypadHistory(env,byte,layout,command,original,moved){
 }
 const clearedMetaDigit=(env,byte,layout)=>layout!=='vi' && keypadDirections.includes(byte-128) && !env.alternateCommandBindings?.has(byte);
 const releasedMetaDigits=state=>state?.backups?.some(row=>row.byte!==178 && keypadDirections.includes(row.byte-128) && row.command==='nothing');
-const layouts=['numeric keypad','numeric keypad with pc compatibility','phone keypad','phone keypad with pc compatibility'];
-const invertModes=['toggle every row','skip protected rows when selecting','never toggle protected rows'];
+const choices=defs.gameplayFlags.properties;
+const previousMessages=choices.previousMessageDisplay.enum, messageCodes=[115,99,102,114]; // s, c, f, r
+const layouts=choices.directionKeyLayout.enum.slice(2);
+const invertModes=choices.menuInvertBehavior.enum;
 const crashTextOptions = ['crash_email','crash_name'];
 
 export function readCrashOptions(env) {
@@ -298,7 +300,7 @@ export function readOptions(env, extensions, toggles) {
     if(i.num_pad)out.directionKeyLayout=layouts[i.num_pad_mode&3];
     else if(i.num_pad_mode&1)out.directionKeyLayout='vi with y-z swap';
     if(i.menuinvertmode!==1)out.menuInvertBehavior=invertModes[i.menuinvertmode];
-    if(i.prevmsg_window!==115)out.previousMessageDisplay={99:'combination',102:'full history',114:'reversed history'}[i.prevmsg_window];
+    if(i.prevmsg_window!==messageCodes[0])out.previousMessageDisplay=previousMessages[messageCodes.indexOf(i.prevmsg_window)];
     if(!f.nopick_dropped)out.pickupDropped=true;
     if(!i.status_updates)out.statusUpdates=false;
     if(i.altmeta)out.combineMetaEscape=true;
@@ -609,7 +611,7 @@ export function writeOptions(env,saved,extensions) {
     const layout=layouts.indexOf(saved.directionKeyLayout);
     i.num_pad=Number(layout>=0);i.num_pad_mode=layout>=0?layout:Number(saved.directionKeyLayout==='vi with y-z swap');
     i.menuinvertmode=invertModes.indexOf(saved.menuInvertBehavior??invertModes[1]);
-    i.prevmsg_window=({'single message':'s','combination':'c','full history':'f','reversed history':'r'}[saved.previousMessageDisplay??'single message']).charCodeAt(0);
+    i.prevmsg_window=messageCodes[previousMessages.indexOf(saved.previousMessageDisplay??previousMessages[0])];
     f.nopick_dropped=Number(!saved.pickupDropped);i.status_updates=Number(saved.statusUpdates!==false);
     if('altmeta' in i)i.altmeta=Number(!!saved.combineMetaEscape);
     const call=(name,...args)=>env.resolve(name)(...args);

@@ -2,7 +2,7 @@ import * as snap from './livesnap-extensions.js';
 import { defsyms } from '../ported/drawing.js';
 import { createNativeRecordViews } from './native/record-views.js';
 import { nativeStateFor } from './native/state-bridge.js';
-import { invalidState, enumKey, enumIndex, enums, gameGlobals, decodeNativeText, encodeNativeText } from './livesnap-state.js';
+import { defs, invalidState, enumKey, enumIndex, enums, gameGlobals, decodeNativeText, encodeNativeText } from './livesnap-state.js';
 import { readWishHistory, writeWishHistory } from './zap.js';
 import layouts from '../wasm/tu-layouts.json' with {type:'json'};
 import { optionLines } from './livesnap-options.js';
@@ -14,8 +14,7 @@ import { DEC_TO_UNICODE } from '../dec-graphics.js';
 
 const decBytes=new Map(Object.entries(DEC_TO_UNICODE).map(([byte,glyph])=>[glyph,byte]));
 const decRuns=new RegExp('(['+[...decBytes.keys()].join('')+']+)','u');
-const messageKinds=['none','one item here','tower of flame','caught in explosion','enveloped in gas','object glows',
-    'object name only','okay do not die','back on ground','growl','hide under','monster removes item','not a specific message'];
+const messageKinds=defs.historyState.properties.lastMessageKind.enum;
 const displayFlags={useColor:['wc_color',true],useInverse:['wc_inverse',true],customColors:['customcolors',true],
     customSymbols:['customsymbols',true],hitPointBar:['wc2_hitpointbar',false],persistentInventory:['perm_invent',false],
     menuOverlay:['menu_overlay',true],useMenuColor:['use_menu_color',false],topScoresWindow:['toptenwin',false]};
@@ -221,6 +220,26 @@ function historySpelling(env,G,text,extension,line) {
     return bytes;
 }
 
+function transferHistoryCounters(env,G,h,writing) {
+    const hints=G('ga');
+    for(const [key,owner,field='value'] of [
+        ['returningWeaponMessageCooldownMove',env.enableMthrowu().context,'do_not_annoy'],
+        ['elementalSiegeMessageCooldownMove',env.enableMonsterLifecycle().siegeMessageMove],
+        ['lastCannibalismCheckMove',env.lastCannibalismCheckMove]
+    ]) {
+        if(writing)owner[field]=BigInt(h[key]??0);
+        else if(owner[field])h[key]=String(owner[field]);
+    }
+    for(const [key,owner,field] of [
+        ['autoSelectHintWithoutConfirmationCount',hints,'A_first_hint'],
+        ['autoSelectHintWithConfirmationCount',hints,'A_second_hint'],
+        ['warningArtifactVisibleMonsterCount',G('gw'),'warn_obj_cnt']
+    ]) {
+        if(writing)owner[field]=h[key]??0;
+        else if(owner[field])h[key]=owner[field];
+    }
+}
+
 export function readHistory(env, extensions = {}, screen) {
     const G=gameGlobals(env), owner=nativeStateFor(env), {window:w,pointer,display}=tty(env);
     const moves=owner.toplHistory.moves, capacity=Number(w.rows), cursor=Number(w.maxrow);
@@ -248,10 +267,7 @@ export function readHistory(env, extensions = {}, screen) {
     }))};
     const wishes=readWishHistory(env);
     if(wishes.length)out.wishHistory=wishes.map((bytes,i)=>historyText(bytes,i,snap.wishBytes));
-    const weaponMove=env.enableMthrowu().context.do_not_annoy, siegeMove=env.enableMonsterLifecycle().siegeMessageMove.value;
-    if(weaponMove)out.returningWeaponMessageCooldownMove=String(weaponMove);
-    if(siegeMove)out.elementalSiegeMessageCooldownMove=String(siegeMove);
-    if(env.lastCannibalismCheckMove.value)out.lastCannibalismCheckMove=String(env.lastCannibalismCheckMove.value);
+    transferHistoryCounters(env,G,out,false);
     if(env.memory.HEAPU8[G('gl').lua_ver.address])out.versionInformationInitialized=true;
     if(env.memory.HEAPU8[env.requireGlobal('pager.whatDoesIntroShown')])out.whatDoesIntroShown=true;
     if(oldest===cursor)out.oldestAtNextWrite=true;
@@ -268,10 +284,6 @@ export function readHistory(env, extensions = {}, screen) {
     if(G('gl').last_hider)out.lastHidingMonster='monster:'+G('gl').last_hider;
     if(G('gs').simple_options_help)out.simpleOptionsHelpEnabled=true;
     if(env.enableUhitm().context.cleave_clockwise)out.nextCleaverSweepDirection='clockwise';
-    const hints=G('ga');
-    if(hints.A_first_hint)out.autoSelectHintWithoutConfirmationCount=hints.A_first_hint;
-    if(hints.A_second_hint)out.autoSelectHintWithConfirmationCount=hints.A_second_hint;
-    if(G('gw').warn_obj_cnt)out.warningArtifactVisibleMonsterCount=G('gw').warn_obj_cnt;
     return out;
 }
 
@@ -414,14 +426,9 @@ export function writePresentation(env, presentation, global, writeSlot) {
         return raw ? String.fromCharCode(...raw) : historySpelling(env,G,text,extension,key==='pendingMessage'?visible:null);
     }
     writeWishHistory(env,(h.wishHistory??[]).map((text,i)=>historyBytes(text,i,snap.wishBytes)));
-    env.enableMthrowu().context.do_not_annoy=BigInt(h.returningWeaponMessageCooldownMove??0);
-    env.enableMonsterLifecycle().siegeMessageMove.value=BigInt(h.elementalSiegeMessageCooldownMove??0);
+    transferHistoryCounters(env,G,h,true);
     m.HEAPU8[env.requireGlobal('pager.whatDoesIntroShown')]=Number(h.whatDoesIntroShown ?? false);
     env.enableUhitm().context.cleave_clockwise=Number(h.nextCleaverSweepDirection==='clockwise');
-    const hints=G('ga');
-    hints.A_first_hint=h.autoSelectHintWithoutConfirmationCount??0;
-    hints.A_second_hint=h.autoSelectHintWithConfirmationCount??0;
-    env.lastCannibalismCheckMove.value=BigInt(h.lastCannibalismCheckMove??0);
     const cap=Number(w.rows), ring=h.messages??[];
     if (!lines.length && presentation?.messageWindow?.requiresAcknowledgement)
         invalidState('acknowledgement without a visible message');
@@ -461,7 +468,6 @@ export function writePresentation(env, presentation, global, writeSlot) {
     i.prev_decor=enumIndex('terrain',h.lastMentionedDecor??'stone');
     G('gl').last_hider=h.lastHidingMonster?Number(h.lastHidingMonster.slice(8)):0;
     G('gs').simple_options_help=Number(!!h.simpleOptionsHelpEnabled);
-    G('gw').warn_obj_cnt=h.warningArtifactVisibleMonsterCount??0;
     const d=presentation?.displayOptions??{},map=presentation?.mapWindow??{};
     (d.warningCodePoints??warningDefaults).forEach((value,n)=>{G('gw').warnsyms[n]=value;});
     i.getloc_filter=['none','view','area'].indexOf(map.locationFilter??'none');

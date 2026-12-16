@@ -1,7 +1,7 @@
 import * as snap from './livesnap-extensions.js';
 import { readBubbles } from './livesnap-bubbles.js';
 import { readRegions } from './livesnap-regions.js';
-import { invalid, decodeNativeText, encodeNativeText, enums, enumIndex, enumKey, gameGlobals, nativeLevel } from './livesnap-state.js';
+import { engravingTypes, defs, invalid, decodeNativeText, encodeNativeText, enums, enumIndex, enumKey, gameGlobals, nativeLevel } from './livesnap-state.js';
 import { glyphRecord, glyphNumber } from './livesnap-glyph.js';
 import { createNativeRecordViews } from './native/record-views.js';
 
@@ -177,8 +177,7 @@ export const levelFlags={hasShop:'has_shop',hasVault:'has_vault',hasZoo:'has_zoo
 const rect=(c,prefix='')=>({lowX:c[prefix+'lx'],lowY:c[prefix+'ly'],highX:c[prefix+'hx'],highY:c[prefix+'hy']});
 const dest=c=>({area:rect(c),exclusionArea:rect(c,'n')});
 
-const exclusionTypes=['down stair','up stair','portal','branch','teleport','up teleport','down teleport','monster generation'];
-const engravingTypes=['none','dust','engraving','burn','mark','blood','headstone'];
+const exclusionTypes=defs.exclusionZone.properties.type.enum;
 
 export function readCemetery(env,head,extensions,id){
     const entries=[];

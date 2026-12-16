@@ -1,5 +1,6 @@
 import { createNativeRecordViews } from "./native/record-views.js";
-import registry from '../../phase2/state/nethack-5.0.0.json' with { type: 'json' };
+import schema from '../../phase2/state/livesnap.schema.json' with { type: 'json' };
+import ruleset from '../../phase2/state/nethack-5.0.0.json' with { type: 'json' };
 import { isaac64_init } from '../isaac64.js';
 
 export function invalid(reason) {
@@ -19,7 +20,11 @@ export function sameJson(a, b) {
     return keys.length === Object.keys(b).length && keys.every(k => Object.hasOwn(b, k) && sameJson(a[k], b[k]));
 }
 
-export const enums = registry.enums;
+// The version-1 schema also supplies choices whose order matches native indices.
+export const defs = schema.$defs;
+export const engravingTypes = defs.engravingContext.properties.type.enum;
+export { ruleset };
+export const enums = ruleset.enums;
 // Terrain, dungeon and transition masks use zero followed by one bit per choice.
 const masks = (...keys) => keys.map((key,i) => ({key, cValue:i ? 2 ** (i-1) : 0}));
 const enumTables = Object.fromEntries(Object.entries({

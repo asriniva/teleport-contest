@@ -1,11 +1,9 @@
 import * as snap from './livesnap-extensions.js';
-import { invalid } from './livesnap-state.js';
+import { ruleset, defs, invalid } from './livesnap-state.js';
 // Compile the assertions actually used by the version-1 interchange schema.
 // The supplied module catalogue extends object and monster enums by base type.
 import { directionBinding, viDirections, keypadDirections, wizardOptionFields } from './livesnap-options.js';
 import { validateEngravingBytes } from './livesnap-level.js';
-import schema from '../../phase2/state/livesnap.schema.json' with {type:'json'};
-import ruleset from '../../phase2/state/nethack-5.0.0.json' with {type:'json'};
 
 const supported = new Set(Object.values(snap));
 const globalOnly = [snap.timerIds, snap.killerBytes, snap.stylusBytes, snap.bindingBytes,
@@ -53,7 +51,7 @@ function validateHero(hero, objects, travel) {
 
 const jsonType=value=>value===null?'null':Array.isArray(value)?'array':typeof value;
 const groups=['object','monster','artifact'];
-const primitiveSets=Object.fromEntries(groups.map(group=>[group,new Set(schema.$defs['enum_'+group].enum)]));
+const primitiveSets=Object.fromEntries(groups.map(group=>[group,new Set(defs['enum_'+group].enum)]));
 const canonical=value=>JSON.stringify(value,(_,v)=>jsonType(v)==='object' ? Object.fromEntries(Object.entries(v).sort(([a],[b])=>a.localeCompare(b))) : v);
 function validArrayItems(values, check) {
     let previous;
@@ -76,12 +74,12 @@ function compile(types = []) {
         const keys=new Set([...ruleset.enums[group],...(additions[group]??[])].map(row=>row.key));
         for (const path of fields) {
             const [owner,field]=path.split('.');
-            registries.set(schema.$defs[owner].properties[field],{keys,complete:field!=='eggKnowledge'});
+            registries.set(defs[owner].properties[field],{keys,complete:field!=='eggKnowledge'});
         }
     }
     function validator(node) {
         if(node.$ref){
-            const check=validator(schema.$defs[node.$ref.split('/').at(-1)]);
+            const check=validator(defs[node.$ref.split('/').at(-1)]);
             const kinds=node['x-livesnap-targetKinds'];
             if(kinds)return value=>check(value) && kinds.includes(value.$ref.split('/')[2]);
             const historical=node['x-livesnap-historicalKind'];
@@ -113,7 +111,7 @@ function compile(types = []) {
             for(const group of groups){
                 if(![...allowed].every(key=>primitiveSets[group].has(key)))continue;
                 for(const {key,like} of additions[group]){
-                    if(allowed.has(like) || (group==='artifact' && node===schema.$defs.enum_artifact))allowed.add(key);
+                    if(allowed.has(like) || (group==='artifact' && node===defs.enum_artifact))allowed.add(key);
                 }
             }
             tests.push(v=>allowed.has(v));
@@ -122,7 +120,7 @@ function compile(types = []) {
             const choices=node.anyOf??node.oneOf, branches=choices.map(validator);
             const oneMatch=v=>branches.reduce((count,test)=>count+Number(test(v)),0)===1;
             const kinds=choices.map(choice=>choice.properties?.kind?.const);
-            if (node===schema.$defs.object) {
+            if (node===defs.object) {
                 const byType=new Map(), acceptsType=choices.map(choice=>validator(choice.properties.type));
                 for (const {key} of [...ruleset.enums.object,...additions.object]) {
                     const matches=branches.filter((_,i)=>acceptsType[i](key));
@@ -134,7 +132,7 @@ function compile(types = []) {
                 new Set(kinds).size===kinds.length){
                 const byKind=new Map(kinds.map((kind,i)=>[kind,branches[i]]));
                 tests.push(v=>byKind.get(v?.kind)?.(v)??false);
-            } else if (node===schema.$defs.moduleJsonValue) {
+            } else if (node===defs.moduleJsonValue) {
                 const byType=new Map(choices.map((choice,i)=>[choice.type,branches[i]]));
                 tests.push(v=>byType.get(jsonType(v))?.(v)??false);
             }else tests.push(node.oneOf?oneMatch:v=>branches.some(test=>test(v)));
@@ -174,7 +172,7 @@ function compile(types = []) {
         cache.set(node,check);
         return check;
     }
-    return Object.fromEntries(['manifest','globalDocument','levelDocument','presentationDocument'].map(key=>[key,validator(schema.$defs[key])]));
+    return Object.fromEntries(['manifest','globalDocument','levelDocument','presentationDocument'].map(key=>[key,validator(defs[key])]));
 }
 let standard, lastModuleSchema;
 export function documentChecks(global) {
@@ -196,7 +194,7 @@ function validateBoundaryStreams(streams) {
     }
     const keyed = streams.keyed;
     if (!keyed) return;
-    const events = schema.$defs.keyedEventStream.properties.key.enum;
+    const events = defs.keyedEventStream.properties.key.enum;
     if (keyed.keys.some((row,i) => row.key !== events[i]))
         invalid('event-stream order');
     for (const [rows,field] of [[keyed.counts,'label'], [keyed.labels,'label'], [keyed.monsters,'monsterId']])

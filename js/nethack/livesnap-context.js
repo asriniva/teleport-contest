@@ -1,6 +1,6 @@
 import * as snap from './livesnap-extensions.js';
 import { commandName, commandLookup } from './livesnap-options.js';
-import { scalars, invalidState, decodeNativeText, encodeNativeText, enumIndex, enumKey, enums, gameGlobals } from './livesnap-state.js';
+import { engravingTypes, scalars, invalidState, decodeNativeText, encodeNativeText, enumIndex, enumKey, enums, gameGlobals } from './livesnap-state.js';
 import { nativeTextBytes, typeIndex, typeKey } from './livesnap-entities.js';
 import { hungerCategories } from './livesnap-hero.js';
 
@@ -75,7 +75,6 @@ function terrainDefaults(dungeon,level,G) {
     return {initialized,icedPools:quest && enumKey('role',G('flags').initrole)==='valkyrie'};
 }
 
-const engravingTypes=['none','dust','engraving','burn','mark','blood','headstone'];
 const id=value=>value?Number(value.split(':').at(-1)):0;
 function transferContextFields(env,G,c,s,writing) {
     scalars(G('gb'),s,'lastBoulderPushMessageMove:$bldrpushtime',writing);
