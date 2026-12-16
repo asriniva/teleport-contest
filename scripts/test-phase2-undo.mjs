@@ -233,11 +233,11 @@ const baseRecord = JSON.parse(readFileSync(new URL('../phase2/example/base.lives
     } finally { await session.close(); }
 }
 // After repeated dismissals an item choice must still reach its own menu.
-{
+for (const open of ['i','\x01','#inventory\n']) {
     const {session}=await start();
     try {
         const before=play(session,'i i i\x1bi\x1b');
-        const item=play(session,'ia');
+        const item=play(session,open+'a');
         assert.equal(item.phase,'prompt');
         assert.match(item.screen.cells[0].map(c=>c.ch).join(''),/Do what with the spear/);
         const after=session.step('\x1b'), saved=await session.exportLivesnap();

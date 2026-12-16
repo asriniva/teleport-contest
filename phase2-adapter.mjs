@@ -649,9 +649,9 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         const wait = env.waitingForSpace || (boundary && env.endgameQuestion && !usesExtensions() && disclosureAnswer);
         const startupMore = position < 0 && env.extensions.installed && !extensionCalls.length
             && (env.waitingForSpace?.page || (env.savedExtensionState && env.waitingForSpace?.message));
-        // A one-page inventory can close on Space or Escape. An item choice replays from retry.
-        const inventory = boundary && retry && env.waitingForSpace && !wait.message && !wait.page
-            && history[position]?.end === nextKey - 1 && boundCommand(env, recorderKey(keys.charCodeAt(nextKey - 1))) === 'inventory';
+        // Repeat and extended commands use the same single-page inventory window.
+        const inventory = boundary && retry && env.pickWindow !== undefined
+            && env.pickWindow === gameGlobals(env)('gc').cached_pickinv_win;
         if (nextKey === keys.length && !isCommand && !insideEditor
             && allowPreview && (!retry || env.filePagerDepth || wait?.page || inventory)
             && wait && !rebuildSave && pendingSpaces.length < (wait.page?.file ? 16
