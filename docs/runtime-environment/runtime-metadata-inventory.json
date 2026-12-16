@@ -191,12 +191,12 @@
     {
       "file": "js/nethack/game-asset-updates.json",
       "group": "supporting_data_manifests",
-      "sha256": "10b1e1a4019d3a9f51fa016c102a5d49578f28eb64329eeb3faeb941bd83d248"
+      "sha256": "31b2ddc6b9fc5b01d6a7ea77877c5ef0c65c5f826a31ac151925442421e62924"
     },
     {
       "file": "js/nethack/game-assets-manifest.json",
       "group": "supporting_data_manifests",
-      "sha256": "1dd91ad43eaa88b9b3e342fde81057837950e31d6a1b9e1a7d8fba18b9900180"
+      "sha256": "8e7d168dcc1eca1f3ba4079a82a0381b4bb7039e4eb701166c9f3f0e5c937325"
     },
     {
       "file": "js/nethack/game-assets.json",
@@ -1007,12 +1007,12 @@
     },
     {
       "file": "js/nethack/bindings/termcap.js",
-      "line": 86,
+      "line": 88,
       "name": "aliases"
     },
     {
       "file": "js/nethack/bindings/termcap.js",
-      "line": 87,
+      "line": 89,
       "name": "scalars"
     },
     {
@@ -1067,7 +1067,7 @@
     },
     {
       "file": "js/nethack/bindings/wintty.js",
-      "line": 28,
+      "line": 35,
       "name": "primitive"
     },
     {
@@ -1152,7 +1152,7 @@
     },
     {
       "file": "js/nethack/extension-state.js",
-      "line": 60,
+      "line": 80,
       "name": "types"
     },
     {
@@ -1192,12 +1192,12 @@
     },
     {
       "file": "js/nethack/livesnap-presentation.js",
-      "line": 126,
+      "line": 156,
       "name": "fields"
     },
     {
       "file": "js/nethack/livesnap-queues.js",
-      "line": 115,
+      "line": 116,
       "name": "fields"
     },
     {
@@ -1287,7 +1287,7 @@
     },
     {
       "file": "js/nethack/window-system.js",
-      "line": 260,
+      "line": 265,
       "name": "types"
     },
     {
@@ -1338,7 +1338,7 @@
     },
     {
       "file": "js/nethack/bindings/botl.js",
-      "sha256": "1a7961237c73bcaf6256a603bf4133feba2f87c8a61691ed862bcaaa1cb3b00f"
+      "sha256": "5047abb978734d0b060e604118a4ccbb157f758cfdc408a2beb356d2ff66f877"
     },
     {
       "file": "js/nethack/bindings/cfgfiles.js",
@@ -1374,11 +1374,11 @@
     },
     {
       "file": "js/nethack/bindings/display-direct.js",
-      "sha256": "6b4f9fcca79bef7ad08846ca3f36ef58f9ee5b13e9eb373ab4cc468af5e0ba0f"
+      "sha256": "8f46d868083222658562450b2186addeae5b49228d7e0e3659507a8e130af088"
     },
     {
       "file": "js/nethack/bindings/display.js",
-      "sha256": "b40fab59f50d101959e3a0fc77e5b3ee9c23ba526d422019025e6ac140296d6b"
+      "sha256": "7603b8ace222143e5c37ce186e0f1ae3a566cc91c1ba9d44952c06bfd1961529"
     },
     {
       "file": "js/nethack/bindings/do.js",
@@ -1554,7 +1554,7 @@
     },
     {
       "file": "js/nethack/bindings/monmove.js",
-      "sha256": "45631cd779e6fad431393b5a56d036b767eeddf79545b5f4c73e5a3340f2a6c4"
+      "sha256": "81264a9daf65d838943257fbd5e0d95d823507a41d55cc42ece102d491f21274"
     },
     {
       "file": "js/nethack/bindings/monst.js",
@@ -1730,7 +1730,7 @@
     },
     {
       "file": "js/nethack/bindings/termcap.js",
-      "sha256": "949251bc6c77fd607d4c74b912c3fc1c181cecb2f02a8c4b98d4b147ef8c8226"
+      "sha256": "151d3c290038e412070f24290c3f7af13f6cb6ab68c427926921e9afe0cc1458"
     },
     {
       "file": "js/nethack/bindings/timeout.js",
@@ -1802,7 +1802,7 @@
     },
     {
       "file": "js/nethack/bindings/wintty.js",
-      "sha256": "fb538b3db2bba6e9b908238eecc13027fcbb04e8dcbb1e81e60cedd7763782b1"
+      "sha256": "26ac2510144bb41189c151df48259643c96cd97379c7f2c823a7fc95f70e33e9"
     },
     {
       "file": "js/nethack/bindings/wizard.js",

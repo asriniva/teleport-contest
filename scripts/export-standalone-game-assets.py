@@ -3,7 +3,9 @@
 import argparse,base64,difflib,hashlib,json,stat
 from pathlib import Path
 root=Path(__file__).resolve().parents[1]
-parser=argparse.ArgumentParser();parser.add_argument('--reference',type=Path,default=root/'.cache/full-original-c-v1');parser.add_argument('--phase2-assets', type=Path, default=root/'nethack-c/recorder/install/games/lib/nethackdir');parser.add_argument('--check',action='store_true');args=parser.parse_args();reference=args.reference.resolve();receipt_path=reference/'receipt.json';receipt=json.loads(receipt_path.read_text());assets=reference/'assets';sha=lambda b:hashlib.sha256(b).hexdigest()
+parser=argparse.ArgumentParser()
+parser.add_argument('--builder', type=Path, help='Original builder matching the sealed receipt, if relocated')
+parser.add_argument('--reference',type=Path,default=root/'.cache/full-original-c-v1');parser.add_argument('--phase2-assets', type=Path, default=root/'nethack-c/recorder/install/games/lib/nethackdir');parser.add_argument('--check',action='store_true');args=parser.parse_args();reference=args.reference.resolve();receipt_path=reference/'receipt.json';receipt=json.loads(receipt_path.read_text());assets=reference/'assets';sha=lambda b:hashlib.sha256(b).hexdigest()
 assert receipt['gameTranslationUnits']==140 and receipt['luaTranslationUnits']==32 and not receipt['syntheticGameGlobals'] and not receipt['abortBoundaries'] and not receipt['portedTranslationUnits'],'Require full sealed original-C recipe'
 sealed={p.split('/assets/',1)[1]:h for p,h in receipt['sourceSha256'].items()if '/assets/'in p}
 files=sorted(p for p in assets.rglob('*')if p.is_file());assert len(files)==len(sealed)==157,'Review source asset manifest'
@@ -19,7 +21,9 @@ assert next(e for e in entries if e['path']=='license')['base64']==base64.b64enc
 for name in ['record','perm','livelog','logfile','xlogfile']:assert (assets/name).stat().st_size==0,'Baseline writable game files only; no recording state'
 difference=reference/'prepared-pristine-differences.json';difference_hash=next(h for p,h in receipt['sourceSha256'].items()if p.endswith('/prepared-pristine-differences.json'));assert sha(difference.read_bytes())==difference_hash
 builder, builder_hash = next((Path(p), h) for p, h in receipt['sourceSha256'].items() if p.endswith('/scripts/build-full-original-c.py'))
-if not builder.is_file():
+if args.builder:
+    builder = args.builder
+elif not builder.is_file():
     builder = root/'scripts/build-full-original-c.py'
 assert sha(builder.read_bytes()) == builder_hash, 'Original sealed builder changed'
 bundle={'version':1,'root':'/nethack','entries':entries};bundle_bytes=(json.dumps(bundle,separators=(',',':'),ensure_ascii=True)+'\n').encode()
@@ -30,23 +34,43 @@ changed = {
     'history', 'knox.lua', 'medusa-1.lua', 'nhcore.lua', 'nhlib.lua',
     'options', 'quest.lua', 'themerms.lua', 'tut-1.lua',
 }
+def text_edits(before, after):
+    # Anchor on matching lines, then retain common text within changed hunks.
+    # String.slice uses UTF-16 code units, even for supplementary characters.
+    def units(text):
+        return len(text.encode('utf-16-le')) // 2
+    edits = []
+    offsets = [0]
+    for line in before:
+        offsets.append(offsets[-1] + units(line))
+    for op, i, j, k, l in difflib.SequenceMatcher(None, before, after, autojunk=False).get_opcodes():
+        if op == 'equal':
+            continue
+        old = ''.join(before[i:j])
+        new = ''.join(after[k:l])
+        start = end = 0
+        for a, b, size in difflib.SequenceMatcher(None, old, new, autojunk=False).get_matching_blocks():
+            # Avoid splitting one replacement into many edits over tiny matches.
+            if 0 < size < 16 and a and b and a + size < len(old) and b + size < len(new):
+                continue
+            if a != start or b != end:
+                offset = offsets[i] + units(old[:start])
+                edits.append([offset, units(old[start:a]), new[end:b]])
+            start, end = a + size, b + size
+    return edits
+
 updates = {}
 for row in manifest:
     name = row['path']
     if name not in changed:
         continue
-    before = (assets/name).read_bytes().decode('utf-8').split('\n')
-    after = (args.phase2_assets/name).read_bytes().decode('utf-8').split('\n')
+    before = (assets/name).read_bytes().decode('utf-8').splitlines(keepends=True)
+    after = (args.phase2_assets/name).read_bytes().decode('utf-8').splitlines(keepends=True)
     if name in ('nhcore.lua', 'nhlib.lua'):
         after[0] = before[0]
-    # Array.splice arguments: zero-based line index, deletion count, literal replacement lines.
-    updates[name] = [
-        [i, j - i, *after[k:l]]
-        for op, i, j, k, l in difflib.SequenceMatcher(None, before, after, autojunk=False).get_opcodes()
-        if op != 'equal'
-    ]
+    updates[name] = text_edits(before, after)
     assert updates[name], 'Review empty Phase II change: ' + name
-    data = '\n'.join(after).encode('utf-8')
+    data = ''.join(after).encode('utf-8')
     row.update(bytes=len(data), sha256=sha(data))
 assert updates.keys() == changed
 update_bytes = (json.dumps(updates, indent=2, ensure_ascii=False) + '\n').encode('utf-8')
