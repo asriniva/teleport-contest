@@ -157,23 +157,17 @@ export function enableGlyphs(environment, layouts) {
         publicFunctions.functions, name) && !environment.hasFunction(name));
     local.glyphCache = {
         // Replays can share names, but native strings and new entries belong to one runtime.
-        reuse() {
-            const memo = this.memo = environment.startupGlyphMemo?.();
-            if (!memo?.entries) return false;
-            this.entries = memo.entries;
-            this.byGlyph = memo.byGlyph;
-            this.shared = true;
-            return true;
+        reset(size) {
+            const memo = this.memo = size && environment.startupGlyphMemo?.();
+            this.shared = this.filled = !!memo?.entries;
+            this.entries = memo?.entries ?? (size ? new Array(size) : null);
+            this.byGlyph = memo?.byGlyph ?? new Map();
         },
         remember() {
+            this.filled = true;
             if (!this.memo) return;
             this.memo.entries = this.entries.map(entry => ({ ...entry, pointer: 0 }));
             this.memo.byGlyph = new Map(this.byGlyph);
-        },
-        clearIndex() {
-            this.memo = undefined;
-            this.shared = false;
-            this.byGlyph = new Map();
         },
         writable() {
             if (this.shared) {

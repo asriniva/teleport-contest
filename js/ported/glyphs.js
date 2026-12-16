@@ -254,7 +254,7 @@ export function fill_glyphid_cache()
 
     if (Object.hasOwn(C, "glyphCache")) {
         if (!glyphid_cache_status()) init_glyph_cache();
-        if (C.glyphCache.reuse()) return;
+        if (C.glyphCache.filled) return;
         const find = C.glyphsState.glyphcache_find;
         C.copyFind(find, C.zero_find);
         find.restype = C.res_fill_cache;
@@ -301,8 +301,7 @@ export function init_glyph_cache()
     }
 
     if (Object.hasOwn(C, "glyphCache")) {
-        C.glyphCache.entries = new Array(Number(C.glyphsState.glyphid_cache_size));
-        C.glyphCache.clearIndex();
+        C.glyphCache.reset(Number(C.glyphsState.glyphid_cache_size));
         return;
     }
     C.glyphsState.glyphid_cache = C.cacheArray(C.alloc(C.glyphsState.glyphid_cache_size * BigInt(C.cacheEntrySize)));
@@ -320,8 +319,7 @@ export function free_glyphid_cache()
         if (C.glyphCache.entries) {
             if (!C.glyphCache.shared) for (const entry of C.glyphCache.entries)
                 if (entry?.pointer) C.free(entry.pointer);
-            C.glyphCache.entries = null;
-            C.glyphCache.clearIndex();
+            C.glyphCache.reset();
         }
         return;
     }

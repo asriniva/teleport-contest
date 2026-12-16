@@ -424,7 +424,12 @@ for (const offMap of [0n,1n]) {
             const ptr = glyphs.call('find_glyphid_in_cache_by_glyphnum', number);
             assert.equal(runtime.memory.readString(ptr), memo.entries[slot].original);
             assert.equal(memo.entries[slot].pointer, 0);
+            fill();
+            assert.equal(glyphs.call('find_glyphid_in_cache_by_glyphnum', number), ptr);
+            assert.equal(cache.byGlyph.has(55555), insert);
+            assert.ok(runtime.memory.live.has(Number(ptr)));
             free();
+            assert.ok(!runtime.memory.live.has(Number(ptr)));
             assert.equal(cache.byGlyph.size, 0);
             assert.equal(memo.byGlyph.get(number), slot);
         }
