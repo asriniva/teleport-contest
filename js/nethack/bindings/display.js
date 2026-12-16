@@ -69,6 +69,7 @@ export function createDisplayEnvironment(services){
  env.nativeFields=createNativeAddressFields(env,services,schema,decode,ptr);
  installNativeDisplayValues(env,services,schema,decode);
  installTetherDisplay(env);
+ env.canSpotSelf=(swallowed,hidden)=>canSpotSelf(env,swallowed,hidden);
  env.heroDisplayGlyph=()=>heroDisplayGlyph(env);
  env.nativeNamespace=createNativeAddressNamespace(env);
  return env;
@@ -92,6 +93,18 @@ export function callDisplay(services,name,...args){
   const stackFrame=services.stackSave();
   try{return fn(...args)??0;}finally{services.stackRestore(stackFrame);}
  }finally{state.services=previous;}
+}
+
+// canseeself plus the sensing checks in canspotself. Only extrinsic
+// telepathy reveals the hero while sighted.
+function canSpotSelf(C, swallowed, hidden) {
+    const base = C.display_address_you_uprops(C.u), size = C.sizes["struct prop"];
+    const prop = id => base + id * size;
+    const active = id => C.display_read_prop_intrinsic(prop(id)) || C.display_read_prop_extrinsic(prop(id));
+    const unblocked = id => active(id) && !C.display_read_prop_blocked(prop(id));
+    return Boolean(unblocked(C.BLINDED) || swallowed
+        || ((!unblocked(C.INVIS) || active(C.SEE_INVIS)) && !hidden)
+        || C.display_read_prop_extrinsic(prop(C.TELEPAT)) || active(C.DETECT_MONSTERS));
 }
 
 function heroDisplayGlyph(C) {

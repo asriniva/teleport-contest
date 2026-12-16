@@ -787,7 +787,7 @@
     },
     {
       "file": "js/nethack/bindings/dungeon.js",
-      "line": 10,
+      "line": 14,
       "name": "schema"
     },
     {
@@ -1378,7 +1378,7 @@
     },
     {
       "file": "js/nethack/bindings/display.js",
-      "sha256": "7603b8ace222143e5c37ce186e0f1ae3a566cc91c1ba9d44952c06bfd1961529"
+      "sha256": "41c1e7bca5b356ae4b6d8b8ccc6439f81e60206b8b50eea60a57becbd5053356"
     },
     {
       "file": "js/nethack/bindings/do.js",
@@ -1414,7 +1414,7 @@
     },
     {
       "file": "js/nethack/bindings/dungeon.js",
-      "sha256": "16331e35618ae95235661a84f22e4dacc47c695d290a8223582b6f51fce8df0a"
+      "sha256": "4df5e3cc5624ea6084493c3aff1bdd87027bb1bf34b2c2d995bd4511a64f4f19"
     },
     {
       "file": "js/nethack/bindings/earlyarg.js",

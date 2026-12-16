@@ -3376,8 +3376,8 @@ export function choose_tip_container_menu()
     let any = C.stackAlloc(C.sizes["union any"]);
     let pick_list = C.local("struct mi *", 0);
     let dummyobj = C.stackAlloc(C.sizes["struct obj"]);
-    const glyphinfo = C.stackAlloc(C.sizes["struct glyphinfo"]);
     let otmp;
+    const glyphinfo = C.stackAlloc(C.sizes["struct glyphinfo"]);
     let clr = 8;
     C.copy(any, C.field(C.cg, "const_globals", "zeroany").address, C.sizes["union any"]);
     (win = C.indirect(34, (C.field(C.windowprocs, "window_procs", "win_create_nhwindow").value), 4));

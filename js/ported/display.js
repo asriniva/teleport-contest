@@ -1256,19 +1256,7 @@ export function newsym(x, y)
             }
         }
         if (heroPosition(x, y)) {
-            let see_self = (Number(!!((Number(!!(Number(!!((Number(!!((Number(!!(C.display_read_prop_intrinsic(C.display_address_you_uprops(C.u) + Number(C.BLINDED) * C.sizes["struct prop"])
-                || C.display_read_prop_extrinsic(C.display_address_you_uprops(C.u) + Number(C.BLINDED) * C.sizes["struct prop"]))))
-                && Number(!(C.display_read_prop_blocked(C.display_address_you_uprops(C.u) + Number(C.BLINDED) * C.sizes["struct prop"]))))))
-                || C.i32(C.field(C.u, "you", "uswallow").value)))
-                || (Number(!!(Number(!((Number(!!((Number(!!((Number(!!(C.display_read_prop_intrinsic(C.display_address_you_uprops(C.u) + Number(C.INVIS) * C.sizes["struct prop"])
-                || C.display_read_prop_extrinsic(C.display_address_you_uprops(C.u) + Number(C.INVIS) * C.sizes["struct prop"]))))
-                && Number(!(C.display_read_prop_blocked(C.display_address_you_uprops(C.u) + Number(C.INVIS) * C.sizes["struct prop"]))))))
-                && Number(!((Number(!!(C.display_read_prop_intrinsic(C.display_address_you_uprops(C.u) + Number(C.SEE_INVIS) * C.sizes["struct prop"])
-                || C.display_read_prop_extrinsic(C.display_address_you_uprops(C.u) + Number(C.SEE_INVIS) * C.sizes["struct prop"])))))))))))
-                && Number(!(C.field(C.u, "you", "uundetected").value))))))))
-                || (Number(!!((C.display_read_prop_extrinsic(C.display_address_you_uprops(C.u) + Number(C.TELEPAT) * C.sizes["struct prop"]))
-                || (Number(!!(C.display_read_prop_intrinsic(C.display_address_you_uprops(C.u) + Number(C.DETECT_MONSTERS) * C.sizes["struct prop"])
-                || C.display_read_prop_extrinsic(C.display_address_you_uprops(C.u) + Number(C.DETECT_MONSTERS) * C.sizes["struct prop"]))))))))));
+            const see_self = C.canSpotSelf(C.field(C.u, "you", "uswallow").value, C.field(C.u, "you", "uundetected").value);
             /* update map information for <u.ux,u.uy> (remembered topology
                and object/known trap/terrain glyph) but only display it if
                hero can't see him/herself, then show self if appropriate */
@@ -1334,19 +1322,7 @@ export function newsym(x, y)
         if (heroPosition(x, y)) {
             feel_location(C.display_read_you_ux(C.u), C.display_read_you_uy(C.u));
             /* forces an update */
-            if ((Number(!!((Number(!!(Number(!!((Number(!!((Number(!!(C.display_read_prop_intrinsic(C.display_address_you_uprops(C.u) + Number(C.BLINDED) * C.sizes["struct prop"])
-                || C.display_read_prop_extrinsic(C.display_address_you_uprops(C.u) + Number(C.BLINDED) * C.sizes["struct prop"]))))
-                && Number(!(C.display_read_prop_blocked(C.display_address_you_uprops(C.u) + Number(C.BLINDED) * C.sizes["struct prop"]))))))
-                || C.i32(C.field(C.u, "you", "uswallow").value)))
-                || (Number(!!(Number(!((Number(!!((Number(!!((Number(!!(C.display_read_prop_intrinsic(C.display_address_you_uprops(C.u) + Number(C.INVIS) * C.sizes["struct prop"])
-                || C.display_read_prop_extrinsic(C.display_address_you_uprops(C.u) + Number(C.INVIS) * C.sizes["struct prop"]))))
-                && Number(!(C.display_read_prop_blocked(C.display_address_you_uprops(C.u) + Number(C.INVIS) * C.sizes["struct prop"]))))))
-                && Number(!((Number(!!(C.display_read_prop_intrinsic(C.display_address_you_uprops(C.u) + Number(C.SEE_INVIS) * C.sizes["struct prop"])
-                || C.display_read_prop_extrinsic(C.display_address_you_uprops(C.u) + Number(C.SEE_INVIS) * C.sizes["struct prop"])))))))))))
-                && Number(!(C.field(C.u, "you", "uundetected").value))))))))
-                || (Number(!!((C.display_read_prop_extrinsic(C.display_address_you_uprops(C.u) + Number(C.TELEPAT) * C.sizes["struct prop"]))
-                || (Number(!!(C.display_read_prop_intrinsic(C.display_address_you_uprops(C.u) + Number(C.DETECT_MONSTERS) * C.sizes["struct prop"])
-                || C.display_read_prop_extrinsic(C.display_address_you_uprops(C.u) + Number(C.DETECT_MONSTERS) * C.sizes["struct prop"]))))))))))) show_glyph(C.display_read_you_ux(C.u), C.display_read_you_uy(C.u), C.heroDisplayGlyph());
+            if (C.canSpotSelf(C.field(C.u, "you", "uswallow").value, C.field(C.u, "you", "uundetected").value)) show_glyph(C.display_read_you_ux(C.u), C.display_read_you_uy(C.u), C.heroDisplayGlyph());
         } else if (Number(!!(Number(((mon = (C.readPointerAt(((C.display_address_dlevel_t_monsters(C.display_address_instance_globals_saved_l_level(C.svl)) + Number(x) * (8 * 21)) + Number(y) * 8))))) != 0)
             && (Number(!!(Number(((see_it = (Number(!!(Number(!!((Number(!!((Number(!((Number((C.u64((C.display_read_permonst_mflags1(C.display_read_monst_data(mon)) & C.u64(65536n)))) != C.u64(0n))))))
             && (Number(!!((Number(!!((Number(!!((Number(!!(C.display_read_prop_intrinsic(C.display_address_you_uprops(C.u) + Number(C.BLINDED) * C.sizes["struct prop"])
