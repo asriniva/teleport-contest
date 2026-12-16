@@ -641,6 +641,11 @@ for (const field of ['reserved2', 'reserved3', 'reserved4']) {
         await assert.rejects(importLivesnap(record), /Invalid Livesnap schema/);
     }
     context.startingPet = 'monster:99';
+    for (const field of ['startingPet', 'startingPetSpecies']) {
+        const invalid = structuredClone(record);
+        invalid.game.parts.global.commandContext[field] = null;
+        await assert.rejects(importLivesnap(invalid), /incomplete starting pet/);
+    }
     const {session} = await importLivesnap(record);
     try {
         const {parts} = (await session.exportLivesnap()).game;
