@@ -21,12 +21,14 @@ for(const [port,{schema}]of Object.entries(ports)){
  const primary=env.start(port).environment,scope={services:primary},localOwner={depth:1};
  for(const fn of functions){
   const name=fn.id.name;if(fn.params.some(p=>p.type!=='Identifier')||schema.functionTypes?.[name]?.includes('...'))continue;
-  const argumentsIn=fn.params.map((_,i)=>i%2?{address:i+17}:i+17),expected=argumentsIn.map(v=>v?.address??v),events=[];
+  // Command helpers also take JS continuation state outside the C ABI.
+  const params=port==='cmd'?schema.sourceParameters[name]:fn.params;
+  const argumentsIn=params.map((_,i)=>i%2?{address:i+17}:i+17),expected=argumentsIn.map(v=>v?.address??v),events=[];
   const context=actual?.context??{ptr:v=>Number(v),i64:v=>BigInt.asIntN(64,BigInt(v)),u64:v=>BigInt.asUintN(64,BigInt(v))};
   if(port==='cmd'||port==='sp_lev')for(let i=0;i<expected.length;i++){const t=schema.sourceParameters[name][i].canonical;expected[i]=context[t==='long'?'i64':t==='unsigned long'?'u64':'ptr'](expected[i]);}
   const state={ready:true,scope,context,namespace:{[name]:(...values)=>{events.push(['native',values]);return 0;}}},legacy=(...values)=>{events.push(['legacy',values]);return 'legacy';};
   const entry=bindNativeAddressEntry(port,name,state,localOwner,primary,legacy,(_n,_i,v)=>v);
-  eq(typeof entry,'function','all source functions have a plan '+port+'.'+name);eq(entry.length,fn.params.length,'fixed arity '+port+'.'+name);
+  eq(typeof entry,'function','all source functions have a plan '+port+'.'+name);eq(entry.length,params.length,'fixed arity '+port+'.'+name);
   eq(entry(...argumentsIn),0,'native result '+port+'.'+name);eq(events.pop(),['native',expected],'ordered native arguments '+port+'.'+name);
   for(let i=0;i<argumentsIn.length;i++){let gets=0;const args=[...argumentsIn];args[i]={get address(){gets++;return i+17;}};eq(entry(...args),0);eq(gets,1,'one address read '+port+'.'+name+':'+i);eq(events.pop(),['native',expected]);addressGetters++;}
   const parameters=parseCPrototype(schema.functionTypes?.[name]??sourceTypes[name]).parameters;
