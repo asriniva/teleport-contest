@@ -11,7 +11,7 @@ import {captureUtf8Shadow,readHistory} from '../js/nethack/livesnap-presentation
 import {writeOptions} from '../js/nethack/livesnap-options.js';
 import {readContext} from '../js/nethack/livesnap-context.js';
 import {eatContext} from '../js/nethack/bindings/eat.js';
-import {enumIndex,gameGlobals} from '../js/nethack/livesnap-state.js';
+import {enumIndex,gameGlobals,readRng,writeRng} from '../js/nethack/livesnap-state.js';
 import {phase2RecordingProfile} from '../js/recording-profile.js';
 import {prepareRecorderLaunch} from '../js/standalone-recorder-adapter.js';
 import {DEFAULT_RECORDING_EPOCH} from '../js/wasm-replay-support.js';
@@ -63,6 +63,27 @@ for (let retry=0; retry<2; retry++) {
     assert.deepEqual(draw(),expectedDraws);
 }
 assert.ok(beforeItemCommands());
+// Loading a different batch with the same counter must invalidate the saved words.
+{
+    const seed = record.config.seed, changed = readRng(env,seed);
+    const core = env.state('rnd').rnglist[0].rng_state;
+    const batch = env.commandBatches.get(core);
+    assert.notEqual(batch.m,core.m);
+    assert.notEqual(batch.r,core.r);
+    captureCommand(program);
+    assert.equal(env.commandBatches.get(core),batch);
+    for (const stream of [changed.core,changed.display])
+        for (const words of [stream.memory,stream.results])
+            [words[0],words[1]] = [words[1],words[0]];
+    writeRng(env,changed);
+    const loaded = captureCommand(program), expected = draw();
+    assert.ok(beforeItemCommands());
+    assert.deepEqual(draw(),expectedDraws);
+    assert.ok(loaded());
+    assert.deepEqual(readRng(env,seed),changed);
+    assert.deepEqual(draw(),expected);
+    assert.ok(beforeItemCommands());
+}
 env.memory.writeString(env.requireGlobal('trap.trapnote__tnbuf'), 'C note');
 env.resolve('dobjsfree')();
 env.resolve('allow_all')(0);

@@ -79,6 +79,7 @@ export function readRng(environment, seed) {
 }
 
 export function writeRng(environment, saved) {
+    environment.commandBatches = undefined;
     environment.boundaryReseeding = saved.boundaryReseeding;
     for (const [i, stream] of [saved.core, saved.display].entries()) {
         const ctx = environment.state('rnd').rnglist[i].rng_state;

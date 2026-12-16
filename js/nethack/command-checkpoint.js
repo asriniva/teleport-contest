@@ -36,10 +36,19 @@ function copyFreeList(ranges) {
     return ranges.map(({address, capacity}) => ({address, capacity}));
 }
 
-function copyRngState(state) {
+function copyRngState(state, env, restore) {
+    const cache = env.commandBatches ??= new WeakMap();
     const rnglist = state.rnglist.map(stream => {
         const rng = stream.rng_state;
-        return {...stream, rng_state:{...rng, m:rng.m.slice(), r:rng.r.slice()}};
+        // Only the live side is a key. Between ISAAC refills only n changes.
+        let batch = cache.get(rng);
+        if (batch?.c === rng.c) batch = {...batch, n:rng.n};
+        else {
+            batch = {...rng, m:rng.m.slice(), r:rng.r.slice()};
+            if (restore) cache.set(batch, rng);
+            else cache.set(rng, batch);
+        }
+        return {...stream, rng_state:batch};
     });
     return {...state, rnglist};
 }
@@ -94,7 +103,7 @@ export function captureCommand(program) {
     const { live } = previous && !previous.added.size && !previous.resized.size
         ? previous : trackAllocations(memory);
     const free = copyFreeList(memory.available);
-    const rng = env.state('rnd'), randomState = copyRngState(rng);
+    const rng = env.state('rnd'), randomState = copyRngState(rng, env);
     const owner = nativeStateFor(env);
     // Repeat entries are read-only. Peeking materializes mutable nodes in the heap.
     const repeat = owner.repeatCommands.entries?.slice(), messages = { ...owner.plineState };
@@ -186,7 +195,7 @@ export function captureCommand(program) {
             trackAllocations(memory, live);
         }
         memory.available = copyFreeList(free);
-        Object.assign(rng, copyRngState(randomState));
+        Object.assign(rng, copyRngState(randomState, env, true));
         Object.assign(owner.plineState, messages);
         owner.repeatCommands.entries = repeat?.slice() ?? null;
         history.moves = moves.slice();
