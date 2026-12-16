@@ -83,6 +83,7 @@ assert.deepEqual(options().commandBindings,[binding('M-O','inventory')]);
 for(const [list,rows] of [
     ['commandBindings',[binding('999','inventory')]],
     ['commandBindings',[binding('v','inventoree')]],
+    ['commandBindings',[binding('v','clicklook')]],
     ['commandBindings',[binding('v','toggle')]],
     ['commandBindings',[binding('v','inventory(foo)')]],
     ['commandBindings',[binding('v','toggle()')]],
@@ -159,8 +160,12 @@ for(const [rc,keys,promptChar] of [[bindPrompt,' Obb\x1b','~'],[bindPrompt+viRes
 const ordered=structuredClone(record);
 ordered.game.parts.global.gameplayFlags.directionKeyLayout='vi with y-z swap';
 ordered.game.parts.global.gameplayFlags.commandBindings=[binding('y','inventory'),binding('1','inventory')];
+// Repeat retains internal entries and distinct names for the same handler.
+const repeat=['name','call','clicklook','name'].map(command=>({kind:'command',command}));
+ordered.game.parts.global.commandContext.repeatCommand=repeat;
 const {session:listed}=await importLivesnap(ordered);
 try {
+    assert.deepEqual((await listed.exportLivesnap()).game.parts.global.commandContext.repeatCommand,repeat);
     for(const k of 'Oba\x1b')await listed.step(k);
     const saved=await listed.exportLivesnap(),copy=await importLivesnap(saved);
     try {

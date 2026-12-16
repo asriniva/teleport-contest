@@ -194,10 +194,25 @@ function offsets({fields}) {
 const bindAt = offsets(cmdAbi.records.Cmd_bind);
 const commandAt = offsets(cmdAbi.records.ext_func_tab);
 
-export const commandSize = cmdAbi.records.ext_func_tab.size;
+const commandSize = cmdAbi.records.ext_func_tab.size;
 export function commandName(env, at) {
     const p = at && Number(env.memory.view.getBigUint64(at + commandAt.ef_txt, true));
     return p ? env.memory.readString(p) : null;
+}
+
+export function commandLookup(env, exclude = 0) {
+    const commands = new Map();
+    let at = env.requireGlobal('extcmdlist');
+    return name => {
+        while (!commands.has(name)) {
+            const key = commandName(env, at);
+            if (key === null) break;
+            const flags = env.memory.view.getUint32(at + commandAt.flags, true);
+            if (!(flags & exclude)) commands.set(key, {at, flags});
+            at += commandSize;
+        }
+        return commands.get(name);
+    };
 }
 
 function nextBinding(view, at) {
@@ -616,22 +631,13 @@ export function writeOptions(env,saved,extensions) {
         call('reset_commands',0);
     const spellings=patternSpellings(bindings,extensions,bindingBytesExtension,'command');
     if(bindings.length || saved.commandAutocompletions?.length || bindingState || order) {
-        const commands=new Map(), addresses=(bindingState || order?.missing) && new Map(), bytes=new Map(), completions=new Set();
-        const view=env.memory.view;
-        for(let at=env.requireGlobal('extcmdlist');;at+=commandSize){
-            const command=commandName(env,at);
-            if(command===null)break;
-            const flags=view.getUint32(at+commandAt.flags,true);
-            if(flags&64)continue;
-            commands.set(command,flags);
-            addresses?.set(command,at);
-        }
+        const lookup=commandLookup(env,64), bytes=new Map(), completions=new Set();
         for(let index=bindings.length-1;index>=0;index--){
             const {key,command}=bindings[index], original=spellings?.get(index);
             const bytesToBind=original??encodeNativeText(command);
             const byte=key===' '?32:key==='M- '?160:call('txt2key',env.services.literal(key));
             const match=/^([^()]+)(?:\(([\s\S]+)\))?$/.exec(command);
-            const flags=match?commands.get(match[1]):undefined;
+            const flags=lookup(match?.[1])?.flags;
             const param=match?.[2] && bytesToBind.slice(match[1].length+1,-1);
             if(!/^(?:[ -~]|(?:M-)?\^[ -~]|M-[ -~]|<(?:space|enter|esc|del)>)$/.test(key)
                 || !byte || bytes.has(byte) || (command!=='nothing' && (flags===undefined
@@ -642,11 +648,11 @@ export function writeOptions(env,saved,extensions) {
         }
         for(const key of order?.missing??[]){
             if(bytes.get(key)!=='toggle((null))')throw Error('Invalid missing binding parameter');
-            call('cmdbind_add',key,addresses.get('toggle'),1);
+            call('cmdbind_add',key,lookup('toggle').at,1);
         }
         if(bindingState){
             const changes=env.commandBindingChanges??=new Map();
-            const address=name=>name==='nothing' ? 0 : addresses.get(name);
+            const address=name=>name==='nothing' ? 0 : lookup(name)?.at;
             if(bytes.get(178)==='nothing' && releasedMetaDigits(bindingState))changes.delete(178);
             const coveredSlots=new Set();
             for(const [kind,rows] of Object.entries(bindingState))for(const {byte,command,original,layout,swapped} of rows){
@@ -668,7 +674,7 @@ export function writeOptions(env,saved,extensions) {
                     if(byte===32 && !f.rest_on_space && !bytes.has(byte))call('bind_key',byte,env.services.literal('nothing'),0);
                     if(kind==='backups')continue;
                 }else{
-                    if(!cmd || ((commands.get(command)&16384) ? bytes.has(byte) : bytes.get(byte)!==command))
+                    if(!cmd || ((lookup(command).flags&16384) ? bytes.has(byte) : bytes.get(byte)!==command))
                         throw Error('Invalid released command binding');
                     call('cmdbind_add',byte,cmd,0);
                     // A released Y/Z backup can outlive the explicit assignment that created it.
@@ -720,7 +726,7 @@ export function writeOptions(env,saved,extensions) {
             order.stock && new Set(order.stock),order.moved && new Set(order.moved));
         restoreBindingOrder(env,G('gc').Cmd,bytes);
         for(const {command,enabled} of saved.commandAutocompletions??[]){
-            const flags=commands.get(command);
+            const flags=lookup(command)?.flags;
             // AUTOCOMP_ADJ marks commands whose current setting differs from the ruleset default.
             const defaultEnabled=Boolean(flags&2)!==Boolean(flags&0x2000);
             if(flags===undefined || completions.has(command) || command==='undo' || command==='redo'

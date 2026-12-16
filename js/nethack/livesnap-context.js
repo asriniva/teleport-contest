@@ -1,4 +1,4 @@
-import { commandName, commandSize } from './livesnap-options.js';
+import { commandName, commandLookup } from './livesnap-options.js';
 import { decodeNativeText, encodeNativeText, enumKey, enums, gameGlobals } from './livesnap-state.js';
 import { nativeTextBytes, typeIndex, typeKey } from './livesnap-entities.js';
 import { hungerCategories } from './livesnap-hero.js';
@@ -363,6 +363,7 @@ export function writeContext(env, global, entities, presentation) {
     G('go').oldcap=enums.burden.find(row=>row.key===(s.lastReportedBurden??'unencumbered')).cIndex;
     const call=(name,...args)=>env.resolve(name)(...args);
     call('cmdq_clear',1);
+    const lookup=commandLookup(env);
     for(const entry of s.repeatCommand??[]){
         switch(entry.kind){
         case 'key':call('cmdq_add_key',1,entry.character.charCodeAt(0));break;
@@ -370,12 +371,8 @@ export function writeContext(env, global, entities, presentation) {
         case 'user input':call('cmdq_add_userinput',1);break;
         case 'integer':call('cmdq_add_int',1,entry.value);break;
         case 'command':{
-            let addr=env.requireGlobal('extcmdlist');
-            for(;;addr+=commandSize){
-                const name=commandName(env,addr);
-                if(name===null)throw Error('Unknown repeat command '+entry.command);
-                if(name===entry.command)break;
-            }
+            const addr=lookup(entry.command)?.at;
+            if(!addr)throw Error('Unknown repeat command '+entry.command);
             // "name" and "call" share a function, but cmd_before receives the entry's name.
             env.repeatCommandEntries().push({typ:1,ec_entry:addr});break;
         }
