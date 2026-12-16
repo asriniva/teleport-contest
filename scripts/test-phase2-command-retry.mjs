@@ -142,6 +142,17 @@ const middle = captureCommand(program);
 lua('getfield',-1,key);
 const futureSize = size(), future = captureCommand(program);
 assert.ok(future.keepForRedo());
+// A checkpoint prepared after a rewind can still acquire its Lua history later.
+const delayed = captureCommand(program);
+assert.ok(before());
+assert.ok(delayed.keepForRedo());
+assert.equal(delayed(), false);
+assert.ok(future());
+assert.ok(delayed.keepForRedo());
+assert.ok(before());
+assert.ok(delayed.keepForRedo());
+assert.ok(delayed());
+assert.deepEqual(size(),futureSize);
 for (let i=0;i<2;i++) {
     assert.ok(before());
     assert.deepEqual(size(),initial);
@@ -188,6 +199,7 @@ restoreSecond.keepForRedo();
 assert.ok(restoreFirst());
 assert.equal(io.fgetc(io.stdin), 65);
 assert.deepEqual(contents(),first);
+assert.ok(restoreSecond.keepForRedo());
 append('X');
 assert.ok(restoreSecond());
 assert.equal(io.fgetc(io.stdin), 66);

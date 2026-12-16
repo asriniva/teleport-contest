@@ -209,13 +209,14 @@ export function captureCommand(program) {
         return true;
     };
     restore.keepForRedo = () => {
+        // Even an empty saved read list means the output and RNG bytes are retained too.
+        if (retainedReads) return true;
         if (descriptors.some(({stream, length, rngBytes}) => stream.node.name === 'rng.log'
             && !rngBytes && stream.node.bytes.length < length) || !restoreStdio.keepForRedo()) return false;
-        if (readCount && !retainedReads && luaReads[readCount - 1] === lastRead)
-            retainedReads = luaReads.slice(0, readCount);
         for (const entry of descriptors) {
             if (entry.length && entry.stream.node.name === 'rng.log') entry.rngBytes ??= entry.stream.node.bytes.slice(0, entry.length);
         }
+        if (luaReads[readCount - 1] === lastRead) retainedReads = luaReads.slice(0, readCount);
         return true;
     };
     return restore;
