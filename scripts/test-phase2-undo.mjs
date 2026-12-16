@@ -1575,3 +1575,24 @@ for (const record of [baseRecord,quendor]) {
         }
     } finally { await session.close(); }
 }
+
+// The oldest retained move can precede both departures and land between portable checkpoints.
+{
+    const {session} = await importLivesnap(baseRecord, {...baseRecord.config, historyLimit:17});
+    const {session:control} = await importLivesnap(baseRecord);
+    try {
+        const prefix = '\x12'.repeat(250);
+        const start = play(session, prefix);
+        play(control, prefix);
+        const mid = play(session, '\x12'.repeat(14) + '\x168\n');
+        assert.equal(mid.phase, 'command');
+        assert.equal(play(session, '\x169\ns').phase, 'command');
+        restored(play(session, '99' + ctrlZ), start);
+        restored(play(session, '#redo 15\n'), mid);
+        restored(play(session, '15' + ctrlZ), start);
+        assert.deepEqual(session.step('s'), control.step('s'));
+        const expected = await control.exportLivesnap();
+        expected.game.parts.global.hero.conduct.reserved1++;
+        assert.deepEqual(await session.exportLivesnap(), expected);
+    } finally { await session.close(); await control.close(); }
+}

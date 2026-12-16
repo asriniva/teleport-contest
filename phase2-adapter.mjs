@@ -306,11 +306,12 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             const prior = replayPoints[0]?.record.game.manifest.levels.length;
             const periodic = nextPeriodic === undefined ? (levels >= 8 ? 0 : checkpointInterval)
                 : nextPeriodic - (prior && levels >= prior + 3 ? checkpointInterval - 24 : 0);
-            // Two new floors can already be costly to replay. Save before the next direct departure.
-            if (!exportedText && (!levels || nextKey < periodic)) {
-                if (levels ? levels <= (prior ?? 1) : nextKey < (nextPeriodic ?? checkpointInterval / 2)) return;
+            // A rewind can land before the first departure. Keep periodic coverage there too,
+            // and allow an earlier travel checkpoint halfway through the interval.
+            if (!exportedText && nextKey < periodic) {
+                if (levels ? levels <= (prior ?? 1) : nextKey < periodic - checkpointInterval / 2) return;
                 const name = key && boundCommand(env, recorderKey(key.charCodeAt(0)));
-                if (!['up', 'down', 'wizlevelport'].includes(name) && !(name === '#' && nextKey >= periodic)) return;
+                if (!['up', 'down', 'wizlevelport'].includes(name) && !(name === '#' && !levels && nextPeriodic)) return;
             }
         }
         if (!exportedText) {
