@@ -15,6 +15,18 @@ import {enumIndex,gameGlobals,readRng,writeRng} from '../js/nethack/livesnap-sta
 import {phase2RecordingProfile} from '../js/recording-profile.js';
 import {prepareRecorderLaunch} from '../js/standalone-recorder-adapter.js';
 import {DEFAULT_RECORDING_EPOCH} from '../js/wasm-replay-support.js';
+import {LuaChunkReader} from '../js/lua/incremental-lexer.js';
+
+// A Lua reader can reuse a slice of its input buffer after delivering a chunk.
+{
+    const bytes = Uint8Array.from({length:258}, (_, i) => i);
+    const chunk = bytes.subarray(1, 257), expected = chunk.slice();
+    const reader = new LuaChunkReader(chunk);
+    assert.equal(reader.peek(), String.fromCharCode(1));
+    bytes.fill(0);
+    assert.deepEqual(reader.readBytes(256), expected);
+    assert.equal(reader.peek(), null);
+}
 
 const record = JSON.parse(await readFile(new URL('../phase2/example/base.livesnap.json',import.meta.url)));
 const launch = await prepareRecorderLaunch(record.config,phase2RecordingProfile(record.config),DEFAULT_RECORDING_EPOCH);
