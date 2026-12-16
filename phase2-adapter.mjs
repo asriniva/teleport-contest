@@ -652,7 +652,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         const inventory = boundary && retry && env.waitingForSpace && !wait.message && !wait.page
             && history[position]?.end === nextKey - 1 && boundCommand(env, recorderKey(keys.charCodeAt(nextKey - 1))) === 'inventory';
         if (nextKey === keys.length && !isCommand && !insideEditor
-            && allowPreview && (!retry || env.filePagerDepth || inventory)
+            && allowPreview && (!retry || env.filePagerDepth || wait?.page || inventory)
             && wait && !rebuildSave && pendingSpaces.length < (wait.page?.file ? 16
                 : wait === disclosureAnswer || pendingSpaces.some(p => p.wait === disclosureAnswer) ? 24 : 8)
             // A module waiting on its own prompt still needs the player's actual response.
@@ -1135,7 +1135,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                         phase = pendingPhase;
                         return observationAtBoundary();
                     }
-                    if ((page?.file || head.kind === 'inventory') && retryOffset <= offset && rewindCommand(true)) {
+                    if ((page || head.kind === 'inventory') && retryOffset <= offset && rewindCommand(true)) {
                         keys = keys.slice(0,offset) + key;
                         pendingSpaces.length = 0;
                         pendingPhase = undefined;

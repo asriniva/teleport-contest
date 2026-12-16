@@ -21,6 +21,22 @@ function restored(observation, expected) {
     assert.deepEqual(observation, { ...expected, rng: [], animationFrames: [] });
 }
 
+// A report opened on a new branch sees the mark before its last page closes.
+{
+    const { session, first } = await start();
+    try {
+        play(session, 's' + ctrlZ);
+        const page = play(session, '#conduct\n');
+        assert.equal(page.phase, 'prompt');
+        assert.match(page.screen.cells.map(row => row.map(c => c.ch).join('')).join('\n'), /You have used undo once/);
+        const done = session.step('\x1b');
+        const saved = await session.exportLivesnap();
+        restored(session.step(ctrlZ), first);
+        restored(play(session, '#redo\n'), done);
+        assert.deepEqual(await session.exportLivesnap(), saved);
+    } finally { await session.close(); }
+}
+
 // A new rule takes effect on the next gold update, even with a prior color.
 for (const [edit, prior] of [['jab', 'default'], ['jn<110\nb', 'default'], ['gold/<110/red', 4]]) {
     const { session } = await start(prior === 4 ? {
