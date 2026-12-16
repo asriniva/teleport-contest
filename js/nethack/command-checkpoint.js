@@ -46,14 +46,18 @@ function copyRngState(state) {
 
 function trackAllocations(memory, live) {
     if (!live) {
-        // Keep Map order and block identity without retaining a second hash table.
-        live = new Array(3 * memory.live.size);
-        let i = 0;
+        // Share only a matching prefix in Map order. Reused addresses can have new blocks.
+        const tail = [];
+        let base = memory.commandAllocationBase ?? [], n = 0;
         memory.live.forEach((block, address) => {
-            live[i++] = address;
-            live[i++] = block;
-            live[i++] = block.size;
+            if (!tail.length && base[n] === address && base[n + 1] === block && base[n + 2] === block.size)
+                n += 3;
+            else tail.push(address, block, block.size);
         });
+        if (n < base.length) base = base.slice(0, n);
+        // Start a new base when most records differ. Older checkpoints keep their arrays.
+        live = n < tail.length ? [base.concat(tail)] : [base, tail];
+        memory.commandAllocationBase = live[0];
     }
     return memory.commandAllocationChanges = { live, added: new Set(), resized: new Map() };
 }
@@ -175,9 +179,9 @@ export function captureCommand(program) {
             changes.resized.clear();
         } else {
             memory.live = new Map();
-            for (let i = 0; i < live.length; i += 3) {
-                memory.live.set(live[i], live[i + 1]);
-                live[i + 1].size = live[i + 2];
+            for (const part of live) for (let i = 0; i < part.length; i += 3) {
+                memory.live.set(part[i], part[i + 1]);
+                part[i + 1].size = part[i + 2];
             }
             trackAllocations(memory, live);
         }

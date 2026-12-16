@@ -321,6 +321,12 @@ for (const [address,block,size] of originalBlocks) {
     assert.equal(block.size,size);
 }
 
+heap.malloc(16);
+captureCommand(program);
+assert.ok(originalSnapshot[0].length && heap.commandAllocationChanges.live[0] === originalSnapshot[0]);
+assert.ok(original());
+assert.deepEqual([...heap.live.keys()],originalOrder);
+
 // A restored rule must match its own expression even if another rule reused its address.
 const setRule = (pattern, action) => writeOptions(env, {...record.game.parts.global.gameplayFlags,
     messageRules: [{pattern, action}]});
