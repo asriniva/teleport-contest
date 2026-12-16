@@ -11,6 +11,7 @@ for (const {path} of assets.files) {
 }
 
 function cloneValue(value) {
+    if (Array.isArray(value) && !value.length) return [];
     return JSON.parse(JSON.stringify(value === undefined ? null : value));
 }
 
@@ -21,14 +22,15 @@ function cloneStateValue(value) {
     // JSON invokes getters and toJSON before the replacer. Bound that traversal
     // even when the engine uses a recursive serializer for these objects.
     const depths = new WeakMap();
-    return JSON.parse(JSON.stringify(value, function (key, child) {
+    const text = JSON.stringify(value, function (key, child) {
         if (child && typeof child === 'object') {
             const depth = (depths.get(this) ?? 4) + 1;
             if (depth > 256) throw new TypeError('Extension state exceeds 256 levels');
             depths.set(child, depth);
         }
         return child;
-    }));
+    });
+    return text === '[]' ? [] : JSON.parse(text);
 }
 
 function validate(value, depth) {
