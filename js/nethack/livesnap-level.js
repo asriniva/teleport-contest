@@ -1,7 +1,7 @@
 import * as snap from './livesnap-extensions.js';
 import { readBubbles } from './livesnap-bubbles.js';
 import { readRegions } from './livesnap-regions.js';
-import { engravingTypes, defs, invalid, decodeNativeText, encodeNativeText, enums, enumIndex, enumKey, gameGlobals, nativeLevel } from './livesnap-state.js';
+import { engravingTypes, defs, scalars, writeNumber, invalid, decodeNativeText, encodeNativeText, enums, enumIndex, enumKey, gameGlobals, nativeLevel } from './livesnap-state.js';
 import { glyphRecord, glyphNumber } from './livesnap-glyph.js';
 import { createNativeRecordViews } from './native/record-views.js';
 
@@ -167,14 +167,28 @@ export function writeMap(level, lastSeen, map) {
     }
 }
 
-export const levelFlags={hasShop:'has_shop',hasVault:'has_vault',hasZoo:'has_zoo',hasCourt:'has_court',
-    hasMorgue:'has_morgue',hasBeehive:'has_beehive',hasBarracks:'has_barracks',hasTemple:'has_temple',
-    hasSwamp:'has_swamp',noTeleport:'noteleport',hardFloor:'hardfloor',noMagicMapping:'nommap',
-    heroMemory:'hero_memory',shortSightedMonsters:'shortsighted',graveyard:'graveyard',sokobanRules:'sokoban_rules',
-    maze:'is_maze_lev',cavernous:'is_cavernous_lev',arboreal:'arboreal',hasTown:'has_town',wizardBones:'wizard_bones',
-    corridorMaze:'corrmaze',randomMonsterGeneration:'rndmongen',deathDrops:'deathdrops',noAutoSearch:'noautosearch',
-    fumaroles:'fumaroles',stormy:'stormy'};
-const rect=(c,prefix='')=>({lowX:c[prefix+'lx'],lowY:c[prefix+'ly'],highX:c[prefix+'hx'],highY:c[prefix+'hy']});
+const levelFields=`fountainCount:nfountains sinkCount:nsinks temperature stasisUntilMove:$stasis_until
+    hasShop:?has_shop hasVault:?has_vault hasZoo:?has_zoo hasCourt:?has_court
+    hasMorgue:?has_morgue hasBeehive:?has_beehive hasBarracks:?has_barracks hasTemple:?has_temple
+    hasSwamp:?has_swamp noTeleport:?noteleport hardFloor:?hardfloor noMagicMapping:?nommap
+    heroMemory:?hero_memory shortSightedMonsters:?shortsighted ?graveyard sokobanRules:?sokoban_rules
+    maze:?is_maze_lev cavernous:?is_cavernous_lev ?arboreal hasTown:?has_town wizardBones:?wizard_bones
+    corridorMaze:?corrmaze randomMonsterGeneration:?rndmongen deathDrops:?deathdrops noAutoSearch:?noautosearch
+    ?fumaroles ?stormy`;
+const trapFields='seen:?tseen triggeredOnce:?once madeByHero:?madeby_u';
+const engravingFields='completionMove:$engr_time guardsObjects:?guardobjects wipeproof:?nowipeout read:?eread revealed:?erevealed';
+export const stairFields='?up ladder:?isladder traversedByHero:?u_traversed';
+export const roomFields=`roomNumberIndex:roomnoidx firstDoorIndex:fdoor doorCount:doorct
+    lit:?rlit needsFilling:?needfill needsJoining:?needjoining ?irregular`;
+
+export function rect(c,prefix='',source){
+    const row={};
+    for(const [key,field] of [['lowX','lx'],['lowY','ly'],['highX','hx'],['highY','hy']]){
+        if(source)writeNumber(c,prefix+field,source[key]??0,'rectangle coordinate');
+        else row[key]=c[prefix+field];
+    }
+    return row;
+}
 const dest=c=>({area:rect(c),exclusionArea:rect(c,'n')});
 
 const exclusionTypes=defs.exclusionZone.properties.type.enum;
@@ -214,6 +228,7 @@ export function writeCemetery(env,entries,extensions,id){
 export function writeLevelFeatures(env,wire) {
     const G=gameGlobals(env),V=createNativeRecordViews(env);
     const make=(type,extra=0)=>V.record(type,env.memory.calloc(1,env.ctypes.size(type)+extra));
+    scalars(G('svl').level.flags,wire.flags,levelFields,true);
     let head=0;
     for(const row of (wire.entities.shopDamage??[]).toReversed()){
         const damage=make('struct damage');
@@ -230,7 +245,7 @@ export function writeLevelFeatures(env,wire) {
         const p=make('struct exclusion_zone'),r=row.rectangle;
         p.zonetype=exclusionTypes.indexOf(row.type);
         if(p.zonetype<0)throw Error('Unknown exclusion '+row.type);
-        p.lx=r.lowX;p.ly=r.lowY;p.hx=r.highX;p.hy=r.highY;
+        rect(p,'',r);
         p.next=head;head=p;
     }
     G('sve').exclusion_zones=head;
@@ -238,7 +253,7 @@ export function writeLevelFeatures(env,wire) {
     for(const id of (wire.ordering.traps??[]).toReversed()){
         const row=wire.entities.traps[id],p=make('struct trap');
         [p.tx,p.ty]=row.position;p.ttyp=enumIndex('trap',row.type);
-        p.tseen=Number(!!row.seen);p.once=Number(!!row.triggeredOnce);p.madeby_u=Number(!!row.madeByHero);
+        scalars(p,row,trapFields,true);
         if(row.destinationLevel)[p.dst.dnum,p.dst.dlevel]=nativeLevel(env,row.destinationLevel);
         if(row.type==='teleportation trap')[p.launch.x,p.launch.y]=row.destinationPosition??[-1,-1];
         if(row.type==='rolling boulder trap'){
@@ -259,9 +274,9 @@ export function writeLevelFeatures(env,wire) {
         const size=Math.max(...recoverable.map(v=>v.length))+1;
         const p=make('struct engr',3*size),base=p.address+env.ctypes.size('struct engr');
         p.engr_alloc=3*size;p.engr_szeach=size;
-        [p.engr_x,p.engr_y]=row.position;p.engr_time=BigInt(row.completionMove);p.engr_type=engravingTypes.indexOf(row.type);
-        p.guardobjects=Number(!!row.guardsObjects);p.nowipeout=Number(!!row.wipeproof);
-        p.eread=Number(!!row.read);p.erevealed=Number(!!row.revealed);
+        [p.engr_x,p.engr_y]=row.position;
+        p.engr_type=engravingTypes.indexOf(row.type);
+        scalars(p,row,engravingFields,true);
         for(const [i,text] of recoverable.entries()){
             if(!text.endsWith(visible[i]))throw Error('Invalid recoverable engraving text '+id);
             const at=base+i*size;
@@ -277,17 +292,16 @@ export function readCurrentLevel(env, ruleset, identity, inactive = false) {
     const G=gameGlobals(env), V=createNativeRecordViews(env);
     const locations=G('svl'), level=locations.level, f=level.flags;
     const g=G('gd'), gd=G('svd'), r=G('svr').rooms;
-    const flags={fountainCount:f.nfountains,sinkCount:f.nsinks,temperature:f.temperature,stasisUntilMove:String(f.stasis_until)};
-    for(const [key,field] of Object.entries(levelFlags))if(f[field])flags[key]=true;
+    const flags={};
+    scalars(f,flags,levelFields,false);
     const doors=Array.from({length:g.doorindex},(_,i)=>{
         const p=V.record('struct nhcoord',gd.doors.address+i*env.ctypes.size('coord'));return [p.x,p.y];
     });
     const rooms={},roomOrder=[];
     function addRoom(index){
         const c=r[index],id='room:'+index;
-        const room={id,roomNumberIndex:c.roomnoidx,type:enumKey('roomType',c.rtype),originalType:enumKey('roomType',c.orig_rtype),
-            bounds:rect(c),firstDoorIndex:c.fdoor,doorCount:c.doorct};
-        for(const [key,source] of [['lit','rlit'],['needsFilling','needfill'],['needsJoining','needjoining'],['irregular','irregular']])if(c[source])room[key]=true;
+        const room={id,type:enumKey('roomType',c.rtype),originalType:enumKey('roomType',c.orig_rtype),bounds:rect(c)};
+        scalars(c,room,roomFields,false);
         if(c.needfill===2)room.fillingMode='level flags only';
         if(c.nsubrooms)room.subrooms=Array.from({length:c.nsubrooms},(_,n)=>
             'room:'+((c.sbrooms[n].address-r.address)/env.ctypes.size('struct mkroom')));
@@ -310,9 +324,7 @@ export function readCurrentLevel(env, ruleset, identity, inactive = false) {
     for(let p=G('gf').ftrap;p;p=p.ntrap){
         const id='trap:'+p.tx+':'+p.ty,type=enumKey('trap',p.ttyp);
         const trap={id,position:[p.tx,p.ty],type};
-        if(p.tseen)trap.seen=true;
-        if(p.once)trap.triggeredOnce=true;
-        if(p.madeby_u)trap.madeByHero=true;
+        scalars(p,trap,trapFields,false);
         if (['level teleporter','magic portal','trap door','hole'].includes(type) && p.dst.dlevel>0
             && p.dst.dnum>=0 && p.dst.dnum<G('svn').n_dgns)
             trap.destinationLevel='level:'+env.resolve('ledger_no')(p.dst.address);
@@ -329,7 +341,7 @@ export function readCurrentLevel(env, ruleset, identity, inactive = false) {
     const engrAddr=Number(env.memory.view.getBigUint64(env.requireGlobal('head_engr'),true));
     for(let p=V.record('struct engr',engrAddr);p;p=p.nxt_engr){
         const id='engraving:'+p.engr_x+':'+p.engr_y;
-        const row={id,position:[p.engr_x,p.engr_y],type:engravingTypes[p.engr_type],completionMove:String(p.engr_time)};
+        const row={id,position:[p.engr_x,p.engr_y],type:engravingTypes[p.engr_type]};
         const base=p.address+env.ctypes.size('struct engr');
         for(const [i,key] of visibleTextKeys.entries()){
             const raw=env.memory.readString(p.engr_txt[i]);
@@ -339,17 +351,15 @@ export function readCurrentLevel(env, ruleset, identity, inactive = false) {
                 if(whole!==raw)recordEngravingText(row,recoverableTextKeys[i],whole);
             }
         }
-        if(p.guardobjects)row.guardsObjects=true;
-        if(p.nowipeout)row.wipeproof=true;
-        if(p.eread)row.read=true;
-        if(p.erevealed)row.revealed=true;
+        scalars(p,row,engravingFields,false);
         (entities.engravings??={})[id]=row;
         (ordering.engravings??=[]).push(id);
     }
     for(let p=G('gs').stairs;p;p=p.next){
         const id='stair:'+p.sx+':'+p.sy;
-        (entities.stairs??={})[id]={id,position:[p.sx,p.sy],destinationLevel:'level:'+env.resolve('ledger_no')(p.tolev.address),
-            ...p.up&&{up:true},...p.isladder&&{ladder:true},...p.u_traversed&&{traversedByHero:true}};
+        const stair={id,position:[p.sx,p.sy],destinationLevel:'level:'+env.resolve('ledger_no')(p.tolev.address)};
+        scalars(p,stair,stairFields,false);
+        (entities.stairs??={})[id]=stair;
         (ordering.stairs??=[]).push(id);
     }
     const exclusions=[];

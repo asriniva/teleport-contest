@@ -8,8 +8,8 @@ import { transferCallbacks } from './livesnap-callbacks.js';
 import { installNativeTypes } from './extension-types.js';
 import { installMapDescriptions } from './map-descriptions.js';
 import { createNativeRecordViews } from './native/record-views.js';
-import { ruleset, invalid, sameJson, decodeNativeText, encodeNativeText, delayedShapeChanges, enumIndex, enums, gameGlobals, writeRng, reservedLuaStream, nativeLevel } from './livesnap-state.js';
-import { levelFlags, writeLevelFeatures, writeMap } from './livesnap-level.js';
+import { ruleset, scalars, invalid, sameJson, decodeNativeText, encodeNativeText, delayedShapeChanges, enumIndex, enums, gameGlobals, writeRng, reservedLuaStream, nativeLevel } from './livesnap-state.js';
+import { rect, roomFields, stairFields, writeLevelFeatures, writeMap } from './livesnap-level.js';
 import { transferHero } from './livesnap-hero.js';
 import { initialThreeLineClip, restoreUtf8Shadow, writeDisplayFlags, writePresentation } from './livesnap-presentation.js';
 import { menuToggles, writeCrashOptions, wizardOptionFields, writeOptions } from './livesnap-options.js';
@@ -515,20 +515,12 @@ function installMap(env, state, map, owned) {
 
 function installLevel(env, wire, actors, owned) {
     const G = gameGlobals(env), V = createNativeRecordViews(env);
-    const level = G('svl').level, flags = level.flags;
     writeBubbles(env,wire);
     writeRegions(env,wire);
     installMap(env,G('svl'),wire.map,owned);
     writeLevelFeatures(env,wire);
-    flags.nfountains = wire.flags.fountainCount; flags.nsinks = wire.flags.sinkCount;
-    flags.temperature = wire.flags.temperature; flags.stasis_until = BigInt(wire.flags.stasisUntilMove);
-    for (const [key,name] of Object.entries(levelFlags)) flags[name] = Number(!!wire.flags[key]);
-    const rect = (c,r,p='') => {
-        if (r) check(Object.values(r).every(coordxy),'rectangle coordinate outside native range');
-        c[p+'lx']=r?.lowX??0; c[p+'ly']=r?.lowY??0; c[p+'hx']=r?.highX??0; c[p+'hy']=r?.highY??0;
-    };
     for (const [target,source] of [[G('svu').updest,wire.arrival.upDestination],[G('svd').dndest,wire.arrival.downDestination]]) {
-        rect(target,source?.area); rect(target,source?.exclusionArea,'n');
+        rect(target,'',source?.area??{}); rect(target,'n',source?.exclusionArea??{});
         if (source == null) env.importedArrivalDefaults.set(wire.levelId,wire.arrival);
     }
     const doors = wire.doors ?? [];
@@ -548,11 +540,10 @@ function installLevel(env, wire, actors, owned) {
         check(room?.id===id && id==='room:'+(isMain?main:41+sub) &&
             (isMain ? !sub && i<40 : i<rooms.length-1),'room directory '+id);
         check(!room.fillingMode || room.needsFilling,'room filling mode '+id);
-        const c=rooms[i]; rect(c,room.bounds);
-        c.roomnoidx=room.roomNumberIndex; c.rtype=enumIndex('roomType',room.type); c.orig_rtype=enumIndex('roomType',room.originalType);
-        c.fdoor=room.firstDoorIndex; c.doorct=room.doorCount;
-        c.rlit=Number(!!room.lit); c.needfill=room.fillingMode === 'level flags only' ? 2 : Number(!!room.needsFilling);
-        c.needjoining=Number(!!room.needsJoining); c.irregular=Number(!!room.irregular);
+        const c=rooms[i]; rect(c,'',room.bounds);
+        scalars(c,room,roomFields,true);
+        c.rtype=enumIndex('roomType',room.type); c.orig_rtype=enumIndex('roomType',room.originalType);
+        if (room.fillingMode==='level flags only') c.needfill=2;
         if (room.resident) c.resident=actors.monsters.get(room.resident.$ref.split('/').pop());
         c.nsubrooms=(room.subrooms ?? []).length;
         (room.subrooms ?? []).forEach((child,n)=>{
@@ -575,7 +566,8 @@ function installLevel(env, wire, actors, owned) {
     for (const id of (wire.ordering.stairs ?? []).toReversed()) {
         const stair=wire.entities.stairs[id];
         const p=V.record('struct stairway',env.memory.calloc(1,env.ctypes.size('struct stairway')));
-        [p.sx,p.sy]=stair.position; p.up=Number(!!stair.up); p.isladder=Number(!!stair.ladder); p.u_traversed=Number(!!stair.traversedByHero);
+        [p.sx,p.sy]=stair.position;
+        scalars(p,stair,stairFields,true);
         [p.tolev.dnum,p.tolev.dlevel]=nativeLevel(env,stair.destinationLevel);
         p.next=next; next=p;
     }

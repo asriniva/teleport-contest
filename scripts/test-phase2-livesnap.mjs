@@ -445,6 +445,16 @@ for (const [place,level] of [['Fort Ludios','level:20'],['Rogue','level:16']]) {
     }
 }
 {
+    const record = structuredClone(base), level = record.game.parts['level:1'];
+    const rectangle = {lowX:-32768,lowY:0,highX:65537,highY:20};
+    level.exclusions = [{type:'teleport',rectangle}];
+    await assert.rejects(importLivesnap(record), /rectangle coordinate outside native range/);
+    rectangle.highX = 32767;
+    const {session} = await importLivesnap(record);
+    try { assert.deepEqual((await session.exportLivesnap()).game.parts['level:1'].exclusions, level.exclusions); }
+    finally { await session.close(); }
+}
+{
     const record = structuredClone(base), flags = record.game.parts['level:1'].flags;
     for (const [key, invalid, valid] of [['fountainCount',256,255], ['sinkCount',256,255],
         ['temperature',128,127], ['temperature',-129,-128],
