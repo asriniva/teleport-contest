@@ -1,5 +1,15 @@
 ## Active Phase II profile and validation
 
+**Livesnap reference traversal during Undo.** In workspace js/nethack/livesnap-validation.js, visit uses Array.forEach for array children. The root documents have passed schema checks and both recursive callers filter nonobjects, so visit no longer repeats that test. This reduces the normalized delta by 45 bytes. The traversal assumes JSON arrays and leaves extension payloads to their owners. No format or game rule change is intended.
+
+In two Darwin Node 25.6 allocation samples per version, four Quendor travel and rollback cycles produced the same observation and save digest. In the last pair of profiles, iterator allocations directly under visit fell from 13.9 MiB to 3.1 MiB. This measures cumulative sampled allocations. Peak memory and judge timing improvements remain unproven. Both versions rejected all 21 individually broken reference targets in the public saves and a synthetic missing target nested in arrays.
+
+The JS replay matched 1,589 observations, 188,226 ordered RNG calls and six animation frames from 22 Darwin C recordings with the inherited contest patches, distinct from pristine upstream. Each replay added three level changes, Undo, Redo and a longer rewind with a save comparison. The worked example passed.
+
+A separate run from each public save checked 35 mixed commands against a fresh import before each move, comparing every subsequent observation and the exported record. A second pass undid each move and checked the saved boundaries against a forward run. An additional key sweep compared branches with and without intervening Redo and Undo.
+
+The complete Undo and Livesnap suites passed locally. The published score for f5c6046b dropped from 84.90 to 81.78/100 with 30/64 Undo and 140/161 Livesnap. No private score change has been verified for this revision.
+
 **Quendor departure checkpoints after branching.** In workspace phase2-adapter.mjs, committing a new move after Undo now resets nextDeparture to the start of that branch even when all retained portable checkpoints precede it. The next eligible module departure can capture the new path immediately. Previously the old delay could force another replay through earlier level changes. Periodic scheduling, history limits, checkpoint validation, binary file handling and the seven-record size-bounded cache are unchanged. More frequent captures can cost forward time and evict an older checkpoint. The runtime change moves one assignment and adds zero weighted bytes.
 
 scripts/test-phase2-undo.mjs compares the game parts after three Quendor travel, Undo, Redo and branch cycles with a control that discards a redraw each time. In a separate 12-cycle trace with a 23-move limit, instrumentation recorded 12 departure captures instead of three. Across the 12 Redo rebuilds, the total input distance from the selected checkpoint to the target fell from 168 keys to 10. An unrelated monster-context initialization trial gave mixed whole-replay timings and was discarded.

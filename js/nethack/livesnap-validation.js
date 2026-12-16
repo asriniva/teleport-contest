@@ -399,7 +399,6 @@ export function validateReferences(manifest,parts) {
             throw TypeError('Invalid Livesnap map description extension owner');
     }
     function visit(part,key,value,owner){
-        if(!value || typeof value!=='object')return;
         if(key==='extensions'){
             checkKitExtensionOwner(value,owner,parts[part]);
             if (Object.hasOwn(value,engravingBytesExtension)) {
@@ -428,7 +427,7 @@ export function validateReferences(manifest,parts) {
             return;
         }
         if(Array.isArray(value)){
-            for(const child of value)if(child && typeof child==='object')visit(part,'',child);
+            value.forEach(child=>{if(child && typeof child==='object')visit(part,'',child);});
             return;
         }
         for(const name of Object.keys(value)){
