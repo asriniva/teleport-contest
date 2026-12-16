@@ -2,6 +2,9 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import layouts from '../js/wasm/tu-layouts.json' with {type:'json'};
+import {nativeSteedFor} from '../js/nethack/native/steed-graph.js';
+import {nativeWornFor} from '../js/nethack/native/worn-graph.js';
+import {nativeEngraveFor} from '../js/nethack/engrave.js';
 import {importLivesnap} from '../phase2-adapter.mjs';
 import {buildExtensionImports, createExtensionCatalogue} from '../js/nethack/extensions.js';
 import {restoreLivesnap, validateLivesnap} from '../js/nethack/livesnap-import.js';
@@ -30,7 +33,21 @@ function start() {
 }
 
 // The public level already contains a registered Stone Guardian.
-start().env.resolve('mon_sanity_check')();
+{
+    const {env,guardian} = start();
+    env.resolve('mon_sanity_check')();
+    const steed = nativeSteedFor(env,layouts).context;
+    const worn = nativeWornFor(env,layouts).context;
+    const engrave = nativeEngraveFor(env,layouts).context;
+    for (const context of [steed,worn,engrave]) {
+        assert.equal(context.mons[guardian.mnum].pmidx,guardian.mnum);
+        for (const {cIndex} of env.extensionTypes.groups.object)
+            assert.equal(context.objects[cIndex].oc_name_idx,cIndex);
+    }
+    const item = {otyp:env.extensionTypes.groups.object[0].cIndex};
+    assert.equal(steed.is_metallic(item),true);
+    assert.equal(worn.is_flimsy(item),false);
+}
 
 // Exercise rendering only. A Guardian is not a legal mount in gameplay.
 {

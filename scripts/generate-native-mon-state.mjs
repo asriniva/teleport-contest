@@ -6,6 +6,8 @@ for(const text of [binding,policy])visit(parse(text,options));
 const begin=binding.indexOf(' const ushort='),finish=binding.indexOf('\n return env;',begin);assert.ok(begin>=0&&finish>begin);let body=binding.slice(begin,finish);
 const change=(before,after)=>{assert.equal(body.split(before).length,2,before);body=body.replace(before,after);};
 change('Object.assign(Object.create(services),layout,','Object.assign({},layout,');
+change('env.what_mon=(mon,rng)=>((env.Hallucination ? env.random_monster(rng) : mon));',
+    "env.what_mon=(mon,rng)=>env.Hallucination ? env.random_monster(rng) : (environment.extensionTypes?.find('monster',mon)?.baseIndex ?? mon);");
 change('readVisibility:(y,x)=>{nativeState.flush();','readVisibility:(y,x)=>{if(nativeState.visibilityState)return nativeState.visibilityState.read(y,x);nativeState.flush();');
 change('writeVisibility:(y,x,value)=>{nativeState.flush();','writeVisibility:(y,x,value)=>{if(nativeState.visibilityState)return nativeState.visibilityState.write(y,x,uchar(value)),value;nativeState.flush();');
 

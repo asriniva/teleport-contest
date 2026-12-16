@@ -73,6 +73,24 @@ signedA.intrinsic=-1n;signedB.intrinsic=2n**63n;assert.equal(signedA.intrinsic,-
 const wideUnalignedAt=memory.calloc(1,ctypes.size('struct prop')+1)+1,wideUnaligned=native.record('struct prop',wideUnalignedAt);wideUnaligned.intrinsic=-123n;assert.equal(wideUnaligned.intrinsic,-123n);assert.equal(memory.view.getBigInt64(ctypes.fieldAddress('struct prop',wideUnalignedAt,'intrinsic'),true),-123n);
 const second=createStandaloneEnvironment({resizable:false}),other=createNativeRecordViews(second),otherAt=second.memory.calloc(1,second.ctypes.size('struct monst'));
 assert.notEqual(other.record('struct monst',otherAt),monster);
+// Fixed native tables and on-demand object projections refer to the same live rows.
+for (const [type,field] of [['struct objclass','oc_name_idx'],['struct objdescr','oc_name']]) {
+    const stride=ctypes.size(type), base=memory.calloc(3,stride);
+    const rows=native.array(type,base,3), table=native.table(type,base,stride,3);
+    assert.equal(native.table(type,base,stride,3),table);
+    assert.notEqual(other.table(type,base,stride,3),table);
+    assert.equal(native.table(type,base,stride,3,true).address,base);
+    assert.equal(table.address,undefined);
+    assert.equal(rows['01'],table[1]);
+    rows[0][field]=16;
+    rows[1]=rows[0];
+    rows[0][field]=0;
+    assert.equal(Number(table[1][field]),16);
+    assert.equal([...rows][1],table[1]);
+    assert.equal(rows[3].address,base+3*stride);
+    assert.throws(()=>rows[4],RangeError);
+    assert.throws(()=>{rows[3]=rows[0];},RangeError);
+}
 // Value conversion can replace the buffer before the field is written.
 const wide=other.record('UValue',second.memory.calloc(1,second.ctypes.size('UValue')));
 wide.u={valueOf(){assert.ok(second.memory.grow(second.memory.buffer.byteLength+1));return 42.25;}};

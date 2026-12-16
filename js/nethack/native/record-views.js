@@ -102,7 +102,8 @@ export function createNativeRecordViews(environment) {
             const out = createArrayView(target, {
                 length: extension?.type === child ? Math.max(length, extension.length) : length,
                 allowLeadingZeroes: true,
-                propertyCount: aggregate ? length : undefined,
+                // Object catalogs are mostly used by address. Project their rows on demand.
+                propertyCount: aggregate && child !== 'struct objclass' && child !== 'struct objdescr' ? length : undefined,
                 cacheReads: aggregate,
                 read,
                 write: (i, v) => {
@@ -444,8 +445,31 @@ export function createNativeRecordViews(environment) {
     }
     owner.completeRecordTypes = new Set([...owner.sharedTypes].filter(isRecord));
     owner.registerSchemas(new Map([...owner.completeRecordTypes].map(type => [type, p => record(type, p)])));
+    // Native adapters share fixed record tables within a game. The extension
+    // reservation can add rows before the entries themselves are populated.
+    const tables = new Map();
+    function table(type, base, stride, length, addressed = false) {
+        const extension = environment.extensionTableLengths?.get(base);
+        if (extension?.type === type) length = extension.length;
+        const key = [type, base, stride, length, addressed].join(':');
+        if (tables.has(key)) return tables.get(key);
+        const out = Array(length);
+        if (addressed) Object.defineProperty(out, 'address', { value: base });
+        for (let i = 0; i < length; i++) Object.defineProperty(out, i, {
+            enumerable: true,
+            configurable: true,
+            get() {
+                const value = record(type, base + i * stride);
+                Object.defineProperty(out, i, { value, enumerable: true });
+                return value;
+            }
+        });
+        tables.set(key, out);
+        return out;
+    }
     const result = {
         record,
+        table,
         value,
         argument: record,
         kindOf: value => value && typeof value === 'object' ? viewDefinitions.get(value)?.type :
