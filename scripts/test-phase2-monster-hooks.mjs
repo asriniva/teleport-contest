@@ -39,7 +39,7 @@ function start() {
     const steed = nativeSteedFor(env,layouts).context;
     const worn = nativeWornFor(env,layouts).context;
     const engrave = nativeEngraveFor(env,layouts).context;
-    for (const context of [steed,worn,engrave]) {
+    for (const context of [steed,worn,engrave,env.enableApply(layouts).context]) {
         assert.equal(context.mons[guardian.mnum].pmidx,guardian.mnum);
         for (const {cIndex} of env.extensionTypes.groups.object)
             assert.equal(context.objects[cIndex].oc_name_idx,cIndex);
