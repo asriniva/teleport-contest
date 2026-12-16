@@ -801,8 +801,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         env.memory.invalidateCommandRetry = env.invalidateCommandRetry = invalidateRetry;
         const optionsEntry = env.filesystem.FS.analyzePath(profile.configPath), optionsPath = optionsEntry.path;
         const maxUndoOptionsBytes = 64 * 1024;
-        // A rewrite of the existing home rc changes only this file. Directory changes still invalidate checkpoints.
-        if (optionsEntry.object?.type === 'file' && optionsPath.startsWith('/home/') && optionsEntry.object.bytes.length <= maxUndoOptionsBytes)
+        // Directory changes invalidate checkpoints, but sibling writes leave the options inode usable.
+        if (optionsEntry.object?.type === 'file' && (optionsPath.startsWith('/home/') || optionsPath.startsWith('/nethack/')) && optionsEntry.object.bytes.length <= maxUndoOptionsBytes)
             env.undoOptionsFile = {node:optionsEntry.object};
         env.filesystem.onChange = path => {
             if (path === '/rng.log') return;
@@ -812,7 +812,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 if (rc.bytes) env.undoOptionsFile = {node:rc.node};
             } else {
                 invalidateRetry();
-                if (rc && (path === optionsEntry.parentPath || path === optionsPath)) env.undoOptionsFile = undefined;
+                if (path === optionsPath || (rc && path === optionsEntry.parentPath && env.filesystem.FS.analyzePath(optionsPath).object !== rc.node))
+                    env.undoOptionsFile = undefined;
             }
             if (path === optionsPath && (!path.startsWith('/nethack/') || !shouldPersistGameFile(path)))
                 env.changedOptionsFile = path;
