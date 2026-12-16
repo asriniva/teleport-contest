@@ -6,6 +6,27 @@ import { createSession, importLivesnap } from '../phase2-adapter.mjs';
 const load = async path => JSON.parse(await readFile(new URL('../phase2/example/'+path, import.meta.url)));
 const example = await load('session.json');
 const base = await load('base.livesnap.json');
+// A magic trap can clear FROMFORM while the hero remains a stalker.
+{
+    const {session} = await createSession({
+        seed:17, datetime:'20260115120000', tzOffset:0,
+        nethackrc:'OPTIONS=name:Explorer,role:Valkyrie,race:human,gender:female,align:neutral\nOPTIONS=playmode:debug,!tutorial,!autopickup,pettype:none,!tips,!verbose\n'
+    });
+    let resumed;
+    try {
+        let step;
+        for (const key of ' #polyself\nstalker\nl\x17magic trap\n#sit\n') step = await session.step(key);
+        assert.equal(step.phase, 'command');
+        assert.match(step.screen.cells[0].map(cell=>cell.ch).join(''), /a little more obvious/);
+        const saved = await session.exportLivesnap();
+        assert.equal(saved.game.parts.global.hero.properties.invisibility.intrinsic, '0');
+        resumed = (await importLivesnap(saved)).session;
+        assert.deepEqual(await resumed.exportLivesnap(), saved);
+        assert.deepEqual(await resumed.step('s'), await session.step('s'));
+        await resumed.step('\x1a');
+        assert.deepEqual(await resumed.exportLivesnap(), saved);
+    } finally { await session.close(); await resumed?.close(); }
+}
 // Equipping protection after turning into a vampire retains the original shape.
 {
     const {session} = await importLivesnap(base);
