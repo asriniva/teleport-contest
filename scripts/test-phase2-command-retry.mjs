@@ -287,6 +287,7 @@ const heap=env.memory, blockSize=65536, addr=heap.malloc(blockSize);
 const originalBlock=heap.live.get(addr);
 const original=captureCommand(program), originalSnapshot=heap.commandAllocationChanges.live;
 const originalOrder=[...heap.live.keys()];
+const originalBlocks=[...heap.live].map(([address,block])=>[address,block,block.size]);
 const tracker=heap.commandAllocationChanges;
 assert.equal(heap.realloc(addr,blockSize),addr);
 heap.free(heap.malloc(16));
@@ -314,6 +315,11 @@ assert.deepEqual([...heap.live.keys()],replacementOrder);
 assert.ok(branch());
 assert.equal(heap.live.get(addr),originalBlock);
 assert.ok(original());
+assert.deepEqual([...heap.live.keys()],originalOrder);
+for (const [address,block,size] of originalBlocks) {
+    assert.equal(heap.live.get(address),block);
+    assert.equal(block.size,size);
+}
 
 // A restored rule must match its own expression even if another rule reused its address.
 const setRule = (pattern, action) => writeOptions(env, {...record.game.parts.global.gameplayFlags,
