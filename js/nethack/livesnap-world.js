@@ -293,6 +293,7 @@ export function transferWorld(environment, saved, extensions) {
         else wire.alignment=enumKey('alignmentMask',raw.align);
     };
     const names = [];
+    const info=global('svl').level_info;
     if(writing) environment.levelAddresses=new Map();
     const ordered=writing ? Object.values(dungeon.dungeons).sort((a,b)=>a.ledgerStart-b.ledgerStart) : [];
     if(writing) count.n_dgns=ordered.length;
@@ -305,7 +306,11 @@ export function transferWorld(environment, saved, extensions) {
                 reachedLevelNumber<0 || reachedLevelNumber>levelCount || depthStart!==(depthStart|0) ||
                 ledgerStart!==(previous ? previous.ledgerStart+previous.levelCount : 0))
                 throw TypeError('Invalid Livesnap dungeon bounds for '+wire.displayName);
-            for(let n=1;n<=levelCount;n++) environment.levelAddresses.set('level:'+(ledgerStart+n),[i,n]);
+            for(let n=1;n<=levelCount;n++){
+                const ledger=ledgerStart+n, id='level:'+ledger, level=dungeon.generatedLevels[id];
+                environment.levelAddresses.set(id,[i,n]);
+                info[ledger].flags=(level?.visited?1:0)|(level?.partExists&&id!==world.hero.level?4:0);
+            }
         }
         scalars(d,wire,dungeonFields,writing); scalars(d.flags,wire,dungeonFlags,writing); alignment(d.flags,wire);
         for(const [key,field] of [['displayName','dname'],['prototype','proto'],['fillLevel','fill_lvl'],['themedRooms','themerms']]){
@@ -348,8 +353,6 @@ export function transferWorld(environment, saved, extensions) {
         if(writing)topology['d_'+name+'_dnum']=names.indexOf(dungeon[name+'Dungeon']);
         else dungeon[name+'Dungeon']=names[topology['d_'+name+'_dnum']];
     }
-    const byLedger=ledger=>names.findIndex((name,i)=>svd.dungeons[i].ledger_start<ledger &&
-        svd.dungeons[i].ledger_start+svd.dungeons[i].num_dunlevs>=ledger);
     function readLevel(raw) {
         return raw.dlevel && raw.dnum<names.length ? 'level:'+(svd.dungeons[raw.dnum].ledger_start+raw.dlevel) : null;
     }
@@ -477,20 +480,19 @@ export function transferWorld(environment, saved, extensions) {
             knowledge.levelOverview[id]=wire;
         }
     });
-    const info=global('svl').level_info;
-    const hero=global('u');
-    for(let ledger=1;ledger<info.length;ledger++){
-        const id='level:'+ledger, item=info[ledger];
-        if(writing){
-            const wire=dungeon.generatedLevels[id];
-            item.flags=(wire?.visited?1:0)|(wire?.partExists&&id!==world.hero?.level?4:0);
-        }else if(item.flags&5||id===readLevel(hero.uz)||knowledge.levelOverview[id]){
-            const dn=byLedger(ledger),d=svd.dungeons[dn],wire={level:id,address:{levelId:id,ledger,
-                dungeon:names[dn],depth:d.depth_start+ledger-d.ledger_start-1}};
-            if(item.flags&1)wire.visited=true;
-            if(item.flags&4||id===readLevel(hero.uz))wire.partExists=true;
-            if(knowledge.levelOverview[id]?.customName)wire.annotation=knowledge.levelOverview[id].customName;
-            dungeon.generatedLevels[id]=wire;
+    if(writing)return world;
+    const current=readLevel(global('u').uz);
+    for(const name of names){
+        const {ledgerStart,levelCount,depthStart}=dungeon.dungeons[name];
+        for(let n=1;n<=levelCount;n++){
+            const ledger=ledgerStart+n, id='level:'+ledger, item=info[ledger];
+            if(item.flags&5||id===current||knowledge.levelOverview[id]){
+                const wire={level:id,address:{levelId:id,ledger,dungeon:name,depth:depthStart+n-1}};
+                if(item.flags&1)wire.visited=true;
+                if(item.flags&4||id===current)wire.partExists=true;
+                if(knowledge.levelOverview[id]?.customName)wire.annotation=knowledge.levelOverview[id].customName;
+                dungeon.generatedLevels[id]=wire;
+            }
         }
     }
     return world;
