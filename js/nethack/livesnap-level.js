@@ -1,7 +1,7 @@
 import * as snap from './livesnap-extensions.js';
 import { readBubbles } from './livesnap-bubbles.js';
 import { readRegions } from './livesnap-regions.js';
-import { invalid, decodeNativeText, encodeNativeText, enumIndex, enumKey, gameGlobals, nativeLevel } from './livesnap-state.js';
+import { invalid, decodeNativeText, encodeNativeText, enums, enumIndex, enumKey, gameGlobals, nativeLevel } from './livesnap-state.js';
 import { glyphRecord, glyphNumber } from './livesnap-glyph.js';
 import { createNativeRecordViews } from './native/record-views.js';
 
@@ -34,72 +34,64 @@ function recordEngravingText(row,key,raw) {
         ((row.extensions??={})[snap.engravingBytes]??={})[key]=Array.from(raw,ch=>ch.charCodeAt(0));
 }
 
-function readTerrainFlags(typ,flags,column){
-    const wall=typ>=1&&typ<=12, secret=typ===14, door=typ===23, bridge=typ===19||typ===34;
+const terrainFields=new Set(), formats=[];
+for(const {cIndex:typ} of enums.terrain){
+    const fields=new Map(),required=[];
     let used=0;
-    function bit(key,mask){used|=mask;column(key,!!(flags&mask),false);}
-    if(wall||secret){used|=7;column('wallMode',flags&7,null);}
-    if(typ===0||wall||typ===13||typ===22){bit('wallNonDiggable',8);bit('wallNonPassable',16);}
-    if(door||secret){
-        if(door) {
-            used|=15;column('doorState',enumKey('doorMask',flags&15),null);
-        } else {used|=8;column('doorState',flags&8?'locked':null,null);}
-        bit('doorTrapped',16);
+    // A missing group denotes a bit. Null denotes a raw number.
+    function add(key,mask,group,optional=false){
+        terrainFields.add(key);
+        fields.set(key,{mask,group,optional});
+        used|=mask;
+        if(group!==undefined&&!optional)required.push(key);
     }
-    if(bridge){used|=31;column('drawbridgeDirection',enumKey('drawbridgeDirection',flags&3),null);
-        column('drawbridgeSubstrate',enumKey('drawbridgeSubstrate',flags&28),null);}
-    if(typ===28){bit('fountainLooted',1);bit('fountainWarned',2);}
-    if(typ===30){bit('sinkLootedPudding',1);bit('sinkLootedDishwasher',2);bit('sinkLootedRing',4);}
-    if(typ===13){bit('treeLooted',1);bit('treeSwarmReleased',2);}
-    if(typ===29)bit('throneLooted',1);
-    if(typ===31)bit('graveEmpty',1);
-    if(typ===27){used|=3;column('ladderDirection',flags&3?enumKey('ladderDirection',flags&3):null,null);}
-    if(typ===33){used|=24;column('iceOrigin',flags&24?enumKey('iceOrigin',flags&24):null,null);}
-    if(typ===32){
-        used|=7;column('altarAlignment',enumKey('alignmentMask',flags&7),null);bit('altarShrine',8);bit('altarSanctum',16);
+    const wall=typ>=1&&typ<=12;
+    if(wall||typ===14)add('wallMode',7,null);
+    if(typ===0||wall||typ===13||typ===22){add('wallNonDiggable',8);add('wallNonPassable',16);}
+    if(typ===23||typ===14){
+        add('doorState',typ===14?8:15,'doorMask',typ===14);
+        add('doorTrapped',16);
     }
-    column('terrainTransitionResidue',flags&~used,0);
-    return used;
+    if(typ===19||typ===34){
+        add('drawbridgeDirection',3,'drawbridgeDirection');
+        add('drawbridgeSubstrate',28,'drawbridgeSubstrate');
+    }
+    if(typ===28){add('fountainLooted',1);add('fountainWarned',2);}
+    if(typ===30){add('sinkLootedPudding',1);add('sinkLootedDishwasher',2);add('sinkLootedRing',4);}
+    if(typ===13){add('treeLooted',1);add('treeSwarmReleased',2);}
+    if(typ===29)add('throneLooted',1);
+    if(typ===31)add('graveEmpty',1);
+    if(typ===27)add('ladderDirection',3,'ladderDirection',true);
+    if(typ===33)add('iceOrigin',24,'iceOrigin',true);
+    if(typ===32){add('altarAlignment',7,'alignmentMask');add('altarShrine',8);add('altarSanctum',16);}
+    formats[typ]={fields,required,used};
 }
 
-const bits=Object.entries({wallNonDiggable:8,wallNonPassable:16,doorTrapped:16,fountainLooted:1,fountainWarned:2,
-    sinkLootedPudding:1,sinkLootedDishwasher:2,sinkLootedRing:4,treeLooted:1,treeSwarmReleased:2,
-    throneLooted:1,graveEmpty:1,altarShrine:8,altarSanctum:16});
+function readTerrainFlags(typ,flags,column){
+    const {fields,used}=formats[typ];
+    for(const [key,{mask,group,optional}] of fields){
+        const n=flags&mask;
+        if(group===undefined)column(key,!!n,false);
+        else if(n||!optional)column(key,group?enumKey(group,n):n,null);
+    }
+    column('terrainTransitionResidue',flags&~used,0);
+}
 
-const terrainFormats=[];
-function writeTerrainFlags(typ,val,booleans=bits){
-    let format=terrainFormats[typ];
-    if(!format){
-        const fields=new Set(), required=[];
-        // Non-default fields at zero flags encode real choices, including north and moat.
-        const mask=readTerrainFlags(typ,0,(key,value,zero)=>{
-            fields.add(key);
-            if(value!==zero)required.push(key);
-        });
-        format=terrainFormats[typ]={fields,mask,required};
-    }
-    function named(key,mask){
-        if(!format.fields.has(key))invalid('terrain field '+key);
-        return mask;
-    }
-    const residue=val('terrainTransitionResidue',0);
-    if(residue & format.mask)throw TypeError('Terrain transition residue overlaps named terrain flags');
-    for(const key of format.required)
+function writeTerrainFlags(typ,val,keys){
+    const {fields,required,used}=formats[typ];
+    let flags=val('terrainTransitionResidue',0);
+    if(flags&used)throw TypeError('Terrain transition residue overlaps named terrain flags');
+    for(const key of required)
         if(val(key)==null)throw TypeError('Missing Livesnap '+key);
-    const door=val('doorState');
-    if(door && typ!==23 && (typ!==14 || door!=='locked'))
-        throw TypeError('Invalid door state for Livesnap terrain');
-    let flags=residue;
-    const wallMode=val('wallMode');
-    if(wallMode!=null)flags|=named('wallMode',wallMode);
-    for(const [key,mask] of booleans)if(val(key,false))flags|=named(key,mask);
-    if(door!=null)flags|=enumIndex('doorMask',door);
-    for(const key of ['drawbridgeDirection','drawbridgeSubstrate','ladderDirection','iceOrigin']){
+    for(const key of keys){
         const value=val(key);
-        if(value)flags|=named(key,enumIndex(key,value));
+        if(value==null||value===false)continue;
+        if(key==='doorState'&&typ!==23&&(typ!==14||value!=='locked'))
+            throw TypeError('Invalid door state for Livesnap terrain');
+        const field=fields.get(key);
+        if(!field)invalid('terrain field '+key);
+        flags|=field.group===undefined?field.mask:field.group?enumIndex(field.group,value):value;
     }
-    const alignment=val('altarAlignment');
-    if(alignment!=null)flags|=named('altarAlignment',enumIndex('alignmentMask',alignment));
     return flags;
 }
 
@@ -111,7 +103,7 @@ export function readSavedTerrain(typ,flags){
 
 export function writeSavedTerrain(state){
     const typ=enumIndex('terrain',state.terrain);
-    return [typ,writeTerrainFlags(typ,(key,zero)=>state[key]??zero)];
+    return [typ,writeTerrainFlags(typ,(key,zero)=>state[key]??zero,terrainFields)];
 }
 
 const orientedTerrain=typ=>(typ>=1&&typ<=12)||typ===14||typ===19||typ===22||typ===23||typ===34;
@@ -147,11 +139,12 @@ export function readMap(level, lastSeen) {
 }
 
 export function writeMap(level, lastSeen, map) {
-    const booleans=bits.filter(([key])=>map.columns[key]);
+    const keys=Object.keys(map.columns).filter(key=>terrainFields.has(key));
+    let j=0;
+    const val=(key,zero)=>map.columns[key]?.[j]??zero;
     const tiles=mapColumns(level.locations), seen=mapColumns(lastSeen);
-    for(let y=0;y<21;y++)for(let x=0;x<80;x++){
-        const j=80*y+x,tile=tiles[x][y];
-        const val=(key,zero)=>map.columns[key]?.[j]??zero;
+    for(let y=0;y<21;y++)for(let x=0;x<80;x++,j++){
+        const tile=tiles[x][y];
         const typ=enumIndex('terrain',val('terrain','stone'));
         tile.typ=typ;
         const orientation=val('orientation');
@@ -159,7 +152,7 @@ export function writeMap(level, lastSeen, map) {
             || (val('fountainBlessed') && typ!==28) || (val('graveDisturbed') && typ!==31))
             throw TypeError('Invalid orientation for Livesnap terrain');
         tile.horizontal=Number(orientation==='horizontal'||val('fountainBlessed',false)||val('graveDisturbed',false));
-        tile.flags=writeTerrainFlags(typ,val,booleans);
+        tile.flags=writeTerrainFlags(typ,val,keys);
         if(val(typ===14?'digDownAllowed':'arborealSecretDoor',false)) throw TypeError('Invalid digging flag for Livesnap terrain');
         tile.candig=Number(val(typ===14?'arborealSecretDoor':'digDownAllowed',false));
         tile.lit=Number(val('lit',false));tile.waslit=Number(val('wasLit',false));
