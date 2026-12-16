@@ -233,18 +233,21 @@ export function undoKeyBindings(env, saved) {
     const directionSlots = () => new BigUint64Array(env.memory.buffer, env.requireGlobal('cmd.reset_commands.back_dir_cmd'), 24);
     const underSpace = env.requireGlobal('cmd.update_rest_on_space.unrestonspace');
     const cmd = gameGlobals(env)('gc').Cmd;
-    const nodes = new Map();
+    const nodes = saved ? new Map() : [];
     let view = env.memory.view;
-    for (let p = Number(cmd.cmdbinds); p; p = nextBinding(view, p))
-        nodes.set(view.getUint8(p + bindAt.key), p);
     const isEmpty = p => {
         if (view.getBigUint64(p + bindAt.cmd, true)) return false;
         if (view.getUint8(p + bindAt.userbind) || view.getBigUint64(p + bindAt.param, true))
             throw Error('Unexpected empty command binding');
         return true;
     };
+    for (let p = Number(cmd.cmdbinds); p; p = nextBinding(view, p)) {
+        const key = view.getUint8(p + bindAt.key);
+        if (saved) nodes.set(key, p);
+        else nodes.push(key + (isEmpty(p) ? 256 : 0) + (view.getUint8(p + bindAt.userbind) ? 512 : 0));
+    }
     if (!saved) return {base, space, initiator: cmd.extcmd_char, directions: directionSlots().slice(),
-        order: Uint16Array.from(nodes, ([key,p]) => key + (isEmpty(p) ? 256 : 0) + (view.getUint8(p + bindAt.userbind) ? 512 : 0)),
+        order: new Uint16Array(nodes),
         underSpace: Number(env.memory.view.getBigUint64(underSpace, true)), changes: [...(env.commandBindingChanges ?? [])]};
     // cmd_from_func selects the first printable alias. Layout changes can also leave empty nodes.
     let next = 0;
@@ -341,11 +344,12 @@ export function readOptions(env, extensions, toggles) {
         const buf=env.transport.stackAlloc(128);
         const view=env.memory.view;
         const pointer=at=>Number(view.getBigUint64(at,true));
+        const bound=at=>at ? pointer(at+bindAt.cmd) : 0;
         const nameOf=cmd=>cmd ? commandName(env,cmd) : 'nothing';
         const keyOf=byte=>env.memory.readString(Number(env.resolve('key2txt')(byte,buf)));
         const active=new Map(), keys=[], present=new Uint8Array(256);
         for(let at=Number(G('gc').Cmd.cmdbinds);at;at=nextBinding(view,at)){
-            const byte=view.getUint8(at+bindAt.key), command=pointer(at+bindAt.cmd);
+            const byte=view.getUint8(at+bindAt.key), command=bound(at);
             present[byte]=1;
             // Match get_changed_key_binds without splitting a parameter at embedded newlines.
             if(command && view.getUint8(at+bindAt.userbind) && view.getUint8(command+commandAt.key)!==byte){
@@ -393,8 +397,8 @@ export function readOptions(env, extensions, toggles) {
                 && (change.command || byte===32 || env.alternateCommandBindings?.has(coveredByte)
                     || (i.num_pad && change.original && keypadDirections.includes(byte))
                     || (!i.num_pad && change.original && (paired || viDirections.includes(byte) && change.layout==='keypad'
-                        && pointer(at+bindAt.cmd)!==change.original)))
-                && (pointer(at+bindAt.cmd)!==change.command || change.layout!==env.commandBindingLayout(byte))
+                        && bound(at)!==change.original)))
+                && (bound(at)!==change.command || change.layout!==env.commandBindingLayout(byte))
                 && (byte!==32 || f.rest_on_space)){
                 coveredKeys.add(coveredByte);
                 remember('covered',byte,nameOf(change.command),change,coveredByte!==byte);
@@ -422,20 +426,20 @@ export function readOptions(env, extensions, toggles) {
         }
         extensions?.[coveredBindingsExtension]?.backups?.sort((a,b)=>a.byte-b.byte);
         for(const byte of [32,...(i.num_pad ? viDirections : keypadDirections)]){
-            const at=active.get(byte), cmd=at && pointer(at+bindAt.cmd);
+            const at=active.get(byte), cmd=bound(at);
             if(cmd && nonDefault(byte,cmd) && !view.getUint8(at+bindAt.userbind)
                 && (tracked.get(byte)?.command!==cmd || tracked.get(byte)?.original===cmd))
                 tracked.set(byte,{command:cmd});
         }
         // The live Y/Z command can differ from its last assignment after a layout swap.
         for(const byte of [...northwestKeys,...zKeys])if(emptyDirection(i,byte)){
-            const at=active.get(byte), command=at && pointer(at+bindAt.cmd);
+            const command=bound(active.get(byte));
             if(command && view.getUint8(command+commandAt.key)!==byte)tracked.set(byte,{command});
         }
         for(const [byte] of env.alternateCommandBindings??[])
             if(!active.has(byte))tracked.set(byte,{});
         for(const [byte,change] of [...tracked].sort(([a],[b])=>a-b)){
-            const at=active.get(byte), cmd=at && pointer(at+bindAt.cmd);
+            const at=active.get(byte), cmd=bound(at);
             let command='nothing';
             if(cmd){
                 const explicit=view.getUint8(at+bindAt.userbind);
@@ -476,7 +480,7 @@ export function readOptions(env, extensions, toggles) {
                 // Layout changes can cover both the original command and its position in the binding list.
                 // Meta-2 has a stock two-weapon binding. Releasing keypad movement can silently remove it.
                 if(byte===178){
-                    const at=active.get(byte), live=at ? pointer(at+bindAt.cmd) : 0;
+                    const live=bound(active.get(byte));
                     if(change.layout!==env.commandBindingLayout(byte) || live!==change.command || (!live && releasedMetaDigits(state))){
                         affected.add(byte);continue;
                     }
@@ -495,7 +499,7 @@ export function readOptions(env, extensions, toggles) {
                     // A fresh assignment on the other Meta-digit can use the same command.
                     if(key===paired && other?.command===change.command && other.layout===env.commandBindingLayout(key))return false;
                     const at=active.get(key);
-                    return at && view.getUint8(at+bindAt.userbind) && pointer(at+bindAt.cmd)===change.command
+                    return at && view.getUint8(at+bindAt.userbind) && bound(at)===change.command
                         && view.getUint8(change.command+commandAt.key)!==key;
                 })){affected.add(byte);affected.add(paired);}
             }
@@ -506,7 +510,7 @@ export function readOptions(env, extensions, toggles) {
             let passedExisting=keys[0]===32 && !active.has(32), needsOrder=false;
             for(const [key,at] of active){
                 const change=tracked.get(key);
-                const assigned=view.getUint8(at+bindAt.userbind) && pointer(at+bindAt.cmd);
+                const assigned=view.getUint8(at+bindAt.userbind) && bound(at);
                 // The tty prints a null parameter and the literal text "(null)" identically.
                 if(assigned && (view.getUint32(assigned+commandAt.flags,true)&16384) && !pointer(at+bindAt.param))
                     missing.push(key);
