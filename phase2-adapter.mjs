@@ -309,7 +309,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             // A rewind can land before the first departure. Keep periodic coverage there too,
             // and allow an earlier travel checkpoint halfway through the interval.
             if (!exportedText && nextKey < periodic) {
-                if (levels ? levels <= (prior ?? 1) : nextKey < periodic - checkpointInterval / 2) return;
+                if (levels ? levels <= (prior ?? 0) + 1 : nextKey < periodic - checkpointInterval / 2) return;
                 const name = key && boundCommand(env, recorderKey(key.charCodeAt(0)));
                 if (!['up', 'down', 'wizlevelport'].includes(name) && !(name === '#' && !levels && nextPeriodic)) return;
             }
