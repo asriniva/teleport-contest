@@ -97,7 +97,11 @@ export function createBotlEnvironment(services,layout){
     let cache_nomovemsg=0,cache_multi_reason=0,line=0,id=0;
     env.captureHiliteMenu=()=>{
       const head=line, count=id, savedBuffers=buffers;
-      return ()=>{line=head;id=count;buffers=savedBuffers;};
+      return ()=>{
+        line=head;id=count;buffers=savedBuffers;
+        // A restored address may now hold a different immobilization message.
+        cache_nomovemsg=cache_multi_reason=0;
+      };
     };
     Object.defineProperties(env,{
       cache_nomovemsg:{get:()=>env.charPointer(cache_nomovemsg),set:v=>cache_nomovemsg=raw(v)},

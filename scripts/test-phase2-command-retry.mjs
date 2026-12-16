@@ -435,3 +435,31 @@ for (const offMap of [0n,1n]) {
         }
     }
 }
+
+// Undo can reuse the same address for a different reason the hero cannot move.
+{
+    const saved = structuredClone(record), {program: game} = launch(()=>32);
+    saved.game.parts.presentation.displayOptions.statusConditions = ['busy','paralyzed','unconscious'];
+    restoreLivesnap(game,validateLivesnap(saved),saved);
+    const runtime = game.environment, G = gameGlobals(runtime), restore = captureCommand(game);
+    const status = runtime.requireGlobal('nomux_buf') + 23*80*4;
+    let address;
+    for (const [group, field, reason, label] of [
+        ['gm','multi_reason','paralyzed','Parlyz'],
+        ['gm','multi_reason','disrobing','Busy'],
+        ['gm','multi_reason','frozen','Parlyz'],
+        ['gn','nomovemsg','You regain consciousness.','Out'],
+        ['gn','nomovemsg','You finish dressing up.','Busy'],
+        ['gn','nomovemsg','You are conscious again.','Out']
+    ]) {
+        assert.ok(restore());
+        const at = runtime.memory.cstring(reason);
+        address ??= at;
+        assert.equal(at, address);
+        G('gm').multi = -4;
+        G(group)[field] = at;
+        runtime.resolve('bot')();
+        const row = Array.from({length:80}, (_,i)=>String.fromCharCode(runtime.memory.HEAPU8[status+4*i])).join('');
+        assert.ok(row.includes(label), row);
+    }
+}
