@@ -662,8 +662,11 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             if (storage && files === undefined) files = snapshotFiles();
             if (wait.page) env.pendingTextPage = wait.page;
             const kind = inventory ? 'inventory' : base && wait !== disclosureAnswer && (wait.message ? 'message' : wait.previewKey === '\n' ? 'menu' : null);
-            const predicted = dismissals[kind] ?? wait.previewKey;
-            pendingSpaces.push({ observation: observationAtBoundary(true), files, wait, read:boundary, kind, predicted,
+            // A player may skip arrival messages but read a travel prompt. Keep
+            // separate hints by the first input of the command that opened them.
+            const group = kind === 'message' ? keys[history[position]?.end] ?? kind : kind;
+            const predicted = dismissals[group] ?? wait.previewKey;
+            pendingSpaces.push({ observation: observationAtBoundary(true), files, wait, read:boundary, kind, group, predicted,
                 endgameMenu: kind === 'menu' && !!gameGlobals(env)('program_state').gameover });
             phase = 'terminal';
             keys += predicted;
@@ -1104,37 +1107,38 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                     savedCount = tipCounts.frames.has(prefix);
                 }
                 if (pendingSpaces.length) {
-                    const head = pendingSpaces[0], offset = keys.length - pendingSpaces.length;
-                    const stays = (key === '>' && head.wait.nextPageStays) || (key === '.' && head.wait.selectAllStays);
-                    if (stays || head.wait.rejects?.(recorderKey(key.charCodeAt(0)))) {
-                        if (!stays) head.wait.ring();
+                    const {wait, kind, group, predicted, read, observation, endgameMenu} = pendingSpaces[0];
+                    const offset = keys.length - pendingSpaces.length, code = recorderKey(key.charCodeAt(0));
+                    const stays = (key === '>' && wait.nextPageStays) || (key === '.' && wait.selectAllStays);
+                    if (stays || wait.rejects?.(code)) {
+                        if (!stays) wait.ring();
                         keys = keys.slice(0,offset) + key + keys.slice(offset);
                         nextKey++;
-                        return {...head.observation,rng:[],animationFrames:[]};
+                        return {...observation,rng:[],animationFrames:[]};
                     }
-                    const code = recorderKey(key.charCodeAt(0));
-                    if (head.wait === disclosureAnswer && 'ynYN \n'.includes(String.fromCharCode(code)))
-                        disclosureAnswer.previewKey = String.fromCharCode(code);
-                    if (head.kind && (code === 10 || code === 27 || code === 32))
-                        dismissals[head.kind] = code === 27 || head.kind === 'inventory' ? String.fromCharCode(code) : undefined;
-                    const defaultPrediction = head.predicted === head.wait.previewKey;
+                    const response = String.fromCharCode(code);
+                    if (wait === disclosureAnswer && 'ynYN \n'.includes(response))
+                        disclosureAnswer.previewKey = response;
+                    if (kind && (code === 10 || code === 27 || code === 32))
+                        dismissals[group] = code === 27 || kind === 'inventory' ? response : undefined;
+                    const defaultPrediction = predicted === wait.previewKey;
                     // The unobserved cancellation flag belonged to a now-destroyed
                     // read-only window. Preserve the actual tty response and input tape.
                     const closedPage = defaultPrediction && pendingSpaces.length === 1 && pendingPhase === 'command'
-                        && head.wait.page?.destroyed && (code === 10 || code === 27) && head.wait.acknowledge(code);
+                        && wait.page?.destroyed && (code === 10 || code === 27) && wait.acknowledge(code);
                     // The file reader only tests for Escape between pages. The next
                     // wait in that window resets morc before reading another key.
-                    const page = head.wait.page;
+                    const page = wait.page;
                     const pageReturn = defaultPrediction && code === 10 && page?.file && page.destroyed === undefined
                         && pendingSpaces[1]?.wait.page?.window === page.window;
                     // The next message or endgame text page resets morc. At a map cursor, retain the actual menu key.
                     const cursorAfterMenu = pendingSpaces.length === 1 && pendingPhase === 'prompt' && !!waiting.travelCursor;
                     const menuSpace = defaultPrediction && code === 32 && (pendingSpaces[1]?.wait.message || cursorAfterMenu
-                        || (head.endgameMenu && pendingSpaces[1]?.wait.page?.file === false))
-                        && head.wait.acceptMenuSpace?.(cursorAfterMenu);
-                    const acknowledged = menuSpace || pageReturn || (defaultPrediction && head.wait.acceptMessageReturn?.(code));
-                    const sameKey = code === head.predicted.charCodeAt(0);
-                    if ((sameKey && key !== head.predicted) || closedPage || acknowledged) {
+                        || (endgameMenu && pendingSpaces[1]?.wait.page?.file === false))
+                        && wait.acceptMenuSpace?.(cursorAfterMenu);
+                    const acknowledged = menuSpace || pageReturn || (defaultPrediction && wait.acceptMessageReturn?.(code));
+                    const sameKey = code === predicted.charCodeAt(0);
+                    if ((sameKey && key !== predicted) || closedPage || acknowledged) {
                         keys = keys.slice(0,offset) + key + keys.slice(offset+1);
                     }
                     if (sameKey || closedPage || acknowledged) {
@@ -1161,17 +1165,17 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                         phase = pendingPhase;
                         return observationAtBoundary();
                     }
-                    if ((page || head.kind === 'inventory' || head.kind === 'message' || head.wait === decline) && retryOffset <= offset && rewindCommand(true)) {
+                    if ((page || kind === 'inventory' || kind === 'message' || wait === decline) && retryOffset <= offset && rewindCommand(true)) {
                         keys = keys.slice(0,offset) + key;
                         pendingSpaces.length = 0;
                         pendingPhase = undefined;
-                        checkedRead = head.read;
+                        checkedRead = read;
                         files = undefined;
                         return advance(true);
                     }
                     if (replayPoints.length && position === history.length - 1
-                        && (!knownSelection || head.wait === disclosureAnswer || head.kind === 'message' || head.endgameMenu))
-                        discardedPrompt = { ...head.read, offset };
+                        && (!knownSelection || wait === disclosureAnswer || kind === 'message' || endgameMenu))
+                        discardedPrompt = { ...read, offset };
                     discardPending();
                     phase = 'prompt';
                 }
