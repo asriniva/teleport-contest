@@ -62,6 +62,17 @@ import { callbackArguments, callbackPlayback, createCallbackHistory } from '../j
         for (const name of keys) playback.consume('fixture', 'get', name, name);
         playback.finish();
     }
+    const unusual = ['__proto__', 'constructor', 'toString', '__proto__'];
+    const paused = {};
+    history.begin(paused, {});
+    history.pause();
+    history.host('fixture', 'objects_at', [1, 2], []);
+    history.note('fixture', 'get', 'ignored', 0);
+    history.resume(paused);
+    for (const name of unusual) history.note('fixture', 'get', name, name);
+    history.end(paused);
+    replay(paused, unusual);
+    assert.equal(paused.callback.calls[0], paused.callback.calls[3]);
     record(scan);
     const keys = ['changed', ...scan.slice(4)], entry = record(keys);
     record(scan.map(name => 'different' + name));
