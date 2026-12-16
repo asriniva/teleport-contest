@@ -494,9 +494,8 @@ export function transferAppearance(env,c,a,writing){
     }
     const object = kind === 2 ? env.extensions?.installed?.baseKey('object',a.value) ?? a.value : null;
     if(a.value==='altar'){
-        const mask={0:'unaligned',1:'chaotic',2:'neutral',4:'lawful'};
-        if(writing)ensure().mcorpsenm=Number(Object.keys(mask).find(k=>mask[k]===a.altarAlignment));
-        else a.altarAlignment=mask[c.mextra?.mcorpsenm??0];
+        if(writing)ensure().mcorpsenm=enumIndex('alignmentMask',a.altarAlignment);
+        else a.altarAlignment=enumKey('alignmentMask',c.mextra?.mcorpsenm??0);
     }else if(object==='slime mold'){
         if(writing)ensure().mcorpsenm=numericId(a.fruit,'fruit');else a.fruit='fruit:'+c.mextra.mcorpsenm;
     }else if(['corpse','statue','figurine','egg','tin'].includes(object)){
