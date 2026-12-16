@@ -827,6 +827,10 @@ for (const [record, padding] of [[quendor,'\x12'], [baseRecord,'#foo\n']]) {
 const hideQuestion='MSGTYPE=hide "Where do you want"\n', hideAnswer='MSGTYPE=hide "You are already here"\n';
 for (const [keys,filters,active=true,ambiguous=false,coords=''] of [
     ['_._h.\x1a#redo\n',hideAnswer,false], ['_._h.\x1a#redo\n',hideQuestion,false],
+    ['_.\x01\x1b','',false], ['_.\x01h.\x1a#redo\n','',false],
+    ['_hh.\x01\x1b',hideAnswer,false], ['_hh.\x01.',hideAnswer],
+    ['_hh.#retravel\n',hideAnswer,false],
+    ['_hh.s\x1a#redo\n',hideAnswer,false], ['_hhll.s\x1a#redo\n',hideAnswer],
     ['_h.s\x1a#redo\n',hideAnswer,false], ['_h.@',hideAnswer,false], ['_l.s',hideAnswer,false],
     ['_.h@',hideAnswer,true,true], ['h_.s@',hideAnswer], ['_h._l.s',hideAnswer,false],
     ['_l.\x1a#redo\n',hideAnswer+hideQuestion,false], ['_l._.',hideAnswer+hideQuestion],
@@ -841,7 +845,7 @@ for (const [keys,filters,active=true,ambiguous=false,coords=''] of [
 ]) {
     const {session}=await start({nethackrc:config.nethackrc+'\nOPTIONS=!tips,!verbose,autodescribe\n'+filters});
     try {
-        play(session,keys);
+        assert.equal(play(session,keys).phase,'command');
         const saved=await session.exportLivesnap();
         assert.equal(!!saved.game.manifest.requirements?.includes('org.nethack.travel-cursor'),ambiguous);
         const {session:copy}=await importLivesnap(saved);

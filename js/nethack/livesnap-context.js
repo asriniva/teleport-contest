@@ -19,10 +19,11 @@ function travelCursorFromHistory(context, history, env, move, presentation) {
     const pending=history.pendingMessage, travel=repeat?.[0]?.command==='travel';
     const question='Where do you want to travel to?', answer='You are already here.';
     const hidden=text=>env.resolve('msgtype_type')(env.services.literal(text),0)===2;
+    const autoDescribe=travel && gameGlobals(env)('iflags','struct instance_flags').autodescribe;
     if (travel && hidden(answer) && hidden(question)) {
         // Moving the cursor replaces the top line even if an earlier trip cleared the pending message.
         const G=gameGlobals(env), u=G('u','struct you');
-        if (G('iflags','struct instance_flags').autodescribe) {
+        if (autoDescribe) {
             if (!presentation) return !!pending;
             const line=presentation.messageWindow.currentMessages?.at(-1)?.trimEnd();
             // getpos.c can append map, screen or compass coordinates to self_lookat.
@@ -39,6 +40,8 @@ function travelCursorFromHistory(context, history, env, move, presentation) {
         if (travel && message?.move!=null && message.move!==String(move)) break;
         if (message?.text.startsWith(question)) {
             if (!confirmation && repeat?.length && hidden(answer)) {
+                // Ctrl-A restores the travel command even on Escape, which clears the prompt.
+                if (autoDescribe && presentation && !presentation.messageWindow.currentMessages?.length) return false;
                 // A later command can replace travel in the repeat queue. settrack
                 // records the destination before the move counter advances.
                 const age=Number(BigInt(move)-BigInt(message.move??move));
@@ -48,8 +51,10 @@ function travelCursorFromHistory(context, history, env, move, presentation) {
                 const {utrack,utcnt,utpnt}=env.state('track'), size=utrack.length-1;
                 if (age>utcnt || age===size) return true;
                 if (age===utcnt) {
+                    // A blocked final step resets the previous position but retains
+                    // a direction. Picking the starting square sets no direction.
                     const u=gameGlobals(env)('u','struct you');
-                    return u.ux===u.ux0 && u.uy===u.uy0;
+                    return !u.dx && !u.dy && u.ux===u.ux0 && u.uy===u.uy0;
                 }
                 const at=(utpnt+size-age)%size, before=utrack[(at+size-1)%size], after=utrack[at];
                 return before.x===after.x && before.y===after.y;
