@@ -720,8 +720,11 @@ export function installLivesnapCore(program, saved, resumeModuleLoad = false) {
     G('gx').xstart=G('gy').ystart=0;
     G('gh').hero_seq=BigInt(global.identity.heroSequence);
     G('svt').timer_id=BigInt(global.identity.nextTimer);
-    G('gy').youmonst.cham=hero.mcham;
+    // Protection put on after shifting can differ from protection at the time of the change.
+    const monster=G('gy').youmonst, cham=hero.mcham;
+    monster.cham=cham;
     env.resolve('set_uasmon')();
+    monster.cham=hero.mcham=cham;
     if (saved.wizardFlags) Object.assign(G('iflags','struct instance_flags'), saved.wizardFlags);
     else if (global.extensions?.[wizardOptionsExtension]) {
         const flags = G('iflags','struct instance_flags');

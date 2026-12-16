@@ -6,6 +6,38 @@ import { createSession, importLivesnap } from '../phase2-adapter.mjs';
 const load = async path => JSON.parse(await readFile(new URL('../phase2/example/'+path, import.meta.url)));
 const example = await load('session.json');
 const base = await load('base.livesnap.json');
+// Equipping protection after turning into a vampire retains the original shape.
+{
+    const {session} = await importLivesnap(base);
+    let resumed;
+    try {
+        for (const key of '\x17uncursed ring of protection from shape changers\n#polyself\nvampire\nPel')
+            await session.step(key);
+        const worn = await session.exportLivesnap();
+        assert.equal(worn.game.parts.global.hero.polymorph.chameleonBaseSpecies, 'vampire');
+        assert.ok(worn.game.parts.global.hero.equipment.leftRing);
+        resumed = (await importLivesnap(worn)).session;
+        assert.deepEqual(await resumed.exportLivesnap(), worn);
+        let step;
+        for (const key of 'R#monster\n') {
+            step = await session.step(key);
+            assert.deepEqual(await resumed.step(key), step);
+        }
+        for (let i = 0; i < 10 && step.phase === 'prompt'; i++) {
+            step = await session.step(' ');
+            assert.deepEqual(await resumed.step(' '), step);
+        }
+        const changed = await session.exportLivesnap();
+        assert.notEqual(changed.game.parts.global.hero.polymorph.currentSpecies, 'vampire');
+        const copy = await importLivesnap(changed);
+        try { assert.deepEqual(await copy.session.exportLivesnap(), changed); }
+        finally { await copy.session.close(); }
+        for (const key of '2\x1a') await resumed.step(key);
+        assert.deepEqual(await resumed.exportLivesnap(), worn);
+        for (const key of '#redo 2\n') await resumed.step(key);
+        assert.deepEqual(await resumed.exportLivesnap(), changed);
+    } finally { await session.close(); await resumed?.close(); }
+}
 // Property-less rings share slot zero, which is absent from the portable property table.
 {
     const {session} = await importLivesnap(base);
