@@ -590,6 +590,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         }
     }
 
+    const startsCount = (point, key) => point.options.numberPad ? key === 'n' : /^[0-9]$/.test(key);
     function controlUndo(key, savedCount = false) {
         if (position < 0) return 0;
         const point = history[position];
@@ -906,7 +907,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 // Counts and extended commands can navigate without making a move.
                 const key = keys[nextKey], env = opened.program.environment;
                 const startsPrompt = point?.options.enabled && nextKey === point.end && keys.length === nextKey + 1
-                    && ((point.options.numberPad ? key === 'n' : /^[0-9]$/.test(key))
+                    && (startsCount(point, key)
                         || (env.commandBindingChanges?.size ? boundCommand(env, recorderKey(key.charCodeAt(0))) : key) === '#');
                 if (!resumingHook && (!retry || usesExtensions() || ++commandsSinceCapture >= 4 || startsPrompt)) {
                     commandsSinceCapture = 0;
@@ -1091,7 +1092,6 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                     }
                     savedCount = tipCounts.frames.has(prefix);
                 }
-                rememberReplayPoint({key});
                 if (pendingSpaces.length) {
                     const head = pendingSpaces[0], offset = keys.length - pendingSpaces.length;
                     const stays = (key === '>' && head.wait.nextPageStays) || (key === '.' && head.wait.selectAllStays);
@@ -1171,6 +1171,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                     if (phase === 'prompt' && !parked) rememberEditor(keys.slice(tip.end) + key, -undo);
                     return restore(-undo);
                 }
+                // Defer periodic saves while a count can still become Undo.
+                if (phase === 'command' && !(tip.options.enabled && startsCount(tip, key))) rememberReplayPoint({key});
                 // Replay the cached digits and the new key together only after ruling out Undo.
                 if (savedCount) phase = 'command';
                 if (phase === 'command' && position < history.length - 1) {
