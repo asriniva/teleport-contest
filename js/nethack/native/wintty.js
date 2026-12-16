@@ -2873,11 +2873,14 @@ function tty_cliparound(x, y) {
  *  position and glyph are always correct (checked there)!
  */
 function tty_print_glyph(window, x, y, glyphinfo, bkglyphinfo, frameColor = undefined) {
-    window = C.argument(window, "winid");
-    x = C.argument(x, "coordxy");
-    y = C.argument(y, "coordxy");
-    glyphinfo = C.glyphInput(glyphinfo);
-    bkglyphinfo = C.glyphInput(bkglyphinfo);
+    // flush_screen already supplies native coordinates and a glyph address.
+    if (frameColor === undefined) {
+        window = C.argument(window, "winid");
+        x = C.argument(x, "coordxy");
+        y = C.argument(y, "coordxy");
+        glyphinfo = C.glyphInput(glyphinfo);
+        bkglyphinfo = C.glyphInput(bkglyphinfo);
+    }
     let inverse_on = C.FALSE;
     let colordone = C.FALSE;
     let petattr = C.FALSE;
