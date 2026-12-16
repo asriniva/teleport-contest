@@ -48,7 +48,8 @@ export const viDirections=[...'bhjklnu'].flatMap(ch=>[ch.charCodeAt(0),ch.toUppe
 export const directionBinding=byte=>byte===176 || viDirections.includes(byte) || keypadDirections.includes(byte&127) || byte<128 && !!pairedLayoutKey(byte);
 // PC keypad mode replaces Meta-0. Vi directions can hide aliases and empty slots.
 // Keep edits that the visible binding and keypad default cannot reconstruct.
-function keypadHistory(env,byte,layout,command,original){
+function keypadHistory(env,byte,layout,command,original,moved){
+    if(moved && directionBinding(byte) && (byte>127 || !pairedLayoutKey(byte)))return true;
     // Space and the unswapped keypad directions have no partner to carry their history.
     if(original && [32,52,54].includes(byte))return true;
     if(byte===176)return ['vi','keypad','pc meta-0'].includes(layout);
@@ -57,7 +58,6 @@ function keypadHistory(env,byte,layout,command,original){
     const stock=env.alternateCommandBindings?.get(byte)??0;
     return layout==='vi' || layout==='keypad' && (original!==stock || command===stock);
 }
-const movedDirection=byte=>directionBinding(byte) && (byte>127 || !pairedLayoutKey(byte));
 const clearedMetaDigit=(env,byte,layout)=>layout!=='vi' && keypadDirections.includes(byte-128) && !env.alternateCommandBindings?.has(byte);
 const releasedMetaDigits=state=>state?.backups?.some(row=>row.byte!==178 && keypadDirections.includes(row.byte-128) && row.command==='nothing');
 const layouts=['numeric keypad','numeric keypad with pc compatibility','phone keypad','phone keypad with pc compatibility'];
@@ -368,7 +368,8 @@ export function readOptions(env, extensions, toggles) {
             const byte=view.getUint8(at+commandAt.key);
             if(byte && !present[byte])addBinding(keyOf(byte),'nothing');
         }
-        const tracked=new Map(env.commandBindingChanges);
+        const edits=env.commandBindingChanges, changes=edits ? [...edits].sort(([a],[b])=>a-b) : [];
+        const tracked=new Map(changes);
         // Space already has its live binding and rest_on_space backup. Only explicit removal needs tracking.
         if(tracked.get(32)?.command)tracked.delete(32);
         const remember=(kind,byte,command,change,swapped=false)=>{
@@ -377,7 +378,7 @@ export function readOptions(env, extensions, toggles) {
                 ...swapped&&{swapped},...kind==='assignments' && change.moved && directionBinding(byte) && {moved:true}});
         };
         const coveredKeys=new Set();
-        if(extensions)for(const [byte,change] of [...tracked].sort(([a],[b])=>a-b)){
+        if(extensions)for(const [byte,change] of tracked){
             let coveredByte=byte, slot=coveredSlot(env,byte);
             const paired=pairedLayoutKey(byte,change.layout,env.commandBindingLayout(byte));
             // reset_commands swaps existing pairs before taking the backup.
@@ -469,8 +470,7 @@ export function readOptions(env, extensions, toggles) {
         }
         // Rebinding the visible key on import can attribute a swapped assignment to its partner.
         if(extensions){
-            const edits=env.commandBindingChanges??new Map();
-            const affected=new Set(), changes=[...edits].sort(([a],[b])=>a-b);
+            const affected=new Set();
             for(const [byte,change] of changes){
                 const paired=pairedLayoutKey(byte,change.layout,env.commandBindingLayout(byte)), state=extensions[coveredBindingsExtension];
                 // Layout changes can cover both the original command and its position in the binding list.
@@ -481,8 +481,7 @@ export function readOptions(env, extensions, toggles) {
                         affected.add(byte);continue;
                     }
                 }
-                if(keypadHistory(env,byte,change.layout,change.command,change.original)
-                    || (change.moved && movedDirection(byte))
+                if(keypadHistory(env,byte,change.layout,change.command,change.original,change.moved)
                     || (!change.command && change.original && clearedMetaDigit(env,byte,change.layout)
                         && (active.has(byte) || env.commandBindingLayout(byte)!==change.layout))){affected.add(byte);continue;}
                 // Meta Y/Z has no movement backup or stock command. Its visible bindings and order suffice.
@@ -693,8 +692,7 @@ export function writeOptions(env,saved,extensions) {
             if(bindingState.assignments){
                 const affected=new Set();
                 for(const {byte,layout,command,original,moved} of bindingState.assignments){
-                    if(byte===178 || keypadHistory(env,byte,layout,address(command),address(original))
-                        || (moved && movedDirection(byte))
+                    if(byte===178 || keypadHistory(env,byte,layout,address(command),address(original),moved)
                         || (command==='nothing' && original!=='nothing' && clearedMetaDigit(env,byte,layout))){affected.add(byte);continue;}
                     const partner=pairedLayoutKey(byte);
                     const paired=pairedLayoutKey(byte,layout,env.commandBindingLayout(byte));
