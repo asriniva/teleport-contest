@@ -177,22 +177,12 @@ function compile(types = []) {
     return Object.fromEntries(['manifest','globalDocument','levelDocument','presentationDocument'].map(key=>[key,validator(schema.$defs[key])]));
 }
 let standard, lastModuleSchema;
-export function validateDocuments(manifest, global, levels, presentation, privateLevelSchemas) {
-    const modules=global.extensions?.[snap.modules];
-    let checks;
-    if (modules) {
-        const types=groups.map(group=>modules[group+'Types']??[]), key=JSON.stringify(types);
-        if (lastModuleSchema?.key!==key) lastModuleSchema={key,checks:compile(types)};
-        checks=lastModuleSchema.checks;
-    } else checks=standard??=compile();
-    for(const [kind,doc] of [['manifest',manifest],['globalDocument',global],...levels.map(level=>['levelDocument',level])]){
-        const check=checks[kind];
-        // Private checkpoints share level documents only after comparing their serialized contents.
-        if(kind==='levelDocument' && privateLevelSchemas?.get(doc)===check)continue;
-        if(!check(doc))invalid('schema for '+(doc.partId??kind));
-        if(kind==='levelDocument')privateLevelSchemas?.set(doc,check);
-    }
-    if(presentation && !checks.presentationDocument(presentation))invalid('schema for presentation');
+export function documentChecks(global) {
+    const modules=global?.extensions?.[snap.modules];
+    if (!modules) return standard??=compile();
+    const types=groups.map(group=>modules[group+'Types']??[]), key=JSON.stringify(types);
+    if (lastModuleSchema?.key!==key) lastModuleSchema={key,checks:compile(types)};
+    return lastModuleSchema.checks;
 }
 
 function validateBoundaryStreams(streams) {

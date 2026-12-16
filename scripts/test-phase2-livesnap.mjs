@@ -6,6 +6,22 @@ import { createSession, importLivesnap } from '../phase2-adapter.mjs';
 const load = async path => JSON.parse(await readFile(new URL('../phase2/example/'+path, import.meta.url)));
 const example = await load('session.json');
 const base = await load('base.livesnap.json');
+// Resolve each part against its own schema, even if the reference and document agree.
+for (const corrupt of [
+    ({manifest}) => manifest.profile = 'other',
+    ({manifest}) => manifest.checkpoint.kind = 'prompt',
+    ({manifest}) => manifest.ruleset.version = '0',
+    ({parts}) => parts.global.schemaVersion = 2,
+    ({parts}) => parts.presentation.schemaVersion = 2,
+    ({parts}) => parts['level:1'].map.width = 79,
+    ({parts}) => parts['level:1'].map.cellOrder = 'column-major',
+    ({manifest,parts}) => manifest.global.format = parts.global.format = 'other',
+    ({manifest}) => manifest.levels[0].part.format = 'other',
+]) {
+    const record = structuredClone(base);
+    corrupt(record.game);
+    await assert.rejects(importLivesnap(record), /Invalid Livesnap/);
+}
 // A partially filled imported trail can wrap before it fills the ring.
 {
     const record = structuredClone(base);

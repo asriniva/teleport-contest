@@ -9,14 +9,14 @@ import { transferCallbacks } from './livesnap-callbacks.js';
 import { installNativeTypes } from './extension-types.js';
 import { installMapDescriptions } from './map-descriptions.js';
 import { createNativeRecordViews } from './native/record-views.js';
-import { sameJson, decodeNativeText, encodeNativeText, delayedShapeChanges, enumIndex, enums, gameGlobals, writeRng, reservedLuaStream, nativeLevel } from './livesnap-state.js';
+import { invalid, sameJson, decodeNativeText, encodeNativeText, delayedShapeChanges, enumIndex, enums, gameGlobals, writeRng, reservedLuaStream, nativeLevel } from './livesnap-state.js';
 import { levelFlags, writeLevelFeatures, writeMap } from './livesnap-level.js';
 import { transferHero } from './livesnap-hero.js';
 import { initialThreeLineClip, restoreUtf8Shadow, writeDisplayFlags, writePresentation } from './livesnap-presentation.js';
 import { menuToggles, writeCrashOptions, wizardOptionFields, writeOptions } from './livesnap-options.js';
 import { writeContext } from './livesnap-context.js';
 import { nativeSpelling, transferWorld } from './livesnap-world.js';
-import { validateDocuments, validateReferences } from './livesnap-validation.js';
+import { documentChecks, validateReferences } from './livesnap-validation.js';
 import { installQueues, validateQueues } from './livesnap-queues.js';
 import { writeEntities } from './livesnap-entities.js';
 
@@ -110,40 +110,38 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
     check(closed(game, ['format','schemaVersion','manifest','parts']) &&
         game.format === 'nethack-livesnap-bundle-1' && game.schemaVersion === 1, 'game bundle');
     const { manifest, parts } = game;
-    check(object(manifest) && object(parts) && Array.isArray(manifest.levels) &&
-        manifest.format === 'nethack-livesnap-manifest-1' && manifest.schemaVersion === 1 &&
-        manifest.checkpoint?.kind === 'top-level-command-boundary' && manifest.profile === 'continuous',
-        'manifest');
-    check(manifest.ruleset?.name === 'NetHack' && manifest.ruleset?.variant === 'upstream' &&
-        manifest.ruleset?.version === '5.0.0', 'ruleset');
-    const seen = new Set();
-    function part(ref, id, format) {
-        check(ref?.partId === id && ref.format === format && !seen.has(id) && own(parts, id), 'part ' + id);
-        seen.add(id);
+    check(object(parts), 'parts');
+    const schema = documentChecks(parts.global), seen = new Set();
+    if (!schema.manifest(manifest)) invalid('schema for manifest');
+    function part(ref, id, validate) {
         const value = parts[id];
-        check(value?.partId === id && value.format === format && value.schemaVersion === 1, 'document ' + id);
+        check(ref.partId === id && own(parts, id) && !seen.has(id) &&
+            value?.partId === id && value.format === ref.format, 'part ' + id);
+        seen.add(id);
+        // Only private replay checkpoints can reuse a previously validated level.
+        if (validate !== schema.levelDocument || privateLevelSchemas?.get(value) !== validate) {
+            if (!validate(value)) invalid('schema for ' + id);
+            if (validate === schema.levelDocument) privateLevelSchemas?.set(value, validate);
+        }
         return value;
     }
-    const global = part(manifest.global, 'global', 'nethack-livesnap-global-1');
+    const global = part(manifest.global, 'global', schema.globalDocument);
     check(global.identity?.gameId === manifest.gameId && global.time?.moves === manifest.checkpoint.moves &&
         global.hero?.level === manifest.currentLevel, 'inconsistent game identity, move or current level');
     const levels = manifest.levels.map(({ levelId, part: ref, roomOrder = [] }, i) => {
         check(!i || manifest.levels[i-1].levelId < levelId, 'manifest level order');
-        const level = part(ref, levelId, 'nethack-livesnap-level-1');
+        const level = part(ref, levelId, schema.levelDocument);
         check(level.levelId === levelId && level.identity?.levelId === levelId &&
             levelId === 'level:' + level.identity.ledger && JSON.stringify(roomOrder) === JSON.stringify(level.roomOrder ?? []),
             'level identity or room order ' + levelId);
-        check(level.map?.width === 80 && level.map.height === 21 && level.map.cellOrder === 'row-major-yx' &&
-            object(level.map.columns) && object(level.map.memory), 'level geometry');
         for (const column of [...Object.values(level.map.columns), ...Object.values(level.map.memory)])
-            check(Array.isArray(column) && column.length === 1680, 'level column length');
+            check(column.length === 1680, 'level column length');
         return level;
     });
-    check(seen.has(manifest.currentLevel), 'missing current level');
+    check(global.partId !== manifest.currentLevel && seen.has(manifest.currentLevel), 'missing current level');
     const presentation = own(manifest, 'presentation')
-        ? part(manifest.presentation, 'presentation', 'nethack-livesnap-presentation-1') : undefined;
+        ? part(manifest.presentation, 'presentation', schema.presentationDocument) : undefined;
     check(Object.keys(parts).length === seen.size, 'unlisted parts');
-    validateDocuments(manifest,global,levels,presentation,privateLevelSchemas);
     const rulesetWithDefaults = value => ({tableDigests:{}, ...value});
     const manifestRuleset = rulesetWithDefaults(manifest.ruleset);
     for (const part of [global, ...levels])
