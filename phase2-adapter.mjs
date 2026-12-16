@@ -288,6 +288,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         return size;
     }
     function rememberReplayPoint({leaving = false, key, exportedText}) {
+        const tip = history[position];
         const checkpointInterval = knownSelection ? 256 : 128;
         // The leave hook has rewound the uncommitted branch to its command boundary.
         const fork = leaving && branchStart === nextKey;
@@ -297,18 +298,18 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             if (replayPoints.length && (position === history.length - 1
                 || (!exportedFloor && nextKey >= replayPoints.at(-1).prefix.length))) return;
             if ((!nextKey && !replayPoints.length) || !lastRead?.frame
-                || !matchesBoundary(lastRead, true, history[position].frame, history[position].rng)) return;
+                || !matchesBoundary(lastRead, true, tip.frame, tip.rng)) return;
         } else {
             if (!nextKey || (!fork && position !== history.length - 1)) return;
             if (leaving ? nextKey < nextDeparture : phase !== 'command' || nextKey !== keys.length) return;
         }
         if (!opened || rebuildingScope || rebuildSave
-            || parked || (!fork && branchStart !== null) || nextKey !== history[position]?.end) return;
+            || parked || (!fork && branchStart !== null) || nextKey !== tip?.end) return;
+        const env = opened.program.environment;
         if (knownSelection) {
             if (!moduleScope.installed || (!exportedText && !leaving && nextKey < (nextPeriodic ?? checkpointInterval))) return;
         } else {
-            if (!history[position].options.enabled) return;
-            const env = opened.program.environment;
+            if (!tip.options.enabled) return;
             const levels = env.livesnapLevels.size;
             const prior = replayPoints[0]?.record.game.manifest.levels.length;
             const periodic = nextPeriodic === undefined ? (levels >= 8 ? 0 : checkpointInterval)
@@ -328,17 +329,17 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             nextDeparture = nextKey + (knownSelection ? moduleDelay : 96);
             nextPeriodic = nextKey + checkpointInterval;
             // A public export can already have retained this pre-departure boundary.
-            if (replayPoints.some(point => point.exportToken === history[position].exportToken
+            if (replayPoints.some(point => point.exportToken === tip.exportToken
                 && point.extensionIndex === extensionIndex && point.last === extensionCalls[extensionIndex - 1])) return;
         }
         // Level-file writes invalidate heap checkpoints. Keep recent portable
         // checkpoints in descending input order within the shared size budget.
-        const env = opened.program.environment, store = moduleScope.installed;
+        const store = moduleScope.installed;
         try {
             // Portable saves omit host files. Keep the persistent game files alongside the record.
             if (env.changedExternalFile) return;
             const optionsFile = env.changedOptionsFile ? env.filesystem.snapshotFile(env.changedOptionsFile) : undefined;
-            const disk = history[position].files ?? snapshotFiles();
+            const disk = tip.files ?? snapshotFiles();
             const neighbor = (exportedText && replayPoints.findLast(point => point.prefix.length >= nextKey)) || replayPoints[0];
             const reused = new Map();
             let omittedSize = 0;
@@ -350,8 +351,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 omittedSize += sharedSizes.get(previous) - 4; // JSON null placeholder
                 return true;
             }
-            const supplied = exportedText ?? exportedPoints.get(history[position].exportToken);
-            const text = supplied ?? serializeLivesnap(opened.program, config, {omitInactive,screen:decodeFrame(history[position].frame),
+            const supplied = exportedText ?? exportedPoints.get(tip.exportToken);
+            const text = supplied ?? serializeLivesnap(opened.program, config, {omitInactive,screen:decodeFrame(tip.frame),
                 inputSequence:BigInt(checkpoint?.game.manifest.checkpoint.inputSequence ?? 0) + BigInt(nextKey)});
             const utf8Shadow = captureUtf8Shadow(env);
             const keyBindings = undoKeyBindings(env), lightState = undoLightState(env);
@@ -401,9 +402,9 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             const flags = gameGlobals(env)('iflags');
             parts.wizardFlags = Object.fromEntries(Object.values(wizardOptionFields).map(name => [name,flags[name]]));
             const {opt_need_redraw, opt_need_glyph_reset} = gameGlobals(env)('go');
-            const point = {record, parts, size, disk, optionsFile, exportToken:history[position].exportToken ??= Symbol(),
+            const point = {record, parts, size, disk, optionsFile, exportToken:tip.exportToken ??= Symbol(),
                 pendingVisuals:{opt_need_redraw, opt_need_glyph_reset},
-                prefix:keys.slice(0,nextKey), frame:history[position].frame, rng:history[position].rng, markers,
+                prefix:keys.slice(0,nextKey), frame:tip.frame, rng:tip.rng, markers,
                 keyBindings, lightState, booleanOptions,
                 reflections:env.captureReflections?.(), extensionIndex, last:extensionCalls[extensionIndex - 1]};
             if (exportedText && replayPoints.length && retainedSize([point, replayPoints[0]]) > exportBudget) return;
@@ -674,7 +675,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     }
 
     function readKey(isCommand) {
-        const env = opened.program.environment;
+        const { environment: env, terminal } = opened.program;
         // Keep a starting point when replaying to export or resume a restored command.
         const replaying = !retry && nextKey >= history[0]?.end
             && (phase === 'command' || (checkedRead?.park && nextKey < checkedRead.offset));
@@ -683,21 +684,21 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             throw historicalCommand;
         }
         if (nextKey === keys.length) rebuildingScope = false;
-        opened.program.environment.resumingInputRead = false;
+        env.resumingInputRead = false;
         if (checkedRead && nextKey === (checkedRead.offset ?? keys.length - 1)) {
-            const frame = opened.program.terminal.frames.at(-1);
-            const matches = matchesBoundary(checkedRead, isCommand, frame, opened.program.environment.state('rnd').rng_call_count);
+            const frame = terminal.frames.at(-1);
+            const matches = matchesBoundary(checkedRead, isCommand, frame, env.state('rnd').rng_call_count);
             const { park, optional } = checkedRead;
             checkedRead = undefined;
             if (!matches) alternateRuntime = undefined;
             if (!matches && !optional) throw retryFromLaunch;
             if (matches && park) {
-                drainRngLog(opened.program.environment.filesystem);
+                drainRngLog(env.filesystem);
                 throw reachedRestoredCommand;
             }
         }
         const boundary = nextKey === keys.length && { inputEnd: nextKey, command: isCommand,
-            frame: opened.program.terminal.frames.at(-1), rng: env.state('rnd').rng_call_count };
+            frame: terminal.frames.at(-1), rng: env.state('rnd').rng_call_count };
         if (boundary && !isCommand && !insideEditor && allowPreview && !rebuildSave) previewInput(env,boundary);
         if (nextKey === keys.length) {
             delete waiting.travelCursor;
@@ -706,11 +707,11 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             throw waiting;
         }
         // Only draws made after the accepted key belong to its observation.
-        drainRngLog(opened.program.environment.filesystem);
+        drainRngLog(env.filesystem);
         // A provisional branch supersedes marks from the abandoned future.
         const newBranch = branchStart !== null && nextKey >= branchStart;
-        if (newBranch ? nextKey === branchStart : conductMarks.has(nextKey)) opened.program.environment.undoConduct++;
-        opened.program.terminal.frames.length = 0;
+        if (newBranch ? nextKey === branchStart : conductMarks.has(nextKey)) env.undoConduct++;
+        terminal.frames.length = 0;
         return recorderKey(keys.charCodeAt(nextKey++));
     }
 
@@ -932,7 +933,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                     alteredAllocationLayout = true;
                     retryOffset = nextKey;
                     retryExtensionIndex = extensionIndex;
-                    rememberCommand(history[position]);
+                    rememberCommand(point);
                 }
                 status = resumeCommand();
             } else {
