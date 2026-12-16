@@ -91,4 +91,31 @@ try {
   assert.equal(tty.deref(ttySlot+offset,'char *'),value);checks++;
  }
 } finally { e.memory.free(ttySlot); }
+// Shadow-only drawing preserves the active attributes when an unexplored cell has no color.
+const displaySlot=e.requireGlobal('ttyDisplay'), display=e.memory.calloc(1,e.ctypes.size('struct DisplayDesc'));
+const priorDisplay=e.memory.view.getBigUint64(displaySlot,true);
+const at=e.requireGlobal('nomux_buf'), fg=e.requireGlobal('nomux_fg_cur'), attr=e.requireGlobal('nomux_attr_cur');
+const shadow=e.memory.HEAPU8.subarray(at,at+4), prior=shadow.slice();
+const oldColor=e.memory.HEAPU8[fg], oldAttr=e.memory.HEAPU8[attr];
+try {
+ e.memory.view.setBigUint64(displaySlot,BigInt(display),true);
+ const draw=(ch,flags)=>e.drawBasicGlyph(tty,{framecolor:8},ch,8,flags,8,8);
+ assert.equal(draw(32,2048),false);
+ local.shadowColorsOnly=true;
+ e.memory.HEAPU8[fg]=2;
+ e.memory.HEAPU8[attr]=1;
+ assert.equal(draw(32,2048),true);
+ assert.deepEqual([...shadow],[32,2,1,0]);
+ assert.equal(draw(254,0),false);
+ assert.equal(draw(64,tty.MG_PET),false);
+ assert.deepEqual([...shadow],[32,2,1,0]);
+ checks+=6;
+} finally {
+ delete local.shadowColorsOnly;
+ shadow.set(prior);
+ e.memory.HEAPU8[fg]=oldColor;
+ e.memory.HEAPU8[attr]=oldAttr;
+ e.memory.view.setBigUint64(displaySlot,priorDisplay,true);
+ e.memory.free(display);
+}
 console.log(JSON.stringify({passed:true,checks,scope:'Production termcap native bytes, every nonzero byte, NUL, padding, pointer/string input, zero per-byte binding entries, primary/foreign provider overrides, nested error restoration and stack cursor preservation. Full recording equivalence is separate.'}));
