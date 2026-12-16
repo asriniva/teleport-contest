@@ -1634,3 +1634,32 @@ for (const record of [baseRecord, quendor]) {
         assert.deepEqual((await session.exportLivesnap()).game.parts, (await control.exportLivesnap()).game.parts);
     } finally { await session.close(); await control.close(); }
 }
+
+// Repeated short branches can keep an older departure within the history window.
+{
+    async function revisit(travel) {
+        const {session} = await importLivesnap(quendor, {...quendor.config, historyLimit:23});
+        try {
+            async function trip() {
+                let view;
+                for (const level of [2,3,1]) {
+                    view = await navigate(session,'\x16'+level+'\n');
+                    while (view.phase === 'prompt') view = await session.step(' ');
+                }
+                return view;
+            }
+            await trip();
+            for (let i=0; i<3; i++) {
+                const start = await session.step('s');
+                const tip = travel ? await trip() : await session.step('\x12');
+                const count = travel ? '3' : '1';
+                restored(await navigate(session,count+ctrlZ),start);
+                restored(await navigate(session,'#redo '+count+'\n'),tip);
+                restored(await navigate(session,count+ctrlZ),start);
+                await session.step('s');
+            }
+            return (await session.exportLivesnap()).game.parts;
+        } finally { await session.close(); }
+    }
+    assert.deepEqual(await revisit(true),await revisit(false));
+}

@@ -1024,10 +1024,10 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         if (phase === 'command') {
             tipCounts = undefined;
             if (branchStart !== null) {
+                nextDeparture = branchStart;
                 retainedEnd = position ? branchStart : keys.length;
                 if (replayPoints[0]?.prefix.length > branchStart) {
                     replayPoints = replayPoints.filter(point => point.prefix.length <= branchStart);
-                    nextDeparture = branchStart;
                     // Short same-level forks can reuse native history until the next periodic save.
                     const replace = knownSelection && !replayPoints.length && (!position
                         || timeline.length - branchStart >= 128
