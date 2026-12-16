@@ -51,7 +51,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     const limit = config.historyLimit ?? 100;
     if (!Number.isInteger(limit) || limit < 1 || limit > 250) throw RangeError('Invalid history limit');
     const history = [];
-    // A history point's portable record is immutable. Keep at most 8 Mi UTF-16
+    // A history point's portable record is immutable. Keep at most 16 Mi UTF-16
     // code units so repeated exports after a level crossing can skip reconstruction.
     const exportedPoints = new Map();
     const exportBudget = 8 * 1024 * 1024;
@@ -1210,7 +1210,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 if (previous) return JSON.parse(previous);
                 const exact = replayPoints.find(saved => saved.exportToken === token);
                 function copy(text) {
-                    if (exportSize + text.length <= exportBudget) {
+                    if (exportSize + text.length <= 2 * exportBudget) {
                         exportedPoints.set(token, text);
                         exportSize += text.length;
                     }
@@ -1257,7 +1257,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                     screen: decodeFrame(point.frame) });
                 if (serialized.length <= exportBudget) {
                     for (const [prior, text] of exportedPoints) {
-                        if (exportSize + serialized.length <= exportBudget) break;
+                        if (exportSize + serialized.length <= 2 * exportBudget) break;
                         exportedPoints.delete(prior);
                         exportSize -= text.length;
                     }
