@@ -107,10 +107,36 @@ try {
     const pending = await source.exportLivesnap();
     const transferKey = 'org.nethack.pending-hero-transfer';
     assert.equal(pending.game.parts.global.extensions[transferKey].message, 'Across the threshold ☾.');
+    const stairs = structuredClone(pending);
+    const hero = stairs.game.parts.global.hero;
+    const down = Object.values(stairs.game.parts[hero.level].entities.stairs).find(s => !s.up);
+    hero.position = down.position.slice();
+    const {session:walker} = await importLivesnap(stairs);
+    let reloaded;
+    try {
+        const before = await walker.exportLivesnap();
+        const descent = await walker.step('>');
+        if (descent.phase === 'prompt') {
+            assert.match(descent.screen.cells[0].map(cell => cell.ch).join(''), /--More--/);
+            await walker.step(' ');
+        }
+        const after = await walker.exportLivesnap();
+        assert.equal(after.game.parts.global.hero.level, down.destinationLevel);
+        assert.equal(after.game.parts.global.extensions[transferKey], undefined);
+        ({session:reloaded} = await importLivesnap(after));
+        await walker.step('\x1a');
+        assert.deepEqual(await walker.exportLivesnap(), before);
+        for (const key of '#redo\n') await walker.step(key);
+        assert.deepEqual(await walker.exportLivesnap(), after);
+        assert.deepEqual(await walker.step('s'), await reloaded.step('s'));
+    } finally { await walker.close(); await reloaded?.close(); }
     const misplaced = structuredClone(pending);
     (misplaced.game.parts.presentation.extensions ??= {})[transferKey] = misplaced.game.parts.global.extensions[transferKey];
     delete misplaced.game.parts.global.extensions[transferKey];
     await assert.rejects(importLivesnap(misplaced), /pending hero transfer owner/);
+    const conflicting = structuredClone(pending);
+    conflicting.game.parts.global.extensions[transferKey].place = 'dungeon:0:2';
+    await assert.rejects(importLivesnap(conflicting), /Invalid pending hero transfer/);
     const truncated = structuredClone(pending);
     truncated.game.parts.global.extensions[transferKey].message = 'left\0right';
     await assert.rejects(importLivesnap(truncated), /Invalid pending hero transfer/);
