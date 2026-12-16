@@ -46,6 +46,29 @@ import { callbackArguments, callbackPlayback, createCallbackHistory } from '../j
 }
 
 {
+    const history = createCallbackHistory(), entry = {};
+    history.begin(entry, {});
+    for (const method of ['get','set']) history.note('fixture', method, 'items', []);
+    history.host('fixture', 'objects_at', [], [], true);
+    history.end(entry);
+    const playback = callbackPlayback();
+    playback.start(entry);
+    for (const method of ['get','set']) playback.consume('fixture', method, 'items', []);
+    const result = playback.consume('fixture', 'objects_at', '');
+    assert.ok(result instanceof Promise);
+    assert.deepEqual(await result, []);
+    playback.finish();
+    for (const method of ['get','set']) {
+        for (const changed of [[0], '[]', {}, null, undefined]) {
+            const replay = callbackPlayback();
+            replay.start(entry);
+            if (method === 'set') replay.consume('fixture', 'get', 'items', []);
+            assert.throws(() => replay.consume('fixture', method, 'items', changed), /native replay/);
+        }
+    }
+}
+
+{
     const history = createCallbackHistory();
     const scan = Array.from({length:260}, (_, i) => 'square' + i);
     const full = Array.from({length:1024}, (_, i) => 'map' + i);
