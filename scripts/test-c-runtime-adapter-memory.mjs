@@ -1,7 +1,18 @@
-import {createScalarAdapter} from '../js/c-runtime/adapter-factories.js';
+import {createScalarAdapter,installDescriptorGlobals} from '../js/c-runtime/adapter-factories.js';
 import assert from 'node:assert/strict';
 import {CMemory,address} from '../js/c-runtime/index.js';
 import {descriptorArray,writeDescriptor,readIntegerCell,writeIntegerCell,narrowInteger,defineScalarField,defineScalarValue,definePointerField,initializeRecord,scalarMethod,typeSize,formatShape,indexedArray,pointerSequence} from '../js/c-runtime/adapter-memory.js';
+// Coercion can replace the heap before a terminal attribute is stored.
+{
+ const memory=new CMemory({initialBytes:128,maximumBytes:8192}),env={};
+ const at=memory.calloc(1,1),old=memory.HEAPU8;
+ installDescriptorGlobals([{name:'nomux_attr_cur',d:{t:'u8'}}],env,{global:()=>at},null,null,address,true,
+     {get Uint8(){return memory.HEAPU8}});
+ env.nomux_attr_cur=2n;
+ env.nomux_attr_cur={valueOf(){memory.malloc(512);return 259}};
+ assert.notEqual(old.buffer,memory.buffer);
+ assert.equal(env.nomux_attr_cur,3);
+}
 const memory=new CMemory({initialBytes:128,maximumBytes:8192}),cache=new Map();
 const services={heap:()=>memory.HEAPU8},view=()=>memory.view,raw=v=>BigInt.asUintN(64,BigInt(v));
 const at=memory.calloc(1,48),width=d=>d.a?d.a.reduce((a,b)=>a*b,1)*width(d.e):d.s?8:Number(d.t.slice(1))/8;
