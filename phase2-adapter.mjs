@@ -75,12 +75,13 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     const retryFromLaunch = {}, reachedRestoredCommand = {};
     const pendingSpaces = [];
     // Disclosures often repeat a response. Keep the actual question visible until its key arrives.
-    // Endgame ynq and ynaq ring and reprompt on other printable keys. Ctrl-P can change the next read.
-    const disclosureAnswer = {previewKey: 'y',
-        rejects: code => code > 32 && code < 127 && !'ynaqYNAQ'.includes(String.fromCharCode(code))
+    // Prompts with yn, ynq and ynaq ring and reprompt on other printable keys. Ctrl-P can change the next read.
+    const answer = (previewKey, choices) => ({previewKey,
+        rejects: code => code > 32 && code < 127 && !choices.includes(String.fromCharCode(code))
             && !keys.includes('\x10', history[position]?.end),
         ring: () => opened.program.environment.resolve('tty_nhbell')()
-    }, decline = {previewKey: 'n'};
+    });
+    const disclosureAnswer = answer('y', 'ynaqYNAQ'), decline = answer('n', 'ynYN');
     const dismissals = {};
     let recentCommands = new Map(), spacedCommands = new Map();
     let commandsSinceCapture = 0, alternateRuntime, retainedEnd = -1;
@@ -666,7 +667,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         const boundary = nextKey === keys.length && { inputEnd: nextKey, command: isCommand,
             frame: opened.program.terminal.frames.at(-1), rng: env.state('rnd').rng_call_count };
         const wait = env.waitingForSpace || (boundary && env.promptAnswer && !usesExtensions()
-            && (env.promptAnswer === 'y' ? disclosureAnswer : retry && pendingSpaces.at(-1)?.wait.message && decline));
+            && (env.promptAnswer === 'y' ? disclosureAnswer
+                : (retry && pendingSpaces.at(-1)?.wait.message || gameGlobals(env)('program_state','struct sinfo').gameover) && decline));
         const startupMore = position < 0 && env.extensions.installed && !extensionCalls.length
             && (env.waitingForSpace?.page || (env.savedExtensionState && env.waitingForSpace?.message));
         // Repeat and extended commands use the same single-page inventory window.
