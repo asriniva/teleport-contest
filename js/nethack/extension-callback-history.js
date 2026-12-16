@@ -55,6 +55,11 @@ export function createCallbackHistory() {
                 if (i > start) changes.push(i - start);
                 if (i < calls.length) changes.push(calls[i++]);
             }
+            if (changes.length === 1 && changes[0] === sample.length && !offset) {
+                callback.calls = sample;
+                bytes -= calls.length * 8;
+                return;
+            }
             const saved = calls.length - changes.length;
             if (saved >= 16 && saved >= calls.length * 0.8) {
                 callback.calls = changes;
