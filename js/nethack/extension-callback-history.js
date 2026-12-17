@@ -70,7 +70,8 @@ export function createCallbackHistory() {
                 if (calls[i] !== sample[i + offset]) {
                     if (++misses === 8) {
                         positions = new Map();
-                        sample.forEach((call,j) => positions.set(call,j));
+                        // Keep the first occurrence, as indexOf does, for repeated squares.
+                        for (let j = sample.length; j--;) positions.set(sample[j], j);
                     }
                     const match = positions ? positions.get(calls[i]) : sample.indexOf(calls[i]);
                     if (match >= 0) offset = match - i;

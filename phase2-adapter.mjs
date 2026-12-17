@@ -122,6 +122,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     let extensionCalls = [], redoCalls, redoScope, redoRuntime;
     let moduleScope = {}, knownSelection, preparedModules, pendingModuleRestore, extensionIndex = 0;
     let callbackHistory = createCallbackHistory();
+    function lastCall(index = extensionIndex) { return extensionCalls[index - 1]; }
     const kinds = ['monster','object','artifact'];
     let identities = saved?.global.extensions?.[snap.modules];
     let savedTableSizes;
@@ -179,8 +180,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 if (key.startsWith('level:')) nextDeparture = 0;
                 entry = {key, offset: nextKey};
                 // A later callback cannot reconstruct a missing earlier one.
-                if (index && !extensionCalls[index - 1]?.callback) entry.callback = false;
-                else callbackHistory.resumeBudget(extensionCalls[index - 1]);
+                if (index && !lastCall(index)?.callback) entry.callback = false;
+                else callbackHistory.resumeBudget(lastCall(index));
                 extensionCalls.push(entry);
             }
             // The abandoned future may have changed private JS variables.
@@ -310,7 +311,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             nextPeriodic = nextKey + checkpointInterval;
             // A public export can already have retained this pre-departure boundary.
             if (replayPoints.some(point => point.tip === tip
-                && point.extensionIndex === extensionIndex && point.last === extensionCalls[extensionIndex - 1])) return;
+                && point.extensionIndex === extensionIndex && point.last === lastCall())) return;
         }
         // Level-file writes invalidate heap checkpoints. Keep recent portable
         // checkpoints in descending input order within the shared size budget.
@@ -381,7 +382,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 pendingVisuals:{opt_need_redraw, opt_need_glyph_reset},
                 markers,
                 keyBindings, lightState, booleanOptions,
-                reflections:env.captureReflections?.(), extensionIndex, last:extensionCalls[extensionIndex - 1]};
+                reflections:env.captureReflections?.(), extensionIndex, last:lastCall()};
             if (exportedText && replayPoints.length && retainedSize([point, replayPoints[0]]) > exportBudget) return;
             const retained = [];
             const oldest = history[0].end;
@@ -436,7 +437,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         const runtime = {opened, point, command, previous, commands};
         if (!knownSelection) return runtime;
         return {...runtime, scope:moduleScope, hosts:moduleScope.hosts,
-            recordStateWrite:moduleScope.recordStateWrite, last:extensionCalls[command.extensionIndex - 1]};
+            recordStateWrite:moduleScope.recordStateWrite, last:lastCall(command.extensionIndex)};
     }
 
     function restoredObservation({turn, frame}, promptFrame) {
@@ -471,14 +472,13 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             extensionCalls.pop();
         keys = timeline.slice(0, point.end);
         branchStart = null;
-        const keepTip = knownSelection && origin === history.at(-1)
-            && !rebuildSave && !rebuildingScope && !moduleScope.dynamicRegistration
+        const reusable = !rebuildSave && !rebuildingScope && !moduleScope.dynamicRegistration;
+        const keepTip = reusable && knownSelection && origin === history.at(-1)
             && retry && retryOffset === origin.end && retryExtensionIndex === extensionCalls.length;
         retry = checkedRead = undefined;
         const alternate = alternateRuntime;
-        const resumeModule = alternate?.scope && alternate.scope === moduleScope
-            && !rebuildSave && !rebuildingScope && !moduleScope.dynamicRegistration
-            && alternate.last === extensionCalls[alternate.command.extensionIndex - 1];
+        const resumeModule = reusable && alternate?.scope === moduleScope
+            && alternate.last === lastCall(alternate.command.extensionIndex);
         const candidate = alternate?.point.end > point.end ? alternate.previous : alternate?.point;
         const nearer = candidate && candidate.end <= point.end
             && (nearest(point.end)?.end ?? -1) < candidate.end;
@@ -708,7 +708,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         // the branch removes later replay points before replacing the timeline.
         const end = branchStart ?? keys.length;
         return replayPoints.find(point => point.tip.end <= end
-            && extensionCalls[point.extensionIndex - 1] === point.last);
+            && lastCall(point.extensionIndex) === point.last);
     }
 
     function preferReplayPoint() {

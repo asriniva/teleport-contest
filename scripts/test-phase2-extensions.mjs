@@ -215,11 +215,11 @@ import { callbackArguments, callbackPlayback, createCallbackHistory } from '../j
 }
 
 // Conditional state reads in the middle of a map scan shift later queries.
-{
+for (const period of [1659, 5]) {
     const history = createCallbackHistory(), entries = [];
     function scan(turn, square, read) {
         for (let i = 0; i < 1659; i++) {
-            square(String(i));
+            square(String(i % period));
             // Repeated changes must still share the rest of each row after eight misses.
             if (i % 79 === 78 && turn % 2) read('seen');
             if (i === 1155 && turn % 3) read('late');

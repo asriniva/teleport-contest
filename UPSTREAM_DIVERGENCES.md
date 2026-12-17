@@ -1,5 +1,44 @@
 ## Active Phase II profile and validation
 
+### First matching query in repeated Undo scans
+
+In js/nethack/extension-callback-history.js the temporary scan index now
+fills backwards so each repeated query resolves to its first occurrence,
+as in the direct search. The former last occurrence could leave only a
+few matching calls before the end of the sample. That fragmented the
+recording until it exceeded the 4 MiB budget and forced native replay.
+Only identical call records share storage. The fallback, budget and save
+format are unchanged. This remains a heuristic for matching runs.
+
+In phase2-adapter.mjs the workspace now shares the preceding callback
+lookup across replay, capture and restoration, and evaluates the same
+runtime reuse conditions for the timeline tip and alternate checkpoint.
+This reduces duplicated code without changing which calls may replay.
+The module scope exists throughout an open session. Neither the pristine
+upstream C source nor the inherited contest recorder or build changed.
+
+scripts/test-phase2-extensions.mjs now covers both a full map and a
+repeating five-square sequence with conditional state reads. The separate
+five-square probe retained 311 turns before and all 1,500 after. Randomized
+playback checks passed for 5,120 histories, including rejection of missing,
+extra and incorrect calls. In a custom Quendor module scanning five
+squares repeatedly over 360 redraws, a 20-move Undo and Redo returned
+the same export. After another Undo the fork and export took 78–79 ms
+with the matcher change versus 3.70–3.78 s before on offline Linux
+under a 1 GiB memory limit. Game launches fell from three to one.
+This synthetic case does not identify any private judge workload.
+
+With the final adapter under concurrent test load the same Linux check
+took 109–117 ms versus 5.51–6.31 seconds for the old matcher. Across
+28 paired Base and Quendor branches, 168 navigation checks passed and
+post-branch saves agreed after accounting for the Undo conduct mark.
+Three inherited contest-patched Darwin C recordings (wizard seeds 117,
+2308 and 481) matched 3,876 screens including animation and RNG, with
+95 navigation checks and 19 fresh imports. The public result available
+for bbab9a3c showed 43/64 Undo and 144/161 Livesnap cases passing.
+Local Undo, Livesnap, extensions, extension relaunch, command retry,
+the worked example and runtime metadata inventory passed.
+
 ### Keep Undo callback history across repeated changes in map queries
 
 In the workspace js/nethack/extension-callback-history.js now builds a
