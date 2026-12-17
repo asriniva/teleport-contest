@@ -222,6 +222,7 @@ function validateBoundaryStreams(streams) {
 export function validateReferences(manifest,parts) {
     const requirements=new Set(),ids=new Set();
     const billed=new Set(parts.global.ordering.billObjects??[]);
+    const signed64 = value => String(BigInt.asIntN(64,BigInt(value)))===value;
     function onMap(position){
         return position && position[0]>=1 && position[0]<80 && position[1]>=0 && position[1]<21;
     }
@@ -428,8 +429,8 @@ export function validateReferences(manifest,parts) {
             validateCemetery(doc.entities.cemetery);
             for(const damage of doc.entities.shopDamage??[]){
                 if(!onMap(damage.position))invalid('shop damage position in '+part);
-                for(const value of [BigInt(damage.createdMove),BigInt(damage.repairCost)])
-                    if(BigInt.asIntN(64,value)!==value)throw TypeError('Livesnap shop damage outside native range in '+part);
+                if(!signed64(damage.createdMove) || !signed64(damage.repairCost))
+                    throw TypeError('Livesnap shop damage outside native range in '+part);
             }
             let lastPile = -1;
             for (const {at} of doc.ordering.piles ?? []) {
@@ -443,7 +444,7 @@ export function validateReferences(manifest,parts) {
                     const row=rows[id];
                     if(!unlinked.delete(id) || row.id!==id || !onMap(row.position) || id!==prefix+':'+row.position.join(':'))
                         invalid(kind+' entry '+id+' in '+part);
-                    if(kind==='engravings' && BigInt.asIntN(64,BigInt(row.completionMove)).toString()!==row.completionMove)
+                    if(kind==='engravings' && !signed64(row.completionMove))
                         throw TypeError('Livesnap engraving completion move outside native range in '+part);
                     if(kind==='traps' && ((row.destinationLevel!=null && !['hole','trap door','level teleporter','magic portal'].includes(row.type))
                         || (row.destinationPosition && !onMap(row.destinationPosition))
@@ -502,7 +503,7 @@ export function validateReferences(manifest,parts) {
                     const onLevel=row.placement.kind==='floor' || row.placement.kind==='buried';
                     if(onLevel ? row.placement.level!==part || !onMap(row.position) : row.position!=null)
                         invalid('object placement for '+id);
-                }else if(row.position && row.placement==='floor'){
+                }else if(row.placement==='floor' && (row.position || !row.statuses.vaultGuard)){
                     occupy(row.position,id,parts.global.hero.riding?.steed?.$ref === part+'#/entities/monsters/'+id);
                 }
                 if(ids.has(id))throw TypeError('Livesnap identity appears in multiple parts: '+id);
@@ -512,11 +513,10 @@ export function validateReferences(manifest,parts) {
         for(const [id,worm] of Object.entries(doc.entities?.worms??{})){
             const owner = doc.entities.monsters?.[worm.monster.$ref.split('/').at(-1)];
             if(owner?.wormState.wormId!==id)invalid('worm owner '+id);
-            const growth = BigInt(worm.nextGrowthMove);
-            if(BigInt.asIntN(64,growth)!==growth)invalid('worm growth deadline '+id);
+            if(!signed64(worm.nextGrowthMove))invalid('worm growth deadline '+id);
             if(owner.placement==='floor'){
                 const head = worm.segments.at(-1);
-                if(!onMap(head) || head[0]!==owner.position?.[0] || head[1]!==owner.position?.[1])
+                if(!onMap(head) || !sameJson(head,owner.position))
                     invalid('worm head '+id);
                 for(let i=0;i<worm.segments.length-1;i++)occupy(worm.segments[i],id);
             }

@@ -904,6 +904,21 @@ for (const field of ['weight', 'nutritionRemaining']) {
     delete monster.unmodeledState;
     await assert.rejects(importLivesnap(record), /monster placement conflicts/);
     monster.placement = 'floor';
+    // place_monster parks a vault guard at (0,0), which exports without a position.
+    const parked = structuredClone(record), guard = parked.game.parts[level].entities.monsters[monster.id];
+    guard.species = 'guard';
+    guard.statuses.vaultGuard = true;
+    delete guard.position;
+    for (const bits of [0,0x200]) {
+        if (bits) guard.unmodeledState = {mstate:bits};
+        const {session} = await importLivesnap(parked);
+        try {
+            const restored = (await session.exportLivesnap()).game.parts[level].entities.monsters[monster.id];
+            assert.equal(restored.position, undefined);
+            assert.equal(restored.statuses.vaultGuard, true);
+            assert.deepEqual(restored.unmodeledState, guard.unmodeledState);
+        } finally { await session.close(); }
+    }
     monster.unmodeledState = {mstate:0x10000000};
     const {session} = await importLivesnap(record);
     try {
@@ -2484,6 +2499,8 @@ for (const damage of [
     },
     record => { record.game.parts['level:1'].entities.objects['object:11'].placement.level = 'level:2'; },
     record => { delete record.game.parts['level:1'].entities.objects['object:39'].position; },
+    record => { delete record.game.parts['level:1'].entities.monsters['monster:14'].position; },
+    record => { record.game.parts['level:1'].entities.monsters['monster:14'].position = null; },
     record => {
         const g=record.game.parts.global, id=g.hero.inventory.pop(), bag=g.entities.objects[id];
         bag.type='sack';
