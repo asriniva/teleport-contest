@@ -1,5 +1,38 @@
 ## Active Phase II profile and validation
 
+### Skip unchanged Undo log prefixes
+
+In js/nethack/command-checkpoint.js the JS engine compares the last
+event of equal-length chronicles when capturing and restores backwards
+until a shared event is reached. This relies on pline appending fresh
+events and LiveSnap import constructing a fresh history. Reusing an event
+object across different prefixes or editing an earlier event in place
+would invalidate that assumption. Mutable worm arrays still use full
+comparisons. Changed logs still require a shallow copy at capture.
+scripts/test-phase2-command-retry.mjs exercises equal-length branches
+with distinct events ending in identical text and restores both.
+
+In js/nethack/livesnap-context.js six global field mappings share one
+transfer loop. In js/nethack/extension-objects.js migration, pickup and
+stowing share extraction and light invalidation. Migration and pickup
+redraw the original floor square after the transfer, even when pickup
+merged the item. Stowing retains the monster redraw. These consolidate
+duplicate code without changing the wire format or intended gameplay.
+No changes to the pristine C source, inherited contest patches, recorder,
+kit, dependencies, defaults or public history limits.
+
+A local Node 25 run with 135,000 synthetic events and 250 private
+checkpoints measured 502 to 31 ms for capture and 154 to 21 ms for
+restore in aggregate. This measures unchanged long logs, not judge
+latency or memory credit. Five recordings from the inherited contest-
+patched Darwin C recorder matched 5,402 screen, RNG and animation
+observations, with 60 history actions and 12 fresh imports in JS.
+The Undo, command retry, LiveSnap, extension object, runtime metadata
+and worked example checks passed, as did 28 branch and 176 stress
+cases. The last hosted grade checked was 81.64/100 for e95f2159,
+down from 84.53 for d192535d. Hosted results for these changes are
+unknown. The local delta is still above the 262,144-byte threshold.
+
 ### Release abandoned Undo heaps and share LiveSnap trap conversion
 
 In phase2-adapter.mjs, discardRuntime releases a runtime's resizable

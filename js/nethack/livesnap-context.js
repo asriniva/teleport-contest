@@ -75,13 +75,16 @@ function terrainDefaults(dungeon,level,G) {
 }
 
 const id=value=>value?Number(value.split(':').at(-1)):0;
+const contextGlobals={
+    gb:'lastBoulderPushMessageMove:$bldrpushtime',
+    gn:'lastMonsterCombatNoiseMove:$noisetime',
+    gw:'lastWarningWailMove:$wailmsg',
+    gf:'lastShopkeeperFollowMessageMove:$followmsg lastMonsterCombatNoiseWasFar:?far_noise',
+    gd:'lastMonsterCorpseDestroyed:?disintegested',
+    iflags:'deferredDecorPending:?defer_decor'
+};
 function transferContextFields(env,G,c,s,writing) {
-    scalars(G('gb'),s,'lastBoulderPushMessageMove:$bldrpushtime',writing);
-    scalars(G('gn'),s,'lastMonsterCombatNoiseMove:$noisetime',writing);
-    scalars(G('gw'),s,'lastWarningWailMove:$wailmsg',writing);
-    scalars(G('gf'),s,'lastShopkeeperFollowMessageMove:$followmsg lastMonsterCombatNoiseWasFar:?far_noise',writing);
-    scalars(G('gd'),s,'lastMonsterCorpseDestroyed:?disintegested',writing);
-    scalars(G('iflags'),s,'deferredDecorPending:?defer_decor',writing);
+    for(const [global,fields] of Object.entries(contextGlobals)) scalars(G(global),s,fields,writing);
     const b=G('gb');
     transferLevel(env,c.digging.level,s.digging,'level',writing);
     coord(writing,c.digging.pos,s.digging,'position');

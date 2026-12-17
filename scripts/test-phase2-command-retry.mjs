@@ -321,12 +321,14 @@ env.resolve('see_wsegs')(worm);
     assert.equal(env.memory.commandPages.copies[1],heads);
     const event=text=>({turn:1n,flags:1,text});
     log.push(event('first'));
+    log.push(event('same text'));
     const first=captureCommand(program);
-    log[log.length-1]=event('second');
+    assert.ok(start());
+    log.push(event('second'),event('same text'));
     const second=captureCommand(program);
     for(const [restore,text] of [[first,'first'],[second,'second']]){
         assert.ok(restore());
-        assert.equal(log.at(-1).text,text);
+        assert.deepEqual(log.slice(-2),[event(text),event('same text')]);
     }
     assert.ok(start());
     assert.deepEqual(log,entries);

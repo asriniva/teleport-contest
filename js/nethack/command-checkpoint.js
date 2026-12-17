@@ -119,11 +119,13 @@ export function captureCommand(program) {
     const rng = env.state('rnd'), randomState = copyRngState(rng, env);
     const messages = { ...owner.plineState };
     const { movement, turn, worms } = program.commandState;
-    // Preserve array identities. A branch can replace events without changing the length.
+    // pline appends a fresh object per event. A shared event identifies its whole
+    // prefix, even after branching. Worm slots can change independently.
     const arrays = [owner.chronicle, worms.wheads, worms.wtails, worms.growtimeValues];
     const copies = arrays.map((array, i) => {
         const prior = memory.commandPages?.copies[i];
-        return prior?.length === array.length && array.every((v,j) => v === prior[j]) ? prior : array.slice();
+        return prior?.length === array.length && (i ? array.every((v,j) => v === prior[j])
+            : array.at(-1) === prior.at(-1)) ? prior : array.slice();
     });
     const pages = memory.commandPages = { before, after, copies };
     const movementState = { ...movement, spotloc: { ...movement.spotloc } }, turnState = { ...turn };
@@ -205,7 +207,10 @@ export function captureCommand(program) {
         owner.chronicle.length = copies[0].length;
         arrays.forEach((array, i) => {
             const saved = copies[i];
-            for (let j = 0; j < saved.length; j++) array[j] = saved[j];
+            for (let j = saved.length - 1; j >= 0; j--) {
+                if (!i && array[j] === saved[j]) break;
+                array[j] = saved[j];
+            }
         });
         restoreStdio();
         restoreErrno();
