@@ -239,6 +239,20 @@ for (const [table,key,phrase] of [
 }
 {
     const record = structuredClone(base);
+    const memory = record.game.parts['level:1'].map.memory;
+    for (const explicit of [false,true]) {
+        if (explicit) memory.rememberedGlyph = Array.from({length:1680},()=>({kind:'unexplored'}));
+        else delete memory.rememberedGlyph;
+        const {session} = await importLivesnap(record);
+        try {
+            const saved = (await session.exportLivesnap()).game.parts['level:1'].map.memory;
+            assert.equal(saved.rememberedGlyph, undefined);
+            assert.deepEqual(saved.lastSeenTerrain, memory.lastSeenTerrain);
+        } finally { await session.close(); }
+    }
+}
+{
+    const record = structuredClone(base);
     const glyphs = record.game.parts['level:1'].map.memory.rememberedGlyph;
     const gold = {kind:'object', detail:{kind:'object', object:'gold piece'}};
     glyphs.splice(0, 5, {kind:'unexplored'}, {kind:'nothing'}, {kind:'unexplored'}, gold, structuredClone(gold));

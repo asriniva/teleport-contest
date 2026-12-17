@@ -8,7 +8,7 @@ import { transferCallbacks } from './livesnap-callbacks.js';
 import { installNativeTypes } from './extension-types.js';
 import { installMapDescriptions } from './map-descriptions.js';
 import { signed64, writeList, recordViews, snap, onMap, distinct, ruleset, scalars, invalid, sameJson, delayedShapeChanges, enumIndex, gameGlobals, writeRng, reservedLuaStream, nativeLevel } from './livesnap-state.js';
-import { rect, roomFields, stairFields, writeLevelFeatures, writeMap } from './livesnap-level.js';
+import { rect, roomFields, stairFields, writeLevelFeatures, transferMap } from './livesnap-level.js';
 import { transferHero } from './livesnap-hero.js';
 import { initialThreeLineClip, restoreUtf8Shadow, writeDisplayFlags, writePresentation } from './livesnap-presentation.js';
 import { menuToggles, writeCrashOptions, wizardOptionFields, writeOptions, mapOptionFields } from './livesnap-options.js';
@@ -295,7 +295,7 @@ function initializeRuntime(env, saved) {
 // Session-owned map documents are immutable. Both native arrays contain only scalar fields.
 const packedMaps = new WeakMap();
 function installMap(env, state, map, owned) {
-    if (!owned) return writeMap(state.level,state.lastseentyp,map);
+    if (!owned) return transferMap(state.level,state.lastseentyp,map);
     const tiles = state.level.locations.address, seen = state.lastseentyp.address;
     const heap = env.memory.HEAPU8, packed = packedMaps.get(map);
     if (packed) {
@@ -303,7 +303,7 @@ function installMap(env, state, map, owned) {
         heap.set(packed.seen,seen);
         return;
     }
-    writeMap(state.level,state.lastseentyp,map);
+    transferMap(state.level,state.lastseentyp,map);
     const count = map.width * map.height;
     packedMaps.set(map,{tiles:heap.slice(tiles,tiles + count * env.ctypes.size('struct rm')),seen:heap.slice(seen,seen + count)});
 }

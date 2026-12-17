@@ -1,5 +1,37 @@
 ## Active Phase II profile and validation
 
+### Sharing map conversion and omitting default glyphs
+
+Workspace js/nethack/livesnap-level.js replaces the internal readMap
+and writeMap helpers with transferMap. js/nethack/livesnap-import.js
+passes a wire map for restore. Export uses the same row-major loop,
+digging and orientation rules and a single column writer per map.
+The writer now omits rememberedGlyph when every cell is unexplored.
+An absent column imports as the same default per phase2/state/FIELDS.md.
+A remembered blank (nothing) remains distinct. This changes serialized
+shape for all-unexplored maps, without changing the public session API,
+the C implementation, terminal handling, history policy or ruleset.
+
+scripts/test-phase2-livesnap.mjs checks both omitted and explicit
+all-unexplored columns and the independent lastSeenTerrain column.
+On Node 25.6 Darwin arm64, side-by-side imports of both forms for
+Base and Quendor agreed through search, redraw, Undo, Redo and a
+branch, including exports at six boundaries per game. The omitted
+column saved 36,980 JSON bytes per example with all glyphs set to
+unexplored. This saving does not apply to partially explored maps.
+Against the preceding converters, 19 map checks and 182 mutations
+across 14 terrain types agreed after normalizing the default column,
+including 117 matching rejections. Timings did not establish a speedup.
+
+The worked example passed. Five traces from the inherited contest-
+patched Darwin C recorder, distinct from pristine upstream, matched
+5,402 observations over 60 history actions and 12 fresh imports.
+Another 26 routes covering 1,733 observations matched uninterrupted
+JS play through 52 fresh imports. These local tests do not explain
+the hosted drop from 92.23 at bbab9a3c to 84.53 at d192535d, the
+last checked grade. The estimated 222 weighted bytes saved leave
+roughly 520,000 bytes above full delta credit.
+
 ### Skipping unused record caches on LiveSnap import and replay
 
 Workspace js/nethack/native/record-views.js now counts slots only
