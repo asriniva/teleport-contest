@@ -22,6 +22,23 @@ for (const corrupt of [
     corrupt(record.game);
     await assert.rejects(importLivesnap(record), /Invalid Livesnap/);
 }
+// Monster and pet goals can be off-map, but must fit the native coordinate fields.
+{
+    const record=structuredClone(base);
+    const pet=save=>Object.values(save.game.parts['level:1'].entities.monsters).find(m=>m.extra.pet);
+    const m=pet(record);
+    for(const point of [m.goal,m.track[0],m.believedHeroPosition,m.extra.pet.previousGoal]){
+        point[0]=65537;
+        await assert.rejects(importLivesnap(record), /outside native range/);
+        point[0]=-32768;
+        point[1]=32767;
+    }
+    const {session}=await importLivesnap(record);
+    try { assert.deepEqual(pet(await session.exportLivesnap()),m); }
+    finally { await session.close(); }
+    m.track.push([0,0]);
+    await assert.rejects(importLivesnap(record), /monster track length/);
+}
 // A partially filled imported trail can wrap before it fills the ring.
 {
     const record = structuredClone(base);

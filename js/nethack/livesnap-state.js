@@ -151,6 +151,13 @@ export function scalars(c, out, mapping, writing) {
         else out[key] = mode === '$' ? String(c[field]) : Number(c[field]);
     }
 }
+export function coord(writing, c, out, key, x='x', y='y') {
+    if (writing) {
+        writeNumber(c, x, out[key][0], key);
+        writeNumber(c, y, out[key][1], key);
+    } else out[key] = [c[x], c[y]];
+}
+
 export function writeNumber(c, field, value, key) {
     c[field] = typeof c[field] === 'bigint' ? BigInt(value) : Number(value);
     if (typeof value === 'string' ? BigInt(c[field]) !== BigInt(value) : Number(c[field]) !== value)

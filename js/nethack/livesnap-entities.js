@@ -1,7 +1,7 @@
 import * as snap from './livesnap-extensions.js';
 import { createNativeRecordViews } from './native/record-views.js';
 import { readSavedTerrain, writeSavedTerrain } from './livesnap-level.js';
-import { nativeSpelling, portableText, textSpelling, scalars, invalidState, enums, objectTypes, enumIndex, enumKey, gameGlobals, decodeNativeText, encodeNativeText, nativeLevel } from './livesnap-state.js';
+import { nativeSpelling, portableText, textSpelling, coord, scalars, invalidState, enums, objectTypes, enumIndex, enumKey, gameGlobals, decodeNativeText, encodeNativeText, nativeLevel } from './livesnap-state.js';
 
 const losses = ['none', 'other', 'dropped', 'stolen', 'destroyed'];
 const speeds = ['normal', 'slowed', 'fast'];
@@ -27,7 +27,7 @@ const monsterFields = `hitPoints:mhp maximumHitPoints:mhpmax level:m_lev alignme
         frozenTurns:mfrozen lastMove:$mlstmv strategy:$mstrategy trapKnowledge:$mtrapseen
         intrinsicResistances:$mintrinsics extrinsicResistances:$mextrinsics
         observedHeroResistances:$seen_resistance wornMask:$misc_worn_check`;
-const petFields = `abuse apport lastDropDistance:dropdist maximumHpPenalty:mhpmax_penalty revivals
+const petFields = `heroTriedToKill:?killed_by_u abuse apport lastDropDistance:dropdist maximumHpPenalty:mhpmax_penalty revivals
         hungryAtMove:$hungrytime lastDropMove:$droptime lastWhistleMove:$whistletime`;
 const conditionInts = 'primaryDamage:oeroded secondaryDamage:oeroded2 rechargeCount:recharged';
 const where = ['free','floor','contained','hero-inventory','monster-inventory','migrating','buried','shop-bill',null,'deleted'];
@@ -302,18 +302,6 @@ function objectState(env, c, row, placement, writing, commandContext) {
         residual('corpsenm', c.corpsenm);
 
 }
-function petState(c, row, writing, parent) {
-    scalars(c,row,petFields,writing);
-    if (writing) {
-        if (row.parentMonster !== parent) throw Error('Mismatched pet owner');
-        [c.ogoal.x,c.ogoal.y] = row.previousGoal;
-        c.killed_by_u = Number(!!row.heroTriedToKill);
-    } else {
-        row.parentMonster = parent;
-        row.previousGoal = [c.ogoal.x,c.ogoal.y];
-        if (c.killed_by_u) row.heroTriedToKill = true;
-    }
-}
 function monsterExtra(env,c,row,writing,allocate,commandContext){
     function ensure(){
         if(!c.mextra){c.mextra=allocate('struct mextra');c.mextra.mcorpsenm=-1;}
@@ -339,12 +327,6 @@ function monsterExtra(env,c,row,writing,allocate,commandContext){
     function enumField(p,r,key,field,group){
         if(writing)p[field]=typeIndex(env,group,r[key]);else r[key]=typeKey(env,group,p[field]);
     }
-    function coord(p,r,key){
-        if(writing){
-            [p.x,p.y]=r[key];
-            if(p.x!==r[key][0] || p.y!==r[key][1])unsupported(key+' outside native range');
-        }else r[key]=[p.x,p.y];
-    }
     function room(p,field,r,key){
         if(writing){
             p[field]=Number(r[key].slice(5))+3;
@@ -360,27 +342,26 @@ function monsterExtra(env,c,row,writing,allocate,commandContext){
             if(r.parentMonster!==row.id)throw Error('Invalid parent for '+key);
             p.parentmid=c.m_id;
         }else r.parentMonster=row.id;
-        if(key==='pet'){petState(p,r,writing,row.id);continue;}
+        if(key==='pet'){
+            scalars(p,r,petFields,writing);
+            coord(writing,p.ogoal,r,'previousGoal');
+            continue;
+        }
         if(key==='vaultGuard'){
             scalars(p,r,`restoreCursor:fcbeg constructedLength:fcend warningCount:warncnt dropGoldDemandCount:dropgoldcnt
         released:?gddone witnessFlags:$witness`,writing);
             level(p.gdlevel,r,'homeLevel');
-            if(writing){
-                p.vroom=Number(r.vaultRoom.slice(5));
-                [p.gdx,p.gdy]=r.goal;
-                [p.ogx,p.ogy]=r.previousPosition;
-            }else{
-                r.vaultRoom='room:'+p.vroom;
-                r.goal=[p.gdx,p.gdy];
-                r.previousPosition=[p.ogx,p.ogy];
-            }
+            if(writing)p.vroom=Number(r.vaultRoom.slice(5));
+            else r.vaultRoom='room:'+p.vroom;
+            coord(writing,p,r,'goal','gdx','gdy');
+            coord(writing,p,r,'previousPosition','ogx','ogy');
             if(p.fcbeg<0 || p.fcbeg>p.fcend || p.fcend>p.fakecorr.length ||
                 (writing && (r.fakeCorridor?.length??0)!==p.fcend))invalidState('vault corridor extent');
             for(let i=0;i<p.fcend;i++){
                 const cell=p.fakecorr[i];
                 if(writing){
                     const entry=r.fakeCorridor[i];
-                    [cell.fx,cell.fy]=entry.position;
+                    coord(writing,cell,entry,'position','fx','fy');
                     [cell.ftyp,cell.flags]=writeSavedTerrain(entry.state);
                 }else (r.fakeCorridor??=[]).push({position:[cell.fx,cell.fy],state:readSavedTerrain(cell.ftyp,cell.flags)});
             }
@@ -400,14 +381,14 @@ function monsterExtra(env,c,row,writing,allocate,commandContext){
         if(key==='priest'){
             enumField(p,r,'shrineAlignment','shralign','alignment');
             room(p,'shroom',r,'shrineRoom');
-            coord(p.shrpos,r,'shrinePosition');level(p.shrlevel,r,'shrineLevel');
+            coord(writing,p.shrpos,r,'shrinePosition');level(p.shrlevel,r,'shrineLevel');
             scalars(p,r,`cheapskateCount:cheapskate_count lastIntoneMove:$intone_time lastEnterMove:$enter_time
         lastHostileMove:$hostile_time lastPeacefulMove:$peaceful_time`,writing);
             continue;
         }
         enumField(p,r,'shopType','shoptype','roomType');
         room(p,'shoproom',r,'shopRoom');
-        coord(p.shk,r,'homePosition');coord(p.shd,r,'doorPosition');level(p.shoplevel,r,'shopLevel');
+        coord(writing,p.shk,r,'homePosition');coord(writing,p.shd,r,'doorPosition');level(p.shoplevel,r,'shopLevel');
         scalars(p,r,`$robbed $credit $debit $loan ?following ?surcharge dismissKops:?dismiss_kops
         sequenceWasPeaceful:?seq_peaceful breakSequence:break_seq visitCount:visitct`,writing);
         for(const [name,f] of [['customerName','customer'],['shopkeeperName','shknam']]){
@@ -489,17 +470,19 @@ function monsterState(env, c, row, writing, chainKind='floor', commandContext) {
         c.cham = row.originalShapechangerSpecies ? typeIndex(env,'monster',row.originalShapechangerSpecies) : -1;
         c.mspeed = index(speeds,row.speed); c.permspeed = index(speeds,row.intrinsicSpeed);
         c.weapon_check = enumIndex('weaponCheck',row.weaponPreference);
-        [c.mx,c.my] = row.position??[0,0]; [c.mux,c.muy] = row.believedHeroPosition;
-        [c.mgoal.x,c.mgoal.y] = row.goal;
-        row.track?.forEach(([x,y],i) => { c.mtrack[i].x = x; c.mtrack[i].y = y; });
     } else {
-
-        Object.assign(row,{id:monId(c), species:typeKey(env,'monster',c.mnum), placement:monsterPlacement(chainKind, state, c.mhp), ...(c.mx || c.my ? {position:[c.mx,c.my]}:{}),
-            believedHeroPosition:[c.mux,c.muy], goal:[c.mgoal.x,c.mgoal.y], track:Array.from({length:4},(_,i)=>[c.mtrack[i].x,c.mtrack[i].y]),
+        Object.assign(row,{id:monId(c), species:typeKey(env,'monster',c.mnum), placement:monsterPlacement(chainKind, state, c.mhp),
+            track:[],
             speed:label(speeds,c.mspeed), intrinsicSpeed:label(speeds,c.permspeed), weaponPreference:enumKey('weaponCheck',c.weapon_check),
             appearance:{kind:'self',value:null}, wormState:{kind:'none'}, transitState:{}, statuses:{}, extra:{}});
         if (c.cham >= 0) row.originalShapechangerSpecies = typeKey(env,'monster',c.cham);
     }
+    if(writing ? row.position : c.mx || c.my) coord(writing,c,row,'position','mx','my');
+    coord(writing,c.mgoal,row,'goal');
+    coord(writing,c,row,'believedHeroPosition','mux','muy');
+    const count=writing ? row.track?.length ?? 0 : c.mtrack.length;
+    if(count>c.mtrack.length) invalidState('monster track length');
+    for(let i=0;i<count;i++) coord(writing,c.mtrack[i],row.track,i);
     if(writing){
         const bits={floor:0,following:0,detached:1,deleted:2,migrating:4,limbo:12};
         state=bits[row.placement];
@@ -519,18 +502,17 @@ function monsterState(env, c, row, writing, chainKind='floor', commandContext) {
         if(c.migflags&8192n)row.speciesLeftovers=true;
     }
     if(['migrating','limbo'].includes(row.placement)){
+        coord(writing,c.mtrack[1],row,'preferredPosition');
         if(writing){
             [c.mux,c.muy]=nativeLevel(env,row.destinationLevel);
             c.mtrack[0].x=enumIndex('migrationArrival',row.arrivalMode);
             c.mtrack[0].y=Number(!!row.arrivingFromDeeperLevel)+2*Number(!!row.originWasWizardTower);
-            [c.mtrack[1].x,c.mtrack[1].y]=row.preferredPosition;
             [c.mtrack[2].x,c.mtrack[2].y]=nativeLevel(env,row.originLevel.levelId);
         }else{
             row.destinationLevel=levelAddress(env,c.mux,c.muy).levelId;
             row.arrivalMode=enumKey('migrationArrival',c.mtrack[0].x);
             if(c.mtrack[0].y&1)row.arrivingFromDeeperLevel=true;
             if(c.mtrack[0].y&2)row.originWasWizardTower=true;
-            row.preferredPosition=[c.mtrack[1].x,c.mtrack[1].y];
             row.originLevel=levelAddress(env,c.mtrack[2].x,c.mtrack[2].y);
             row.believedHeroPosition=[0,0];row.track=[];
         }

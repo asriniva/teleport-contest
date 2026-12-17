@@ -1,7 +1,7 @@
 import { createNativeRecordViews } from './native/record-views.js';
 import { transferAppearance, typeIndex, typeKey } from './livesnap-entities.js';
 import { glyphRecord, glyphNumber } from './livesnap-glyph.js';
-import { scalars, gameGlobals, writeNumber, invalidState, enums, enumKey, enumIndex, nativeLevel } from './livesnap-state.js';
+import { coord, scalars, gameGlobals, writeNumber, invalidState, enums, enumKey, enumIndex, nativeLevel } from './livesnap-state.js';
 
 const attributes = ['strength', 'intelligence', 'wisdom', 'dexterity', 'constitution', 'charisma'];
 export const hungerCategories = ['satiated', 'not hungry', 'hungry', 'weak', 'fainting', 'fainted', 'starved'];
@@ -17,12 +17,6 @@ export function transferHero(environment, saved, entities, suspended) {
         const out = hero[key] ??= {};
         scalars(c, out, mapping, writing);
         return out;
-    }
-    function coord(c, out, key, x, y) {
-        if (writing) {
-            writeNumber(c, x, out[key][0], key);
-            writeNumber(c, y, out[key][1], key);
-        } else out[key] = [c[x],c[y]];
     }
     function list(c, out, key) {
         if (writing) {
@@ -45,12 +39,12 @@ export function transferHero(environment, saved, entities, suspended) {
         if(writing)[c.dnum,c.dlevel]=saved[key]==null?[0,0]:nativeLevel(environment,saved[key]);
         else if(c.dlevel)hero[key]='level:'+environment.resolve('ledger_no')(c.address);
     }
-    coord(u,hero,'position','ux','uy');
-    coord(u,hero,'previousPosition','ux0','uy0');
+    coord(writing,u,hero,'position','ux','uy');
+    coord(writing,u,hero,'previousPosition','ux0','uy0');
     level(u.uz,'level'); level(u.uz0,'previousLevel'); level(u.ucamefrom,'cameFromLevel');
     if(writing ? hero.destinationLevel : u.utotype)level(u.utolev,'destinationLevel');
     const context=global('svc').context;
-    if(!suspended && (writing ? hero.travelTarget : context.travel))coord(u,hero,'travelTarget','tx','ty');
+    if(!suspended && (writing ? hero.travelTarget : context.travel))coord(writing,u,hero,'travelTarget','tx','ty');
     const transition=hero.destinationType ??= {};
     if (writing) u.utotype = enumIndex('arrivalMask',transition.mechanism)
         | (transition.removePortal ? 16 : 0) | (transition.deferred ? 32 : 0);
