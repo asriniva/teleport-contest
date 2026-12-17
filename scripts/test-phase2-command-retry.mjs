@@ -476,10 +476,16 @@ for (const offMap of [0n,1n]) {
         const runtime = game.environment, glyphs = runtime.enableGlyphs();
         runtime.startupGlyphMemo = () => memo;
         const fill = runtime.resolve('fill_glyphid_cache'), free = runtime.resolve('free_glyphid_cache');
-        fill();
-        free();
-        const [number, slot] = memo.byGlyph.entries().next().value;
         const cache = glyphs.services.glyphCache;
+        fill();
+        assert.equal(cache.entries, memo.entries);
+        assert.equal(cache.byGlyph, memo.byGlyph);
+        const [number, slot] = memo.byGlyph.entries().next().value;
+        const first = glyphs.call('find_glyphid_in_cache_by_glyphnum', number);
+        assert.notEqual(cache.entries, memo.entries);
+        assert.equal(memo.entries[slot].pointer, 0);
+        free();
+        assert.ok(!runtime.memory.live.has(Number(first)));
         for (const insert of [false, true]) {
             fill();
             assert.equal(cache.entries, memo.entries);
@@ -500,6 +506,17 @@ for (const offMap of [0n,1n]) {
             assert.equal(cache.byGlyph.size, 0);
             assert.equal(memo.byGlyph.get(number), slot);
         }
+        // A partly populated table can already own a native string before fill.
+        const other = {};
+        runtime.startupGlyphMemo = () => other;
+        glyphs.call('init_glyph_cache');
+        glyphs.call('add_glyph_to_cache', 55555, runtime.services.literal('G_test_entry'));
+        const privateName = glyphs.call('find_glyphid_in_cache_by_glyphnum', 55555);
+        assert.ok(runtime.memory.live.has(Number(privateName)));
+        fill();
+        assert.equal(other.entries, undefined);
+        free();
+        assert.ok(!runtime.memory.live.has(Number(privateName)));
     }
 }
 

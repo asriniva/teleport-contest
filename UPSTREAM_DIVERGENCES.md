@@ -1,5 +1,36 @@
 ## Active Phase II profile and validation
 
+### Sharing the first pointer-free glyph table during Undo
+
+In the workspace js/nethack/glyphs.js, the first completed glyph cache
+can now share its entries and reverse index directly with the session's
+replay memo. Previously the memo copied both on the initial fill.
+The memo is private to the bound module and reset when the cache resets.
+A table that already owns a native string stays private. A reverse
+lookup or insertion still detaches a shared table before mutation.
+This saves allocations when a restart only reads names. A later write
+can still require a full copy. The glyph iterator, native translation,
+C, build and LiveSnap wire format are unchanged.
+
+scripts/test-phase2-command-retry.mjs checks initial sharing, detachment
+and release of native strings in two runtimes, including a partially
+filled table with an existing native string. The command retry and
+native glyph source checks passed. On Node 25.6 Darwin arm64, all
+6,610 indexed names and cache slots hashed identically to ff523bbe.
+After four warmup fills and ten measured fills with fresh memos,
+median V8 allocated bytes per fill fell from 18,148,524 to 16,299,288.
+This measures allocation traffic, not peak resident memory.
+
+Undo, LiveSnap, symbol options, metadata inventory and worked example
+checks passed, along with 28 branch comparisons and 176 revisits.
+Five recordings from the inherited contest-patched Darwin C recorder,
+distinct from pristine upstream, matched 5,402 observations with 60
+history actions and 12 fresh imports. Seven reloads per example game
+across 25 trips matched the boundary observations and re-exported saves.
+Peak RSS in MiB changed from 1,013 to 1,021 in Base and 1,001 to 998
+in Quendor. Concurrent load varied. The risk of hitting the Linux
+worker memory cap remains, and hosted score effects are unknown.
+
 ### Smaller heap copies for retained Undo moves
 
 In the workspace js/nethack/command-checkpoint.js, changed spans of
