@@ -54,6 +54,13 @@ export function nativeLevel(env, id) {
     return env.levelAddresses.get(id) ?? invalid('level ID ' + id);
 }
 
+// A saved location is a ledger identity, independent of the hero's current branch.
+// Both zero and the invalidated digging sentinel (-1) mean no remembered level.
+export function transferLevel(env, location, row, key, writing) {
+    if (writing) [location.dnum,location.dlevel] = row[key] == null ? [0,0] : nativeLevel(env,row[key]);
+    else if (location.dlevel > 0) row[key] = 'level:'+env.resolve('ledger_no')(location.address);
+}
+
 export function decodeNativeText(bytes) {
     if (!/[^\x00-\x7f]/.test(bytes)) return bytes;
     return utf8Decoder.decode(Uint8Array.from(bytes, c => c.charCodeAt(0)));

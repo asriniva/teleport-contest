@@ -1,5 +1,34 @@
 ## Active Phase II profile and validation
 
+### Cross-branch digging targets during Livesnap replay
+
+js/nethack/livesnap-state.js shares the level conversion used by
+livesnap-hero.js, livesnap-entities.js and livesnap-context.js. In
+livesnap-import.js the per-import level directory now lasts through command
+context restoration. The digging target uses its saved ledger ID. The old
+get_level call interpreted that number as a depth in the hero's current
+branch. With the hero on level 1, level 72 in the Quendor example came back
+as level 29. Malformed and out-of-range IDs could also become real levels.
+A null target maps to a zeroed pair, and the invalidated digging sentinel
+still exports as absent. The monster alignment cache checks a complete
+level ID when resolving a live entry, avoiding numeric suffix aliases.
+These changes affect public imports and private replay checkpoints.
+They do not eliminate the cost of replay after a level change.
+
+scripts/test-phase2-livesnap.mjs checks a cross-branch target after Redo,
+import and Undo, plus rejection of a trap ID used as a level. Local probes
+also checked alignment cache entries on both example games. The Undo and Livesnap suites passed. The four
+worked example segments passed. A local comparison of 52 sessions with
+history forks matched the inherited contest-patched Darwin C recordings
+across 2,972 steps. A separate 18-session run inserted 390 history and
+cancel actions, checking the resumed game against 1,026 recorded steps.
+The C recorder does not itself provide an Undo oracle. Neither the
+pristine upstream sources nor the recorder build changed.
+
+The public result still covers 8d4531ea (92.6145 correctness, down from
+92.7561, with 45/64 full Undo passes). Private results for this change
+remain unverified.
+
 ### Livesnap item conditions and vault rooms
 
 In js/nethack/livesnap-entities.js, importing an object rejects a raw

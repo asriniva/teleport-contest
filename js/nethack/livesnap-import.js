@@ -517,7 +517,6 @@ export function installLivesnapCore(program, saved, resumeModuleLoad = false) {
         installPendingTransfer(env, global.extensions[snap.transfer]);
     }
     if(global.tutorial?.suspension)transferTutorialSuspension(env,global.tutorial.suspension,actors);
-    delete env.levelAddresses;
     const hero=G('u');
     env.resolve('adj_erinys')(hero.ualign.abuse);
     const state=G('program_state');
@@ -593,6 +592,7 @@ export function restoreLivesnap(program,saved,record,resumeModuleLoad=false) {
     const padding=ext[snap.ttyOptions]?.nullPadding ?? toggles?.null;
     if(padding!=null)G('flags').null=Number(padding);
     writeContext(env,global,actors,saved.presentation);
+    delete env.levelAddresses;
     const notices = G('a11y');
     const hero = saved.displayedPower === undefined ? null : G('u');
     const gold=saved.presentation?.extensions?.[snap.displayedGold];

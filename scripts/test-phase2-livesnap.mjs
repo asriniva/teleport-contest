@@ -2744,6 +2744,18 @@ const quendor = await load('quendor.livesnap.json');
             // The arrival insurance checkpoint sets VISITED. Undo restores the earlier flag.
             assert.equal(!!game.parts.global.dungeon.generatedLevels['level:1'].visited,level!==72);
             assert.deepEqual(game.parts.global.commandContext.polearm.lastTarget,expected);
+            if (keys==='#redo\n') {
+                const copy = await session.exportLivesnap();
+                const context = copy.game.parts.global.commandContext;
+                context.digging.level = 'trap:1';
+                await assert.rejects(importLivesnap(copy), /level ID/);
+                context.digging.level = record.game.manifest.currentLevel;
+                const {session:loaded} = await importLivesnap(copy);
+                try {
+                    await advance(loaded,'s\x1a');
+                    assert.deepEqual((await loaded.exportLivesnap()).game.parts.global.commandContext.digging, context.digging);
+                } finally { await loaded.close(); }
+            }
         }
     } finally { await session.close(); }
 }

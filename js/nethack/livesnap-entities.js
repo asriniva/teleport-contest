@@ -1,7 +1,7 @@
 import * as snap from './livesnap-extensions.js';
 import { createNativeRecordViews } from './native/record-views.js';
 import { readSavedTerrain, writeSavedTerrain } from './livesnap-level.js';
-import { nativeSpelling, portableText, textSpelling, coord, writeNumber, scalars, invalidState, enums, objectTypes, enumIndex, enumKey, gameGlobals, decodeNativeText, encodeNativeText, nativeLevel } from './livesnap-state.js';
+import { nativeSpelling, portableText, textSpelling, coord, writeNumber, scalars, invalidState, enums, objectTypes, enumIndex, enumKey, gameGlobals, decodeNativeText, encodeNativeText, nativeLevel, transferLevel } from './livesnap-state.js';
 
 const losses = ['none', 'other', 'dropped', 'stolen', 'destroyed'];
 const speeds = ['normal', 'slowed', 'fast'];
@@ -322,8 +322,7 @@ function monsterExtra(env,c,row,writing,allocate,commandContext){
     }
     if(!writing&&c.mextra?.mgivenname)exportGivenName(env,row,c.mextra.mgivenname,snap.monsterBytes);
     function level(p,r,key){
-        if(writing)[p.dnum,p.dlevel]=nativeLevel(env,r[key]);
-        else r[key]='level:'+env.resolve('ledger_no')(p.address);
+        transferLevel(env,p,r,key,writing);
     }
     function enumField(p,r,key,field,group){
         if(writing)p[field]=typeIndex(env,group,r[key]);else r[key]=typeKey(env,group,p[field]);
