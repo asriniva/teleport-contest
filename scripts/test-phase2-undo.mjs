@@ -135,6 +135,14 @@ try {
     const search = session.step('s');
     restored(play(session, '#undo 99\n'), wait);
     restored(play(session, '#redo 99\n'), search);
+    // The tty editor accepts 80 characters, while a raw count is read outside it.
+    for (const count of ['9'.repeat(74), '0'.repeat(73) + '2']) {
+        restored(play(session, '#undo ' + count + '\n'), wait);
+        restored(play(session, '#   \n'), wait);
+        restored(play(session, '#redo ' + count + '\n'), search);
+        restored(play(session, '0'.repeat(300) + '2' + ctrlZ), wait);
+        restored(play(session, '#redo 2\n'), search);
+    }
     restored(play(session, '2' + ctrlZ), wait);
     restored(play(session, '#\x1b'), wait);
     restored(play(session, '#?\n\x1b\x1b'), wait);

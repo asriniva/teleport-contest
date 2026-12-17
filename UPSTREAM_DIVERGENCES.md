@@ -1,5 +1,29 @@
 ## Active Phase II profile and validation
 
+### Sharing extended command cancellation across Undo paths
+
+In js/nethack/terminal-input.js and js/ported/getline.js the workspace
+JS engine routes menu cancellation, a completed tty line and a resumed
+editor through submitHistoryLine. Empty and escaped commands use the
+same cancellation callback. The ordinary command table still handles
+bare Undo and Redo unless a resumed editor ends navigation directly.
+Counted commands still require enabled history and a positive count
+bounded to the safe integer range before applying history limits.
+This removes duplicate cancellation checks and keeps the editor's
+existing 80-character input limit.
+
+scripts/test-phase2-undo.mjs checks full-width extended commands,
+counts with 300 leading zeros outside the editor, and redo after an
+empty prompt with spaces. Separate Base and Quendor checks covered
+invalid counts, cancellation after help and navigation with a
+nine-move history. No terminal drawing changes were retained.
+Full Undo, LiveSnap, command retry, metadata and worked example checks
+passed along with 28 branch cases and 176 stress checks. Five traces
+from the inherited contest-patched Darwin C recorder matched across
+5,402 observations. That recorder differs from pristine upstream.
+No C code or build settings changed. These checks do not establish
+private leaderboard correctness.
+
 ### Sharing LiveSnap choice mappings
 
 The workspace JS engine now uses one transferChoices helper in
