@@ -308,6 +308,12 @@ for (const [table,key,phrase] of [
         assert.deepEqual(await start.session.exportLivesnap(),save);
     } finally { await start.session.close(); }
     const objects = Object.values(save.game.parts['level:1'].entities.objects);
+    // A module corpse is a valid object type and appearance, but the glyph kind stays 'corpse'.
+    const badGlyph = structuredClone(save);
+    badGlyph.game.parts['level:1'].map.memory.rememberedGlyph[0] = {
+        kind:'object', detail:{kind:'mod:probe:corpse',species:'kitten'}
+    };
+    await assert.rejects(importLivesnap(badGlyph), /schema for level:1/);
     const residue = type => objects.find(o=>o.type==='mod:probe:'+type).unmodeledState;
     assert.equal(residue('boulder')?.corpsenm,undefined);
     assert.equal(residue('fruit').spe,0);

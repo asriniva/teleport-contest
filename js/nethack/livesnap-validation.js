@@ -128,8 +128,13 @@ const primitives = {
     number:Number.isFinite,
     object:v=>object(v) && Object.getPrototypeOf(v)===Object.prototype
 };
-const groups=['object','monster','artifact'];
-const primitiveSets=Object.fromEntries(groups.map(group=>[group,new Set(defs['enum_'+group].enum)]));
+// Only these restricted object enums inherit a module object's base type.
+// Glyph kinds such as "corpse" and playable races remain closed.
+const objectFields=new Set([
+    ...defs.object.oneOf.map(c=>c.properties.type),
+    ...defs.monsterAppearance.oneOf.filter(c=>c.properties.kind.const==='object').map(c=>c.properties.value),
+    defs.lockAttemptMethod.oneOf[0].properties.tool
+]);
 // Version 1 only marks arrays of strings and flat override records unique.
 // Serialize records in schema field order so input key order does not matter.
 function uniqueItems(item) {
@@ -146,9 +151,8 @@ function validArrayItems(values, check) {
     }
     return true;
 }
-function compile(types = []) {
+function compile(additions = {}) {
     const cache=new WeakMap(), tags=new WeakMap();
-    const additions=Object.fromEntries(groups.map((group,i)=>[group,types[i]??[]]));
     const registries=new Map();
     for (const [group,fields] of Object.entries({
         object:['staticOverlays.objectDefinitions','knowledgeState.objectTypeKnowledge'],
@@ -156,7 +160,10 @@ function compile(types = []) {
         artifact:['progressState.artifacts'],
         monster:['progressState.monsterVitality','knowledgeState.eggKnowledge','tutorialSuspension.monsterVitality','tutorialSuspension.eggKnowledge']
     })) {
-        const keys=new Set([...ruleset.enums[group],...(additions[group]??[])].map(row=>row.key));
+        const node=defs['enum_'+group];
+        const keys=new Set(node.enum);
+        for(const {key} of additions[group]??[])keys.add(key);
+        tags.set(node,keys);
         for (const path of fields) {
             const [owner,field]=path.split('.');
             registries.set(defs[owner].properties[field],{keys,complete:field!=='eggKnowledge'});
@@ -190,13 +197,9 @@ function compile(types = []) {
                 Object.keys(v).length===v.length && validArrayItems(v,item) && (!unique || unique(v)));
         }else if(type)tests.push(primitives[type]);
         if(node.enum || own(node,'const')){
-            const allowed=new Set(node.enum??[node.const]);
-            for(const group of groups){
-                if(![...allowed].every(key=>primitiveSets[group].has(key)))continue;
-                for(const {key,like} of additions[group]){
-                    if(allowed.has(like) || (group==='artifact' && node===defs.enum_artifact))allowed.add(key);
-                }
-            }
+            const allowed=tags.get(node)??new Set(node.enum??[node.const]);
+            if(objectFields.has(node))for(const {key,like} of additions.object??[])
+                if(allowed.has(like))allowed.add(key);
             tags.set(node,allowed);
             tests.push(v=>allowed.has(v));
         }
@@ -259,7 +262,8 @@ let standard, lastModuleSchema;
 export function documentChecks(global) {
     const modules=global?.extensions?.[snap.modules];
     if (!modules) return standard??=compile();
-    const types=groups.map(group=>modules[group+'Types']??[]), key=JSON.stringify(types);
+    const types={object:modules.objectTypes,monster:modules.monsterTypes,artifact:modules.artifactTypes};
+    const key=JSON.stringify(types);
     if (lastModuleSchema?.key!==key) lastModuleSchema={key,checks:compile(types)};
     return lastModuleSchema.checks;
 }

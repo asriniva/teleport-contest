@@ -1,6 +1,6 @@
 import { patternSpellings, savePattern } from './livesnap-menu-options.js';
 import cmdAbi from './command-abi.json' with {type:'json'};
-import { recordViews, snap, defs, scalars, scalarFields, decodeNativeText, encodeNativeText, enumKey, enumIndex, gameGlobals } from './livesnap-state.js';
+import { recordViews, writeList, snap, defs, scalars, scalarFields, decodeNativeText, encodeNativeText, enumKey, enumIndex, gameGlobals } from './livesnap-state.js';
 
 // Option names from optlist.h and their fields in struct instance_flags.
 const rulePatternExtensions = {autopickupExceptions:snap.pickupPattern, messageRules:snap.messagePattern};
@@ -717,17 +717,14 @@ export function writeOptions(env,saved,extensions) {
             ['messageRules',G('gp'),'plinemsg_types','struct plinemsg_type','msgtype_free']]){
         if(owner[field])call(release);
         const rules=saved[name]??[], spellings=patternSpellings(rules,extensions,rulePatternExtensions[name]);
-        for(let index=rules.length-1;index>=0;index--){
-            const entry=rules[index];
+        owner[field]=writeList(V,type,rules,(node,entry,index)=>{
             if(entry.pattern.includes('\0'))throw Error('Invalid '+name+' expression');
-            const node=V.allocate(type);
             const pattern=env.services.literal(spellings?.get(index)??encodeNativeText(entry.pattern));
             node.regex=call('regex_init');
             if(!call('regex_compile',pattern,env.address(node.regex)))throw Error('Invalid '+name+' expression');
             node.pattern=call('dupstr',pattern);
             if(name==='autopickupExceptions')node.grab=Number(entry.action==='always pick up');
             else node.msgtype=messageActions.indexOf(entry.action);
-            node.next=owner[field];owner[field]=node;
-        }
+        });
     }
 }

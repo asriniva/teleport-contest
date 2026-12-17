@@ -1,5 +1,37 @@
 ## Active Phase II profile and validation
 
+### Keeping LiveSnap module types separate from glyph kinds and races
+
+The workspace validator in js/nethack/livesnap-validation.js
+previously treated every set of labels matching a subset of a
+type registry as extensible. On bdff7e2d, documentChecks accepted
+a module corpse as the kind of a remembered glyph and a module
+human as a player race. Both now fail schema validation. The
+corresponding stock names still pass. Later native conversion could
+already reject such input, so these probes measure the document
+validator alone. The type registries and their full enum checks
+now share the same sets. Restricted object types, object appearances
+and lock tools still accept module objects by their base type.
+scripts/test-phase2-livesnap.mjs exercises the glyph failure on a
+module save alongside valid object and appearance round trips.
+
+In js/nethack/livesnap-options.js the existing writeList helper
+links pickup exceptions and message rules tail first. This keeps
+first-match evaluation order and uses the original wire index for
+native pattern bytes. It leaves regex compilation unchanged.
+No changes to C, the kit, launch settings or dependencies.
+
+The metadata census in docs/runtime-environment/runtime-metadata-inventory.json
+now lists the three module type arrays as one named table. Its
+check passed along with Undo, command retry, LiveSnap, menu options,
+command bindings, extension objects, extensions and the worked
+example. Five traces from the inherited contest-patched Darwin
+recorder, distinct from pristine upstream, matched across 5,402
+observations with 60 history actions and 12 fresh imports. Base
+and Quendor also passed 28 branch checks and 176 history revisits.
+These tests do not explain the public Undo decrease at d192535d
+or resolve the separate cloud visibility discrepancy.
+
 ### Preserving detached monster state on LiveSnap export
 
 In 16c3f61c a living detached monster imported with MON_DETACH

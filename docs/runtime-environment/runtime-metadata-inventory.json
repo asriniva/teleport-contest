@@ -10,8 +10,8 @@
   },
   "jsonSources": 121,
   "coreJsonSources": 112,
-  "inlineTableDeclarations": 137,
-  "inlineTableFiles": 98,
+  "inlineTableDeclarations": 138,
+  "inlineTableFiles": 99,
   "adapterFiles": 129,
   "sharedAliasSource": {
     "file": "js/nethack/declarations.js",
@@ -1199,6 +1199,11 @@
       "file": "js/nethack/livesnap-queues.js",
       "line": 128,
       "name": "fields"
+    },
+    {
+      "file": "js/nethack/livesnap-validation.js",
+      "line": 265,
+      "name": "types"
     },
     {
       "file": "js/nethack/lua-sandbox.js",
