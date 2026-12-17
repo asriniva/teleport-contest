@@ -1,5 +1,34 @@
 ## Active Phase II profile and validation
 
+### Reuse serialized launch settings across Undo checkpoints
+
+In phase2-adapter.mjs, capturePoint now uses a session-local WeakMap
+for the serialized launch configuration and inactive level documents.
+The exporter constructs a new launch object at each boundary, but the
+session's private configuration is stable after module selection. It
+keys the serialized copy, including the selected modules' file contents.
+Inactive levels use their document identities because a departure
+replaces the document. Content comparison still shares equal documents
+across a relaunch. Each public export parses its own copy. The cache can
+retain serialized data for as long as the source remains live. This
+change does not alter the portable format or the history limit.
+
+scripts/test-phase2-undo.mjs edits the exported rc and a module source
+after both new game and import, then checks Undo, redo and a subsequent
+export. In two 40-export local runs with travel, navigation and caller
+edits, launch serializations fell from 33 to one for Base and 34 to
+one for Quendor. Quendor's shared document serializations fell from
+11,045,918 to 1,071,470 UTF-16 code units. Observation and save hashes
+matched the previous revision. Separate interleaved export timings
+varied with test order. No speedup or private score gain is established.
+
+Local checks matched 138 fresh imports with continuations, 28 branch
+cases, 176 history stress checks, the worked example and five traces
+with 5,402 observations from the inherited contest-patched Darwin C
+recorder, which differs from pristine upstream. A trial using smaller
+heap spans slowed forward play and was discarded. No heap, C source,
+build, dependency or default changes remain.
+
 ### Shared LiveSnap history and command counter conversions
 
 In js/nethack/livesnap-state.js, scalars can now omit zero numeric

@@ -539,8 +539,17 @@ for (const open of [config => createSession(config), config => importLivesnap({.
         const before = await session.exportLivesnap();
         assert.deepEqual(before.config, quendor.config);
         await session.step('\x12');
+        const after = await session.exportLivesnap();
+        assert.deepEqual(after.config, before.config);
+        const mod = after.config.jsModules[0];
+        mod.files[mod.entry] = '// caller edit';
+        after.config.nethackrc = '';
         await session.step(ctrlZ);
         assert.deepEqual(await session.exportLivesnap(), before);
+        await navigate(session, '#redo\n');
+        assert.deepEqual((await session.exportLivesnap()).config, quendor.config);
+        await session.step('\x12');
+        assert.deepEqual((await session.exportLivesnap()).config, quendor.config);
     } finally { await session.close(); }
 }
 const imported = await importLivesnap(quendor,{...quendor.config,historyLimit:3});

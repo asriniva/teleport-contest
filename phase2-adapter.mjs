@@ -263,25 +263,28 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         }
         return size;
     }
-    // Departures replace inactive documents. Reuse by identity, or by content after a relaunch.
+    // Module selection is final by the first command. Departures replace inactive levels.
+    const documents = new WeakMap();
     function capturePoint(point) {
-        const recent = [...exportedPoints.values()].at(-1), replay = replayPoints[0];
-        const inactive = new WeakMap(), shared = new Map();
+        const previous = [replayPoints[0], [...exportedPoints.values()].at(-1)];
+        const shared = new Map();
         let size = 0;
         function share(id, source) {
-            let doc = replay?.inactive.get(source) ?? recent?.inactive.get(source);
+            const key = id === 'config' ? config : source;
+            let doc = documents.get(key);
             if (!doc) {
                 const json = JSON.stringify(source);
-                doc = [replay, recent].map(p => p?.shared.get(id)).find(d => d?.json === json) ?? {json};
+                // A relaunched game can have equivalent levels with new identities.
+                doc = previous.map(p => p?.shared.get(id)).find(d => d?.json === json) ?? {json};
+                documents.set(key,doc);
             }
-            inactive.set(source,doc);
             shared.set(id,doc);
             size += doc.json.length - 4; // null placeholder
             return null;
         }
         const text = serializeLivesnap(opened.program, config, {share, screen:decodeFrame(point.frame),
             inputSequence:BigInt(checkpoint?.game.manifest.checkpoint.inputSequence ?? 0) + BigInt(point.end)});
-        return {text,shared,inactive,size:size+text.length};
+        return {text,shared,size:size+text.length};
     }
     function readPoint({text, shared}, portable) {
         const save = JSON.parse(text);
