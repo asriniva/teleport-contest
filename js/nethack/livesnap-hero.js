@@ -1,6 +1,6 @@
 import { transferAppearance, index, label, typeIndex, typeKey } from './livesnap-entities.js';
 import { glyphRecord, glyphNumber } from './livesnap-glyph.js';
-import { roomIndex, recordViews, defs, distinct, coord, scalars, gameGlobals, writeNumber, invalidState, enums, enumKey, enumIndex, transferLevel } from './livesnap-state.js';
+import { refId, entityLink, lookup, roomIndex, recordViews, defs, distinct, coord, scalars, gameGlobals, writeNumber, invalidState, enums, enumKey, enumIndex, transferLevel } from './livesnap-state.js';
 
 // The pinned v1 schema lists these in native A_STR through A_CHA order.
 const attributes = defs.attributes.required;
@@ -178,12 +178,9 @@ export function transferHero(environment, saved, entities, suspended) {
             // A suspended rider stays on the entry level, but the pony travels with the live hero.
             const part=suspended && key==='steed' ? 'level:'+environment.resolve('ledger_no')(global('u').uz.address)
                 : pool==='monsters'||node.where===1?hero.level:'';
-            target[key]={$ref:part+'#/entities/'+pool+'/'+id};
+            target[key]=entityLink(pool,id,part);
         }
-        if(!writing||!target[key])return 0;
-        const id=target[key].$ref.split('/').at(-1),resolved=entities?.[pool].get(id);
-        if(!resolved)throw Error('Missing hero reference '+id);
-        return resolved;
+        return writing && target[key] ? lookup(entities?.[pool],refId(target[key])) : 0;
     }
     for(const [target,key,field] of [[hero.riding,'steed','usteed'],[hero.swallowing,'stuckTo','ustuck']]){
         const node=entityRef(target,key,u[field],'monsters');

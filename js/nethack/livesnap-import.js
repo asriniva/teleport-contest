@@ -7,7 +7,7 @@ import { transferPendingRegions, writeRegions } from './livesnap-regions.js';
 import { transferCallbacks } from './livesnap-callbacks.js';
 import { installNativeTypes } from './extension-types.js';
 import { installMapDescriptions } from './map-descriptions.js';
-import { defs, signed64, writeList, recordViews, snap, onMap, distinct, ruleset, scalars, invalid, sameJson, delayedShapeChanges, enumIndex, gameGlobals, writeRng, reservedLuaStream, nativeLevel } from './livesnap-state.js';
+import { refId, defs, signed64, writeList, recordViews, snap, onMap, distinct, ruleset, scalars, invalid, sameJson, delayedShapeChanges, enumIndex, gameGlobals, writeRng, reservedLuaStream, nativeLevel } from './livesnap-state.js';
 import { rect, roomFields, stairFields, writeLevelFeatures, transferMap } from './livesnap-level.js';
 import { transferHero } from './livesnap-hero.js';
 import { initialThreeLineClip, restoreUtf8Shadow, writeDisplayFlags, writePresentation } from './livesnap-presentation.js';
@@ -342,7 +342,7 @@ function installLevel(env, wire, actors, owned) {
         scalars(c,room,roomFields,true);
         c.rtype=enumIndex('roomType',room.type); c.orig_rtype=enumIndex('roomType',room.originalType);
         if (room.fillingMode==='level flags only') c.needfill=2;
-        if (room.resident) c.resident=actors.monsters.get(room.resident.$ref.split('/').pop());
+        if (room.resident) c.resident=actors.monsters.get(refId(room.resident));
         c.nsubrooms=(room.subrooms ?? []).length;
         (room.subrooms ?? []).forEach((child,n)=>{
             const index=Number(child.slice(5));

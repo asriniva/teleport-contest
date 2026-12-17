@@ -1,5 +1,39 @@
 ## Active Phase II profile and validation
 
+### Share LiveSnap reference construction and resolution
+
+In workspace js/nethack/livesnap-state.js, entityLink builds local
+and cross-part references, refId reads the final path component without
+allocating a split array, and lookup resolves a required native entity.
+In the same directory, livesnap-{context,entities,export,hero,import,
+queues,regions,validation}.js now use the shared helpers for objects,
+monsters, command targets, equipment, worms, regions, timers, lights,
+room residents and schema definitions. Scope and owner validation
+still examine the full path. Missing native targets in hero, command
+and queue restoration now report the dangling entity ID in place of
+context-specific wording. Optional references remain optional. No
+change to the wire schema, defaults, kit, dependencies, pristine
+upstream or inherited contest C recorder.
+
+A scratch trial of deferred C service wrappers increased peak RSS
+in two paired Quendor travel runs. It was discarded. Two independent
+long traces used 4,832 Base and 4,845 Quendor inputs respectively,
+including five 120-command detours per game, counted Undo, partial
+and full Redo, cancelled prompts and new decisions. Both traces
+matched uninterrupted play after adjusting for the conduct counter.
+A separate check matched 30 game-part exports with JSON keys sorted
+and 136 per-key observations against fd904947.
+
+The worked example, Undo, LiveSnap, command retry, lock restoration,
+metadata inventory, 2,720 randomized history operations, 28 branches
+and 176 revisits passed. Fresh imports, re-exports and continuations
+passed across 13 roles with valid configurations. A first scratch
+setup repeated the autopickup option and stopped at its warning.
+Five inherited contest-patched Darwin C recordings matched 5,402
+observations with 60 history actions and 12 fresh imports. These
+checks do not establish private parity or judge performance. Weighted
+delta falls by 371 bytes and remains above the full-credit threshold.
+
 ### Share LiveSnap conversions for native enum fields
 
 In workspace js/nethack/livesnap-state.js the optional third component

@@ -1,4 +1,4 @@
-import { signed64, snap, entityNumber, onMap, distinct, ruleset, defs, textLabel, textSpelling, invalid, sameJson } from './livesnap-state.js';
+import { refId, entityLink, signed64, snap, entityNumber, onMap, distinct, ruleset, defs, textLabel, textSpelling, invalid, sameJson } from './livesnap-state.js';
 // Compile the assertions actually used by the version-1 interchange schema.
 // The supplied module catalogue extends object and monster enums by base type.
 import { directionBinding, viDirections, keypadDirections, wizardOptionFields, mapOptionFields } from './livesnap-options.js';
@@ -110,7 +110,7 @@ export function equipmentFor(inventory,objects) {
         if (!slot) invalid('hero equipment mask for '+id);
         if (used & mask) throw TypeError('Competing Livesnap hero equipment for '+slot);
         used |= mask;
-        equipment[slot] = {$ref:'#/entities/objects/'+id};
+        equipment[slot] = entityLink('objects',id);
     }
     return equipment;
 }
@@ -134,7 +134,7 @@ const objectFields=new Set([
 // Version 1 only marks arrays of strings and flat override records unique.
 // Serialize records in schema field order so input key order does not matter.
 function uniqueItems(item) {
-    const fields=defs[item.$ref?.split('/').at(-1)]?.properties;
+    const fields=defs[refId(item)]?.properties;
     if(!fields)return distinct;
     const keys=Object.keys(fields);
     return rows=>distinct(rows.map(row=>JSON.stringify(row,keys)));
@@ -167,7 +167,7 @@ function compile(additions = {}) {
     }
     function validator(node) {
         if(node.$ref){
-            const check=validator(defs[node.$ref.split('/').at(-1)]);
+            const check=validator(defs[refId(node)]);
             const kinds=node['x-livesnap-targetKinds'];
             if(kinds)return value=>check(value) && kinds.includes(value.$ref.split('/')[2]);
             const historical=node['x-livesnap-historicalKind'];
@@ -616,7 +616,7 @@ export function validateReferences(manifest,parts) {
                     (row.extra?.attachedMonster && (BigInt(row.extra.attachedMonster.wornMask) & ~monsterMask) !== 0n))
                     invalid('equipment mask for '+id);
                 if (kind === 'monsters') {
-                    const wielded = row.wielded?.$ref.split('/').at(-1), pack = row.inventory ?? [];
+                    const wielded = refId(row.wielded), pack = row.inventory ?? [];
                     let armor = 0n;
                     for (const item of pack) {
                         const object = doc.entities.objects?.[item];
@@ -651,7 +651,7 @@ export function validateReferences(manifest,parts) {
             }
         }
         for(const [id,worm] of Object.entries(doc.entities?.worms??{})){
-            const owner = doc.entities.monsters?.[worm.monster.$ref.split('/').at(-1)];
+            const owner = doc.entities.monsters?.[refId(worm.monster)];
             if(owner?.wormState.wormId!==id)invalid('worm owner '+id);
             if(!signed64(worm.nextGrowthMove))invalid('worm growth deadline '+id);
             if(owner.placement==='floor'){

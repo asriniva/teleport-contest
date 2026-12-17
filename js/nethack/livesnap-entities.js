@@ -1,5 +1,5 @@
 import { readSavedTerrain, writeSavedTerrain } from './livesnap-level.js';
-import { roomIndex, recordViews, snap, nativeSpelling, portableText, textLabel, textSpelling, coord, writeNumber, scalars, entityNumber, invalidState, enums, objectTypes, enumIndex, enumKey, gameGlobals, decodeNativeText, encodeNativeText, nativeLevel, transferLevel } from './livesnap-state.js';
+import { refId, entityLink, lookup, roomIndex, recordViews, snap, nativeSpelling, portableText, textLabel, textSpelling, coord, writeNumber, scalars, entityNumber, invalidState, enums, objectTypes, enumIndex, enumKey, gameGlobals, decodeNativeText, encodeNativeText, nativeLevel, transferLevel } from './livesnap-state.js';
 
 const losses = ['none', 'other', 'dropped', 'stolen', 'destroyed'];
 const speeds = ['normal', 'slowed', 'fast'];
@@ -30,7 +30,7 @@ const petFields = `heroTriedToKill:?killed_by_u abuse apport lastDropDistance:dr
 const conditionFields = `primaryDamage:oeroded secondaryDamage:oeroded2 rechargeCount:recharged
     damageProof:?oerodeproof locked:?olocked broken:?obroken hazardActive:?otrapped`;
 const where = ['free','floor','contained','hero-inventory','monster-inventory','migrating','buried','shop-bill',null,'deleted'];
-const equipmentRef = id => ({ $ref: '#/entities/objects/' + id });
+const equipmentRef = id => entityLink('objects',id);
 const objId = node => 'object:' + node.o_id;
 const monId = node => 'monster:' + node.m_id;
 function numericId(id, prefix) {
@@ -264,8 +264,8 @@ function objectState(env, c, row, placement, writing, commandContext) {
         else{const wrapper=enums.candyWrapper.find(e=>e.cIndex===c.spe);row.wrapper=(wrapper??enums.candyWrapper[0]).key;if(!wrapper)residual('spe',c.spe);}
     } else if(kind==='leash'){
         if(!writing && !toSpecies && corpsenm && !(corpsenm===-1 && def.baseIndex!=null))
-            row.leashedMonster={$ref:'#/entities/monsters/monster:'+(corpsenm >>> 0)};
-        stored=row.leashedMonster ? numericId(row.leashedMonster.$ref.split('/').at(-1),'monster')|0 : 0;
+            row.leashedMonster=entityLink('monsters','monster:'+(corpsenm >>> 0));
+        stored=row.leashedMonster ? numericId(refId(row.leashedMonster),'monster')|0 : 0;
     } else if(simple){
         const [key,values]=simple, fallback=kind==='light origin' ? false : values[0];
         if(writing)c.spe=index(values,row[key]??fallback);
@@ -596,7 +596,7 @@ export function readEntities(env, levelId, {levelOnly=false,emptyEntityExtras}={
             }
             seenObjects.add(id);
             if (obj.address === stylus && env.memory.live.get(stylus) === env.engravingStylusAllocation)
-                engravingStylus = {$ref:(entities === levelEntities ? levelId : '')+'#/entities/objects/'+id};
+                engravingStylus = entityLink('objects',id,entities === levelEntities ? levelId : '');
             (entities.objects ??= {})[id] = row;
             objectState(env,obj,row,typeof placement==='function'?placement(obj):placement,false);
             if (obj.address === trapAddress && (row.type === 'beartrap' || row.type === 'land mine'))
@@ -646,11 +646,11 @@ export function readEntities(env, levelId, {levelOnly=false,emptyEntityExtras}={
                 const worm=env.withWormSegments(w=>{
                     const segments=[];
                     for(let p=w.wtails[slot];p;p=p.nseg)segments.push([p.wx,p.wy]);
-                    return {id,monster:{$ref:'#/entities/monsters/'+row.id},segments,nextGrowthMove:String(w.wgrowtime[slot])};
+                    return {id,monster:entityLink('monsters',row.id),segments,nextGrowthMove:String(w.wgrowtime[slot])};
                 });
                 (entities.worms??={})[id]=worm;
             }
-            if(mon.minvent)row.inventory=objects(mon.minvent,{kind:'monster-inventory',monster:{$ref:'#/entities/monsters/'+row.id}},entities);
+            if(mon.minvent)row.inventory=objects(mon.minvent,{kind:'monster-inventory',monster:entityLink('monsters',row.id)},entities);
             if(mon.mw)row.wielded=equipmentRef(objId(mon.mw));
         }
         if(mons.length)ordering[list]=mons.map(monId);
@@ -663,7 +663,7 @@ export function readEntities(env, levelId, {levelOnly=false,emptyEntityExtras}={
     const billObjects=objects(globals('gb').billobjs,obj=>{
         const keeper=billed.get(objId(obj));
         if(!keeper)throw Error('Missing shopkeeper for '+objId(obj));
-        return {kind:'shop-bill',shopkeeper:{$ref:levelId+'#/entities/monsters/'+keeper}};
+        return {kind:'shop-bill',shopkeeper:entityLink('monsters',keeper,levelId)};
     },billEntities);
     // obfree can transfer a merged object's ID to the surviving stack.
     if (!levelOnly) objects(globals('go').objs_deleted,{kind:'deleted'},globalEntities);
@@ -707,10 +707,6 @@ export function writeEntities(env, saved, levelPart) {
             monsterState(env,mon,row,true,row.placement,global.commandContext); monsters.set(id,mon);
         }
     }
-    function lookup(registry,id) {
-        if (!registry.has(id)) throw Error('Dangling Livesnap entity ' + id);
-        return registry.get(id);
-    }
     const ordered = new Set();
     function link(ids, registry, next, accept) {
         let head = 0;
@@ -742,13 +738,13 @@ export function writeEntities(env, saved, levelPart) {
     globals('gi').invent = objectChain(global.hero.inventory,'hero-inventory',global);
     level.objlist = objectChain(levelPart.ordering.floorObjects,'floor',levelPart);
     level.buriedobjlist = objectChain(levelPart.ordering.buriedObjects,'buried',levelPart);
-    const gm=globals('gm'), steed=global.hero.riding?.steed?.$ref.split('/').at(-1);
+    const gm=globals('gm'), steed=refId(global.hero.riding?.steed);
     function monChain(ids,part,...placements){
         return link(ids,monsters,'nmon',(mon,id)=>{
             const row=part.entities.monsters?.[id];
             if(!placements.includes(row?.placement))throw Error('Invalid monster owner '+id);
             mon.minvent=objectChain(row.inventory,'monster-inventory',part,mon,id);
-            if(row.wielded)mon.mw=lookup(objects,row.wielded.$ref.split('/').at(-1));
+            if(row.wielded)mon.mw=lookup(objects,refId(row.wielded));
             if(id!==steed && row.placement==='floor')level.monsters[mon.mx][mon.my]=mon;
             if(part===levelPart){
                 if(row.placement==='deleted')globals('iflags').purge_monsters++;
@@ -765,7 +761,7 @@ export function writeEntities(env, saved, levelPart) {
         invalidState('worm ownership');
     let previousSlot=0;
     for(const id of wormIds){
-        const row=worms[id],slot=numericId(id,'worm'),mon=lookup(monsters,row.monster.$ref.split('/').at(-1));
+        const row=worms[id],slot=numericId(id,'worm'),mon=lookup(monsters,refId(row.monster));
         if(slot<=previousSlot)invalidState('worm slot order');
         previousSlot=slot;
         if(row.id!==id || mon.wormno!==slot)invalidState('worm reference');
@@ -817,7 +813,7 @@ export function writeEntities(env, saved, levelPart) {
     for(const id of monsters.keys())if(!ordered.has(id))throw Error('Unlinked monster '+id);
     for (const [slot,name] of Object.entries(equipmentSlots)) {
         const ref = global.hero.equipment[slot];
-        const id = ref?.$ref?.split('/').pop();
+        const id = refId(ref);
         env.transport.storePointer(env.requireGlobal(name), id ? env.address(lookup(objects,id)) : 0);
     }
     globals('gu').unweapon = Number(!!global.hero.equipment.showBashingReminder);

@@ -17,6 +17,22 @@ export function distinct(values) {
     return new Set(values).size === values.length;
 }
 
+// Scope and directory are validated before resolving native identities.
+export function refId(ref) {
+    const path = ref?.$ref;
+    return path?.slice(path.lastIndexOf('/') + 1);
+}
+
+export function entityLink(group, id, part = '') {
+    return {$ref: part + '#/entities/' + group + '/' + id};
+}
+
+export function lookup(registry, id) {
+    const node = registry?.get(id);
+    if (!node) throw Error('Dangling Livesnap entity ' + id);
+    return node;
+}
+
 // Native object and monster IDs are positive unsigned integers. A zero
 // remnant ID is handled separately by the attached-monster reader.
 export function entityNumber(id, kind) {

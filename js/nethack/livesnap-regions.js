@@ -1,9 +1,8 @@
 // Persistent NetHack 5 regions are gas clouds. Keep their native table and roster order.
-import { recordViews, snap, entityNumber, invalidState, decodeNativeText, encodeNativeText } from './livesnap-state.js';
+import { refId, entityLink, recordViews, snap, entityNumber, invalidState, decodeNativeText, encodeNativeText } from './livesnap-state.js';
 
 const monsterId = id => 'monster:' + id;
 const monsterNumber = id => entityNumber(id,'monster') || invalidState('gas cloud monster ID');
-const monsterRef = id => ({$ref:'#/entities/monsters/' + monsterId(id)});
 const messages = [['enterMessage','enter_msg'],['leaveMessage','leave_msg']];
 const rectangle = r => ({lowX:r.lx, lowY:r.ly, highX:r.hx, highY:r.hy});
 
@@ -16,7 +15,7 @@ export function readRegions(env, entities, ordering, inactive) {
         const damage = cloud.arg.a_int;
         const region = {id, kind:'gas cloud', rectangles:cloud.rects.map(rectangle),
             attachment:cloud.attach_2_u ? {kind:'hero'} : cloud.attach_2_m ?
-                {kind:'monster', monster:monsterRef(cloud.attach_2_m)} : {kind:'none'},
+                {kind:'monster', monster:entityLink('monsters',monsterId(cloud.attach_2_m))} : {kind:'none'},
             displaySymbol:damage ? 'poison cloud' : 'cloud', damage,
             monsterRosterCapacity:inactive ? cloud.n_monst : cloud.max_monst};
         for (const [key,field] of messages)
@@ -62,7 +61,7 @@ export function writeRegions(env, level) {
         const cloud = r.region(env.resolve('create_region')(address,n));
         env.services.free(address);
         cloud.attach_2_u = Number(row.attachment.kind === 'hero');
-        const target = row.attachment.monster?.$ref.split('/').at(-1) ?? row.extensions?.[snap.absentMonster]?.monster;
+        const target = refId(row.attachment.monster) ?? row.extensions?.[snap.absentMonster]?.monster;
         if (target != null) cloud.attach_2_m = monsterNumber(target);
         for (const [key,field] of messages) if (row[key]!=null) {
             if (row[key].includes('\0')) throw Error('Unrepresentable Livesnap gas cloud message');

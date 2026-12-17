@@ -1,5 +1,5 @@
 import { commandName, commandLookup } from './livesnap-options.js';
-import { snap, onMap, transferLevel, engravingTypes, scalars, coord, writeNumber, invalidState, portableText, encodeNativeText, enumKey, gameGlobals } from './livesnap-state.js';
+import { refId, entityLink, lookup, snap, onMap, transferLevel, engravingTypes, scalars, coord, writeNumber, invalidState, portableText, encodeNativeText, enumKey, gameGlobals } from './livesnap-state.js';
 import { traitMask, traitKeys, nativeTextBytes, typeIndex, typeKey } from './livesnap-entities.js';
 import { hungerCategories } from './livesnap-hero.js';
 
@@ -195,7 +195,7 @@ export function readContext(env, extensions = {}, history, dungeon, globalEntiti
         const group=kind+'s', id=kind+':'+(node?node[kind==='object'?'o_id':'m_id']:savedId);
         const scope=node ? (globalEntities?.[group]?.[id]?'':activeLevel)
             : env.livesnapLevels?.values().find(level=>level.levelId!==activeLevel && level.entities?.[group]?.[id])?.levelId;
-        if(scope!=null)row[field]={$ref:scope+'#/entities/'+group+'/'+id};
+        if(scope!=null)row[field]=entityLink(group,id,scope);
     }
     if(c.warntype.species)out.warningTarget.species=typeKey(env,'monster',c.warntype.speciesidx);
     if(c.novel.count)out.novel.passageIndices=Array.from(c.novel.pasg).slice(0,c.novel.count);
@@ -241,12 +241,7 @@ export function writeContext(env, global, entities, presentation) {
         if(!level)throw Error('Missing special level for monster alignment cache');
         selection.lev=level;
     }
-    const resolve=(group,ref)=>{
-        if(!ref)return 0;
-        const key=ref.$ref.split('/').at(-1),node=entities?.[group]?.get(key);
-        if(!node)throw Error('Missing '+key+' while installing command context');
-        return node;
-    };
+    const resolve=(group,ref)=>ref ? lookup(entities?.[group],refId(ref)) : 0;
     function liveObject(ref){
         const obj=resolve('objects',ref);
         if(obj.where===9)throw Error('Deleted object in Livesnap command context');
@@ -321,8 +316,8 @@ export function writeContext(env, global, entities, presentation) {
         [hero.tx,hero.ty]=s.rememberedTravelTarget;
     }
     env.resolve('cmdq_clear')(1);
-    const queue=env.repeatCommandEntries(), lookup=commandLookup(env);
-    for(const entry of s.repeatCommand??[])queue.push(repeatEntry(env,entry,lookup));
+    const queue=env.repeatCommandEntries(), command=commandLookup(env);
+    for(const entry of s.repeatCommand??[])queue.push(repeatEntry(env,entry,command));
 }
 
 // Native CMDQ order. A lookup converts validated wire entries to the command
