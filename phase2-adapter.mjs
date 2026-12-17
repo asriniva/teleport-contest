@@ -426,6 +426,11 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         return { phase: promptFrame ? 'prompt' : 'command', turn, screen: decodeFrame(promptFrame ?? frame), rng: [], animationFrames: [] };
     }
 
+    const levelTravel = call => call.key === 'event:level_travel';
+    function longReplay(start, end, calls) {
+        return end - start >= 128 || calls?.findLast(levelTravel)?.offset > start;
+    }
+
     function restore(delta = 0) {
         const origin = current();
         position = Math.max(0, Math.min(history.length - 1, position + delta));
@@ -450,7 +455,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             redoRuntime = redoCalls = redoScope = undefined;
         }
         // The navigation command may have called a module after the last retained move.
-        while (extensionCalls.length && extensionCalls.at(-1).offset > history.at(-1).end)
+        while (extensionCalls.at(-1)?.offset > timeline.length)
             extensionCalls.pop();
         keys = timeline.slice(0, point.end);
         branchStart = null;
@@ -483,24 +488,21 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             lastRead = undefined;
         }
         trimCommands(point.end, true);
-        let restored = false;
         for (let prior = point; opened && prior; prior = nearest(prior.end - 1)) {
             const checkpoint = checkpoints.get(prior);
             if (!checkpoint?.restore()) continue;
             extensionIndex = checkpoint.extensionIndex;
             nextKey = prior.end;
-            opened.program.terminal.frames.splice(0, opened.program.terminal.frames.length, prior.frame);
+            opened.program.terminal.frames.splice(0, Infinity, prior.frame);
             files = prior.files;
             checkedRead = { command: true, frame: point.frame, rng: point.rng, offset: point.end,
                 park: prior.end < point.end, prior, checkpoint };
-            restored = true;
             break;
         }
         parked = point.editor;
-        if (!restored && (switchRuntime || !parked)) {
+        if (!checkedRead && (switchRuntime || !parked)) {
             // Keep the native tip when Redo would otherwise have to replay a level crossing.
-            const tip = keepTip && checkpoints.get(origin) && (origin.end - point.end >= 128
-                || extensionCalls.findLast(call => call.key === 'event:level_travel')?.offset > point.end);
+            const tip = keepTip && checkpoints.get(origin) && longReplay(point.end, origin.end, extensionCalls);
             if (switchRuntime) alternateRuntime = undefined;
             else if (tip || !knownSelection) {
                 // Another Base rewind must not evict the exact full-Redo checkpoint.
@@ -707,7 +709,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         return skipped >= 256 || (skipped >= 80 && point.tip === current())
             // Replaying several level changes can cost more than loading the newer checkpoint.
             || extensionCalls.slice(extensionIndex, point.extensionIndex)
-                .filter(call => call.key === 'event:level_travel').length >= 3;
+                .filter(levelTravel).length >= 3;
     }
 
     function restart() { return runHistoricalCommands(restartNative); }
@@ -986,16 +988,15 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 nextDeparture = branchStart;
                 if (replayPoints[0]?.tip.end > branchStart) {
                     replayPoints = replayPoints.filter(point => point.tip.end <= branchStart);
-                    // Short same-level forks can reuse native history until the next periodic save.
-                    const replace = knownSelection && !replayPoints.length && (!position
-                        || timeline.length - branchStart >= 128
-                        || redoCalls?.findLast(call => call.key === 'event:level_travel')?.offset > branchStart);
-                    nextPeriodic = branchStart + (replace ? 0 : 128);
+                    // Base can replace the discarded checkpoint once play passes the old tip.
+                    const replace = knownSelection && !replayPoints.length
+                        && (!position || longReplay(branchStart, timeline.length, redoCalls));
+                    nextPeriodic = replace ? branchStart : Math.min(branchStart + 128, knownSelection ? Infinity : timeline.length);
                 }
                 for (const offset of conductMarks) if (offset >= branchStart) conductMarks.delete(offset);
                 conductMarks.add(branchStart);
                 trimCommands(branchStart);
-                while (history.length > position + 1) forgetPoint(history.pop());
+                while (!atTip()) forgetPoint(history.pop());
                 if (alternateRuntime && ((alternateRuntime.scope && alternateRuntime.scope !== moduleScope)
                     || !history.includes(alternateRuntime.point))) alternateRuntime = undefined;
                 branchStart = null;

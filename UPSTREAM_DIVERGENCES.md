@@ -1,5 +1,39 @@
 ## Active Phase II profile and validation
 
+### Rescheduling Base checkpoints after an Undo branch
+
+In the workspace phase2-adapter.mjs, when a Base branch discards a
+portable replay point, the next periodic capture becomes eligible at
+the earlier of the old tip's input offset and 128 inputs past the
+fork. Previously it could wait the full 128 inputs even when the
+branch had already passed the old tip. This can add a capture and
+evict an older snapshot. It keeps the existing budget and checks,
+including the ability to decline capture. Module games keep their
+existing scheduling. The native tip and module scheduling decisions
+share the distance and level travel test. Restoration uses checkedRead
+to record success, replaces the full terminal frame list in place,
+and trims callbacks and discarded moves against the existing timeline
+and history position. The public save format is unchanged.
+
+The motivating Base trace started with 251 redraws and played groups
+of 1, 4, 8 and 16 moves with counted Undo, replay, Undo and Redo.
+The map cursor tip called Lua, invalidating native checkpoints.
+Cancelling prompts and navigating still required four restarts.
+The earlier capture reduced the input replayed after cancellation.
+Longer runs through groups up to 250 moves matched 866fa4a8 on all
+3,223 Base and 3,219 Quendor observations and both final save hashes.
+
+With concurrent tests running on Node 25.6 Darwin arm64, the 16-move
+group took 7.11, 5.51, 5.73 and 7.08 seconds of wall time in
+parent/change/change/parent order. This includes repeated play and
+navigation. Other workloads may pay more for capture. Undo, LiveSnap,
+command retry, the worked example, 28 branch comparisons and 176
+revisits passed. Five inherited contest-patched Darwin C recordings
+(distinct from pristine upstream) matched 5,402 observations with 60
+history actions and 12 fresh imports. No recorder changes. The latest
+hosted score checked remains 84.53 at d192535d, down from 92.23 at
+bbab9a3c. Effects on hosted failures and performance remain unknown.
+
 ### Checking movement backup keys during Undo
 
 The workspace js/nethack/livesnap-options.js now includes all 24
