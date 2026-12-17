@@ -296,24 +296,28 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         }
         return save;
     }
-    function rememberReplayPoint({leaving = false, key, exporting}) {
+    function rememberReplayPoint({leaving, key, exporting} = {}) {
         const tip = current();
         const interval = knownSelection ? 256 : 128, store = moduleScope.installed;
-        // The leave hook has rewound the uncommitted branch to its command boundary.
-        const fork = leaving && branchStart === nextKey;
+        // Both a rewound leave hook and a verified replay can stop at the fork.
+        const fork = branchStart === nextKey;
+        const periodicCheck = !exporting && !leaving && !fork;
         if (exporting) {
             if (replayPoints.length && nextKey >= replayPoints.at(-1).tip.end && !(knownSelection && !position)) return;
             if ((!nextKey && !replayPoints.length) || !lastRead?.frame
                 || !matchesBoundary(lastRead, true, tip.frame, tip.rng)) return;
         } else {
             if (!nextKey || (!fork && !atTip())) return;
-            if (leaving ? nextKey < nextDeparture : phase !== 'command' || nextKey !== keys.length) return;
+            if (fork && !leaving) {
+                // Repeated trips from here would otherwise replay the same long prefix.
+                if (!conductMarks.has(nextKey) || nextKey - (replayPointForInput()?.tip.end ?? 0) < 64) return;
+            } else if (leaving ? nextKey < nextDeparture : phase !== 'command' || nextKey !== keys.length) return;
         }
         if (!opened || rebuildingScope || rebuildSave
             || parked || (!fork && branchStart !== null) || nextKey !== tip?.end) return;
         const env = activeEnv();
         if (knownSelection) {
-            if (!store || (!exporting && !leaving && nextKey < (nextPeriodic ?? interval))) return;
+            if (!store || (periodicCheck && nextKey < (nextPeriodic ?? interval))) return;
         } else {
             if (!tip.options.enabled) return;
             const levels = env.livesnapLevels.size;
@@ -322,7 +326,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 : nextPeriodic - (prior && levels >= prior + 3 ? interval - 24 : 0);
             // A rewind can land before the first departure. Keep periodic coverage there too
             // and allow earlier travel checkpoints on return trips between known levels.
-            if (!exporting && nextKey < periodic) {
+            if (periodicCheck && nextKey < periodic) {
                 if (levels <= (prior ?? 0) + 1
                     && nextKey < periodic - interval + (levels ? 24 : interval / 2)) return;
                 const name = key && boundCommand(env, recorderKey(key.charCodeAt(0)));
@@ -914,6 +918,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 // The restored boundary now has an unwound command stack.
                 // Capture it before the next key can enter a prompt or hook.
                 retry = undefined;
+                if (nextKey === branchStart) rememberReplayPoint();
                 phase = 'command';
                 return advance();
             }

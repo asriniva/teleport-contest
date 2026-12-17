@@ -106,6 +106,9 @@ export function portableText(raw, store, original) {
     return text;
 }
 
+// Native text extensions spell their diagnostic labels in their wire keys.
+export const textLabel = key => key.split('.').at(-1).replaceAll('-', ' ');
+
 export function textSpelling(bytes, text, limit = Infinity, fallback) {
     if (!Array.isArray(bytes) || !bytes.length || bytes.length >= limit) return;
     for (const b of bytes) if (!Number.isInteger(b) || b < 1 || b > 255) return;

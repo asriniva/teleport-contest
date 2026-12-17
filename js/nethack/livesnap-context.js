@@ -280,7 +280,7 @@ export function writeContext(env, global, entities, presentation) {
     env.memory.writeString(c.takeoff.disrobing.address,s.takeoff.verb);
     restoreTarget(c.victual,'piece',s.meal.object);
     const engr=c.engraving, e=s.engraving;
-    const bytes=nativeTextBytes(global,snap.stylusBytes,'engraving command bytes',e.text,engr.text.length) ?? encodeNativeText(e.text);
+    const bytes=nativeTextBytes(global,snap.stylusBytes,e.text,engr.text.length) ?? encodeNativeText(e.text);
     if(bytes.length>=engr.text.length)throw Error('Livesnap engraving text exceeds its native field');
     if(bytes.includes('\0') || e.nextCharacterIndex>bytes.length)invalidState('engraving text or cursor');
     env.memory.writeString(engr.text.address,bytes);engr.nextc=e.text?engr.text.address+e.nextCharacterIndex:0;

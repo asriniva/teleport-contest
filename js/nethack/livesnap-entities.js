@@ -1,5 +1,5 @@
 import { readSavedTerrain, writeSavedTerrain } from './livesnap-level.js';
-import { roomIndex, recordViews, snap, nativeSpelling, portableText, textSpelling, coord, writeNumber, scalars, entityNumber, invalidState, enums, objectTypes, enumIndex, enumKey, gameGlobals, decodeNativeText, encodeNativeText, nativeLevel, transferLevel } from './livesnap-state.js';
+import { roomIndex, recordViews, snap, nativeSpelling, portableText, textLabel, textSpelling, coord, writeNumber, scalars, entityNumber, invalidState, enums, objectTypes, enumIndex, enumKey, gameGlobals, decodeNativeText, encodeNativeText, nativeLevel, transferLevel } from './livesnap-state.js';
 
 const losses = ['none', 'other', 'dropped', 'stolen', 'destroyed'];
 const speeds = ['normal', 'slowed', 'fast'];
@@ -46,14 +46,14 @@ function index(labels, value) {
     return i;
 }
 function unsupported(name) { throw Error('Unsupported Livesnap ' + name); }
-export function nativeTextBytes(row, key, label, name, limit, fallback) {
+export function nativeTextBytes(row, key, name, limit, fallback) {
     if (!Object.hasOwn(row.extensions ?? {},key)) return;
-    const spelling = row.extensions[key];
+    const spelling = row.extensions[key], label = textLabel(key);
     if (name == null || !spelling || Object.keys(spelling).length !== 1) unsupported(label);
     return textSpelling(spelling.bytes,name,limit,fallback) ?? unsupported(label);
 }
-function givenNameSource(env, row, key, label) {
-    const raw = nativeTextBytes(row,key,label,row.extra.givenName,63);
+function givenNameSource(env, row, key) {
+    const raw = nativeTextBytes(row,key,row.extra.givenName,63);
     return raw && env.services.literal(raw);
 }
 function exportGivenName(env, row, pointer, key) {
@@ -131,7 +131,7 @@ function objectState(env, c, row, placement, writing, commandContext) {
         const named = extra.givenName != null;
         if (row.nameSource !== (named ? row.artifact ? 'artifact' : row.ghostly ? 'bones' : 'player' : 'none'))
             unsupported('object name source');
-        const rawNamePointer = givenNameSource(env,row,snap.objectBytes,'object name bytes');
+        const rawNamePointer = givenNameSource(env,row,snap.objectBytes);
         if(named || extra.associatedIdentity || extra.billingWeight || extra.attachedMonster){
             c.oextra=env.memory.calloc(1,env.ctypes.size('struct oextra'));
             if(extra.attachedMonster){
@@ -303,7 +303,7 @@ function monsterExtra(env,c,row,writing,allocate,commandContext){
     }
     const extra=row.extra;
     if(writing){
-        let source=givenNameSource(env,row,snap.monsterBytes,'monster name bytes');
+        let source=givenNameSource(env,row,snap.monsterBytes);
         if(!source && row.id===commandContext?.startingPet && extra.givenName?.includes('\uFFFD')){
             const G=gameGlobals(env), species=commandContext.startingPetSpecies;
             const name=species==='kitten' ? G('gc').catname
@@ -386,7 +386,7 @@ function monsterExtra(env,c,row,writing,allocate,commandContext){
             const player = customer ? env.memory.readString(gameGlobals(env)('svp').plname.address) : undefined;
             if(writing){
                 let bytes=nativeSpelling(r[name],player);
-                if(customer) bytes=nativeTextBytes(row,snap.customerBytes,'shop customer name bytes',r[name],p[f].length,bytes) ?? bytes;
+                if(customer) bytes=nativeTextBytes(row,snap.customerBytes,r[name],p[f].length,bytes) ?? bytes;
                 if(bytes.includes('\0'))invalidState(name);
                 if(bytes.length>=p[f].length)throw Error('Shopkeeper name too long');
                 env.memory.writeString(p[f].address,bytes);

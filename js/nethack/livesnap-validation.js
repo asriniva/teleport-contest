@@ -1,4 +1,4 @@
-import { signed64, snap, entityNumber, onMap, distinct, ruleset, defs, textSpelling, invalid, sameJson } from './livesnap-state.js';
+import { signed64, snap, entityNumber, onMap, distinct, ruleset, defs, textLabel, textSpelling, invalid, sameJson } from './livesnap-state.js';
 // Compile the assertions actually used by the version-1 interchange schema.
 // The supplied module catalogue extends object and monster enums by base type.
 import { directionBinding, viDirections, keypadDirections, wizardOptionFields, mapOptionFields } from './livesnap-options.js';
@@ -46,12 +46,8 @@ function validateMapDescriptions(data) {
 }
 
 const supported = new Set(Object.values(snap));
-const textLabels = new Map([
-    [snap.fruitBytes,'fruit name bytes'], [snap.wishBytes,'wish history bytes'],
-    [snap.killerBytes,'killer name bytes'], [snap.messageBytes,'message history bytes'],
-    [snap.annotationBytes,'level annotation bytes'], [snap.typeBytes,'object type name bytes'],
-    [snap.cemeteryBytes,'cemetery text bytes']
-]);
+const globalText = new Set([snap.fruitBytes, snap.wishBytes, snap.killerBytes,
+    snap.messageBytes, snap.annotationBytes, snap.typeBytes]);
 const flagOptions = new Map([
     [snap.configOptions,['configured options',['names'],{parsed:true,initial:true,messages:true}]],
     [snap.terrain,['terrain placement flags',['initialized','icedPools']]],
@@ -343,7 +339,7 @@ export function validateReferences(manifest,parts) {
         if(timer.kind==='level' && !onMap(timer.target.position))invalid('timer position '+timer.id);
     const overview=global.knowledge.levelOverview ?? {};
     function checkText(key,raw,part) {
-        const label=textLabels.get(key);
+        const label=textLabel(key);
         check(object(raw) && Object.keys(raw).length, label);
         const fruit=key===snap.fruitBytes;
         for (const [id,bytes] of Object.entries(raw)) {
@@ -416,7 +412,7 @@ export function validateReferences(manifest,parts) {
         case snap.saddleHistory:
         case snap.objectBytes:
             if (entities?.objects?.[owner.id]!==owner)
-                invalid(key===snap.saddleHistory?'saddle carrier history owner':'object name bytes owner');
+                invalid(textLabel(key)+' owner');
             return;
         case snap.customerBytes:
         case snap.monsterBytes:
@@ -442,7 +438,7 @@ export function validateReferences(manifest,parts) {
         checkGlobal(key,state);
     }
     function checkGlobal(key,state) {
-        if (textLabels.has(key)) return checkText(key,state,global);
+        if (globalText.has(key)) return checkText(key,state,global);
         if (key===snap.pendingRegions) return validatePendingRegions(state);
         if (key===snap.alignmentCache) {
             const context=global.commandContext;

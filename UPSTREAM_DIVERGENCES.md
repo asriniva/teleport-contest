@@ -1,5 +1,47 @@
 ## Active Phase II profile and validation
 
+### Reuse verified Undo branches across repeated level changes
+
+In phase2-adapter.mjs a verified, unwound branch boundary can now use
+the same private replay capture as a rewound level departure. A committed
+branch mark must already exist there and the nearest usable replay point
+must be at least 64 input bytes behind it. Previously each return could
+restart before 123 Base or 251 Quendor inputs in the local case below.
+The first trip still uses ordinary replay. The checkpoint is optional,
+shares the existing budget, and may displace later replay points. It
+does not prevent a level write from invalidating native commands.
+
+In js/nethack/livesnap-{state,validation,entities,context}.js, derive
+native text diagnostic labels from the corresponding extension keys
+instead of repeating the spellings in the validator and its callers.
+The cemetery extension still dispatches through its level or global
+owner check. Other global text extensions retain their explicit allowlist.
+The wire format and text limits are unchanged.
+
+Local Node 25.6.0 on Darwin with a 768 MiB heap. A scratch harness loaded
+the example saves with history limit 250, issued 251 redraws, then
+repeated a 16-command trip to levels 2 and 3 with counted Undo and
+alternating Redo. All 25 trips per game matched the first trip's
+observations and the navigation screens. Separate six-trip runs matched
+full exports after allowing the one expected Undo conduct increment.
+With other tests running, the same 25-trip Quendor workload against
+the previous adapter and this one took 89.3 and 35.9 seconds respectively.
+Peak RSS was 1,038 and 1,034 MiB. Both exceed 1 GiB. Timing and memory
+vary with load and collection. This local case demonstrates repeated
+work and a remaining memory risk, not a cause established by judge logs.
+
+Undo, command retry, LiveSnap and the worked example passed. The metadata
+check detected a stale line number for types in livesnap-validation.js.
+Regenerating docs/runtime-environment/runtime-metadata-inventory.json
+changed only 265 to 261 and the check passed. Scratch comparisons passed
+28 branch trials and 176 restore checks. Five traces from the inherited
+contest-patched Darwin C recorder matched 5,402 observations with 60
+navigation actions and 12 fresh imports. This is local coverage, not
+pristine upstream C equivalence or a Linux judge result. No recorder
+or kit changes. The public result checked here still grades e95f2159 at
+81.64/100, down from 84.53 on d192535d, with Undo at 12.34/25 and
+LiveSnap at 19.86/25. Delta remains well above the full-credit threshold.
+
 ### Reuse serialized launch settings across Undo checkpoints
 
 In phase2-adapter.mjs, capturePoint now uses a session-local WeakMap
