@@ -1,5 +1,27 @@
 ## Active Phase II profile and validation
 
+### Shared hero and species conversions
+
+The workspace js/nethack/livesnap-hero.js now uses one checked loop
+for live and saved human attributes. Hero choices reuse the index and
+label checks in livesnap-entities.js. An unknown native choice now fails
+on export and diagnostics for invalid choices and backup attributes can
+differ. In livesnap-context.js and livesnap-entities.js, warning masks
+and migrating objects use the same species trait conversion. The v1
+trait bits all fit in the low 32 bits. Empty warnings remain omitted.
+This removes duplicated conversions without changing the wire format,
+recorder, pristine C sources, dependencies, kit or defaults.
+
+The Undo, command retry, LiveSnap and metadata inventory suites passed.
+Local checks covered all 512 trait subsets, warning state across Undo,
+and seven transformed heroes through both fresh import and counted
+Undo followed by further play. The worked example, 28 branches, 176
+revisits and 2,720 randomized history operations passed. Five inherited
+contest-patched Darwin C recordings matched 5,402 observations across
+60 JS history actions and 12 fresh imports. The latest public result
+checked was 81.64/100 on e95f2159, down from 84.53 on d192535d.
+Private failures remain unresolved and the delta exceeds full credit.
+
 ### Checkpoint before the first map cursor tip
 
 In the workspace phase2-adapter.mjs, Base periodic capture now treats
