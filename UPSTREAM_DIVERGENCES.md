@@ -1,5 +1,37 @@
 ## Active Phase II profile and validation
 
+### Smaller heap copies for retained Undo moves
+
+In the workspace js/nethack/command-checkpoint.js, changed spans of
+an existing heap snapshot now split down to 2 KiB instead of 4 KiB.
+This reduces the unchanged data copied around scattered writes.
+New ranges still copy together and unchanged spans still share storage.
+scripts/test-phase2-command-retry.mjs now checks writes straddling a
+2 KiB edge and verifies that restoring either side reuses its version.
+No change to the portable LiveSnap format, recorder, C or build.
+
+On Node 25.6 Darwin arm64, after 251 redraws and 250 mixed moves with
+history limit 250, a full Undo and Redo matched f3b75408 at both
+destinations and all three exports per game. Counting distinct buffers
+in the captured heap ranges, Base fell from 5,582,224 to 3,968,400
+bytes and Quendor from 8,696,560 to 5,442,288. This excludes process
+overhead. Span references rose from 6,565 to 9,892 and from 28,200
+to 40,421 respectively.
+
+A separate interleaved comparison matched 36 rounds per game of
+16 redraws, search, counted Undo and Redo and the final saves.
+Forward p95 thread CPU time in milliseconds changed from 3.114 to
+3.032 for Base and from 5.233 to 5.241 for Quendor. No consistent
+speed gain or hosted score change established.
+
+Undo, command retry, inventory and worked example checks passed.
+Local probes passed 2,000 random heap cases across Node Buffer and
+the fallback word comparison, 3,960 randomized history sequences
+of commands or navigation at a six-move limit, 28 branch comparisons
+and 176 revisits. Five runs matched 5,402 observations from the
+inherited contest-patched Darwin C recorder, distinct from pristine
+upstream, with 60 history actions and 12 fresh imports.
+
 ### LiveSnap custom glyph import
 
 In js/nethack/livesnap-custom-glyphs.js, the workspace importer now

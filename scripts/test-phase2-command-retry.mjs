@@ -319,7 +319,7 @@ const heap=env.memory, blockSize=65536, addr=heap.malloc(blockSize);
     const prior=heap.HEAPU8.slice(addr,end), undo=captureCommand(program);
     const arena=env.transport.commandLiteralArena();
     const base=addr<arena.base?0:arena.base+arena.capacity;
-    const edge=base+(Math.floor((addr-base)/4096)+1)*4096;
+    const edge=base+(Math.floor((addr-base)/2048)+1)*2048;
     const page=()=>{
         let end=base;
         return heap.commandPages[base?'after':'before'].find(span=>(end+=span.length)>edge);
@@ -329,7 +329,7 @@ const heap=env.memory, blockSize=65536, addr=heap.malloc(blockSize);
     const changed=heap.HEAPU8.slice(addr,end), redo=captureCommand(program);
     const changedPage=page();
     assert.notEqual(originalPage,changedPage);
-    assert.ok(changedPage.length<=4096);
+    assert.ok(changedPage.length<=2048);
     for(const [restore,expected,saved] of [[undo,prior,originalPage],[redo,changed,changedPage],[undo,prior,originalPage]]){
         assert.ok(restore());
         assert.deepEqual(heap.HEAPU8.slice(addr,end),expected);
