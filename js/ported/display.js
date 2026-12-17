@@ -1390,20 +1390,9 @@ export function newsym(x, y)
          * They are dependent on the position being out of sight.
          */
         } else {
-            let glyph = C.display_read_rm_glyph(lev);
-            const offset = C.GLYPH_CMAP_A_OFF - C.S_ndoor;
-            const corridor = glyph === offset + C.S_litcorr && C.display_read_rm_typ(lev) === C.CORR;
-            const room = glyph === offset + C.S_room && C.display_read_rm_typ(lev) === C.ROOM;
-            if (corridor || room) {
-                const level = C.display_address_dgn_topology_d_rogue_level(C.display_address_instance_globals_saved_d_dungeon_topology(C.svd));
-                const rogue = (C.display_read_d_level_dlevel(level) || C.display_read_d_level_dnum(level))
-                    && C.on_level(C.display_address_you_uz(C.u), level);
-                const wasLit = C.field(lev, "rm", "waslit").value;
-                if (rogue ? corridor || !wasLit : !wasLit || (C.display_read_flag_dark_room(C.flags) && C.display_read_instance_flags_wc_color(C.iflags))) {
-                    glyph = corridor ? offset + C.S_corr : rogue ? C.GLYPH_CMAP_STONE_OFF : offset + C.S_darkroom;
-                    C.field(lev, "rm", "glyph").value = glyph;
-                }
-            }
+            const old = C.display_read_rm_glyph(lev);
+            const glyph = C.rememberedTerrain(lev, old, C.field(lev, "rm", "waslit").value);
+            if (old !== glyph) C.field(lev, "rm", "glyph").value = glyph;
             show_glyph(x, y, glyph);
         }
     }
@@ -1953,22 +1942,7 @@ export function docrt_flags(refresh_flags)
         // or zero when the glyph already matches the blank buffer.
         const redraw = { __proto__: null, cleared: !nocls && !C.readInt8At(C.staticAddress("cls.in_cls")) };
         if (Number(!(nocls))) cls();
-        const reflect = C.extensionReflection, isok = C.isok;
-        const buffer = C.display_address_instance_globals_g_gbuf(C.gg), stride = C.sizes["gbuf_entry"];
-        /* Only monster glyphs can change appearance with location during this pass. */
-        const map = C.display_address_dlevel_t_locations(C.display_address_instance_globals_saved_l_level(C.svl));
-        const size = C.sizes["struct rm"];
-        if (!drawingSuspended()) for (let x = 1; x < 80; x++) {
-            let cell = map + x * 21 * size;
-            for (let y = 0; y < 21; y++, cell += size) {
-                const glyph = C.readInt32At(cell); // struct rm starts with int glyph.
-                const shown = reflect?.(x,y,glyph) ?? glyph;
-                // After cls every destination is blank and every row is already dirty.
-                const source = redraw[shown];
-                if (!redraw.cleared || source === undefined) show_glyph(x, y, shown, redraw);
-                else if (isok(x,y) && source) C.copy(buffer + (y * 80 + x) * stride, source, stride);
-            }
-        }
+        if (!drawingSuspended()) C.redrawMemory(redraw, show_glyph);
         /* see what is to be seen */
         C.vision_recalc(0);
         /* overlay with monsters */

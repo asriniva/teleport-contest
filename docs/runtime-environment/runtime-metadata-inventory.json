@@ -1378,7 +1378,7 @@
     },
     {
       "file": "js/nethack/bindings/display.js",
-      "sha256": "41c1e7bca5b356ae4b6d8b8ccc6439f81e60206b8b50eea60a57becbd5053356"
+      "sha256": "67a8affafc3c47a7e1c79dd1df141f765076a7cdca9d63787ec76052a5a60bb6"
     },
     {
       "file": "js/nethack/bindings/do.js",
