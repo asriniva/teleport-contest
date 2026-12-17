@@ -534,7 +534,12 @@ function installScripts(env, global) {
         if (global.scriptState.data.questTextLoaded)
             check(env.resolve('load_questtext')(0),'quest text unavailable');
         const slots=gameGlobals(env)('gl').luathemes;
-        Object.values(global.dungeon.dungeons).sort((a,b)=>a.ledgerStart-b.ledgerStart).forEach((d,i)=>{
+        // Display names can differ from the stable keys used in level addresses.
+        const {dungeons}=global.dungeon;
+        env.dungeonKeys=Object.keys(dungeons).sort((a,b)=>dungeons[a].ledgerStart-dungeons[b].ledgerStart);
+        env.dungeonKeys.forEach((key,i)=>{
+            check(ruleset.enums.dungeon.some(row=>row.key===key),'unknown dungeon '+key);
+            const d=dungeons[key];
             if (!d.themedRoomsAlignmentOrder) return;
             transport.scoped(()=>{
                 const sbi=transport.stackAlloc(16);

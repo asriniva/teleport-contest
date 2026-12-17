@@ -9,7 +9,7 @@ import layouts from '../wasm/tu-layouts.json' with {type:'json'};
 import { questTextLoaded } from './bindings/questpgr.js';
 import { transferHero } from './livesnap-hero.js';
 import { readCurrentLevel } from './livesnap-level.js';
-import { readEntities } from './livesnap-entities.js';
+import { levelAddress, readEntities } from './livesnap-entities.js';
 import { delayedShapeChanges,gameGlobals,readRng } from './livesnap-state.js';
 import { transferPlayer, transferWorld } from './livesnap-world.js';
 import { collectTimers, readQueues } from './livesnap-queues.js';
@@ -21,10 +21,8 @@ const defaultRuleset={name:'NetHack',variant:'upstream',version:'5.0.0'};
 const partRef=(id,format)=>({partId:id,format:'nethack-livesnap-'+format+'-1'});
 
 function collectLevel(env, levelOnly, emptyEntityExtras = levelOnly ? [] : undefined) {
-    const G=gameGlobals(env), u=G('u'), ledger=Number(env.resolve('ledger_no')(u.uz.address));
-    const levelId='level:'+ledger;
-    const identity={levelId,ledger,depth:Number(env.resolve('depth')(u.uz.address)),
-        dungeon:env.memory.readString(G('svd').dungeons[u.uz.dnum].dname.address)};
+    const {dnum,dlevel}=gameGlobals(env)('u').uz;
+    const identity=levelAddress(env,dnum,dlevel), {levelId}=identity;
     const level=readCurrentLevel(env,env.livesnapRuleset??defaultRuleset,identity,levelOnly), data=readEntities(env,levelId,{levelOnly,emptyEntityExtras});
     const descriptions=readMapDescriptions(env,levelId);
     if(descriptions)(level.extensions??={})[snap.descriptions]=descriptions;

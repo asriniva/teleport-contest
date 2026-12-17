@@ -69,9 +69,9 @@ function importGivenName(env, name, source) {
 }
 const arrivalFlags={doNotBreak:1024,doNotScatter:2048,toSpecies:4096,leftovers:8192};
 const transitBits={bubbleMoving:16,endgameFree:32,endgameMigrating:64,obliterate:128,stillArriving:256};
-function levelAddress(env,dnum,dlevel){
+export function levelAddress(env,dnum,dlevel){
     const d=gameGlobals(env)('svd').dungeons[dnum],ledger=d.ledger_start+dlevel;
-    return {levelId:'level:'+ledger,ledger,depth:d.depth_start+dlevel-1,dungeon:env.memory.readString(d.dname.address)};
+    return {levelId:'level:'+ledger,ledger,depth:d.depth_start+dlevel-1,dungeon:env.dungeonKeys?.[dnum]??env.memory.readString(d.dname.address)};
 }
 function migrateObject(env,c,p,writing){
     if(writing){

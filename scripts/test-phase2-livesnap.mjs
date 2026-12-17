@@ -2379,6 +2379,9 @@ assert.equal((await edited.session.step('.')).turn, edited.observation.turn+1);
 await edited.session.close();
 
 const scripted = structuredClone(base);
+const directory = scripted.game.parts.global.dungeon;
+directory.dungeons[directory.mainDungeon].displayName = 'The Depths';
+directory.dungeons[directory.minesDungeon].displayName = 'The Mines';
 scripted.game.parts.global.commandContext.repeatCommand = [{kind:'command',command:'name'}];
 const script = scripted.game.parts.global.scriptState.data;
 script.callbacks = {commandBefore:['tutorial command filter'], levelEnter:['tutorial enter'],
@@ -2386,7 +2389,10 @@ script.callbacks = {commandBefore:['tutorial command filter'], levelEnter:['tuto
 script.tutorialTransitionAvailable = false;
 const resumedScript = await importLivesnap(scripted);
 assert.deepEqual(resumedScript.observation.rng, []);
-const savedScript = (await resumedScript.session.exportLivesnap()).game.parts.global;
+const restoredParts = (await resumedScript.session.exportLivesnap()).game.parts;
+const savedScript = restoredParts.global;
+assert.deepEqual(savedScript.dungeon, directory);
+assert.equal(restoredParts[savedScript.hero.level].identity.dungeon, directory.mainDungeon);
 assert.deepEqual(savedScript.commandContext.repeatCommand, scripted.game.parts.global.commandContext.repeatCommand);
 assert.deepEqual(savedScript.scriptState.data, script);
 assert.deepEqual(savedScript.rng, scripted.game.parts.global.rng);
