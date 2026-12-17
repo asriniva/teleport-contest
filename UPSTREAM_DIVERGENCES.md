@@ -1,5 +1,67 @@
 ## Active Phase II profile and validation
 
+### Shared inactive documents for public saves and replay
+
+The workspace phase2-adapter.mjs now captures the current state separately
+from inactive level documents for both public exports and internal replay.
+Two multilevel exports could previously exceed the 12 Mi code-unit text
+budget even when almost every level was identical. Re-exporting after
+Undo then required running gameplay again. Each cache now reuses inactive
+documents from its most recent insertion by source identity, or by equal
+JSON after a relaunch. The source is the actual resolved level passed by
+the serializer, including any changed region attachment. Level departures
+must continue to replace those documents. Public entries contain JSON
+and each read parses fresh objects. Private points keep parsed documents
+for validation and restoration. The caches do not share mutable objects.
+An ambiguous native text character on an inactive level still prevents
+private capture. Public data remains available.
+
+The same retained-size calculation charges a shared document once per
+cache. Both budgets remain 12 Mi code units and portable replay still has
+at most seven points. New departures keep earlier points. An export at
+the history floor can keep later points. The adapter now inserts the new
+point in order before eviction, dropping old points first for public
+exports and considering gaps between periodic captures. This replaces
+the previous separate two-point retention checks. Rebuilding a private
+checkpoint from a public boundary takes a separate capture. Cache eviction
+or failure to capture can still require gameplay replay. These estimates
+do not impose a process memory limit. The schema, public API, native code,
+build configuration and history limit are unchanged.
+
+scripts/test-phase2-livesnap.mjs now changes rooms and terrain in returned
+inactive documents and checks fresh exports before and after Undo and
+Redo. Separate comparisons against f102165c matched all 24 SHA-256 pairs
+of full JSON saves and observations in Base and Quendor at depths 33–48
+and during subsequent navigation, branching and travel. Both versions
+also preserved the original export after caller edits. In additional
+tests, 28 paired branches matched direct play after accounting for branch
+conduct, with 168 navigation checks. Repeated navigation across 176
+previously exported boundaries preserved screens and saves. Three inherited
+contest-patched Darwin C recordings matched 3,876 screens, including
+animations and RNG, with 95 navigation checks and 19 fresh imports.
+Those recordings use a modified reference distinct from pristine C.
+
+In four offline single-CPU arm64 Linux runs with Node 25.6 and a 1 GiB
+worker limit, the Quendor level-history route through depth 48 retained
+equal exports at all four Undo and Redo pairs. Combined navigation plus
+export took 9.30–12.95 seconds here versus 20.33–26.48 on the parent.
+The measured route including forward commands took 34.07–51.30 seconds
+here versus 78.04–78.47 previously. Host load differed between runs.
+Redo plus export sometimes became slower, up to 3.86 seconds, as command
+replay can move to the next input after a cached export. No memory kills
+occurred. Under concurrent load on Darwin, timing ranges overlapped and
+one full route was slower than both parent runs. Twenty repeated exports
+of one level took 1.35–1.39 seconds versus 1.99–2.04 on the parent.
+These timings do not establish private judge performance.
+
+After the other tests exited, a final parent-first Linux comparison
+reduced the full route from 30.439 to 29.184 seconds and navigation
+plus export from 9.415 to 7.917 seconds. Undo with export took 30–68 ms
+versus 103–2,228 ms. All four Redo operations with export became slower.
+Both runs finished without memory kills. The Undo, LiveSnap, extensions,
+extension relaunch and command retry suites, worked example and runtime
+metadata inventory passed.
+
 ### Alternating callback scans during Undo
 
 In the workspace js/nethack/extension-callback-history.js, shareScan now
