@@ -591,8 +591,7 @@ export function map_location(x, y, show)
             const terrain = C.display_read_rm_typ(lev);
             if ((terrain === C.CORR || terrain === C.ICE || terrain === C.ROOM)
                 && (ml_ep = C.engr_at(x, y)) && C.field(ml_ep, "engr", "erevealed").value
-                && !(C.is_pool(x, y) && !C.field(C.u, "you", "uinwater").value)
-                && C.display_read_rm_typ(lev) !== C.LAVAPOOL && C.display_read_rm_typ(lev) !== C.LAVAWALL)
+                && !(C.is_pool(x, y) && !C.field(C.u, "you", "uinwater").value))
                 map_engraving(ml_ep, show);
             else map_background(x, y, show);
         }
@@ -1950,9 +1949,12 @@ export function docrt_flags(refresh_flags)
      *      + fills the physical screen with the symbol for rock
      *      + clears the glyph buffer
      */
-        const redraw = { appearances: Object.create(null), cleared: !nocls && !C.readInt8At(C.staticAddress("cls.in_cls")) };
+        // A partial redraw caches appearances. After a clear, cache the completed cell address
+        // or zero when the glyph already matches the blank buffer.
+        const redraw = { __proto__: null, cleared: !nocls && !C.readInt8At(C.staticAddress("cls.in_cls")) };
         if (Number(!(nocls))) cls();
-        const reflect = C.extensionReflection;
+        const reflect = C.extensionReflection, isok = C.isok;
+        const buffer = C.display_address_instance_globals_g_gbuf(C.gg), stride = C.sizes["gbuf_entry"];
         /* Only monster glyphs can change appearance with location during this pass. */
         const map = C.display_address_dlevel_t_locations(C.display_address_instance_globals_saved_l_level(C.svl));
         const size = C.sizes["struct rm"];
@@ -1961,8 +1963,10 @@ export function docrt_flags(refresh_flags)
             for (let y = 0; y < 21; y++, cell += size) {
                 const glyph = C.readInt32At(cell); // struct rm starts with int glyph.
                 const shown = reflect?.(x,y,glyph) ?? glyph;
-                if (!redraw.blankMatches || shown !== C.GLYPH_UNEXPLORED_OFF)
-                    show_glyph(x, y, shown, redraw);
+                // After cls every destination is blank and every row is already dirty.
+                const source = redraw[shown];
+                if (!redraw.cleared || source === undefined) show_glyph(x, y, shown, redraw);
+                else if (isok(x,y) && source) C.copy(buffer + (y * 80 + x) * stride, source, stride);
             }
         }
         /* see what is to be seen */
@@ -2149,8 +2153,7 @@ export function show_glyph(x, y, glyph, redraw = undefined)
     /*
      * Check for bad positions and glyphs.
      */
-    // The full redraw visits only playable coordinates.
-    if (!redraw && !C.isok(x, y)) {
+    if (Number(!(C.isok(x, y)))) {
         let text = C.literal("");
         let offset = C.i32((-1));
         /* column 0 is invalid, but it's often used as a flag, so ignore it */
@@ -2254,21 +2257,11 @@ export function show_glyph(x, y, glyph, redraw = undefined)
     /* without UNBUFFERED_GLYPHINFO defined the glyphinfo values are buffered
        alongside the glyphs themselves for better performance, increased
        buffer size */
-    let appearance = redraw?.appearances[glyph];
-    if (!appearance) {
-        appearance = glyphAppearance(x, y, glyph, 0);
-        if (redraw && !monsterGlyph(glyph)) redraw.appearances[glyph] = appearance;
-    }
+    const appearance = redraw?.[glyph] ?? glyphAppearance(x, y, glyph, 0);
     const cell = C.display_address_instance_globals_g_gbuf(C.gg)
         + (y * 80 + x) * C.sizes["gbuf_entry"];
-    // cls() gave every cell the same starting bytes and marked every row dirty.
-    if (redraw?.cleared && redraw.appearances[glyph]) {
-        if (appearance.bufferedCell !== undefined) {
-            C.copy(cell, appearance.bufferedCell, C.sizes["gbuf_entry"]);
-            return;
-        }
-        appearance.bufferedCell = cell;
-    }
+    if (redraw && !monsterGlyph(glyph))
+        redraw[glyph] = redraw.cleared ? cell : appearance;
     const previous = C.display_address_gbuf_entry_glyphinfo(cell);
     const oldGlyph = C.display_read_glyphinfo_glyph(previous);
     if (C.display_read_accessibility_data_glyph_updates(C.a11y)
@@ -2316,9 +2309,9 @@ export function show_glyph(x, y, glyph, redraw = undefined)
         const last = C.display_address_instance_globals_g_gbuf_stop(C.gg) + y * 2;
         if (C.readInt16At(first) > x) C.writeInt16At(first, x);
         if (C.readInt16At(last) < x) C.writeInt16At(last, x);
-    } else if (redraw?.cleared && glyph === C.GLYPH_UNEXPLORED_OFF) {
-        // Each remaining untouched cell still contains the identical cleared entry.
-        redraw.blankMatches = true;
+    } else if (redraw?.cleared) {
+        // Unchanged cells already match the blank entry.
+        redraw[glyph] = 0;
     }
     if (announce) {
         const stackFrame = C.stackSave();
