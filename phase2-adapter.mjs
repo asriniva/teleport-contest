@@ -370,13 +370,14 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             const booleanOptions = env.booleanOptionValues(), size = snapshot.size + disk.length + (optionsFile?.byteLength ?? 0) + bindingSize + lightState.byteLength + (utf8Shadow?.byteLength ?? 0) + booleanOptions.length;
             if (size > exportBudget) return;
             if (snapshot.text.includes('\uFFFD')) {
-                // History preserves native bytes, and staged messages duplicate its pending line.
-                const {global, presentation} = readPoint(snapshot, true).game.parts;
-                const state = global.extensions?.[snap.modules]?.moduleState;
-                const staged = presentation?.messageWindow?.stagedMessages;
-                const nativeText = JSON.stringify(record.game, (key, value) =>
-                    value === state || value === global.history || value === staged ? undefined : value);
-                if (nativeText.includes('\uFFFD')) return;
+                // Only inactive levels and config are shared. Strip the byte-preserving
+                // history, its staged copy and module-owned text from this temporary parse.
+                const {game} = readPoint(snapshot, true);
+                const {global, presentation} = game.parts;
+                delete global.history;
+                delete global.extensions?.[snap.modules]?.moduleState;
+                delete presentation?.messageWindow?.stagedMessages;
+                if (JSON.stringify(game).includes('\uFFFD')) return;
             }
             // Keep private saves serialized until a rewind actually uses them.
             const extras = {messageWriteSlot:messageHistoryWriteSlot(env), utf8Shadow, mapClip:captureMapClip(env),

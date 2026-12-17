@@ -1,5 +1,36 @@
 ## Active Phase II profile and validation
 
+### Keep Undo checkpoints with byte-preserving history
+
+In the workspace phase2-adapter.mjs, rememberReplayPoint now checks
+the game returned by readPoint for ambiguous replacement characters.
+The deferred parsing change in c794cd8d left an out-of-scope record
+reference. Optional capture caught the resulting ReferenceError and
+silently dropped these checkpoints. The check removes history, staged
+messages and module state from a temporary parse before scanning the
+remaining native text. These sections already preserve bytes or hold
+module-owned text. The shared inactive levels and config remain
+untouched. Ambiguous native item names still require ordinary replay.
+No wire, kit, recorder, pristine upstream C or default changes.
+
+A local instrumented run of the two Quendor raw-text cases in
+scripts/test-phase2-undo.mjs found five reference errors on d3d64e47.
+The fix allowed two loads for pending message text, skipped the item
+name checkpoint and matched the prior observation digest. Adding 197
+redraws before the message removed 418 repeated native input reads
+across two restores with the same observations. A module state string
+containing U+FFFD also survived export, level travel, Undo, Redo,
+a second Undo and branching. These probes do not establish a timing
+gain or identify the private judge failures.
+
+The worked example, Undo, command retry, LiveSnap, symbol options,
+metadata inventory, 2,720 randomized history operations, 28 branches
+and 176 revisits passed. Five inherited contest-patched Darwin C
+recordings matched 5,402 observations with 60 JS history actions
+and 12 fresh imports. The last published grade checked was 81.64/100
+on e95f2159, down from 84.53 on d192535d. Delta remains above the
+full-credit threshold.
+
 ### Shared hero and species conversions
 
 The workspace js/nethack/livesnap-hero.js now uses one checked loop
