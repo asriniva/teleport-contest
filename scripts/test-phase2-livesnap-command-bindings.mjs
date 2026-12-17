@@ -25,6 +25,15 @@ assert.deepEqual(options().commandAutocompletions,[{command:'version'}]);
 assert.equal(gameGlobals(env)('gc').Cmd.spkeys[1],120);
 assert.equal(env.resolve('map_menu_cmd')(126),62);
 const old=captureCommand(program), bind=(key,command)=>env.resolve('bind_key')(key,env.services.literal(command),1);
+// A layout can change which key owns a backup without changing the command pointer.
+{
+    const saved=undoKeyBindings(env);
+    const key=env.requireGlobal('cmd.reset_commands.back_dir_key');
+    env.memory.HEAPU8[key]^=1;
+    assert.throws(()=>undoKeyBindings(env,saved),/changed command binding/);
+    assert.ok(old());
+    undoKeyBindings(env,saved);
+}
 // An occupied slot can change commands or parameters without moving in the list.
 for(const command of ['search','toggle(showexp)']){
     bind(126,'toggle(time)');

@@ -1,5 +1,32 @@
 ## Active Phase II profile and validation
 
+### Checking movement backup keys during Undo
+
+The workspace js/nethack/livesnap-options.js now includes all 24
+back_dir_key bytes alongside the command indices in the private Undo
+checkpoint comparison. A layout mismatch can otherwise pass when
+the commands match, and reset_commands later restores them to the
+wrong keys. A mismatch uses the adapter's existing replay fallback,
+which may cost more time. The public LiveSnap format is unchanged.
+The binding list visitor now identifies aliases for both export and
+restore. Empty and occupied backups use the same row builder as other
+covered keys.
+
+The new case in scripts/test-phase2-livesnap-command-bindings.mjs
+changes one backup key in isolation. It failed on dd2d5417. This is a
+synthetic mismatch. Its frequency in ordinary play is unknown.
+The last hosted result checked was d192535d at 84.53/100, down from
+92.23 at bbab9a3c. Undo dropped from 43 to 33 passing cases out of
+64 and LiveSnap from 144 to 140 out of 161. The published aggregates
+do not establish why these cases failed or how this change scores.
+
+The regression now passes along with the command binding, Undo,
+command retry, LiveSnap and worked example suites. Local branch tests
+passed 28 comparisons and 176 revisits. Five recordings from the
+inherited contest-patched Darwin C recorder, distinct from pristine
+upstream, matched 5,402 observations with 60 history actions and 12
+fresh imports. No C sources or build settings changed.
+
 ### Sharing the first pointer-free glyph table during Undo
 
 In the workspace js/nethack/glyphs.js, the first completed glyph cache
