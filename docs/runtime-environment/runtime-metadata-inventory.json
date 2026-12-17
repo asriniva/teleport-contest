@@ -1067,7 +1067,7 @@
     },
     {
       "file": "js/nethack/bindings/wintty.js",
-      "line": 35,
+      "line": 28,
       "name": "primitive"
     },
     {
@@ -1802,7 +1802,7 @@
     },
     {
       "file": "js/nethack/bindings/wintty.js",
-      "sha256": "26ac2510144bb41189c151df48259643c96cd97379c7f2c823a7fc95f70e33e9"
+      "sha256": "fe0929ca36201b40710d230beedad17da3020b460e404969aabbffe252d47c7e"
     },
     {
       "file": "js/nethack/bindings/wizard.js",

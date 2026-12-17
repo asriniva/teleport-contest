@@ -1,5 +1,39 @@
 ## Active Phase II profile and validation
 
+### Reuse Phase I terminal argument handling
+
+In js/nethack/bindings/wintty.js the workspace returns to the Phase I
+memoizer and argument dispatcher. The memoizer caches even undefined
+results. Integer arguments for winid, int and coordxy use the existing
+canonical type conversion instead of a second numeric shortcut. Pointer
+and array arguments keep their original path. The runtime metadata
+inventory records the changed hash and declaration location. The glyph
+reader experiment was discarded because it increased the Phase I delta.
+
+The WINTTY context and inventory checks passed. On Darwin Node 25.6,
+two runs each per revision and per game used 251 warmup redraws followed
+by 46 rounds of 16 redraws, search, counted Undo and Redo at limit 250.
+All forward observation digests matched 935a89a6 and each navigation
+restored the expected observation. Base capture p95 thread user CPU was
+2.64–2.70 ms before and 2.65–2.68 after. Quendor was 4.52–4.75 before
+and 4.35–5.10 after. The ranges overlap and no timing gain is established.
+
+Twelve count and keypad recordings from the inherited contest-patched
+Darwin C recorder diverged at the version page showing /dev/random.
+The submitted profile continues to show /dev/urandom. Matching the
+Darwin device in a temporary local probe gave 1,008 matching observations.
+Six Ctrl-P rebindings matched 192 observations in the submitted profile.
+Interleaved Undo, cancellation and Redo checks passed at 230 navigation
+boundaries. Neither pristine upstream nor the patched C recorder changed.
+
+The full Undo, Livesnap, Livesnap menu options and worked example suites
+passed. Supplemental checks included ten binding configurations through
+fresh import and 55 paired branching rounds each on Base and Quendor.
+The last public revision checked was bbab9a3c, down from 92.615 to
+92.226 correctness, including 43 of 64 Undo cases and 144 of 161 Livesnap
+cases. The failing inputs remain unknown. These local checks do not
+establish a leaderboard improvement.
+
 ### Tutorial pet loss and suspended references
 
 On 374aa68c a Knight could lose a mounted pony in either tutorial
