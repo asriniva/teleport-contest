@@ -246,7 +246,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
 
     // A repeated history command has the same editor frames at the same history
     // point. Keep the current runtime parked until the input follows or leaves it.
-    let editorFrames, tipCounts, parked = false;
+    let editorFrames, parked = false;
     let replayPoints = [], nextDeparture = 0, nextPeriodic;
     // Charge a shared config or level document once, including after a checkpoint is evicted.
     const sharedSizes = new WeakMap(), privateLevelSchemas = new WeakMap();
@@ -564,14 +564,14 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     }
 
     const startsCount = (point, key) => point.options.numberPad ? key === 'n' : /^[0-9]$/.test(key);
-    function controlUndo(key, savedCount = false) {
+    function controlUndo(key) {
         if (position < 0) return 0;
         const point = history[position];
         const { enabled, numberPad, swapYZ } = point.options;
         if (!enabled || key !== (swapYZ ? '\x19' : '\x1a')) return 0;
         if (phase === 'command') return 1;
         if (parked ? !parked.some(entry => entry.text.endsWith(key))
-            : !savedCount && !opened?.program.environment.resumeCountInput) return 0;
+            : !opened?.program.environment.resumeCountInput) return 0;
         const prefix = keys.slice(point.end);
         if (numberPad && prefix === 'n') return 1;
         const match = (numberPad ? /^n([0-9]+)$/ : /^([0-9]+)$/).exec(prefix);
@@ -986,16 +986,9 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         const point = history[position], rng = env.state('rnd').rng_call_count;
         const unchanged = !preview && phase === 'prompt' && turn === point?.turn
             && !bytes?.length && !animationFrames.length && rng === point.rng;
-        if (unchanged && position === history.length - 1 && branchStart === null
-            && point.options.enabled && env.resumeCountInput && retry && retryOffset === point.end
-            && extensionIndex === retryExtensionIndex && (!storage || (files ??= snapshotFiles()) === point.files)) {
-            const prefix = keys.slice(point.end), last = extensionCalls[extensionIndex - 1];
-            if ((point.options.numberPad ? /^n[0-9]{0,9}$/ : /^[0-9]{1,9}$/).test(prefix)) {
-                if (tipCounts?.point !== point || tipCounts.scope !== moduleScope || tipCounts.index !== extensionIndex || tipCounts.last !== last)
-                    tipCounts = {point, scope:moduleScope, index:extensionIndex, last, frames:new Map()};
-                if (tipCounts.frames.size < 16) tipCounts.frames.set(prefix, frame);
-            }
-        }
+        // A first counted Undo can be repeated after Redo, just like an editor opened after navigation.
+        if (unchanged && !editorFrames && point.options.enabled && env.resumeCountInput
+            && keys.length === point.end + 1 && startsCount(point, keys[point.end])) editorFrames = [];
         if (editorFrames) {
             const length = keys.length - point.end;
             if (unchanged && length === editorFrames.length + 1 && length <= 20
@@ -1005,7 +998,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             else editorFrames = undefined;
         }
         if (phase === 'command') {
-            tipCounts = undefined;
+            editorFrames = undefined;
             if (branchStart !== null) {
                 nextDeparture = branchStart;
                 if (replayPoints[0]?.prefix.length > branchStart) {
@@ -1060,20 +1053,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 if (typeof key !== 'string' || key.length !== 1) throw TypeError('Expected one key');
                 // Dismissing a post-cancel message can replay the same move.
                 if (phase === 'command') cancelled = false;
-                // A repeated count at the same tip can navigate without materializing the discarded command.
                 const tip = history[position];
-                let savedCount = false;
-                if (tipCounts && tipCounts.point === tip && position === history.length - 1 && tipCounts.scope === moduleScope
-                    && tipCounts.last === extensionCalls[tipCounts.index - 1] && branchStart === null && !parked
-                    && checkedRead?.offset === tip.end) {
-                    const prefix = keys.slice(tip.end), frame = tipCounts.frames.get(prefix + key);
-                    if (frame) {
-                        keys += key;
-                        phase = 'prompt';
-                        return restoredObservation(tip, frame);
-                    }
-                    savedCount = tipCounts.frames.has(prefix);
-                }
                 if (pendingSpaces.length) {
                     const {wait, kind, group, predicted, read, observation, endgameMenu} = pendingSpaces[0];
                     const offset = keys.length - pendingSpaces.length, code = recorderKey(key.charCodeAt(0));
@@ -1148,7 +1128,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                     phase = 'prompt';
                 }
                 allowPreview = true;
-                const undo = controlUndo(key, savedCount);
+                const undo = controlUndo(key);
                 if (undo && position === 0 && phase === 'command') return restoredObservation(history[0]);
                 if (undo) {
                     if (phase === 'prompt' && !parked) rememberEditor(keys.slice(tip.end) + key, -undo);
@@ -1156,8 +1136,6 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 }
                 // Defer periodic saves while a count can still become Undo.
                 if (phase === 'command' && !(tip.options.enabled && startsCount(tip, key))) rememberReplayPoint({key});
-                // Replay the cached digits and the new key together only after ruling out Undo.
-                if (savedCount) phase = 'command';
                 if (phase === 'command' && position < history.length - 1) {
                     branchStart = keys.length;
                     if (extensionCalls.length) {
@@ -1266,7 +1244,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 checkpoint = saved = config = identities = callbackHistory = startupGlyphMemo = undefined;
                 conductMarks.clear();
                 extensionCalls.length = 0;
-                alternateRuntime = redoRuntime = redoScope = redoCalls = parked = editorFrames = tipCounts = undefined;
+                alternateRuntime = redoRuntime = redoScope = redoCalls = parked = editorFrames = undefined;
                 moduleScope = opened = knownSelection = preparedModules = pendingModuleRestore = launch = initialFiles = baseline = storage = files = retry = lastRead = checkedRead = undefined;
                 timeline = keys = '';
             }
