@@ -27,6 +27,15 @@ for (const corrupt of [
     corrupt(record.game);
     await assert.rejects(importLivesnap(record), /Invalid Livesnap/);
 }
+// JSON record equality for uniqueItems ignores property insertion order.
+for (const [key,row] of [
+    ['primarySymbolOverrides',{symbol:'S_room',codePoint:37}],
+    ['rogueCustomGlyphOverrides',{symbolSet:'foo',glyph:'g_room',codePoint:123,color:'red'}],
+]) {
+    const record = structuredClone(base);
+    record.game.parts.presentation.displayOptions[key] = [row,Object.fromEntries(Object.entries(row).reverse())];
+    await assert.rejects(importLivesnap(record), /Invalid Livesnap schema/);
+}
 // Monster and pet goals can be off-map, but must fit the native coordinate fields.
 {
     const record=structuredClone(base);
@@ -946,7 +955,7 @@ for (const field of ['weight', 'nutritionRemaining']) {
         monster.unmodeledState = residue;
         await assert.rejects(importLivesnap(record), /monster state bits/);
     }
-    for (const [placement, bits] of [['floor',1], ['floor',2], ['detached',0], ['deleted',0]]) {
+    for (const [placement, bits] of [['floor',1], ['floor',2], ['floor',4], ['floor',0x200], ['detached',0], ['deleted',0]]) {
         monster.placement = placement;
         monster.unmodeledState = {mstate:0x10000000 | bits};
         await assert.rejects(importLivesnap(record), /monster placement conflicts/);
@@ -2733,8 +2742,27 @@ for(const seed of [2026,2020]){
             assert.deepEqual(await resumed.step(key),await session.step(key));
         const after=await session.exportLivesnap();
         const {parts,manifest}=after.game;
-        if(seed===2026) assert.equal(parts.global.ordering.migratingMonsters.length,1);
-        else {
+        if(seed===2026) {
+            const global=structuredClone(parts.global);
+            assert.equal(global.ordering.migratingMonsters.length,1);
+            const migrant=global.entities.monsters[global.ordering.migratingMonsters[0]];
+            const save={...after,game:{...after.game,parts:{...parts,global}}};
+            for(const [placement,bits] of [['migrating',0],['migrating',6],['limbo',9]]) {
+                migrant.placement=placement;
+                migrant.unmodeledState={mstate:bits};
+                await assert.rejects(importLivesnap(save), /monster placement conflicts/);
+            }
+            // m_into_limbo retains MON_OFFMAP alongside MON_MIGRATING and MON_LIMBO.
+            migrant.placement='limbo';
+            migrant.unmodeledState={mstate:13};
+            const {session:copy}=await importLivesnap(save);
+            try {
+                for(const keys of ['\x12','\x1a','#redo\n']) {
+                    await advance(copy,keys);
+                    assert.deepEqual((await copy.exportLivesnap()).game.parts.global.entities.monsters[migrant.id],migrant);
+                }
+            } finally { await copy.close(); }
+        } else {
             // obfree gives the merged stack the ID of the 60 coins picked up.
             const id='object:572', gold=parts[manifest.currentLevel].entities.objects[id];
             assert.equal(gold.placement.kind,'monster-inventory');

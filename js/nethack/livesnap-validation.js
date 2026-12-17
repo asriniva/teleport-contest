@@ -69,7 +69,14 @@ export function equipmentFor(inventory,objects) {
 const jsonType=value=>value===null?'null':Array.isArray(value)?'array':typeof value;
 const groups=['object','monster','artifact'];
 const primitiveSets=Object.fromEntries(groups.map(group=>[group,new Set(defs['enum_'+group].enum)]));
-const canonical=value=>JSON.stringify(value,(_,v)=>jsonType(v)==='object' ? Object.fromEntries(Object.entries(v).sort(([a],[b])=>a.localeCompare(b))) : v);
+// Version 1 only marks arrays of strings and flat override records unique.
+// Serialize records in schema field order so input key order does not matter.
+function uniqueItems(item) {
+    const fields=defs[item.$ref?.split('/').at(-1)]?.properties;
+    if(!fields)return distinct;
+    const keys=Object.keys(fields);
+    return rows=>distinct(rows.map(row=>JSON.stringify(row,keys)));
+}
 function validArrayItems(values, check) {
     let previous;
     for (const value of values) {
@@ -115,14 +122,16 @@ function compile(types = []) {
         const match=value=>check(value);
         cache.set(node,match);
         const tests=[];
-        if(node.type==='integer'){
-            const min=node.minimum??-Infinity, max=node.maximum??Infinity;
-            tests.push(v=>Number.isInteger(v) && v>=min && v<=max);
-        }else if(node.type==='number')tests.push(Number.isFinite);
-        else if(node.type){
-            const types=Array.isArray(node.type)?node.type:[node.type];
-            tests.push(v=>types.includes(jsonType(v)) || (types.includes('integer') && Number.isInteger(v)));
-        }
+        // Version 1 uses single types. Every integer has both bounds and
+        // the only number schema is an unrestricted module JSON value.
+        const {type,minimum,maximum,minLength,maxLength}=node;
+        if(type==='integer')tests.push(v=>Number.isInteger(v) && v>=minimum && v<=maximum);
+        else if(type==='number')tests.push(Number.isFinite);
+        else if(type==='array'){
+            const item=validator(node.items), unique=node.uniqueItems && uniqueItems(node.items);
+            tests.push(v=>Array.isArray(v) && v.length>=(node.minItems??0) && v.length<=(node.maxItems??Infinity) &&
+                Object.keys(v).length===v.length && validArrayItems(v,item) && (!unique || unique(v)));
+        }else if(type)tests.push(v=>jsonType(v)===type);
         if(node.enum || own(node,'const')){
             const allowed=new Set(node.enum??[node.const]);
             for(const group of groups){
@@ -156,19 +165,14 @@ function compile(types = []) {
         }
         if(node.allOf)tests.push(...node.allOf.map(validator));
         if(node.if){const cond=validator(node.if),then=validator(node.then);tests.push(v=>!cond(v)||then(v));}
-        if(node.pattern){const re=new RegExp(node.pattern,'u');tests.push(v=>typeof v!=='string'||re.test(v));}
+        if(node.pattern){const re=new RegExp(node.pattern,'u');tests.push(v=>re.test(v));}
         const decimalMax=node['x-livesnap-maximum'];
         if(decimalMax!==undefined)tests.push(v=>v.length<decimalMax.length ||
             (v.length===decimalMax.length && v<=decimalMax));
-        if(node.minLength!==undefined||node.maxLength!==undefined)tests.push(v=>typeof v!=='string'||
-            ([...v].length>=(node.minLength??0) && [...v].length<=(node.maxLength??Infinity)));
-        if(node.type!=='integer' && (node.minimum!==undefined||node.maximum!==undefined))tests.push(v=>typeof v!=='number'||
-            (v>=(node.minimum??-Infinity) && v<=(node.maximum??Infinity)));
-        if(node.items || node.minItems!==undefined || node.maxItems!==undefined || node.uniqueItems){
-            const item=node.items?validator(node.items):()=>true;
-            tests.push(v=>!Array.isArray(v)||(v.length>=(node.minItems??0) && v.length<=(node.maxItems??Infinity) &&
-                Object.keys(v).length===v.length && validArrayItems(v,item) && (!node.uniqueItems || distinct(v.map(canonical)))));
-        }
+        if(minLength!==undefined || maxLength!==undefined)tests.push(v=>{
+            const length=[...v].length;
+            return length>=(minLength??0) && length<=(maxLength??Infinity);
+        });
         if(node.properties||node.additionalProperties!==undefined||node.required||node.propertyNames){
             const props=new Map(Object.entries(node.properties??{}).map(([k,s])=>[k,validator(s)]));
             const extra=typeof node.additionalProperties==='object'?validator(node.additionalProperties):()=>node.additionalProperties!==false;

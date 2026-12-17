@@ -489,7 +489,11 @@ function monsterState(env, c, row, writing, chainKind='floor', commandContext) {
         // monst.h reserves bits 0..9 and the three terrain-effect bits.
         if (residue && (Object.keys(residue).some(key=>key!=='mstate') || (raw & 0x700003ff)!==raw
             || ((raw^state)&0x1f0))) unsupported('monster state bits');
-        if (monsterPlacement(chainKind, raw, row.hitPoints) !== row.placement)
+        // The chain can hide a missing MON_MIGRATING or a spurious detach.
+        // MON_OFFMAP can legitimately survive displacement into limbo.
+        if (Boolean(raw & 4) !== migrating || (migrating && (raw & 2))
+            || ((raw & 0x200) && !row.statuses.vaultGuard)
+            || monsterPlacement(chainKind, raw, row.hitPoints) !== row.placement)
             unsupported('monster placement conflicts with state bits');
         c.mstate=BigInt(raw);
         c.migflags=row.speciesLeftovers?8192n:0n;

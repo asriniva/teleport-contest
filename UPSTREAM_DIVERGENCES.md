@@ -1,5 +1,35 @@
 ## Active Phase II profile and validation
 
+### Monster migration state and version 1 schema validation
+
+In js/nethack/livesnap-entities.js import checks MON_MIGRATING against
+typed placement independently of the native chain, rejects MON_DETACH
+on a migrant and reserves MON_PARKED for vault guards. The chain used to
+hide contradictory raw flags and export could lose them. MON_OFFMAP can
+still coexist with migration, including limbo as described in FIELDS.md.
+These checks do not establish that every possible native state is reachable.
+
+In js/nethack/livesnap-validation.js the compiler uses the supplied v1
+schema's single types, bounded integers and typed arrays. Unique strings
+use set membership directly. The two flat override record types use schema
+field order for equality. Recheck these assumptions if the kit introduces
+union types, unbounded integers, untyped assertions, nested unique records
+or additional numeric ranges. No kit or C sources changed.
+
+scripts/test-phase2-livesnap.mjs exercises conflicting monster flags,
+off-map limbo through redraw, Undo and Redo, and reordered duplicate
+overrides. Local probes reproduced nine accepted contradictions on the old
+monster path and rejected all nine after the change. The old and new schema
+checks agreed on 1,800 mutations of Base and Quendor documents. Reordered
+duplicate tests passed separately after the full runs started.
+Both full Livesnap and Undo suites passed.
+All four worked example segments passed and 20 local history fork replays
+matched 1,144 screen, RNG and animation observations from the inherited
+contest-patched Darwin C recorder, distinct from pristine upstream.
+The last public score checked still covers 8d4531ea, where correctness
+fell from 92.76 to 92.61 and perfect Undo cases from 50 to 45 of 64.
+Private results for these changes remain unknown.
+
 ### Loose global objects and equipment ownership
 
 In js/nethack/livesnap-entities.js the importer tracks native allocation
