@@ -1,5 +1,43 @@
 ## Active Phase II profile and validation
 
+### Keep command checkpoint setup consistent across replay and live input
+
+In the workspace phase2-adapter.mjs now uses one command capture path
+for live input and replay after unwinding a historical input read. It
+records the input and callback offsets together, marks the native allocation
+layout changed and retains a restore function only for a matching boundary.
+Live input may still reuse an already verified checkpoint. Module scope
+reconstruction still takes a private retry checkpoint without publishing
+it to history. Session accessors resolve the selected point, history tip
+and active environment each time because navigation can switch runtimes.
+The intent is to remove repeated source without changing the history limit,
+checkpoint spacing, cache budgets or public save format.
+
+In local paired runs, 28 different decisions across Base and Quendor
+matched direct play with the expected Undo conduct increment. These runs
+included 168 navigation checks with partial Redo, cancelled prompts and
+attempted Redo after branching. A scratch compression trial added latency
+on Quendor and is excluded. The leaderboard still reported bbab9a3c at
+92.23, down from 92.61, with Undo down two cases to 43 of 64 and Livesnap
+unchanged at 144 of 161. Hidden failure causes remain unknown.
+
+The workspace passed 170 long-history save comparisons and 28 fresh
+import sequences following wizard polyself requests. The stress driver
+retained prior screens and saves for independent checks. Its Quendor run
+peaked above 1 GiB on Darwin, so these comparisons do not establish judge
+memory compliance. Wizard seeds 117, 2308 and 481 matched all 3,876
+recorded screens, animation frames and RNG logs plus 95 navigation checks
+and 19 new imports against the inherited contest-patched Darwin C recorder.
+That reference differs from pristine upstream C. Neither C tree nor its
+build changed.
+The same 230-move loads with SHA-256 comparisons passed under Linux arm64
+Node 25.6.0 in an offline VM with 768 MiB old space and a 1 GiB memory
+cgroup. Quendor completed 87 comparisons in 32.5 seconds and Base 83 in
+31.5 seconds. The cgroup peak across both was 966,688,768 bytes with zero
+OOM events. These local workloads cannot establish hidden performance
+scores. The Undo and Livesnap suites, worked example and runtime metadata
+inventory check passed.
+
 ### Shared checkpoint serialization and option restoration
 
 In this workspace phase2-adapter.mjs now serializes both types of save
