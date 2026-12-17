@@ -1,5 +1,29 @@
 ## Active Phase II profile and validation
 
+### Shared LiveSnap history and command counter conversions
+
+In js/nethack/livesnap-state.js, scalars can now omit zero numeric
+fields when exporting counters whose wire default is zero. The mappings
+in livesnap-context.js and livesnap-presentation.js use this for two
+unsafe action warnings, three history counts and three 64-bit move
+counters. Missing values restore as zero. The move fields remain decimal
+strings and the native write now uses the same range check as other
+scalars. In livesnap-import.js the existing pass over command and
+history move fields also checks top-level counts. The wizard count is
+unsigned 32-bit and the rest are signed 32-bit. Out-of-range wizard
+and trap warning counts now fail before game initialization.
+
+scripts/test-phase2-livesnap.mjs covers the signed and unsigned limits,
+Undo and redo of command context and history, and wizard count overflow.
+Six additional Base and Quendor comparisons matched the previous revision's
+observation and save hashes through counted Undo, redo, cancellation and
+branching. The worked example, 28 branch cases, 176 stress checks and
+five traces with 5,402 observations passed. The traces use the inherited
+contest-patched Darwin C recorder, which differs from pristine upstream.
+A trial restoring the Phase I frame color calculation slowed the Base
+redraw benchmark and was discarded. No display, C source, dependency,
+build or default changes remain. Private judge coverage is unknown.
+
 ### Returning weapon messages after damage adjustment
 
 In js/ported/dothrow.js and its generated counterpart

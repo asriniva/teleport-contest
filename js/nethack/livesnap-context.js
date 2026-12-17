@@ -96,11 +96,8 @@ function transferContextFields(env,G,c,s,writing) {
         if(writing)writeNumber(node,field,id(row[key]),key);
         else if(node[field])row[key]='object:'+node[field];
     }
-    for(const [node,field,key] of [[G('gd'),'did_nothing_flag','unsafeWaitWarningCount'],
-            [G('ga'),'already_found_flag','unsafeSearchWarningCount']]){
-        if(writing)writeNumber(node,field,s[key]??0,key);
-        else if(node[field])s[key]=node[field];
-    }
+    scalars(G('gd'),s,'unsafeWaitWarningCount:did_nothing_flag',writing,true);
+    scalars(G('ga'),s,'unsafeSearchWarningCount:already_found_flag',writing,true);
     const a=c.achieveo, tracking=s.achievementTracking;
     scalars(a,tracking,'minetownReached:?minetn_reached',writing);
     for(const [key,field,type] of [['mines','mines_prize_oid','mines_prize_otyp'],['sokoban','soko_prize_oid','soko_prize_otyp'],

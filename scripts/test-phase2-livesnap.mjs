@@ -1146,22 +1146,29 @@ for (const [type, field] of [['dagger','enchantment'], ['wand of light','charges
         returningWeaponMessageCooldownMove: '9223372036854775807',
         elementalSiegeMessageCooldownMove: '9007199254740993',
         lastCannibalismCheckMove: '9007199254740995',
-        autoSelectHintWithoutConfirmationCount: 1,
+        autoSelectHintWithoutConfirmationCount: 2147483647,
         autoSelectHintWithConfirmationCount: 2,
-        warningArtifactVisibleMonsterCount: 3
+        warningArtifactVisibleMonsterCount: 2147483647
     };
+    const counts = {wizardCount:4294967295, makeObjectTrapWarningCount:-2147483648,
+        unsafeWaitWarningCount:2147483647, unsafeSearchWarningCount:2147483647};
+    Object.assign(record.game.parts.global.commandContext, counts);
     Object.assign(record.game.parts.global.history, counters);
     const {session} = await importLivesnap(record);
-    const history = async () => (await session.exportLivesnap()).game.parts.global.history;
+    const state = async () => {
+        const {history, commandContext} = (await session.exportLivesnap()).game.parts.global;
+        return {history, commandContext};
+    };
     try {
-        const before = await history();
-        for (const [key, value] of Object.entries(counters)) assert.equal(before[key], value, key);
+        const before = await state();
+        for (const [key, value] of Object.entries(counters)) assert.equal(before.history[key], value, key);
+        for (const [key, value] of Object.entries(counts)) assert.equal(before.commandContext[key], value, key);
         await session.step('s');
-        const after = await history();
+        const after = await state();
         await session.step('\x1a');
-        assert.deepEqual(await history(), before);
+        assert.deepEqual(await state(), before);
         for (const key of '#redo\n') await session.step(key);
-        assert.deepEqual(await history(), after);
+        assert.deepEqual(await state(), after);
     } finally { await session.close(); }
 }
 {
@@ -2814,6 +2821,7 @@ for (const damage of [
     ...['paranoidConfirmations','versionComponents','autoUnlockActions'].flatMap(field => ['-1','4294967296'].map(value =>
         record => { record.game.parts.global.gameplayFlags[field] = value; })),
     ...[19,129,4294967316].map(value => record => { record.game.parts.global.gameplayFlags.messageHistoryLimit = value; }),
+    record => { record.game.parts.global.commandContext.wizardCount = 4294967296; },
     record => { record.game.parts.global.commandContext.unsafeWaitWarningCount = 2147483648; },
     record => { record.game.parts.global.commandContext.unsafeSearchWarningCount = 4294967296; },
     record => { record.game.parts.global.commandContext.repeatCommand = [{kind:'direction',direction:{dx:255,dy:0,dz:0}}]; },

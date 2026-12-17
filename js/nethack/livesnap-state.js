@@ -177,7 +177,7 @@ export function scalarFields(mapping) {
     return mappings.get(mapping);
 }
 
-export function scalars(c, out, mapping, writing) {
+export function scalars(c, out, mapping, writing, omitZero = false) {
     for (const [key, field, mode] of scalarFields(mapping)) {
         if (!(field in c)) throw Error('Missing NetHack field ' + field);
         if (mode === '?' || mode === '!') {
@@ -185,7 +185,7 @@ export function scalars(c, out, mapping, writing) {
             if (writing) c[field] = Number(out[key] ?? fallback);
             else if (Boolean(c[field]) !== fallback) out[key] = !fallback;
         } else if (writing) writeNumber(c, field, out[key] ?? 0, key);
-        else out[key] = mode === '$' ? String(c[field]) : Number(c[field]);
+        else if (!omitZero || c[field]) out[key] = mode === '$' ? String(c[field]) : Number(c[field]);
     }
 }
 export function coord(writing, c, out, key, x='x', y='y') {

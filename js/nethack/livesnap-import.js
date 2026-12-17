@@ -144,8 +144,11 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
     }
     // A stale alignment cache is ignored, never installed as a native counter.
     for (const row of [commandContext, history])
-        for (const [key,value] of Object.entries(row))
+        for (const [key,value] of Object.entries(row)) {
             if (key.endsWith('Move') && key !== 'monsterAlignmentCacheMove') checkTurn(value, key);
+            if (key.endsWith('Count') && !(key === 'wizardCount' ? range(value,0,0xffffffff) : int32(value)))
+                invalid(key+' outside native range');
+        }
     checkTurn(time.moves);
     checkTurn(global.tutorial?.suspension?.moves);
     checkTurn(identity.heroSequence);
@@ -245,10 +248,6 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
         const mask = BigInt(options[field]);
         check(mask >= 0n && mask <= 0xffffffffn, field);
     }
-    for (const field of ['autoSelectHintWithoutConfirmationCount','autoSelectHintWithConfirmationCount','warningArtifactVisibleMonsterCount'])
-        check((history[field] ?? 0) <= 2147483647, field);
-    for (const field of ['unsafeWaitWarningCount', 'unsafeSearchWarningCount'])
-        check((commandContext[field] ?? 0) <= 2147483647, field);
     for (const entry of commandContext.repeatCommand ?? []) {
         if (entry.kind === 'key') check(entry.character.codePointAt(0) <= 255, 'repeat command key');
         if (entry.kind === 'integer') check(int32(entry.value), 'repeat command integer');

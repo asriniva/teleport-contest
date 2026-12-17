@@ -207,23 +207,11 @@ function historySpelling(env,G,text,extension,line) {
 }
 
 function transferHistoryCounters(env,G,h,writing) {
-    const hints=G('ga');
-    for(const [key,owner,field='value'] of [
-        ['returningWeaponMessageCooldownMove',env.enableMthrowu().context,'do_not_annoy'],
-        ['elementalSiegeMessageCooldownMove',env.enableMonsterLifecycle().siegeMessageMove],
-        ['lastCannibalismCheckMove',env.lastCannibalismCheckMove]
-    ]) {
-        if(writing)owner[field]=BigInt(h[key]??0);
-        else if(owner[field])h[key]=String(owner[field]);
-    }
-    for(const [key,owner,field] of [
-        ['autoSelectHintWithoutConfirmationCount',hints,'A_first_hint'],
-        ['autoSelectHintWithConfirmationCount',hints,'A_second_hint'],
-        ['warningArtifactVisibleMonsterCount',G('gw'),'warn_obj_cnt']
-    ]) {
-        if(writing)owner[field]=h[key]??0;
-        else if(owner[field])h[key]=owner[field];
-    }
+    scalars(env.enableMthrowu().context,h,'returningWeaponMessageCooldownMove:$do_not_annoy',writing,true);
+    scalars(env.enableMonsterLifecycle().siegeMessageMove,h,'elementalSiegeMessageCooldownMove:$value',writing,true);
+    scalars(env.lastCannibalismCheckMove,h,'lastCannibalismCheckMove:$value',writing,true);
+    scalars(G('ga'),h,'autoSelectHintWithoutConfirmationCount:A_first_hint autoSelectHintWithConfirmationCount:A_second_hint',writing,true);
+    scalars(G('gw'),h,'warningArtifactVisibleMonsterCount:warn_obj_cnt',writing,true);
 }
 
 export function readHistory(env, extensions = {}, screen) {
