@@ -251,45 +251,47 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     let editorFrames, parked = false;
     let replayPoints = [], nextDeparture = 0, nextPeriodic;
     // Charge a shared config or level document once, including after a checkpoint is evicted.
-    const sharedSizes = new WeakMap(), privateLevelSchemas = new WeakMap();
+    const privateLevelSchemas = new WeakMap();
     function retainedSize(points) {
         let size = 0;
         const seen = new Set();
         for (const point of points) {
             size += point.size;
             for (const part of point.shared.values()) {
-                if (seen.has(part)) size -= sharedSizes.get(part);
+                if (seen.has(part)) size -= part.json.length;
                 else seen.add(part);
             }
         }
         return size;
     }
     // Departures replace inactive documents. Reuse by identity, or by content after a relaunch.
-    function capturePoint(point, portable) {
-        const prior = portable ? replayPoints[0] : [...exportedPoints.values()].at(-1);
+    function capturePoint(point) {
+        const recent = [...exportedPoints.values()].at(-1), replay = replayPoints[0];
         const inactive = new WeakMap(), shared = new Map();
         let size = 0;
-        function omitInactive(id, source) {
-            let doc = prior?.inactive.get(source);
+        function share(id, source) {
+            let doc = replay?.inactive.get(source) ?? recent?.inactive.get(source);
             if (!doc) {
-                const json = JSON.stringify(source), last = prior?.shared.get(id);
-                if (portable && json.includes('\uFFFD')) throw Error('Ambiguous native level text');
-                if (last && (portable ? JSON.stringify(last) : last.json) === json) doc = last;
-                else doc = portable ? JSON.parse(json) : {json};
-                sharedSizes.set(doc,json.length);
+                const json = JSON.stringify(source);
+                doc = [replay, recent].map(p => p?.shared.get(id)).find(d => d?.json === json) ?? {json};
             }
             inactive.set(source,doc);
             shared.set(id,doc);
-            size += sharedSizes.get(doc) - 4; // null placeholder
-            return true;
+            size += doc.json.length - 4; // null placeholder
+            return null;
         }
-        const text = serializeLivesnap(opened.program, config, {omitInactive, screen:decodeFrame(point.frame),
+        const text = serializeLivesnap(opened.program, config, {share, screen:decodeFrame(point.frame),
             inputSequence:BigInt(checkpoint?.game.manifest.checkpoint.inputSequence ?? 0) + BigInt(point.end)});
         return {text,shared,inactive,size:size+text.length};
     }
     function readPoint({text, shared}, portable) {
         const save = JSON.parse(text);
-        for (const [id,doc] of shared) save.game.parts[id] = portable ? doc : JSON.parse(doc.json);
+        for (const [id,doc] of shared) {
+            if (portable && id !== 'config' && doc.json.includes('\uFFFD')) throw Error('Ambiguous native level text');
+            const value = portable ? doc.value ??= JSON.parse(doc.json) : JSON.parse(doc.json);
+            if (id === 'config') save.config = value;
+            else save.game.parts[id] = value;
+        }
         return save;
     }
     function rememberReplayPoint({leaving = false, key, exporting}) {
@@ -342,7 +344,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             if (env.changedExternalFile) return;
             const optionsFile = env.changedOptionsFile ? env.filesystem.snapshotFile(env.changedOptionsFile) : undefined;
             const disk = tip.files ?? snapshotFiles();
-            const snapshot = capturePoint(tip, true), {inactive, shared} = snapshot;
+            const snapshot = exporting ?? capturePoint(tip);
             const utf8Shadow = captureUtf8Shadow(env);
             const keyBindings = undoKeyBindings(env), lightState = undoLightState(env);
             // Each tracked binding retains a key, two command addresses, its layout and JS entry storage.
@@ -359,11 +361,6 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                     value === state || value === global.history || value === staged ? undefined : value);
                 if (nativeText.includes('\uFFFD')) return;
             }
-            const previous = replayPoints[0]?.record.config;
-            const json = JSON.stringify(record.config);
-            if (previous && JSON.stringify(previous) === json) record.config = previous;
-            sharedSizes.set(record.config,json.length);
-            shared.set('config',record.config);
             const parts = validateLivesnap(record, config, {ownedLevels:true, privateLevelSchemas});
             parts.messageWriteSlot = messageHistoryWriteSlot(env);
             parts.utf8Shadow = utf8Shadow;
@@ -373,7 +370,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             const markers = parts.enabledModules.map(id => [id, structuredClone(store.readState(id, '__host_enabled'))]);
             parts.wizardFlags = readWizardOptions(env);
             const {opt_need_redraw, opt_need_glyph_reset} = gameGlobals(env)('go');
-            const point = {record, parts, size, inactive, disk, optionsFile, tip, shared,
+            const point = {...snapshot, record, parts, size, disk, optionsFile, tip,
                 pendingVisuals:{opt_need_redraw, opt_need_glyph_reset},
                 markers,
                 keyBindings, lightState, booleanOptions,
@@ -1149,10 +1146,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             async exportLivesnap() {
                 if (closed || phase !== 'command') throw Error('Livesnap requires a command boundary');
                 const point = current();
-                const previous = exportedPoints.get(point);
+                const previous = exportedPoints.get(point) ?? replayPoints.find(saved => saved.tip === point);
                 if (previous) return readPoint(previous);
-                const exact = replayPoints.find(saved => saved.tip === point);
-                if (exact) return JSON.parse(JSON.stringify(exact.record));
                 if (parked) {
                     parked = false;
                     if (!checkedRead) opened = undefined;
@@ -1189,9 +1184,9 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                         } else if (error !== waiting) throw error;
                     }
                 }
-                const snapshot = capturePoint(point, false);
+                const snapshot = capturePoint(point);
                 if (snapshot.size <= exportBudget) {
-                    if (!replayPoints.length || !atTip()) rememberReplayPoint({exporting:true});
+                    if (!replayPoints.length || !atTip()) rememberReplayPoint({exporting:snapshot});
                     if (!replayPoints.some(saved => saved.tip === point)) {
                         exportedPoints.set(point,snapshot);
                         for (const prior of exportedPoints.keys()) {

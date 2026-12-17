@@ -1,5 +1,58 @@
 ## Active Phase II profile and validation
 
+### Single capture for public saves and Undo checkpoints
+
+In this workspace, phase2-adapter.mjs and js/nethack/livesnap-export.js
+now serialize the game once when an export also creates a replay point.
+The adapter supplies a callback that stores the launch configuration
+and inactive levels separately, putting null placeholders in the private
+JSON text. Normal serializer calls still emit the complete document.
+The adapter compares against both the newest replay point and the last
+public insertion, reusing documents by source identity or equal JSON.
+As before, level departures must replace changed documents. This also
+shares the configured extension source across public exports.
+
+Replay points keep the serialized text alongside the parsed record.
+This costs additional memory but lets public reads parse the original
+JSON directly, including after a restore. Only internal replay can reuse
+parsed levels and configuration. Private capture still rejects ambiguous
+native level text. The two 12 Mi code-unit budgets each count a shared
+document once and the seven-point replay cap remains. These budgets
+measure serialized size, not heap use. No changes to the external save
+format, history limit, C sources, dependencies or build settings.
+
+scripts/test-phase2-livesnap.mjs now also edits the returned seed and
+checks configuration isolation on repeated export, Undo and Redo.
+Separate Base and Quendor comparisons matched all 24 pairs of full save
+and observation hashes from 3083db45, covering depths 33–48, navigation,
+caller edits, branches and travel. Three inherited contest-patched
+Darwin C recordings matched 3,876 screens with RNG and animation frames,
+95 navigation checks and 19 fresh imports. The recorded reference
+includes contest changes and differs from pristine upstream C.
+
+In two instrumented runs per build on Darwin, the first export after
+redraw created one private point in both games with one serialization
+instead of two. Editing the seed and enabled module files on the returned
+save left all 32 subsequent reads unchanged. Those reads together took
+41–47 ms for Base and 94–95 ms for Quendor versus 80–89 and 161–162 ms
+on the parent. Concurrent load varied during these checks.
+
+On single-CPU arm64 Linux with Node 25.6 and a 1 GiB cgroup limit,
+all four depth-48 Quendor runs matched exports after each Undo and Redo
+without memory kills. The parent ran first in the initial comparison.
+Other tests started during the comparison and the route took 30.81 s
+on the parent and 42.98 s here. In reverse order with concurrent tests
+throughout, the route took 46.19 s here and 48.60 s on the parent.
+Navigation plus export took 12.35–12.60 s here versus 7.92–13.58 s on
+the parent. These results give no consistent travel speedup or estimate
+of private judge scores. Separate Base and Quendor runs matched 28
+branches against direct play after accounting for branch conduct, with
+168 navigation checks.
+
+Another 176 revisits matched the earlier observations and saves. The
+Undo, LiveSnap, command retry, extensions and extension relaunch suites,
+runtime metadata inventory and worked example passed.
+
 ### Shared inactive documents for public saves and replay
 
 The workspace phase2-adapter.mjs now captures the current state separately

@@ -55,7 +55,7 @@ export function exportLivesnap(program,config,options) {
     return JSON.parse(serializeLivesnap(program,config,options));
 }
 
-export function serializeLivesnap(program,config,{inputSequence=0,screen,omitInactive}={}) {
+export function serializeLivesnap(program,config,{inputSequence=0,screen,share}={}) {
     const emptyEntityExtras = [];
     const env=program.environment,G=gameGlobals(env), f=G('flags');
     const extensions={};
@@ -185,9 +185,9 @@ export function serializeLivesnap(program,config,{inputSequence=0,screen,omitIna
     const documents={global};
     for (const {levelId:id} of manifest.levels) {
         const part=parts.get(id);
-        documents[id]=id!==levelId && omitInactive?.(id,part) ? null : part;
+        documents[id]=id!==levelId && share ? share(id,part) : part;
     }
     documents.presentation=presentation;
-    return JSON.stringify({format:'mazes-phase2-session-3',config:launch,settings:{historyEnabled:env.undoOptions().enabled},
+    return JSON.stringify({format:'mazes-phase2-session-3',config:share ? share('config',launch) : launch,settings:{historyEnabled:env.undoOptions().enabled},
         game:{format:'nethack-livesnap-bundle-1',schemaVersion:1,manifest,parts:documents}});
 }

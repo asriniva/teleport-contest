@@ -2327,10 +2327,13 @@ try {
     assert.equal(later.game.manifest.ruleset.name,'NetHack');
     // Public snapshots may share the encoded inactive level, never a caller's parsed copy.
     later.game.parts['level:1'].roomOrder.length=0;
+    later.config.seed++;
     for (const keys of ['', '\x1a', '#redo 1\n']) {
         await advance(away.session,keys);
         const copy=await away.session.exportLivesnap();
         assert.deepEqual(copy.game.parts['level:1'],inactiveLevel);
+        assert.deepEqual(copy.config,saved.config);
+        copy.config.seed++;
         copy.game.parts['level:1'].map.columns.terrain[0]='edited by caller';
     }
     assert.equal((await advance(away.session,'Sy')).phase,'terminal');
