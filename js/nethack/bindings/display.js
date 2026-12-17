@@ -118,9 +118,8 @@ function heroDisplayGlyph(C) {
         const resist = props + C.HALLUC_RES * size;
         const hallucinating = C.display_read_prop_intrinsic(props + C.HALLUC * size)
             && !C.display_read_prop_intrinsic(resist) && !C.display_read_prop_extrinsic(resist);
-        let species = hallucinating ? C.rn2_on_display_rng(C.NUMMONS)
+        const species = hallucinating ? C.rn2_on_display_rng(C.NUMMONS)
             : C.display_read_permonst_pmidx(C.display_read_monst_data(steed));
-        if (species >= C.NUMMONS) species = C.extensionGlyphIndex('monster', species);
         return species + (C.field(steed, "monst", "female").value ? C.GLYPH_RIDDEN_FEM_OFF : C.GLYPH_RIDDEN_MALE_OFF);
     }
     const self = C.display_address_instance_globals_y_youmonst(C.gy);
@@ -171,7 +170,7 @@ function redrawMemory(C, redraw, show_glyph) {
             // After cls every destination is blank and every row is already dirty.
             const source = redraw[shown];
             if (!redraw.cleared || source === undefined) show_glyph(x, y, shown, redraw);
-            else if (source && isok(x,y)) C.copy(buffer + (y * 80 + x) * stride, source, stride);
+            else if (isok(x,y) && source) C.copy(buffer + (y * 80 + x) * stride, source, stride);
         }
     }
 }

@@ -1,5 +1,41 @@
 ## Active Phase II profile and validation
 
+### Checking cached blank squares during full redraws
+
+Workspace js/nethack/bindings/display.js calls isok before testing
+whether the cached glyph has any bytes to copy. This corrects the
+earlier claim below that every square already reached isok. In an
+isolated uniform blank map the previous order checked just the first
+square. The new order checked all 1,659 squares with zero copies.
+The nonblank case retained 1,658 copies. The production window test
+in scripts/test-production-window-bindings.mjs covers this with an
+instrumented coordinate callback. The game uses a pure coordinate
+check, so no ordinary screen change is expected.
+
+The same binding now uses the steed species from the direct pmidx
+reader without applying the extension mapping twice. That reader
+already returns the native prototype and the hallucination draw is
+bounded by NUMMONS. A local Knight probe replaced the ridden pony
+with a custom species based on pony. Imported observations matched
+the ordinary mount through redraw, search, Undo, Redo and a branch,
+and the final export retained the custom species. Other prototype
+combinations were not exhaustively tested.
+
+The display binding SHA-256 in the runtime metadata inventory under
+docs/runtime-environment was refreshed. Undo, command retry, LiveSnap
+and metadata checks passed. No C, dependency or build changes.
+Native checks passed for 25
+production window bindings, 4,515 field cases and 71 display value
+checks. The last suite used cached assets from the original checkout.
+The worked example, extensions, extension map, 28 branch comparisons
+and 176 history revisits passed. Five traces from the inherited
+contest-patched Darwin C recorder, distinct from pristine upstream,
+matched 5,402 observations with 60 history actions and 12 imports.
+Trials reusing stack mark slots and preselecting field readers showed
+no consistent p95 gain and were discarded. The latest checked grade
+of 84.53 at d192535d was down from 92.23 at bbab9a3c. No hidden
+score improvement is inferred. The public cloud issue remains open.
+
 ### Sharing LiveSnap option and reference checks
 
 Workspace js/nethack/livesnap-validation.js now uses the closed

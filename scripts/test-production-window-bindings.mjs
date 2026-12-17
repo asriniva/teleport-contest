@@ -3,7 +3,7 @@ import './pure-js-probes/deny-wasm.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createStandaloneProgram} from '../js/nethack/program.js';
-import {initializeDisplay} from '../js/nethack/bindings/display.js';
+import {createDisplayEnvironment,initializeDisplay} from '../js/nethack/bindings/display.js';
 import {winttyState} from '../js/nethack/bindings/wintty.js';
 const layouts=JSON.parse(fs.readFileSync('js/wasm/tu-layouts.json'));
 const {environment:env}=createStandaloneProgram({layouts,readKey(){throw Error('Unexpected input');}});
@@ -88,6 +88,22 @@ assert.equal(bindings,25);assert.equal(dispatches,100);assert.equal(rejections,5
     }
     assert.equal(env.transport.stackPosition(), depth);
     assert.equal(nativeState.depth, level);
+}
+
+// Cached blanks still pass through the game's coordinate check on a full redraw.
+{
+    const services=Object.create(env.start('display').environment);
+    const visited=new Set();
+    const isok=(x,y)=>{visited.add(y*80+x);return true;};
+    isok.nativeAddress=true;
+    Object.defineProperty(services,'isok',{value:isok});
+    const display=createDisplayEnvironment(services);
+    const redraw={cleared:true};
+    display.redrawMemory(redraw,(x,y,glyph)=>{
+        display.isok(x,y);
+        redraw[glyph]=0;
+    });
+    assert.equal(visited.size,79*21);
 }
 
 // A native glyph callback may change the frame color during a single row.
