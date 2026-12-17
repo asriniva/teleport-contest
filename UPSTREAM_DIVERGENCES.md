@@ -1,5 +1,42 @@
 ## Active Phase II profile and validation
 
+### Sharing floor container menus across Loot and Tip
+
+Workspace js/ported/pickup.js and the generated running copy in
+js/nethack/native/address/pickup.js now share the floor object walk
+for container_at, doloot_core and choose_tip_container_menu. This
+removes duplicated menu loops. Only the menu paths compute glyphs
+and format names, in that order, following the floor chain after
+each entry. The C entry signature, early existence check and the
+Tip inventory shortcut remain unchanged. The in_container size check
+reads the type once and uses the numeric constants directly for boxes,
+boulders and the statue species size threshold. Extension restrictions
+still apply. No change to C, defaults, terminal handling or save format.
+
+scripts/test-native-address-source.mjs now verifies the path and
+specifiers of the existing here-actions.js import as well as the
+container.js import. The old command check failed on the extra helper.
+scripts/test-phase2-undo.mjs adds a two-bag floor menu regression
+during hallucination, including cancellation, Undo, switching from
+Loot to Tip and comparison with a newly imported session.
+
+On Node 25.6 Darwin arm64 the pickup generator check, inverse source
+comparison (1,182 functions), address plans, dispatch and 1,159 native
+entries passed. Across 61 routes from the inherited contest-patched
+Darwin C recorder, distinct from pristine upstream, 3,546 observations
+and 175,530 draws matched. Each route checked navigation and a fresh
+import. The sample includes both menu symbol settings, ordinary and
+hallucinated menus, chest, large box, ice box and statue handling.
+The boulder fell to the floor before insertion, so that route does
+not exercise the size rejection.
+
+The Undo suite with the new regression, LiveSnap, menu options,
+extension objects, item hooks and worked example passed. Five further
+contest recorder traces matched 5,402 observations across 60 history
+actions and 12 fresh imports. The latest hosted grade checked remains
+84.53 at d192535d, down from 92.23 at bbab9a3c. These changes have
+no verified hosted result.
+
 ### Rescheduling Base checkpoints after an Undo branch
 
 In the workspace phase2-adapter.mjs, when a Base branch discards a

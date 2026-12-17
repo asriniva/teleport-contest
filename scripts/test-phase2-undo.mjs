@@ -21,6 +21,30 @@ function restored(observation, expected) {
     assert.deepEqual(observation, { ...expected, rng: [], animationFrames: [] });
 }
 
+// Counting floor containers must not consume the hallucinated menu glyphs.
+{
+    const {session} = await start({nethackrc: config.nethackrc + 'OPTIONS=menu_objsyms:entries\n'});
+    try {
+        const before = play(session, '\x17empty sack\n\x17empty oilskin sack\n\x17potion of hallucination\nqg  dedf');
+        const save = await session.exportLivesnap();
+        const copy = (await importLivesnap(save)).session;
+        try {
+            for (const command of ['#loot\n', '#tip\n']) {
+                const menu = play(session, command);
+                assert.equal(menu.phase, 'prompt');
+                assert.deepEqual(menu.screen.cells.slice(2, 4).map(row => row.map(c => c.ch).join('').trim()),
+                    ['a ( a bag', 'b ? a bag']);
+                assert.deepEqual(play(copy, command), menu);
+                assert.deepEqual(copy.step('\x1b'), session.step('\x1b'));
+                for (const game of [session, copy]) {
+                    restored(game.step(ctrlZ), before);
+                    assert.deepEqual(await game.exportLivesnap(), save);
+                }
+            }
+        } finally { copy.close(); }
+    } finally { session.close(); }
+}
+
 // On Air a single move can show several messages before returning to the command prompt.
 {
     const { session } = await start();
