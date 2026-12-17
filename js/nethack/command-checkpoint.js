@@ -122,10 +122,11 @@ export function captureCommand(program) {
     // Repeat entries are read-only. Peeking materializes mutable nodes in the heap.
     const repeat = owner.repeatCommands.entries?.slice(), messages = { ...owner.plineState };
     const history = owner.toplHistory, moves = history.moves.slice(), pending = history.pending;
-    const chronicle = owner.chronicle.slice();
     const { movement, turn, worms } = program.commandState;
     // The segment nodes are in the heap; their roots and growth clocks belong to WORM.
-    const heads = worms.wheads.slice(), tails = worms.wtails.slice(), growTimes = worms.growtimeValues.slice();
+    // Keep array identities for native bindings. A long game log can exceed the argument limit.
+    const arrays = [owner.chronicle, worms.wheads, worms.wtails, worms.growtimeValues];
+    const copies = arrays.map(array => array.slice());
     const movementState = { ...movement, spotloc: { ...movement.spotloc } }, turnState = { ...turn };
     const restoreStack = env.transport.captureStackChunks();
     const restoreStdio = program.stdio.commandCheckpoint();
@@ -203,14 +204,13 @@ export function captureCommand(program) {
         owner.repeatCommands.entries = repeat?.slice() ?? null;
         history.moves = moves.slice();
         history.pending = pending;
-        owner.chronicle.splice(0, owner.chronicle.length, ...chronicle);
         Object.assign(movement, movementState, { spotloc: { ...movementState.spotloc } });
         Object.assign(turn, turnState);
-        for (let i = 0; i < heads.length; ++i) {
-            worms.wheads[i] = heads[i];
-            worms.wtails[i] = tails[i];
-        }
-        worms.growtimeValues.set(growTimes);
+        owner.chronicle.length = copies[0].length;
+        arrays.forEach((array, i) => {
+            const saved = copies[i];
+            for (let j = 0; j < saved.length; j++) array[j] = saved[j];
+        });
         restoreStdio();
         restoreErrno();
         for (const { stream, position, length, rngBytes } of descriptors) {

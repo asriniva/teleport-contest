@@ -279,6 +279,16 @@ for (const [table,key,phrase] of [
             assert.deepEqual(saved.game.parts.global.history.gameLog, [...log, entry]);
         } finally { await session.close(); }
     }
+    // This fits the save budget but exceeds the engine's argument limit for splice.
+    const record = structuredClone(base);
+    const entries = record.game.parts.global.history.gameLog =
+        Array.from({length:135000}, (_,i) => ({...entry,text:String(i)}));
+    const {session} = await importLivesnap(record);
+    try {
+        for (const key of 's\x1a') assert.equal((await session.step(key)).phase,'command');
+        const saved = await session.exportLivesnap();
+        assert.deepEqual(saved.game.parts.global.history.gameLog,entries);
+    } finally { await session.close(); }
 }
 {
     const id = 'probe', entry = 'index.mjs';

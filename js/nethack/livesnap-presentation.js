@@ -521,8 +521,11 @@ export function writePresentation(env, presentation, global, writeSlot) {
     }
     storage.pending=h.pendingMessage;
     if(h.versionInformationInitialized)env.resolve('get_lua_version')();
-    owner.chronicle.splice(0,owner.chronicle.length,...(h.gameLog??[]).map((e,i)=>({
-        turn:BigInt(e.move),text:historyBytes(e.text,'gameLog:'+i),flags:(e.attributes??[]).reduce((bits,key)=>bits|BigInt(enums.gameLogAttribute.find(a=>a.key===key).cValue),0n)})));
+    owner.chronicle.length=0;
+    for(const [i,e] of (h.gameLog??[]).entries()){
+        const flags=(e.attributes??[]).reduce((bits,key)=>bits|BigInt(enums.gameLogAttribute.find(a=>a.key===key).cValue),0n);
+        owner.chronicle.push({turn:BigInt(e.move),text:historyBytes(e.text,'gameLog:'+i),flags});
+    }
     if(global.gameplayFlags.terrainStatus)call('classify_terrain');
     call('status_initialize',1); // Reassess fields after restoring options and polymorph.
     const drawn = presentation?.drawnGlyphs;

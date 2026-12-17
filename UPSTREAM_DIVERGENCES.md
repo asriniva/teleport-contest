@@ -1,5 +1,30 @@
 ## Active Phase II profile and validation
 
+### Restoring long game logs at import and on Undo
+
+In this workspace port, js/nethack/livesnap-presentation.js now clears
+the shared chronicle and pushes decoded entries in order. The private
+restore in js/nethack/command-checkpoint.js copies entries by index,
+sharing that loop with the worm roots and growth clocks. The native
+bindings retain their array identities. Neither operation expands a
+whole log into function arguments. The wire format, history limits,
+C sources, dependencies and build settings are unchanged.
+
+On 77dcf547 a synthetic 8,064,652-byte Base save with 135,000 numbered
+achievement entries overflowed the JS call stack during import. With
+only import fixed, Undo after search still overflowed in restore.
+Both operations now succeed. scripts/test-phase2-livesnap.mjs checks
+the full ordered log after search and Undo using unflagged entries.
+The log still occupies memory proportional to its length per snapshot.
+
+Five traces from the inherited contest-patched Darwin recorder, distinct
+from pristine upstream C, matched 5,402 observations with 60 navigation
+actions and 12 fresh imports. The worked example, Undo, command retry,
+LiveSnap, metadata inventory, 28 Base and Quendor branch comparisons
+and 176 history revisits passed. These checks do not measure judge
+performance or establish the cause of the published Undo drop. The
+separate two-cloud visibility mismatch on public import remains open.
+
 ### Sharing the mounted and detected monster glyph calculation
 
 The workspace port in js/nethack/monster-glyph.js now implements
