@@ -6,6 +6,31 @@ import { createSession, importLivesnap } from '../phase2-adapter.mjs';
 const load = async path => JSON.parse(await readFile(new URL('../phase2/example/'+path, import.meta.url)));
 const example = await load('session.json');
 const base = await load('base.livesnap.json');
+// Round-trip every enum value, including defaults, character codes and gaps in native numbering.
+{
+    const { $defs } = await load('../state/livesnap.schema.json');
+    const groups = [
+        ['global','gameplayFlags',['vanquishedSort','lootLetterStyle','discoverySort','lootSort',
+            'menuInvertBehavior','previousMessageDisplay']],
+        ['presentation','displayOptions',['persistentInventoryMode','statusLines']],
+        ['presentation','mapWindow',['coordinateDisplay','locationFilter','petHighlightAttribute']]
+    ];
+    const choices = groups.flatMap(([part,group,keys]) => keys.map(key => {
+        const field = $defs[group + (part === 'global' ? '' : 'Presentation')].properties[key];
+        return {part,group,key,values:field.enum ?? $defs['enum_'+key].enum, fallback:field.default};
+    }));
+    for (let i = 0; i < Math.max(...choices.map(c => c.values.length)); i++) {
+        const record = structuredClone(base);
+        for (const {part,group,key,values} of choices)
+            (record.game.parts[part][group] ??= {})[key] = values[i % values.length];
+        const {session} = await importLivesnap(record);
+        try {
+            const {game} = await session.exportLivesnap();
+            for (const {part,group,key,values,fallback} of choices)
+                assert.equal(game.parts[part][group]?.[key] ?? fallback, values[i % values.length], key);
+        } finally { await session.close(); }
+    }
+}
 // Resolve each part against its own schema, even if the reference and document agree.
 for (const corrupt of [
     ({manifest}) => manifest.profile = 'other',

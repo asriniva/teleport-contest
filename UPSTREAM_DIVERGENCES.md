@@ -1,5 +1,31 @@
 ## Active Phase II profile and validation
 
+### Sharing LiveSnap choice mappings
+
+The workspace JS engine now uses one transferChoices helper in
+js/nethack/livesnap-options.js and js/nethack/livesnap-presentation.js
+for six gameplay, two display and three map options. It translates
+schema choices to native ordinal, character or sparse numeric values
+and elides default settings on export. The pet highlight mapping uses
+the existing native attribute names. js/nethack/livesnap-hero.js
+takes the six hero attribute names in the pinned v1 schema's required
+order, which matches the native indices. js/nethack/livesnap-import.js
+uses the same schema's required bundle keys for the closed envelope.
+Recheck that attribute order if the schema changes. These changes
+reduce duplicate lists and conversions without changing the format.
+
+scripts/test-phase2-livesnap.mjs now exercises every value of the
+eleven choices across eight fresh imports. All 88 effective settings
+matched the pre-change exports. Separate Base and Quendor wizard
+sessions checked 84 fresh reloads during 2,411 inputs, including
+monster creation, wishes and level changes. Those are JS consistency
+checks. Five traces from the inherited contest-patched Darwin C
+recorder matched across 5,402 observations. This recorder differs
+from pristine upstream. No C source or build settings changed.
+Full LiveSnap, Undo, command retry, metadata and worked example checks
+passed, as did 28 branch cases and 176 stress checks. These checks
+do not establish private leaderboard correctness.
+
 ### Sharing unchanged Undo arrays
 
 In js/nethack/command-checkpoint.js the workspace JS engine now reuses

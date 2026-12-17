@@ -7,7 +7,7 @@ import { transferPendingRegions, writeRegions } from './livesnap-regions.js';
 import { transferCallbacks } from './livesnap-callbacks.js';
 import { installNativeTypes } from './extension-types.js';
 import { installMapDescriptions } from './map-descriptions.js';
-import { signed64, writeList, recordViews, snap, onMap, distinct, ruleset, scalars, invalid, sameJson, delayedShapeChanges, enumIndex, gameGlobals, writeRng, reservedLuaStream, nativeLevel } from './livesnap-state.js';
+import { defs, signed64, writeList, recordViews, snap, onMap, distinct, ruleset, scalars, invalid, sameJson, delayedShapeChanges, enumIndex, gameGlobals, writeRng, reservedLuaStream, nativeLevel } from './livesnap-state.js';
 import { rect, roomFields, stairFields, writeLevelFeatures, transferMap } from './livesnap-level.js';
 import { transferHero } from './livesnap-hero.js';
 import { initialThreeLineClip, restoreUtf8Shadow, writeDisplayFlags, writePresentation } from './livesnap-presentation.js';
@@ -51,7 +51,7 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
     check(closed(record.settings, ['historyEnabled']) &&
         typeof record.settings.historyEnabled === 'boolean', 'history setting');
     const { game } = record;
-    check(closed(game, ['format','schemaVersion','manifest','parts']) &&
+    check(closed(game, defs.bundle.required) &&
         game.format === 'nethack-livesnap-bundle-1' && game.schemaVersion === 1, 'game bundle');
     const { manifest, parts } = game;
     check(object(parts), 'parts');

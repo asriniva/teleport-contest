@@ -2,7 +2,8 @@ import { transferAppearance, typeIndex, typeKey } from './livesnap-entities.js';
 import { glyphRecord, glyphNumber } from './livesnap-glyph.js';
 import { roomIndex, recordViews, defs, distinct, coord, scalars, gameGlobals, writeNumber, invalidState, enums, enumKey, enumIndex, transferLevel } from './livesnap-state.js';
 
-const attributes = ['strength', 'intelligence', 'wisdom', 'dexterity', 'constitution', 'charisma'];
+// The pinned v1 schema lists these in native A_STR through A_CHA order.
+const attributes = defs.attributes.required;
 export const hungerCategories = defs.hungerState.properties.category.enum;
 const traps = defs.heroTrapState.properties.kind.enum;
 export function transferHero(environment, saved, entities, suspended) {

@@ -3,7 +3,7 @@ import { nativeStateFor } from './native/state-bridge.js';
 import { signed64, recordViews, snap, defs, scalars, invalidState, enumKey, enumIndex, enums, gameGlobals, decodeNativeText, encodeNativeText } from './livesnap-state.js';
 import { readWishHistory, writeWishHistory } from './zap.js';
 import layouts from '../wasm/tu-layouts.json' with {type:'json'};
-import { optionLines, conditionRows } from './livesnap-options.js';
+import { optionLines, conditionRows, transferChoices } from './livesnap-options.js';
 import { attrs, patternSpellings, savePattern, transferMenuOptions } from './livesnap-menu-options.js';
 import { prepareSymbolSet, transferSymbolOptions } from './livesnap-symbol-options.js';
 import { descriptionDrawing } from './map-descriptions.js';
@@ -400,20 +400,15 @@ export function writeDisplayFlags(env,i,presentation) {
 function transferDisplayFlags(env,i,d,map,writing,extensions){
     scalars(i,d,displayFlags,writing);
     scalars(i,map,mapFlags,writing);
-    function choice(row,key,field,codes){
-        const spec=(row===d?displayProperties:mapProperties)[key];
-        if(writing)i[field]=codes[spec.enum.indexOf(row[key]??spec.default)];
-        else {
-            const value=spec.enum[codes.indexOf(i[field])];
-            if(value!==spec.default)row[key]=value;
-        }
-    }
-    choice(d,'persistentInventoryMode','perminv_mode',[0,1,2,5,6,8]);
-    choice(d,'statusLines','wc2_statuslines',[2,3]);
-    choice(map,'coordinateDisplay','getpos_coords',[110,109,99,102,115]); // n m c f s
-    choice(map,'locationFilter','getloc_filter',[0,1,2]);
-    if(writing)i.wc2_petattr=attrs.indexOf(map.petHighlightAttribute??'inverse');
-    else if(i.wc2_petattr!==7)map.petHighlightAttribute=attrs[i.wc2_petattr];
+    transferChoices(writing,displayProperties,d,[
+        [i,'persistentInventoryMode','perminv_mode',[0,1,2,5,6,8]],
+        [i,'statusLines','wc2_statuslines',[2,3]]
+    ]);
+    transferChoices(writing,mapProperties,map,[
+        [i,'coordinateDisplay','getpos_coords','nmcfs'],
+        [i,'locationFilter','getloc_filter'],
+        [i,'petHighlightAttribute','wc2_petattr',mapProperties.petHighlightAttribute.enum.map(name=>attrs.indexOf(name))]
+    ]);
     transferStatusOptions(env,d,writing,extensions);
     transferMenuOptions(env,d,writing,extensions);
     if(writing)i.hilite_delta=BigInt(d.statusHighlightTurns??0);
