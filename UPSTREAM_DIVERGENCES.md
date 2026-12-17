@@ -1,5 +1,56 @@
 ## Active Phase II profile and validation
 
+### Alternating callback scans during Undo
+
+In the workspace js/nethack/extension-callback-history.js, shareScan now
+keeps up to four flat samples per event in insertion order, trying the
+newest first. Previously a single sample per event and power-of-two size
+range could be replaced on every invocation when listeners or traversal
+order alternated. The new search abandons each candidate once the number
+of entries needed to encode the scan exceeds one fifth of the input
+length. This also allows short scans of 16 to 19 calls to share runs.
+Exact matches still reuse the entire array. The 4 MiB callback budget
+charges a slot for the list and event name plus the existing scan charges.
+Private JSON state arrays now use the same serialization as other state
+objects, including the empty array. The empty floor result fast path
+remains separate. No change to public wire data or launch configuration.
+
+More than four unrelated scans can still evict one another. Unrelated
+callbacks can also take extra comparisons. Exhaustion retains the existing
+native replay fallback. In scripts/test-phase2-extensions.mjs, alternating
+two module owners and two scan directions lost callback history at turn
+279 on 99ccc5aa and retained all 1,500 on this change. Separate randomized
+tests reproduced 5,120 call sequences and rejected missing, extra and
+incorrect calls.
+
+An offline single-CPU Linux VM with a 1 GiB worker limit ran a custom
+Quendor handler scanning rows in alternating directions for 360 redraws.
+Counted Undo then full Redo returned the same export. After another Undo,
+the branch and export took 124–126 ms and one game launch, compared with
+6.50–6.77 seconds and three launches before. Both versions restored the
+expected private counter. This workload is a local stress test. Private
+judge failures and timings are unknown.
+
+In eight further Linux runs with the supplied Quendor module, 110 warm
+redraws and 30 timed repetitions of 20 mixed commands, counted Undo,
+Redo and a second Undo, all boundary comparisons passed. Old and new
+95th-percentile capture times overlapped (270–335 ms versus 242–298 ms
+per batch). Counted Undo ranged from 3.4–6.0 ms before and 3.5–8.9 ms
+after. Redo varied up to 21.1 ms after versus 6.0 ms before. These
+measurements under concurrent host load do not show a consistent speedup
+in ordinary play. No memory kills were observed.
+
+Twenty-eight paired Base and Quendor branch checks passed 168 navigation
+comparisons and matched exports after adjusting branch conduct. On the
+Quendor level-history benchmark through depth 48, observations and saves
+matched at four Undo and Redo pairs. Three inherited contest-patched
+Darwin C recordings matched 3,876 screens including animations and RNG,
+95 navigation checks and 19 fresh imports. These are distinct from
+pristine upstream C. No changes to either C tree or build.
+
+The full Undo, LiveSnap, extensions, extension relaunch and command retry
+suites, worked example and runtime metadata inventory all passed.
+
 ### Room residents and leashes across LiveSnap levels
 
 The workspace importer in js/nethack/livesnap-import.js now rejects a

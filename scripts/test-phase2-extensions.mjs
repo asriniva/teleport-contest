@@ -214,6 +214,23 @@ import { callbackArguments, callbackPlayback, createCallbackHistory } from '../j
     }
 }
 
+// Two listeners alternate traversal order within the same event and scan size.
+{
+    const history = createCallbackHistory(), replay = callbackPlayback();
+    for (let turn = 0; turn < 1500; turn++) {
+        const entry = {key:'event:end_turn'}, owner = 'module' + turn % 2;
+        const square = i => String(turn & 2 ? 1658 - i : i);
+        history.begin(entry, {turn});
+        for (let i = 0; i < 1659; i++) history.note(owner,'objects_at',square(i),[]);
+        history.end(entry);
+        assert.ok(entry.callback, 'lost alternating scan at turn ' + turn);
+        if (turn < 1496) continue;
+        replay.start(entry);
+        for (let i = 0; i < 1659; i++) assert.deepEqual(replay.consume(owner,'objects_at',square(i)),[]);
+        replay.finish();
+    }
+}
+
 // Conditional state reads in the middle of a map scan shift later queries.
 for (const period of [1659, 5]) {
     const history = createCallbackHistory(), entries = [];
