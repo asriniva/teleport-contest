@@ -163,6 +163,12 @@ export function serializeLivesnap(program,config,{inputSequence=0,screen,omitIna
     for(const part of [global,...parts.values()]){
         for(const key of Object.keys(part.extensions??{}))requirements.add(key);
         for(const object of Object.values(part.entities.objects??{})){
+            // Native leashes retain a monster ID. Resolve its owner after collecting all levels.
+            if(part===global && object.leashedMonster){
+                const id=object.leashedMonster.$ref.split('/').at(-1);
+                const owner=parts.values().find(p=>p.entities.monsters?.[id]);
+                if(owner)object.leashedMonster={$ref:owner.levelId+'#/entities/monsters/'+id};
+            }
             for(const key of Object.keys(object.extensions??{}))requirements.add(key);
             for(const key of Object.keys(object.extra.attachedMonster?.extensions??{}))requirements.add(key);
         }

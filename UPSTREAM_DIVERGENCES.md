@@ -1,5 +1,51 @@
 ## Active Phase II profile and validation
 
+### Room residents and leashes across LiveSnap levels
+
+The workspace importer in js/nethack/livesnap-import.js now rejects a
+room resident outside the room's level. A direct resident pointer cannot
+address a monster on another saved level. Previously a two-level import
+silently lost the active room's remote reference after redraw, while a
+cached inactive room kept the same invalid association. Pristine NetHack
+dog.c clears shop residency on departure via set_residency in shk.c.
+The new check enforces ownership only. It does not require a particular
+monster profession or infer residency from location.
+
+Leashes in global inventory store a native monster ID. The workspace
+moves their level lookup from js/nethack/livesnap-entities.js to the
+existing object traversal in js/nethack/livesnap-export.js, after all
+levels are available. An edited save with a leash targeting an inactive
+level used to export a global reference that failed fresh import. It now
+exports the owning level in the reference. This change covers global
+objects. It does not create missing monsters or change native decisions
+about releasing pets during travel.
+
+The new writeList helper in js/nethack/livesnap-state.js builds fixed-size
+linked records from tail to head, passing the original index to each
+writer. It replaces repeated list setup in livesnap-import.js (stairs),
+livesnap-level.js (cemetery, shop repairs, exclusions and traps),
+livesnap-queues.js (timers and lights) and livesnap-world.js (delayed
+killers, branches, special levels and map overview). The head is installed
+after the list is populated. Variable-size engravings keep their own
+allocator. No change to wire order, schema, dependencies, C sources or
+build settings.
+
+scripts/test-phase2-livesnap.mjs exercises nonlocal residents in both
+directions and reimports the corrected leash export after redraw. A
+separate two-level leash test passed eight fresh imports over counted
+Undo, Redo and branching. Comparing the final changes to 906e4958 on
+a modified Base save gave identical observations on 16 inputs and six
+equal exports, including multiple delayed killers, stairs, traps, timers,
+shop repairs, exclusions and cemetery entries. In 28 paired Base and
+Quendor branch tests, 168 navigation checks passed and saves agreed after
+accounting for the branch conduct mark. Three inherited contest-patched
+Darwin C recordings (wizard seeds 117, 2308 and 481) matched 3,876 screens
+with animations and RNG, 95 navigation checks and 19 fresh imports.
+Those recordings differ in provenance from pristine upstream C. The
+edited reference cases are local probes, not known private judge cases.
+The final Undo, LiveSnap, extensions, extension relaunch and command retry
+suites, the worked example and the runtime metadata inventory all passed.
+
 ### First matching query in repeated Undo scans
 
 In js/nethack/extension-callback-history.js the temporary scan index now

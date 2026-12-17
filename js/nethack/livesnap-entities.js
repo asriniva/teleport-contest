@@ -673,10 +673,6 @@ export function readEntities(env, levelId, {levelOnly=false,emptyEntityExtras}={
         Object.assign(globalEntities.objects??={},billRecords);
         globalOrdering.billObjects=billObjects;
     }
-    for (const obj of Object.values(globalEntities.objects??{})) {
-        const ref=obj.leashedMonster;
-        if (ref && levelEntities.monsters?.[ref.$ref.split('/').at(-1)]) ref.$ref=levelId+ref.$ref;
-    }
     const pileCells = new Set();
     for (const id of levelOrdering.floorObjects ?? []) {
         const [x,y] = levelEntities.objects[id].position;

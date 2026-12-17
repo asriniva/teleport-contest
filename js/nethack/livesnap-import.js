@@ -7,7 +7,7 @@ import { installPendingRegions, writeRegions } from './livesnap-regions.js';
 import { transferCallbacks } from './livesnap-callbacks.js';
 import { installNativeTypes } from './extension-types.js';
 import { installMapDescriptions } from './map-descriptions.js';
-import { recordViews, snap, onMap, distinct, ruleset, scalars, invalid, sameJson, delayedShapeChanges, enumIndex, gameGlobals, writeRng, reservedLuaStream, nativeLevel } from './livesnap-state.js';
+import { writeList, recordViews, snap, onMap, distinct, ruleset, scalars, invalid, sameJson, delayedShapeChanges, enumIndex, gameGlobals, writeRng, reservedLuaStream, nativeLevel } from './livesnap-state.js';
 import { rect, roomFields, stairFields, writeLevelFeatures, writeMap } from './livesnap-level.js';
 import { transferHero } from './livesnap-hero.js';
 import { initialThreeLineClip, restoreUtf8Shadow, writeDisplayFlags, writePresentation } from './livesnap-presentation.js';
@@ -167,6 +167,7 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
         check(!level.map.columns.room?.some(id => id !== null && !own(level.rooms ?? {}, id)),
             'unresolved tile room ID');
         for (const room of Object.values(level.rooms ?? {})) {
+            if (room.resident) check(room.resident.$ref.startsWith('#'), 'nonlocal room resident');
             check(room.roomNumberIndex <= 127 && room.doorCount <= 127 && room.firstDoorIndex <= 0x7fffffff,
                 'room field outside native range');
             check((room.subrooms?.length ?? 0) <= 24, 'room subroom list');
@@ -353,16 +354,12 @@ function installLevel(env, wire, actors, owned) {
     check(reached.size === order.length,'room subroom detached');
     G('svn').nroom=main; G('gn').nsubroom=sub;
     rooms[main].hx=-1; rooms[41+sub].hx=-1;
-    let next=0;
-    for (const id of (wire.ordering.stairs ?? []).toReversed()) {
+    G('gs').stairs=writeList(V,'struct stairway',wire.ordering.stairs,(p,id)=>{
         const stair=wire.entities.stairs[id];
-        const p=V.allocate('struct stairway');
         [p.sx,p.sy]=stair.position;
         scalars(p,stair,stairFields,true);
         [p.tolev.dnum,p.tolev.dlevel]=nativeLevel(env,stair.destinationLevel);
-        p.next=next; next=p;
-    }
-    G('gs').stairs=next;
+    });
     const track=env.state('track');
     track.utcnt=wire.heroTrack.count; track.utpnt=wire.heroTrack.nextIndex;
     wire.heroTrack.slots.forEach(([x,y],i)=>{track.utrack[i].x=x;track.utrack[i].y=y;});

@@ -2299,6 +2299,26 @@ try {
     const saved=await away.session.exportLivesnap();
     assert.equal(saved.game.manifest.currentLevel,'level:2');
     inactiveLevel=saved.game.parts['level:1'];
+    for (const [level,other] of [['level:1','level:2'],['level:2','level:1']]) {
+        const record=structuredClone(saved), parts=record.game.parts;
+        const id=Object.keys(parts[other].entities.monsters)[0];
+        parts[level].rooms['room:0'].resident={$ref:other+'#/entities/monsters/'+id};
+        await assert.rejects(importLivesnap(record), /nonlocal room resident/);
+    }
+    {
+        const record=structuredClone(saved), parts=record.game.parts;
+        const pet=Object.values(parts['level:1'].entities.monsters)[0];
+        pet.statuses.leashed=true;
+        const leashedMonster={$ref:'level:1#/entities/monsters/'+pet.id};
+        Object.assign(parts.global.entities.objects['object:51'],{type:'leash',weight:12,leashedMonster});
+        const {session}=await importLivesnap(record);
+        try {
+            await session.step('\x12');
+            const copy=await session.exportLivesnap();
+            assert.deepEqual(copy.game.parts.global.entities.objects['object:51'].leashedMonster,leashedMonster);
+            await (await importLivesnap(copy)).session.close();
+        } finally { await session.close(); }
+    }
     saved.game.manifest.levels.find(level=>level.levelId==='level:1').roomOrder.push('room:999');
     saved.game.manifest.ruleset.name='edited by caller';
     await away.session.step('\x12');

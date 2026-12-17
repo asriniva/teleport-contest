@@ -195,6 +195,18 @@ export function writeNumber(c, field, value, key) {
         invalidState(key + ' outside native range');
 }
 
+// Wire order starts at the head. Allocate tail first to preserve native list order.
+export function writeList(views, type, rows, fill, link='next') {
+    let head=0;
+    for(let i=(rows?.length??0)-1;i>=0;i--){
+        const node=views.allocate(type);
+        fill(node,rows[i],i);
+        node[link]=head;
+        head=node;
+    }
+    return head;
+}
+
 // Globals whose C record tag differs from their symbol.
 const globalRecords = {
     u:'you', flags:'flag', iflags:'instance_flags', a11y:'accessibility_data',

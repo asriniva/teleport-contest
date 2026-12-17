@@ -1,6 +1,6 @@
 // World tables which remain mutable after NetHack initializes its ruleset.
 import { readCemetery, writeCemetery } from './livesnap-level.js';
-import { roomIndex, recordViews, snap, defs, distinct, nativeSpelling, portableText, scalars, gameGlobals, scalarFields, invalid, invalidState, enums, objectTypes, enumKey, enumIndex, decodeNativeText, encodeNativeText, nativeLevel } from './livesnap-state.js';
+import { roomIndex, writeList, recordViews, snap, defs, distinct, nativeSpelling, portableText, scalars, gameGlobals, scalarFields, invalid, invalidState, enums, objectTypes, enumKey, enumIndex, decodeNativeText, encodeNativeText, nativeLevel } from './livesnap-state.js';
 
 const objectSlots = [...enums.object, ...enums.objectAppearance].sort((a,b) => a.cIndex-b.cIndex);
 // Spell directions start at zero. Weapon strike bits share only the neutral slot.
@@ -198,10 +198,9 @@ export function transferWorld(environment, saved, extensions) {
     }
     if (writing) transferKiller(killer,progress.immediateKiller,'immediate');
     else if (killer.name[0]) progress.immediateKiller=transferKiller(killer,undefined,'immediate');
-    let delayedIndex=progress.delayedKillers?.length??0; // The reader prepends each node in reverse order.
-    chain(killer,'next','struct kinfo',progress.delayedKillers??[],(raw,entry)=>{
+    chain(killer,'next','struct kinfo',progress.delayedKillers,(raw,entry,index)=>{
         if (writing) {
-            transferKiller(raw,entry,--delayedIndex);
+            transferKiller(raw,entry,index);
             raw.id=enumIndex('property',entry.property);
         } else (progress.delayedKillers??=[]).push({...transferKiller(raw,undefined,entry-1),property:enumKey('property',raw.id)});
     });
@@ -360,13 +359,8 @@ export function transferWorld(environment, saved, extensions) {
     else dungeon.planeBubbleTraversal=memory.HEAPU8[bubble]?'forward':'reverse';
 
     function chain(group,field,type,ids,transfer){
-        if(writing){
-            group[field]=0;
-            for(const id of (ids ?? []).toReversed()){
-                const item=views.allocate(type);
-                item.next=group[field];group[field]=item;transfer(item,id);
-            }
-        } else {
+        if(writing)group[field]=writeList(views,type,ids,transfer);
+        else {
             let index=0;
             for(let item=group[field];item;item=item.next)transfer(item,++index);
         }
