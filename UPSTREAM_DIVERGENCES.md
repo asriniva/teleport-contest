@@ -1,5 +1,32 @@
 ## Active Phase II profile and validation
 
+### Simplify signed terminal fields and pointer calculations
+
+In js/nethack/bindings/wintty.js the workspace now uses the existing
+scalar conversion for signed short reads and writes, including narrowing
+the returned value. It retains the char paths. Type lookups read the
+cache once on hits. For numeric pointer addition from a nonnegative safe
+integer, a nonnegative safe result also bounds the displacement. Other
+cases retain the BigInt fallback. The adapter hash was refreshed in
+docs/runtime-environment/runtime-metadata-inventory.json. No changes to
+the recorder, pristine C source, kit, dependencies or defaults.
+
+The window context, production window bindings, metadata inventory,
+Undo, command retry, LiveSnap and worked example checks passed. Local
+probes checked 30,288 conversions around heap growth plus 264,458
+signed-short and pointer assertions. Randomized history checks covered
+2,720 operations across Base, Quendor and option changes at limits 1,
+2, 3, 5 and 7. The 28 branch and 176 stress cases passed. Five inherited
+contest-patched Darwin C recordings matched 5,402 screen, RNG and
+animation observations with 60 JS history actions and 12 fresh imports.
+
+After 251 warmup redraws, 24 rounds of 16 redraws, Search, counted
+Undo and Redo had capture CPU p95 of 2.89–2.94 ms for Base versus
+2.84–2.87 on c794cd8d and 4.75–4.92 for Quendor versus 4.88–4.97.
+Concurrent runs varied more. No overall timing gain established. The
+last public grade checked remains 81.64/100 for e95f2159, down from
+84.53 for d192535d. Delta remains above the full-credit threshold.
+
 ### Defer parsing private Undo saves until replay
 
 The workspace phase2-adapter.mjs now keeps private replay points as

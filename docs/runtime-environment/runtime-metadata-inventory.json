@@ -1811,7 +1811,7 @@
     },
     {
       "file": "js/nethack/bindings/wintty.js",
-      "sha256": "fe0929ca36201b40710d230beedad17da3020b460e404969aabbffe252d47c7e"
+      "sha256": "bde238b025ddcdadf328ec8b47bca1cfa62bc1fc74ef68d373d632f1e6778e9e"
     },
     {
       "file": "js/nethack/bindings/wizard.js",
