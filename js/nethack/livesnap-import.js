@@ -238,8 +238,8 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
         const {capacity,count,nextIndex,slots} = level.heroTrack;
         check(capacity === 100 && slots.length === capacity && count <= capacity && nextIndex <= capacity,
             'hero track bounds');
-        check(slots.every(([x,y]) => coordxy(x) && coordxy(y)),
-            'hero track coordinate outside native range');
+        for (const [name,points] of [['hero track',slots],['door',level.doors??[]]])
+            check(points.every(([x,y]) => coordxy(x) && coordxy(y)), name+' coordinate outside native range');
         // The native cursor can point one past the final slot until the next move wraps it.
         for (let i = 0; i < capacity - count; i++) {
             const [x,y] = slots[(nextIndex + i) % capacity];
@@ -470,11 +470,10 @@ function installLevel(env, wire, actors, owned) {
     G('svd').doors_alloc = doors.length;
     G('svd').doors = env.memory.calloc(doors.length,env.ctypes.size('coord'));
     G('gd').doorindex = doors.length;
-    for (const [i,[x,y]] of doors.entries()) {
+    doors.forEach(([x,y],i)=>{
         const dest=V.record('struct nhcoord',G('svd').doors.address+i*env.ctypes.size('coord'));
         dest.x=x; dest.y=y;
-        check(dest.x===x && dest.y===y,'door coordinate outside native range');
-    }
+    });
     const rooms=G('svr').rooms, order=wire.roomOrder ?? [];
     let main=0, sub=0;
     check(order.length===Object.keys(wire.rooms??{}).length,'room directory');
