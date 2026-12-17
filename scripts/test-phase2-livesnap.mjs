@@ -1001,6 +1001,17 @@ for (const field of ['weight', 'nutritionRemaining']) {
     }
     delete monster.unmodeledState;
     await assert.rejects(importLivesnap(record), /monster placement conflicts/);
+    monster.placement = 'detached';
+    for (const mstate of [1,2,3]) {
+        monster.unmodeledState = {mstate};
+        const {session} = await importLivesnap(record);
+        try {
+            const saved = (await session.exportLivesnap()).game.parts[level].entities.monsters[monster.id];
+            assert.equal(saved.placement,'detached');
+            assert.deepEqual(saved.unmodeledState, mstate === 1 ? undefined : {mstate});
+        } finally { await session.close(); }
+    }
+    delete monster.unmodeledState;
     monster.placement = 'floor';
     // place_monster parks a vault guard at (0,0), which exports without a position.
     const parked = structuredClone(record), guard = parked.game.parts[level].entities.monsters[monster.id];

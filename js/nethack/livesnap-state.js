@@ -195,10 +195,10 @@ export function coord(writing, c, out, key, x='x', y='y') {
     } else out[key] = [c[x], c[y]];
 }
 
-export function writeNumber(c, field, value, key) {
+export function writeNumber(c, field, value, key, reject = invalidState) {
     c[field] = typeof c[field] === 'bigint' ? BigInt(value) : Number(value);
     if (typeof value === 'string' ? BigInt(c[field]) !== BigInt(value) : Number(c[field]) !== value)
-        invalidState(key + ' outside native range');
+        reject(key + ' outside native range');
 }
 
 // Wire order starts at the head. Allocate tail first to preserve native list order.

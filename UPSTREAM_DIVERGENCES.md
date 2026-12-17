@@ -1,5 +1,32 @@
 ## Active Phase II profile and validation
 
+### Preserving detached monster state on LiveSnap export
+
+In 16c3f61c a living detached monster imported with MON_DETACH
+or with both MON_DETACH and MON_OFFMAP lost the distinction on
+export. A later import reconstructed MON_OFFMAP alone. In the
+workspace port, js/nethack/livesnap-entities.js now compares the
+native word, excluding the separately encoded transit bits, with
+the same placement defaults used on import. Any difference carries
+the full mstate in unmodeledState. scripts/test-phase2-livesnap.mjs
+checks all three combinations on the edited Base example. Only
+the default combination omits the raw word.
+
+The object condition fields now use one scalar mapping. The
+range checks for charges, enchantment and raw object fields use
+writeNumber in js/nethack/livesnap-state.js with the existing
+unsupported-object error handler. Overflow diagnostics include
+the native range failure. No changes to the pristine C source
+or the inherited contest-patched Darwin recorder.
+
+The LiveSnap, Undo, command retry, metadata and worked example
+checks passed. Five saved recorder traces matched across 5,402
+observations with 60 history actions and 12 fresh imports. Base
+and Quendor passed 28 branch comparisons and 176 history revisits.
+The detached-state regression uses edited input. No natural C
+recording or published grade establishes how often it occurs.
+The cloud visibility discrepancy remains unresolved.
+
 ### Preserving the character birthday across a changed launch clock
 
 After a native save at noon and a file restore at 12:01, ca6dfa39

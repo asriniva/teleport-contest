@@ -27,7 +27,8 @@ const monsterFields = `hitPoints:mhp maximumHitPoints:mhpmax level:m_lev alignme
         observedHeroResistances:$seen_resistance wornMask:$misc_worn_check`;
 const petFields = `heroTriedToKill:?killed_by_u abuse apport lastDropDistance:dropdist maximumHpPenalty:mhpmax_penalty revivals
         hungryAtMove:$hungrytime lastDropMove:$droptime lastWhistleMove:$whistletime`;
-const conditionInts = 'primaryDamage:oeroded secondaryDamage:oeroded2 rechargeCount:recharged';
+const conditionFields = `primaryDamage:oeroded secondaryDamage:oeroded2 rechargeCount:recharged
+    damageProof:?oerodeproof locked:?olocked broken:?obroken hazardActive:?otrapped`;
 const where = ['free','floor','contained','hero-inventory','monster-inventory','migrating','buried','shop-bill',null,'deleted'];
 const equipmentRef = id => ({ $ref: '#/entities/objects/' + id });
 const objId = node => 'object:' + node.o_id;
@@ -162,8 +163,7 @@ function objectState(env, c, row, placement, writing, commandContext) {
         }
     }
     scalars(c,row,objectFields,writing);
-    scalars(c,row.condition,conditionInts,writing);
-    scalars(c,row.condition,'damageProof:?oerodeproof locked:?olocked broken:?obroken hazardActive:?otrapped',writing);
+    scalars(c,row.condition,conditionFields,writing);
     const kind = def.stateKind;
     if (writing && (row.condition.onIce ?? false) !== (kind === 'corpse' && c.recharged !== 0))
         unsupported('object recharge count or ice state');
@@ -214,10 +214,8 @@ function objectState(env, c, row, placement, writing, commandContext) {
     else if (baseType==='boulder' || baseType==='loadstone'
         || (baseType===row.type && def.class==='gem' && (writing || corpsenm===0))) stored = 0;
     if (kind === 'enchantment' || kind === 'charges') {
-        if (writing) {
-            c.spe = row[kind] ?? 0;
-            if (c.spe !== (row[kind] ?? 0)) unsupported('object ' + kind);
-        } else if (c.spe) row[kind] = c.spe;
+        if (writing) writeNumber(c,'spe',row[kind] ?? 0,'object ' + kind,unsupported);
+        else if (c.spe) row[kind] = c.spe;
     } else if (['corpse','statue','figurine','egg'].includes(kind)) {
         if (kind === 'egg') {
             if (writing && row.laidByHero && row.royalJellyUpgraded) unsupported('egg provenance');
@@ -293,8 +291,7 @@ function objectState(env, c, row, placement, writing, commandContext) {
         for (const key of Object.keys(residue)) {
             if (key === 'corpsenm' && baseType === 'boulder' && residue[key]) unsupported('boulder push flag');
             if (!['spe','otrapped','obroken','olocked','bypass','usecount','corpsenm'].includes(key)) unsupported('object residue ' + key);
-            c[key] = residue[key];
-            if (c[key] !== residue[key]) unsupported('object residue ' + key + ' outside native range');
+            writeNumber(c,key,residue[key],'object residue ' + key,unsupported);
         }
         if(placement.kind==='migrating')migrateObject(env,c,placement,true);
     } else if (!toSpecies && baseType !== 'boulder' && corpsenm !== stored) {
@@ -477,9 +474,9 @@ function monsterState(env, c, row, writing, chainKind='floor', commandContext) {
     coord(writing,c.mgoal,row,'goal');
     const migrating=row.placement==='migrating' || row.placement==='limbo';
     // Migration reuses mux/muy and mtrack. Only one interpretation can survive a reload.
+    const placementBits={floor:0,following:0,detached:1,deleted:2,migrating:4,limbo:12}[row.placement];
     if(writing){
-        const bits={floor:0,following:0,detached:1,deleted:2,migrating:4,limbo:12};
-        state=bits[row.placement];
+        state=placementBits;
         for(const [key,mask] of Object.entries(transitBits))if(row.transitState?.[key])state|=mask;
         const residue=row.unmodeledState, raw=residue?.mstate??state;
         // monst.h reserves bits 0..9 and the three terrain-effect bits.
@@ -495,7 +492,8 @@ function monsterState(env, c, row, writing, chainKind='floor', commandContext) {
         c.migflags=row.speciesLeftovers?8192n:0n;
     }else{
         for(const [key,mask] of Object.entries(transitBits))if(state&mask)row.transitState[key]=true;
-        if(state&0x70000200 || (state&1 && migrating))
+        // A living detached monster may have MON_DETACH instead of MON_OFFMAP, or both.
+        if((state & ~0x1f0) !== placementBits)
             row.unmodeledState={mstate:state};
         if(c.migflags&8192n)row.speciesLeftovers=true;
     }
