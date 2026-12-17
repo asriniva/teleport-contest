@@ -220,7 +220,8 @@ import { callbackArguments, callbackPlayback, createCallbackHistory } from '../j
     function scan(turn, square, read) {
         for (let i = 0; i < 1659; i++) {
             square(String(i));
-            if (i === 827 && turn % 2) read('seen');
+            // Repeated changes must still share the rest of each row after eight misses.
+            if (i % 79 === 78 && turn % 2) read('seen');
             if (i === 1155 && turn % 3) read('late');
         }
     }
@@ -245,6 +246,19 @@ import { callbackArguments, callbackPlayback, createCallbackHistory } from '../j
         replay.start(entries[1]);
         assert.throws(() => scan(wrong, key => replay.consume('fixture','objects_at',key),
             key => replay.consume('fixture','get',key,true)), /native replay/);
+    }
+}
+
+// Two adjacent changed squares per row leave every later position aligned.
+{
+    const history = createCallbackHistory();
+    for (let turn = 0; turn < 360; turn++) {
+        const entry = {key:'event:end_turn'};
+        history.begin(entry, {});
+        for (let i = 0; i < 1659; i++)
+            history.note('fixture', 'objects_at', String(i), turn % 2 && i % 79 < 2 ? [1] : []);
+        history.end(entry);
+        assert.ok(entry.callback, 'lost adjacent changes at turn ' + turn);
     }
 }
 

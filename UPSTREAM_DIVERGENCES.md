@@ -1,5 +1,49 @@
 ## Active Phase II profile and validation
 
+### Keep Undo callback history across repeated changes in map queries
+
+In the workspace js/nethack/extension-callback-history.js now builds a
+temporary index from recorded call identities to positions in the sample
+on the eighth mismatch in a scan. A short run still uses direct searches.
+The previous eight-search cutoff could miss the matching suffix on
+every later row. Storing each of those calls separately exhausted the
+4 MiB callback budget and forced a new game launch to reconstruct a
+module's private variables after Undo. The index is local to the comparison
+and takes space proportional to one sample. Repeated calls may use a
+different occurrence, but only identical calls can share storage. The
+history budget, native replay fallback and public save format are unchanged.
+
+js/nethack/extension-game.js now uses the same ordered table as callback
+replay for the six monster actions bound to a namespace. Creation and
+transfer still have distinct argument handling. This removes duplicate
+method bindings and keeps the existing module API and property order.
+
+With an extra state lookup after every row on alternate turns,
+scripts/test-phase2-extensions.mjs lost the callback on turn 294 on
+8975ad19. All 1,500 callbacks now survive. The test also checks two
+adjacent changed squares per row. Separate randomized checks reconstructed
+5,120 sequences in reverse order and rejected missing, changed and extra
+calls. A custom Quendor hook scanned the floor on 360 redraws. Counted
+Undo and full Redo returned the identical save. After another Undo, a new
+redraw gave the expected private count of 341 on both versions.
+
+In two trials per version in an offline Linux arm64 VM with Node 25.6.0
+and a 1 GiB worker cgroup, branching and exporting after that second Undo
+took 7,347–7,444 ms on 8975ad19 and 121–122 ms here. Game launches over
+the whole scenario fell from three to one. The test ran modified Quendor
+in memory and measured a custom scenario with concurrent host workloads.
+It does not establish private judge performance.
+
+Three inherited contest-patched Darwin C recordings (wizard seeds 117,
+2308 and 481) matched 3,876 screens with animations and RNG, 95 navigation
+checks and 19 fresh imports. The recorder differs from pristine upstream C.
+This patch changes neither C tree nor build. The latest available public
+bbab9a3c result was 92.23, down from 92.61 with Undo down from 45 to 43
+of 64 and Livesnap unchanged at 144 of 161.
+The Undo, Livesnap, extensions, extension relaunch, monster creation,
+monster hooks, extension objects, command retry and extension map suites
+passed, as did the worked example and runtime metadata inventory.
+
 ### Validate migration origins throughout the Livesnap bundle
 
 On 95391480, a limbo monster on level 1 with an origin claiming depth

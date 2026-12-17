@@ -1,13 +1,15 @@
+// These monster actions bind only the owner's namespace before the supplied arguments.
 export const monsterEffects = {
-    'monster.transfer': 'monsterTransfer', 'monster.remove': 'monsterRemove', 'monster.flee': 'monsterFlee', 'monster.stow': 'monsterStow',
-    'monster.create': 'createMonster', 'monster.take': 'monsterTake', 'monster.name': 'monsterName', 'monster.anger': 'monsterAnger',
+    name:'monsterName', anger:'monsterAnger', flee:'monsterFlee',
+    take:'monsterTake', stow:'monsterStow', remove:'monsterRemove'
 };
 
 export const recordedAsyncActions = ['step', 'shove', 'hurtle', 'moveObject', 'transfer', 'sendObject', 'consume', 'createObject', 'setLock', 'teleport', 'pline', 'yn', 'passage', 'map.reflect', 'map.unreflect',
-    'map.canSee', 'map.setDescription', 'map.setStructure', 'map.setTerrain', 'map.reveal', 'des.trap', ...Object.keys(monsterEffects)];
+    'map.canSee', 'map.setDescription', 'map.setStructure', 'map.setTerrain', 'map.reveal', 'des.trap', 'monster.transfer', 'monster.create',
+    ...Object.keys(monsterEffects).map(name => 'monster.' + name)];
 
 const replayable = new Set(['stateWrite','rn2','displayRn2','permuteRectangles','markPrize','trap',
-    ...Object.values(monsterEffects), ...recordedAsyncActions]);
+    'monsterTransfer', 'createMonster', ...Object.values(monsterEffects), ...recordedAsyncActions]);
 
 export function canReplayEffect(op) {
     return !op.failed && (replayable.has(op.name) || replayable.has('map.' + op.name));
@@ -60,13 +62,17 @@ export function createCallbackHistory() {
         const sample = samples.get(key);
         if (sample) {
             // A conditional query can shift the rest of a scan. Store each
-            // matching run as [exclusive end, offset]. Bound realignment
-            // searches so unrelated scans still take linear time.
+            // matching run as [exclusive end, offset]. For frequent shifts, index
+            // the sample once for this comparison so unrelated scans stay linear.
             const changes = [];
-            let offset = 0, searches = 8;
+            let offset = 0, positions, misses = 0;
             for (let i = 0; i < calls.length;) {
-                if (calls[i] !== sample[i + offset] && searches-- > 0) {
-                    const match = sample.indexOf(calls[i]);
+                if (calls[i] !== sample[i + offset]) {
+                    if (++misses === 8) {
+                        positions = new Map();
+                        sample.forEach((call,j) => positions.set(call,j));
+                    }
+                    const match = positions ? positions.get(calls[i]) : sample.indexOf(calls[i]);
                     if (match >= 0) offset = match - i;
                 }
                 const start = i;
