@@ -535,6 +535,15 @@ export function validateReferences(manifest,parts) {
             for (const [name,state] of Object.entries(value)) checkExtension(name,state,owner,parts[part]);
             return; // Extension payloads own their internal identifiers.
         }
+        // LevelAddress alone carries a numeric ledger in the closed v1 schema.
+        // Limbo monsters can retain one on any level, including inactive ones.
+        if(typeof value.ledger==='number'){
+            const {ledger,dungeon,levelId,depth}=value, branch=global.dungeon.dungeons[dungeon];
+            const local=ledger-branch?.ledgerStart;
+            check(branch && local>=1 && local<=branch.levelCount && levelId==='level:'+ledger
+                && depth===branch.depthStart+local-1, 'inconsistent level address '+levelId);
+            return;
+        }
         if(own(value,'$ref')){
             const [scope,kind,id]=value.$ref.split(/#\/entities\/|\//);
             if(scope===part)invalid('same-part reference '+value.$ref);

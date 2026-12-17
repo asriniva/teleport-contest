@@ -2700,6 +2700,20 @@ for (const damage of [
 // An imported landmark changes the native map display at its square while
 // preserving the underlying memory glyph. Exercise the normal public adapter.
 const quendor = await load('quendor.livesnap.json');
+// A limbo monster retains its migration origin even on an inactive level.
+for (const source of [base, quendor]) {
+    const record = structuredClone(source), level = record.game.parts['level:1'];
+    const monster = Object.values(level.entities.monsters)[0];
+    Object.assign(monster, {placement:'limbo', destinationLevel:'level:1', arrivalMode:'random location',
+        preferredPosition:[0,0], originLevel:{...level.identity}, track:[], believedHeroPosition:[0,0]});
+    const {session} = await importLivesnap(record);
+    try {
+        const saved = await session.exportLivesnap();
+        assert.deepEqual(saved.game.parts['level:1'].entities.monsters[monster.id].originLevel, level.identity);
+    } finally { await session.close(); }
+    monster.originLevel.depth = 999;
+    await assert.rejects(importLivesnap(record), /inconsistent level address/);
+}
 // Equal deadlines and a shared native timer ID across two level batches.
 {
     const record = structuredClone(quendor);

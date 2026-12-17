@@ -77,7 +77,7 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
         check(!i || manifest.levels[i-1].levelId < levelId, 'manifest level order');
         const level = part(ref, levelId, schema.levelDocument);
         check(level.levelId === levelId && level.identity?.levelId === levelId &&
-            levelId === 'level:' + level.identity.ledger && sameJson(roomOrder,level.roomOrder ?? []),
+            sameJson(roomOrder,level.roomOrder ?? []),
             'level identity or room order ' + levelId);
         for (const column of [...Object.values(level.map.columns), ...Object.values(level.map.memory)])
             check(column.length === 1680, 'level column length');
@@ -156,19 +156,11 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
     check(new Date(birth).toJSON() === birth.replace('Z', '.000Z')
         && local.toJSON()?.replace(/\D/g, '') === saved.datetime + '000', 'birth datetime');
     check(global.time.elapsedSimulationSeconds === '0' && global.time.realTimeSeconds === '0', 'pinned clock counters');
-    function checkLevelAddress(address) {
-        const dungeon = global.dungeon.dungeons[address.dungeon];
-        const local = address.ledger - dungeon?.ledgerStart;
-        check(dungeon && local >= 1 && local <= dungeon.levelCount &&
-            address.levelId === 'level:' + address.ledger && address.depth === dungeon.depthStart + local - 1,
-            'inconsistent level address ' + address.levelId);
-    }
     const generated = global.dungeon.generatedLevels, overview = global.knowledge.levelOverview ?? {};
     check(global.dungeon.dungeons[global.dungeon.mainDungeon]?.ledgerStart === 0, 'inconsistent main dungeon');
     const invocation = global.dungeon.invocationPosition;
     if (invocation) check(onMap(invocation), 'invocation position outside the map');
     for (const level of levels) {
-        checkLevelAddress(level.identity);
         check(BigInt(level.lastActiveMove) <= BigInt(global.time.moves), 'level last active move is in the future');
         check(level.levelId === manifest.currentLevel || level.waterLevel?.heroSteeringBubble == null,
             'steering bubble on an inactive level');
@@ -210,21 +202,16 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
             check(global.dungeon.branches?.[row.knownBranch]?.endpointA?.level === id, 'inconsistent overview branch ' + id);
     }
     for (const [id,row] of Object.entries(generated)) {
-        checkLevelAddress(row.address);
         check(id === row.level && id === row.address.levelId && !!row.partExists === own(parts,id) &&
             (row.visited || row.partExists || own(overview,id)) &&
             (row.annotation ?? null) === (overview[id]?.customName ?? null), 'inconsistent generated level ' + id);
     }
-    for (const actor of Object.values(global.entities?.monsters ?? {}))
-        if (actor.originLevel) checkLevelAddress(actor.originLevel);
     for (const {placement,wornMask} of Object.values(global.entities?.objects ?? {})) {
         if (placement.kind !== 'migrating') continue;
         check(wornMask === '0', 'migrating object has equipment bits');
         const traits = placement.migrationTraits ?? [];
         check(!!placement.toSpecies === (traits.length > 0) && traits.every((key,i) =>
             i === 0 || enumIndex('migrationTrait',key) > enumIndex('migrationTrait',traits[i-1])), 'migration traits');
-        if (placement.destination) checkLevelAddress(placement.destination);
-        checkLevelAddress(placement.migrationOrigin);
     }
     const {nextEntity, nextLightSource, nextDungeonBranch} = global.identity;
     check(BigInt(nextEntity) > 0n && BigInt(nextEntity) <= 0xffffffffn, 'entity allocation counter');

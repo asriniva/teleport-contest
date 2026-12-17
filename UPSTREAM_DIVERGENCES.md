@@ -1,5 +1,39 @@
 ## Active Phase II profile and validation
 
+### Validate migration origins throughout the Livesnap bundle
+
+On 95391480, a limbo monster on level 1 with an origin claiming depth
+999 was accepted. Export replaced the depth with 1 in the active Base
+level and kept 999 in the inactive Quendor level. Only global monsters
+had been checked. The workspace now checks the dungeon, depth, ledger
+and level ID together in the document walk in js/nethack/livesnap-validation.js.
+LevelAddress is the only closed version 1 record with a numeric ledger.
+Extension data remains outside the walk. This also covers nested monster
+origins, generated level addresses and object migration endpoints. The
+separate checks in js/nethack/livesnap-import.js are retired. A later
+schema adding a different numeric ledger would need a new discriminator.
+
+scripts/test-phase2-livesnap.mjs now exercises the valid and contradictory
+origins on the active and inactive levels. In separate checks, 12 malformed
+addresses were rejected and a migrating egg retained its placement across
+Undo and Redo. Reversing object keys or expanding schema defaults in each
+published example preserved the restored observations, normalized exports
+and 18 following inputs. Omitting the optional presentation entirely can
+change line drawing and the initial message. The new validation does not
+try to infer missing display state.
+
+Wizard seeds 117, 2308 and 481 matched 3,876 recorded observations across
+screens, animations and RNG with 95 navigation checks and 19 fresh imports.
+These recordings came from the inherited contest-patched Darwin C build,
+which differs from pristine upstream C. Neither C tree nor build changed.
+Separate 230-move Base and Quendor histories matched 170 screen and save
+comparisons. The published bbab9a3c score remains 92.23, down from 92.61.
+Undo fell from 45 to 43 of 64 and Livesnap stayed at 144 of 161. This
+fix addresses inconsistent inputs. There is no evidence attributing the
+hidden losses to such inputs.
+The full Livesnap and Undo suites, worked example and runtime metadata
+inventory check passed.
+
 ### Keep command checkpoint setup consistent across replay and live input
 
 In the workspace phase2-adapter.mjs now uses one command capture path
