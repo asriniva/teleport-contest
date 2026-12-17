@@ -1717,6 +1717,19 @@ const draws = observations.flatMap(obs => obs.rng);
 assert.deepEqual(draws, example.reference.rng.slice(0, draws.length));
 await fromBase.session.close();
 
+// Each overlay square must occur once in map order and differ from memory.
+for (const change of [
+    rows=>rows.reverse(),
+    rows=>rows.splice(1,0,{...rows[0],glyph:{kind:'nothing'}}),
+    rows=>rows.unshift({x:1,y:0,glyph:{kind:'unexplored'}}),
+    rows=>rows[0].x=0,
+    rows=>rows[0].x=80,
+]) {
+    const record=structuredClone(base);
+    change(record.game.parts.presentation.drawnGlyphs);
+    await assert.rejects(importLivesnap(record),/drawn glyph/);
+}
+
 // Older JS records represented class glyphs with their generic object type.
 for (const detail of [{kind:'object class',objectClass:'potion'}, {kind:'object',object:'generic potion'}]) {
     const record = structuredClone(base);

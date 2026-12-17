@@ -315,16 +315,37 @@ function captureMapTty(env, G, display, window, firstGlyph, stride) {
     if (viewport || cells.length) return {...viewport&&{viewport},...cells.length&&{cells}};
 }
 
-export function readPresentation(env,history,screen) {
-    const G=gameGlobals(env),{display,window}=tty(env), gb=G('gg').gbuf, map=G('svl').level.locations;
-    const drawnGlyphs=[];
-    const displayed=env.ctypes.fieldAddress('struct glyphinfo',gb[0][0].glyphinfo.address,'glyph');
-    const remembered=env.ctypes.fieldAddress('struct rm',map[0][0].address,'glyph');
-    const displayStride=env.ctypes.size('gbuf_entry'), mapStride=env.ctypes.size('struct rm'), view=env.memory.view;
+// Walk the saved differences and the native map in the same row-major order.
+function transferDrawn(env,G,drawn,firstGlyph,stride){
+    const show=firstGlyph===undefined && env.resolve('show_glyph');
+    const displayed=!show && env.ctypes.fieldAddress('struct glyphinfo',firstGlyph,'glyph');
+    const remembered=env.ctypes.fieldAddress('struct rm',G('svl').level.locations.address,'glyph');
+    const size=env.ctypes.size('struct rm'), view=env.memory.view;
+    let next=0;
     for(let y=0;y<21;y++)for(let x=1;x<80;x++){
-        const glyph=view.getInt32(displayed+(y*80+x)*displayStride,true);
-        if(glyph!==view.getInt32(remembered+(x*21+y)*mapStride,true))drawnGlyphs.push({x,y,glyph:glyphRecord(glyph)});
+        const tile=view.getInt32(remembered+(x*21+y)*size,true);
+        if(show){
+            const entry=drawn[next];
+            let glyph=tile;
+            if(entry?.x===x && entry.y===y){
+                glyph=glyphNumber(entry.glyph);
+                if(glyph===tile)invalidState('redundant drawn glyph');
+                next++;
+            }
+            show(x,y,glyph);
+        }else{
+            const glyph=view.getInt32(displayed+(y*80+x)*stride,true);
+            if(glyph!==tile)drawn.push({x,y,glyph:glyphRecord(glyph)});
+        }
     }
+    if(show && next!==drawn.length)invalidState('drawn glyph order or position');
+}
+
+export function readPresentation(env,history,screen) {
+    const G=gameGlobals(env),{display,window}=tty(env);
+    const first=G('gg').gbuf[0][0].glyphinfo.address, stride=env.ctypes.size('gbuf_entry');
+    const drawnGlyphs=[];
+    transferDrawn(env,G,drawnGlyphs,first,stride);
     const messageWindow={};
     if(history.pendingMessage)messageWindow.stagedMessages=[history.pendingMessage.text];
     if(display.toplin){
@@ -350,7 +371,7 @@ export function readPresentation(env,history,screen) {
     transferSymbolOptions(env,displayOptions,false);
     const highlights=displayOptions.statusHighlightTurns && captureStatusHighlights(env);
     const power=G('gb').blstats[idx][layouts.botl.BL_ENE].rawval.a_int;
-    const mapTty=captureMapTty(env,G,display,window,gb[0][0].glyphinfo.address,displayStride);
+    const mapTty=captureMapTty(env,G,display,window,first,stride);
     if (!display.toplin) {
         const at=env.requireGlobal('nomux_buf'), bytes=env.memory.HEAPU8.subarray(at,at+80*4);
         // A tty menu can leave part of row zero visible after the logical message was cleared.
@@ -519,9 +540,7 @@ export function writePresentation(env, presentation, global, writeSlot) {
             m.view.setInt16(env.requireGlobal('display.'+view+'.lastx'),hero.position[0],true);
             m.view.setInt16(env.requireGlobal('display.'+view+'.lasty'),hero.position[1],true);
         }
-        const overlay=new Map(drawn.map(({x,y,glyph})=>[80*y+x,glyphNumber(glyph)]));
-        const locations=G('svl').level.locations;
-        for(let y=0;y<21;y++)for(let x=1;x<80;x++)call('show_glyph',x,y,overlay.get(80*y+x)??locations[x][y].glyph);
+        transferDrawn(env,G,drawn);
     }
     call('flush_screen',1);
     // A redraw can rotate the status buffers without calculating the percentage twice.
