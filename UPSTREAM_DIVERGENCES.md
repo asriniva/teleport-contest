@@ -1,5 +1,42 @@
 ## Active Phase II profile and validation
 
+### Shared LiveSnap schema checks and plain JSON module state
+
+In js/nethack/livesnap-validation.js the workspace validator now selects
+oneOf branches by a shared required kind, type or placement field using
+the same constant and enum sets as field validation, including module
+additions. A duplicate tag such as the object kind in monster appearances
+still requires exactly one matching branch. Other untagged unions use
+the general check. This replaces the separate object-type search and
+kind and module-value maps. The lookup assumes the shipped version 1
+schema and is not a general JSON Schema implementation.
+
+Use shared type checks, including an ordinary object prototype check
+after the adapter's structured clone. JS built-ins such as Map and Date
+could survive cloning, pass validation and then change value when saved
+as JSON. They now fail document validation. This does not identify
+prototypes already erased by structured cloning or change what the
+live extension API accepts. No change to C, the kit, dependencies or
+the portable format.
+
+scripts/test-phase2-livesnap.mjs adds rejected non-JSON inputs and a
+nested valid module state with null, false and a constructor key.
+Local tests reproduced silent conversions of six built-in values on
+79d769ef and rejected them after the fix. Nested arrays, objects and
+mixed state at depths 250 and 251 survived a move, Undo and Redo.
+Depth 252 exceeded the existing limit including the surrounding state.
+A local comparison with the worked example's schema checker agreed
+on 56,422 cases including 48,713 accepted values across Base, Quendor
+and synthetic module variants. These checks target structural validation
+and do not establish complete game equivalence or a leaderboard gain.
+
+Undo, LiveSnap, extensions, command retry, metadata inventory and the
+worked example passed. Branch probes passed 28 comparisons and 176
+revisits. Against 43 recordings from the inherited contest-patched Darwin
+C recorder, distinct from pristine upstream, 7,293 screens, RNG logs and
+animation sequences matched with 780 additional history actions and 156
+fresh imports. The timing comparison showed no consistent speedup.
+
 ### Preserving non-default object values through LiveSnap and Undo
 
 In js/nethack/livesnap-entities.js the workspace object reader and writer

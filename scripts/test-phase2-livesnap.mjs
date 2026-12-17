@@ -2935,14 +2935,20 @@ for (const [source,target] of [['level:72','level:1'],['level:1','level:72']]) {
 }
 {
     const record = structuredClone(quendor);
-    const {moduleState} = record.game.parts.global.extensions['ai.mazesofmenace.phase2.modules.v1'];
+    const stateOf=save=>save.game.parts.global.extensions['ai.mazesofmenace.phase2.modules.v1'].moduleState;
     const values = [1, 2, 3];
     delete values[1];
     values.extra = true;
-    for (const invalid of [values, NaN, Infinity, -Infinity]) {
-        Object.values(moduleState)[0].values = invalid;
+    const state=Object.values(stateOf(record))[0];
+    for (const invalid of [values, NaN, Infinity, -Infinity, new Date(0), new Map([['key',1]]),
+        new Set([2]), Uint8Array.of(1), /pattern/, {nested:[new Map()]}]) {
+        state.values = invalid;
         await assert.rejects(importLivesnap(record), /Invalid Livesnap schema/);
     }
+    state.values = {nested:[null,false,{},[],1.25], constructor:'ordinary key'};
+    const {session}=await importLivesnap(record);
+    try { assert.deepEqual(stateOf(await session.exportLivesnap()),stateOf(record)); }
+    finally { await session.close(); }
 }
 {
     const record = structuredClone(quendor);

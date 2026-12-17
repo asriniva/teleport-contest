@@ -118,7 +118,15 @@ export function equipmentFor(inventory,objects) {
     return equipment;
 }
 
-const jsonType=value=>value===null?'null':Array.isArray(value)?'array':typeof value;
+// Import clones records before validation. Built-ins such as Map survive
+// that clone but would lose their contents on the next JSON export.
+const primitives = {
+    boolean:v=>typeof v==='boolean',
+    string:v=>typeof v==='string',
+    null:v=>v===null,
+    number:Number.isFinite,
+    object:v=>object(v) && Object.getPrototypeOf(v)===Object.prototype
+};
 const groups=['object','monster','artifact'];
 const primitiveSets=Object.fromEntries(groups.map(group=>[group,new Set(defs['enum_'+group].enum)]));
 // Version 1 only marks arrays of strings and flat override records unique.
@@ -138,7 +146,7 @@ function validArrayItems(values, check) {
     return true;
 }
 function compile(types = []) {
-    const cache=new WeakMap();
+    const cache=new WeakMap(), tags=new WeakMap();
     const additions=Object.fromEntries(groups.map((group,i)=>[group,types[i]??[]]));
     const registries=new Map();
     for (const [group,fields] of Object.entries({
@@ -175,12 +183,11 @@ function compile(types = []) {
         // the only number schema is an unrestricted module JSON value.
         const {type,minimum,maximum,minLength,maxLength}=node;
         if(type==='integer')tests.push(v=>range(v,minimum,maximum));
-        else if(type==='number')tests.push(Number.isFinite);
         else if(type==='array'){
             const item=validator(node.items), unique=node.uniqueItems && uniqueItems(node.items);
             tests.push(v=>Array.isArray(v) && v.length>=(node.minItems??0) && v.length<=(node.maxItems??Infinity) &&
                 Object.keys(v).length===v.length && validArrayItems(v,item) && (!unique || unique(v)));
-        }else if(type)tests.push(v=>jsonType(v)===type);
+        }else if(type)tests.push(primitives[type]);
         if(node.enum || own(node,'const')){
             const allowed=new Set(node.enum??[node.const]);
             for(const group of groups){
@@ -189,28 +196,28 @@ function compile(types = []) {
                     if(allowed.has(like) || (group==='artifact' && node===defs.enum_artifact))allowed.add(key);
                 }
             }
+            tags.set(node,allowed);
             tests.push(v=>allowed.has(v));
         }
-        if(node.anyOf || node.oneOf){
-            const choices=node.anyOf??node.oneOf, branches=choices.map(validator);
+        if(node.anyOf){
+            const branches=node.anyOf.map(validator);
+            tests.push(v=>branches.some(test=>test(v)));
+        }
+        if(node.oneOf){
+            const choices=node.oneOf, branches=choices.map(validator);
             const oneMatch=v=>branches.reduce((count,test)=>count+Number(test(v)),0)===1;
-            const kinds=choices.map(choice=>choice.properties?.kind?.const);
-            if (node===defs.object) {
-                const byType=new Map(), acceptsType=choices.map(choice=>validator(choice.properties.type));
-                for (const {key} of [...ruleset.enums.object,...additions.object]) {
-                    const matches=branches.filter((_,i)=>acceptsType[i](key));
-                    if (matches.length===1) byType.set(key,matches[0]);
-                }
-                tests.push(v=>(byType.get(v?.type)??oneMatch)(v));
-            } else if(choices.every((choice,i)=>choice.type==='object' && choice.required?.includes('kind') &&
-                typeof kinds[i]==='string' && !groups.some(group=>primitiveSets[group].has(kinds[i]))) &&
-                distinct(kinds)){
-                const byKind=new Map(kinds.map((kind,i)=>[kind,branches[i]]));
-                tests.push(v=>byKind.get(v?.kind)?.(v)??false);
-            } else if (node===defs.moduleJsonValue) {
-                const byType=new Map(choices.map((choice,i)=>[choice.type,branches[i]]));
-                tests.push(v=>byType.get(jsonType(v))?.(v)??false);
-            }else tests.push(node.oneOf?oneMatch:v=>branches.some(test=>test(v)));
+            // Use the same module-expanded tags as the field validators. Some
+            // appearances share a kind and still need the full oneOf check.
+            const field=['kind','type','placement'].find(key=>choices.every(c=>
+                c.required?.includes(key) && tags.has(c.properties[key])));
+            if(field){
+                const index=new Map();
+                choices.forEach((c,i)=>{
+                    for(const tag of tags.get(c.properties[field]))
+                        index.set(tag,index.has(tag) ? oneMatch : branches[i]);
+                });
+                tests.push(v=>index.get(v?.[field])?.(v)??false);
+            }else tests.push(oneMatch);
         }
         if(node.allOf)tests.push(...node.allOf.map(validator));
         if(node.if){const cond=validator(node.if),then=validator(node.then);tests.push(v=>!cond(v)||then(v));}
@@ -228,7 +235,7 @@ function compile(types = []) {
             const registry=registries.get(node), allowed=node.propertyNames && validator(node.propertyNames);
             const required=node.required??[];
             tests.push(v=>{
-                if(jsonType(v)!=='object')return true;
+                if(!type && !object(v))return true;
                 for(const key of required)if(!own(v,key))return false;
                 let count=0;
                 for(const key in v)if(own(v,key)){
