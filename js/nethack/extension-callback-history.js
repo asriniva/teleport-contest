@@ -54,18 +54,22 @@ export function createCallbackHistory() {
         key += ':' + Math.clz32(calls.length);
         const sample = samples.get(key);
         if (sample) {
-            // A shared midpoint aligns a scan even when its prefix changes.
-            const mid = calls.length >> 1, match = sample.indexOf(calls[mid]);
-            const offset = match < 0 ? sample.length - calls.length : match - mid;
-            // Numbers encode runs of identical calls in the aligned sample.
+            // A changed square at the midpoint should not hide the rest of the scan.
+            let offset = sample.length - calls.length;
+            for (let i = calls.length >> 1; i; i >>= 1) {
+                const j = sample[i] === calls[i] ? i : sample.indexOf(calls[i]);
+                if (j >= 0) { offset = j - i; break; }
+            }
+            // Numbers mark the exclusive ends of matching runs.
             const changes = [];
             for (let i = 0; i < calls.length;) {
                 const start = i;
                 while (i < calls.length && calls[i] === sample[i + offset]) i++;
-                if (i > start) changes.push(i - start);
+                if (i > start) changes.push(i);
                 if (i < calls.length) changes.push(calls[i++]);
             }
-            if (changes.length === 1 && changes[0] === sample.length && !offset) {
+            // A single run spanning the whole sample necessarily starts at offset zero.
+            if (changes.length === 1 && changes[0] === sample.length) {
                 callback.calls = sample;
                 bytes -= calls.length * 8;
                 return;
@@ -159,7 +163,7 @@ export function createCallbackHistory() {
 }
 
 export function callbackPlayback() {
-    let calls = [], index = 0, cursor = 0, end = 0, invalid = false, shared;
+    let calls = [], index = 0, cursor = 0, invalid = false, shared;
     let heroCall, hero;
     const unsupported = () => {
         invalid = true;
@@ -167,14 +171,13 @@ export function callbackPlayback() {
     };
     return {
         unsupported,
-        start(entry) { ({calls, shared} = entry.callback); index = cursor = end = 0; },
+        start(entry) { ({calls, shared} = entry.callback); index = cursor = 0; },
         consume(id, method, key, value) {
-            let call;
-            if (index >= end) {
-                call = calls[cursor++];
-                if (typeof call === 'number') end = index + call;
-            }
-            if (index < end) call = shared.calls[index + shared.offset];
+            let call = calls[cursor];
+            if (typeof call === 'number') {
+                if (call === index + 1) cursor++;
+                call = shared.calls[index + shared.offset];
+            } else cursor++;
             index++;
             if (!call || call.id !== id || call.method !== method || call.key !== key) unsupported();
             const text = call.text;
@@ -195,6 +198,6 @@ export function callbackPlayback() {
             const result = text && JSON.parse(text);
             return call.promised ? Promise.resolve(result) : result;
         },
-        finish() { if (invalid || index < end || cursor !== calls.length) unsupported(); }
+        finish() { if (invalid || cursor !== calls.length) unsupported(); }
     };
 }

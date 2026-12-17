@@ -191,6 +191,31 @@ import { callbackArguments, callbackPlayback, createCallbackHistory } from '../j
     }
 }
 
+// Both ends grow when the middle square changes. A repeated row also has
+// multiple possible matches for its midpoint, including the correct one.
+for (const repeated of [false, true]) {
+    const history = createCallbackHistory();
+    const key = i => String(repeated ? i % 79 : i);
+    for (let turn = 0; turn < 355; turn++) {
+        const entry = {key:'event:end_turn'}, shifted = !repeated && turn % 2;
+        history.begin(entry, {});
+        if (shifted) history.note('probe','get','hits',turn);
+        for (let i = 0; i < 1659; i++)
+            history.note('probe','objects_at',key(i), i === 829 && shifted ? [1] : []);
+        if (shifted) history.note('probe','get','hits',turn);
+        history.end(entry);
+        assert.ok(entry.callback, 'lost scan at turn ' + turn);
+        if (turn !== 353) continue;
+        const replay = callbackPlayback();
+        replay.start(entry);
+        if (shifted) replay.consume('probe','get','hits',turn);
+        for (let i = 0; i < 1659; i++)
+            assert.deepEqual(replay.consume('probe','objects_at',key(i)), i === 829 && shifted ? [1] : []);
+        if (shifted) replay.consume('probe','get','hits',turn);
+        replay.finish();
+    }
+}
+
 {
     // A changing prefix and suffix must not force a complete copy of each scan.
     const history = createCallbackHistory();
