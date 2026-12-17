@@ -1,5 +1,38 @@
 ## Active Phase II profile and validation
 
+### Undo checkpoint input offsets
+
+In phase2-adapter.mjs a private Livesnap replay point uses its history
+entry's end offset for eligibility, ordering, eviction and restart.
+Capture already requires the native input offset to equal that end.
+This removes the separate input prefix and repeated string comparisons.
+A provisional branch caps eligibility at the fork. A committed branch
+drops later points before replacing the timeline. This relies on that
+ordering and on history entries remaining immutable with respect to input
+length. Module callback identity checks still apply. Restart uses the
+same disk image for launch and file verification. The public save format,
+history limit and checkpoint budgets are unchanged.
+
+The Base and Quendor sessions matched uninterrupted play over 64 paired
+rounds with travel, detours, Undo, Redo and new branches, including
+exported state after accounting for branch conduct. Two randomized
+history runs per game exercised 1,382 command sequences including counts,
+cancellation and short retention limits. Peak RSS for the paired test
+was 1,081 MiB before and after on Darwin Node 25.6. This does not establish
+a memory or scoring improvement. The last public result checked was
+8d4531ea at 92.61 correctness, down from 92.76, with Undo down from
+50 to 45 complete cases out of 64. The public results do not identify
+which replays failed.
+
+An instrumented 96-round test compared the previous prefix check with
+the offset check 88 times without a mismatch. A separate 64 rounds of
+travel with fresh imports matched the original observations and saves.
+The 46 local recordings matched across 2,768 steps for screens, random
+draws and animation frames, with history forks compared against continued
+play. They use the inherited contest-patched Darwin C recorder. Neither
+those patches nor pristine upstream C changed here.
+The Undo, Livesnap and command retry suites and all four worked example segments passed locally.
+
 ### Livesnap inventory class order and menu conversions
 
 In js/nethack/livesnap-options.js the inventory class order must be a

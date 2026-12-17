@@ -274,7 +274,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         if (exportedText) {
             // A verified export at the module history floor can replace points before it.
             if (replayPoints.length && (position === history.length - 1
-                || (!exportedFloor && nextKey >= replayPoints.at(-1).prefix.length))) return;
+                || (!exportedFloor && nextKey >= replayPoints.at(-1).tip.end))) return;
             if ((!nextKey && !replayPoints.length) || !lastRead?.frame
                 || !matchesBoundary(lastRead, true, tip.frame, tip.rng)) return;
         } else {
@@ -357,7 +357,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 return value;
             }
             record.config = share(record.config, replayPoints[0]?.record.config);
-            const neighbor = (exportedText && replayPoints.findLast(point => point.prefix.length >= nextKey)) || replayPoints[0];
+            const neighbor = (exportedText && replayPoints.findLast(point => point.tip.end >= nextKey)) || replayPoints[0];
             const {parts:documents, manifest} = record.game;
             for (const {levelId:id} of manifest.levels) {
                 // Cached public exports can predate a replay of the same input.
@@ -379,7 +379,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             const {opt_need_redraw, opt_need_glyph_reset} = gameGlobals(env)('go');
             const point = {record, parts, size, inactive, disk, optionsFile, tip,
                 pendingVisuals:{opt_need_redraw, opt_need_glyph_reset},
-                prefix:keys.slice(0,nextKey), markers,
+                markers,
                 keyBindings, lightState, booleanOptions,
                 reflections:env.captureReflections?.(), extensionIndex, last:extensionCalls[extensionIndex - 1]};
             if (exportedText && replayPoints.length && retainedSize([point, replayPoints[0]]) > exportBudget) return;
@@ -387,17 +387,17 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             const oldest = history[0].end;
             for (const prior of replayPoints) {
                 // Keep only older checkpoints behind the new departure. Redo history is separate.
-                if (fork && prior.prefix.length >= nextKey) continue;
-                if (exportedFloor ? prior.prefix.length <= nextKey
-                    : retained.length >= 2 && (exportedText || retained.at(-1).prefix.length <= oldest)) break;
+                if (fork && prior.tip.end >= nextKey) continue;
+                if (exportedFloor ? prior.tip.end <= nextKey
+                    : retained.length >= 2 && (exportedText || retained.at(-1).tip.end <= oldest)) break;
                 retained.push(prior);
             }
             while (retained.length >= 7 || retainedSize([point, ...retained]) > exportBudget) {
                 let drop = retained.length - 1;
-                if (!exportedText && drop > 0 && retained[drop - 1].prefix.length > oldest) {
+                if (!exportedText && drop > 0 && retained[drop - 1].tip.end > oldest) {
                     // Preserve coverage of the history floor when either budget forces an eviction.
                     const gaps = retained.slice(0, -1).map((_, i) =>
-                        (i ? retained[i - 1] : point).prefix.length - retained[i + 1].prefix.length);
+                        (i ? retained[i - 1] : point).tip.end - retained[i + 1].tip.end);
                     drop = gaps.lastIndexOf(Math.min(...gaps));
                 }
                 retained.splice(drop, 1);
@@ -483,7 +483,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         const nearer = candidate && candidate.end <= point.end
             && (nearest(point.end)?.end ?? -1) < candidate.end;
         const switchRuntime = knownSelection ? resumeModule && (candidate === point
-            || (nearer && candidate.end >= (replayPointForInput()?.prefix.length ?? 0))) : nearer;
+            || (nearer && candidate.end >= (replayPointForInput()?.tip.end ?? 0))) : nearer;
         if (switchRuntime) {
             alternateRuntime = retainRuntime(origin.end);
             if (alternateRuntime && alternate.navigationOnly) alternateRuntime.navigationOnly = true;
@@ -708,16 +708,18 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     function replayPointForInput(verifyPrompt = false) {
         // A full Redo can leave the runtime parked far behind the latest move.
         if (rebuildingScope || !(knownSelection ? moduleScope.installed : verifyPrompt || editorFrames || position < history.length - 1)) return;
-        return replayPoints.find(point => keys.startsWith(point.prefix)
-            && (branchStart === null || branchStart >= point.prefix.length)
+        // A provisional branch shares input only through its fork. Committing
+        // the branch removes later replay points before replacing the timeline.
+        const end = branchStart ?? keys.length;
+        return replayPoints.find(point => point.tip.end <= end
             && extensionCalls[point.extensionIndex - 1] === point.last);
     }
 
     function preferReplayPoint() {
         if (rebuildSave || !checkedRead?.park) return false;
         const point = replayPointForInput();
-        if (!point || point.prefix.length > checkedRead.offset) return false;
-        const skipped = point.prefix.length - nextKey;
+        if (!point || point.tip.end > checkedRead.offset) return false;
+        const skipped = point.tip.end - nextKey;
         // Base checkpoints are spaced by input count. Skip a full interval even
         // when the target lies between two checkpoints.
         if (!knownSelection) return skipped >= 128;
@@ -767,10 +769,10 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         }
         const promptRead = discardedPrompt ?? (restoredPrompt ? lastRead : undefined);
         discardedPrompt = undefined;
-        const pointBeforeWrite = replayPointForInput(!!promptRead);
-        if (pointBeforeWrite && promptRead) checkedRead = promptRead;
+        const savedPoint = replayPointForInput(!!promptRead);
+        if (savedPoint && promptRead) checkedRead = promptRead;
         // A checkpoint may already have consumed a bones file present at launch.
-        const disk = pointBeforeWrite?.disk ?? initialFiles;
+        const disk = savedPoint?.disk ?? initialFiles;
         const reserve = !preparedModules && savedTableSizes;
         try {
             opened = launch(readKey, disk, false, reserve || typeCounts, baseline);
@@ -824,38 +826,39 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             if (path === '/nethack' || (path.startsWith('/nethack/') && shouldPersistGameFile(path)))
                 files = undefined;
         };
-        if (pointBeforeWrite) {
-            nextKey = pointBeforeWrite.prefix.length;
-            extensionIndex = pointBeforeWrite.extensionIndex;
+        if (savedPoint) {
+            const {tip, optionsFile, markers} = savedPoint;
+            nextKey = tip.end;
+            extensionIndex = savedPoint.extensionIndex;
             try {
                 restoringReplayPoint = true;
                 env.startupGlyphMemo = () => startupGlyphMemo;
-                const frame = restoreLivesnap(opened.program, pointBeforeWrite.parts, pointBeforeWrite.record);
+                const frame = restoreLivesnap(opened.program, savedPoint.parts, savedPoint.record);
                 restoringReplayPoint = false;
-                if (env.booleanOptionValues() !== pointBeforeWrite.booleanOptions)
+                if (env.booleanOptionValues() !== savedPoint.booleanOptions)
                     throw new Error('Replay checkpoint changed boolean options');
-                if (frame.screen !== pointBeforeWrite.tip.frame.screen
-                    || !frame.cursor.every((value, i) => value === pointBeforeWrite.tip.frame.cursor[i]))
+                if (frame.screen !== tip.frame.screen
+                    || !frame.cursor.every((value, i) => value === tip.frame.cursor[i]))
                     throw new Error('Replay checkpoint changed the displayed frame');
-                if (snapshotFiles() !== pointBeforeWrite.disk) {
-                    env.restoreFiles(pointBeforeWrite.disk);
-                    if (snapshotFiles() !== pointBeforeWrite.disk)
+                if (snapshotFiles() !== disk) {
+                    env.restoreFiles(disk);
+                    if (snapshotFiles() !== disk)
                         throw new Error('Replay checkpoint changed persistent files');
                 }
                 // Startup reads the launch configuration before the saved options file is reinstated.
-                if (pointBeforeWrite.optionsFile) env.filesystem.writeFile(optionsPath, pointBeforeWrite.optionsFile);
-                undoKeyBindings(env, pointBeforeWrite.keyBindings);
-                undoLightState(env, pointBeforeWrite.lightState);
-                Object.assign(gameGlobals(env)('go'), pointBeforeWrite.pendingVisuals);
-                files = pointBeforeWrite.disk;
-                env.state('rnd').rng_call_count = pointBeforeWrite.tip.rng;
-                for (const [id, value] of pointBeforeWrite.markers)
+                if (optionsFile) env.filesystem.writeFile(optionsPath, optionsFile);
+                undoKeyBindings(env, savedPoint.keyBindings);
+                undoLightState(env, savedPoint.lightState);
+                Object.assign(gameGlobals(env)('go'), savedPoint.pendingVisuals);
+                files = disk;
+                env.state('rnd').rng_call_count = tip.rng;
+                for (const [id, value] of markers)
                     moduleScope.installed.writeState(id, '__host_enabled', value);
-                env.restoreReflections?.(pointBeforeWrite.reflections);
+                env.restoreReflections?.(savedPoint.reflections);
             } catch (error) {
                 // A temporary display mismatch can be confined to one checkpoint.
                 replayPoints = tryEarlierPoint && !(error instanceof ExtensionWait)
-                    ? replayPoints.filter(point => point !== pointBeforeWrite) : [];
+                    ? replayPoints.filter(point => point !== savedPoint) : [];
                 if (error instanceof ExtensionWait) throw error;
                 return restartNative(false);
             }
@@ -1005,8 +1008,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             editorFrames = undefined;
             if (branchStart !== null) {
                 nextDeparture = branchStart;
-                if (replayPoints[0]?.prefix.length > branchStart) {
-                    replayPoints = replayPoints.filter(point => point.prefix.length <= branchStart);
+                if (replayPoints[0]?.tip.end > branchStart) {
+                    replayPoints = replayPoints.filter(point => point.tip.end <= branchStart);
                     // Short same-level forks can reuse native history until the next periodic save.
                     const replace = knownSelection && !replayPoints.length && (!position
                         || timeline.length - branchStart >= 128
