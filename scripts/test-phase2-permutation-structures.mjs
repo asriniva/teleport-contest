@@ -36,6 +36,7 @@ for (const [kind,reason] of [['boulder','split_trap'],['pits','split_pit'],['wor
         rows.sort((a,b) => a.position[1]-b.position[1] || a.position[0]-b.position[0]);
     }
     else if (kind === 'pits') {
+        add(19,'squeaky board',{noteIndex:11});
         add(20,'pit',{adjacentPitMask:16});
         add(21,'spiked pit',{adjacentPitMask:1});
     }
@@ -111,6 +112,7 @@ for (const [kind,reason] of [['boulder','split_trap'],['pits','split_pit'],['wor
             if(i>=2)assert.equal(row[11].ch,'!');
         }
     } else if (kind === 'pits') {
+        assert.equal(traps['trap:36:5'].noteIndex,11);
         assert.equal(traps['trap:37:5'].adjacentPitMask,16);
         assert.equal(traps['trap:38:5'].adjacentPitMask,1);
     } else if (kind === 'worm') {

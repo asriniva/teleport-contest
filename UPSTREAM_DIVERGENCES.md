@@ -1,5 +1,55 @@
 ## Active Phase II profile and validation
 
+### Release abandoned Undo heaps and share LiveSnap trap conversion
+
+In phase2-adapter.mjs, discardRuntime releases a runtime's resizable
+native buffer and drops the latest private page cache when navigation
+abandons it, when leaving an editor without a usable command checkpoint,
+and at session close. The guard skips early release when an alternate
+runtime, provisional Redo or pending module restore might still need the
+game. Fixed buffers and other JS objects still depend on garbage collection.
+A memory profile showed that abandoned runtimes could survive several
+collections during repeated level travel. No collector flags or prompts
+were added to the adapter.
+
+In js/nethack/livesnap-level.js, use one helper for trap, engraving
+and stair IDs, positions, entity insertion and native list order.
+Transfer trap flags, launch coordinates, pit masks and squeaky board
+notes in both directions using the same field mappings. The existing
+coordinate and scalar helpers check native numeric ranges. Absent
+teleport destinations still write (-1,-1) and zero pit masks and board
+notes remain implicit on export. The wire format, level destination
+handling and floating portal lookup are unchanged. The regression in
+scripts/test-phase2-permutation-structures.mjs now checks that moving a
+squeaky board preserves its note through import and export. A scratch
+test of eight traps also matched the prior serializer's save and
+subsequent search, Undo and Redo observation digest.
+
+Local Darwin Node 25.6.0 checks passed for Undo, command retry, LiveSnap,
+metadata inventory, rectangle permutations, engravings and the worked
+example. The branch and history probes passed 28 comparisons and 176
+restores. Five traces from the inherited contest-patched Darwin C
+recorder matched 5,402 observations with 60 navigation actions and 12
+fresh imports. This does not establish pristine upstream equivalence.
+The recorder, pristine C source, kit and engine defaults are unchanged.
+
+On single-CPU Linux arm64 Node 25.6.0 with a 768 MiB heap and 1 GiB
+worker cgroup, a scratch run issued 251 redraws from the example
+Quendor save, then 25 trips to levels 2 and 3 with counted Undo and
+alternating Redo. Comparing cb1acf3a and this change in both orders,
+the cgroup peaks were 972.62 to 927.84 MiB and 939.53 to 913.48 MiB.
+Trip digests matched, with zero OOM kills. Concurrent local suites
+slowed those VM runs to 83–103 seconds. The Linux memory results do
+not guarantee other workloads fit. In particular, related Darwin
+probes varied and some exceeded 1 GiB.
+
+Running the final files alone in the same VM, the 25 trips took
+38.603 seconds at 973.5 MiB cgroup peak with matching observations
+and no OOM kill. This is not a private test or a hosted score. The
+latest published grade checked still covered e95f2159 at 81.64/100,
+down from 84.53 on d192535d, with Undo at 12.34/25 and LiveSnap at
+19.86/25. The weighted change size remains above the full-credit cap.
+
 ### Preserve record shapes and avoid duplicate Undo departure saves
 
 In js/nethack/native/record-views.js, the per-game projectionCache

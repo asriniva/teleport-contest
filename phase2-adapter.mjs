@@ -86,6 +86,16 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     // Before the first command the player may still select a module.
     const usesExtensions = () => activeEnv().extensions.installed
         || (position < 0 && config.jsModules?.length);
+    function discardRuntime() {
+        // The native views can outlive an abandoned game. Release its heap
+        // immediately unless a navigation or module restore can still use it.
+        const memory = activeEnv()?.memory;
+        if (memory?.stableBuffer && !alternateRuntime && !redoRuntime && !pendingModuleRestore) {
+            memory.buffer.resize(0);
+            memory.commandPages = undefined;
+        }
+        opened = undefined;
+    }
     function invalidateRetry() {
         retry = undefined;
         if (opened) activeEnv().luaLookupUndo = undefined;
@@ -514,7 +524,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                     alternateRuntime = retainRuntime(origin.end) ?? alternate;
                 checkpoints = new Map();
             }
-            opened = undefined;
+            discardRuntime();
         }
         editorFrames = [];
         phase = 'command';
@@ -1146,7 +1156,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                     parked = false;
                     // Replay from the retained checkpoint through the verified editor boundary.
                     if (opened && checkedRead?.offset === tip.end) phase = 'command';
-                    else opened = undefined;
+                    else discardRuntime();
                 }
                 return advance();
             },
@@ -1157,7 +1167,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 if (previous) return readPoint(previous);
                 if (parked) {
                     parked = false;
-                    if (!checkedRead) opened = undefined;
+                    if (!checkedRead) discardRuntime();
                 }
                 if (opened && nextKey !== keys.length) {
                     // Advance the retained command to the requested history point.
@@ -1225,7 +1235,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 conductMarks.clear();
                 extensionCalls.length = 0;
                 alternateRuntime = redoRuntime = redoScope = redoCalls = parked = editorFrames = undefined;
-                moduleScope = opened = knownSelection = preparedModules = pendingModuleRestore = launch = initialFiles = baseline = storage = files = retry = lastRead = checkedRead = undefined;
+                discardRuntime();
+                moduleScope = knownSelection = preparedModules = pendingModuleRestore = launch = initialFiles = baseline = storage = files = retry = lastRead = checkedRead = undefined;
                 timeline = keys = '';
             }
         }
