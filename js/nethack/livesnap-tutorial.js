@@ -10,7 +10,7 @@ export function transferTutorialSuspension(env, saved, actors) {
     const writing=saved!==undefined;
     if (!writing && !gg.gmst_stored) return null;
     const wire=saved??{moves:String(gg.gmst_moves),objectDiscoveries:[],eggKnowledge:{},monsterVitality:{}};
-    const count=G('svd').disco.length, species=G('svm').mvitals.length;
+    const count=G('svd').disco.length, species=env.vitalityCount;
     if (writing) {
         gg.gmst_stored=1;
         gg.gmst_moves=BigInt(wire.moves);

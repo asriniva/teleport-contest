@@ -1,5 +1,5 @@
 import * as snap from './livesnap-extensions.js';
-import { onMap, distinct, ruleset, defs, textSpelling, invalid, sameJson } from './livesnap-state.js';
+import { entityNumber, onMap, distinct, ruleset, defs, textSpelling, invalid, sameJson } from './livesnap-state.js';
 // Compile the assertions actually used by the version-1 interchange schema.
 // The supplied module catalogue extends object and monster enums by base type.
 import { directionBinding, viDirections, keypadDirections, wizardOptionFields, mapOptionFields } from './livesnap-options.js';
@@ -159,11 +159,8 @@ function compile(types = []) {
             if(kinds)return value=>check(value) && kinds.includes(value.$ref.split('/')[2]);
             const historical=node['x-livesnap-historicalKind'];
             if(historical){
-                const pattern=new RegExp('^'+historical.slice(0,-1)+':([1-9][0-9]{0,9})$');
-                return value=>{
-                    const match=typeof value==='string' && pattern.exec(value);
-                    return !!match && Number(match[1])<=0xffffffff && check(value);
-                };
+                const kind=historical.slice(0,-1);
+                return value=>!!entityNumber(value,kind);
             }
             return check;
         }
@@ -392,7 +389,7 @@ export function validateReferences(manifest,parts) {
         case snap.absentMonster: {
             const id=state?.monster;
             if (entities?.regions?.[owner.id]!==owner || owner.attachment.kind!=='none'
-                || typeof id!=='string' || !/^monster:[1-9]\d*$/.test(id) || Number(id.slice(8))>0xffffffff
+                || !entityNumber(id,'monster')
                 || Object.keys(state).length!==1 || Object.values(parts).some(p=>p.entities?.monsters?.[id]))
                 invalid('absent region monster');
             return;

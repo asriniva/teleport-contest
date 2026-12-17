@@ -1,7 +1,7 @@
 import * as snap from './livesnap-extensions.js';
 import { createNativeRecordViews } from './native/record-views.js';
 import { readSavedTerrain, writeSavedTerrain } from './livesnap-level.js';
-import { nativeSpelling, portableText, textSpelling, coord, writeNumber, scalars, invalidState, enums, objectTypes, enumIndex, enumKey, gameGlobals, decodeNativeText, encodeNativeText, nativeLevel, transferLevel } from './livesnap-state.js';
+import { nativeSpelling, portableText, textSpelling, coord, writeNumber, scalars, entityNumber, invalidState, enums, objectTypes, enumIndex, enumKey, gameGlobals, decodeNativeText, encodeNativeText, nativeLevel, transferLevel } from './livesnap-state.js';
 
 const losses = ['none', 'other', 'dropped', 'stolen', 'destroyed'];
 const speeds = ['normal', 'slowed', 'fast'];
@@ -35,10 +35,7 @@ const equipmentRef = id => ({ $ref: '#/entities/objects/' + id });
 const objId = node => 'object:' + node.o_id;
 const monId = node => 'monster:' + node.m_id;
 function numericId(id, prefix) {
-    if (!new RegExp('^' + prefix + ':[1-9][0-9]*$').test(id)) invalidState('entity ID ' + id);
-    const number = Number(id.slice(prefix.length + 1));
-    if (!Number.isSafeInteger(number) || number > 0xffffffff) throw Error('Out-of-range entity ID ' + id);
-    return number;
+    return entityNumber(id,prefix) || invalidState('entity ID ' + id);
 }
 function label(labels, value) {
     if (labels[value] == null) throw Error('Unsupported native entity value ' + value);

@@ -1,10 +1,10 @@
 import * as snap from './livesnap-extensions.js';
 // Persistent NetHack 5 regions are gas clouds. Keep their native table and roster order.
 import { createNativeRecordViews } from './native/record-views.js';
-import { invalidState, decodeNativeText, encodeNativeText } from './livesnap-state.js';
+import { entityNumber, invalidState, decodeNativeText, encodeNativeText } from './livesnap-state.js';
 
 const monsterId = id => 'monster:' + id;
-const monsterNumber = id => Number(id.slice('monster:'.length));
+const monsterNumber = id => entityNumber(id,'monster') || invalidState('gas cloud monster ID');
 const monsterRef = id => ({$ref:'#/entities/monsters/' + monsterId(id)});
 const rectangle = r => ({lowX:r.lx, lowY:r.ly, highX:r.hx, highY:r.hy});
 
@@ -79,11 +79,6 @@ export function writeRegions(env, level) {
         const rosterCapacity = row.monsterRosterCapacity ?? roster.length;
         if (row.enterMessage?.includes('\0') || row.leaveMessage?.includes('\0'))
             throw Error('Unrepresentable Livesnap gas cloud message');
-        for (const id of roster) {
-            const number = monsterNumber(id);
-            if (!Number.isInteger(number) || number < 1 || number > 0xffffffff || monsterId(number) !== id)
-                invalidState('gas cloud monster ID');
-        }
         if (row.damage > 0x7fffffff || n > 0x7fff || row.rectangles.some(q =>
             Object.values(q).some(value => value < -32768 || value > 32767)))
             throw Error('Unrepresentable Livesnap gas cloud');

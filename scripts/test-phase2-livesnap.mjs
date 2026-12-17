@@ -3160,6 +3160,27 @@ try {
 } finally { await reunited.session.close(); }
 console.log('Corpse revival and zero-ID bones pet traits survive fresh imports.');
 
+{
+    // The last custom species is beyond the stock tutorial backup.
+    const species='mod:quendor:stone_guardian';
+    const {session}=await importLivesnap(quendor);
+    let copy;
+    try {
+        let observation=await advance(session,'\x16?\n  Q');
+        for(let i=0;observation.phase==='prompt' && i<16;i++) observation=await session.step(' ');
+        const saved=await session.exportLivesnap(), g=saved.game.parts.global;
+        assert.deepEqual(g.tutorial.suspension.monsterVitality[species],quendor.game.parts.global.progress.monsterVitality[species]);
+        g.tutorial.suspension.monsterVitality[species].born=7;
+        ({session:copy}=await importLivesnap(saved));
+        assert.deepEqual(await copy.exportLivesnap(),saved);
+        observation=await advance(copy,'\x16?\na');
+        for(let i=0;observation.phase==='prompt' && i<16;i++) observation=await copy.step(' ');
+        const returned=(await copy.exportLivesnap()).game.parts.global;
+        assert.equal(returned.tutorial?.suspension??null,null);
+        assert.equal(returned.progress.monsterVitality[species].born,7);
+    } finally { await session.close(); await copy?.close(); }
+}
+
 // A tutorial handoff must also retain the character waiting on the original level.
 const tutorial = await createSession({seed:2026,datetime:'20260115120000',tzOffset:0,
     nethackrc:'OPTIONS=name:Explorer,role:Wizard,race:elf,gender:female,align:chaotic\nOPTIONS=playmode:debug,tutorial,!autopickup,pettype:horse\nOPTIONS=suppress_alert:3.4.3\nOPTIONS=symset:DECgraphics\n'});

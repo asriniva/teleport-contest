@@ -1,5 +1,71 @@
 ## Active Phase II profile and validation
 
+### Tutorial saves with added monster species
+
+On bf8fdb39 entering the first tutorial level from the Quendor example by
+wizard level teleport made exportLivesnap throw "Missing NetHack field
+born". The workspace extended the live mvitals table while the original
+nhl_gamestate allocation and copies still used 1,532 bytes for 383
+species. The suspended table view also used that original length.
+
+In js/nethack/environment.js vitalityCount includes the monster capacity
+reserved at launch. js/nethack/lua-sandbox.js sizes the tutorial backup
+allocation and the two memory copies with that count and the native
+struct mvitals stride. The adapter uses the NHLUA ABI call sites for
+allocation (368), suspension (369) and return (358). Review those sites
+if the binding is regenerated. js/nethack/livesnap-tutorial.js uses the
+same count for fresh imports and reading the backup. Ordinary games
+retain their stock table size. This affects the standalone JS runtime.
+No change to the generated translation or C sources is required.
+
+scripts/test-phase2-livesnap.mjs now checks the last Quendor species on
+entry, changes its suspended birth count to seven, reloads the complete
+save and checks seven after leaving via the wizard menu. The test uses
+the level menu because the debug shortcut into the tutorial can leave
+the return level unset. In that case #quit led to disclosure and game
+end in both uninterrupted and resumed play. That path remains unchanged.
+The same exit and disclosure matched a separate Base C recording. A
+Quendor test on the revised runtime restored all three boundary saves
+across Undo, counted Undo and Redo, then branched out of the tutorial.
+The return restored the suspended hero's conduct along with the rest of
+that hero, as specified by phase2/state/FIELDS.md section 11.
+
+### Shared Livesnap entity numbers
+
+The workspace reader in js/nethack/livesnap-state.js now checks positive
+32-bit unsigned IDs by reading the number and reconstructing the canonical
+kind and decimal spelling. js/nethack/livesnap-entities.js uses that
+check for its numeric IDs, preserving the attached monster zero exception.
+Out-of-range values now get the same invalid ID diagnostic as malformed
+ones. js/nethack/livesnap-regions.js checks roster IDs when installing
+each entry, avoiding a second traversal. Monster attachments also pass
+through that check. js/nethack/livesnap-validation.js uses it for absent
+region monsters and historical references. In the v1 schema all historical
+kinds are objects or monsters referencing the generic id definition.
+The permitted spelling is stricter than that definition and fits its size
+limit. Review these assumptions if historical kinds change.
+
+js/nethack/livesnap-import.js reuses the structural JSON comparison for
+room order and the reserved Lua RNG stream. Array order still matters and
+record field order does not. This removes separate comparison code for
+the same checks on public imports and private Undo replay points. No
+change to the wire format, RNG algorithm or gameplay is intended.
+
+The numeric parser matched the prior spelling and range checks on
+40,196 local cases. The worked examples passed, as did the 2,768 steps
+from 46 recordings with history forks. Three additional Base tutorial
+recordings matched for 57 steps across tutorial play, wizard travel and
+quit. These compare screens, animation frames and random draws against
+the inherited contest-patched Darwin C recorder. Neither its patches nor
+pristine upstream C changed. Quendor checks use the public module save
+and JS continuation comparisons. The public result still available for
+8d4531ea was 92.61 correctness, down from 92.76 with Undo passing 45 of
+64 cases. These checks do not predict which private cases will improve.
+
+The full Livesnap and Undo suites passed, including the added tutorial
+test. Independent Quendor imports matched across the first tutorial level,
+five custom levels and five endgame planes.
+
 ### Undo checkpoint input offsets
 
 In phase2-adapter.mjs a private Livesnap replay point uses its history

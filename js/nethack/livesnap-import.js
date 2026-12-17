@@ -79,7 +79,7 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
         check(!i || manifest.levels[i-1].levelId < levelId, 'manifest level order');
         const level = part(ref, levelId, schema.levelDocument);
         check(level.levelId === levelId && level.identity?.levelId === levelId &&
-            levelId === 'level:' + level.identity.ledger && JSON.stringify(roomOrder) === JSON.stringify(level.roomOrder ?? []),
+            levelId === 'level:' + level.identity.ledger && sameJson(roomOrder,level.roomOrder ?? []),
             'level identity or room order ' + levelId);
         for (const column of [...Object.values(level.map.columns), ...Object.values(level.map.memory)])
             check(column.length === 1680, 'level column length');
@@ -138,9 +138,7 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
         distinct(remainingOracles)), 'remaining oracle order');
     check(immediateKiller?.name !== '', 'empty immediate killer');
     check(global.player.gameSeed === String(saved.seed), 'player game seed');
-    const lua = global.rng.lua;
-    check(Object.entries(reservedLuaStream(saved.seed)).every(([key,value]) => Array.isArray(value)
-        ? value.every((word,i) => word === lua[key][i]) : value === lua[key]), 'reserved Lua RNG stream');
+    check(sameJson(global.rng.lua,reservedLuaStream(saved.seed)), 'reserved Lua RNG stream');
     const ctx = global.commandContext;
     function checkTurn(counter, label = 'turn counter') {
         const value = BigInt(counter ?? 0);

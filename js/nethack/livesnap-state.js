@@ -11,6 +11,14 @@ export function distinct(values) {
     return new Set(values).size === values.length;
 }
 
+// Native object and monster IDs are positive unsigned integers. A zero
+// remnant ID is handled separately by the attached-monster reader.
+export function entityNumber(id, kind) {
+    if (typeof id !== 'string') return 0;
+    const n = Number(id.slice(kind.length + 1));
+    return Number.isInteger(n) && n > 0 && n <= 0xffffffff && id === kind + ':' + n ? n : 0;
+}
+
 export function invalid(reason) {
     throw TypeError('Invalid Livesnap ' + reason);
 }
