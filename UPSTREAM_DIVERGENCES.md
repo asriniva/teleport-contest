@@ -1,5 +1,49 @@
 ## Active Phase II profile and validation
 
+### Native record reads during Undo and LiveSnap restore
+
+In js/nethack/native/record-views.js the workspace now reads a signed
+or unsigned 64-bit record field directly from the current little-endian
+DataView. This removes two word reads, comparison and per-record cached
+BigInts from the path used by tty cursor coordinates. Narrow integers
+keep their existing accessors. Only wider bit fields and unrecognized
+scalar types reach the per-instance fallback, so the duplicate branches
+for types already handled by shared descriptors were removed.
+
+Fixed native tables share the per-game array lookup map. Table keys end
+in an address-mode boolean and inline array keys end in a numeric address.
+Each lazy table getter retains its row after the first read. Index
+properties stay accessors instead of becoming data properties. Code
+inspecting their JS descriptors can see this difference. Table and row
+identity, address handling and extension reservations remain in place.
+No wire format, C source, recorder build or dependency changed.
+
+scripts/test-native-record-views.mjs checks a heap replacement during a
+wide write, a high-word overwrite and table identity. All 396 measured
+and supplemental types passed with 46,087 counted checks. The native
+state-values, state-bridge, descriptor-state and terminal-output tests
+passed. The separate native-game-state generator check still encounters
+a pre-existing formatting mismatch in monster-movement.js. The checked-in
+and regenerated sources have equal Acorn syntax trees ignoring offsets.
+Regenerating in a scratch copy passed 2,400 movement checks. Neither the
+generator nor its output was changed in the submission.
+
+The Undo, LiveSnap, command retry, metadata inventory and worked example
+checks passed. Five recordings from the inherited contest-patched Darwin C
+recorder, built from modified sources distinct from pristine upstream,
+matched screens, RNG and animation frames for 5,402 observations. Private
+checks passed 60 history actions, 12 fresh imports, 28 branch comparisons
+and 176 revisits. All 24 deep-level digests matched f5c54d05.
+
+Local Node 25.6 Darwin arm64 timing used 251 redraws then 50 rounds
+of 16 redraws, search, counted Undo and Redo with a 250-move limit.
+Two runs per revision per game in alternating order showed mixed timing.
+Quendor Redo p95 was slower under concurrent test load. In isolation it
+took 15.57–15.66 ms versus 15.76–15.93 ms on the parent. Quendor capture
+p95 took 4.44–4.47 ms versus 4.36–4.40 ms. Counted Undo p95 stayed
+under 1.53 ms in both games in isolation. These are thread user CPU
+times. They establish no overall speedup or hidden workload result.
+
 ### LiveSnap monster ownership across level changes
 
 In js/nethack/livesnap-export.js the document pass now resolves both leash

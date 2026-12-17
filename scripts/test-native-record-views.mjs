@@ -61,7 +61,7 @@ const coordAt=memory.calloc(1,ctypes.size('struct nhcoord')+1)+1,unaligned=nativ
 const cellAt=memory.calloc(2,ctypes.size('struct rm')),cellA=native.record('struct rm',cellAt),cellB=native.record('struct rm',cellAt+ctypes.size('struct rm'));
 assert.ok(Object.getOwnPropertyDescriptor(cellA,'lit').get===Object.getOwnPropertyDescriptor(cellB,'lit').get);cellA.lit=1;cellB.lit=0;assert.equal(cellA.lit,1);
 const previousBytes=memory.buffer.byteLength;memory.grow(previousBytes+1);left.mhp=19;assert.equal(memory.view.getInt32(ctypes.fieldAddress('struct monst',left.address,'mhp'),true),19);assert.equal(unaligned.y,321);assert.equal(cellA.lit,1);
-// Pointer/aggregate/wide caches belong to records, not to the shared accessor.
+// Shared accessors must read each receiver’s own pointers, aggregates and integers.
 left.nmon=right;right.nmon=left;assert.equal(left.nmon,right);assert.equal(right.nmon,left);
 left.nmon=0;assert.equal(left.nmon,0);left.nmon=right;assert.equal(left.nmon,right);
 const allocated=native.allocate('struct monst',8);
@@ -99,4 +99,13 @@ for (const [type,field] of [['struct objclass','oc_name_idx'],['struct objdescr'
 const wide=other.record('UValue',second.memory.calloc(1,second.ctypes.size('UValue')));
 wide.u={valueOf(){assert.ok(second.memory.grow(second.memory.buffer.byteLength+1));return 42.25;}};
 assert.equal(wide.u,42.25);
+const monsters=other.table('struct monst',otherAt,second.ctypes.size('struct monst'),1);
+const first=monsters[0], previousBuffer=second.memory.buffer;
+first.mstrategy={valueOf(){second.memory.grow(previousBuffer.byteLength+1);return (1n<<63n)+42n;}};
+assert.notEqual(second.memory.buffer,previousBuffer);
+assert.equal(monsters[0],first);
+assert.equal(first.mstrategy,(1n<<63n)+42n);
+const high=second.ctypes.fieldAddress('struct monst',otherAt,'mstrategy')+4;
+second.memory.view.setUint32(high,0,true);
+assert.equal(first.mstrategy,42n);
 console.log(JSON.stringify({passed:true,recordTypes:types.length,fields,checks,canonicalIdentity:true,aliases:true,narrowing:true,arrays:true,growth:true,isolation:true,sharedScalarAndBitAccessors:true,sharedPointerAggregateAndWideAccessors:true,projectionCacheIsolation:true,lateProviderRefresh:true,ownEnumerableFields:true,fixedStorageAddress:true,unalignedRecords:true}));
