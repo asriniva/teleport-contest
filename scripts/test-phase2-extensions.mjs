@@ -400,6 +400,28 @@ assert.throws(()=>createExtensionCatalogue([{...simple,invalid:true}]),/expected
         assert.equal(catalog.installed.apis.get(simple.id).state.get('answer'),42);
     }
 }
+// Only literal module requests are rewritten, even with comments or attributes.
+{
+    const tree = source => ({id:'test',entry:'index.mjs',files:{
+        'index.mjs':source, 'lib.mjs':'export const x=17;'
+    }});
+    for (const source of [
+        "import { x /* 'ignored' */ } from './lib.mjs'; export const get=()=>({x})",
+        "export const get=()=>import( './lib.mjs' )",
+        "export const get=()=>import(/* before */ './li\\x62.mjs' /* after */, {with:{}})",
+        "export { x as getValue } from './lib.mjs'; export const get=()=>import('./lib.mjs')"
+    ]) {
+        const record = tree(source);
+        for (let i=0;i<3;i++) {
+            const module = (await buildExtensionImports([record])).get(record.id);
+            assert.equal((await module.get()).x,17);
+            if (source.includes('getValue')) assert.equal(module.getValue,17);
+        }
+    }
+    for (const request of ["'./lib' + '.mjs'", "'..\\x2foutside.mjs'", "'./missing.mjs'"])
+        await assert.rejects(buildExtensionImports([tree("export const get=()=>import( "+request+" )")]),
+            /relative|leaves module tree|missing import/);
+}
 for(const request of ['node:fs','../escape.mjs','./absent.mjs']){
     const invalid={...simple,files:{...simple.files,'start.mjs':`import ${JSON.stringify(request)};`}};
     await assert.rejects(buildExtensionImports([invalid]),/relative|leaves module tree|missing import/);
