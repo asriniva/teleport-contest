@@ -3160,6 +3160,42 @@ try {
 } finally { await reunited.session.close(); }
 console.log('Corpse revival and zero-ID bones pet traits survive fresh imports.');
 
+// The tutorial saves the rider's original location, but takes the pony with it.
+for (const route of ['P','Q']) {
+    const {session} = await createSession({...base.config,seed:2026,
+        nethackrc:'OPTIONS=name:Explorer,role:Knight,race:human,gender:female,align:lawful\n'
+            +'OPTIONS=playmode:debug,!tutorial,!autopickup,suppress_alert:3.4.3,symset:DECgraphics\n'});
+    try {
+        await advance(session,' \x12#ride\nky');
+        const origin = await session.exportLivesnap();
+        assert.ok(origin.game.parts.global.hero.riding.steed);
+        let obs = await advance(session,'\x16?\n  '+route);
+        for (let i=0; obs.phase==='prompt' && i<16; i++) obs=await session.step(' ');
+        if (route==='Q') await advance(session,'#ride\n    ');
+        const saved = await session.exportLivesnap(), hero = saved.game.parts.global.hero;
+        const backup = saved.game.parts.global.tutorial.suspension.hero;
+        assert.equal(backup.level, origin.game.manifest.currentLevel);
+        if (route==='Q') assert.equal(hero.riding.steed,undefined);
+        else assert.deepEqual(backup.riding.steed,hero.riding.steed);
+        assert.ok(backup.riding.steed.$ref.startsWith(hero.level+'#'));
+        const {session:copy} = await importLivesnap(saved);
+        try {
+            assert.deepEqual(await copy.exportLivesnap(), saved);
+            for (const key of '\x16?\na    \x12') assert.deepEqual(await copy.step(key),await session.step(key));
+            const returned=await copy.exportLivesnap();
+            assert.deepEqual(returned,await session.exportLivesnap());
+            const reopened=await importLivesnap(returned);
+            try {assert.deepEqual(await reopened.session.exportLivesnap(),returned);}
+            finally {await reopened.session.close();}
+            assert.deepEqual(returned.game.parts.global.hero.riding.steed,origin.game.parts.global.hero.riding.steed);
+            await advance(copy,'99\x1a');
+            assert.deepEqual(await copy.exportLivesnap(),saved);
+            await advance(copy,'#redo 99\n');
+            assert.deepEqual(await copy.exportLivesnap(),returned);
+        } finally {await copy.close();}
+    } finally {await session.close();}
+}
+
 {
     // The last custom species is beyond the stock tutorial backup.
     const species='mod:quendor:stone_guardian';

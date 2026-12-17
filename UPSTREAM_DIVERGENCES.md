@@ -1,5 +1,56 @@
 ## Active Phase II profile and validation
 
+### Mounted tutorial handoff and option marks
+
+On 757402f7 a wizard Knight mounted the starting pony and entered either
+tutorial level via level teleport. Importing the resulting save failed
+with "Invalid Livesnap steed placement". The backup named the entry
+level as the pony's owner even though the pony moved to the tutorial.
+Leaving also failed during switch_terrain in uninterrupted play. Restoring
+the original rider coordinates before keepdogs made the pony miss the
+proximity check. Level cleanup freed it while u.usteed still referred
+to it.
+
+In the workspace js/nethack/livesnap-hero.js writes the current ledger
+for the suspended steed. The saved rider's own location stays unchanged.
+js/nethack/livesnap-validation.js checks that this backup points to a
+floor monster on the active level. The live rider must still share the
+steed's position. The backup can retain the pony after dismounting. In
+js/ported/dog.js and js/nethack/native/dog.js the current mount qualifies
+as a follower independently of distance, retaining the remaining movement
+checks. This applies to other level changes too. scripts/generate-native-dog.mjs
+uses the repository sourceLayoutSignature in --check mode so only the
+new condition and comment are needed in the generated file. It checks
+the AST, tokens and comments including literal spelling. A full generation
+still writes its standard formatting.
+
+A second mismatch surfaced after returning. js/nethack/options.js now
+uses the visited bit for tutorial level one to infer the three options
+set by tut-1.lua. The prior suspension test forgot the automatic origin
+on exit and added marks when jumping directly to level two. Both routes
+now preserve the option requirements and parser state on fresh reloads.
+No change to the inherited C recorder, terminal or Livesnap schema.
+
+scripts/test-phase2-livesnap.mjs covers wizard travel to both tutorial
+levels, dismounting on the second, export and import, return compared
+with uninterrupted play, a second fresh import, counted Undo and Redo.
+This does not cover death or loss of the pony inside the tutorial.
+
+The inherited contest-patched Darwin C recorder, distinct from pristine
+upstream, stopped at the exit choice in all four mounted probes. The JS
+runtime matched the 128 observations it did produce, with another 30
+history commands. After that point only JS continuity and successful
+reload are verified. Eight unmounted wizard routes through tutorial
+exit and options matched 462 observations with import and Undo branches.
+Another 13 role recordings matched 507 observations. These comparisons
+do not establish Linux or hidden case parity. The last published result
+checked was bbab9a3c at 92.226, down from 92.615 with Undo at 43 of 64.
+
+Final local checks passed on Node 25.6.0 for scripts/test-phase2-undo.mjs,
+scripts/test-phase2-livesnap.mjs, scripts/test-phase2-livesnap-menu-options.mjs,
+the four worked example segments, the native dog generator check and
+the runtime metadata inventory. The last two used a local Acorn resolver.
+
 ### Shared self menu commands
 
 The Phase II additions to the self menu duplicated the same command

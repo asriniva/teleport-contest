@@ -178,7 +178,9 @@ export function transferHero(environment, saved, entities, suspended) {
     function entityRef(target,key,node,pool) {
         if(!writing&&node){
             const id=pool==='monsters'?'monster:'+node.m_id:'object:'+node.o_id;
-            const part=pool==='monsters'||node.where===1?hero.level:'';
+            // A suspended rider stays on the entry level, but the pony travels with the live hero.
+            const part=suspended && key==='steed' ? 'level:'+environment.resolve('ledger_no')(global('u').uz.address)
+                : pool==='monsters'||node.where===1?hero.level:'';
             target[key]={$ref:part+'#/entities/'+pool+'/'+id};
         }
         if(!writing||!target[key])return 0;

@@ -84,7 +84,9 @@ function validateHero(hero, parts, travel) {
     if (sharedSquare) {
         const [level,id] = sharedSquare.$ref.split('#/entities/monsters/');
         const monster = parts[level]?.entities.monsters?.[id];
-        if (level !== hero.level || monster?.placement !== 'floor' || !sameJson(monster.position,hero.position))
+        const travelingSteed = steed && hero !== parts.global.hero;
+        if (level !== (travelingSteed ? parts.global.hero.level : hero.level) || monster?.placement !== 'floor'
+            || (!travelingSteed && !sameJson(monster.position,hero.position)))
             invalid(active ? 'swallower placement' : 'steed placement');
     }
     const {reserved1, reserved2, reserved3, reserved4} = hero.conduct;
