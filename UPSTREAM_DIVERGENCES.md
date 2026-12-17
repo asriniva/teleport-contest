@@ -1,5 +1,41 @@
 ## Active Phase II profile and validation
 
+### Conditional queries during Undo callback replay
+
+js/nethack/extension-callback-history.js now records an end and an offset
+for each shared stretch of a callback's host calls. A state lookup partway
+through a map scan can change the offset of later queries. The previous
+single offset forced full copies and exhausted the 4 MiB budget, after
+which a branch can need native replay to reconstruct private module state.
+Each scan tries at most eight realignment searches to bound work. Unmatched
+calls remain explicit and the ordinary replay fallback still applies.
+The cache charges two array entries per run and a reference to the sample
+instead of allocating a wrapper for the whole scan. Recording also chooses
+its result and argument keys without an intermediate pair array.
+
+scripts/test-phase2-extensions.mjs lost the alternating scan at turn 296
+on 91610c87. The new code retained 1,500 turns at a charge of 533,712 bytes.
+A separate randomized check replayed 5,120 sequences in reverse entry order
+and rejected changed, missing and extra queries. Extension selection,
+relaunch, command retry, the full Undo suite and the four worked example segments passed.
+Twenty history fork replays matched 1,144 observations including screen,
+animation and RNG against the inherited contest-patched Darwin C recorder.
+No C changes here. These comparisons do not establish private Linux parity.
+
+The 48-round Quendor travel and branching stress probe completed but peaked
+above 1 GiB RSS on Darwin both before and during the change. The judge's
+process memory limit remains a risk. Neither linker experiment was adopted.
+The published 8d4531ea result predates this patch and fell from 92.76 to
+92.61 correctness with perfect Undo cases down from 50 to 45 of 64.
+
+With a custom Quendor cmd_before hook scanning the floor on 360 redraws
+and reading module state midway on alternate moves, three local probes per
+version went through counted Undo, full Redo, counted Undo and a new redraw.
+The full Redo export matched the original tip and the branch restored the
+private counter to 341. Branch plus export took 2,455–2,744 ms on 91610c87
+and 44–49 ms after the change. Native launches fell from three to one per
+run. This measures a custom workload and includes serialization time.
+
 ### Monster migration state and version 1 schema validation
 
 In js/nethack/livesnap-entities.js import checks MON_MIGRATING against

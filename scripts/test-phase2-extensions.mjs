@@ -214,6 +214,40 @@ import { callbackArguments, callbackPlayback, createCallbackHistory } from '../j
     }
 }
 
+// Conditional state reads in the middle of a map scan shift later queries.
+{
+    const history = createCallbackHistory(), entries = [];
+    function scan(turn, square, read) {
+        for (let i = 0; i < 1659; i++) {
+            square(String(i));
+            if (i === 827 && turn % 2) read('seen');
+            if (i === 1155 && turn % 3) read('late');
+        }
+    }
+    for (let turn = 0; turn < 1500; turn++) {
+        const entry = {key:'event:end_turn'};
+        history.begin(entry, {turn});
+        scan(turn, key => history.note('fixture','objects_at',key,[]),
+            key => history.note('fixture','get',key,true));
+        history.end(entry);
+        assert.ok(entry.callback, 'lost shifted scan at turn ' + turn);
+        entries.push(entry);
+    }
+    for (const turn of [0, 1, 2, 3, 1499]) {
+        const replay = callbackPlayback();
+        replay.start(entries[turn]);
+        scan(turn, key => assert.deepEqual(replay.consume('fixture','objects_at',key),[]),
+            key => replay.consume('fixture','get',key,true));
+        replay.finish();
+    }
+    for (const wrong of [0, 2, 3]) {
+        const replay = callbackPlayback();
+        replay.start(entries[1]);
+        assert.throws(() => scan(wrong, key => replay.consume('fixture','objects_at',key),
+            key => replay.consume('fixture','get',key,true)), /native replay/);
+    }
+}
+
 // Both ends grow when the middle square changes. A repeated row also has
 // multiple possible matches for its midpoint, including the correct one.
 for (const repeated of [false, true]) {

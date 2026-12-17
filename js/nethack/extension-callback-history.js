@@ -59,31 +59,31 @@ export function createCallbackHistory() {
         key += ':' + Math.clz32(calls.length);
         const sample = samples.get(key);
         if (sample) {
-            // A changed square at the midpoint should not hide the rest of the scan.
-            let offset = sample.length - calls.length;
-            for (let i = calls.length >> 1; i; i >>= 1) {
-                const j = sample[i] === calls[i] ? i : sample.indexOf(calls[i]);
-                if (j >= 0) { offset = j - i; break; }
-            }
-            // Numbers mark the exclusive ends of matching runs.
+            // A conditional query can shift the rest of a scan. Store each
+            // matching run as [exclusive end, offset]. Bound realignment
+            // searches so unrelated scans still take linear time.
             const changes = [];
+            let offset = 0, searches = 8;
             for (let i = 0; i < calls.length;) {
+                if (calls[i] !== sample[i + offset] && searches-- > 0) {
+                    const match = sample.indexOf(calls[i]);
+                    if (match >= 0) offset = match - i;
+                }
                 const start = i;
                 while (i < calls.length && calls[i] === sample[i + offset]) i++;
-                if (i > start) changes.push(i);
-                if (i < calls.length) changes.push(calls[i++]);
+                if (i > start) changes.push(i, offset);
+                else changes.push(calls[i++]);
             }
-            // A single run spanning the whole sample necessarily starts at offset zero.
-            if (changes.length === 1 && changes[0] === sample.length) {
+            if (changes.length === 2 && changes[0] === sample.length) {
                 callback.calls = sample;
                 bytes -= calls.length * 8;
                 return;
             }
             const saved = calls.length - changes.length;
-            if (saved >= 16 && saved >= calls.length * 0.8) {
+            if (saved >= Math.max(16, calls.length * 0.8)) {
                 callback.calls = changes;
-                callback.shared = {calls: sample, offset};
-                bytes -= saved * 8 - 80;
+                callback.shared = sample;
+                bytes -= saved * 8 - 40;
                 return;
             }
         }
@@ -153,8 +153,9 @@ export function createCallbackHistory() {
             }
             // Group map queries by result and hero views by pack. A hero key is
             // empty or a complete JSON argument array followed by the view object.
-            const [group, index] = inventory ? [inventory, key + text]
-                : method === 'objects_at' ? [text, key] : [key, text];
+            const scan = method === 'objects_at';
+            const group = inventory ?? (scan ? text : key);
+            const index = inventory ? key + text : scan ? key : text;
             const table = (previous[id] ??= dictionary())[method] ??= dictionary();
             const bucket = table[group] ??= new Map();
             let call = bucket.get(index);
@@ -187,8 +188,9 @@ export function callbackPlayback() {
         consume(id, method, key, value) {
             let call = calls[cursor];
             if (typeof call === 'number') {
-                if (call === index + 1) cursor++;
-                call = shared.calls[index + shared.offset];
+                const end = call;
+                call = shared[index + calls[cursor + 1]];
+                if (end === index + 1) cursor += 2;
             } else cursor++;
             index++;
             if (!call || call.id !== id || call.method !== method || call.key !== key) unsupported();
