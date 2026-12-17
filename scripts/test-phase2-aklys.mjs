@@ -47,3 +47,31 @@ try {
     assert.deepEqual(await input(session, 'tel'), lost);
 } finally { await session.close(); }
 console.log('Aklys return messages, inventory, flight frames, handoff and undo matched.');
+for (const [seed, message] of [
+    [7, 'The war hammer named Mjollnir hits your arm!--More--'],
+    [23, 'Something lands at your feet.']
+]) {
+    const {session} = await createSession({...example.segments[0].config, seed});
+    try {
+        await input(session, ' \x17blessed gauntlets of power\nWe   \x17blessed Mjollnir\nwf    \x17blindfold\nPg    ');
+        const before = await session.exportLivesnap();
+        const {session: resumed} = await importLivesnap(before);
+        try {
+            let obs = await input(session, 'tfl');
+            assert.equal(row(obs, 0), message);
+            assert.deepEqual(await input(resumed, 'tfl'), obs);
+            for (let i = 0; i < 20 && obs.phase === 'prompt'; i++) {
+                obs = await session.step(' ');
+                assert.deepEqual(await resumed.step(' '), obs);
+            }
+            assert.equal(obs.phase, 'command');
+            const after = await session.exportLivesnap();
+            assert.deepEqual(await resumed.exportLivesnap(), after);
+            await session.step('\x1a');
+            assert.deepEqual(await session.exportLivesnap(), before);
+            await input(session, '#redo\n');
+            assert.deepEqual(await session.exportLivesnap(), after);
+        } finally { await resumed.close(); }
+    } finally { await session.close(); }
+}
+console.log('Blind Mjollnir returns matched across handoff, undo and redo.');

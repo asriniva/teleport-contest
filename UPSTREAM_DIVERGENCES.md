@@ -1,5 +1,26 @@
 ## Active Phase II profile and validation
 
+### Returning weapon messages after damage adjustment
+
+In js/ported/dothrow.js and its generated counterpart
+js/nethack/native/address/dothrow.js, throwit remembers whether the
+return hit before artifact_hit can change damage. A tethered hit still
+announces release even if damage becomes zero. A slip already announced
+release. The three messages share the arm argument and preserve the
+possessive name on release. This follows the release flag in the inherited
+contest-patched Darwin C recorder source, which differs from pristine
+upstream. No C source, build settings or recorder changes were made here.
+
+scripts/test-phase2-aklys.mjs now checks a blind hero struck by Mjollnir
+and a landing at the hero's feet, comparing a fresh LiveSnap session and
+the saves across Undo and redo. Both passed alongside the aklys cases.
+The address generator check and native address source checks passed.
+Thirty local recorder traces matched across 2,574 observations, 83,736
+RNG draws and 92 animation frames with history detours. Six Mjollnir
+runs retained the same observation and save hashes. These cases do not
+demonstrate a tethered artifact reducing damage to zero in ordinary
+play or establish private leaderboard results.
+
 ### Sharing extended command cancellation across Undo paths
 
 In js/nethack/terminal-input.js and js/ported/getline.js the workspace
