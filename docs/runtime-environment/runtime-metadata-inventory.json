@@ -12,7 +12,7 @@
   "coreJsonSources": 112,
   "inlineTableDeclarations": 138,
   "inlineTableFiles": 99,
-  "adapterFiles": 129,
+  "adapterFiles": 130,
   "sharedAliasSource": {
     "file": "js/nethack/declarations.js",
     "sha256": "8cd6b9cb9847d38a1709d8690771ba90bca3bb28e4bdc1fc4783ba54556725bb"
@@ -1391,7 +1391,7 @@
     },
     {
       "file": "js/nethack/bindings/do_name.js",
-      "sha256": "0a7e163835b6a8293b3bd979cc66b1fd93dd1bdec6aa72510125a17a91c68b58"
+      "sha256": "bbd31a43df2216ab8e93c1e819175d0d6d239a7eaf8eeb16b6aa91a0620761a8"
     },
     {
       "file": "js/nethack/bindings/do_wear.js",
@@ -1407,7 +1407,7 @@
     },
     {
       "file": "js/nethack/bindings/dokick.js",
-      "sha256": "f4b6e22a3d0cec95a5a045699894bb4917a72ba78e2a8681a51a98fa8ae2423e"
+      "sha256": "a241e9117bbe90b88f9f6ae5e2090bbc25140f8c371277d8ab35901d56ca591b"
     },
     {
       "file": "js/nethack/bindings/dothrow.js",
@@ -1548,6 +1548,10 @@
     {
       "file": "js/nethack/bindings/mkroom.js",
       "sha256": "7111e2fe5a52260eadd13c5329ff49f9e40ac3892d89ba4cbb40eb139154fe75"
+    },
+    {
+      "file": "js/nethack/bindings/module-types.js",
+      "sha256": "1792baf40d2d07b55e8dd4b514fb2927cad2f932c1f4d94a26165c8b06eb3718"
     },
     {
       "file": "js/nethack/bindings/mon.js",
@@ -1779,7 +1783,7 @@
     },
     {
       "file": "js/nethack/bindings/vault.js",
-      "sha256": "d91d9f9ee751d129b7869eedbec5924fdbd78ed0497c36fd31d92c210e460038"
+      "sha256": "2769e2e808847b7e35b35e275c46c73964f452ffd64742ae044087c9b98c88fc"
     },
     {
       "file": "js/nethack/bindings/version.js",

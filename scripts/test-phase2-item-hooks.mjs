@@ -22,7 +22,7 @@ async function useItem(type, keys, configure) {
         }
         assert.equal(observation.phase, 'command');
         const after = (await session.exportLivesnap()).game.parts.global;
-        return {rng,messages:messages.join('\n'), turns:Number(after.time.moves) - Number(global.time.moves),
+        return {luck:after.hero.luck.base,rng,messages:messages.join('\n'), turns:Number(after.time.moves) - Number(global.time.moves),
             state:after.extensions[modulesKey].moduleState.quendor, position:global.hero.position};
     } finally {
         await session.close();
@@ -133,6 +133,23 @@ const kickBox = type => useItem(null, '\x04h', (_,global,level) => {
 const boxKick = await kickBox('large box'), mailboxKick = await kickBox('mod:quendor:mailbox');
 assert(boxKick.rng.some(draw => draw.startsWith('rn2(100)=')));
 assert.deepEqual(mailboxKick.rng,boxKick.rng);
+// A mailbox kick cracks two of the three hero-laid eggs in this save.
+const kickEggs = species => useItem(null, '\x04h ', (_,global,level) => {
+    const box = fillMailbox(global,level,'egg');
+    const egg = level.entities.objects[box.contents[0]];
+    Object.assign(egg,{species,laidByHero:true,weight:1});
+    while (box.contents.length < 3) {
+        const id = 'object:' + global.identity.nextEntity;
+        global.identity.nextLightSource = global.identity.nextEntity = String(Number(global.identity.nextEntity)+1);
+        level.entities.objects[id] = {...structuredClone(egg),id};
+        box.contents.push(id);
+    }
+    box.weight = 5003;
+    global.hero.position = [box.position[0]+1,box.position[1]];
+});
+const brokenEggs = await kickEggs('chickatrice');
+assert.equal(brokenEggs.luck,-2);
+assert.deepEqual(await kickEggs('mod:quendor:canary'),brokenEggs);
 const probed = await useItem('wand of probing', 'zd> ', (wand, global, level) => {
     wand.charges = 2;
     const box = fillMailbox(global,level,'apple');

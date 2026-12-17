@@ -1,5 +1,48 @@
 ## Active Phase II profile and validation
 
+### Recognizing module species when a kick breaks eggs
+
+In the workspace JS port, js/nethack/bindings/module-types.js extends
+the stock ismnum check with the current module catalogue. The do_name
+and dokick bindings use it, with js/nethack/dokick.js supplying the
+lookup for kicks. This keeps the existing species naming behavior and
+lets the existing egg damage rules apply the hero's luck penalty for
+module species. The kicking adapter also extends the stock Is_box and
+Is_container predicates with the same module box check as before.
+The lookup stays live across module selection. This change covers these
+two adapters only. It does not implement new breeding rules.
+
+In js/nethack/bindings/vault.js the common structure builder installs
+the existing signed 64-bit mstate accessor on monster records using
+the same measured offset. The Phase I monster constructor is reused.
+In js/ported/invent.js and js/nethack/native/address/invent.js the
+currency initializer maps names to literals in order. Only the changed
+initializer was retained from scripts/generate-native-address.mjs.
+The generator check and inverse source comparison passed for inventory,
+with the latter covering 14 ports, 1,180 functions and 526 RNG sites.
+Both sets of 21 names matched the contest recorder's src/invent.c,
+including Flainian Pobble Bead. The metadata inventory in
+docs/runtime-environment records the new helper and three binding
+hashes. No changes to C, flags, dependencies or the save format.
+
+scripts/test-phase2-item-hooks.mjs kicks a mailbox containing three
+hero-laid eggs in a modified Quendor save. Two broke for either
+species. Previously luck fell by two for chickatrice and stayed at
+zero for canary. Now both lose two with identical messages and random
+draws. A separate check compared complete saves before and after
+Undo and redo for each species and compared a fresh continuation over
+search, redraw and search. A fresh seed 12 vault escort recording
+matched all 31 inputs after import including the last prompt. This
+used the inherited contest-patched Darwin C recorder, distinct from
+pristine upstream. The module comparison is JS only.
+
+Full Undo, LiveSnap, command retry, item, monster creation and hook,
+session, ordinary handoff, worked example and metadata checks passed.
+Five local recorder traces matched screen, RNG and animation over
+5,402 observations. The JS continuation checks covered 60 history
+actions, 12 fresh imports, 28 branch cases and 176 stress checks.
+These do not establish private leaderboard correctness.
+
 ### Delayed gas cloud occlusion across LiveSnap and Undo
 
 The workspace port in js/ported/vision.js calls rememberClouds in
