@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {withCEnvironment} from '../js/c-runtime/context.js';
 import {tele_trap} from '../js/ported/teleport.js';
+import {nativeStateFor} from '../js/nethack/native/state-bridge.js';
 import {captureCommand} from '../js/nethack/command-checkpoint.js';
 import {captureMapDescriptions, forgetMapDescriptions, getMapDescription, setMapDescription} from '../js/nethack/map-descriptions.js';
 import {exportLivesnap} from '../js/nethack/livesnap-export.js';
@@ -310,6 +311,26 @@ assert.ok(afterWorm());
 assert.equal(env.resolve('count_wsegs')(worm),segments);
 assert.equal(program.commandState.worms.growtimeValues[freeSlot],growth);
 env.resolve('see_wsegs')(worm);
+
+// Equal lengths alone cannot identify a log after Undo and branching.
+{
+    const log=nativeStateFor(env).chronicle, start=captureCommand(program);
+    const [entries,heads]=env.memory.commandPages.copies;
+    captureCommand(program);
+    assert.equal(env.memory.commandPages.copies[0],entries);
+    assert.equal(env.memory.commandPages.copies[1],heads);
+    const event=text=>({turn:1n,flags:1,text});
+    log.push(event('first'));
+    const first=captureCommand(program);
+    log[log.length-1]=event('second');
+    const second=captureCommand(program);
+    for(const [restore,text] of [[first,'first'],[second,'second']]){
+        assert.ok(restore());
+        assert.equal(log.at(-1).text,text);
+    }
+    assert.ok(start());
+    assert.deepEqual(log,entries);
+}
 
 // Restoring an earlier branch reinstalls that checkpoint's allocator journal.
 const heap=env.memory, blockSize=65536, addr=heap.malloc(blockSize);

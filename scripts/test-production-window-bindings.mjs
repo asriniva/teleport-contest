@@ -106,7 +106,7 @@ assert.equal(bindings,25);assert.equal(dispatches,100);assert.equal(rejections,5
     assert.equal(visited.size,79*21);
 }
 
-// A native glyph callback may change the frame color during a single row.
+// A native glyph callback may change the map window and frame color during a single row.
 {
     const {environment:game}=createStandaloneProgram({layouts,readKey(){throw Error('Unexpected input');}});
     const display=initializeDisplay(game.start('display').environment);
@@ -118,9 +118,12 @@ assert.equal(bindings,25);assert.equal(dispatches,100);assert.equal(rejections,5
     memory.view.setBigUint64(slot,tty.services.callbackPointer('tty_print_glyph'),true);
     memory.view.setUint32(frame,8,true);
     ctypes.setField('struct instance_flags',game.requireGlobal('iflags'),'bgcolors','boolean',1);
+    const winMap=game.requireGlobal("WIN_MAP");
+    memory.view.setInt32(winMap,3,true);
     const seen=[];
     tty.environment.nativeNamespace.tty_print_glyph=(win,x,y,fg,bg,color)=>{
-        seen.push(color);
+        seen.push([win,color]);
+        memory.view.setInt32(winMap,win+1,true);
         memory.view.setUint32(frame,x===1?2:8,true);
     };
     Object.defineProperty(display,'mapxy_valid',{value:()=>true});
@@ -132,6 +135,6 @@ assert.equal(bindings,25);assert.equal(dispatches,100);assert.equal(rejections,5
     }
     for(let x=1;x<=3;x++)display.field(buffer+x*stride,'gbuf_entry','gnew').value=1;
     display.nativeNamespace.flush_screen(0);
-    assert.deepEqual(seen,[8,2,8]);
+    assert.deepEqual(seen,[[3,8],[4,2],[5,8]]);
 }
 console.log('PASS: '+bindings+' production window bindings across8 owners, '+dispatches+' live dispatches, '+rejections+' invalid-pointer/signature rejections, verified callback-time growth, replacement, integer/boolean narrowing, full-width menu flags, pointers and stack preservation.');

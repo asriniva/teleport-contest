@@ -1,5 +1,36 @@
 ## Active Phase II profile and validation
 
+### Sharing unchanged Undo arrays
+
+In js/nethack/command-checkpoint.js the workspace JS engine now reuses
+the previous checkpoint's chronicle, worm heads, tails and growth clock
+copies independently when lengths and every entry agree. Restoring a
+checkpoint makes its copies the next comparison base. This reduces
+retained memory while keeping the live arrays separate. Chronicle
+events remain immutable as required by the previous shallow copies.
+An unchanged log still takes linear time to compare. The field helper
+also copies the repeat queue, message moves, key binding changes and
+allocator free ranges on capture and restore, keeping mutable state
+private. No public LiveSnap fields or history limits changed.
+
+scripts/test-phase2-command-retry.mjs checks reuse and two equal-length
+logs with different events. scripts/test-production-window-bindings.mjs
+checks that a glyph callback changing the window and frame color affects
+the next cell. Display code is unchanged. In a local Node 25 test,
+retaining 250 private checkpoints with 135,000 unchanged events grew
+the JS heap by about 3.25 MiB, down from 259.5 MiB after collection.
+Both endpoints restored the full log. This isolated measurement does
+not predict judge RSS or latency.
+
+The Undo and LiveSnap suites passed with array sharing. After the final
+free-list consolidation, command retry, the worked example and five
+local traces passed again, covering 5,402 observations, 60 history
+actions and 12 fresh imports. The traces use the inherited contest-patched
+Darwin C recorder, distinct from pristine upstream. No C source or
+build changes were made. Production window bindings, metadata checks,
+28 branch cases and 176 stress checks passed. The private grade is
+unverified.
+
 ### Recognizing module species when a kick breaks eggs
 
 In the workspace JS port, js/nethack/bindings/module-types.js extends
