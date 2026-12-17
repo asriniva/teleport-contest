@@ -2,12 +2,13 @@ import * as snap from './livesnap-extensions.js';
 import { patternSpellings, savePattern } from './livesnap-menu-options.js';
 import cmdAbi from './command-abi.json' with {type:'json'};
 import { createNativeRecordViews } from './native/record-views.js';
-import { defs, scalars, scalarFields, decodeNativeText, encodeNativeText, enumKey, enumIndex, enums, gameGlobals } from './livesnap-state.js';
+import { defs, scalars, scalarFields, decodeNativeText, encodeNativeText, enumKey, enumIndex, gameGlobals } from './livesnap-state.js';
 
 // Option names from optlist.h and their fields in struct instance_flags.
 const rulePatternExtensions = {autopickupExceptions:snap.pickupPattern, messageRules:snap.messagePattern};
-const disclosures=['inventory','attributes','vanquished','genocided','conduct','overview'];
-const policyKeys='ny?+-#', policies=['prompt no','prompt yes','prompt choose order','always','never','always choose order'];
+// Native bytes in the order of the version-1 disclosure choices.
+const disclosures=defs.disclosurePolicy.required;
+const policyKeys='-+yn#?', policies=defs.disclosurePolicy.properties.inventory.enum;
 function transferDisclosure(bytes,policy,writing) {
     disclosures.forEach((key,n)=>{
         const i=writing ? policies.indexOf(policy[key]) : policyKeys.indexOf(String.fromCharCode(bytes[n]));
@@ -53,9 +54,7 @@ function keypadHistory(env,byte,layout,command,original,moved){
 const clearedMetaDigit=(env,byte,layout)=>layout!=='vi' && keypadDirections.includes(byte-128) && !env.alternateCommandBindings?.has(byte);
 const releasedMetaDigits=state=>state?.backups?.some(row=>row.byte!==178 && keypadDirections.includes(row.byte-128) && row.command==='nothing');
 const choices=defs.gameplayFlags.properties;
-const previousMessages=choices.previousMessageDisplay.enum, messageCodes=[115,99,102,114]; // s, c, f, r
 const layouts=choices.directionKeyLayout.enum.slice(2);
-const invertModes=choices.menuInvertBehavior.enum;
 const crashTextOptions = ['crash_email','crash_name'];
 
 export function readCrashOptions(env) {
@@ -294,23 +293,23 @@ function coveredSlot(env, byte, allowShared=false) {
     return slot < 0 || !allowShared && keys.lastIndexOf(byte)!==slot ? 0 : env.requireGlobal('cmd.reset_commands.back_dir_cmd') + 8 * slot;
 }
 
+function classes(env,field) {
+    return Array.from(env.memory.readString(field.address),c=>enumKey('objectClass',c.charCodeAt(0)));
+}
+
 export function readOptions(env, extensions, toggles) {
     const G=gameGlobals(env), f=G('flags'), i=G('iflags');
     if(extensions && env.configuredSounds!==undefined && Boolean(i.sounds)!==(toggles?.sounds ?? env.configuredSounds))
         extensions[snap.soundOption]={enabled:Boolean(i.sounds)};
-    const text=a=>env.memory.readString(a.address);
-    const classes=a=>Array.from(text(a),c=>enumKey('objectClass',c.charCodeAt(0)));
     const out={suppressAlertsBefore:f.suppress_alert?
         [24n,16n,8n].map(n=>String(f.suppress_alert>>n&255n)).join('.'):'',
-        inventoryClassOrder:classes(f.inv_order),disclosurePolicy:{}};
+        inventoryClassOrder:classes(env,f.inv_order),disclosurePolicy:{}};
     transferOptions(G,f,i,out,false);
     if(i.num_pad)out.directionKeyLayout=layouts[i.num_pad_mode&3];
     else if(i.num_pad_mode&1)out.directionKeyLayout='vi with y-z swap';
-    if(i.menuinvertmode!==1)out.menuInvertBehavior=invertModes[i.menuinvertmode];
-    if(i.prevmsg_window!==messageCodes[0])out.previousMessageDisplay=previousMessages[messageCodes.indexOf(i.prevmsg_window)];
     if(!f.nopick_dropped)out.pickupDropped=true;
     if(i.altmeta)out.combineMetaEscape=true;
-    if(f.pickup_types[0])out.pickupClasses=classes(f.pickup_types);
+    if(f.pickup_types[0])out.pickupClasses=classes(env,f.pickup_types);
     function addRule(field,rule,action){
         const rows=out[field]??=[];
         const pattern=savePattern(env.memory.readString(rule.pattern),extensions,rulePatternExtensions[field],rows.length);
@@ -524,15 +523,20 @@ function transferOptions(G,f,i,out,writing) {
         if(writing)f[field]=enumIndex(group,out[key]);
         else out[key]=enumKey(group,f[field]);
     }
-    // These choices use registry order, with character codes for the two sort options.
-    for(const [key,field,codes] of [['vanquishedSort','vanq_sortmode'],['lootLetterStyle','lootabc'],
-        ['discoverySort','discosort','osca'],['lootSort','sortloot','nlf']]){
+    // The native sort and menu settings use registry indices or single-byte codes.
+    for(const [owner,key,field,codes] of [
+        [f,'vanquishedSort','vanq_sortmode'],[f,'lootLetterStyle','lootabc'],
+        [f,'discoverySort','discosort','osca'],[f,'lootSort','sortloot','nlf'],
+        [i,'menuInvertBehavior','menuinvertmode'],[i,'previousMessageDisplay','prevmsg_window','scfr']
+    ]){
+        const choice=choices[key], values=choice.enum??defs['enum_'+key].enum;
         if(writing){
-            const index=enums[key].findIndex(row=>row.key===out[key]);
-            f[field]=codes?codes.charCodeAt(index):index;
+            const index=values.indexOf(out[key]??choice.default);
+            owner[field]=codes?codes.charCodeAt(index):index;
         }else{
-            const index=codes?codes.indexOf(String.fromCharCode(f[field])):field==='lootabc'?Number(!!f[field]):f[field];
-            out[key]=enums[key][index].key;
+            const value=owner[field];
+            const index=codes?codes.indexOf(String.fromCharCode(value)):field==='lootabc'?Number(!!value):value;
+            if(values[index]!==choice.default)out[key]=values[index];
         }
     }
     scalars(f,out,`paranoidConfirmations:$paranoia_bits versionComponents:$versinfo autoUnlockActions:$autounlock
@@ -606,13 +610,14 @@ export function writeOptions(env,saved,extensions) {
             || saved.suppressAlertsBefore==='0.0.0')throw Error('Invalid Livesnap alert version');
         f.suppress_alert=parts.reduce((v,n,j)=>v|(BigInt(n)<<BigInt(24-j*8)),0n);
     }
-    for(const [a,keys] of [[f.inv_order,saved.inventoryClassOrder],[f.pickup_types,saved.pickupClasses??[]]]) {
-        keys.forEach((key,j)=>{a[j]=enumIndex('objectClass',key);});a[keys.length]=0;
-    }
+    // packorder fills omitted classes at option entry. A snapshot carries the full order.
+    const orderClasses=saved.inventoryClassOrder, initial=classes(env,f.inv_order);
+    if(orderClasses.length!==initial.length || !initial.every(key=>orderClasses.includes(key)))
+        throw TypeError('Invalid Livesnap inventory class order');
+    for(const [field,keys] of [[f.inv_order,orderClasses],[f.pickup_types,saved.pickupClasses??[]]])
+        env.memory.writeString(field.address,Uint8Array.from(keys,key=>enumIndex('objectClass',key)));
     const layout=layouts.indexOf(saved.directionKeyLayout);
     i.num_pad=Number(layout>=0);i.num_pad_mode=layout>=0?layout:Number(saved.directionKeyLayout==='vi with y-z swap');
-    i.menuinvertmode=invertModes.indexOf(saved.menuInvertBehavior??invertModes[1]);
-    i.prevmsg_window=messageCodes[previousMessages.indexOf(saved.previousMessageDisplay??previousMessages[0])];
     f.nopick_dropped=Number(!saved.pickupDropped);
     if('altmeta' in i)i.altmeta=Number(!!saved.combineMetaEscape);
     const call=(name,...args)=>env.resolve(name)(...args);

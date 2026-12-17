@@ -1,5 +1,37 @@
 ## Active Phase II profile and validation
 
+### Livesnap inventory class order and menu conversions
+
+In js/nethack/livesnap-options.js the inventory class order must be a
+permutation of the native initial order. The normal packorder option fills
+in omitted classes and excludes classes outside that list. Previously a
+snapshot could leave the class order empty, omit classes or duplicate
+them. This is a native representability check beyond the array shape in
+the interchange schema. The pickup filter can still select a subset.
+scripts/test-phase2-livesnap.mjs covers a missing class, a duplicate
+and an excluded class. The new check leaves option entry unchanged.
+
+The same converter now handles menu inversion, previous messages and
+the four sort and loot choices. The schema supplies the version 1 choices
+and defaults. Explicit byte codes preserve the native sort, message and
+disclosure mappings. js/nethack/livesnap-world.js uses the same schema's
+direction labels, branch types and killer formats. The order of those
+choices and the disclosure fields must be reviewed if the kit changes.
+The legacy wand direction alias is unchanged.
+
+The Undo, Livesnap and menu options suites passed. Local tests exercised 24 combinations of order, pickup classes, disclosure
+and menu choices on Base and Quendor, plus all 12 direction labels on
+a weapon or wand through import, Undo and Redo. The four worked examples
+passed. The inherited contest-patched Darwin C recorder supplied 36 fresh
+sessions covering startup options and in-game menu changes. Screens,
+RNG and animation matched across 2,432 steps. Replaying the same inputs
+with 690 additional history actions matched after navigation. The extra
+actions use observed command boundaries as the oracle. The C recorder
+and pristine upstream sources are unchanged.
+
+The published score still covers 8d4531ea. Correctness fell from 92.7561
+to 92.6145 with 45/64 full Undo passes. Private results remain unknown.
+
 ### Cross-branch digging targets during Livesnap replay
 
 js/nethack/livesnap-state.js shares the level conversion used by

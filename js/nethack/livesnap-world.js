@@ -2,12 +2,12 @@ import * as snap from './livesnap-extensions.js';
 // World tables which remain mutable after NetHack initializes its ruleset.
 import { createNativeRecordViews } from './native/record-views.js';
 import { readCemetery, writeCemetery } from './livesnap-level.js';
-import { distinct, nativeSpelling, portableText, scalars, gameGlobals, scalarFields, invalid, invalidState, enums, objectTypes, enumKey, enumIndex, decodeNativeText, encodeNativeText, nativeLevel } from './livesnap-state.js';
+import { defs, distinct, nativeSpelling, portableText, scalars, gameGlobals, scalarFields, invalid, invalidState, enums, objectTypes, enumKey, enumIndex, decodeNativeText, encodeNativeText, nativeLevel } from './livesnap-state.js';
 
 const objectSlots = [...enums.object, ...enums.objectAppearance].sort((a,b) => a.cIndex-b.cIndex);
-const spellDirections = ['not applicable','non-directional','immediate','ray'];
-const weaponDirections = ['none','piercing','slashing','piercing and slashing','whacking',
-    'piercing and whacking','slashing and whacking','piercing, slashing, and whacking'];
+// Spell directions start at zero. Weapon strike bits share only the neutral slot.
+const directionKeys=defs.enum_objectDirection.enum;
+const spellDirections=directionKeys.slice(1,5), weaponDirections=[directionKeys[0],...directionKeys.slice(5)];
 
 function appearancePhrase(slot) {
     return slot.baseIndex == null ? (slot.defaultAppearance ?? slot.description) || null : null;
@@ -189,7 +189,7 @@ export function transferWorld(environment, saved, extensions) {
         (environment.extensionTypes?.find('artifact',progress.artifactDiscoveryOrder[i])?.cIndex ?? enumIndex('artifact',progress.artifactDiscoveryOrder[i])):0;
     else for(let i=0;i<artDiscovery.length && artDiscovery[i];i++)
         (progress.artifactDiscoveryOrder??=[]).push(environment.extensionTypes?.find('artifact',artDiscovery[i])?.key ?? enumKey('artifact',artDiscovery[i]));
-    const killer=global('svk').killer, formats=['killed by an','killed by','no prefix'];
+    const killer=global('svk').killer, formats=defs.delayedKiller.properties.format.enum;
     function transferKiller(raw, entry, key) {
         if (writing) {
             const bytes=saved.extensions?.[snap.killerBytes]?.[key];
@@ -373,7 +373,7 @@ export function transferWorld(environment, saved, extensions) {
             for(let item=group[field];item;item=item.next)transfer(item,++index);
         }
     }
-    const branchTypes=['stairs','no endpoint A','no endpoint B','portal'];
+    const branchTypes=defs.branchRecord.properties.type.enum;
     const branchPointers=new Map();
     chain(global('svb'),'branches','struct branch',dungeon.branchOrder,(b,index)=>{
         const id=writing?index:'branch:'+b.id;
