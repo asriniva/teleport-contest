@@ -1,5 +1,28 @@
 ## Active Phase II profile and validation
 
+### Refreshing native records after late schema registration
+
+In js/nethack/native/record-views.js fixed tables and inline arrays now
+resolve rows through the per-game record and array maps on each read.
+Previously an indexed getter could retain a row across registration of
+a new adapter and skip the new fields until a direct lookup of that
+address. Re-reading the row now refreshes its schema while preserving
+identity. This does not eagerly update references already held by
+callers. Both paths share the extension length lookup, retaining the
+declared minimum for inline arrays and the reserved size for tables.
+This workspace change leaves the save format, dependencies, build and
+C sources unchanged.
+
+scripts/test-native-record-views.mjs reproduced both missed registrations
+on permonst rows before the fix and checks identity and one refresh per
+address. The all-types run passed 46,087 checks. State bridge, descriptor,
+state value and terminal output tests passed. Five local recordings from
+the inherited contest-patched Darwin C recorder (distinct from pristine
+upstream) matched 5,402 observations for screen, RNG and animation.
+Additional JS checks covered 60 history actions and 12 fresh imports.
+These checks do not establish the cause of private leaderboard failures
+or predict the judge's performance score.
+
 ### Sharing repeat command conversion across LiveSnap and Undo
 
 The workspace port in js/nethack/livesnap-context.js now translates

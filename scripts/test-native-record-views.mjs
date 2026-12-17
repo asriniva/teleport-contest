@@ -95,6 +95,19 @@ for (const [type,field] of [['struct objclass','oc_name_idx'],['struct objdescr'
     assert.throws(()=>rows[4],RangeError);
     assert.throws(()=>{rows[3]=rows[0];},RangeError);
 }
+// Reading an existing row picks up schemas registered by a later adapter.
+{
+    const type='struct permonst',stride=ctypes.size(type),base=memory.calloc(2,stride);
+    const table=native.table(type,base,stride,2,true),array=native.array(type,base,2);
+    const first=table[0],second=array[1],seen=[];
+    owner.registerSchemas(new Map([[type,at=>seen.push(at)]]));
+    assert.equal(table[0],first);
+    assert.equal(array[1],second);
+    assert.deepEqual(seen,[base,base+stride]);
+    assert.equal(array[0],first);
+    assert.equal(table[1],second);
+    assert.equal(seen.length,2);
+}
 // Value conversion can replace the buffer before the field is written.
 const wide=other.record('UValue',second.memory.calloc(1,second.ctypes.size('UValue')));
 wide.u={valueOf(){assert.ok(second.memory.grow(second.memory.buffer.byteLength+1));return 42.25;}};

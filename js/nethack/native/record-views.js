@@ -58,6 +58,11 @@ export function createNativeRecordViews(environment) {
         return row;
     }
 
+    function extensionLength(type, base) {
+        const ext = environment.extensionTableLengths?.get(base);
+        return ext?.type === type ? ext.length : undefined;
+    }
+
     function value(type, p) {
         type = ctypes.canonical(type);
         p = address(p);
@@ -97,13 +102,12 @@ export function createNativeRecordViews(environment) {
                     for (let i = 0; i < length; i++) yield read(i);
                 }
             };
-            const extension = environment.extensionTableLengths?.get(p);
             const out = createArrayView(target, {
-                length: extension?.type === child ? Math.max(length, extension.length) : length,
+                length: Math.max(length, extensionLength(child, p) ?? 0),
                 allowLeadingZeroes: true,
                 // Object catalogs are mostly used by address. Project their rows on demand.
                 propertyCount: aggregate && child !== 'struct objclass' && child !== 'struct objdescr' ? length : undefined,
-                cacheReads: aggregate,
+                // Shared records refresh late schema providers through record().
                 read,
                 write: (i, v) => {
                     const at = p + i * stride;
@@ -357,16 +361,14 @@ export function createNativeRecordViews(environment) {
     // Native adapters share fixed record tables within a game. The extension
     // reservation can add rows before the entries themselves are populated.
     function table(type, base, stride, length, addressed = false) {
-        const extension = environment.extensionTableLengths?.get(base);
-        if (extension?.type === type) length = extension.length;
+        length = extensionLength(type, base) ?? length;
         const key = [type, base, stride, length, addressed].join(':');
         if (arrays.has(key)) return arrays.get(key);
         const out = Array(length);
         if (addressed) Object.defineProperty(out, 'address', { value: base });
         for (let i = 0; i < length; i++) {
-            let row;
             Object.defineProperty(out, i, { enumerable: true, configurable: true,
-                get: () => row ??= record(type, base + i * stride) });
+                get: () => record(type, base + i * stride) });
         }
         arrays.set(key, out);
         return out;
