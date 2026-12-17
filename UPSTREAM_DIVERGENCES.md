@@ -1,5 +1,31 @@
 ## Active Phase II profile and validation
 
+### Shared object container checks and mouse dispatch
+
+The JS port uses one containerType predicate in js/ported/container.js for
+cmd, invent, mkobj, muse, pickup, shk and zap. It accepts the native range
+from large box through bag of tricks and module types registered as boxes.
+Statue weight and identification remain caller-specific. The tip menu still
+checks whether a destination can hold objects. Mouse dispatch resolves the
+button once before queuing its function and recording the click.
+
+scripts/generate-native-address.mjs imports the same predicate in the native
+address versions of the first six units. scripts/test-native-address-source.mjs
+checks the helper binding alongside its comparison of the translated bodies.
+Existing generated layout is retained outside changed expressions. No C,
+build flags, dependencies, default settings or history rules changed.
+
+Local verification covered the generator check, source comparison of 1,181
+functions, native dispatch and command functions, item hooks, extension
+objects and all four worked example segments. A temporary portable probe
+compared 24 mouse bindings with the previous code. Across 28 recordings
+(1,722 steps), including eight new object and container sequences, local
+checks compared observations, exercised Livesnap round trips and branched
+after counted Undo and Redo. These use the inherited contest-patched Darwin
+C recorder. Standalone container and address-port comparisons could not run
+because the separate Emscripten reference build and its artifacts are absent.
+These checks cannot establish private leaderboard results.
+
 ### Conditional queries during Undo callback replay
 
 js/nethack/extension-callback-history.js now records an end and an offset

@@ -21,6 +21,12 @@ for(const[name,{schema}]of Object.entries(ports)){
  const next=parse(fs.readFileSync('js/nethack/native/address/'+name+'.js','utf8'),{ecmaVersion:'latest',sourceType:'module'});
  const factory=next.body.find(n=>n.type==='ExportNamedDeclaration').declaration;
  const imports=next.body.filter(n=>n.type==='ImportDeclaration');
+ const helper=old.body.find(n=>n.type==='ImportDeclaration'&&n.source.value==='./container.js');
+ if(helper){
+  const binding=imports.pop();
+  assert.equal(binding.source.value,'../../../ported/container.js');
+  assert.deepEqual(clean(binding.specifiers),clean(helper.specifiers));
+ }
  if(name==='cmd'){
   assert.equal(imports.length,1);
   assert.equal(imports[0].source.value,'../../../ported/cmd.js');
