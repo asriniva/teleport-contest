@@ -1,5 +1,49 @@
 ## Active Phase II profile and validation
 
+### Native integer fields and replayed frames during Undo
+
+In the workspace js/nethack/native/record-views.js, narrow and wide
+integer record fields now share the same accessor implementation.
+Each field selects its little-endian DataView methods once. Reads and
+writes use the current heap view, including unaligned fields and after
+growth. The setter still normalizes the value before obtaining that
+view. Only nested fields and data pointers reserve projection slots.
+Bit fields, arrays, floats and pointer conversions keep their existing
+paths. This removes the separate narrow integer branch and its width
+table after profiling repeated map redraws with history enabled.
+
+In phase2-adapter.mjs, replaying through an input boundary and
+restoring a portable checkpoint use one screen and cursor comparison.
+The caller still checks command status, RNG position and options where
+applicable. Cursor comparisons still use the entries in the replayed
+frame. No changes to C, builds, dependencies or the kit.
+
+The native record suite passed 46,087 checks across 396 record types
+including aliases, unaligned fields, growth and independent games.
+The native state, bridge, descriptor and terminal output tests passed.
+Undo, command retry, LiveSnap, session, extension, metadata inventory
+and worked example checks passed, along with 28 branch comparisons
+and 176 revisits. Base and Quendor runs through level 48 matched all
+24 pairs of save and observation digests against 6525eec1, including
+Undo, Redo and a new branch. Against 43 recordings from the inherited
+contest-patched Darwin C recorder, distinct from pristine upstream,
+7,293 observations matched for screen, ordered RNG log and animation
+frames with 780 history actions and 156 fresh imports.
+
+Local timings use Node 25.6 on Darwin arm64, thread user CPU and a
+250-move history. After 251 redraws each game ran 50 rounds of 16
+redraws, one search, counted Undo and counted Redo. Both navigation
+observations were checked each round. Two runs per revision per game
+used alternating order against 6525eec1.
+Base capture p95 was 2.53–2.58 ms versus 2.52–2.56 ms on the parent.
+Quendor capture p95 was 4.30–4.54 ms versus 4.43–4.46 ms. Counted
+Undo p95 stayed below 1.86 ms in both games but increased from
+1.41–1.42 ms to 1.75–1.86 ms in Quendor. Redo p95 was 1.65–1.74 ms
+in Base and 15.32–15.42 ms in Quendor. These small local samples
+do not establish an overall speedup or a change in the private score.
+A separate trial caching global records per runtime was dropped after
+both isolated Quendor capture p95 results increased.
+
 ### Shared signed turn checks for portable imports
 
 The workspace changes in js/nethack/livesnap-state.js provide one

@@ -25,7 +25,6 @@ const owners = new WeakMap(),
 function nativeStorageAddress() {
     return this[storageAddress];
 }
-const smallWidths = { Int8: 1, Uint8: 1, Int16: 2, Uint16: 2, Int32: 4, Uint32: 4 };
 const littleHost = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1;
 const normalizers = Object.fromEntries([...new Set(Object.values(scalars))].map(kind => {
     const bits = Number(kind.match(/\d+/)[0]);
@@ -170,28 +169,9 @@ export function createNativeRecordViews(environment) {
                     for (let i = 0; i < bytes; i++) arena.Uint8[at + i] = raw / 2 ** (i * 8) & 255;
                 }
             };
-        } else if (field.bits === undefined && !field.record && smallWidths[scalars[scalar]]) {
-            const kind = scalars[scalar],
-                bytes = smallWidths[kind],
-                normalize = normalizers[kind],
-                write = DataView.prototype['set' + kind];
-            result = {
-                enumerable: true,
-                get() {
-                    const at = this[storageAddress] + offset,
-                        value = littleHost ? arena[kind][at / bytes] : undefined;
-                    return value === undefined ? memory.view['get' + kind](at, true) : value;
-                },
-                set(v) {
-                    const at = this[storageAddress] + offset;
-                    v = normalize(v);
-                    write.call(memory.view, at, v, true);
-                }
-            };
-        }
-        if (!result && field.bits === undefined) {
-            const slot = slots.next++;
+        } else if (field.bits === undefined) {
             if (field.record || scalar.includes('[') || isRecord(scalar)) {
+                const slot = slots.next++;
                 const nested = field.record ?? scalar,
                     size = field.record ? definition(field.record).size : undefined;
                 result = {
@@ -209,6 +189,7 @@ export function createNativeRecordViews(environment) {
                     }
                 };
             } else if (scalar.endsWith('*')) {
+                const slot = slots.next++;
                 const target = scalar.slice(0, -1).trim(),
                     pointee = isRecord(target);
                 result = {
@@ -236,15 +217,15 @@ export function createNativeRecordViews(environment) {
                 };
             } else {
                 const kind = scalar.includes('*') ? 'BigUint64' : scalars[scalar];
-                if (kind === 'BigInt64' || kind === 'BigUint64') {
+                if (kind) {
                     const normalize = scalar.includes('*') ? v => BigInt.asUintN(64, BigInt(typeof v ===
                         'string' && declared.includes('*') ? environment.services.literal(v) : v
                         ?.address ?? v ?? 0)) : normalizers[kind];
-                    const write = DataView.prototype['set' + kind];
+                    const read = DataView.prototype['get' + kind], write = DataView.prototype['set' + kind];
                     result = {
                         enumerable: true,
                         get() {
-                            return memory.view['get' + kind](this[storageAddress] + offset, true);
+                            return read.call(memory.view, this[storageAddress] + offset, true);
                         },
                         set(v) {
                             v = normalize(v);

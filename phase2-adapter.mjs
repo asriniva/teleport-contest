@@ -564,9 +564,12 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         return match ? Number(match[1]) : 0;
     }
 
+    function sameFrame(a, b) {
+        return a.screen === b.screen && a.cursor.every((v, i) => v === b.cursor[i]);
+    }
+
     function matchesBoundary(target, isCommand, frame, rng) {
-        return target.command === isCommand && frame.screen === target.frame.screen
-            && frame.cursor.every((v, i) => v === target.frame.cursor[i]) && rng === target.rng;
+        return target.command === isCommand && sameFrame(frame, target.frame) && rng === target.rng;
     }
 
     function runHistoricalCommands(run) {
@@ -815,8 +818,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 restoringReplayPoint = false;
                 if (env.booleanOptionValues() !== savedPoint.booleanOptions)
                     throw new Error('Replay checkpoint changed boolean options');
-                if (frame.screen !== tip.frame.screen
-                    || !frame.cursor.every((value, i) => value === tip.frame.cursor[i]))
+                if (!sameFrame(frame, tip.frame))
                     throw new Error('Replay checkpoint changed the displayed frame');
                 if (snapshotFiles() !== disk) {
                     env.restoreFiles(disk);
