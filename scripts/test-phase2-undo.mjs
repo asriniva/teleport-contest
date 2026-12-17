@@ -542,7 +542,11 @@ for (const [record, padding] of [[quendor,'\x12'], [baseRecord,'#foo\n']]) {
                 if (record === baseRecord) await session.exportLivesnap();
                 restored(await navigate(session,'#redo 96\n'),target);
             }
-            return await session.exportLivesnap();
+            const save = await session.exportLivesnap();
+            // Reconstructing the same levels can visit them in a different order.
+            assert.deepEqual(Object.keys(save.game.parts).filter(id => id.startsWith('level:')),
+                save.game.manifest.levels.map(row => row.levelId));
+            return save;
         } finally { await session.close(); }
     }
     const direct = await crossing();

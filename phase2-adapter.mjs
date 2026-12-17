@@ -250,7 +250,6 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     let replayPoints = [], nextDeparture = 0, nextPeriodic;
     // Charge a shared config or level document once, including after a checkpoint is evicted.
     const sharedSizes = new WeakMap(), privateLevelSchemas = new WeakMap();
-    const inactiveSources = new WeakMap();
     function retainedSize(points) {
         let size = 0;
         const seen = new Set();
@@ -316,15 +315,16 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             if (env.changedExternalFile) return;
             const optionsFile = env.changedOptionsFile ? env.filesystem.snapshotFile(env.changedOptionsFile) : undefined;
             const disk = tip.files ?? snapshotFiles();
-            const neighbor = (exportedText && replayPoints.findLast(point => point.prefix.length >= nextKey)) || replayPoints[0];
-            const reused = new Map();
+            const inactive = new WeakSet(), reused = new Map();
             let omittedSize = 0;
-            // A departure replaces the inactive level document even when its ledger is reused.
+            // Departures replace documents. An intervening revisit can still
+            // leave an older checkpoint with this exact inactive source.
             function omitInactive(id, source) {
-                const previous = neighbor?.record.game.parts[id];
-                if (!inactiveSources.get(previous)?.has(source)) return false;
-                reused.set(id,previous);
-                omittedSize += sharedSizes.get(previous) - 4; // JSON null placeholder
+                const prior = replayPoints.find(point => point.inactive.has(source));
+                if (!prior) return false;
+                const level = prior.record.game.parts[id];
+                reused.set(id,level);
+                omittedSize += sharedSizes.get(level) - 4; // JSON null placeholder
                 return true;
             }
             const supplied = exportedText ?? exportedPoints.get(tip.exportToken);
@@ -336,9 +336,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             const bindingSize = keyBindings.directions.byteLength + keyBindings.order.byteLength + 25 + 96 * keyBindings.changes.length;
             const booleanOptions = env.booleanOptionValues(), size = text.length + omittedSize + disk.length + (optionsFile?.byteLength ?? 0) + bindingSize + lightState.byteLength + (utf8Shadow?.byteLength ?? 0) + booleanOptions.length;
             if (size > exportBudget) return;
-            const record = JSON.parse(text), previousConfig = replayPoints[0]?.record.config;
+            const record = JSON.parse(text);
             for (const [id,part] of reused) record.game.parts[id] = part;
-            const configText = JSON.stringify(record.config);
             if (text.includes('\uFFFD')) {
                 // History preserves native bytes, and staged messages duplicate its pending line.
                 const {global, presentation} = record.game.parts;
@@ -348,25 +347,22 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                     value === state || value === global.history || value === staged ? undefined : value);
                 if (nativeText.includes('\uFFFD')) return;
             }
-            if (previousConfig && JSON.stringify(previousConfig) === configText) record.config = previousConfig;
-            sharedSizes.set(record.config, configText.length);
-            // An export behind the tip can share unchanged levels with its nearest later checkpoint.
-            for (const {levelId} of record.game.manifest.levels) {
-                if (reused.has(levelId)) continue;
-                const previous = neighbor?.record.game.parts[levelId];
-                // A fresh export describes this runtime. A cached export may predate a replay.
-                const source = (!supplied || exportedText) && levelId !== record.game.manifest.currentLevel && env.livesnapLevels.get(levelId);
-                if (!previous && !source) continue;
-                const levelText = JSON.stringify(record.game.parts[levelId]);
-                if (previous && JSON.stringify(previous) === levelText) {
-                    record.game.parts[levelId] = previous;
-                    sharedSizes.set(previous, levelText.length);
-                }
-                if (source) {
-                    const part = record.game.parts[levelId];
-                    sharedSizes.set(part,levelText.length);
-                    inactiveSources.set(part,new WeakSet([source]));
-                }
+            function share(value, previous) {
+                const json = JSON.stringify(value);
+                if (previous && JSON.stringify(previous) === json) value = previous;
+                sharedSizes.set(value, json.length);
+                return value;
+            }
+            record.config = share(record.config, replayPoints[0]?.record.config);
+            const neighbor = (exportedText && replayPoints.findLast(point => point.prefix.length >= nextKey)) || replayPoints[0];
+            const {parts:documents, manifest} = record.game;
+            for (const {levelId:id} of manifest.levels) {
+                // Cached public exports can predate a replay of the same input.
+                const source = (!supplied || exportedText) && id !== manifest.currentLevel && env.livesnapLevels.get(id);
+                if (source) inactive.add(source);
+                if (reused.has(id)) continue;
+                const previous = neighbor?.record.game.parts[id];
+                if (previous || source) documents[id] = share(documents[id], previous);
             }
             const parts = validateLivesnap(record, config, {ownedLevels:true, privateLevelSchemas});
             parts.messageWriteSlot = messageHistoryWriteSlot(env);
@@ -378,7 +374,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             const flags = gameGlobals(env)('iflags');
             parts.wizardFlags = Object.fromEntries(Object.values(wizardOptionFields).map(name => [name,flags[name]]));
             const {opt_need_redraw, opt_need_glyph_reset} = gameGlobals(env)('go');
-            const point = {record, parts, size, disk, optionsFile, exportToken:tip.exportToken ??= Symbol(),
+            const point = {record, parts, size, inactive, disk, optionsFile, exportToken:tip.exportToken ??= Symbol(),
                 pendingVisuals:{opt_need_redraw, opt_need_glyph_reset},
                 prefix:keys.slice(0,nextKey), frame:tip.frame, rng:tip.rng, markers,
                 keyBindings, lightState, booleanOptions,

@@ -179,8 +179,13 @@ export function serializeLivesnap(program,config,{inputSequence=0,screen,omitIna
     for(const name of ['unix_username','configfile_path'])if(config[name]!==undefined)launch[name]=config[name];
     const modules=env.extensions?.enabledConfig();
     if(modules?.length)launch.jsModules=modules;
-    if (omitInactive) for (const [id,part] of parts)
-        if (id !== levelId && omitInactive(id,part)) parts.set(id,null);
+    // A replay can rebuild the level cache in a different visit order.
+    const documents={global};
+    for (const {levelId:id} of manifest.levels) {
+        const part=parts.get(id);
+        documents[id]=id!==levelId && omitInactive?.(id,part) ? null : part;
+    }
+    documents.presentation=presentation;
     return JSON.stringify({format:'mazes-phase2-session-3',config:launch,settings:{historyEnabled:env.undoOptions().enabled},
-        game:{format:'nethack-livesnap-bundle-1',schemaVersion:1,manifest,parts:{global,...Object.fromEntries(parts),presentation}}});
+        game:{format:'nethack-livesnap-bundle-1',schemaVersion:1,manifest,parts:documents}});
 }
