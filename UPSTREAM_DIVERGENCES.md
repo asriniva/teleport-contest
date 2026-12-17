@@ -1,5 +1,34 @@
 ## Active Phase II profile and validation
 
+### Counted Undo input resumption
+
+In js/nethack/program.js the input service now takes the key counter
+before reading a subsequent count key and installs the continuation only
+on input exhaustion without a consumed key. js/ported/cmd.js and its
+generated js/nethack/native/address/cmd.js pass the top-level count
+continuation to that service. This shares the interruption check between
+parsers. The first read and nested prompts still use readchar directly.
+Partial multi-key reads still replay. No change intended to Undo boundaries,
+the TTY, recording, snapshot format or platform defaults.
+
+The published bbab9a3c result fell from 92.615 to 92.226 compared with
+8d4531ea. Undo fell from 45 to 43 of 64 cases and Livesnap stayed at
+144 of 161. The aggregate does not identify failing inputs. This
+refactor reduces delta and makes no claim of recovering those cases.
+
+Local checks included the cmd generator check, the worked example,
+424 history inputs each in Base and Quendor, and twelve paired Quendor
+travel runs. Against the inherited contest-patched Darwin C recorder
+(not pristine upstream), 38 travel runs matched 1,891 observations with
+720 extra history inputs. Twelve keypad and AltMeta count runs matched
+1,020 steps using #overview. With #version each diverged on the device
+name. A test-only switch from the submitted Linux /dev/urandom to Darwin
+/dev/random matched all 1,008 steps. No Linux C comparison in this check.
+
+Both scripts/test-phase2-undo.mjs and scripts/test-phase2-livesnap.mjs
+passed. They started before generated layout-only churn was removed.
+The generator check and travel and count comparisons used the final layout.
+
 ### Tutorial saves with added monster species
 
 On bf8fdb39 entering the first tutorial level from the Quendor example by

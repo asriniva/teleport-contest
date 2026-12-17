@@ -4208,18 +4208,11 @@ function get_count(allowchars,inkey,maxcount,count,gc_flags,commandInput,countIn
             /* if readchar() has already been called in this loop, it will
                have reset input_state; put that back to its previous value */
             (W148(C.program_state,save_input_state));
-            const beforeRead = countInput?.keysRead;
-            try {
-                (key=C.i32(readchar(commandInput)));
-            } catch (error) {
-                if (countInput && !commandInput && countInput.keysRead === beforeRead) {
-                    // Only parse's top-level count has a persistent output address.
-                    const state = { count: cnt, inputState: save_input_state, backspaced, showzero };
-                    countInput.suspendCount(error, () =>
-                        get_count(allowchars, 0, maxcount, count, gc_flags, undefined, countInput, state));
-                }
-                throw error;
-            }
+            // Only parse's top-level count has a persistent output address.
+            key = C.i32(countInput && !commandInput
+                ? countInput.readCount(readchar, () => get_count(allowchars, 0, maxcount, count, gc_flags,
+                    undefined, countInput, { count: cnt, inputState: save_input_state, backspaced, showzero }))
+                : readchar(commandInput));
             commandInput=undefined;
         }
         if(C.digit(C.i8(key))) {
