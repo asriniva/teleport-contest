@@ -186,29 +186,17 @@ export function readContext(env, extensions = {}, history, dungeon, globalEntiti
             out.lockAttempt.door=[Math.floor(offset/stride),offset%stride/env.ctypes.size('struct rm')];
         }
     }
-    for(const [key,field,node] of [['tin','object',c.tin.tin],['spellbook','object',c.spbook.book],['meal','object',meal.piece],['lockAttempt','box',lock.box]])
-        if(node){
-            let root=node;
-            while(root.where===2)root=root.v.v_ocontainer;
-            const name='object:'+node.o_id;
-            const scope=[1,4,6].includes(root.where) && !globalEntities?.objects?.[name]?activeLevel:'';
-            out[key][field]={$ref:scope+'#/entities/objects/'+name};
-        }
-    if(c.polearm.hitmon){
-        const name='monster:'+c.polearm.hitmon.m_id;
-        out.polearm.lastTarget={$ref:(globalEntities?.monsters?.[name]?'':activeLevel)+'#/entities/monsters/'+name};
-    }
-    for(const [key,target,field='object',kind='object'] of [
-        ['meal',meal.o_id],['tin',c.tin.o_id],['spellbook',c.spbook.o_id],
-        ['polearm',c.polearm.m_id,'lastTarget','monster']]){
-        if(!target || out[key][field])continue;
-        const name=kind+':'+target;
-        for(const [scope,level] of env.livesnapLevels??[]){
-            if(scope!==activeLevel && level.entities?.[kind+'s']?.[name]){
-                out[key][field]={$ref:scope+'#/entities/'+kind+'s/'+name};
-                break;
-            }
-        }
+    // Live pointers belong to the global or current level table. Level
+    // changes can leave just an ID until the owning level is loaded again.
+    for(const [row,node,savedId,field='object',kind='object'] of [
+        [out.tin,c.tin.tin,c.tin.o_id],[out.spellbook,c.spbook.book,c.spbook.o_id],
+        [out.meal,meal.piece,meal.o_id],[out.lockAttempt,lock.box,0,'box'],
+        [out.polearm,c.polearm.hitmon,c.polearm.m_id,'lastTarget','monster']]){
+        if(!node && !savedId)continue;
+        const group=kind+'s', id=kind+':'+(node?node[kind==='object'?'o_id':'m_id']:savedId);
+        const scope=node ? (globalEntities?.[group]?.[id]?'':activeLevel)
+            : env.livesnapLevels?.values().find(level=>level.levelId!==activeLevel && level.entities?.[group]?.[id])?.levelId;
+        if(scope!=null)row[field]={$ref:scope+'#/entities/'+group+'/'+id};
     }
     if(c.warntype.species)out.warningTarget.species=typeKey(env,'monster',c.warntype.speciesidx);
     if(c.novel.count)out.novel.passageIndices=Array.from(c.novel.pasg).slice(0,c.novel.count);
