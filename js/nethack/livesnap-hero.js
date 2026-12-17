@@ -1,11 +1,11 @@
 import { createNativeRecordViews } from './native/record-views.js';
 import { transferAppearance, typeIndex, typeKey } from './livesnap-entities.js';
 import { glyphRecord, glyphNumber } from './livesnap-glyph.js';
-import { distinct, coord, scalars, gameGlobals, writeNumber, invalidState, enums, enumKey, enumIndex, nativeLevel } from './livesnap-state.js';
+import { defs, distinct, coord, scalars, gameGlobals, writeNumber, invalidState, enums, enumKey, enumIndex, nativeLevel } from './livesnap-state.js';
 
 const attributes = ['strength', 'intelligence', 'wisdom', 'dexterity', 'constitution', 'charisma'];
-export const hungerCategories = ['satiated', 'not hungry', 'hungry', 'weak', 'fainting', 'fainted', 'starved'];
-const traps = ['none', 'bear trap', 'pit', 'web', 'lava', 'embedded in floor', 'buried ball'];
+export const hungerCategories = defs.hungerState.properties.category.enum;
+const traps = defs.heroTrapState.properties.kind.enum;
 export function transferHero(environment, saved, entities, suspended) {
     const { ctypes, memory, requireGlobal } = environment;
     const views = createNativeRecordViews(environment);

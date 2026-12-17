@@ -2532,6 +2532,13 @@ for (const alter of [
     await assert.rejects(()=>importLivesnap(save), /hero transition destination|hero travel target|corridor turn bias|missing swallower/);
 }
 
+// A countdown requires a trap. An expired trap has no portable kind.
+for (const [kind, remainingTurns] of [['pit',0], ['none',3]]) {
+    const save = structuredClone(base);
+    save.game.parts.global.hero.trap = {kind,remainingTurns};
+    await assert.rejects(importLivesnap(save), /hero trap duration/);
+}
+
 // Merged scales and ordinary armor both occupy the body-armor bit.
 {
     const save = structuredClone(base), {hero,entities} = save.game.parts.global;

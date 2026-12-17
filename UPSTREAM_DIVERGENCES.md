@@ -1,5 +1,34 @@
 ## Active Phase II profile and validation
 
+### Livesnap extension ownership and hero trap duration
+
+js/nethack/livesnap-validation.js validates each extension as the reference
+walk reaches its owner. It collects required capabilities there and shares
+the boolean-option and text checks. js/nethack/livesnap-import.js uses the
+same range and record-shape helpers and no longer scans the parts separately
+for pending regions, map descriptions, raw text and tutorial bookkeeping.
+The first reported error for a malformed record can change. Optional
+presentation data stays out of the required capability set.
+
+js/nethack/livesnap-hero.js takes trap kinds and hunger categories from
+the supplied version 1 schema, whose order matches the native indices.
+Import now rejects an expired trap with a named kind and an active timer
+without a trap kind. The wire rules require an expired trap to be "none".
+The converse follows the native set_utrap callers. Previously a zero-turn
+pit became "none" on the next export. scripts/test-phase2-livesnap.mjs
+covers both invalid combinations. Runtime trap behavior is unchanged.
+
+A local comparison against bbab9a3c agreed on acceptance for 4,202 Base
+and Quendor extension cases. A separate check exercised all seven trap
+kinds and hunger categories across import, redraw, Undo, Redo and export.
+The four worked examples and 28 local session comparisons (1,722 steps)
+passed using the inherited contest-patched Darwin recorder for replay data.
+The Livesnap, Undo, menu, binding, extension map, relaunch, engraving and command retry suites passed.
+No C source, compiler flags, dependencies or launch defaults changed.
+The published revision 8d4531ea scored 92.6145, down from 92.7561, and
+passed 45 of 64 Undo cases, down from 50. Local tests do not establish
+the private result.
+
 ### Live frame colors during a map flush
 
 js/nethack/bindings/display.js binds the measured uint32 frame-color

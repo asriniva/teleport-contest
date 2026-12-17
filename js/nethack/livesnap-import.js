@@ -4,67 +4,25 @@ import { installPendingTransfer } from './extension-travel.js';
 import { transferTutorialWarning } from './livesnap-tutorial-warning.js';
 import { transferTutorialSuspension } from './livesnap-tutorial.js';
 import { writeBubbles } from './livesnap-bubbles.js';
-import { installPendingRegions, pendingRegionTypes, writeRegions } from './livesnap-regions.js';
+import { installPendingRegions, writeRegions } from './livesnap-regions.js';
 import { transferCallbacks } from './livesnap-callbacks.js';
 import { installNativeTypes } from './extension-types.js';
 import { installMapDescriptions } from './map-descriptions.js';
 import { createNativeRecordViews } from './native/record-views.js';
-import { onMap, distinct, textSpelling, ruleset, scalars, invalid, sameJson, delayedShapeChanges, enumIndex, gameGlobals, writeRng, reservedLuaStream, nativeLevel } from './livesnap-state.js';
+import { onMap, distinct, ruleset, scalars, invalid, sameJson, delayedShapeChanges, enumIndex, gameGlobals, writeRng, reservedLuaStream, nativeLevel } from './livesnap-state.js';
 import { rect, roomFields, stairFields, writeLevelFeatures, writeMap } from './livesnap-level.js';
 import { transferHero } from './livesnap-hero.js';
 import { initialThreeLineClip, restoreUtf8Shadow, writeDisplayFlags, writePresentation } from './livesnap-presentation.js';
 import { menuToggles, writeCrashOptions, wizardOptionFields, writeOptions, mapOptionFields } from './livesnap-options.js';
 import { writeContext } from './livesnap-context.js';
 import { transferPlayer, transferWorld } from './livesnap-world.js';
-import { documentChecks, validateReferences } from './livesnap-validation.js';
+import { check, closed, range, coordxy, documentChecks, validateReferences } from './livesnap-validation.js';
 import { installQueues, validateQueues } from './livesnap-queues.js';
 import { writeEntities } from './livesnap-entities.js';
 
 // Validate the portable envelope before allocating a game or opening a file.
 const own = Object.hasOwn;
-const range = (n,min,max) => Number.isInteger(n) && n >= min && n <= max;
-const coordxy = n => range(n,-32768,32767);
 const int32 = n => range(n,-2147483648,2147483647);
-function check(test, message) {
-    if (!test) throw new TypeError('Invalid Livesnap: ' + message);
-}
-function closed(value, required, optional = []) {
-    return object(value) && required.every(key => own(value, key)) &&
-        Object.keys(value).every(key => required.includes(key) || optional.includes(key));
-}
-
-function validatePendingRegions(part) {
-    if (!own(part.extensions ?? {}, snap.pendingRegions)) return;
-    const saved = part.extensions[snap.pendingRegions];
-    check(part.format === 'nethack-livesnap-global-1' && closed(saved,['regions']) &&
-        Array.isArray(saved.regions) && saved.regions.length > 0, 'pending level regions');
-    // levregion_add retains signed coordxy values. Placement clamps them only when the level is built.
-    const bounds = r => Array.isArray(r) && r.length === 4 && [...r].every(coordxy);
-    for (const row of saved.regions) {
-        check(closed(row,['type','region'],['exclude','name','padding']) &&
-            pendingRegionTypes.includes(row.type) && bounds(row.region) && (!own(row,'exclude') || bounds(row.exclude)) &&
-            (!own(row,'padding') || coordxy(row.padding)) &&
-            (!own(row,'name') || (typeof row.name === 'string' && !row.name.includes('\0'))), 'pending level region');
-    }
-}
-
-function validateMapDescriptions(part, isLevel) {
-    if (!own(part.extensions ?? {}, snap.descriptions)) return;
-    const data = part.extensions[snap.descriptions];
-    check(isLevel && closed(data, ['descriptions']) &&
-        Array.isArray(data.descriptions) && data.descriptions.length > 0, 'map descriptions');
-    let previous = -1;
-    for (const row of data.descriptions) {
-        check(closed(row, ['position','text'], ['glyph','color']) &&
-            Array.isArray(row.position) && row.position.length === 2 &&
-            (!own(row, 'glyph') || typeof row.glyph === 'string') &&
-            (!own(row, 'color') || typeof row.color === 'string'), 'map description row');
-        const [x,y] = row.position, index = y * 80 + x;
-        check(range(x,1,79) && range(y,0,20) && index > previous, 'map description position or order');
-        previous = index;
-    }
-}
-
 export function validateLivesnap(record, config = record?.config, {ownedLevels = false, privateLevelSchemas} = {}) {
     check(closed(record, ['format', 'config', 'settings', 'game']) &&
         record.format === 'mazes-phase2-session-3', 'session envelope');
@@ -272,95 +230,6 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
         if (placement.destination) checkLevelAddress(placement.destination);
         checkLevelAddress(placement.migrationOrigin);
     }
-    function globalList(part,key,field,label) {
-        const value=part.extensions[key], ids=value?.[field];
-        check(part===global && closed(value,[field]) && Array.isArray(ids) && ids.length && distinct(ids), label);
-        return ids;
-    }
-    let emptyEntityExtras;
-    for (const part of Object.values(parts)) {
-        for (const [key,label] of [[snap.fruitBytes,'fruit name bytes'],[snap.wishBytes,'wish history bytes'],
-            [snap.killerBytes,'killer name bytes'],[snap.messageBytes,'message history bytes'],[snap.annotationBytes,'level annotation bytes'],
-            [snap.typeBytes,'object type name bytes'],[snap.cemeteryBytes,'cemetery text bytes']]) {
-            if (!own(part.extensions ?? {},key)) continue;
-            const raw=part.extensions[key], fruit=key===snap.fruitBytes;
-            check((part===global || (key===snap.cemeteryBytes && part.format==='nethack-livesnap-level-1'))
-                && object(raw) && Object.keys(raw).length, label);
-            for (const [id,bytes] of Object.entries(raw)) {
-                let name, limit;
-                if (key===snap.cemeteryBytes) {
-                    const match=/^(level:[1-9]\d*):(0|[1-9]\d*):(who|deathReason)$/.exec(id);
-                    check(match, label);
-                    const [,levelId,i,field]=match;
-                    const entries=part===global ? overview[levelId]?.finalRestingPlaces : part.entities.cemetery;
-                    check(part===global ? !global.extensions?.[snap.overviewFallback]?.levels?.includes(levelId)
-                        : part.levelId===levelId, label);
-                    name=entries?.[i]?.[field];
-                    limit=field==='who' ? 49 : 101;
-                } else if (key===snap.killerBytes) {
-                    name=id==='immediate' ? global.progress.immediateKiller?.name
-                        : /^(0|[1-9]\d*)$/.test(id) && global.progress.delayedKillers?.[id]?.name;
-                    limit=256;
-                } else if (fruit) {
-                    name=id==='preferred' ? global.player.fruitName : global.staticOverlays.fruits?.find(f=>f.id===id)?.name;
-                    limit=32;
-                } else if (key===snap.typeBytes) {
-                    name=global.knowledge.objectTypeKnowledge[id]?.userName;
-                    limit=63;
-                } else if (key===snap.annotationBytes) {
-                    name=overview[id]?.customName;
-                    limit=256;
-                } else if (key===snap.wishBytes) {
-                    name=/^(0|[1-9][0-9]?)$/.test(id) && global.history.wishHistory?.[id];
-                    limit=256;
-                } else {
-                    const entry=/^(messages|gameLog):(0|[1-9][0-9]*)$/.exec(id);
-                    if (entry) name=global.history[entry[1]]?.[entry[2]]?.text;
-                    else if (id==='pendingMessage') name=global.history.pendingMessage?.text;
-                    else if (id==='repeatSuppressionMessage') name=global.history.repeatSuppressionMessage;
-                    limit=entry?.[1]==='gameLog' ? 512 : id==='repeatSuppressionMessage' ? 256 : 300;
-                }
-                // Fruit and farlook use context-dependent spellings checked during restore.
-                const contextual = fruit || (key===snap.messageBytes && name?.startsWith?.('\uFFFD        '));
-                check(typeof name==='string' && name.includes('\uFFFD') && !name.includes('\0')
-                    && textSpelling(bytes,name,limit,contextual ? '' : undefined), label);
-            }
-        }
-        if (own(part.extensions ?? {}, snap.alignmentCache)) {
-            const cache = part.extensions[snap.alignmentCache], context = global.commandContext;
-            check(part === global && closed(cache, ['monsterAlignmentCacheMove'], ['monsterAlignmentCacheSpecialLevel'])
-                && typeof cache.monsterAlignmentCacheMove === 'string' && /^[1-9][0-9]{0,18}$/.test(cache.monsterAlignmentCacheMove)
-                && (!own(cache, 'monsterAlignmentCacheSpecialLevel') || Object.values(global.dungeon.specialLevels ?? {})
-                    .some(level => level.level === cache.monsterAlignmentCacheSpecialLevel))
-                && !BigInt(context.monsterAlignmentCacheMove ?? 0) && !context.monsterAlignmentCacheSpecialLevel,
-                'tutorial alignment cache');
-            const cached = BigInt(cache.monsterAlignmentCacheMove), move = BigInt(global.time.moves), suspension = global.tutorial?.suspension;
-            check(cached <= 0x7fffffffffffffffn && cached !== move && (cached > move || (suspension && cached >= BigInt(suspension.moves))),
-                'unreachable tutorial alignment cache move');
-        }
-        if (own(part.extensions ?? {}, snap.emptyExtras)) {
-            emptyEntityExtras = globalList(part,snap.emptyExtras,'entities','empty entity extras');
-            for (const id of emptyEntityExtras) {
-                check(typeof id === 'string' && /^(object|monster):(0|[1-9][0-9]*)$/.test(id), 'empty extra identity');
-                const [kind, number] = id.split(':');
-                const row = [global,...levels].find(p => own(p.entities[kind+'s'] ?? {},id))?.entities[kind+'s'][id];
-                check(Number(number) <= 0xffffffff && row && Object.values(row.extra).every(v => v == null) &&
-                    row.appearance?.fruit == null && row.appearance?.altarAlignment == null &&
-                    row.appearance?.objectSpecies == null, 'empty extra owner');
-            }
-        }
-        validateMapDescriptions(part, part.format === 'nethack-livesnap-level-1');
-        validatePendingRegions(part);
-        if (own(part.extensions ?? {}, snap.overviewFallback)) {
-            for (const id of globalList(part,snap.overviewFallback,'levels','overview cemetery levels')) {
-                const graves = parts[id]?.entities?.cemetery, places = overview[id]?.finalRestingPlaces;
-                check(typeof id === 'string' && Array.isArray(graves) && places?.length === graves.length &&
-                    graves.every((g,i) => g.who === places[i].who && g.deathReason === places[i].deathReason &&
-                        g.deathDatetime === places[i].deathDatetime && !!g.known === !!places[i].known &&
-                        g.position.every((n,j) => n === places[i].position[j])), 'overview cemetery fallback');
-            }
-        }
-    }
     const {nextEntity, nextLightSource, nextDungeonBranch} = global.identity;
     check(BigInt(nextEntity) > 0n && BigInt(nextEntity) <= 0xffffffffn, 'entity allocation counter');
     check(nextLightSource === nextEntity, 'light allocation counter');
@@ -395,6 +264,7 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
         if (entry.kind === 'direction') check(Object.values(entry.direction).every(n => range(n,-128,127)), 'repeat command direction');
     }
     validateReferences(manifest,parts);
+    const emptyEntityExtras=global.extensions?.[snap.emptyExtras]?.entities;
     const queues=validateQueues(global,levels,manifest.currentLevel);
     return { config, queues, enabledModules:[...enabledIds], emptyEntityExtras, global, levels, ownedLevels, currentLevel: parts[manifest.currentLevel], presentation, mapClip:mapTty?.viewport, displayedPower:power?.current };
 }
