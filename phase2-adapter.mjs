@@ -52,21 +52,13 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     const limit = config.historyLimit ?? 100;
     if (!Number.isInteger(limit) || limit < 1 || limit > 250) throw RangeError('Invalid history limit');
     const history = [];
-    // A history point's portable record is immutable. Keep at most 16 Mi UTF-16
-    // code units so repeated exports after a level crossing can skip reconstruction.
+    // Split the 24 Mi code-unit allowance evenly between serialized exports
+    // and portable replay points so either can hold a long multilevel game.
     const exportedPoints = new Map();
-    const exportBudget = 8 * 1024 * 1024;
-    let exportSize = 0;
+    const exportBudget = 12 * 1024 * 1024;
     function forgetPoint(point) {
         point.editor = undefined;
-        forgetExport(point);
-    }
-    function forgetExport(point) {
-        const text = exportedPoints.get(point);
-        if (text !== undefined) {
-            exportedPoints.delete(point);
-            exportSize -= text.length;
-        }
+        exportedPoints.delete(point);
     }
     const conductMarks = new Set();
     let startupGlyphMemo = {};
@@ -402,7 +394,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 }
                 retained.splice(drop, 1);
             }
-            forgetExport(tip);
+            exportedPoints.delete(tip);
             replayPoints = retained;
             if (exportedText) replayPoints.push(point);
             else replayPoints.unshift(point);
@@ -1218,12 +1210,13 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                     rememberReplayPoint({exportedText:serialized});
                     // A portable replay point already owns the complete record.
                     if (!replayPoints.some(saved => saved.tip === point)) {
-                        for (const prior of exportedPoints.keys()) {
-                            if (exportSize + serialized.length <= 2 * exportBudget) break;
-                            forgetExport(prior);
-                        }
                         exportedPoints.set(point, serialized);
-                        exportSize += serialized.length;
+                        let size = exportedPoints.values().reduce((n, text) => n + text.length, 0);
+                        for (const [prior, text] of exportedPoints) {
+                            if (size <= exportBudget) break;
+                            size -= text.length;
+                            exportedPoints.delete(prior);
+                        }
                     }
                 }
                 return JSON.parse(serialized);

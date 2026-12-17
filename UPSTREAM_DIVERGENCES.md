@@ -1,5 +1,49 @@
 ## Active Phase II profile and validation
 
+### Long level histories across the export cache limit
+
+In phase2-adapter.mjs the workspace now gives the serialized export
+cache and portable replay checkpoints 12 Mi code units each. Previously
+a single snapshot above 8 Mi code units could enter neither cache even
+though public exports together could occupy 16 Mi. Reconstructing such
+a snapshot after level travel could replay many turns. The new split
+keeps the same combined accounting limit and can evict small public
+exports sooner. This is a size estimate, not a process memory limit.
+The serialized cache now sums lengths at insertion, bounded by 251
+history entries. It still evicts in insertion order. No change intended
+to command retention, save format, RNG, or the public export limit.
+
+scripts/bench-phase2-level-history.mjs adds a repeatable wizard journey
+through depth 48 on the supplied Base or Quendor snapshot. It compares
+the restored observations and full re-exported saves at four counted
+Undo and Redo pairs. Timings include export but exclude the comparison.
+In single Darwin Node 25.6 runs with a 768 MiB heap, combined navigation
+and export times fell from 3.99 to 3.38 seconds in Base and 9.46 to
+5.14 in Quendor relative to d2d3cc37. Peak Darwin RSS exceeded 1 GiB
+in both Quendor runs. Individual requests can be slower after eviction.
+
+Two one-CPU arm64 Linux VM comparisons used Node 25.6.0, a 768 MiB
+heap and a 1 GiB memory cgroup. All completed with zero OOM kills.
+In parent-first order the eight Quendor navigation and export checks
+took 19.82 seconds on the parent and 13.99 here. In reverse order
+they took 16.50 here and 28.36 on the parent. Slowest combined request
+was 7.02 and 11.41 seconds on the parent versus 3.39 and 4.25 here.
+This includes typing, navigation and checks, so it does not isolate
+the duration of the export call. Including measured forward travel,
+parent versus current totals were 39.09 versus 40.57 and 60.20 versus
+48.26 seconds. Host load varied during the comparison. This stress
+route is separate from the official timed benchmark.
+
+A fresh seed 2026 wizard journey to depth 48 matched all 237 available
+screens, animation frames and RNG observations from the inherited
+contest-patched Darwin C recorder with 20 interleaved navigation
+checks. Neither the patched recorder nor pristine upstream changed.
+The benchmark passed for both games, as did the worked example.
+Full Undo and Livesnap suites passed locally. The public result
+checked before submission still shows bbab9a3c down from 92.615 to
+92.226 correctness, Undo at 43 of 64 and Livesnap at 144 of 161.
+The public aggregates do not identify which cases involved timeouts.
+
 ### Reuse Phase I terminal argument handling
 
 In js/nethack/bindings/wintty.js the workspace returns to the Phase I
