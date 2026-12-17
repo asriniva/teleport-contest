@@ -107,10 +107,13 @@ export function serializeLivesnap(program,config,{inputSequence=0,screen,omitIna
         if (options.opt_initial!==options.opt_from_file)
             (extensions[snap.configOptions] ??= {names:configOptions}).initial=Boolean(options.opt_initial);
     }
-    if (env.configuredCrashOptions) {
-        const changes=Object.entries(readCrashOptions(env)).filter(([key,value])=>value!==env.configuredCrashOptions[key]);
-        if (changes.length) extensions[snap.crashOptions]=Object.fromEntries(changes);
+    function overrides(key,read,initial,changes) {
+        if (!initial) return;
+        const entries=Object.entries(read(env)).filter(([name,value])=>value!==(changes?.[name] ?? initial[name]));
+        if (entries.length) extensions[key]=Object.fromEntries(entries);
     }
+    overrides(snap.crashOptions,readCrashOptions,env.configuredCrashOptions);
+    if (f.debug) overrides(snap.wizardOptions,readWizardOptions,env.configuredWizardOptions,toggles);
     if (env.configuredNullPadding !== undefined && Boolean(f.null) !== (toggles?.null ?? env.configuredNullPadding))
         extensions[snap.ttyOptions] = {nullPadding:Boolean(f.null)};
     if(env.configuredMapOptions){
@@ -125,10 +128,6 @@ export function serializeLivesnap(program,config,{inputSequence=0,screen,omitIna
             || (toggles ? pending : (pending || extensions[snap.covered]
                 || global.gameplayFlags.commandBindings?.some(b=>b.command.startsWith('toggle(')))
                 && Object.keys(state).some(k=>state[k]!==initial[k]))) extensions[snap.mapOptions]=state;
-    }
-    if (f.debug && env.configuredWizardOptions) {
-        const overrides = Object.entries(readWizardOptions(env)).filter(([name,value]) => value !== (toggles?.[name] ?? env.configuredWizardOptions[name]));
-        if (overrides.length) extensions[snap.wizardOptions] = Object.fromEntries(overrides);
     }
     if (overviewFallbacks.length) global.extensions[snap.overviewFallback] = {levels:overviewFallbacks.sort()};
     const suspension=transferTutorialSuspension(env,undefined,data);

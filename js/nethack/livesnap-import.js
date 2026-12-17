@@ -472,6 +472,14 @@ function installInactiveLevels(env,saved) {
     G('svm').moves=BigInt(saved.global.time.moves);
 }
 
+function applyOptions(flags,fields,values,fallback) {
+    if (!values && !fallback) return;
+    for (const [name,field] of Object.entries(fields)) {
+        const value=values?.[name] ?? fallback?.[name];
+        if (value!=null) flags[field]=Number(value);
+    }
+}
+
 // Install independent parts before reconnecting pointers owned by them.
 export function installLivesnapCore(program, saved, resumeModuleLoad = false) {
     const env=program.environment, {global,currentLevel}=saved;
@@ -531,11 +539,7 @@ export function installLivesnapCore(program, saved, resumeModuleLoad = false) {
     monster.mnum=hero.umonnum;
     monster.data=env.requireGlobal('mons')+hero.umonnum*env.ctypes.size('struct permonst');
     monster.cham=hero.mcham;
-    if (saved.wizardFlags) Object.assign(G('iflags'), saved.wizardFlags);
-    else if (global.extensions?.[snap.wizardOptions]) {
-        const flags = G('iflags');
-        for (const [name,value] of Object.entries(global.extensions[snap.wizardOptions])) flags[wizardOptionFields[name]] = Number(value);
-    }
+    applyOptions(G('iflags'),wizardOptionFields,saved.wizardFlags ?? global.extensions?.[snap.wizardOptions]);
     env.resolve('reset_glyphmap')(2);
     env.resolve('max_rank_sz')();
     env.resolve('vision_reset')();
@@ -575,15 +579,11 @@ export function restoreLivesnap(program,saved,record,resumeModuleLoad=false) {
         options.opt_need_glyph_reset=Number(!!map?.pendingGlyphReset);
         const colors=map?.backgroundColors ?? toggles?.bgcolors;
         if(colors!=null)flags.bgcolors=Number(colors);
-        for (const [name,field] of Object.entries(mapOptionFields)) {
-            const value=map?.[name] ?? display[name];
-            if(value!=null)flags[field]=Number(value);
-        }
+        applyOptions(flags,mapOptionFields,map,display);
     }
     if(toggles?.sounds!=null && !ext[snap.soundOption])flags.sounds=Number(toggles.sounds);
     if(toggles && gameplayFlags.debugMode && !saved.wizardFlags)
-        for(const [name,value] of Object.entries(toggles))
-            if(Object.hasOwn(wizardOptionFields,name) && ext[snap.wizardOptions]?.[name]==null)flags[wizardOptionFields[name]]=Number(value);
+        applyOptions(flags,wizardOptionFields,ext[snap.wizardOptions],toggles);
     if(ext[snap.crashOptions])writeCrashOptions(env,ext[snap.crashOptions]);
     const padding=ext[snap.ttyOptions]?.nullPadding ?? toggles?.null;
     if(padding!=null)G('flags').null=Number(padding);

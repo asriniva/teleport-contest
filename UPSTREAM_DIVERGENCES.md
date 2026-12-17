@@ -1,5 +1,35 @@
 ## Active Phase II profile and validation
 
+### Shared checkpoint serialization and option restoration
+
+In this workspace phase2-adapter.mjs now serializes both types of save
+from the selected history boundary, using its frame and input offset plus
+the imported input sequence. Only internal replay checkpoints may omit
+unchanged inactive levels. Their private wizard flags now use the same
+boolean field names as the public save. This replaces the separate native
+field copy. In js/nethack/livesnap-import.js one field walker restores
+both map and wizard flags. Explicit values including false take precedence
+over menu confirmations. A private replay checkpoint supplies all wizard
+values directly. In js/nethack/livesnap-export.js one comparison against
+the launch settings emits sparse crash and wizard overrides, taking menu
+history into account for wizard settings. These changes remove duplicate
+work in the source and preserve the version 1 wire format.
+
+The inherited contest-patched Darwin C recorder supplied the comparison
+recordings. It differs from pristine upstream C. Neither C tree nor its
+build changed. Wizard seeds 117, 2308 and 481 matched 3,876 recorded
+observations across screens, animation frames and RNG, with 95 additional
+history operations and 19 fresh imports. These local checks do not identify
+the hidden failures. The published bbab9a3c score fell from 92.61 to 92.23
+with Undo down from 45 to 43 of 64 and Livesnap unchanged at 144 of 161.
+Ten paired Base and Quendor runs with explicit wizard settings matched
+after travel, partial Redo and branching. The paired sessions ran with
+other tests on Darwin and do not measure single-session judge latency or RSS.
+The Livesnap, Undo and Livesnap menu option suites, worked example and
+runtime metadata check passed. The separate 250-move local Undo benchmark
+measured 2.37 ms p95 capture and 1.87 ms p95 counted Undo with 484 MiB
+peak RSS. This redraw workload does not cover the full contest workload.
+
 ### Bound room slots when restoring monster records
 
 On f4d32945 the seed 481 wizard encountered a vault guard on level 7.

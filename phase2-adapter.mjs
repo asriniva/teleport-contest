@@ -1,4 +1,3 @@
-import * as snap from './js/nethack/livesnap-extensions.js';
 import { prepareRecorderLaunch, recorderKey } from './js/standalone-recorder-adapter.js';
 import { phase2RecordingProfile } from './js/recording-profile.js';
 import { DEFAULT_RECORDING_EPOCH, shouldPersistGameFile } from './js/wasm-replay-support.js';
@@ -8,8 +7,8 @@ import { canonicalRng, decodeFrame } from './js/phase2-observation.js';
 import { enableLevelCapture, serializeLivesnap } from './js/nethack/livesnap-export.js';
 import { captureMapClip, captureUtf8Shadow, messageHistoryWriteSlot } from './js/nethack/livesnap-presentation.js';
 import { undoLightState } from './js/nethack/livesnap-queues.js';
-import { boundCommand, undoKeyBindings, wizardOptionFields } from './js/nethack/livesnap-options.js';
-import { gameGlobals } from './js/nethack/livesnap-state.js';
+import { boundCommand, undoKeyBindings, readWizardOptions } from './js/nethack/livesnap-options.js';
+import { snap, gameGlobals } from './js/nethack/livesnap-state.js';
 
 import { createCallbackHistory, canReplayEffect } from './js/nethack/extension-callback-history.js';
 import { attachExtensionSave } from './js/nethack/extension-save.js';
@@ -257,6 +256,10 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         }
         return size;
     }
+    function serializePoint(point, omitInactive) {
+        return serializeLivesnap(opened.program, config, {omitInactive, screen:decodeFrame(point.frame),
+            inputSequence:BigInt(checkpoint?.game.manifest.checkpoint.inputSequence ?? 0) + BigInt(point.end)});
+    }
     function rememberReplayPoint({leaving = false, key, exportedText}) {
         const tip = history[position];
         const checkpointInterval = knownSelection ? 256 : 128;
@@ -323,8 +326,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 return true;
             }
             const supplied = exportedText ?? exportedPoints.get(tip);
-            const text = supplied ?? serializeLivesnap(opened.program, config, {omitInactive,screen:decodeFrame(tip.frame),
-                inputSequence:BigInt(checkpoint?.game.manifest.checkpoint.inputSequence ?? 0) + BigInt(nextKey)});
+            const text = supplied ?? serializePoint(tip, omitInactive);
             const utf8Shadow = captureUtf8Shadow(env);
             const keyBindings = undoKeyBindings(env), lightState = undoLightState(env);
             // Each tracked binding retains a key, two command addresses, its layout and JS entry storage.
@@ -366,8 +368,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             parts.implicitThreeLineClip = !!env.implicitThreeLineClip;
             // Public saves canonicalize this host marker even if the module changed it.
             const markers = parts.enabledModules.map(id => [id, structuredClone(store.readState(id, '__host_enabled'))]);
-            const flags = gameGlobals(env)('iflags');
-            parts.wizardFlags = Object.fromEntries(Object.values(wizardOptionFields).map(name => [name,flags[name]]));
+            parts.wizardFlags = readWizardOptions(env);
             const {opt_need_redraw, opt_need_glyph_reset} = gameGlobals(env)('go');
             const point = {record, parts, size, inactive, disk, optionsFile, tip,
                 pendingVisuals:{opt_need_redraw, opt_need_glyph_reset},
@@ -1204,8 +1205,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                         } else if (error !== waiting) throw error;
                     }
                 }
-                const serialized = serializeLivesnap(opened.program, config, { inputSequence: BigInt(checkpoint?.game.manifest.checkpoint.inputSequence ?? 0) + BigInt(keys.length),
-                    screen: decodeFrame(point.frame) });
+                const serialized = serializePoint(point);
                 if (serialized.length <= exportBudget) {
                     rememberReplayPoint({exportedText:serialized});
                     // A portable replay point already owns the complete record.
