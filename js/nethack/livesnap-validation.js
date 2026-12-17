@@ -53,6 +53,7 @@ const textLabels = new Map([
     [snap.cemeteryBytes,'cemetery text bytes']
 ]);
 const flagOptions = new Map([
+    [snap.configOptions,['configured options',['names'],{parsed:true,initial:true,messages:true}]],
     [snap.terrain,['terrain placement flags',['initialized','icedPools']]],
     [snap.travelCursor,['travel cursor',['active']]],
     [snap.soundOption,['sound option',['enabled']]],
@@ -337,7 +338,8 @@ export function validateReferences(manifest,parts) {
     for(const timer of Object.values(parts.global.entities.timers??{}))
         if(timer.kind==='level' && !onMap(timer.target.position))invalid('timer position '+timer.id);
     const overview=global.knowledge.levelOverview ?? {};
-    function checkText(key,raw,part,label) {
+    function checkText(key,raw,part) {
+        const label=textLabels.get(key);
         check(object(raw) && Object.keys(raw).length, label);
         const fruit=key===snap.fruitBytes;
         for (const [id,bytes] of Object.entries(raw)) {
@@ -426,14 +428,14 @@ export function validateReferences(manifest,parts) {
         case snap.cemeteryBytes:
             if (owner!==global && (owner!==part || owner.format!=='nethack-livesnap-level-1'))
                 invalid('cemetery text bytes owner');
-            return checkText(key,state,part,textLabels.get(key));
+            return checkText(key,state,part);
         }
         // All remaining capabilities describe the global document.
         if (owner!==global) invalid(key===snap.transfer?'pending hero transfer owner':'global extension owner');
         checkGlobal(key,state);
     }
     function checkGlobal(key,state) {
-        if (textLabels.has(key)) return checkText(key,state,global,textLabels.get(key));
+        if (textLabels.has(key)) return checkText(key,state,global);
         if (key===snap.pendingRegions) return validatePendingRegions(state);
         if (key===snap.alignmentCache) {
             const context=global.commandContext;
@@ -473,10 +475,14 @@ export function validateReferences(manifest,parts) {
         const flags=flagOptions.get(key);
         if (flags) {
             const [label,required,optional]=flags;
-            if ((key===snap.wizardOptions && !global.gameplayFlags.debugMode)
-                || !state || !Object.keys(state).length || !required.every(k=>own(state,k))
-                || !Object.entries(state).every(([k,v])=>typeof v==='boolean' && (required.includes(k) || optional && own(optional,k))))
-                invalid(label);
+            if (!(closed(state,required,Object.keys(optional??{})) && Object.keys(state).length
+                && (key!==snap.wizardOptions || global.gameplayFlags.debugMode))) invalid(label);
+            for (const [field,value] of Object.entries(state)) {
+                if (field==='names') {
+                    if (!(Array.isArray(value) && (value.length || Object.keys(state).length>1)
+                        && value.every(name=>typeof name==='string') && distinct(value))) invalid(label);
+                } else if (field==='parsed' ? value!==true : typeof value!=='boolean') invalid(label);
+            }
             return;
         }
         if (key===snap.promptKey){
@@ -492,11 +498,10 @@ export function validateReferences(manifest,parts) {
                 || Object.keys(state).length!==4)
                 invalid('trap-setting state');
         } else if (key===snap.bindingOrder) {
-            const stock=state?.stock, moved=state?.moved;
-            const compact=state?.missing && Object.keys(state).length===1, keys=compact?state.missing:state?.keys;
-            if(!Array.isArray(keys)
-                || Object.keys(state).some(key=>!['keys','stock','moved','missing'].includes(key))
-                || [stock,moved,state.missing].some(list=>list!==undefined && (!Array.isArray(list) || !list.length || !distinct(list) || list.some(key=>!keys.includes(key))))
+            const {stock,moved,missing,keys=missing}=state??{};
+            const compact=missing && Object.keys(state).length===1;
+            if(!Array.isArray(keys) || !compact && !closed(state,['keys'],['stock','moved','missing'])
+                || [stock,moved,missing].some(list=>list!==undefined && (!Array.isArray(list) || !list.length || !distinct(list) || list.some(key=>!keys.includes(key))))
                 || keys.length<(compact?1:2) || keys.length>255 || !distinct(keys)
                 || keys.some(key=>!range(key,1,255)))
                 invalid('binding order');
@@ -512,19 +517,8 @@ export function validateReferences(manifest,parts) {
                         ((kind==='covered' && r.swapped===true || kind==='assignments' && directionBinding(r.byte) && r.moved===true) && Object.keys(r).length===5));
                 })) || state.covered?.some(c=>state.released?.some(r=>r.byte===c.byte && (!c.swapped || r.original!==undefined))))
                 invalid('covered bindings');
-        } else if (key===snap.configOptions) {
-            const names=state?.names;
-            if (!Array.isArray(names) ||
-                (own(state,'parsed') && state.parsed!==true) ||
-                (own(state,'initial') && typeof state.initial!=='boolean') ||
-                (own(state,'messages') && typeof state.messages!=='boolean') ||
-                (!names.length && !state.parsed && state.initial===undefined && state.messages===undefined) ||
-                Object.keys(state).some(key=>!['names','messages','parsed','initial'].includes(key)) ||
-                !names.every(name=>typeof name==='string') || !distinct(names))
-                invalid('configured options');
         } else if (key===snap.crashOptions) {
-            if (!state || typeof state!=='object' || !Object.keys(state).length)
-                invalid('crash options');
+            if (!object(state) || !Object.keys(state).length) invalid('crash options');
             for (const [key,v] of Object.entries(state)) {
                 if (key==='crash_urlmax' && (v===-1 || range(v,75,2147483647))) continue;
                 // parseoptions accepts at most BUFSZ/2 native bytes in one option.
@@ -535,6 +529,11 @@ export function validateReferences(manifest,parts) {
         }
     }
     function visit(part,key,value,owner){
+        if(!value || typeof value!=='object')return;
+        if(Array.isArray(value)){
+            for(const child of value) visit(part,'',child);
+            return;
+        }
         // The validated v1 level map has no entity references or extension bags.
         if(key==='map' && owner===parts[part])return;
         if(key==='extensions'){
@@ -557,14 +556,7 @@ export function validateReferences(manifest,parts) {
                 throw TypeError('Unresolved Livesnap reference '+value.$ref+' in '+part);
             return;
         }
-        if(Array.isArray(value)){
-            value.forEach(child=>{if(child && typeof child==='object')visit(part,'',child);});
-            return;
-        }
-        for(const name in value)if(own(value,name)){
-            const child=value[name];
-            if(child && typeof child==='object')visit(part,name,child,value);
-        }
+        for(const name in value)if(own(value,name))visit(part,name,value[name],value);
     }
     for (const [key,state] of Object.entries(manifest.extensions??{})) checkExtension(key,state,manifest,manifest);
     for(const [part,doc] of Object.entries(parts)){
@@ -669,6 +661,6 @@ export function validateReferences(manifest,parts) {
         visit(part,'',doc);
     }
     if(billed.size)throw TypeError('Missing Livesnap shop bill for '+billed.values().next().value);
-    if(JSON.stringify([...requirements].sort())!==JSON.stringify(manifest.requirements??[]))
+    if(!sameJson([...requirements].sort(),manifest.requirements??[]))
         throw TypeError('Livesnap extension requirements do not match parts');
 }

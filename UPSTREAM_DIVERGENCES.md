@@ -1,5 +1,34 @@
 ## Active Phase II profile and validation
 
+### Sharing LiveSnap option and reference checks
+
+Workspace js/nethack/livesnap-validation.js now uses the closed
+record helper for flag groups, configured options and expanded
+binding order. Configured names still have to be distinct strings,
+an empty list needs another field, and parsed can only be true.
+Compact missing-key lists remain supported. Crash options use
+the shared object predicate. Text checks obtain their own error
+labels. Reference traversal skips primitive values in one place,
+and requirement comparison uses the existing JSON equality check.
+These replace separate checks to reduce weighted delta. No change
+to the wire format, supported options or Undo behavior is intended.
+No C source, dependencies or build settings changed.
+
+Before and after validation results and diagnostics matched for
+1,690 Base and Quendor option cases, including malformed inputs.
+Five traces from the inherited contest-patched Darwin C recorder,
+distinct from pristine upstream, matched 5,402 observations with
+60 history actions and 12 fresh imports. The worked example,
+28 branch checks and 176 history revisits passed. Full Undo,
+LiveSnap, command retry, command binding, menu option, symbol option
+and runtime metadata checks also passed. With other suites
+running, local redraw benchmarks at history limits 100 and 250
+measured p95 capture of 16.66 and 8.86 ms and counted Undo of
+2.48 and 3.00 ms respectively. These are not judge timings.
+The latest published result checked was 84.53 at d192535d, down
+from 92.23 at bbab9a3c. Neither the hidden Undo regression nor
+the public cloud visibility discrepancy is resolved by this change.
+
 ### Keeping alternating map scans available after Undo
 
 Workspace js/nethack/extension-callback-history.js retains up to 16
