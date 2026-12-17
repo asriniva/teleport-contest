@@ -2,7 +2,7 @@ import * as snap from './livesnap-extensions.js';
 // World tables which remain mutable after NetHack initializes its ruleset.
 import { createNativeRecordViews } from './native/record-views.js';
 import { readCemetery, writeCemetery } from './livesnap-level.js';
-import { nativeSpelling, portableText, scalars, gameGlobals, scalarFields, invalidState, enums, objectTypes, enumKey, enumIndex, decodeNativeText, encodeNativeText, nativeLevel } from './livesnap-state.js';
+import { nativeSpelling, portableText, scalars, gameGlobals, scalarFields, invalid, invalidState, enums, objectTypes, enumKey, enumIndex, decodeNativeText, encodeNativeText, nativeLevel } from './livesnap-state.js';
 
 const objectSlots = [...enums.object, ...enums.objectAppearance].sort((a,b) => a.cIndex-b.cIndex);
 const spellDirections = ['not applicable','non-directional','immediate','ray'];
@@ -488,4 +488,50 @@ export function transferWorld(environment, saved, extensions) {
         }
     }
     return world;
+}
+
+// Player flags use alignment indices, unlike the signed alignment values on the hero.
+const pets = new Map([['kitten','c'],['little dog','d'],['pony','h']]);
+export function transferPlayer(env,G,saved) {
+    const flags=G('flags'), ident=G('svp'), pet=G('gp'), p=saved?.player ?? {};
+    for(const [key,field,group=key] of [['role','initrole'],['race','initrace'],['gender','female'],['initialGender','initgend','gender']]){
+        if(saved) flags[field]=enumIndex(group,p[key]);
+        else p[key]=enumKey(group,flags[field]);
+    }
+    if(saved){
+        flags.initalign=enums.alignment.find(a=>a.key===p.alignment).cIndex;
+        flags.pantheon=enumIndex('pantheon',saved.gameplayFlags.selectedPantheon);
+        flags.moonphase=env.resolve('phase_of_the_moon')();
+        flags.friday13=env.resolve('friday_13th')();
+    } else p.alignment=enums.alignment.find(a=>a.cIndex===flags.initalign).key;
+    function name(key,target,raw){
+        const original=env.memory.readString(target.address);
+        if(!saved){ p[key]=decodeNativeText(original); return; }
+        if(p[key].includes('\0')) invalid('player identity string contains NUL');
+        // Preserve truncated UTF-8 from startup unless the save supplies a different spelling.
+        let bytes=nativeSpelling(p[key],original);
+        if(raw){
+            const value=String.fromCharCode(...raw);
+            if(value===bytes) invalid('redundant fruit name bytes');
+            bytes=value;
+        }
+        if(bytes.length>=target.length) invalid('native string extent');
+        if(bytes!==original) env.memory.writeString(target.address,bytes);
+    }
+    name('name',ident.plname);
+    name('fruitName',ident.pl_fruit,saved?.extensions?.[snap.fruitBytes]?.preferred);
+    name('dogName',G('gd').dogname);
+    name('catName',G('gc').catname);
+    name('horseName',G('gh').horsename);
+    if(saved){
+        const {leaderGender,nemesisGender}=saved.progress.quest;
+        env.resolve('role_init')({leader:enumIndex('gender',leaderGender),nemesis:enumIndex('gender',nemesisGender)});
+        env.resolve('hack_artifacts')();
+    }
+    name('characterCode',ident.pl_character);
+    if(!saved){
+        for(const [key,code] of pets) if(code.charCodeAt(0)===pet.preferred_pet) p.preferredPet=key;
+    } else if(p.preferredPet) pet.preferred_pet=pets.get(p.preferredPet)?.charCodeAt(0) ?? invalid('preferred pet');
+    else if(pet.preferred_pet!=='n'.charCodeAt(0)) pet.preferred_pet=0;
+    return p;
 }

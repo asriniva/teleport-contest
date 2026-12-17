@@ -247,6 +247,13 @@ export function writeLevelFeatures(env,wire) {
         [p.tx,p.ty]=row.position;p.ttyp=enumIndex('trap',row.type);
         scalars(p,row,trapFields,true);
         if(row.destinationLevel)[p.dst.dnum,p.dst.dlevel]=nativeLevel(env,row.destinationLevel);
+        else if(row.type==='magic portal'){
+            // A floating branch still carries its original depth for monster migration.
+            const [d,n]=nativeLevel(env,wire.levelId);
+            for(let b=G('svb').branches;b;b=b.next)
+                if(b.end1.dnum===G('svn').n_dgns && b.end2.dnum===d && b.end2.dlevel===n)
+                    [p.dst.dnum,p.dst.dlevel]=[b.end1.dnum,b.end1.dlevel];
+        }
         if(row.type==='teleportation trap')[p.launch.x,p.launch.y]=row.destinationPosition??[-1,-1];
         if(row.type==='rolling boulder trap'){
             [p.launch.x,p.launch.y]=row.launchPosition;

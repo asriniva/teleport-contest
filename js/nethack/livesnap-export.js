@@ -10,8 +10,8 @@ import { questTextLoaded } from './bindings/questpgr.js';
 import { transferHero } from './livesnap-hero.js';
 import { readCurrentLevel } from './livesnap-level.js';
 import { readEntities } from './livesnap-entities.js';
-import { decodeNativeText,delayedShapeChanges,enums,enumKey,gameGlobals,readRng } from './livesnap-state.js';
-import { transferWorld } from './livesnap-world.js';
+import { delayedShapeChanges,gameGlobals,readRng } from './livesnap-state.js';
+import { transferPlayer, transferWorld } from './livesnap-world.js';
 import { collectTimers, readQueues } from './livesnap-queues.js';
 import { readContext } from './livesnap-context.js';
 import { menuToggles, readCrashOptions, readMapOptionState, readOptions, readWizardOptions, mapOptionFields } from './livesnap-options.js';
@@ -61,7 +61,6 @@ export function exportLivesnap(program,config,options) {
 export function serializeLivesnap(program,config,{inputSequence=0,screen,omitInactive}={}) {
     const emptyEntityExtras = [];
     const env=program.environment,G=gameGlobals(env), f=G('flags');
-    const text=p=>decodeNativeText(env.memory.readString(p.address));
     const extensions={};
     const {level,data,queues}=collectLevel(env,false,emptyEntityExtras),levelId=level.levelId, world=transferWorld(env,undefined,extensions);
     const {ruleset}=level;
@@ -82,19 +81,13 @@ export function serializeLivesnap(program,config,{inputSequence=0,screen,omitIna
     const hero=transferHero(env),moves=String(G('svm').moves);
     hero.inventory=data.inventory;
     hero.equipment=data.equipment;
-    const gameId=env.livesnapGameId??'game:'+config.seed, p=G('svp'),nextEntity=String(G('svc').context.ident);
+    const gameId=env.livesnapGameId??'game:'+config.seed, nextEntity=String(G('svc').context.ident);
     const born=env.memory.view.getBigInt64(env.requireGlobal('ubirthday'),true);
     const history=readHistory(env,extensions,screen);
     const pending=program.commandState.turn.mvl_change;
     if(pending)history.pendingDelayedShapeChange=delayedShapeChanges[pending];
-    const player={name:text(p.plname),characterCode:text(p.pl_character),fruitName:text(p.pl_fruit),
-        dogName:text(G('gd').dogname),catName:text(G('gc').catname),horseName:text(G('gh').horsename),
-        role:enumKey('role',f.initrole),race:enumKey('race',f.initrace),gender:enumKey('gender',f.female),initialGender:enumKey('gender',f.initgend),
-        alignment:enums.alignment.find(a=>a.cIndex===f.initalign).key,gameSeed:String(config.seed)};
-    const preference=G('gp').preferred_pet;
-    if(preference===99)player.preferredPet='kitten';
-    if(preference===100)player.preferredPet='little dog';
-    if(preference===104)player.preferredPet='pony';
+    const player=transferPlayer(env,G);
+    player.gameSeed=String(config.seed);
     const presentation=readPresentation(env,history,screen);
     const commandContext=readContext(env,extensions,history,world.dungeon,data.globalEntities,presentation);
     const {toggles,messages,parsed,ambiguous,display}=menuToggles(env,{commandContext,history});

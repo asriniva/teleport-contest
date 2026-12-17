@@ -2608,6 +2608,30 @@ const quendor = await load('quendor.livesnap.json');
         }
     } finally { await session.close(); }
 }
+// A monster can enter the Fort portal before its main-dungeon entrance is placed.
+for(const seed of [2026,2020]){
+    const {session}=await createSession({...base.config,seed,nethackrc:base.config.nethackrc.replace(',mods:none','')});
+    let resumed;
+    try {
+        await advance(session,' \x16knox\n  ');
+        resumed=(await importLivesnap(await session.exportLivesnap())).session;
+        for(const key of ' \x1b\x1b\x12s.')
+            assert.deepEqual(await resumed.step(key),await session.step(key));
+        const after=await session.exportLivesnap();
+        const {parts,manifest}=after.game;
+        if(seed===2026) assert.equal(parts.global.ordering.migratingMonsters.length,1);
+        else {
+            // obfree gives the merged stack the ID of the 60 coins picked up.
+            const id='object:572', gold=parts[manifest.currentLevel].entities.objects[id];
+            assert.equal(gold.placement.kind,'monster-inventory');
+            assert.equal(gold.quantity,'112');
+            assert.equal(parts.global.entities.objects[id],undefined);
+        }
+        assert.deepEqual(await resumed.exportLivesnap(),after);
+        assert.deepEqual(await advance(resumed,'\x1a.'),await advance(session,'\x1a.'));
+        assert.deepEqual(await resumed.exportLivesnap(),await session.exportLivesnap());
+    } finally { await resumed?.close(); await session.close(); }
+}
 {
     const {session} = await importLivesnap(quendor);
     let resumed;

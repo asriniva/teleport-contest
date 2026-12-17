@@ -9,13 +9,13 @@ import { transferCallbacks } from './livesnap-callbacks.js';
 import { installNativeTypes } from './extension-types.js';
 import { installMapDescriptions } from './map-descriptions.js';
 import { createNativeRecordViews } from './native/record-views.js';
-import { nativeSpelling, textSpelling, ruleset, scalars, invalid, sameJson, decodeNativeText, encodeNativeText, delayedShapeChanges, enumIndex, enums, gameGlobals, writeRng, reservedLuaStream, nativeLevel } from './livesnap-state.js';
+import { textSpelling, ruleset, scalars, invalid, sameJson, delayedShapeChanges, enumIndex, gameGlobals, writeRng, reservedLuaStream, nativeLevel } from './livesnap-state.js';
 import { rect, roomFields, stairFields, writeLevelFeatures, writeMap } from './livesnap-level.js';
 import { transferHero } from './livesnap-hero.js';
 import { initialThreeLineClip, restoreUtf8Shadow, writeDisplayFlags, writePresentation } from './livesnap-presentation.js';
 import { menuToggles, writeCrashOptions, wizardOptionFields, writeOptions, mapOptionFields } from './livesnap-options.js';
 import { writeContext } from './livesnap-context.js';
-import { transferWorld } from './livesnap-world.js';
+import { transferPlayer, transferWorld } from './livesnap-world.js';
 import { documentChecks, validateReferences } from './livesnap-validation.js';
 import { installQueues, validateQueues } from './livesnap-queues.js';
 import { writeEntities } from './livesnap-entities.js';
@@ -440,50 +440,6 @@ function initializeRuntime(env, saved) {
     check(G('iflags').msg_history===saved.global.gameplayFlags.messageHistoryLimit, 'messageHistoryLimit');
 }
 
-function setString(env, target, text) {
-    check(!text.includes('\0'), 'player identity string contains NUL');
-    // Startup can leave a name ending partway through a UTF-8 character.
-    if (decodeNativeText(env.memory.readString(target.address)) === text) return;
-    const bytes = new TextEncoder().encode(text);
-    check(bytes.length < target.length,'native string extent');
-    env.memory.HEAPU8.set(bytes,target.address);
-    env.memory.HEAPU8[target.address+bytes.length] = 0;
-}
-
-function installPlayer(env, global) {
-    const G = gameGlobals(env), flags = G('flags'), p = global.player;
-    flags.initrole = enumIndex('role',p.role); flags.initrace = enumIndex('race',p.race);
-    flags.initgend = enumIndex('gender',p.initialGender); flags.female = enumIndex('gender',p.gender);
-    flags.initalign = enums.alignment.find(a=>a.key === p.alignment).cIndex;
-    flags.pantheon = enumIndex('pantheon',global.gameplayFlags.selectedPantheon);
-    flags.moonphase = env.resolve('phase_of_the_moon')();
-    flags.friday13 = env.resolve('friday_13th')();
-    const ident = G('svp');
-    setString(env,ident.plname,p.name);
-    const fruitBytes=global.extensions?.[snap.fruitBytes]?.preferred;
-    if (fruitBytes) {
-        const bytes=String.fromCharCode(...fruitBytes);
-        check(bytes!==nativeSpelling(p.fruitName,env.memory.readString(ident.pl_fruit.address)), 'redundant fruit name bytes');
-        env.memory.writeString(ident.pl_fruit.address,bytes);
-    } else setString(env,ident.pl_fruit,p.fruitName);
-    for (const [target,value] of [[G('gd').dogname,p.dogName],[G('gc').catname,p.catName],
-        [G('gh').horsename,p.horseName]]) setString(env,target,value);
-    env.resolve('role_init')({leader:enumIndex('gender',global.progress.quest.leaderGender),
-        nemesis:enumIndex('gender',global.progress.quest.nemesisGender)});
-    env.resolve('hack_artifacts')();
-    setString(env,ident.pl_character,p.characterCode);
-    if (p.preferredPet) {
-        const pet = {kitten:'c','little dog':'d',pony:'h'};
-        check(Object.hasOwn(pet,p.preferredPet),'preferred pet');
-        G('gp').preferred_pet = pet[p.preferredPet].charCodeAt(0);
-    } else if (G('gp').preferred_pet !== 'n'.charCodeAt(0)) {
-        G('gp').preferred_pet = 0;
-    }
-    env.memory.view.setBigInt64(env.requireGlobal('ubirthday'),BigInt(Date.parse(global.time.birthDatetime)/1000),true);
-    G('svm').moves = BigInt(global.time.moves);
-    G('svc').context.ident = Number(global.identity.nextEntity);
-}
-
 // Session-owned map documents are immutable. Both native arrays contain only scalar fields.
 const packedMaps = new WeakMap();
 function installMap(env, state, map, owned) {
@@ -669,8 +625,11 @@ export function installLivesnapCore(program, saved, resumeModuleLoad = false) {
         installNativeTypes(env);
         env.extensions.restoreState(moduleState);
     }
-    installPlayer(env,global);
     const G=gameGlobals(env);
+    transferPlayer(env,G,global);
+    env.memory.view.setBigInt64(env.requireGlobal('ubirthday'),BigInt(Date.parse(global.time.birthDatetime)/1000),true);
+    G('svm').moves = BigInt(global.time.moves);
+    G('svc').context.ident = Number(global.identity.nextEntity);
     G('svh').hackpid=env.services.getpid();
     G('gl').locknum=global.gameplayFlags.debugMode?0:G('sysopt').maxplayers;
     env.resolve('getlock')();

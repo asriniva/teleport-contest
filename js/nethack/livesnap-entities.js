@@ -612,7 +612,10 @@ export function readEntities(env, levelId, {levelOnly=false,emptyEntityExtras}={
         const nodes = chain(head, o=>o.nobj);
         for (const obj of nodes) {
             const id = objId(obj), row = {};
-            if (seenObjects.has(id)) throw Error('Duplicate native object ' + id);
+            if (seenObjects.has(id)) {
+                if (placement.kind==='deleted') continue;
+                throw Error('Duplicate native object ' + id);
+            }
             seenObjects.add(id);
             if (obj.address === stylus && env.memory.live.get(stylus) === env.engravingStylusAllocation)
                 engravingStylus = {$ref:(entities === levelEntities ? levelId : '')+'#/entities/objects/'+id};
@@ -626,7 +629,6 @@ export function readEntities(env, levelId, {levelOnly=false,emptyEntityExtras}={
         }
         return nodes.map(objId);
     }
-    if (!levelOnly) objects(globals('go').objs_deleted,{kind:'deleted'},globalEntities);
     if(!levelOnly && globals('gg').gmst_invent) objects(globals('gg').gmst_invent,{kind:'free'},globalEntities);
     if (!levelOnly) for (const name of ['uball','uchain']) {
         const piece=views.record('struct obj',env.transport.pointer(env.requireGlobal(name)));
@@ -679,6 +681,8 @@ export function readEntities(env, levelId, {levelOnly=false,emptyEntityExtras}={
         if(!keeper)throw Error('Missing shopkeeper for '+objId(obj));
         return {kind:'shop-bill',shopkeeper:{$ref:levelId+'#/entities/monsters/'+keeper}};
     },billEntities);
+    // obfree can transfer a merged object's ID to the surviving stack.
+    if (!levelOnly) objects(globals('go').objs_deleted,{kind:'deleted'},globalEntities);
     const billRecords=billEntities.objects??{};
     if(billObjects.length&&!levelOnly){
         Object.assign(globalEntities.objects??={},billRecords);
