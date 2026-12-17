@@ -1,5 +1,35 @@
 ## Active Phase II profile and validation
 
+### Livesnap item conditions and vault rooms
+
+In js/nethack/livesnap-entities.js, importing an object rejects a raw
+olocked, obroken or otrapped value that would change a meaningful
+condition. Previously a chest with any one of these raw bits set could
+acquire a lock, broken lock or trap on the next export. Shared bits with
+no meaning for the object type still round-trip as unmodeled state.
+One table now handles nine simple spe conversions, including reversed
+light origin and out-of-range values. The room converter validates vault
+guard room IDs using zero bias. Shop and shrine rooms retain the native
+offset of three. This checks spelling and native representation, not
+whether a room is an occupied vault. No history format changed.
+
+scripts/test-phase2-livesnap.mjs exercises conflicting chest bits, a
+malformed vault room and a parked guard in room:0. Local probes covered
+27 default, explicit and out-of-range item cases across import, export
+and Undo. The Livesnap, Undo and command retry suites passed. Two randomized history runs passed 267 inputs each. The four
+worked examples passed. The 28 replay comparisons covered 1,722 steps
+with screens, RNG and animation checked against recordings from the
+inherited contest-patched Darwin C build. Pristine upstream C and the
+recorder build are unchanged.
+
+The public result for 8d4531ea fell from 92.7561 to 92.6145 overall on
+correctness. Undo fell from 50 to 45 full passes out of 64. These are
+historical results. A local 48-branch Quendor stress run on df1f92bd
+peaked at 1,041 MiB resident with a 768 MiB old-space limit. Level writes
+invalidated native checkpoints. Sharing declaration metadata did not
+lower peak usage, so that experiment was discarded. Private failures
+remain unidentified.
+
 ### Livesnap extension ownership and hero trap duration
 
 js/nethack/livesnap-validation.js validates each extension as the reference

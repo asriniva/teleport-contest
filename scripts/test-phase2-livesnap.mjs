@@ -968,6 +968,11 @@ for (const field of ['weight', 'nutritionRemaining']) {
     guard.species = 'guard';
     guard.statuses.vaultGuard = true;
     delete guard.position;
+    const vault = guard.extra.vaultGuard = {parentMonster:guard.id, restoreCursor:0, constructedLength:0,
+        vaultRoom:'trap:0', goal:[0,0], previousPosition:[0,0], homeLevel:level, warningCount:0,
+        dropGoldDemandCount:0, witnessFlags:'0'};
+    await assert.rejects(importLivesnap(parked), /vaultRoom outside native room IDs/);
+    vault.vaultRoom = 'room:0';
     for (const bits of [0,0x200]) {
         if (bits) guard.unmodeledState = {mstate:bits};
         const {session} = await importLivesnap(parked);
@@ -975,6 +980,7 @@ for (const field of ['weight', 'nutritionRemaining']) {
             const restored = (await session.exportLivesnap()).game.parts[level].entities.monsters[monster.id];
             assert.equal(restored.position, undefined);
             assert.equal(restored.statuses.vaultGuard, true);
+            assert.deepEqual(restored.extra.vaultGuard, vault);
             assert.deepEqual(restored.unmodeledState, guard.unmodeledState);
         } finally { await session.close(); }
     }
@@ -1001,6 +1007,9 @@ for (const [type, field] of [['dagger','enchantment'], ['wand of light','charges
     for (const [id, name, bit] of [['object:49','locked','olocked'], ['object:49','broken','obroken'],
         ['object:50','hazardActive','otrapped']]) {
         const record = structuredClone(base), item = record.game.parts.global.entities.objects[id];
+        const chest = structuredClone(base);
+        Object.assign(chest.game.parts.global.entities.objects['object:51'], {type:'chest',unmodeledState:{[bit]:1}});
+        await assert.rejects(importLivesnap(chest), /object residue/);
         item.condition[name] = true;
         await assert.rejects(importLivesnap(record), /object condition/);
         delete item.condition[name];

@@ -97,15 +97,18 @@ export function typeKey(env,group,index){
     return env.extensionTypes?.find(group,index)?.key ?? enumKey(group,index);
 }
 
-const maxSpe={'candelabrum':7,'stack variant':7,towel:7,'light origin':1,'magic lamp':1,venom:1,'scare monster scroll':1,'mail scroll':2,'special container':2,
-    corpse:3,figurine:3,statue:7,egg:2,leash:0,'potion origin':0,'spellbook study':0,novel:0};
-const numbers={towel:'wetness',candelabrum:'attachedCandles','stack variant':'stackVariant'};
-const toggles={'magic lamp':'djinniPresent',venom:'createdByHero','light origin':'transformedFromSpecialLight'};
-const choices={
+// Values in native spe order. Omit the wire default, including ordinary lights (spe 1).
+const countValues=[0,1,2,3,4,5,6,7], flags=[false,true];
+const simpleState={
+    towel:['wetness',countValues], candelabrum:['attachedCandles',countValues], 'stack variant':['stackVariant',countValues],
+    'magic lamp':['djinniPresent',flags], venom:['createdByHero',flags],
+    'light origin':['transformedFromSpecialLight',[true,false]],
     'special container':['specialContents',['ordinary',"Schrodinger's cat",'royal coffers']],
     'scare monster scroll':['pickupState',['untouched','picked up']],
     'mail scroll':['provenance',['normal','bones or wish','written']]
 };
+
+const maxSpe={corpse:3,figurine:3,statue:7,egg:2,leash:0,'potion origin':0,'spellbook study':0,novel:0};
 
 function objectState(env, c, row, placement, writing, commandContext) {
     const ext=env.extensions?.installed, base=ext?.baseKey('object',row.type)??row.type;
@@ -182,8 +185,10 @@ function objectState(env, c, row, placement, writing, commandContext) {
         unsupported('object state conflicts with species-targeted migration');
     const corpsenm = toSpecies ? (kind === 'egg' || kind === 'tin' ? -1 : 0) : c.corpsenm;
     const residual=(name,value)=>{ (row.unmodeledState??={})[name]=value; };
-    const spe=c.spe>=0 && c.spe<=maxSpe[kind] ? c.spe : 0;
-    if(!writing && kind in maxSpe && spe!==c.spe)residual('spe',c.spe);
+    const simple=simpleState[kind];
+    const limit=simple ? simple[1].length-1 : maxSpe[kind];
+    const spe=c.spe>=0 && c.spe<=limit ? c.spe : 0;
+    if(!writing && limit!==undefined && spe!==c.spe)residual('spe',c.spe);
     if(!writing){
         if(c.bypass)residual('bypass',1);
         if(c.usecount && kind!=='novel' && kind!=='spellbook study')residual('usecount',c.usecount);
@@ -194,6 +199,8 @@ function objectState(env, c, row, placement, writing, commandContext) {
         ['broken','obroken',def.conditionSemantics.broken !== 'none'],
         ['hazardActive','otrapped',def.conditionSemantics.hazard !== 'none'],
     ]){
+        if(writing && meaningful && row.unmodeledState?.[field] != null && row.unmodeledState[field] !== c[field])
+            unsupported('object residue '+field);
         if(!meaningful && c[field]){
             if(writing)unsupported('object condition '+name);
             delete row.condition[name];residual(field,1);
@@ -259,16 +266,10 @@ function objectState(env, c, row, placement, writing, commandContext) {
         if(writing)c.corpsenm=row.leashedMonster?numericId(row.leashedMonster.$ref.split('/').at(-1),'monster'):0;
         else if(corpsenm===-1 && def.baseIndex!=null)residual('corpsenm',corpsenm);
         else if(corpsenm)row.leashedMonster={$ref:'#/entities/monsters/monster:'+(corpsenm >>> 0)};
-    } else if(numbers[kind]){
-        const key=numbers[kind];
-        if(writing)c.spe=row[key]??0;else if(spe)row[key]=spe;
-    } else if(toggles[kind]){
-        const key=toggles[kind];
-        const reverse=kind==='light origin';
-        if(writing)c.spe=Number(Boolean(row[key])!==reverse);else if(Boolean(spe)!==reverse)row[key]=true;
-    } else if(choices[kind]){
-        const [key,values]=choices[kind];
-        if(writing)c.spe=index(values,row[key]??values[0]);else if(spe)row[key]=values[spe];
+    } else if(simple){
+        const [key,values]=simple, fallback=kind==='light origin' ? false : values[0];
+        if(writing)c.spe=index(values,row[key]??fallback);
+        else if(values[spe]!==fallback)row[key]=values[spe];
     } else if (kind !== 'none') unsupported('object state ' + kind);
     else if(!writing && c.spe)residual('spe',c.spe);
     if (writing && (baseType === 'loadstone' || baseType === 'boulder' || (base === row.type && def.class === 'gem'))) c.corpsenm = 0;
@@ -327,11 +328,11 @@ function monsterExtra(env,c,row,writing,allocate,commandContext){
     function enumField(p,r,key,field,group){
         if(writing)p[field]=typeIndex(env,group,r[key]);else r[key]=typeKey(env,group,p[field]);
     }
-    function room(p,field,r,key){
+    function room(p,field,r,key,bias=3){
         if(writing){
-            p[field]=Number(r[key].slice(5))+3;
-            if(r[key]!=='room:'+(p[field]-3))unsupported(key+' outside native room IDs');
-        }else r[key]='room:'+(p[field]-3);
+            p[field]=Number(r[key].slice(5))+bias;
+            if(r[key]!=='room:'+(p[field]-bias))unsupported(key+' outside native room IDs');
+        }else r[key]='room:'+(p[field]-bias);
     }
     for(const [key,field] of [['shopkeeper','eshk'],['priest','epri'],['minion','emin'],['pet','edog'],['bones','ebones'],['vaultGuard','egd']]){
         if(writing ? !extra[key] : !c.mextra?.[field])continue;
@@ -351,8 +352,7 @@ function monsterExtra(env,c,row,writing,allocate,commandContext){
             scalars(p,r,`restoreCursor:fcbeg constructedLength:fcend warningCount:warncnt dropGoldDemandCount:dropgoldcnt
         released:?gddone witnessFlags:$witness`,writing);
             level(p.gdlevel,r,'homeLevel');
-            if(writing)p.vroom=Number(r.vaultRoom.slice(5));
-            else r.vaultRoom='room:'+p.vroom;
+            room(p,'vroom',r,'vaultRoom',0);
             coord(writing,p,r,'goal','gdx','gdy');
             coord(writing,p,r,'previousPosition','ogx','ogy');
             if(p.fcbeg<0 || p.fcbeg>p.fcend || p.fcend>p.fakecorr.length ||
