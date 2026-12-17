@@ -1,5 +1,43 @@
 ## Active Phase II profile and validation
 
+### Preserving non-default object values through LiveSnap and Undo
+
+In js/nethack/livesnap-entities.js the workspace object reader and writer
+now derive the same expected signed corpsenm from the object's type and
+modeled fields. On export, retain differences in unmodeledState.corpsenm.
+The old export lost the value for ordinary objects without a dedicated
+field. The official
+Quendor example omits the value for obsidian carrying NON_PM (-1).
+Ordinary stock gems now omit both -1 and zero. Import without an explicit
+value still uses zero for stock gems, so that distinction is not portable.
+Loadstones keep the separate drop-count behavior.
+
+Species-targeted delivery uses this field for migration traits. Those
+traits still have their own representation. The transient boulder push
+flag stays off the wire, including when a module creates a boulder
+prototype without running ordinary initialization. The importer still
+rejects an explicit nonzero push flag. Carrier history and leash references
+retain unsigned monster identities. The native member stores those bits
+as a signed 32-bit value. No C, build, dependency or schema changes.
+
+scripts/test-phase2-livesnap.mjs covers a module boulder and signed values
+on carried objects and floor glass across a move, Undo, Redo and fresh
+imports. Before this change both Base and Quendor lost a supplied value
+of 777 on three carried objects. All 18 observations now preserve it.
+An expanded ten-type module probe exposed a non-importable boulder flag
+in the first trial. The corrected version passed that round trip.
+
+An intermediate version retained -1 for 20 Base and 28 Quendor gems at
+depths through 48. This broke the official Quendor example at boundary 77.
+The corrected version passes all four example segments and explicitly
+checks that a non-initialized glass gem omits the redundant value.
+All 24 deep-level save and observation hashes matched the parent exactly
+after the correction. Undo, LiveSnap, command retry and metadata inventory
+passed. Against 43 recordings from the inherited contest-patched Darwin C
+recorder, distinct from pristine upstream, all 7,293 observations matched
+for screen, RNG and animation frames. Extra checks covered 780 history
+actions and 156 fresh imports. The tests provide no hidden score estimate.
+
 ### Native record reads during Undo and LiveSnap restore
 
 In js/nethack/native/record-views.js the workspace now reads a signed

@@ -270,6 +270,7 @@ for (const [table,key,phrase] of [
     const id = 'probe', entry = 'index.mjs';
     const files = {'module.json':JSON.stringify({id,entry,name:'Probe',version:1,description:'',defaultEnabled:true}),
         [entry]:`export const content = {namespace:'probe',objects:[
+            {id:'probe:boulder',like:'boulder',name:'probe boulder'},
             {id:'probe:fruit',like:'slime mold',name:'probe fruit'},
             {id:'probe:leash',like:'leash',name:'probe leash'},
             {id:'probe:corpse',like:'corpse',name:'probe corpse'}]};
@@ -294,6 +295,7 @@ for (const [table,key,phrase] of [
     } finally { await start.session.close(); }
     const objects = Object.values(save.game.parts['level:1'].entities.objects);
     const residue = type => objects.find(o=>o.type==='mod:probe:'+type).unmodeledState;
+    assert.equal(residue('boulder')?.corpsenm,undefined);
     assert.equal(residue('fruit').spe,0);
     for (const type of ['corpse','leash']) assert.equal(residue(type).corpsenm,-1);
     const global = save.game.parts.global;
@@ -910,6 +912,29 @@ for (const [group, field, value] of [
     monster.placement = 'following';
     monster.wormState = {kind:'detached segments',segmentCount:33};
     await assert.rejects(importLivesnap(record), /detached worm length/);
+}
+// Objects with no species field can still carry a non-default native value.
+{
+    const record=structuredClone(base), objects=record.game.parts.global.entities.objects;
+    const values=new Map([['spear',-2147483648],['dagger',2147483647],['food ration',777]]);
+    const items=Object.values(objects).filter(o=>values.has(o.type));
+    assert.equal(items.length,values.size);
+    for(const item of items)item.unmodeledState={corpsenm:values.get(item.type)};
+    // Some generated gems retain NON_PM even though initialized gems use zero.
+    record.game.parts['level:1'].entities.objects['object:44'].unmodeledState={corpsenm:-1};
+    const {session}=await importLivesnap(record);
+    try {
+        for(const keys of ['.','\x1a','#redo\n']){
+            await advance(session,keys);
+            const copy=await session.exportLivesnap();
+            for(const item of items)
+                assert.deepEqual(copy.game.parts.global.entities.objects[item.id].unmodeledState,item.unmodeledState);
+            assert.equal(copy.game.parts['level:1'].entities.objects['object:44'].unmodeledState?.corpsenm,undefined);
+            const reopened=await importLivesnap(copy);
+            try { assert.deepEqual(await reopened.session.exportLivesnap(),copy); }
+            finally { await reopened.session.close(); }
+        }
+    } finally { await session.close(); }
 }
 for (const fields of [
     {type:'egg', laidByHero:true, royalJellyUpgraded:true},
