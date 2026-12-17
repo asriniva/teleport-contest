@@ -1,5 +1,36 @@
 ## Active Phase II profile and validation
 
+### Defer parsing private Undo saves until replay
+
+The workspace phase2-adapter.mjs now keeps private replay points as
+serialized LiveSnap data with separate runtime fields. It reads module
+markers from the final selection and counts the config plus inactive
+levels to obtain the prior level count. The active level replaces the
+config in that count. The replacement-character check can still parse a
+save at capture. Replay now parses and validates before installing state.
+Invalid private points can occupy a cache slot until restore falls back
+to earlier replay. Repeated restores can repeat validation. Public imports
+still validate immediately and the wire format is unchanged.
+
+On a local Linux arm64 VM running Node 25.6.0 with a 768 MiB heap and
+1 GiB worker cgroup, a scratch run covered 251 redraws, seven level
+trips with 32 redraws each, counted Undo and Redo in 33-move steps and
+exports in both directions. Base and Quendor observation and export
+digests matched 014caa5b. With explicit collection around forward play,
+retained heap growth fell from 26.1 to 20.0 MiB and 16.2 to 11.4 MiB
+respectively. With normal collection, combined cgroup peaks varied
+from 893 to 935 MiB and 932 to 892 MiB comparing old to new in both
+orders. No OOM kills occurred. Peak reduction and judge timing remain
+unproven. A combined Darwin run reached 1,055 MiB.
+
+Undo, command retry, LiveSnap, the worked example and runtime metadata
+checks passed along with 28 branch and 176 stress cases. Five inherited
+contest-patched Darwin C recordings matched 5,402 screen, animation and
+RNG observations, with 60 history actions and 12 fresh imports in JS.
+No recorder, pristine C source, kit, dependencies or defaults changed.
+The latest hosted score checked remains 81.64/100 on e95f2159, down
+from 84.53 on d192535d. Delta remains above the full-credit threshold.
+
 ### Skip unchanged Undo log prefixes
 
 In js/nethack/command-checkpoint.js the JS engine compares the last

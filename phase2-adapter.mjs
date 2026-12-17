@@ -331,7 +331,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         } else {
             if (!tip.options.enabled) return;
             const levels = env.livesnapLevels.size;
-            const prior = replayPoints[0]?.record.game.manifest.levels.length;
+            // One shared config plus one document per inactive level.
+            const prior = replayPoints[0]?.shared.size;
             const periodic = nextPeriodic === undefined ? (levels >= 8 ? 0 : interval)
                 : nextPeriodic - (prior && levels >= prior + 3 ? interval - 24 : 0);
             // A rewind can land before the first departure. Keep periodic coverage there too
@@ -365,26 +366,22 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             const bindingSize = keyBindings.bindings.length + 16 + 96 * keyBindings.changes.length;
             const booleanOptions = env.booleanOptionValues(), size = snapshot.size + disk.length + (optionsFile?.byteLength ?? 0) + bindingSize + lightState.byteLength + (utf8Shadow?.byteLength ?? 0) + booleanOptions.length;
             if (size > exportBudget) return;
-            const record = readPoint(snapshot, true);
             if (snapshot.text.includes('\uFFFD')) {
                 // History preserves native bytes, and staged messages duplicate its pending line.
-                const {global, presentation} = record.game.parts;
+                const {global, presentation} = readPoint(snapshot, true).game.parts;
                 const state = global.extensions?.[snap.modules]?.moduleState;
                 const staged = presentation?.messageWindow?.stagedMessages;
                 const nativeText = JSON.stringify(record.game, (key, value) =>
                     value === state || value === global.history || value === staged ? undefined : value);
                 if (nativeText.includes('\uFFFD')) return;
             }
-            const parts = validateLivesnap(record, config, {ownedLevels:true, privateLevelSchemas});
-            parts.messageWriteSlot = messageHistoryWriteSlot(env);
-            parts.utf8Shadow = utf8Shadow;
-            parts.mapClip = captureMapClip(env);
-            parts.implicitThreeLineClip = !!env.implicitThreeLineClip;
+            // Keep private saves serialized until a rewind actually uses them.
+            const extras = {messageWriteSlot:messageHistoryWriteSlot(env), utf8Shadow, mapClip:captureMapClip(env),
+                implicitThreeLineClip:!!env.implicitThreeLineClip, wizardFlags:readWizardOptions(env)};
             // Public saves canonicalize this host marker even if the module changed it.
-            const markers = parts.enabledModules.map(id => [id, structuredClone(store.readState(id, '__host_enabled'))]);
-            parts.wizardFlags = readWizardOptions(env);
+            const markers = (knownSelection?.selected ?? []).map(({id}) => [id, structuredClone(store.readState(id, '__host_enabled'))]);
             const {opt_need_redraw, opt_need_glyph_reset} = gameGlobals(env)('go');
-            const point = {...snapshot, record, parts, size, disk, optionsFile, tip,
+            const point = {...snapshot, extras, size, disk, optionsFile, tip,
                 pendingVisuals:{opt_need_redraw, opt_need_glyph_reset},
                 markers,
                 keyBindings, lightState, booleanOptions,
@@ -830,7 +827,9 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             try {
                 restoringReplayPoint = true;
                 env.startupGlyphMemo = () => startupGlyphMemo;
-                const frame = restoreLivesnap(opened.program, savedPoint.parts, savedPoint.record);
+                const record = readPoint(savedPoint, true);
+                const parts = validateLivesnap(record, config, {ownedLevels:true, privateLevelSchemas});
+                const frame = restoreLivesnap(opened.program, Object.assign(parts, savedPoint.extras), record);
                 restoringReplayPoint = false;
                 if (env.booleanOptionValues() !== savedPoint.booleanOptions || !sameFrame(frame, tip.frame))
                     throw Error('Replay checkpoint changed options or display');
