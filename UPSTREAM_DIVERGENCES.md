@@ -1,5 +1,34 @@
 ## Active Phase II profile and validation
 
+### LiveSnap monster ownership across level changes
+
+In js/nethack/livesnap-export.js the document pass now resolves both leash
+and region monster IDs against global and level monster tables. This replaces
+the inventory-only correction and the separate resolveRegionAttachments
+pass in js/nethack/livesnap-regions.js. The live object stores only an ID.
+On a floor with a remote target, the old export made the reference local,
+so a second import failed. Copy only affected rows and their parent tables
+before sharing inactive documents with Undo. Keep a missing leash target
+as the signed corpsenm in unmodeledState, so it survives without a dangling
+reference. Regions retain their existing absent-monster extension.
+
+scripts/test-phase2-livesnap.mjs checks inventory and both directions
+between floors through a move, Undo, Redo and fresh imports. It also checks
+the saved ID on a floor leash after a kitten dies. These placements were
+constructed in saves. Ordinary play creating such a leash was not tested.
+Local Base and Quendor probes reproduced two failed reimports before the
+change and passed all six local and remote cases afterward. All 24 saved
+observation and game digests matched the earlier deep-level runs. Branch
+and revisit probes passed 28 and 176 comparisons respectively.
+
+The LiveSnap, Undo and command-retry suites passed. Five recordings
+from the inherited contest-patched Darwin C recorder matched all 5,402
+observations for screens, animation frames and RNG. Additional checks
+covered 60 history actions and 12 fresh imports. The recorder is built
+from modified sources, distinct from the pristine upstream checkout.
+This workspace change leaves C sources and build flags alone. The local
+checks do not establish hidden-case parity or a leaderboard gain.
+
 ### Movement aliases and command checks during private replay
 
 In the workspace js/nethack/commands.js, a layout reset can install the

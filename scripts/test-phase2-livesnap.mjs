@@ -2305,18 +2305,20 @@ try {
         parts[level].rooms['room:0'].resident={$ref:other+'#/entities/monsters/'+id};
         await assert.rejects(importLivesnap(record), /nonlocal room resident/);
     }
-    {
+    for(const [owner,item,target] of [['global','object:51','level:1'],['level:2','object:79','level:1'],['level:1','object:4','level:2']]){
         const record=structuredClone(saved), parts=record.game.parts;
-        const pet=Object.values(parts['level:1'].entities.monsters)[0];
+        const pet=Object.values(parts[target].entities.monsters)[0];
         pet.statuses.leashed=true;
-        const leashedMonster={$ref:'level:1#/entities/monsters/'+pet.id};
-        Object.assign(parts.global.entities.objects['object:51'],{type:'leash',weight:12,leashedMonster});
+        const leashedMonster={$ref:target+'#/entities/monsters/'+pet.id};
+        Object.assign(parts[owner].entities.objects[item],{type:'leash',weight:12,leashedMonster});
         const {session}=await importLivesnap(record);
         try {
-            await session.step('\x12');
-            const copy=await session.exportLivesnap();
-            assert.deepEqual(copy.game.parts.global.entities.objects['object:51'].leashedMonster,leashedMonster);
-            await (await importLivesnap(copy)).session.close();
+            for(const keys of ['.', '\x1a', '#redo\n']){
+                await advance(session,keys);
+                const copy=await session.exportLivesnap();
+                assert.deepEqual(copy.game.parts[owner].entities.objects[item].leashedMonster,leashedMonster);
+                await (await importLivesnap(copy)).session.close();
+            }
         } finally { await session.close(); }
     }
     saved.game.manifest.levels.find(level=>level.levelId==='level:1').roomOrder.push('room:999');
@@ -3132,6 +3134,8 @@ try {
     await advance(kitten.session,' \x17wand of undead turning\nssssss');
     const live = await kitten.session.exportLivesnap(), floor = live.game.parts['level:1'];
     const pet = Object.values(floor.entities.monsters).find(mon => mon.species === 'kitten');
+    const leash=floor.entities.objects['object:4'];
+    Object.assign(leash,{type:'leash',weight:12,leashedMonster:{$ref:'#/entities/monsters/'+pet.id}});
     floor.entities.regions = {[cloud.id]:{...cloud,damage:0,displaySymbol:'cloud',expirationMove:null,
         attachment:{kind:'monster',monster:{$ref:'#/entities/monsters/'+pet.id}}}};
     floor.ordering.regions = [cloud.id];
@@ -3140,6 +3144,7 @@ try {
     try {
         await advance(attached.session,'#wizkill\n  m. \x1b');
         const dead = await attached.session.exportLivesnap(), level = dead.game.parts['level:1'];
+        assert.equal(level.entities.objects[leash.id].unmodeledState.corpsenm,Number(pet.id.slice(8)));
         const absent = level.entities.regions[cloud.id];
         assert.deepEqual(absent.attachment,{kind:'none'});
         assert.deepEqual(absent.extensions['org.nethack.absent-region-monster'],{monster:pet.id});

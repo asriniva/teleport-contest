@@ -30,37 +30,6 @@ export function readRegions(env, entities, ordering, inactive) {
     }
 }
 
-export function resolveRegionAttachments(levels, globalEntities) {
-    for (const [levelId, level] of levels) {
-        let output = level;
-        for (const region of Object.values(level.entities.regions ?? {})) {
-            const ref = region.attachment.monster?.$ref;
-            const id = ref?.split('/').at(-1) ?? region.extensions?.[snap.absentMonster]?.monster;
-            if (!id) continue;
-            const owner = level.entities.monsters?.[id] ? '' : globalEntities.monsters?.[id] ? 'global'
-                : levels.values().find(other => other.entities.monsters?.[id])?.levelId;
-            const target = owner === undefined ? undefined : owner + '#/entities/monsters/' + id;
-            if (owner === '' && target === ref) continue;
-            // A remote owner can move without changing this cached inactive level.
-            if (output === level) {
-                output = {...level, entities:{...level.entities, regions:structuredClone(level.entities.regions)}};
-                levels.set(levelId,output);
-            }
-            const row = output.entities.regions[region.id];
-            if (target) {
-                row.attachment = {kind:'monster', monster:{$ref:target}};
-                if (row.extensions) {
-                    delete row.extensions[snap.absentMonster];
-                    if (!Object.keys(row.extensions).length) delete row.extensions;
-                }
-            } else {
-                row.attachment = {kind:'none'};
-                (row.extensions ??= {})[snap.absentMonster] = {monster:id};
-            }
-        }
-    }
-}
-
 export function writeRegions(env, level) {
     const r = env.enableRegion().context, ids = level.ordering.regions ?? [];
     const capacity = level.regionAllocationCapacity ?? ids.length;
