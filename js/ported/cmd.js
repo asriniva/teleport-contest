@@ -1,3 +1,4 @@
+import { addHereActions, queueHereAction } from './here-actions.js';
 import { containerType } from './container.js';
 import { C } from '../c-runtime/context.js';
 /* NetHack 5.0	cmd.c	$NHDT-Date: 1762680996 2025/11/09 01:36:36 $  $NHDT-Branch: NetHack-3.7 $:$NHDT-Revision: 1.755 $ */
@@ -5038,11 +5039,7 @@ export function there_cmd_menu_self(win, x, y, act)
     (mcmd_addmenu(win, C.MCMD_REST, C.literal("Rest one turn")), (K = C.i32((K + 1))));
     (mcmd_addmenu(win, C.MCMD_SEARCH, C.literal("Search around you")), (K = C.i32((K + 1))));
     (mcmd_addmenu(win, C.MCMD_LOOK_HERE, C.literal("Look at what is here")), (K = C.i32((K + 1))));
-    mcmd_addmenu(win, C.MCMD_PRAY, C.literal("Pray here"));
-    mcmd_addmenu(win, C.MCMD_ENGRAVE, C.literal("Engrave here"));
-    mcmd_addmenu(win, C.MCMD_ATTRIBUTES, C.literal("View attributes"));
-    mcmd_addmenu(win, C.MCMD_PREVIOUS_MESSAGES, C.literal("Access memories"));
-    K += 4;
+    K += addHereActions(C, win, mcmd_addmenu);
     if (Number(C.num_spells() > 0)) (mcmd_addmenu(win, C.MCMD_CAST_SPELL, C.literal("Cast a spell")), (K = C.i32((K + 1))));
     if (Number(!!(Number(((ttmp = C.t_at(x, y))) != 0) && C.i32(C.field(ttmp, "trap", "tseen").value)))) {
         if (Number(C.i32(C.field(ttmp, "trap", "ttyp").value) != C.VIBRATING_SQUARE)) (mcmd_addmenu(win, C.MCMD_UNTRAP_HERE, C.literal("Attempt to disarm trap")), (K = C.i32((K + 1))));
@@ -5340,21 +5337,6 @@ export function act_on_act(act, dx, dy)
         case (C.MCMD_REST):
             cmdq_add_ec(C.CQ_CANNED, C.functionPointer("donull"));
         break;
-        case (C.MCMD_PRAY):
-            cmdq_add_ec(C.CQ_CANNED, C.functionPointer("dopray"));
-            break;
-        case (C.MCMD_ENGRAVE):
-            cmdq_add_ec(C.CQ_CANNED, C.functionPointer("doengrave"));
-            break;
-        case (C.MCMD_ATTRIBUTES):
-            cmdq_add_ec(C.CQ_CANNED, C.functionPointer("doattributes"));
-            break;
-        case (C.MCMD_JUMP):
-            cmdq_add_ec(C.CQ_CANNED, C.functionPointer("dojump"));
-            break;
-        case (C.MCMD_PREVIOUS_MESSAGES):
-            cmdq_add_key(C.CQ_CANNED, C.i8(16));
-            break;
         case (C.MCMD_LOOK_HERE):
             cmdq_add_ec(C.CQ_CANNED, C.functionPointer("dolook"));
         break;
@@ -5375,7 +5357,7 @@ export function act_on_act(act, dx, dy)
             cmdq_add_ec(C.CQ_CANNED, C.functionPointer("docast"));
         break;
         default:
-            break;
+            queueHereAction(C, act, cmdq_add_ec, cmdq_add_key);
     }
 }
 

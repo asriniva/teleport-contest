@@ -1,5 +1,44 @@
 ## Active Phase II profile and validation
 
+### Shared self menu commands
+
+The Phase II additions to the self menu duplicated the same command
+queue choices in both kernels. js/ported/here-actions.js now lists
+Pray, Engrave, Attributes and Previous Messages in display order.
+js/ported/cmd.js and js/nethack/native/address/cmd.js call this helper to
+add those entries and dispatch the extra actions. Jump remains conditional
+after spells and traps. Its dispatch uses the same helper. Previous
+Messages still queues byte 16 and the other four actions queue function
+pointers. Unknown actions still do nothing. scripts/generate-native-address.mjs
+admits the helper import and emits it for cmd. No change intended to
+screen output, command history, save data or the runtime profile.
+
+Regenerated docs/runtime-environment/runtime-metadata-inventory.json for
+two stale entries from earlier work, the bindings/display.js hash and
+the lua-sandbox.js globals declaration line. The metadata check passed
+using a local Acorn resolver. The native cmd generator check and the
+Phase II worked example passed.
+
+Compared 14 menu input sequences each for Valkyrie and Knight against
+the inherited contest-patched Darwin C recorder, separate from pristine
+upstream. All 896 observations matched before and after sharing the
+handler, with another 275 history commands per run checking rewind,
+cancellation and Redo. The tests include the Knight's Jump entry. They
+do not establish all key rebindings or Linux parity. The latest public
+result checked here is still bbab9a3c at 92.226, down from 92.615, with
+43 of 64 Undo cases passing. No claim of a public score gain.
+
+All 28 menu cases also matched through fresh import, wizard travel,
+Undo, Redo and a branch. Six additional Ctrl-P rebindings matched 192
+observations plus 60 navigation commands and the same import and branch
+checks. For example, choosing Access memories with Ctrl-P rebound to
+inventory opened Weapons. The named helper import was verified by the
+cmd generator check. The local recorder comparisons exercised the
+production runtime, without separately forcing the fallback parser.
+
+The full scripts/test-phase2-undo.mjs run passed, as did direct checks
+of the helper for all five actions and two unknown action values.
+
 ### Counted Undo input resumption
 
 In js/nethack/program.js the input service now takes the key counter

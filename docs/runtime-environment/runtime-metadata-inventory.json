@@ -1202,7 +1202,7 @@
     },
     {
       "file": "js/nethack/lua-sandbox.js",
-      "line": 214,
+      "line": 221,
       "name": "globals"
     },
     {
@@ -1378,7 +1378,7 @@
     },
     {
       "file": "js/nethack/bindings/display.js",
-      "sha256": "67a8affafc3c47a7e1c79dd1df141f765076a7cdca9d63787ec76052a5a60bb6"
+      "sha256": "919272f3dec0d8e9524187e75fa1c1ad78257afe9e69836a2ac31217829f6e57"
     },
     {
       "file": "js/nethack/bindings/do.js",
