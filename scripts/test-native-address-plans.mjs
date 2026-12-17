@@ -6,6 +6,13 @@ import {createStandaloneEnvironment} from '../js/nethack/environment.js';
 import {compileNativeFieldPlans,createNativeAddressFields} from '../js/nethack/native/address-fields.js';
 const metadata=JSON.parse(fs.readFileSync('js/nethack/address-ports.json')).ports;
 const env=createStandaloneEnvironment({initialBytes:1024,maximumBytes:128*1024*1024});
+const other=createStandaloneEnvironment({initialBytes:1024,maximumBytes:128*1024*1024});
+const sample=Object.values(metadata)[0].schema;
+const first=compileNativeFieldPlans(env,sample)[0][0];
+assert.ok(first);
+assert.equal(compileNativeFieldPlans(env,sample)[0][0],first);
+assert.notEqual(compileNativeFieldPlans(other,sample)[0][0],first);
+assert.notEqual(compileNativeFieldPlans(env,sample,Object.create(env.ctypes))[0][0],first);
 let checks=0,fields=0,nativeReads=0,nativeWrites=0;
 for(const[name,{schema}]of Object.entries(metadata)){
  const plans=compileNativeFieldPlans(env,schema);
