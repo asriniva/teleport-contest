@@ -258,6 +258,13 @@ for (const mode of [-1, 0, 1, 2, 3, 4]) {
             assert.deepEqual(await game.session.exportLivesnap(), after);
             restored(game.session.step(undo), tip);
         }
+        // Resuming after an erased count must echo the next digit, including zero.
+        const echo = keys => play(game.session, keys).screen.cells[0].map(c => c.ch).join('').trimEnd();
+        assert.equal(echo(count + '\b'), 'Count:');
+        assert.equal(echo('0'), 'Count: 0');
+        assert.equal(echo('4\x7f1'), 'Count: 1');
+        assert.equal(game.session.step('\x1b').phase, 'command');
+        restored(game.session.step(undo), tip);
     } finally { game.session.close(); }
 }
 const rebound = await start({ nethackrc: config.nethackrc + '\nOPTIONS=number_pad:1\nBIND=v:count,n:fight\n' });

@@ -1,5 +1,34 @@
 ## Active Phase II profile and validation
 
+### Resume top-level counts from their editing state
+
+In the workspace js/ported/cmd.js get_count now initializes the ordinary
+NetHack count variables as in Phase I. On a resumed count it restores
+the accumulated number, prior input state and Backspace flag together.
+The top-level count resumes on a digit, which sets showzero before
+the next echo, so that flag no longer crosses reads. Other inputs still
+use the ordinary replay path. js/nethack/native/address/cmd.js follows
+the same change and passed scripts/generate-native-address.mjs --check
+for cmd. A separate queue consolidation trial increased weighted delta
+and was discarded. No changes to pristine upstream, the contest C
+recorder, kit, dependencies, defaults or the portable save format.
+
+A local comparison with f1f3ed1a matched per-key observation and save
+hashes in all six keypad layouts for leading zeros, large counts, both
+erase keys, Escape, counted Undo and Redo. The expanded keypad block in
+scripts/test-phase2-undo.mjs also passed separately. It checks the
+blank count after Backspace, the echoed zero and one after edits,
+cancellation and Undo back to the original screen.
+
+The worked example, Undo, command retry, LiveSnap, metadata inventory,
+2,720 randomized history operations, 28 branches and 176 revisits
+passed. Five inherited contest-patched Darwin C recordings matched
+5,402 observations with 60 JS history actions and 12 fresh imports.
+Local probes also compared fresh imports with continued play after
+counted commands. These checks do not establish private correctness.
+The latest grade checked was 81.64/100 on e95f2159, down from 84.53
+on d192535d. Delta remains above the full-credit threshold.
+
 ### Retain Undo across raw Lua scalar reads
 
 In the workspace js/lua/abi.js, saveLookup now checks the heap record
