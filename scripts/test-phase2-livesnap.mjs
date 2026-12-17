@@ -15,6 +15,11 @@ for (const corrupt of [
     ({parts}) => parts.presentation.schemaVersion = 2,
     ({parts}) => parts['level:1'].map.width = 79,
     ({parts}) => parts['level:1'].map.cellOrder = 'column-major',
+    // Map cells are schema-checked before the entity reference walk.
+    ({parts}) => parts['level:1'].map.memory.rememberedGlyph[0] = {kind:'unexplored',$ref:'#/entities/monsters/monster:14'},
+    ({parts}) => parts['level:1'].map.memory.rememberedGlyph[0] = {kind:'unexplored',extensions:{}},
+    ({parts}) => delete parts.global.progress.monsterVitality[Object.keys(parts.global.progress.monsterVitality)[0]],
+    ({parts}) => parts.global.knowledge.eggKnowledge['unknown species'] = true,
     ({manifest,parts}) => manifest.global.format = parts.global.format = 'other',
     ({manifest}) => manifest.levels[0].part.format = 'other',
 ]) {
