@@ -2586,6 +2586,17 @@ await resumedScript.session.close();
             assert.deepEqual(await copy.session.exportLivesnap(),lit);
             for(const key of '#timeout\n ')assert.deepEqual(await copy.session.step(key),await running.session.step(key));
         } finally { await copy.session.close(); }
+        // The lamp travels with the hero while both ice timers stay on the first floor.
+        for(const depth of [2,1]){
+            let result=await advance(running.session,'\x16'+depth+'\n');
+            for(let i=0;i<18&&result.phase==='prompt';i++)result=await running.session.step(i%2?'\x1b':' ');
+            const saved=await running.session.exportLivesnap();
+            assert.equal(saved.game.manifest.currentLevel,'level:'+depth);
+            assert.deepEqual(saved.game.parts.global.entities.timers,global.entities.timers);
+            const reloaded=await importLivesnap(saved);
+            try { assert.deepEqual(await reloaded.session.exportLivesnap(),saved); }
+            finally { await reloaded.session.close(); }
+        }
         for(const invalid of [{[alias]:alias},{[alias]:'timer:999'},{}]){
             global.extensions[ext]=invalid;
             await assert.rejects(()=>importLivesnap(lit),/timer identity alias/);

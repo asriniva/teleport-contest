@@ -1,5 +1,40 @@
 ## Active Phase II profile and validation
 
+### Keeping timers in native order through level changes
+
+Workspace js/nethack/livesnap-queues.js now keeps one ordered array
+of timer records per level. The exporter assigns unique directory
+keys only when it combines those arrays. The portable queue and
+native ID aliases still distinguish a bones timer from a new timer
+with the same ID. This removes a second internal indexing scheme.
+Light sources and timers share object lookup and reference formatting.
+Level timers now mask both packed coordinates to 16 bits as specified
+in phase2/state/FIELDS.md. A synthetic high bit above the packed pair
+no longer changes the x coordinate. No such bit was observed in play.
+
+The extended collision case in scripts/test-phase2-livesnap.mjs
+checks that an oil lamp travels with the hero while two ice timers
+stay behind. A fresh import reproduced the complete save on each
+floor, including the queue order after returning. The targeted block
+also passed with bit 48 set during 13 coordinate reads in a local
+test harness. No C, build, dependency or save format changes.
+
+On Darwin arm64 with Node 25.6, five traces from the inherited
+contest-patched Darwin C recorder, distinct from pristine upstream,
+matched 5,402 observations with 60 history actions and 12 imports.
+Base and Quendor item routes passed 44 reloads over 5,446 keys.
+The worked example, 28 history branches and 176 history stress
+checks passed. The public two-cloud visibility discrepancy described
+below remains open. The judge last reported 84.53 at d192535d,
+down from 92.23 at bbab9a3c. These checks do not establish the
+cause of that decrease or a change in hosted Undo performance.
+
+The full Undo, command retry and LiveSnap suites passed. The added
+timer regression also passed separately. The metadata inventory
+first flagged the moved fields declaration. Updating its line in
+docs/runtime-environment/runtime-metadata-inventory.json from 136
+to 130 restored the check without changing runtime metadata.
+
 ### Preserving cloud visibility on Undo and formatting native monster messages
 
 Workspace phase2-adapter.mjs skips new private portable replay points
