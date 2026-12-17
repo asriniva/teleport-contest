@@ -1,5 +1,54 @@
 ## Active Phase II profile and validation
 
+### Tutorial pet loss and suspended references
+
+On 374aa68c a Knight could lose a mounted pony in either tutorial
+level and export a suspended rider pointing at monster zero. A leashed
+kitten could die there and leave its ID on a leash in the original
+inventory. Both saves failed fresh import. The original character and
+inventory are suspended, but the pets participate in live play.
+
+In this workspace js/ported/mon.js and its native counterpart under
+js/nethack/native/monster-lifecycle.js notify js/nethack/monster-lifecycle.js
+at replmon and m_detach. While a tutorial backup exists the handler
+retargets or clears the saved steed pointer. At removal it also clears
+matching unsigned monster IDs on leashes in the backup pack. Ordinary
+unleashing sees only the live inventory. Replacement without death has
+not been tested directly. Other ways of separating a pet are unverified.
+
+scripts/generate-native-mon.py now matches the spaced stack allocation in
+the port. To accommodate existing layout differences, --check compares
+source-layout signatures including syntax, tokens and comments, allowing
+formatting differences. The generator output path is unchanged.
+
+To reduce repeated imports js/nethack/livesnap-state.js re-exports the
+native record view factory and Livesnap extension key namespace for
+existing Livesnap and extension consumers. Both bindings were checked
+for identity. Only three line numbers changed in the runtime metadata
+inventory under docs/runtime-environment. Its checker passed.
+
+scripts/test-phase2-livesnap.mjs covers both losses on the first tutorial
+level, exact saves after counted Undo and Redo, fresh import and paired
+exit observations. Separate probes also exercised the second level.
+Eight recordings from the inherited contest-patched Darwin C recorder
+matched all 492 available observations including screens, animation and
+RNG. Interleaved navigation checked 125 restored observations and save
+equality. Two recordings ended before exit, limiting C coverage. Neither
+the pristine upstream checkout nor the patched recorder was changed.
+
+Ten paired Base and Quendor runs checked longer travel histories,
+partial Redo, branching and subsequent saves. The 250-move local benchmark
+under concurrent test load measured 4.12 ms capture, 1.29 ms Undo key and
+2.94 ms counted Undo at p95. No paired judge reference was available.
+The last public result checked was bbab9a3c, down from 92.615 to 92.226
+correctness and from 45 to 43 of 64 Undo cases. Livesnap remained at
+144 of 161. Public aggregates do not identify the failed inputs or
+establish that these fixes affect the scored cases.
+
+The full Livesnap and Undo scripts, monster terrain, hooks and creation
+checks, extension, map, object and relaunch suites, generator check and
+the four-segment worked example passed locally.
+
 ### Mounted tutorial handoff and option marks
 
 On 757402f7 a wizard Knight mounted the starting pony and entered either

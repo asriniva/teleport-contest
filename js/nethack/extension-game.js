@@ -7,9 +7,8 @@ import { setMapDescription } from './map-descriptions.js';
 import { runtimeDes, runtimeMapBuilderApi, runtimeTrap } from './extension-build.js';
 import { extensionMap } from './extension-map.js';
 import { permuteRectangles } from './extension-permute.js';
-import { sameJson, decodeNativeText, encodeNativeText, gameGlobals, enumKey, enumIndex } from './livesnap-state.js';
+import { recordViews, sameJson, decodeNativeText, encodeNativeText, gameGlobals, enumKey, enumIndex } from './livesnap-state.js';
 import { nativeStateFor } from './native/state-bridge.js';
-import { createNativeRecordViews } from './native/record-views.js';
 
 const inMap = (x,y) => Number.isInteger(x) && x > 0 && x < 80 && Number.isInteger(y) && y >= 0 && y < 21;
 function chain(node, next) {
@@ -19,7 +18,7 @@ function chain(node, next) {
 }
 
 export function extensionGame(env, scope = {}) {
-    const G = gameGlobals(env), V = createNativeRecordViews(env);
+    const G = gameGlobals(env), V = recordViews(env);
     const u = G('u'), level = G('svl').level;
     const floorGrid = level.objects.address, pointerSize = env.ctypes.size('struct obj *');
     const installed = () => env.extensions.installed;

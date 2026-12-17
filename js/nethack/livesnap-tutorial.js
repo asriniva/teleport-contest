@@ -1,12 +1,11 @@
 // The tutorial sequesters the original character until the return level change.
-import { createNativeRecordViews } from './native/record-views.js';
-import { enumKey, gameGlobals } from './livesnap-state.js';
+import { recordViews, enumKey, gameGlobals } from './livesnap-state.js';
 import { transferHero } from './livesnap-hero.js';
 import { transferVitality, writeObjectDiscoveries } from './livesnap-world.js';
 import { equipmentFor } from './livesnap-validation.js';
 
 export function transferTutorialSuspension(env, saved, actors) {
-    const G=gameGlobals(env), gg=G('gg'), V=createNativeRecordViews(env);
+    const G=gameGlobals(env), gg=G('gg'), V=recordViews(env);
     const writing=saved!==undefined;
     if (!writing && !gg.gmst_stored) return null;
     const wire=saved??{moves:String(gg.gmst_moves),objectDiscoveries:[],eggKnowledge:{},monsterVitality:{}};

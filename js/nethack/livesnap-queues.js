@@ -1,6 +1,4 @@
-import * as snap from './livesnap-extensions.js';
-import { invalid, gameGlobals,enumKey,enumIndex,enums } from './livesnap-state.js';
-import { createNativeRecordViews } from './native/record-views.js';
+import { recordViews, snap, invalid, gameGlobals,enumKey,enumIndex,enums } from './livesnap-state.js';
 import lightAbi from './light-abi.json' with { type: 'json' };
 
 const maxTimerId = 0xffffffffffffffffn;
@@ -150,7 +148,7 @@ export function undoLightState(env, saved) {
 }
 
 export function readQueues(env,levelId,data,levelOnly) {
-    const G=gameGlobals(env),V=createNativeRecordViews(env),timers={},timerQueue=[],lights=[];
+    const G=gameGlobals(env),V=recordViews(env),timers={},timerQueue=[],lights=[];
     function owner(kind,id){
         if(data.levelEntities[kind]?.[id])return levelId;
         if(levelOnly||data.globalEntities[kind]?.[id])return 'global';
@@ -192,7 +190,7 @@ export function readQueues(env,levelId,data,levelOnly) {
 }
 
 export function installQueues(env,global,level,actors,{timers,timerQueue,lights}) {
-    const G=gameGlobals(env),{allocate}=createNativeRecordViews(env);
+    const G=gameGlobals(env),{allocate}=recordViews(env);
     let head=0;
     for(const id of timerQueue.toReversed()){
         const t=timers[id];

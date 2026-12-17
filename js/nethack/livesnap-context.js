@@ -1,6 +1,5 @@
-import * as snap from './livesnap-extensions.js';
 import { commandName, commandLookup } from './livesnap-options.js';
-import { onMap, transferLevel, engravingTypes, scalars, coord, writeNumber, invalidState, portableText, encodeNativeText, enumIndex, enumKey, enums, gameGlobals } from './livesnap-state.js';
+import { snap, onMap, transferLevel, engravingTypes, scalars, coord, writeNumber, invalidState, portableText, encodeNativeText, enumIndex, enumKey, enums, gameGlobals } from './livesnap-state.js';
 import { nativeTextBytes, typeIndex, typeKey } from './livesnap-entities.js';
 import { hungerCategories } from './livesnap-hero.js';
 

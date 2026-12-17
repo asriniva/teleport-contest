@@ -1,9 +1,7 @@
-import * as snap from './livesnap-extensions.js';
 import { readBubbles } from './livesnap-bubbles.js';
 import { readRegions } from './livesnap-regions.js';
-import { engravingTypes, defs, scalars, writeNumber, invalid, portableText, textSpelling, encodeNativeText, enums, enumIndex, enumKey, gameGlobals, nativeLevel } from './livesnap-state.js';
+import { recordViews, snap, engravingTypes, defs, scalars, writeNumber, invalid, portableText, textSpelling, encodeNativeText, enums, enumIndex, enumKey, gameGlobals, nativeLevel } from './livesnap-state.js';
 import { glyphRecord, glyphNumber } from './livesnap-glyph.js';
-import { createNativeRecordViews } from './native/record-views.js';
 
 const visibleTextKeys = ['actualText','rememberedText','pristineText'];
 const recoverableTextKeys = ['recoverableText','recoverableRememberedText'];
@@ -202,7 +200,7 @@ export function readCemetery(env,head,extensions,id){
 }
 
 export function writeCemetery(env,entries,extensions,id){
-    const views=createNativeRecordViews(env);
+    const views=recordViews(env);
     let head=0;
     for(let i=(entries?.length??0)-1;i>=0;i--){
         const row=entries[i], p=views.allocate('struct cemetery');
@@ -219,7 +217,7 @@ export function writeCemetery(env,entries,extensions,id){
 }
 
 export function writeLevelFeatures(env,wire) {
-    const G=gameGlobals(env),{allocate}=createNativeRecordViews(env);
+    const G=gameGlobals(env),{allocate}=recordViews(env);
     scalars(G('svl').level.flags,wire.flags,levelFields,true);
     let head=0;
     for(const row of (wire.entities.shopDamage??[]).toReversed()){
@@ -288,7 +286,7 @@ export function writeLevelFeatures(env,wire) {
 }
 
 export function readCurrentLevel(env, ruleset, identity, inactive = false) {
-    const G=gameGlobals(env), V=createNativeRecordViews(env);
+    const G=gameGlobals(env), V=recordViews(env);
     const locations=G('svl'), level=locations.level, f=level.flags;
     const g=G('gd'), gd=G('svd'), r=G('svr').rooms;
     const flags={};

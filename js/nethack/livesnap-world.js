@@ -1,8 +1,6 @@
-import * as snap from './livesnap-extensions.js';
 // World tables which remain mutable after NetHack initializes its ruleset.
-import { createNativeRecordViews } from './native/record-views.js';
 import { readCemetery, writeCemetery } from './livesnap-level.js';
-import { defs, distinct, nativeSpelling, portableText, scalars, gameGlobals, scalarFields, invalid, invalidState, enums, objectTypes, enumKey, enumIndex, decodeNativeText, encodeNativeText, nativeLevel } from './livesnap-state.js';
+import { recordViews, snap, defs, distinct, nativeSpelling, portableText, scalars, gameGlobals, scalarFields, invalid, invalidState, enums, objectTypes, enumKey, enumIndex, decodeNativeText, encodeNativeText, nativeLevel } from './livesnap-state.js';
 
 const objectSlots = [...enums.object, ...enums.objectAppearance].sort((a,b) => a.cIndex-b.cIndex);
 // Spell directions start at zero. Weapon strike bits share only the neutral slot.
@@ -28,7 +26,7 @@ export function writeObjectDiscoveries(keys = [], disco, classBases) {
 }
 
 export function transferVitality(environment,vitals,progress,knowledge,writing) {
-    const views=createNativeRecordViews(environment), types=environment.extensionTypes?.groups;
+    const views=recordViews(environment), types=environment.extensionTypes?.groups;
     for (const species of types ? [...enums.monster,...types.monster] : enums.monster) {
         const vital = vitals[species.cIndex];
         const entry = writing ? progress.monsterVitality[species.key] : (progress.monsterVitality[species.key]={});
@@ -48,7 +46,7 @@ export function transferVitality(environment,vitals,progress,knowledge,writing) 
 
 export function transferWorld(environment, saved, extensions) {
     const { ctypes, memory, requireGlobal } = environment;
-    const views = createNativeRecordViews(environment);
+    const views = recordViews(environment);
     const writing = saved !== undefined;
     const global = gameGlobals(environment);
     const world = saved ?? {

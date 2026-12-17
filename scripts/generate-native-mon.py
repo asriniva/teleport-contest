@@ -19,9 +19,9 @@ assert 'C.callLocal(' not in source
 start=source.index('function dmonsfree(')
 end=source.index('function replmon(',start)
 body=source[start:end]
-assert body.count('const buf=C.stackAlloc(C.QBUFSZ);')==1
+assert body.count('const buf = C.stackAlloc(C.QBUFSZ);')==1
 assert body.count('C.storeChar(C.ptrOffset(buf, 0), 0);')==1
-body=body.replace('const buf=C.stackAlloc(C.QBUFSZ);','const buf=C.nativeByteBuffer(C.QBUFSZ);').replace('C.storeChar(C.ptrOffset(buf, 0), 0);','C.storeCharAt(buf, 0, 0);')
+body=body.replace('const buf = C.stackAlloc(C.QBUFSZ);','const buf=C.nativeByteBuffer(C.QBUFSZ);').replace('C.storeChar(C.ptrOffset(buf, 0), 0);','C.storeCharAt(buf, 0, 0);')
 source=source[:start]+body+source[end:]
 # The safe iterator owns a native JS snapshot; growth/release policy stays original.
 start=source.index('function alloc_itermonarr(')
@@ -49,6 +49,13 @@ result=compiled.stdout
 print(compiled.stderr.strip())
 target=root/'js/nethack/native/monster-lifecycle.js'
 if '--check' in sys.argv:
- assert target.read_text()==result
+ # Earlier generated files retain their layout. Verify syntax, tokens and comments.
+ subprocess.run([os.environ.get('NATIVE_NODE','node'),'--input-type=module','-e', '''
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+import {parse} from 'acorn';
+import {sourceLayoutSignature as signature} from './scripts/source-layout-signature.mjs';
+assert.equal(signature(parse,fs.readFileSync(process.argv[1],'utf8')),signature(parse,fs.readFileSync(0,'utf8')));
+''',str(target)],input=result,text=True,cwd=root,check=True)
 else:
  target.write_text(result)

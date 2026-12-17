@@ -1,4 +1,3 @@
-import * as snap from './livesnap-extensions.js';
 import { readPendingRegions, resolveRegionAttachments } from './livesnap-regions.js';
 import { readPendingTransfer } from './extension-travel.js';
 import { transferTutorialWarning } from './livesnap-tutorial-warning.js';
@@ -10,7 +9,7 @@ import { questTextLoaded } from './bindings/questpgr.js';
 import { transferHero } from './livesnap-hero.js';
 import { readCurrentLevel } from './livesnap-level.js';
 import { levelAddress, readEntities } from './livesnap-entities.js';
-import { delayedShapeChanges,gameGlobals,readRng } from './livesnap-state.js';
+import { snap, delayedShapeChanges,gameGlobals,readRng } from './livesnap-state.js';
 import { transferPlayer, transferWorld } from './livesnap-world.js';
 import { collectTimers, readQueues } from './livesnap-queues.js';
 import { readContext } from './livesnap-context.js';

@@ -3160,6 +3160,42 @@ try {
 } finally { await reunited.session.close(); }
 console.log('Corpse revival and zero-ID bones pet traits survive fresh imports.');
 
+// Only the live pet moves. The original hero and equipment stay in the backup.
+async function checkTutorialPetLoss(saved, selection, ref) {
+    const [level,id]=ref.$ref.split('#/entities/monsters/');
+    assert.equal(level,saved.game.manifest.currentLevel);
+    const {session}=await importLivesnap(saved);
+    try {
+        await advance(session,'#wizkill\n  '+selection+'    \x1b\x1b\x12s');
+        const dead=await session.exportLivesnap(), g=dead.game.parts.global;
+        assert.equal(dead.game.parts[level].entities.monsters?.[id],undefined);
+        assert.equal(g.hero.riding.steed,undefined);
+        assert.equal(g.tutorial.suspension.hero.riding.steed,undefined);
+        for(const item of Object.values(g.entities.objects)) assert.notEqual(item.leashedMonster?.$ref,ref.$ref);
+        await advance(session,'99\x1a');
+        assert.deepEqual(await session.exportLivesnap(),saved);
+        await advance(session,'#redo 99\n');
+        assert.deepEqual(await session.exportLivesnap(),dead);
+        const {session:copy}=await importLivesnap(dead);
+        try {
+            assert.deepEqual(await copy.exportLivesnap(),dead);
+            for (const key of '\x16?\na    \x12') assert.deepEqual(await copy.step(key),await session.step(key));
+            const returned=(await copy.exportLivesnap()).game.parts.global;
+            assert.equal(returned.tutorial?.suspension??null,null);
+            assert.equal(returned.hero.riding.steed,undefined);
+        } finally {await copy.close();}
+    } finally {await session.close();}
+}
+{
+    const {session}=await importLivesnap(withLeash);
+    try {
+        let obs=await advance(session,'adh\x16?\n  P');
+        for(let i=0;obs.phase==='prompt' && i<16;i++) obs=await session.step(' ');
+        const before=await session.exportLivesnap();
+        await checkTutorialPetLoss(before,'hj.',before.game.parts.global.entities.objects['object:51'].leashedMonster);
+    } finally {await session.close();}
+}
+
 // The tutorial saves the rider's original location, but takes the pony with it.
 for (const route of ['P','Q']) {
     const {session} = await createSession({...base.config,seed:2026,
@@ -3178,6 +3214,7 @@ for (const route of ['P','Q']) {
         if (route==='Q') assert.equal(hero.riding.steed,undefined);
         else assert.deepEqual(backup.riding.steed,hero.riding.steed);
         assert.ok(backup.riding.steed.$ref.startsWith(hero.level+'#'));
+        if (route==='P') await checkTutorialPetLoss(saved,'.y',hero.riding.steed);
         const {session:copy} = await importLivesnap(saved);
         try {
             assert.deepEqual(await copy.exportLivesnap(), saved);

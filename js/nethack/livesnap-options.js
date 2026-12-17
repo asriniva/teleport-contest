@@ -1,8 +1,6 @@
-import * as snap from './livesnap-extensions.js';
 import { patternSpellings, savePattern } from './livesnap-menu-options.js';
 import cmdAbi from './command-abi.json' with {type:'json'};
-import { createNativeRecordViews } from './native/record-views.js';
-import { defs, scalars, scalarFields, decodeNativeText, encodeNativeText, enumKey, enumIndex, gameGlobals } from './livesnap-state.js';
+import { recordViews, snap, defs, scalars, scalarFields, decodeNativeText, encodeNativeText, enumKey, enumIndex, gameGlobals } from './livesnap-state.js';
 
 // Option names from optlist.h and their fields in struct instance_flags.
 const rulePatternExtensions = {autopickupExceptions:snap.pickupPattern, messageRules:snap.messagePattern};
@@ -142,7 +140,7 @@ export function menuToggles(env,{commandContext,history}) {
 }
 
 export function conditionRows(env,botl) {
-    const views=createNativeRecordViews(env), at=env.requireGlobal('condtests');
+    const views=recordViews(env), at=env.requireGlobal('condtests');
     return Array.from({length:botl.CONDITION_COUNT}, (_,i) =>
         views.record('struct condtests_t', at + i*botl.condtests_tSize));
 }
@@ -741,7 +739,7 @@ export function writeOptions(env,saved,extensions) {
             call('parseautocomplete',env.services.literal(command),Number(!!enabled));
         }
     }
-    const V=createNativeRecordViews(env);
+    const V=recordViews(env);
     for(const [name,owner,field,type,release] of [
             ['autopickupExceptions',G('ga'),'apelist','struct autopickup_exception','free_autopickup_exceptions'],
             ['messageRules',G('gp'),'plinemsg_types','struct plinemsg_type','msgtype_free']]){

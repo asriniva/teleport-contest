@@ -1,5 +1,4 @@
 import { sameModule, isObject as object } from './extension-loader.js';
-import * as snap from './livesnap-extensions.js';
 import { installPendingTransfer } from './extension-travel.js';
 import { transferTutorialWarning } from './livesnap-tutorial-warning.js';
 import { transferTutorialSuspension } from './livesnap-tutorial.js';
@@ -8,8 +7,7 @@ import { installPendingRegions, writeRegions } from './livesnap-regions.js';
 import { transferCallbacks } from './livesnap-callbacks.js';
 import { installNativeTypes } from './extension-types.js';
 import { installMapDescriptions } from './map-descriptions.js';
-import { createNativeRecordViews } from './native/record-views.js';
-import { onMap, distinct, ruleset, scalars, invalid, sameJson, delayedShapeChanges, enumIndex, gameGlobals, writeRng, reservedLuaStream, nativeLevel } from './livesnap-state.js';
+import { recordViews, snap, onMap, distinct, ruleset, scalars, invalid, sameJson, delayedShapeChanges, enumIndex, gameGlobals, writeRng, reservedLuaStream, nativeLevel } from './livesnap-state.js';
 import { rect, roomFields, stairFields, writeLevelFeatures, writeMap } from './livesnap-level.js';
 import { transferHero } from './livesnap-hero.js';
 import { initialThreeLineClip, restoreUtf8Shadow, writeDisplayFlags, writePresentation } from './livesnap-presentation.js';
@@ -321,7 +319,7 @@ function installMap(env, state, map, owned) {
 }
 
 function installLevel(env, wire, actors, owned) {
-    const G = gameGlobals(env), V = createNativeRecordViews(env);
+    const G = gameGlobals(env), V = recordViews(env);
     writeBubbles(env,wire);
     writeRegions(env,wire);
     installMap(env,G('svl'),wire.map,owned);
@@ -432,7 +430,7 @@ function restoreEmptyEntityExtras(env, actors, ids) {
 }
 
 function installInactiveLevels(env,saved) {
-    const G=gameGlobals(env),u=G('u'),V=createNativeRecordViews(env);
+    const G=gameGlobals(env),u=G('u'),V=recordViews(env);
     env.importedArrivalDefaults=new Map();
     env.livesnapLevels=new Map();
     env.livesnapQueues=new Map();

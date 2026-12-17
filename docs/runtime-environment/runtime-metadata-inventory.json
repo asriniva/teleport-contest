@@ -1157,7 +1157,7 @@
     },
     {
       "file": "js/nethack/extension-types.js",
-      "line": 60,
+      "line": 59,
       "name": "types"
     },
     {
@@ -1192,12 +1192,12 @@
     },
     {
       "file": "js/nethack/livesnap-presentation.js",
-      "line": 136,
+      "line": 134,
       "name": "fields"
     },
     {
       "file": "js/nethack/livesnap-queues.js",
-      "line": 139,
+      "line": 137,
       "name": "fields"
     },
     {

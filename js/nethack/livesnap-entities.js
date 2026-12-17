@@ -1,7 +1,5 @@
-import * as snap from './livesnap-extensions.js';
-import { createNativeRecordViews } from './native/record-views.js';
 import { readSavedTerrain, writeSavedTerrain } from './livesnap-level.js';
-import { nativeSpelling, portableText, textSpelling, coord, writeNumber, scalars, entityNumber, invalidState, enums, objectTypes, enumIndex, enumKey, gameGlobals, decodeNativeText, encodeNativeText, nativeLevel, transferLevel } from './livesnap-state.js';
+import { recordViews, snap, nativeSpelling, portableText, textSpelling, coord, writeNumber, scalars, entityNumber, invalidState, enums, objectTypes, enumIndex, enumKey, gameGlobals, decodeNativeText, encodeNativeText, nativeLevel, transferLevel } from './livesnap-state.js';
 
 const losses = ['none', 'other', 'dropped', 'stolen', 'destroyed'];
 const speeds = ['normal', 'slowed', 'fast'];
@@ -451,7 +449,7 @@ function monsterPlacement(chain, state, hp) {
     return state & 1 ? 'detached' : 'floor';
 }
 function monsterState(env, c, row, writing, chainKind='floor', commandContext) {
-    const {allocate} = createNativeRecordViews(env);
+    const {allocate} = recordViews(env);
     const remnant = chainKind === 'remnant';
     let state=Number(c.mstate);
     if (writing) {
@@ -565,7 +563,7 @@ export function readStashTree(env, box, levelId) {
     return rows;
 }
 export function restoreStashTree(env, rows, root) {
-    const views=createNativeRecordViews(env);
+    const views=recordViews(env);
     function restore(row) {
         const obj=views.allocate('struct obj');
         objectState(env,obj,row,row.placement,true);
@@ -583,7 +581,7 @@ export function restoreStashTree(env, rows, root) {
 }
 
 export function readEntities(env, levelId, {levelOnly=false,emptyEntityExtras}={}) {
-    const globals = gameGlobals(env), views = createNativeRecordViews(env);
+    const globals = gameGlobals(env), views = recordViews(env);
     const level = globals('svl').level, globalEntities = {}, levelEntities = {}, equipment = {};
     const globalOrdering = {}, levelOrdering = {};
     const seenObjects = new Set();
@@ -701,7 +699,7 @@ export function writeEntities(env, saved, levelPart) {
     const global={commandContext:source.commandContext,hero:active?source.hero:{inventory:[],equipment:{}},
         tutorial:active&&source.tutorial,entities:{...active&&source.entities,objects:billRecords},
         ordering:{...active&&source.ordering,billObjects}};
-    const globals = gameGlobals(env), views = createNativeRecordViews(env), level = globals('svl').level;
+    const globals = gameGlobals(env), views = recordViews(env), level = globals('svl').level;
     const monsters = new Map(), objects = new Map(), owner = new Map();
     for (const part of [global,levelPart]) {
         for (const [id,row] of Object.entries(part.entities?.objects ?? {})) {

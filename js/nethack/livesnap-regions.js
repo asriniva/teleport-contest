@@ -1,7 +1,5 @@
-import * as snap from './livesnap-extensions.js';
 // Persistent NetHack 5 regions are gas clouds. Keep their native table and roster order.
-import { createNativeRecordViews } from './native/record-views.js';
-import { entityNumber, invalidState, decodeNativeText, encodeNativeText } from './livesnap-state.js';
+import { recordViews, snap, entityNumber, invalidState, decodeNativeText, encodeNativeText } from './livesnap-state.js';
 
 const monsterId = id => 'monster:' + id;
 const monsterNumber = id => entityNumber(id,'monster') || invalidState('gas cloud monster ID');
@@ -122,7 +120,7 @@ const corners = ['x1','y1','x2','y2'];
 export function readPendingRegions(env,G) {
     const count = G('gn').num_lregions;
     if (!count) return;
-    const base = Number(G('gl').lregions), size = env.ctypes.size('lev_region'), views = createNativeRecordViews(env);
+    const base = Number(G('gl').lregions), size = env.ctypes.size('lev_region'), views = recordViews(env);
     const regions = Array.from({length:count}, (_,i) => {
         const p = views.record('lev_region',base + i*size);
         const region = corners.map(k=>p.inarea[k]), exclude = corners.map(k=>p.delarea[k]);
@@ -135,7 +133,7 @@ export function readPendingRegions(env,G) {
 
 export function installPendingRegions(env,G,{regions}) {
     const size = env.ctypes.size('lev_region'), base = env.memory.calloc(regions.length,size);
-    const views = createNativeRecordViews(env);
+    const views = recordViews(env);
     for (const [i,row] of regions.entries()) {
         const p = views.record('lev_region',base + i*size);
         p.rtype = pendingRegionTypes.indexOf(row.type);
