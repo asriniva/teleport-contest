@@ -1,5 +1,45 @@
 ## Active Phase II profile and validation
 
+### Share LiveSnap conversions for native enum fields
+
+In workspace js/nethack/livesnap-state.js the optional third component
+of each scalar mapping selects a ruleset enum for both directions.
+Optional zero-valued fields omit the default on export and restore
+zero when absent. In the same directory, livesnap-world.js uses this
+for player identity, quest genders, object material and color, and
+dungeon and special-level alignment. livesnap-entities.js uses it for
+monster weapon preference, bones, minions, priests and shopkeepers.
+Object toughness and spellbook study counts reuse flag and optional
+number mappings. livesnap-options.js maps burden, pantheon, menu style
+and run display. livesnap-context.js and livesnap-presentation.js map
+run mode, last burden and decor. Native zero means none, unencumbered
+and stone respectively.
+
+This removes duplicated conversions and changes the order of some
+object keys. Module species still use the extension lookup. The hero
+alignment array retains its own indexed access because the native
+array does not report numeric indices as named fields. No change to
+pristine upstream, the inherited contest-patched C recorder, dependencies,
+defaults, kit or portable schema.
+
+The expanded opening block of scripts/test-phase2-livesnap.mjs passed
+separately for six additional fields using the schema references.
+Local checks covered 169 indexed values in 15 groups and all three
+omitted defaults. Against 658a82e5, 136 Base and Quendor observations
+and 30 exports of game parts matched after sorting JSON keys.
+
+The worked example, Undo, command retry, original LiveSnap suite,
+command bindings, locks, menu and symbol options and metadata checks
+passed. Local probes passed 2,720 randomized history operations,
+28 branches, 176 revisits and 64 hostile encounter groups with Undo
+across a level detour. Five inherited contest-patched Darwin C recordings
+matched 5,402 observations with 60 JS history actions and 12 fresh
+imports. A second run inserted 130 branches and checked that all 130
+subsequent redo attempts left the new decisions intact. Ten conduct
+screens were checked for their new counts instead of C screen equality.
+These tests do not explain the private Undo grade. Delta remains above
+the 262,144 byte threshold for full credit.
+
 ### Share unstyled blank cells in decoded observations
 
 In the workspace js/phase2-observation.js, decodeFrame pre-fills each

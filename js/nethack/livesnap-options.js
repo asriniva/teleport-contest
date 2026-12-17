@@ -504,17 +504,14 @@ export function transferChoices(writing,properties,row,fields) {
 
 function transferOptions(G,f,i,out,writing) {
     transferDisclosure(f.end_disclose,out.disclosurePolicy,writing);
-    for(const [key,field,group=key] of [['pickupBurden','pickup_burden','burden'],['selectedPantheon','pantheon','pantheon'],
-        ['menuStyle','menu_style'],['runDisplayMode','runmode']]){
-        if(writing)f[field]=enumIndex(group,out[key]);
-        else out[key]=enumKey(group,f[field]);
-    }
     transferChoices(writing,choices,out,[
         [f,'vanquishedSort','vanq_sortmode'],[f,'lootLetterStyle','lootabc'],
         [f,'discoverySort','discosort','osca'],[f,'lootSort','sortloot','nlf'],
         [i,'menuInvertBehavior','menuinvertmode'],[i,'previousMessageDisplay','prevmsg_window','scfr']
     ]);
-    scalars(f,out,`paranoidConfirmations:$paranoia_bits versionComponents:$versinfo autoUnlockActions:$autounlock
+    scalars(f,out,`pickupBurden:pickup_burden:burden selectedPantheon:pantheon:pantheon
+        menuStyle:menu_style:menuStyle runDisplayMode:runmode:runDisplayMode
+        paranoidConfirmations:$paranoia_bits versionComponents:$versinfo autoUnlockActions:$autounlock
         pileLimit:pile_limit scoreListTop:end_top scoreListAround:end_around
         ?acoustics armorStatus:?armorstatus autoDig:?autodig autoQuiver:?autoquiver autoOpen:?autoopen
         ?beginner mailEnabled:?biff bonesEnabled:?bones confirmTameAttack:?confirm darkRoom:?dark_room

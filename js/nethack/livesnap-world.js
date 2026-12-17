@@ -100,9 +100,6 @@ export function transferWorld(environment, saved, extensions) {
             if (!appearance || source === slot.key || (overlay.unidentifiedDescription ?? null) !== appearancePhrase(appearance))
                 invalidState('appearance for '+slot.key);
             obj.oc_descr_idx = appearance.cIndex;
-            obj.oc_color = enumIndex('color',overlay.color);
-            obj.oc_material = enumIndex('material',overlay.material);
-            obj.oc_tough = Number(Boolean(overlay.tough));
             if (named) {
                 obj.oc_prob = overlay.generationProbability;
                 if (obj.oc_prob !== overlay.generationProbability) invalidState('generation weight for '+slot.key);
@@ -118,14 +115,12 @@ export function transferWorld(environment, saved, extensions) {
             const desc = appearancePhrase(source);
             if (desc) overlay.unidentifiedDescription = desc;
             if (source !== slot) overlay.descriptionSource = source.key;
-            overlay.color = enumKey('color',obj.oc_color);
-            overlay.material = enumKey('material',obj.oc_material);
-            if (obj.oc_tough) overlay.tough = true;
             if (named) {
                 overlay.generationProbability = obj.oc_prob;
                 overlay.directionBehavior = directions[obj.oc_dir];
             }
         }
+        scalars(obj,overlay,'color:oc_color:color material:oc_material:material tough:?oc_tough',writing);
         if (!named) continue;
         const known = writing ? knowledge.objectTypeKnowledge[slot.key] : (knowledge.objectTypeKnowledge[slot.key]={});
         if (writing && slot.baseIndex != null && !(known.encountered && known.nameKnown))
@@ -240,11 +235,8 @@ export function transferWorld(environment, saved, extensions) {
         finalQuestAssigned:?got_final metNemesis:?met_nemesis nemesisKilled:?killed_nemesis
         fightingNemesis:?in_battle cheatingDetected:?cheater touchedArtifact:?touched_artifact
         offeredArtifact:?offered_artifact receivedThanks:?got_thanks leaderDead:?leader_is_dead
-        readinessRejections:not_ready goalVisits:made_goal`,writing);
-    for(const [key,field] of [['leaderGender','ldrgend'],['nemesisGender','nemgend'],['deityGender','godgend']]) {
-        if(writing) q[field]=enumIndex('gender',progress.quest[key]);
-        else progress.quest[key]=enumKey('gender',q[field]);
-    }
+        readinessRejections:not_ready goalVisits:made_goal
+        leaderGender:ldrgend:gender nemesisGender:nemgend:gender deityGender:godgend:gender`,writing);
     if(writing) q.leader_m_id=Number(progress.quest.leader?.split(':')[1]??0);
     else if(q.leader_m_id)progress.quest.leader='monster:'+q.leader_m_id;
     const tune=global('svt').tune;
@@ -279,10 +271,6 @@ export function transferWorld(environment, saved, extensions) {
     const dungeonFields=`entryLevelNumber:entry_lev reachedLevelNumber:dunlev_ureached levelCount:num_dunlevs
         ledgerStart:ledger_start depthStart:depth_start`;
     const dungeonFlags='?hellish mazeLike:?maze_like rogueLike:?rogue_like ?unconnected';
-    const alignment = (raw,wire) => {
-        if(writing) raw.align=enumIndex('alignmentMask',wire.alignment);
-        else wire.alignment=enumKey('alignmentMask',raw.align);
-    };
     const names = environment.dungeonKeys ?? [];
     const info=global('svl').level_info;
     if(writing) environment.levelAddresses=new Map();
@@ -303,7 +291,7 @@ export function transferWorld(environment, saved, extensions) {
                 info[ledger].flags=(level?.visited?1:0)|(level?.partExists&&id!==world.hero.level?4:0);
             }
         }
-        scalars(d,wire,dungeonFields,writing); scalars(d.flags,wire,dungeonFlags,writing); alignment(d.flags,wire);
+        scalars(d,wire,dungeonFields,writing); scalars(d.flags,wire,dungeonFlags+' alignment:align:alignmentMask',writing);
         for(const [key,field] of [['displayName','dname'],['prototype','proto'],['fillLevel','fill_lvl'],['themedRooms','themerms']]){
             if(writing)storeText(d[field],wire[key]); else wire[key]=decodeNativeText(text(d[field]));
         }
@@ -413,7 +401,8 @@ export function transferWorld(environment, saved, extensions) {
             wire.key=installed?.builders.get(proto+'.lua')?.level.id ?? proto;
             wire.bonesKey=readChar(level.boneid);wire.variantCount=level.rndlevs;
         }
-        scalars(level.flags,wire.flags,'?town '+dungeonFlags,writing);alignment(level.flags,wire);
+        scalars(level.flags,wire.flags,'?town '+dungeonFlags,writing);
+        scalars(level.flags,wire,'alignment:align:alignmentMask',writing);
         if(!writing){dungeon.specialLevels[id]=wire;dungeon.specialLevelOrder.push(id);}
     });
 
@@ -477,10 +466,7 @@ export function transferWorld(environment, saved, extensions) {
 const pets = new Map([['kitten','c'],['little dog','d'],['pony','h']]);
 export function transferPlayer(env,G,saved) {
     const flags=G('flags'), ident=G('svp'), pet=G('gp'), p=saved?.player ?? {};
-    for(const [key,field,group=key] of [['role','initrole'],['race','initrace'],['gender','female'],['initialGender','initgend','gender']]){
-        if(saved) flags[field]=enumIndex(group,p[key]);
-        else p[key]=enumKey(group,flags[field]);
-    }
+    scalars(flags,p,'role:initrole:role race:initrace:race gender:female:gender initialGender:initgend:gender',saved);
     if(saved){
         flags.initalign=enums.alignment.find(a=>a.key===p.alignment).cIndex;
         flags.pantheon=enumIndex('pantheon',saved.gameplayFlags.selectedPantheon);

@@ -20,7 +20,7 @@ const monBools = `?female invisible:?minvis invisibilityBlocked:?invis_blkd intr
         shopkeeper:?isshk minion:?isminion vaultGuard:?isgd priest:?ispriest wizard:?iswiz
         temporarilyLit:?mtemplit everSeen:?meverseen currentlySpotted:?mspotted wandExperienced:?mwandexp
         generatedWithLevel:?mgenmklev`;
-const monsterFields = `hitPoints:mhp maximumHitPoints:mhpmax level:m_lev alignmentValue:malign movement
+const monsterFields = `weaponPreference:weapon_check:weaponCheck hitPoints:mhp maximumHitPoints:mhpmax level:m_lev alignmentValue:malign movement
         specialCooldown:mspec_used eatingTurns:meating tameness:mtame fleeTurns:mfleetim blindTurns:mblinded
         frozenTurns:mfrozen lastMove:$mlstmv strategy:$mstrategy trapKnowledge:$mtrapseen
         intrinsicResistances:$mintrinsics extrinsicResistances:$mextrinsics
@@ -232,7 +232,7 @@ function objectState(env, c, row, placement, writing, commandContext) {
         }
         if (!writing && kind === 'corpse' && c.recharged) row.condition.onIce = true;
     } else if (kind === 'novel' || kind === 'spellbook study') {
-        if (writing) scalars(c,row,'studyCount:usecount',true); else if(c.usecount)row.studyCount=c.usecount;
+        scalars(c,row,'studyCount:usecount',writing,true);
         if (kind==='novel'){
             if(!writing && !toSpecies && corpsenm)row.novelIndex=corpsenm;
             stored=row.novelIndex??0;
@@ -324,9 +324,6 @@ function monsterExtra(env,c,row,writing,allocate,commandContext){
     function level(p,r,key){
         transferLevel(env,p,r,key,writing);
     }
-    function enumField(p,r,key,field,group){
-        if(writing)p[field]=typeIndex(env,group,r[key]);else r[key]=typeKey(env,group,p[field]);
-    }
     function room(p,field,r,key,bias=3){
         if(writing)p[field]=roomIndex(r[key],gameGlobals(env)('svr').rooms.length,key+' outside native room IDs')+bias;
         else r[key]='room:'+(p[field]-bias);
@@ -365,28 +362,25 @@ function monsterExtra(env,c,row,writing,allocate,commandContext){
             continue;
         }
         if(key==='bones'){
-            enumField(p,r,'role','role','role');enumField(p,r,'race','race','race');enumField(p,r,'species','mnum','monster');
-            const align=r.oldAlignment??={};enumField(p.oldalign,align,'type','type','alignment');
-            scalars(p.oldalign,align,'record abuse',writing);
-            scalars(p,r,'experienceLevelAtDeath:deathlevel luck ?female ?demigod ?crowned',writing);
+            if(writing)p.mnum=typeIndex(env,'monster',r.species);
+            else r.species=typeKey(env,'monster',p.mnum);
+            scalars(p.oldalign,r.oldAlignment??={},'record abuse type:type:alignment',writing);
+            scalars(p,r,'role:role:role race:race:race experienceLevelAtDeath:deathlevel luck ?female ?demigod ?crowned',writing);
             continue;
         }
         if(key==='minion'){
-            enumField(p,r,'alignment','min_align','alignment');
-            scalars(p,r,'?renegade',writing);continue;
+            scalars(p,r,'alignment:min_align:alignment ?renegade',writing);continue;
         }
         if(key==='priest'){
-            enumField(p,r,'shrineAlignment','shralign','alignment');
             room(p,'shroom',r,'shrineRoom');
             coord(writing,p.shrpos,r,'shrinePosition');level(p.shrlevel,r,'shrineLevel');
-            scalars(p,r,`cheapskateCount:cheapskate_count lastIntoneMove:$intone_time lastEnterMove:$enter_time
+            scalars(p,r,`shrineAlignment:shralign:alignment cheapskateCount:cheapskate_count lastIntoneMove:$intone_time lastEnterMove:$enter_time
         lastHostileMove:$hostile_time lastPeacefulMove:$peaceful_time`,writing);
             continue;
         }
-        enumField(p,r,'shopType','shoptype','roomType');
         room(p,'shoproom',r,'shopRoom');
         coord(writing,p.shk,r,'homePosition');coord(writing,p.shd,r,'doorPosition');level(p.shoplevel,r,'shopLevel');
-        scalars(p,r,`$robbed $credit $debit $loan ?following ?surcharge dismissKops:?dismiss_kops
+        scalars(p,r,`shopType:shoptype:roomType $robbed $credit $debit $loan ?following ?surcharge dismissKops:?dismiss_kops
         sequenceWasPeaceful:?seq_peaceful breakSequence:break_seq visitCount:visitct`,writing);
         for(const [name,f] of [['customerName','customer'],['shopkeeperName','shknam']]){
             const customer = name === 'customerName';
@@ -466,11 +460,10 @@ function monsterState(env, c, row, writing, chainKind='floor', commandContext) {
         if (!remnant) c.data = env.requireGlobal('mons') + c.mnum * env.ctypes.size('struct permonst');
         c.cham = row.originalShapechangerSpecies ? typeIndex(env,'monster',row.originalShapechangerSpecies) : -1;
         c.mspeed = index(speeds,row.speed); c.permspeed = index(speeds,row.intrinsicSpeed);
-        c.weapon_check = enumIndex('weaponCheck',row.weaponPreference);
     } else {
         Object.assign(row,{id:monId(c), species:typeKey(env,'monster',c.mnum), placement:monsterPlacement(chainKind, state, c.mhp),
             track:[],
-            speed:label(speeds,c.mspeed), intrinsicSpeed:label(speeds,c.permspeed), weaponPreference:enumKey('weaponCheck',c.weapon_check),
+            speed:label(speeds,c.mspeed), intrinsicSpeed:label(speeds,c.permspeed),
             appearance:{kind:'self',value:null}, wormState:{kind:'none'}, transitState:{}, statuses:{}, extra:{}});
         if (c.cham >= 0) row.originalShapechangerSpecies = typeKey(env,'monster',c.cham);
     }

@@ -166,24 +166,27 @@ export function writeRng(environment, saved) {
 }
 
 // Static wire key -> native field mappings. ? and ! mark flags defaulting to false and true, $ a decimal
-// string. Omit the wire key and colon when the two names are identical.
+// string. Omit the wire key and colon when the two names are identical. A third component names a ruleset enum.
 const mappings = new Map();
 export function scalarFields(mapping) {
     if (!mappings.has(mapping)) {
         mappings.set(mapping, mapping.split(/\s+/).map(pair => {
-            const [key, field = key] = pair.split(':');
+            const [key, field = key, group] = pair.split(':');
             const mode = field[0];
             const name = mode === '?' || mode === '!' || mode === '$' ? field.slice(1) : field;
-            return [key === field ? name : key, name, mode];
+            return [key === field ? name : key, name, mode, group];
         }));
     }
     return mappings.get(mapping);
 }
 
 export function scalars(c, out, mapping, writing, omitZero = false) {
-    for (const [key, field, mode] of scalarFields(mapping)) {
+    for (const [key, field, mode, group] of scalarFields(mapping)) {
         if (!(field in c)) throw Error('Missing NetHack field ' + field);
-        if (mode === '?' || mode === '!') {
+        if (group) {
+            if (writing) c[field] = omitZero && out[key] == null ? 0 : enumIndex(group, out[key]);
+            else if (!omitZero || c[field]) out[key] = enumKey(group, c[field]);
+        } else if (mode === '?' || mode === '!') {
             const fallback = mode === '!';
             if (writing) c[field] = Number(out[key] ?? fallback);
             else if (Boolean(c[field]) !== fallback) out[key] = !fallback;

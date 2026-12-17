@@ -1,5 +1,5 @@
 import { commandName, commandLookup } from './livesnap-options.js';
-import { snap, onMap, transferLevel, engravingTypes, scalars, coord, writeNumber, invalidState, portableText, encodeNativeText, enumIndex, enumKey, gameGlobals } from './livesnap-state.js';
+import { snap, onMap, transferLevel, engravingTypes, scalars, coord, writeNumber, invalidState, portableText, encodeNativeText, enumKey, gameGlobals } from './livesnap-state.js';
 import { traitMask, traitKeys, nativeTextBytes, typeIndex, typeKey } from './livesnap-entities.js';
 import { hungerCategories } from './livesnap-hero.js';
 
@@ -99,6 +99,8 @@ function transferContextFields(env,G,c,s,writing) {
         if(writing)writeNumber(node,field,id(row[key]),key);
         else if(node[field])row[key]='object:'+node[field];
     }
+    scalars(c,s,'runMode:run:commandRunMode',writing,true);
+    scalars(G('go'),s,'lastReportedBurden:oldcap:burden',writing,true);
     scalars(G('gd'),s,'unsafeWaitWarningCount:did_nothing_flag',writing,true);
     scalars(G('ga'),s,'unsafeSearchWarningCount:already_found_flag',writing,true);
     const a=c.achieveo, tracking=s.achievementTracking;
@@ -165,9 +167,7 @@ export function readContext(env, extensions = {}, history, dungeon, globalEntiti
         target.monsterAlignmentCacheMove=String(cached);
         if(selection.lev)target.monsterAlignmentCacheSpecialLevel='level:'+env.resolve('ledger_no')(selection.lev.dlevel.address);
     }
-    if(G('go').oldcap)out.lastReportedBurden=enumKey('burden',G('go').oldcap);
     if(env.savedMealHunger!==null)out.savedMealHungerCategory=hungerCategories[env.savedMealHunger];
-    if(c.run)out.runMode=enumKey('commandRunMode',c.run);
     if(c.current_fruit)out.currentFruit='fruit:'+c.current_fruit;
     if(c.startingpet_mid){
         out.startingPet='monster:'+c.startingpet_mid;
@@ -271,7 +271,7 @@ export function writeContext(env, global, entities, presentation) {
     lock.magic_key=Number(!!attempt?.magicKey);
     lock.picktyp=attempt?.method.kind==='picking'?typeIndex(env,'object',attempt.method.tool):
         Number(attempt?.method.force==='blade');
-    c.move=1;c.run=enumIndex('commandRunMode',s.runMode??'none');
+    c.move=1;
     c.current_fruit=id(s.currentFruit);c.startingpet_mid=id(s.startingPet);
     c.startingpet_typ=s.startingPetSpecies?typeIndex(env,'monster',s.startingPetSpecies):-1;
     if(s.jingle.includes('\0'))invalidState('jingle');
@@ -320,7 +320,6 @@ export function writeContext(env, global, entities, presentation) {
         const hero=G('u');
         [hero.tx,hero.ty]=s.rememberedTravelTarget;
     }
-    G('go').oldcap=enumIndex('burden',s.lastReportedBurden??'unencumbered');
     env.resolve('cmdq_clear')(1);
     const queue=env.repeatCommandEntries(), lookup=commandLookup(env);
     for(const entry of s.repeatCommand??[])queue.push(repeatEntry(env,entry,lookup));

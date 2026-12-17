@@ -11,13 +11,15 @@ const base = await load('base.livesnap.json');
     const { $defs } = await load('../state/livesnap.schema.json');
     const groups = [
         ['global','gameplayFlags',['vanquishedSort','lootLetterStyle','discoverySort','lootSort',
-            'menuInvertBehavior','previousMessageDisplay']],
+            'menuInvertBehavior','previousMessageDisplay','pickupBurden','selectedPantheon','menuStyle','runDisplayMode']],
+        ['global','commandContext',['lastReportedBurden','runMode']],
         ['presentation','displayOptions',['persistentInventoryMode','statusLines']],
         ['presentation','mapWindow',['coordinateDisplay','locationFilter','petHighlightAttribute']]
     ];
     const choices = groups.flatMap(([part,group,keys]) => keys.map(key => {
-        const field = $defs[group + (part === 'global' ? '' : 'Presentation')].properties[key];
-        return {part,group,key,values:field.enum ?? $defs['enum_'+key].enum, fallback:field.default};
+        const suffix = part === 'presentation' ? 'Presentation' : group === 'commandContext' ? 'State' : '';
+        const field = $defs[group + suffix].properties[key];
+        return {part,group,key,values:field.enum ?? $defs[field.$ref.split('/').at(-1)].enum, fallback:field.default};
     }));
     for (let i = 0; i < Math.max(...choices.map(c => c.values.length)); i++) {
         const record = structuredClone(base);
