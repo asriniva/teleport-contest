@@ -1,5 +1,52 @@
 ## Active Phase II profile and validation
 
+### Keeping alternating map scans available after Undo
+
+Workspace js/nethack/extension-callback-history.js retains up to 16
+flat scan samples per event instead of four. This replaces the earlier
+four-sample limit documented below. On a sequence of six different
+traversals, the old limit evicted every sample before reuse. A match
+at the middle call now selects which sample to try first. Sharing
+still compares every call in a run, including owner and result.
+The index uses a null-prototype dictionary, reserves 256 instead of
+160 bytes per event plus the name, and releases both lookup tables
+on overflow. The 4 MiB accounting limit is unchanged. The empty
+objects_at result shortcut and grouping share one method check.
+
+Workspace js/nethack/extensions.js uses one selection predicate for
+the catalogue, exported config and module installation. Initial and
+reconstructed scopes now share installation, playback verification
+when applicable, and capture of the reset point. Module order, public
+LiveSnap fields, C sources, build and dependencies are unchanged.
+
+In scripts/test-phase2-extensions.mjs two listeners now alternate
+forward, reverse and column traversal with a different state write
+each turn. With the code from 237225a4 this lost history at turn 276.
+The new version retained 1,500 turns and replayed the final six
+traversals and their exact state writes.
+
+On Node 25.6 Darwin arm64 a scratch Quendor listener varied its
+traversal of 1,659 squares across 360 redraws. After counted Undo,
+full Redo and another Undo it resumed with the expected private
+counter of 341. Hashes of all observations and the tip and branch
+exports matched 237225a4 in two interleaved pairs. Launches fell
+from three to one and callback budget overflows from three to zero.
+Branch and export wall times under concurrent test load fell from
+5.43–6.56 seconds to 118–162 ms. This custom test measures resumed
+play and export, outside the judge's timed counted Undo. Unrelated
+scans can require more comparisons. More than 16 patterns may still
+evict one another and exhausted histories can require native replay.
+
+Full Undo, LiveSnap, extension, relaunch, command retry, runtime
+metadata and worked example checks passed, plus 3,140 randomized
+actions across history limits 1, 3, 7 and 31, 28 branch checks and
+176 history revisits. Five traces from the inherited contest-patched
+Darwin C recorder, distinct from pristine upstream, matched 5,402
+observations with 60 history actions and 12 imports. The last checked
+public score was 84.53 at d192535d, down from 92.23 at bbab9a3c.
+No private failure is attributed to this workload. The separate
+public LiveSnap cloud discrepancy remains open.
+
 ### Sharing the movement backup table across LiveSnap and Undo
 
 In workspace js/nethack/livesnap-options.js, the LiveSnap exporter,

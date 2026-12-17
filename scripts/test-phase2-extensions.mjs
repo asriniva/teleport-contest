@@ -214,19 +214,23 @@ import { callbackArguments, callbackPlayback, createCallbackHistory } from '../j
     }
 }
 
-// Two listeners alternate traversal order within the same event and scan size.
+// Two listeners alternate forward, reverse and column scans of the same
+// map. A changing state write must not be shared with a prior turn.
 {
     const history = createCallbackHistory(), replay = callbackPlayback();
     for (let turn = 0; turn < 1500; turn++) {
         const entry = {key:'event:end_turn'}, owner = 'module' + turn % 2;
-        const square = i => String(turn & 2 ? 1658 - i : i);
+        const order = Math.floor(turn / 2) % 3;
+        const square = i => String(order === 2 ? i % 21 * 79 + Math.floor(i / 21) : order ? 1658 - i : i);
         history.begin(entry, {turn});
         for (let i = 0; i < 1659; i++) history.note(owner,'objects_at',square(i),[]);
+        history.note(owner,'set','turn',turn);
         history.end(entry);
         assert.ok(entry.callback, 'lost alternating scan at turn ' + turn);
-        if (turn < 1496) continue;
+        if (turn < 1494) continue;
         replay.start(entry);
         for (let i = 0; i < 1659; i++) assert.deepEqual(replay.consume(owner,'objects_at',square(i)),[]);
+        replay.consume(owner,'set','turn',turn);
         replay.finish();
     }
 }
