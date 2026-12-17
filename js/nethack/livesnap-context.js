@@ -199,18 +199,13 @@ export function readContext(env, extensions = {}, history, dungeon, globalEntiti
     }
     if(c.warntype.species)out.warningTarget.species=typeKey(env,'monster',c.warntype.speciesidx);
     if(c.novel.count)out.novel.passageIndices=Array.from(c.novel.pasg).slice(0,c.novel.count);
-    const queue=env.repeatCommandEntries()?.slice()??[];
-    for(let p=G('gc').command_queue[1];p;p=p.next)queue.push(p);
-    if(queue.length)out.repeatCommand=queue.map(p=>{
-        switch(p.typ){
-            case 0:return {kind:'key',character:String.fromCharCode(p.key&255)};
-            case 1:return {kind:'command',command:commandName(env,env.address(p.ec_entry))};
-            case 2:return {kind:'direction',direction:{dx:p.dirx,dy:p.diry,dz:p.dirz}};
-            case 3:return {kind:'user input'};
-            case 4:return {kind:'integer',value:p.intval};
-            default:throw Error('Unknown repeat command entry '+p.typ);
-        }
-    });
+    let queue=env.repeatCommandEntries();
+    // Peeking materializes the entire queue as native nodes until cmdq_clear.
+    if(!queue){
+        queue=[];
+        for(let p=G('gc').command_queue[1];p;p=p.next)queue.push(p);
+    }
+    if(queue.length)out.repeatCommand=queue.map(entry=>repeatEntry(env,entry));
     // Base level generation resets these flags. Live module callbacks can reuse them.
     if(env.extensions?.installed?.identities.modules.length){
         const initialized=Boolean(env.memory.HEAPU8[env.requireGlobal('sp_lev.splev_init_present')]);
@@ -326,22 +321,25 @@ export function writeContext(env, global, entities, presentation) {
         [hero.tx,hero.ty]=s.rememberedTravelTarget;
     }
     G('go').oldcap=enumIndex('burden',s.lastReportedBurden??'unencumbered');
-    const call=(name,...args)=>env.resolve(name)(...args);
-    call('cmdq_clear',1);
-    const lookup=commandLookup(env);
-    for(const entry of s.repeatCommand??[]){
-        switch(entry.kind){
-        case 'key':call('cmdq_add_key',1,entry.character.charCodeAt(0));break;
-        case 'direction':call('cmdq_add_dir',1,entry.direction.dx,entry.direction.dy,entry.direction.dz);break;
-        case 'user input':call('cmdq_add_userinput',1);break;
-        case 'integer':call('cmdq_add_int',1,entry.value);break;
-        case 'command':{
-            const addr=lookup(entry.command)?.at;
-            if(!addr)throw Error('Unknown repeat command '+entry.command);
-            // "name" and "call" share a function, but cmd_before receives the entry's name.
-            env.repeatCommandEntries().push({typ:1,ec_entry:addr});break;
-        }
-        default:throw Error('Unknown repeat-command kind '+entry.kind);
-        }
+    env.resolve('cmdq_clear')(1);
+    const queue=env.repeatCommandEntries(), lookup=commandLookup(env);
+    for(const entry of s.repeatCommand??[])queue.push(repeatEntry(env,entry,lookup));
+}
+
+// Native CMDQ order. A lookup converts validated wire entries to the command
+// adapter's private queue. Preserve the exact alias even for shared functions.
+const repeatKinds=['key','command','direction','user input','integer'];
+function repeatEntry(env,entry,lookup) {
+    const typ=lookup?repeatKinds.indexOf(entry.kind):entry.typ, kind=repeatKinds[typ];
+    switch(kind){
+    case 'key':return lookup ? {typ,key:entry.character.charCodeAt(0)<<24>>24}
+        : {kind,character:String.fromCharCode(entry.key&255)};
+    case 'command':return lookup ? {typ,ec_entry:lookup(entry.command)?.at??invalidState('repeat command')}
+        : {kind,command:commandName(env,env.address(entry.ec_entry))};
+    case 'direction':return lookup ? {typ,dirx:entry.direction.dx,diry:entry.direction.dy,dirz:entry.direction.dz}
+        : {kind,direction:{dx:entry.dirx,dy:entry.diry,dz:entry.dirz}};
+    case 'user input':return lookup ? {typ} : {kind};
+    case 'integer':return lookup ? {typ,intval:entry.value} : {kind,value:entry.intval};
+    default:invalidState('repeat command kind');
     }
 }

@@ -1,5 +1,35 @@
 ## Active Phase II profile and validation
 
+### Sharing repeat command conversion across LiveSnap and Undo
+
+The workspace port in js/nethack/livesnap-context.js now translates
+each of the five CMDQ variants in both directions in repeatEntry. After
+cmdq_clear, import fills the adapter's own command array directly.
+It previously dispatched separate native enqueue calls except for
+named commands. Wire key bytes become signed eight-bit values, named
+entries keep their exact table addresses even for aliases, and the
+existing validator still bounds integers and direction components.
+Export reads the array without cloning it or walks the linked nodes if
+a peek materialized the queue. This assumes the command adapter's
+existing exclusive ownership between array and linked forms. Unknown
+command names now give a generic invalid repeat command error. No wire,
+C, dependency, build or terminal changes.
+
+scripts/test-phase2-livesnap-command-bindings.mjs now exercises all
+five variants together with swapped Y/Z, high key and signed limits,
+aliases and Undo. A scratch test imported a 60,000-entry queue three
+times before and after, checking export and Undo. Timings were close
+and do not establish a speed improvement. A separate Base and Quendor
+run compared 52 fresh imports with ongoing sessions through Ctrl-A,
+Undo, Redo, Undo and a new search. These local checks do not establish
+the cause of the public Undo decline or fix cloud vision on import.
+
+The worked example, command bindings, Undo, command retry, LiveSnap
+and metadata checks passed. Five recordings from the inherited
+contest-patched Darwin build, distinct from pristine upstream C,
+matched 5,402 observations with 60 history actions and 12 fresh
+imports. Branch and revisit checks passed 28 and 176 cases respectively.
+
 ### Sharing artifact lookup during LiveSnap and Undo
 
 In the workspace port, js/nethack/livesnap-world.js now derives the
