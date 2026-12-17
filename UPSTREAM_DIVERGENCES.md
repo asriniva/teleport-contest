@@ -1,5 +1,31 @@
 ## Active Phase II profile and validation
 
+### Sharing artifact lookup during LiveSnap and Undo
+
+In the workspace port, js/nethack/livesnap-world.js now derives the
+discovery table length from the same artifact list used for flags.
+The table uses typeIndex and typeKey from js/nethack/livesnap-entities.js
+for both stock and module entries. Object restoration uses the same
+lookup while retaining the module identity association. Duplicate and
+oversized discovery orders now report the same invalid-order error.
+The order on the wire and native zero padding are unchanged. No C,
+dependency, build, launch or history policy changes.
+
+scripts/test-phase2-livesnap.mjs loads full reversed discovery tables
+with 33 Base and 34 Quendor entries, including the added egg artifact.
+Both preserved discovery order after import, search, Undo and Redo
+before and after this cleanup. The worked example, LiveSnap, Undo,
+command retry, extension objects and metadata inventory passed. Five
+traces from the inherited contest-patched Darwin recorder, distinct
+from pristine upstream C, matched 5,402 observations with 60 history
+actions and 12 fresh imports. Base and Quendor passed 28 branch
+comparisons and 176 history revisits. Separate local runs covered
+3,240 actions with short histories across vi, swapped Y/Z, keypad
+and PC-compatible phone layouts. Those runs compared navigation to
+the original boundaries and checked conduct and repeated saves at
+five-action intervals. They do not establish judge performance or
+the cause of the public decline. The two-cloud import issue remains.
+
 ### Restoring long game logs at import and on Undo
 
 In this workspace port, js/nethack/livesnap-presentation.js now clears

@@ -1,4 +1,5 @@
 // World tables which remain mutable after NetHack initializes its ruleset.
+import { typeIndex, typeKey } from './livesnap-entities.js';
 import { readCemetery, writeCemetery } from './livesnap-level.js';
 import { roomIndex, writeList, recordViews, snap, defs, distinct, nativeSpelling, portableText, scalars, gameGlobals, scalarFields, invalid, invalidState, enums, objectTypes, enumKey, enumIndex, decodeNativeText, encodeNativeText, nativeLevel } from './livesnap-state.js';
 
@@ -173,20 +174,21 @@ export function transferWorld(environment, saved, extensions) {
     transferVitality(environment,svm.mvitals,progress,knowledge,writing);
     const origins='?gift ?wish ?named viaDip:?viadip levelDefined:?lvldef ?bones randomlyGenerated:?rndm';
     const artifactFlags='?exists ?found '+origins, originKeys=scalarFields(origins).map(([key])=>key);
-    const artBase=requireGlobal('artiexist'), artDiscovery=views.array('short',requireGlobal('artidisco'),enums.artifact.length+(types?.artifact.length??0));
-    for(const art of types ? [...enums.artifact,...types.artifact] : enums.artifact) {
+    const artifacts=types ? [...enums.artifact,...types.artifact] : enums.artifact;
+    const artBase=requireGlobal('artiexist');
+    for(const art of artifacts) {
         const info=row('struct arti_info',artBase,art.cIndex);
         const wire=writing?progress.artifacts[art.key]:(progress.artifacts[art.key]={});
         if (writing && originKeys.filter(key=>wire[key]).length>1) throw Error('Conflicting Livesnap artifact origins for '+art.key);
         scalars(info,wire,artifactFlags,writing);
     }
-    if(writing && !distinct(progress.artifactDiscoveryOrder??[]))
-        throw Error('Duplicate Livesnap artifact discovery');
-    if(writing && progress.artifactDiscoveryOrder?.length>artDiscovery.length)invalidState('artifact discovery count');
-    if(writing)for(let i=0;i<artDiscovery.length;i++)artDiscovery[i]=progress.artifactDiscoveryOrder?.[i]?
-        (environment.extensionTypes?.find('artifact',progress.artifactDiscoveryOrder[i])?.cIndex ?? enumIndex('artifact',progress.artifactDiscoveryOrder[i])):0;
-    else for(let i=0;i<artDiscovery.length && artDiscovery[i];i++)
-        (progress.artifactDiscoveryOrder??=[]).push(environment.extensionTypes?.find('artifact',artDiscovery[i])?.key ?? enumKey('artifact',artDiscovery[i]));
+    const discovery=views.array('short',requireGlobal('artidisco'),artifacts.length);
+    if(writing){
+        const order=progress.artifactDiscoveryOrder??[];
+        if(!distinct(order) || order.length>discovery.length)invalidState('artifact discovery order');
+        for(let i=0;i<discovery.length;i++)discovery[i]=i<order.length?typeIndex(environment,'artifact',order[i]):0;
+    }else for(let i=0;i<discovery.length && discovery[i];i++)
+        (progress.artifactDiscoveryOrder??=[]).push(typeKey(environment,'artifact',discovery[i]));
     const killer=global('svk').killer, formats=defs.delayedKiller.properties.format.enum;
     function transferKiller(raw, entry, key) {
         if (writing) {

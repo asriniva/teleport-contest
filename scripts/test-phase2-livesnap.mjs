@@ -2811,6 +2811,19 @@ for (const damage of [
 // An imported landmark changes the native map display at its square while
 // preserving the underlying memory glyph. Exercise the normal public adapter.
 const quendor = await load('quendor.livesnap.json');
+// A full discovery table has no trailing zero, including the added egg artifact.
+for (const source of [base, quendor]) {
+    const record = structuredClone(source), progress = record.game.parts.global.progress;
+    const order = progress.artifactDiscoveryOrder = Object.keys(progress.artifacts).reverse();
+    const {session} = await importLivesnap(record);
+    try {
+        for (const command of ['', 's', '\x1a', '#redo\n']) {
+            for (const key of command) await session.step(key);
+            const saved = await session.exportLivesnap();
+            assert.deepEqual(saved.game.parts.global.progress.artifactDiscoveryOrder, order);
+        }
+    } finally { await session.close(); }
+}
 // A limbo monster retains its migration origin even on an inactive level.
 for (const source of [base, quendor]) {
     const record = structuredClone(source), level = record.game.parts['level:1'];

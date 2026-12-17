@@ -120,11 +120,8 @@ function objectState(env, c, row, placement, writing, commandContext) {
         if (letter === 0 || letter > 255) unsupported('inventory letter');
         c.invlet = letter || 0;
         c.how_lost = index(losses, row.lossReason);
-        if (row.artifact?.startsWith('mod:')) {
-            c.oartifact=env.extensionTypes.find('artifact',row.artifact).cIndex;
-            ext.setEntityType('artifact',c.o_id,row.artifact);
-        }
-        else c.oartifact = row.artifact ? enumIndex('artifact',row.artifact) : 0;
+        c.oartifact = row.artifact ? typeIndex(env,'artifact',row.artifact) : 0;
+        if (row.artifact?.startsWith('mod:')) ext.setEntityType('artifact',c.o_id,row.artifact);
         [c.ox,c.oy] = row.position ?? [0,0];
         if (row.propertiesMask !== '0') unsupported('object properties');
         const extra=row.extra;
