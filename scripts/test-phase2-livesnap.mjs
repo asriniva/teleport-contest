@@ -3084,6 +3084,16 @@ try {
     assert.equal((await game.exportLivesnap()).game.parts.global.hero.conduct.reserved1,0);
 } finally { await cancelledTutorial.session.close(); }
 const suspended=tutorialRecord.game.parts.global.tutorial.suspension;
+for (const changes of [{position:[0,3]}, {position:[80,3]}, {level:tutorialRecord.game.manifest.currentLevel}, {level:'level:2'}]) {
+    const record=structuredClone(tutorialRecord);
+    Object.assign(record.game.parts.global.tutorial.suspension.hero,changes);
+    await assert.rejects(importLivesnap(record), /suspended hero location/);
+}
+{
+    const record=structuredClone(tutorialRecord);
+    delete record.game.parts.global.tutorial.suspension.hero.equipment.primaryWeapon;
+    await assert.rejects(importLivesnap(record), /hero equipment/);
+}
 const undiscovered = structuredClone(tutorialRecord);
 delete undiscovered.game.parts.global.tutorial.suspension.objectDiscoveries;
 const blank = await importLivesnap(undiscovered);

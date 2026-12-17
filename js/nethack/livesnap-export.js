@@ -132,7 +132,7 @@ export function serializeLivesnap(program,config,{inputSequence=0,screen,omitIna
         if (overrides.length) extensions[snap.wizardOptions] = Object.fromEntries(overrides);
     }
     if (overviewFallbacks.length) global.extensions[snap.overviewFallback] = {levels:overviewFallbacks.sort()};
-    const suspension=transferTutorialSuspension(env);
+    const suspension=transferTutorialSuspension(env,undefined,data);
     const hungerWarningCompleted=transferTutorialWarning(env);
     if(suspension || hungerWarningCompleted)global.tutorial={hungerWarningCompleted,suspension};
     const batches=[queues,...[...parts.values()].filter(p=>p.levelId!==levelId)

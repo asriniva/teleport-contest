@@ -16,8 +16,8 @@ const {objectWornMask, monsterAggregateFlags} = ruleset.bitsets;
 const objectMask = BigInt(objectWornMask.allowedMask);
 const maskFor = names => objectWornMask.flags.reduce((mask, flag) =>
     names.includes(flag.key) ? mask | BigInt(flag.value) : mask, 0n);
-const heroSlots = Object.entries(ruleset.bitsets.heroEquipmentSlots).map(([slot,names]) => [slot,maskFor(names)]);
-const heroMask = heroSlots.reduce((mask,[,bits]) => mask | bits, 0n);
+const heroSlots = new Map(Object.entries(ruleset.bitsets.heroEquipmentSlots).map(([slot,names]) => [maskFor(names),slot]));
+const heroMask = [...heroSlots.keys()].reduce((mask,bits) => mask | bits, 0n);
 const ballBit = maskFor(ruleset.bitsets.punishmentSlots.ball), chainBit = maskFor(ruleset.bitsets.punishmentSlots.chain);
 const punishmentMask = ballBit | chainBit;
 const weaponBit = maskFor(['primary weapon']), monsterMask = maskFor(monsterAggregateFlags);
@@ -44,21 +44,26 @@ function validateHero(hero, parts, travel) {
     if (Boolean(pending) !== (hero.destinationLevel != null)) invalid('hero transition destination');
     if (Boolean(travel) !== (hero.travelTarget != null)) invalid('hero travel target');
     if (Math.abs(hero.corridorTurnBias) > 2) invalid('corridor turn bias');
-    const expected = new Map();
-    if (hero.equipment.armor && hero.equipment.skin) throw TypeError('Competing Livesnap hero equipment for body armor');
-    for (const [slot,bits] of heroSlots) {
-        const ref = hero.equipment[slot];
-        if (!ref) continue;
-        const id = ref.$ref.split('/').at(-1);
-        if (expected.has(id)) throw TypeError('Multiple Livesnap hero equipment slots for '+id);
-        expected.set(id,bits);
+    const expected = equipmentFor(hero.inventory,objects);
+    for (const slot of heroSlots.values())
+        if (hero.equipment[slot]?.$ref !== expected[slot]?.$ref) invalid('hero equipment for '+slot);
+}
+
+// The tutorial retains only the worn bits. Both heroes use the same slot rules.
+export function equipmentFor(inventory,objects) {
+    const equipment = {};
+    let used = 0n;
+    for (const id of inventory ?? []) {
+        if (!objects?.[id]) invalid('inventory object '+id);
+        const mask = BigInt(objects[id].wornMask) & equipmentMask;
+        if (!mask) continue;
+        const slot = heroSlots.get(mask);
+        if (!slot) invalid('hero equipment mask for '+id);
+        if (used & mask) throw TypeError('Competing Livesnap hero equipment for '+slot);
+        used |= mask;
+        equipment[slot] = {$ref:'#/entities/objects/'+id};
     }
-    for (const id of hero.inventory ?? []) {
-        if (!objects?.[id] || (BigInt(objects[id].wornMask) & equipmentMask) !== (expected.get(id) ?? 0n))
-            throw TypeError('Inconsistent Livesnap hero equipment for '+id);
-        expected.delete(id);
-    }
-    if (expected.size) throw TypeError('Livesnap hero equipment outside inventory');
+    return equipment;
 }
 
 const jsonType=value=>value===null?'null':Array.isArray(value)?'array':typeof value;
@@ -250,7 +255,13 @@ export function validateReferences(manifest,parts) {
     for (const memory of Object.values(global.knowledge.levelOverview ?? {})) validateCemetery(memory.finalRestingPlaces);
     validateBoundaryStreams(global.rng.boundaryReseeding);
     validateHero(global.hero, parts, global.commandContext.travel);
-    if (global.tutorial?.suspension) validateHero(global.tutorial.suspension.hero, parts, false);
+    const suspended = global.tutorial?.suspension?.hero;
+    if (suspended) {
+        const level = parts[suspended.level];
+        if (!level || level.identity.dungeon === global.dungeon.tutorialDungeon || !onMap(suspended.position))
+            invalid('suspended hero location');
+        validateHero(suspended, parts, false);
+    }
     const punishment = global.hero.punishment, attached = new Set();
     if (Boolean(punishment.ball) !== Boolean(punishment.chain)) throw TypeError('Incomplete Livesnap punishment');
     for (const [slot,type,bit] of [['ball','heavy iron ball',ballBit],['chain','iron chain',chainBit]]) {

@@ -612,7 +612,7 @@ export function readEntities(env, levelId, {levelOnly=false,emptyEntityExtras}={
         }
         return nodes.map(objId);
     }
-    if(!levelOnly && globals('gg').gmst_invent) objects(globals('gg').gmst_invent,{kind:'free'},globalEntities);
+    const suspendedInventory = levelOnly ? [] : objects(globals('gg').gmst_invent,{kind:'free'},globalEntities);
     if (!levelOnly) for (const name of ['uball','uchain']) {
         const piece=views.record('struct obj',env.transport.pointer(env.requireGlobal(name)));
         if (piece && piece.where===0 && !seenObjects.has(objId(piece))) objects(piece,{kind:'free'},globalEntities);
@@ -685,7 +685,7 @@ export function readEntities(env, levelId, {levelOnly=false,emptyEntityExtras}={
         const head = level.objects[x][y];
         if (head) (levelOrdering.piles ??= []).push({at:[x,y],objects:chain(head,o=>o.v.v_nexthere).map(objId)});
     }
-    return {inventory,equipment,globalEntities,globalOrdering,levelEntities,levelOrdering,billObjects,billRecords,engravingStylus,trapSetting};
+    return {inventory,suspendedInventory,equipment,globalEntities,globalOrdering,levelEntities,levelOrdering,billObjects,billRecords,engravingStylus,trapSetting};
 
 }
 
@@ -815,7 +815,6 @@ export function writeEntities(env, saved, levelPart) {
     for (const [slot,name] of Object.entries(equipmentSlots)) {
         const ref = global.hero.equipment[slot];
         const id = ref?.$ref?.split('/').pop();
-        if (ref && !global.hero.inventory.includes(id)) throw Error('Equipment not in inventory ' + slot);
         env.transport.storePointer(env.requireGlobal(name), id ? env.address(lookup(objects,id)) : 0);
     }
     globals('gu').unweapon = Number(!!global.hero.equipment.showBashingReminder);
