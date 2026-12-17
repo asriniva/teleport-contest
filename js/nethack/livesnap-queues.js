@@ -22,7 +22,8 @@ export function collectTimers(global,batches) {
 
 // A level file has its own lists. Global targets share the current level's
 // lists, in wire order even when deadlines or native timer IDs coincide.
-export function validateQueues(global, levels, currentLevel) {
+export function validateQueues(parts, levels, currentLevel) {
+    const {global}=parts;
     const batches=new Map(levels.map(level=>[level.levelId,{timers:[],lights:[],billObjects:[],billRecords:{}}]));
     let previousLedger=0;
     function batch(part,kind) {
@@ -32,9 +33,8 @@ export function validateQueues(global, levels, currentLevel) {
         previousLedger=ledger;
         return batches.get(id);
     }
-    const timers=global.entities.timers??{}, queue=global.scheduler.timerQueue??[];
+    const timers=global.entities.timers??{};
     const remaining=new Set(Object.keys(timers)), counts=new Map();
-    const owners=new Map(levels.map(level=>[level.levelId,level]));
     // Bill objects have global IDs but travel with their shopkeeper's level file.
     const billed=new Map(), active=batches.get(currentLevel);
     function assign(id,target){
@@ -44,7 +44,7 @@ export function validateQueues(global, levels, currentLevel) {
     }
     for(const id of global.ordering.billObjects??[]){
         const level=global.entities.objects[id].placement.shopkeeper.$ref.split('#')[0];
-        const target=batch(owners.get(level),'shop bill');
+        const target=batch(parts[level],'shop bill');
         target.billObjects.push(id);
         assign(id,target);
     }
@@ -57,7 +57,7 @@ export function validateQueues(global, levels, currentLevel) {
         || !Object.keys(aliases).length || Object.keys(aliases).some(id=>!remaining.has(id))))
         invalid('timer identity aliases');
     let candidate=maxTimerId;
-    for(const id of queue){
+    for(const id of global.scheduler.timerQueue??[]){
         const timer=timers[id];
         if(!remaining.delete(id) || timer.id!==id || !/^timer:(0|[1-9]\d*)$/.test(id) || BigInt(id.slice(6))>maxTimerId)
             invalid('timer identity or queue entry '+id);
@@ -74,33 +74,36 @@ export function validateQueues(global, levels, currentLevel) {
         let owner;
         if(timer.kind==='object'){
             const [scope,objectId]=timer.target.$ref?.split('#/entities/objects/')??[];
-            owner=!scope || scope==='global' ? global : owners.get(scope);
+            owner=parts[scope||'global'];
             const object=owner?.entities.objects?.[objectId];
             if(!object || object.placement.kind==='deleted')invalid('timer object for '+id);
             counts.set(object,(counts.get(object)??0)+1);
         }else{
-            owner=owners.get(timer.target.level);
-            if(!owner)invalid('timer level for '+id);
+            owner=parts[timer.target.level];
+            if(!batches.has(timer.target.level))invalid('timer level for '+id);
         }
         batch(owner,'timer').timers.push(aliases?.[id]?{...timer,id:aliases[id]}:timer);
     }
     if(remaining.size)invalid('timer missing from queue');
-    for(const part of [global,...levels])
+    const lights=new Map();
+    for(const part of [global,...levels]){
+        lights.set(part,new Set());
         for(const object of Object.values(part.entities.objects??{})){
             if((object.timersAttached??0)!==(counts.get(object)??0))
                 invalid('timer count for '+object.id);
             if(part===global)(billed.get(object.id)??active).billRecords[object.id]=object;
         }
-
-    const seen=new Set(), localOrders=new Map();
+    }
     previousLedger=0;
     for(const ref of global.ordering.lightSources??[]){
         const [scope,id]=ref.$ref.split('#/entities/lightSources/');
-        const part=scope ? owners.get(scope) : global, light=part?.entities.lightSources?.[id];
-        if(!light || light.id!==id || seen.has(light))
+        const part=parts[scope||'global'], light=part?.entities.lightSources?.[id];
+        const seen=lights.get(part);
+        if(!light || light.id!==id || seen.has(id))
             invalid('light directory entry '+ref.$ref);
         if(light.radius>lightAbi.layout.MAX_RADIUS)invalid('light radius for '+id);
-        seen.add(light);
+        if(part!==global && part.ordering.lightSources?.[seen.size]!==id)invalid('local light order');
+        seen.add(id);
         if(light.heroAttached){
             if(part!==global || light.target || id!=='light:hero')invalid('hero light '+id);
         }else{
@@ -110,34 +113,37 @@ export function validateQueues(global, levels, currentLevel) {
                 invalid('light target for '+id);
         }
         batch(part,'light').lights.push(ref);
-        if(part!==global){
-            const i=localOrders.get(part)??0;
-            if(part.ordering.lightSources?.[i]!==id)invalid('local light order');
-            localOrders.set(part,i+1);
-        }
     }
-    for(const part of [global,...levels]){
-        if(Object.values(part.entities.lightSources??{}).some(light=>!seen.has(light)) ||
-            (part!==global && (part.ordering.lightSources?.length??0)!==(localOrders.get(part)??0)))
+    for(const [part,seen] of lights){
+        if(Object.keys(part.entities.lightSources??{}).length!==seen.size ||
+            (part!==global && (part.ordering.lightSources?.length??0)!==seen.size))
             invalid('light directory membership');
     }
     return batches;
 }
 
-// The active lights are rebuilt in their saved order. A blind hero can move
-// before vision updates a light's cached position and visibility flags.
+// Private Undo only. A cloud outside sight can change the blockers without
+// updating the current view. Copy its active rows and bounds, never pointers.
 export function undoLightState(env, saved) {
     const fields = [];
-    let index = 0;
-    for (let p = gameGlobals(env)('gl').light_base; p; p = p.next) {
-        if (saved === undefined) fields.push(p.x, p.y, p.flags);
-        else {
-            if (index + 3 > saved.length) throw Error('Undo checkpoint light count changed');
-            p.x = saved[index++]; p.y = saved[index++]; p.flags = saved[index++];
-        }
+    const G=gameGlobals(env), v=G('gv'), {view,buffer}=env.memory;
+    const first=view.getBigUint64(Number(v.viz_array),true);
+    let i=0;
+    // Pack the contiguous 80-byte rows in the same units as the light fields.
+    for(const [address,n] of [[first,80*21/2],[v.viz_rmin,21],[v.viz_rmax,21]]){
+        const part=new Int16Array(buffer,Number(address),n);
+        if(saved)part.set(saved.subarray(i,i+n));
+        else fields.push(...part);
+        i+=n;
     }
-    if (saved === undefined) return Int16Array.from(fields);
-    if (index !== saved.length) throw Error('Undo checkpoint light count changed');
+    if(saved)v.vision_full_recalc=saved[i++];
+    else fields.push(v.vision_full_recalc);
+    for(let p=G('gl').light_base;p;p=p.next){
+        if(saved){p.x=saved[i++];p.y=saved[i++];p.flags=saved[i++];}
+        else fields.push(p.x,p.y,p.flags);
+    }
+    if(!saved)return Int16Array.from(fields);
+    if(i!==saved.length)throw Error('Undo checkpoint light count changed');
 }
 
 export function readQueues(env,levelId,data,levelOnly) {

@@ -1,5 +1,45 @@
 ## Active Phase II profile and validation
 
+### Retaining visibility in private Undo checkpoints
+
+Workspace phase2-adapter.mjs now permits a private replay checkpoint
+while a visible region is active. This replaces the cloud exclusion
+described below. In js/nethack/livesnap-queues.js, undoLightState
+copies the active 80 by 21 visibility plane, its per-row limits and
+the pending recalculation flag alongside light positions and flags.
+A new blocker outside sight need not immediately change the active
+view. Reconstructing that view from the final terrain could reveal a
+cloud one move early. The private copy uses 1,766 additional bytes per
+checkpoint within the existing budget. It relies on this build's
+contiguous byte rows and 16-bit coordinate bounds. Restore resolves
+the new runtime's pointers. Public saves still omit the visibility
+cache and the public two-cloud discrepancy remains open.
+
+Workspace js/nethack/livesnap-import.js shares the checked part
+directory with queue validation, reuses the current level ID and
+global records and limits schema caching to private replay levels.
+The queue reader tracks unique light IDs per part and uses their
+count to verify local order and membership. The fields declaration
+moved from line 130 to 128 in the runtime metadata inventory under
+docs/runtime-environment. No C, dependency or build changes.
+
+On Node 25.6 Darwin arm64, 11 variants of a two-level detour after
+gas cloud creation matched uninterrupted play through subsequent
+search, redraw and movement, including the expected branch conduct
+in the final save. In a separate three-run comparison with 100 prior
+redraws, median wall time for counted Undo through the first search
+fell from 793 to 549 ms. Observations and re-exported saves matched
+byte for byte. The short route showed little timing change. This
+measures resumed play as well as Undo and does not predict the
+judge's Undo-only timing or explain its previous score decrease.
+
+Full Undo, LiveSnap, command retry, metadata inventory and worked
+example checks passed, along with 28 branches and 176 history checks.
+Five traces from the inherited contest-patched Darwin C recorder,
+distinct from pristine upstream, matched 5,402 observations with
+60 history actions and 12 fresh imports. The last checked published
+grade was 84.53 at d192535d, down from 92.23 at bbab9a3c.
+
 ### Keeping timers in native order through level changes
 
 Workspace js/nethack/livesnap-queues.js now keeps one ordered array

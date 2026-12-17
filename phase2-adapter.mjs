@@ -339,9 +339,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         // checkpoints in descending input order within the shared size budget.
         try {
             // Portable saves omit host files. Keep the persistent game files alongside the record.
-            // Live clouds can block sight without triggering a full vision recalculation.
-            // Replaying their creation preserves the visibility used by the next move.
-            if (env.changedExternalFile || env.resolve('any_visible_region')()) return;
+            if (env.changedExternalFile) return;
             const optionsFile = env.changedOptionsFile ? env.filesystem.snapshotFile(env.changedOptionsFile) : undefined;
             const disk = tip.files ?? snapshotFiles();
             const snapshot = exporting ?? capturePoint(tip);
