@@ -558,6 +558,23 @@ async function navigate(session, keys) {
     for (const key of keys) result = await session.step(key);
     return result;
 }
+// The first map cursor tip invokes Lua after a long stretch of native checkpoints.
+{
+    const {session} = await importLivesnap(baseRecord);
+    try {
+        const before = await navigate(session, '\x12'.repeat(84));
+        const after = await navigate(session, ';  \x1b');
+        assert.equal(after.phase,'command');
+        restored(await navigate(session,'1'+ctrlZ),before);
+        restored(await navigate(session,'#redo\n'),after);
+        const tips = async () => (await session.exportLivesnap()).game.parts.global.commandContext.tipsShown;
+        assert.equal(await tips(),'8');
+        restored(await session.step(ctrlZ),before);
+        assert.equal(await tips(),'0');
+        await session.step('s');
+        assert.equal(await tips(),'0');
+    } finally { await session.close(); }
+}
 // Partial and full Redo across multiple departures must match the uncached save from direct play.
 for (const [record, padding] of [[quendor,'\x12'], [baseRecord,'#foo\n']]) {
     async function crossing(rewind) {

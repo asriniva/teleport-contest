@@ -1,5 +1,39 @@
 ## Active Phase II profile and validation
 
+### Checkpoint before the first map cursor tip
+
+In the workspace phase2-adapter.mjs, Base periodic capture now treats
+glance and travel bindings as early checkpoint candidates when tips
+are enabled and TIP_GETPOS is still clear. The tip runs Lua and clears
+the native history checkpoints. The existing spacing and size limits
+still apply. The command can take longer and a retained private save
+can be displaced even when the command never shows a tip. No new
+trigger for the whatis menu, counted commands or module games.
+
+Only the periodic caller supplies a key. Rewinding a native checkpoint
+and restarting from a parked command now create their read checks with
+the same helper. Replay and export use the same command, frame and RNG
+comparison, including explicit prompt flags. Historical RNG suppression
+uses the same offset predicate as read verification. The new check in
+scripts/test-phase2-undo.mjs revisits the tip after 84 redraws, restores
+and redoes it, then verifies the saved tip bits through a branch.
+
+Compared with d0f4c6d4, eight imported Base probes and five new games
+including rebound keys matched observation and save digests. In an
+isolated Node 25 run after 251 redraws, farlook then counted Undo and
+Redo took 7 + 662 ms before and 14 + 349 ms after. Travel took 7 + 693
+and 13 + 366 ms. These are local single-run timings for the command
+and combined navigation, not the judge's scored workload.
+
+The worked example, Undo, command retry, LiveSnap, metadata inventory,
+2,720 randomized history operations, 28 branch cases and 176 revisits
+passed. Five inherited contest-patched Darwin C recordings matched
+5,402 screen, RNG and animation observations with 60 JS history actions
+and 12 fresh imports. No changes to pristine C, recorder, kit, public
+format, dependencies or defaults. The latest public grade checked was
+81.64/100 on e95f2159, down from 84.53 on d192535d. Weighted delta
+remains above the full-credit cap.
+
 ### Simplify signed terminal fields and pointer calculations
 
 In js/nethack/bindings/wintty.js the workspace now uses the existing

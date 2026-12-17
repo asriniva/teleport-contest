@@ -311,11 +311,10 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         const interval = knownSelection ? 256 : 128, store = moduleScope.installed;
         // Both a rewound leave hook and a verified replay can stop at the fork.
         const fork = branchStart === nextKey;
-        const periodicCheck = !exporting && !leaving && !fork;
+        // Only a periodic check at the command prompt supplies the next key.
         if (exporting) {
             if (replayPoints.length && nextKey >= replayPoints.at(-1).tip.end && !(knownSelection && !position)) return;
-            if ((!nextKey && !replayPoints.length) || !lastRead?.frame
-                || !matchesBoundary(lastRead, true, tip.frame, tip.rng)) return;
+            if ((!nextKey && !replayPoints.length) || !matchesBoundary(tip, lastRead)) return;
         } else {
             if (!nextKey || (!fork && !atTip())) return;
             if (fork && !leaving) {
@@ -327,7 +326,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             || parked || (!fork && branchStart !== null) || nextKey !== tip?.end) return;
         const env = activeEnv();
         if (knownSelection) {
-            if (!store || (periodicCheck && nextKey < (nextPeriodic ?? interval))) return;
+            if (!store || (key && nextKey < (nextPeriodic ?? interval))) return;
         } else {
             if (!tip.options.enabled) return;
             const levels = env.livesnapLevels.size;
@@ -337,11 +336,15 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 : nextPeriodic - (prior && levels >= prior + 3 ? interval - 24 : 0);
             // A rewind can land before the first departure. Keep periodic coverage there too
             // and allow earlier travel checkpoints on return trips between known levels.
-            if (periodicCheck && nextKey < periodic) {
+            if (key && nextKey < periodic) {
                 if (levels <= (prior ?? 0) + 1
                     && nextKey < periodic - interval + (levels ? 24 : interval / 2)) return;
-                const name = key && boundCommand(env, recorderKey(key.charCodeAt(0)));
-                if (!['up', 'down', 'wizlevelport'].includes(name) && !(name === '#' && !levels && nextPeriodic)) return;
+                const name = boundCommand(env, recorderKey(key.charCodeAt(0)));
+                // The first cursor tip runs Lua and invalidates native history.
+                if (name === 'glance' || name === 'travel') {
+                    const G = gameGlobals(env);
+                    if (!G('flags').tips || (G('svc').context.tips & 8n)) return; // TIP_GETPOS
+                } else if (!['up', 'down', 'wizlevelport'].includes(name) && !(name === '#' && !levels && nextPeriodic)) return;
             }
         }
         if (!exporting) {
@@ -442,6 +445,10 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         return end - start >= 128 || calls?.findLast(levelTravel)?.offset > start;
     }
 
+    function commandCheck({frame, rng, end}, prior, checkpoint) {
+        return {command:true, frame, rng, offset:end, prior, checkpoint, optional:!prior, park:!prior || prior.end < end};
+    }
+
     function restore(delta = 0) {
         const origin = current();
         position = Math.max(0, Math.min(history.length - 1, position + delta));
@@ -506,8 +513,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             nextKey = prior.end;
             opened.program.terminal.frames.splice(0, Infinity, prior.frame);
             files = prior.files;
-            checkedRead = { command: true, frame: point.frame, rng: point.rng, offset: point.end,
-                park: prior.end < point.end, prior, checkpoint };
+            checkedRead = commandCheck(point, prior, checkpoint);
             break;
         }
         parked = point.editor;
@@ -581,8 +587,10 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         return a.screen === b.screen && a.cursor.every((v, i) => v === b.cursor[i]);
     }
 
-    function matchesBoundary(target, isCommand, frame, rng) {
-        return target.command === isCommand && sameFrame(frame, target.frame) && rng === target.rng;
+    // History points are always commands. Prompt reads have an explicit false flag.
+    function matchesBoundary(target, read) {
+        return read?.frame && (target.command ?? true) === read.command
+            && target.rng === read.rng && sameFrame(read.frame, target.frame);
     }
 
     function runHistoricalCommands(run) {
@@ -638,6 +646,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         }
     }
 
+    const atCheckedRead = () => checkedRead && nextKey === (checkedRead.offset ?? keys.length - 1);
     function readKey(isCommand) {
         const { environment: env, terminal } = opened.program;
         // Keep a starting point when replaying to export or resume a restored command.
@@ -647,11 +656,13 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             env.lastScopeCheckpoint = nextKey;
             throw historicalCommand;
         }
-        if (nextKey === keys.length) rebuildingScope = false;
+        const atEnd = nextKey === keys.length, checking = atCheckedRead();
+        if (atEnd) rebuildingScope = false;
         env.resumingInputRead = false;
-        if (checkedRead && nextKey === (checkedRead.offset ?? keys.length - 1)) {
-            const frame = terminal.frames.at(-1);
-            const matches = matchesBoundary(checkedRead, isCommand, frame, env.state('rnd').rng_call_count);
+        const boundary = (atEnd || checking) && {inputEnd:nextKey, command:isCommand,
+            frame:terminal.frames.at(-1), rng:env.state('rnd').rng_call_count};
+        if (checking) {
+            const matches = matchesBoundary(checkedRead, boundary);
             const { park, optional } = checkedRead;
             checkedRead = undefined;
             if (!matches) alternateRuntime = undefined;
@@ -661,9 +672,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 throw reachedRestoredCommand;
             }
         }
-        const boundary = nextKey === keys.length && { inputEnd: nextKey, command: isCommand,
-            frame: terminal.frames.at(-1), rng: env.state('rnd').rng_call_count };
-        if (boundary && !isCommand && !insideEditor && allowPreview && !rebuildSave) previewInput(env,boundary);
+        if (atEnd && !isCommand && !insideEditor && allowPreview && !rebuildSave) previewInput(env,boundary);
         if (nextKey === keys.length) {
             delete waiting.travelCursor;
             lastRead = boundary;
@@ -739,7 +748,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         const point = current();
         // Parking during a binary-file replay allocates another checkpoint and can force the same replay again.
         if (!rebuildSave && editorFrames && point && (point.end === keys.length - 1 || editorFrames.length))
-            checkedRead = { command: true, frame: point.frame, rng: point.rng, offset: point.end, park: true, optional: true };
+            checkedRead = commandCheck(point);
         nextKey = 0;
         alteredAllocationLayout = rebuildSave = false;
         // The same startup inputs select the same modules and native table sizes.
@@ -789,7 +798,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         enableLevelCapture(env);
         env.lineInputExhausted = waiting;
         let restoringReplayPoint = false;
-        env.replayingPastFrame = () => !restoringReplayPoint && nextKey < keys.length && !(checkedRead && nextKey === (checkedRead.offset ?? keys.length - 1));
+        env.replayingPastFrame = () => !restoringReplayPoint && nextKey < keys.length && !atCheckedRead();
         env.state('rnd').discardHistoricalLog = env.replayingPastFrame;
         env.positionInputOffset = () => nextKey;
         env.onHistoryCommand = onHistoryCommand;
@@ -1181,8 +1190,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                         if (error instanceof ExtensionWait) await error.ready;
                         else if (error !== waiting) throw error;
                     } finally { allowPreview = preview; }
-                    if (nextKey !== keys.length || !target || !lastRead
-                        || !matchesBoundary(target, lastRead.command, lastRead.frame, lastRead.rng)) {
+                    if (nextKey !== keys.length || !target || !matchesBoundary(target, lastRead)) {
                         alternateRuntime = opened = undefined;
                     }
                 }
