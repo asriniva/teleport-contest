@@ -2,7 +2,7 @@ import * as snap from './livesnap-extensions.js';
 // World tables which remain mutable after NetHack initializes its ruleset.
 import { createNativeRecordViews } from './native/record-views.js';
 import { readCemetery, writeCemetery } from './livesnap-level.js';
-import { nativeSpelling, portableText, scalars, gameGlobals, scalarFields, invalid, invalidState, enums, objectTypes, enumKey, enumIndex, decodeNativeText, encodeNativeText, nativeLevel } from './livesnap-state.js';
+import { distinct, nativeSpelling, portableText, scalars, gameGlobals, scalarFields, invalid, invalidState, enums, objectTypes, enumKey, enumIndex, decodeNativeText, encodeNativeText, nativeLevel } from './livesnap-state.js';
 
 const objectSlots = [...enums.object, ...enums.objectAppearance].sort((a,b) => a.cIndex-b.cIndex);
 const spellDirections = ['not applicable','non-directional','immediate','ray'];
@@ -16,7 +16,7 @@ function appearancePhrase(slot) {
 export function writeObjectDiscoveries(keys = [], disco, classBases) {
     const bases = Array.from(classBases), next = bases.slice();
     let previous = -1;
-    if (new Set(keys).size !== keys.length) throw Error('Duplicate Livesnap object discovery');
+    if (!distinct(keys)) throw Error('Duplicate Livesnap object discovery');
     for (let i=0;i<disco.length;i++) disco[i]=0;
     for (const key of keys) {
         const id = enumIndex('object',key);
@@ -182,7 +182,7 @@ export function transferWorld(environment, saved, extensions) {
         if (writing && originKeys.filter(key=>wire[key]).length>1) throw Error('Conflicting Livesnap artifact origins for '+art.key);
         scalars(info,wire,artifactFlags,writing);
     }
-    if(writing && new Set(progress.artifactDiscoveryOrder).size !== (progress.artifactDiscoveryOrder?.length??0))
+    if(writing && !distinct(progress.artifactDiscoveryOrder??[]))
         throw Error('Duplicate Livesnap artifact discovery');
     if(writing && progress.artifactDiscoveryOrder?.length>artDiscovery.length)invalidState('artifact discovery count');
     if(writing)for(let i=0;i<artDiscovery.length;i++)artDiscovery[i]=progress.artifactDiscoveryOrder?.[i]?

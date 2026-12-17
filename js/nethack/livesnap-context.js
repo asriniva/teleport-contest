@@ -1,6 +1,6 @@
 import * as snap from './livesnap-extensions.js';
 import { commandName, commandLookup } from './livesnap-options.js';
-import { engravingTypes, scalars, coord, writeNumber, invalidState, portableText, encodeNativeText, enumIndex, enumKey, enums, gameGlobals } from './livesnap-state.js';
+import { onMap, engravingTypes, scalars, coord, writeNumber, invalidState, portableText, encodeNativeText, enumIndex, enumKey, enums, gameGlobals } from './livesnap-state.js';
 import { nativeTextBytes, typeIndex, typeKey } from './livesnap-entities.js';
 import { hungerCategories } from './livesnap-hero.js';
 
@@ -270,7 +270,7 @@ export function writeContext(env, global, entities, presentation) {
     const box=attempt?.box??(legacy?.kind==='box'?legacy.object:null);
     const door=attempt?.door??(legacy?.kind==='door'?legacy.position:null);
     if (attempt && !box && !door && !attempt.usedTurns) invalidState('empty lock attempt');
-    if (door && (door[0]<1 || door[0]>=80 || door[1]<0 || door[1]>=21)) invalidState('lock door position');
+    if (door && !onMap(door)) invalidState('lock door position');
     lock.box=liveObject(box);
     lock.door=door?G('svl').level.locations[door[0]][door[1]]:0;
     lock.usedtime=attempt?.usedTurns??0;

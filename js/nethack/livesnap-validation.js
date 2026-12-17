@@ -1,5 +1,5 @@
 import * as snap from './livesnap-extensions.js';
-import { ruleset, defs, invalid, sameJson } from './livesnap-state.js';
+import { onMap, distinct, ruleset, defs, invalid, sameJson } from './livesnap-state.js';
 // Compile the assertions actually used by the version-1 interchange schema.
 // The supplied module catalogue extends object and monster enums by base type.
 import { directionBinding, viDirections, keypadDirections, wizardOptionFields, mapOptionFields } from './livesnap-options.js';
@@ -146,7 +146,7 @@ function compile(types = []) {
                 tests.push(v=>(byType.get(v?.type)??oneMatch)(v));
             } else if(choices.every((choice,i)=>choice.type==='object' && choice.required?.includes('kind') &&
                 typeof kinds[i]==='string' && !groups.some(group=>primitiveSets[group].has(kinds[i]))) &&
-                new Set(kinds).size===kinds.length){
+                distinct(kinds)){
                 const byKind=new Map(kinds.map((kind,i)=>[kind,branches[i]]));
                 tests.push(v=>byKind.get(v?.kind)?.(v)??false);
             } else if (node===defs.moduleJsonValue) {
@@ -167,7 +167,7 @@ function compile(types = []) {
         if(node.items || node.minItems!==undefined || node.maxItems!==undefined || node.uniqueItems){
             const item=node.items?validator(node.items):()=>true;
             tests.push(v=>!Array.isArray(v)||(v.length>=(node.minItems??0) && v.length<=(node.maxItems??Infinity) &&
-                Object.keys(v).length===v.length && validArrayItems(v,item) && (!node.uniqueItems || new Set(v.map(canonical)).size===v.length)));
+                Object.keys(v).length===v.length && validArrayItems(v,item) && (!node.uniqueItems || distinct(v.map(canonical)))));
         }
         if(node.properties||node.additionalProperties!==undefined||node.required||node.propertyNames){
             const props=new Map(Object.entries(node.properties??{}).map(([k,s])=>[k,validator(s)]));
@@ -228,9 +228,6 @@ export function validateReferences(manifest,parts) {
     const requirements=new Set(),ids=new Set();
     const billed=new Set(parts.global.ordering.billObjects??[]);
     const signed64 = value => String(BigInt.asIntN(64,BigInt(value)))===value;
-    function onMap(position){
-        return position && position[0]>=1 && position[0]<80 && position[1]>=0 && position[1]<21;
-    }
     function validateCemetery(entries) {
         for (const grave of entries ?? []) {
             if (!onMap(grave.position) || !/^\d{14}$/.test(grave.deathDatetime)
@@ -330,8 +327,8 @@ export function validateReferences(manifest,parts) {
             const compact=state?.missing && Object.keys(state).length===1, keys=compact?state.missing:state?.keys;
             if(owner!==global || !Array.isArray(keys)
                 || Object.keys(state).some(key=>!['keys','stock','moved','missing'].includes(key))
-                || [stock,moved,state.missing].some(list=>list!==undefined && (!Array.isArray(list) || !list.length || new Set(list).size!==list.length || list.some(key=>!keys.includes(key))))
-                || keys.length<(compact?1:2) || keys.length>255 || new Set(keys).size!==keys.length
+                || [stock,moved,state.missing].some(list=>list!==undefined && (!Array.isArray(list) || !list.length || !distinct(list) || list.some(key=>!keys.includes(key))))
+                || keys.length<(compact?1:2) || keys.length>255 || !distinct(keys)
                 || keys.some(key=>!Number.isInteger(key) || key<1 || key>255))
                 invalid('binding order');
         }
@@ -356,7 +353,7 @@ export function validateReferences(manifest,parts) {
                 (own(state,'messages') && typeof state.messages!=='boolean') ||
                 (!names.length && !state.parsed && state.initial===undefined && state.messages===undefined) ||
                 Object.keys(state).some(key=>!['names','messages','parsed','initial'].includes(key)) ||
-                !names.every(name=>typeof name==='string') || new Set(names).size!==names.length)
+                !names.every(name=>typeof name==='string') || !distinct(names))
                 invalid('configured options');
         }
         if (own(value,snap.crashOptions)) {
@@ -479,7 +476,9 @@ export function validateReferences(manifest,parts) {
                 checkFruit(row.fruit ?? row.appearance?.fruit);
                 checkFruit(row.extra?.attachedMonster?.appearance?.fruit);
                 const worn = BigInt(row.wornMask), allowed = kind === 'objects' ? objectMask : monsterMask;
-                if (kind === 'objects' && (worn & equipmentMask) && ['contained','floor','buried'].includes(row.placement.kind))
+                if (kind === 'objects' && (worn & equipmentMask)
+                    && !['hero-inventory','monster-inventory'].includes(row.placement.kind)
+                    && !(row.placement.kind==='free' && suspended?.inventory?.includes(id)))
                     throw TypeError('Uncarried Livesnap equipment '+id);
                 if (kind === 'objects' && (worn & punishmentMask) && !attached.has(id))
                     throw TypeError('Unattached Livesnap punishment object '+id);

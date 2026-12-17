@@ -613,14 +613,20 @@ export function readEntities(env, levelId, {levelOnly=false,emptyEntityExtras}={
         return nodes.map(objId);
     }
     const suspendedInventory = levelOnly ? [] : objects(globals('gg').gmst_invent,{kind:'free'},globalEntities);
-    if (!levelOnly) for (const name of ['uball','uchain']) {
-        const piece=views.record('struct obj',env.transport.pointer(env.requireGlobal(name)));
-        if (piece && piece.where===0 && !seenObjects.has(objId(piece))) objects(piece,{kind:'free'},globalEntities);
-    }
     const inventory = levelOnly ? [] : objects(globals('gi').invent,{kind:'hero-inventory'},globalEntities);
-    for (const [slot,name] of levelOnly ? [] : Object.entries(equipmentSlots)) {
-        const addr = env.transport.pointer(env.requireGlobal(name));
-        if (addr) equipment[slot] = equipmentRef(objId(views.record('struct obj',addr)));
+    if (!levelOnly) {
+        const slot = name => views.record('struct obj',env.transport.pointer(env.requireGlobal(name)));
+        function loose(piece) {
+            if (piece && piece.where===0 && !seenObjects.has(objId(piece))) objects(piece,{kind:'free'},globalEntities);
+        }
+        loose(slot('uball'));
+        loose(slot('uchain'));
+        for (const [piece,block] of env.looseObjects??[])
+            if (env.memory.live.get(piece.address)===block) loose(piece);
+        for (const [key,name] of Object.entries(equipmentSlots)) {
+            const item=slot(name);
+            if (item) equipment[key]=equipmentRef(objId(item));
+        }
     }
     if (!levelOnly && globals('gu').unweapon) equipment.showBashingReminder = true;
     for (const [list, head, kind] of [['floorObjects',level.objlist,'floor'],['buriedObjects',level.buriedobjlist,'buried']]) {
@@ -792,7 +798,13 @@ export function writeEntities(env, saved, levelPart) {
     globals('gb').billobjs=objectChain(global.ordering?.billObjects,'shop-bill',global);
     // Free and deleted objects have no active ownership index. Walk from all roots:
     // link adds children to the same Set, so a disconnected cycle stays unlinked.
-    for (const [id,obj] of objects) if (obj.where === 0 || obj.where === 9) ordered.add(id);
+    for (const [id,obj] of objects) {
+        // A free global root can have contents or a command reference but no
+        // ownership chain. Remember its allocation so reuse cannot revive it.
+        if (!obj.where && active && owner.get(id)===global && !ordered.has(id))
+            (env.looseObjects??=[]).push([obj,env.memory.live.get(obj.address)]);
+        if (!obj.where || obj.where===9) ordered.add(id);
+    }
     for (const id of ordered) {
         const part = owner.get(id), contents = part?.entities.objects[id].contents;
         if (contents?.length) objects.get(id).cobj = objectChain(contents,'contained',part,objects.get(id),id);

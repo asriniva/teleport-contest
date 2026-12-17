@@ -1,5 +1,37 @@
 ## Active Phase II profile and validation
 
+### Loose global objects and equipment ownership
+
+In js/nethack/livesnap-entities.js the importer tracks native allocation
+identities for free global roots outside ownership chains. Export visits
+still-live free objects once alongside punishment objects, preserving
+contents and references without reviving a reused address. Previously a
+meal could point to a nonexistent level object after export, and an
+unowned light or timer target could prevent export. This covers imported
+global roots, with no claim about unindexed level-local objects.
+
+In js/nethack/livesnap-validation.js reject equipment slot bits outside
+hero or monster inventory except for the suspended tutorial inventory.
+Punishment has separate checks. To reduce duplication, livesnap-state.js
+shares uniqueness and map bounds checks across livesnap-validation.js,
+livesnap-import.js, livesnap-hero.js, livesnap-world.js and
+livesnap-context.js. The importer also shares global extension list and
+turn checks, including stasis deadlines.
+
+The new cases in scripts/test-phase2-livesnap.mjs passed in isolation.
+Base and Quendor probes reproduced broken meal reloads on b3d3c344 and
+passed after the change through Undo, Redo and a redraw branch.
+Loose lamp and corpse probes reproduced missing owners on that commit
+and retained lights and timers after the change. The Undo and ball/region
+suites and all four worked example segments passed.
+The Livesnap suite passed before and after the final bounds and turn consolidation.
+Twenty recordings matched screens, RNG and animation frames over 1,144
+observations with local history forks. They use the inherited contest-patched
+Darwin C recorder, distinct from pristine upstream. No C changes here.
+Private coverage remains unknown. The published 8d4531ea result dropped
+from 92.76 to 92.61 correctness with perfect Undo cases down from 50 to 45
+of 64. That result predates these fixes.
+
 **Shared targeting and object naming.** The workspace factories in js/nethack/native/getpos.js and objnam.js now supply the portable targeting and naming functions as well as the standalone game. scripts/generate-native-bound.mjs emits js/ported/getpos.js, objnam.js and wintty.js from their factory exports. js/c-runtime/context.js shares the former tty forwarding proxy, including live method receivers and a descriptor trap for the naming code's own-property checks. The portable calls require the synchronous C scope as before. Standalone callbacks keep per-game contexts. No game rule, recording transport, dependency, build flag or C source changed.
 
 scripts/export-standalone-getpos-abi.py and export-standalone-object-language-abi.py now track the shared policy sources. The targeting exporter discovers C functions in the shared file. Regeneration against the local reference SDK reproduced all runtime ABI values and the same targeting header expressions modulo whitespace. The checked-in ABI JSON files retain their original generation hashes. They describe the earlier inputs and cannot verify the current files by hash. scripts/test-native-bound-source.mjs checks factory wiring including the private verb helper, and scripts/test-portable-targeting.mjs checks the catalogues and nested calls. scripts/check-objnam-data.mjs reads the common source and verifies the original ordered rows plus the six Phase II aliases introduced by 64a96ac2. The old check had rejected those extra rows before this change.

@@ -603,6 +603,47 @@ for (const field of ['reserved2', 'reserved3', 'reserved4']) {
     record.game.parts.global.hero.conduct[field] = 17;
     await assert.rejects(() => importLivesnap(record), /reserved conduct counter/);
 }
+// A remembered meal can be global without being in the hero inventory.
+// Dropping the free object used to export an unresolved level reference.
+{
+    const record = structuredClone(base), global = record.game.parts.global;
+    const id = global.hero.inventory.pop();
+    global.entities.objects[id].placement = {kind:'free'};
+    global.commandContext.meal.object = {$ref:'#/entities/objects/'+id};
+    const {session} = await importLivesnap(record);
+    try {
+        await advance(session, 's\x1a#redo\n\x1a\x12');
+        const saved = await session.exportLivesnap();
+        assert.deepEqual(saved.game.parts.global.commandContext.meal.object, global.commandContext.meal.object);
+        const copy = await importLivesnap(saved);
+        try { assert.deepEqual(await copy.session.exportLivesnap(), saved); }
+        finally { await copy.session.close(); }
+    } finally { await session.close(); }
+}
+// Free objects have no ownership index. Their contents still belong to them.
+{
+    const record = structuredClone(base), global = record.game.parts.global;
+    const item = global.entities.objects['object:51'], id = 'object:' + global.identity.nextEntity;
+    global.identity.nextEntity = global.identity.nextLightSource = String(Number(global.identity.nextEntity) + 1);
+    global.hero.inventory = global.hero.inventory.filter(key => key !== item.id);
+    const box = global.entities.objects[id] = { ...item, id, type:'sack', inventoryLetter:'',
+        placement:{kind:'free'}, contents:[item.id] };
+    item.placement = {kind:'contained',container:{$ref:'#/entities/objects/'+id}};
+    const {session} = await importLivesnap(record);
+    try {
+        for (const keys of ['', '\x12', '\x1a', '#redo\n']) {
+            await advance(session, keys);
+            const objects = (await session.exportLivesnap()).game.parts.global.entities.objects;
+            assert.deepEqual(objects[id], box);
+            assert.deepEqual(objects[item.id], item);
+        }
+    } finally { await session.close(); }
+    for (const kind of ['free','deleted']) {
+        box.placement = {kind};
+        box.wornMask = '8';
+        await assert.rejects(importLivesnap(record), /Uncarried Livesnap equipment/);
+    }
+}
 // Deferred object deletion survives a save until the next command cleans up the queue.
 {
     const record = structuredClone(base), global = record.game.parts.global;
@@ -639,6 +680,15 @@ for (const field of ['reserved2', 'reserved3', 'reserved4']) {
             g.hero.inventory = g.hero.inventory.filter(id => id !== object.id);
             object.placement = {kind:'deleted'};
             await assert.rejects(importLivesnap(invalid), failure);
+            // A free object is still live and owns its timer or light.
+            object.placement = {kind:'free'};
+            const loose = await importLivesnap(invalid);
+            try {
+                const saved = (await loose.session.exportLivesnap()).game.parts.global;
+                assert.deepEqual(saved.entities.objects[object.id], object);
+                assert.deepEqual(saved.entities.timers, g.entities.timers);
+                assert.deepEqual(saved.entities.lightSources, g.entities.lightSources);
+            } finally { await loose.session.close(); }
         }
     } finally { await session.close(); }
 }
