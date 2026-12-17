@@ -41,6 +41,12 @@ for (const corrupt of [
     const {session}=await importLivesnap(record);
     try { assert.deepEqual(pet(await session.exportLivesnap()),m); }
     finally { await session.close(); }
+    const last=m.track.pop();
+    await assert.rejects(importLivesnap(record), /monster track length/);
+    m.track.push(last);
+    m.placement='following';
+    await assert.rejects(importLivesnap(record), /Invalid monster owner/);
+    m.placement='floor';
     m.track.push([0,0]);
     await assert.rejects(importLivesnap(record), /monster track length/);
 }

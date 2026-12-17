@@ -439,6 +439,20 @@ for (const offMap of [0n,1n]) {
     const id='monster:'+mon.m_id;
     assert.deepEqual(g.ordering.migratingMonsters,[id]);
     assert.equal(g.entities.monsters[id].placement,'limbo');
+    for(const change of [{track:[[2,1]]},{believedHeroPosition:[5,1]}]){
+        const bad=structuredClone(snapshot);
+        Object.assign(bad.game.parts.global.entities.monsters[id],change);
+        assert.throws(()=>restoreLivesnap(launch(()=>32).program,validateLivesnap(bad),bad),/migration track or hero position/);
+    }
+    // A limbo monster can also be retained in the level processing list.
+    const local=structuredClone(snapshot), parts=local.game.parts, level=parts['level:1'];
+    level.entities.monsters[id]=parts.global.entities.monsters[id];
+    level.ordering.monsters.unshift(id);
+    delete parts.global.entities.monsters;
+    delete parts.global.ordering.migratingMonsters;
+    const {program: staged}=launch(()=>32);
+    restoreLivesnap(staged,validateLivesnap(local),local);
+    assert.deepEqual(exportLivesnap(staged,record.config).game.parts['level:1'].entities.monsters[id],g.entities.monsters[id]);
     const {program: copy}=launch(()=>32);
     restoreLivesnap(copy,validateLivesnap(snapshot),snapshot);
     assert.equal(gameGlobals(copy.environment)('gm').migrating_mons.mstate,12n|offMap);

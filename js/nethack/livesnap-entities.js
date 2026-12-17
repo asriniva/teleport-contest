@@ -1,7 +1,7 @@
 import * as snap from './livesnap-extensions.js';
 import { createNativeRecordViews } from './native/record-views.js';
 import { readSavedTerrain, writeSavedTerrain } from './livesnap-level.js';
-import { nativeSpelling, portableText, textSpelling, coord, scalars, invalidState, enums, objectTypes, enumIndex, enumKey, gameGlobals, decodeNativeText, encodeNativeText, nativeLevel } from './livesnap-state.js';
+import { nativeSpelling, portableText, textSpelling, coord, writeNumber, scalars, invalidState, enums, objectTypes, enumIndex, enumKey, gameGlobals, decodeNativeText, encodeNativeText, nativeLevel } from './livesnap-state.js';
 
 const losses = ['none', 'other', 'dropped', 'stolen', 'destroyed'];
 const speeds = ['normal', 'slowed', 'fast'];
@@ -479,10 +479,8 @@ function monsterState(env, c, row, writing, chainKind='floor', commandContext) {
     }
     if(writing ? row.position : c.mx || c.my) coord(writing,c,row,'position','mx','my');
     coord(writing,c.mgoal,row,'goal');
-    coord(writing,c,row,'believedHeroPosition','mux','muy');
-    const count=writing ? row.track?.length ?? 0 : c.mtrack.length;
-    if(count>c.mtrack.length) invalidState('monster track length');
-    for(let i=0;i<count;i++) coord(writing,c.mtrack[i],row.track,i);
+    const migrating=row.placement==='migrating' || row.placement==='limbo';
+    // Migration reuses mux/muy and mtrack. Only one interpretation can survive a reload.
     if(writing){
         const bits={floor:0,following:0,detached:1,deleted:2,migrating:4,limbo:12};
         state=bits[row.placement];
@@ -497,11 +495,13 @@ function monsterState(env, c, row, writing, chainKind='floor', commandContext) {
         c.migflags=row.speciesLeftovers?8192n:0n;
     }else{
         for(const [key,mask] of Object.entries(transitBits))if(state&mask)row.transitState[key]=true;
-        if(state&0x70000200 || (state&1 && ['limbo','migrating'].includes(row.placement)))
+        if(state&0x70000200 || (state&1 && migrating))
             row.unmodeledState={mstate:state};
         if(c.migflags&8192n)row.speciesLeftovers=true;
     }
-    if(['migrating','limbo'].includes(row.placement)){
+    if(migrating){
+        if(writing && (row.track?.length || row.believedHeroPosition.some(Boolean)))
+            invalidState('migration track or hero position');
         coord(writing,c.mtrack[1],row,'preferredPosition');
         if(writing){
             [c.mux,c.muy]=nativeLevel(env,row.destinationLevel);
@@ -509,27 +509,28 @@ function monsterState(env, c, row, writing, chainKind='floor', commandContext) {
             c.mtrack[0].y=Number(!!row.arrivingFromDeeperLevel)+2*Number(!!row.originWasWizardTower);
             [c.mtrack[2].x,c.mtrack[2].y]=nativeLevel(env,row.originLevel.levelId);
         }else{
+            row.believedHeroPosition=[0,0];
             row.destinationLevel=levelAddress(env,c.mux,c.muy).levelId;
             row.arrivalMode=enumKey('migrationArrival',c.mtrack[0].x);
             if(c.mtrack[0].y&1)row.arrivingFromDeeperLevel=true;
             if(c.mtrack[0].y&2)row.originWasWizardTower=true;
             row.originLevel=levelAddress(env,c.mtrack[2].x,c.mtrack[2].y);
-            row.believedHeroPosition=[0,0];row.track=[];
         }
+    }else{
+        coord(writing,c,row,'believedHeroPosition','mux','muy');
+        const count=writing ? row.track?.length ?? 0 : c.mtrack.length;
+        if(count && count!==c.mtrack.length)invalidState('monster track length');
+        for(let i=0;i<count;i++)coord(writing,c.mtrack[i],row.track,i);
     }
-    if(writing ? row.wormState.kind!=='none' : c.wormno){
-        if(['migrating','following','limbo'].includes(row.placement)){
-            if(writing){
-                if(row.wormState.kind!=='detached segments')invalidState('detached worm');
-                c.wormno=row.wormState.segmentCount;
-                if(c.wormno!==row.wormState.segmentCount)invalidState('detached worm length');
-            }else row.wormState={kind:'detached segments',segmentCount:c.wormno};
-        }else if(writing){
-            if(row.wormState.kind!=='level worm')invalidState('level worm');
-            const slot=numericId(row.wormState.wormId,'worm');
-            c.wormno=slot;
-            if(c.wormno!==slot)invalidState('worm number');
-        }else row.wormState={kind:'level worm',wormId:'worm:'+c.wormno};
+    const worm=row.wormState;
+    if(writing ? worm.kind!=='none' : c.wormno){
+        const detached=migrating || row.placement==='following';
+        const kind=detached?'detached segments':'level worm';
+        if(writing){
+            if(worm.kind!==kind)invalidState(kind);
+            writeNumber(c,'wormno',detached?worm.segmentCount:numericId(worm.wormId,'worm'),
+                detached?'detached worm length':'worm number');
+        }else row.wormState=detached?{kind,segmentCount:c.wormno}:{kind,wormId:'worm:'+c.wormno};
     }
     monsterExtra(env,c,row,writing,allocate,commandContext);
     scalars(c,row,monsterFields,writing);
@@ -748,7 +749,7 @@ export function writeEntities(env, saved, levelPart) {
     function monChain(ids,part,...placements){
         return link(ids,monsters,'nmon',(mon,id)=>{
             const row=part.entities.monsters?.[id];
-            if(!row || (placements.length && !placements.includes(row.placement)))throw Error('Invalid monster owner '+id);
+            if(!placements.includes(row?.placement))throw Error('Invalid monster owner '+id);
             mon.minvent=objectChain(row.inventory,'monster-inventory',part,mon,id);
             if(row.wielded)mon.mw=lookup(objects,row.wielded.$ref.split('/').at(-1));
             if(id!==steed && row.placement==='floor')level.monsters[mon.mx][mon.my]=mon;
@@ -760,7 +761,7 @@ export function writeEntities(env, saved, levelPart) {
     }
     // Rebuild the aggregate for this roster, including after staging inactive levels.
     globals('gp').pending_terrain_effects=0;
-    level.monlist=monChain(levelPart.ordering.monsters,levelPart);
+    level.monlist=monChain(levelPart.ordering.monsters,levelPart,'floor','limbo','detached','deleted');
     const worms=levelPart.entities.worms??{},wormIds=levelPart.ordering.worms??[];
     const tailed=Object.values(levelPart.entities.monsters??{}).filter(m=>m.wormState.kind==='level worm');
     if(wormIds.length!==tailed.length || wormIds.length!==Object.keys(worms).length)
