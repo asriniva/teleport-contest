@@ -1,5 +1,66 @@
 ## Active Phase II profile and validation
 
+### Movement aliases and command checks during private replay
+
+In the workspace js/nethack/commands.js, a layout reset can install the
+same movement command as the alias that preceded it. When the player
+edits that key in its new movement layout, use the newly installed command
+as the original. The old code applied the earlier alias's edit history
+because the command addresses matched. This could change the saved
+assignments after a fresh import. The change reuses coveredSlot from
+js/nethack/livesnap-options.js, including shared keypad slots. Same-layout
+edits, unbound keys and the rest_on_space override keep their prior rules.
+
+In js/nethack/livesnap-options.js, private Undo now checks the list rebuilt
+by LiveSnap instead of separately relinking it, creating and deleting
+empty nodes and rewriting the backup slots. The comparison includes the
+extended-command prompt key, 24 movement backups, the hidden Space binding
+and every list entry's byte, command, user flag and parameter. Command
+addresses are compared by table index with separate values for no command
+and the special Space wait. Previously a different command or parameter
+could occupy the same slot without failing the check. The tracked edit
+history still needs relocation between runtimes. phase2-adapter.mjs
+charges the comparison string in code units and retains the existing
+edit-history estimate. This can consume more of the private checkpoint
+budget than the old packed order. A mismatch now triggers ordinary replay
+and can slow a restore when the public fields miss a hidden detail.
+The comparison assumes commands come from the same table or the special
+Space entry. No changes to the wire schema, user input, native C, build
+settings or dependencies.
+
+scripts/test-phase2-livesnap-command-bindings.mjs covers changing a
+command and changing only its parameter in a private checkpoint. It also
+checks two successive public imports, layout changes, Undo and Redo for
+4, 6 and h. In separate Base and Quendor tests, assigning Move West to 4
+or Move East to 6 in vi, switching to any of four keypad modes and then
+binding Search changed the exported assignment history on ae4068ba.
+All 16 cases now preserve the full save both immediately after import and
+after more layout changes, Undo and Redo. The reverse transition from
+a keypad h alias to Help in vi also reproduced on the parent.
+That case now passes in both games. Across 2,600 generated binding
+sequences the two assignment-history differences fell to zero. All
+active commands and parameters matched before and after further edits
+and after a second restore. The low-level comparison omits the prompt
+key because writeContext sets it separately after writeOptions. The
+private runtime check includes it.
+
+The final branch comparison matched direct play on 28 forks after
+accounting for Undo conduct, with 168 navigation checks. Another 176
+revisits reproduced observations and saves. The binding comparison
+matched all 41 private restores in those runs. An instrumented Undo run
+during development also matched 81 of 81 restores before the final
+movement edit fix. This does not prove that no other layout can require
+fallback or that private judge scores will improve.
+
+The final Undo, LiveSnap, LiveSnap command bindings and command retry
+suites passed, as did the worked example and runtime metadata inventory.
+Five fresh recordings from the inherited contest-patched Darwin C
+recorder matched 5,402 observations including RNG and animation frames.
+The three longer runs also matched 60 navigation checks and 12 fresh
+imports. The recorder includes contest patches and is distinct from
+pristine upstream C. The recordings check ordinary command behavior.
+The layout-specific import tests compare against uninterrupted JS play.
+
 ### Single capture for public saves and Undo checkpoints
 
 In this workspace, phase2-adapter.mjs and js/nethack/livesnap-export.js

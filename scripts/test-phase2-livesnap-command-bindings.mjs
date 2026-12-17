@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {createSession,importLivesnap} from '../phase2-adapter.mjs';
 import {captureCommand} from '../js/nethack/command-checkpoint.js';
 import {restoreLivesnap, validateLivesnap} from '../js/nethack/livesnap-import.js';
-import {readOptions, writeOptions} from '../js/nethack/livesnap-options.js';
+import {readOptions, writeOptions, undoKeyBindings} from '../js/nethack/livesnap-options.js';
 import {gameGlobals} from '../js/nethack/livesnap-state.js';
 import {phase2RecordingProfile} from '../js/recording-profile.js';
 import {prepareRecorderLaunch} from '../js/standalone-recorder-adapter.js';
@@ -25,6 +25,15 @@ assert.deepEqual(options().commandAutocompletions,[{command:'version'}]);
 assert.equal(gameGlobals(env)('gc').Cmd.spkeys[1],120);
 assert.equal(env.resolve('map_menu_cmd')(126),62);
 const old=captureCommand(program), bind=(key,command)=>env.resolve('bind_key')(key,env.services.literal(command),1);
+// An occupied slot can change commands or parameters without moving in the list.
+for(const command of ['search','toggle(showexp)']){
+    bind(126,'toggle(time)');
+    const saved=undoKeyBindings(env);
+    undoKeyBindings(env,saved);
+    bind(126,command);
+    assert.throws(()=>undoKeyBindings(env,saved),/changed command binding/);
+    assert.ok(old());
+}
 // Only the two monster lists have a sorting menu.
 for(const [n,key] of ['inventory','attributes','vanquished','genocided','conduct','overview'].entries()){
     for(const [code,policy] of [['?','prompt choose order'],['#','always choose order']]){
@@ -574,7 +583,10 @@ console.log('Livesnap command overrides, menu and special keys, unbinding, check
             assert.deepEqual(await copy.exportLivesnap(),await session.exportLivesnap());
         } finally { session.close(); copy?.close(); }
     }
-    for(const [layout,key,route,resume] of [
+    for(const [layout,key,route,resume,command='search'] of [
+        ['numeric keypad','h','Oba\x1b'+bindMenu+'h:help\n \x1b','Obb\x1b','movewest'],
+        ['vi','4','Obe\x1b'+bindMenu+'4:search\n \x1b','Oba\x1b','movewest'],
+        ['vi','6','Obb\x1b'+bindMenu+'6:search\n \x1b','Oba\x1b','moveeast'],
         ['vi',null,menu+'a :wait:\n \x1bOba\x1b',menu+'a :search\n \x1b'],
         ['vi',null,menu+'a :toggle: toggle\ntime\n \x1bOba\x1b',menu+'a :search\n \x1b'],
         ['vi',null,'Oba\x1b',unbind(' ')],
@@ -597,7 +609,7 @@ console.log('Livesnap command overrides, menu and special keys, unbinding, check
         ['vi','<space>','Obb\x1b'+unbind(' ')+'Oba\x1b',' ']
     ]) {
         const input=structuredClone(record);
-        if(key)Object.assign(input.game.parts.global.gameplayFlags,{directionKeyLayout:layout,commandBindings:[binding(key,'search')]});
+        if(key)Object.assign(input.game.parts.global.gameplayFlags,{directionKeyLayout:layout,commandBindings:[binding(key,command)]});
         const {session}=await importLivesnap(input);
         let copy;
         try {

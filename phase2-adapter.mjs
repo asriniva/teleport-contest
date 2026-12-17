@@ -348,7 +348,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             const utf8Shadow = captureUtf8Shadow(env);
             const keyBindings = undoKeyBindings(env), lightState = undoLightState(env);
             // Each tracked binding retains a key, two command addresses, its layout and JS entry storage.
-            const bindingSize = keyBindings.directions.byteLength + keyBindings.order.byteLength + 25 + 96 * keyBindings.changes.length;
+            const bindingSize = keyBindings.bindings.length + 16 + 96 * keyBindings.changes.length;
             const booleanOptions = env.booleanOptionValues(), size = snapshot.size + disk.length + (optionsFile?.byteLength ?? 0) + bindingSize + lightState.byteLength + (utf8Shadow?.byteLength ?? 0) + booleanOptions.length;
             if (size > exportBudget) return;
             const record = readPoint(snapshot, true);

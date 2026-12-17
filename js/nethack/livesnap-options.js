@@ -222,49 +222,24 @@ export function boundCommand(env, byte) {
     return visitBindings(env, (at,key,command) => commandName(env,command), byte);
 }
 
-// Native reset_commands keeps the commands hidden by movement keys until the layout changes.
+// LiveSnap rebuilds the list, including empty slots and movement backups.
+// Check the actual commands and parameters too before continuing private replay.
 export function undoKeyBindings(env, saved) {
     const base = env.requireGlobal('extcmdlist'), space = env.requireGlobal('cmd.update_rest_on_space.restonspace');
-    const directionSlots = () => new BigUint64Array(env.memory.buffer, env.requireGlobal('cmd.reset_commands.back_dir_cmd'), 24);
-    const underSpace = env.requireGlobal('cmd.update_rest_on_space.unrestonspace');
-    const cmd = gameGlobals(env)('gc').Cmd;
-    const nodes = saved ? new Map() : [];
-    let view = env.memory.view;
+    const index = p => !p ? 0 : p === space ? 1 : 2 + (p - base) / commandSize;
+    const backup = env.requireGlobal('cmd.reset_commands.back_dir_cmd');
+    const state = [gameGlobals(env)('gc').Cmd.extcmd_char];
+    for (let at = backup; at < backup + 24 * 8; at += 8)
+        state.push(index(env.memory.view.getUint32(at,true)));
+    state.push(index(env.memory.view.getUint32(env.requireGlobal('cmd.update_rest_on_space.unrestonspace'),true)));
     visitBindings(env, (at,byte,command,explicit,param) => {
-        if (!command && (explicit || param)) throw Error('Unexpected empty command binding');
-        if (saved) nodes.set(byte,{at,command});
-        else nodes.push(byte + (command ? 0 : 256) + (explicit ? 512 : 0));
+        state.push(byte, index(command), explicit, param && env.memory.readString(param));
     });
-    if (!saved) return {base, space, initiator: cmd.extcmd_char, directions: directionSlots().slice(),
-        order: new Uint16Array(nodes),
-        underSpace: env.memory.view.getUint32(underSpace, true), changes: [...(env.commandBindingChanges ?? [])]};
-    // cmd_from_func selects the first printable alias. Layout changes can also leave empty nodes.
-    let next = 0;
-    for (let i = saved.order.length - 1; i >= 0; --i) {
-        const entry = saved.order[i], key = entry & 255, empty = !!(entry & 256);
-        const node = nodes.get(key);
-        if (Boolean(node?.command) === empty) throw Error('Replay checkpoint changed command binding');
-        let p = node?.at;
-        if (!p) {
-            p = env.memory.calloc(1, cmdAbi.records.Cmd_bind.size);
-            if (!p) throw Error('Unable to restore empty command binding');
-            view = env.memory.view;
-            view.setUint8(p + bindAt.key, key);
-        }
-        nodes.delete(key);
-        view.setUint8(p + bindAt.userbind, Number(!!(entry & 512)));
-        view.setBigUint64(p + bindAt.next, BigInt(next), true);
-        next = p;
-    }
-    for (const {at:p,command} of nodes.values()) {
-        if (command) throw Error('Replay checkpoint added command binding');
-        env.memory.free(p);
-    }
-    cmd.cmdbinds = next;
-    cmd.extcmd_char = saved.initiator;
+    const bindings = JSON.stringify(state);
+    if (!saved) return {base, space, bindings, changes: [...(env.commandBindingChanges ?? [])]};
+    if (bindings !== saved.bindings) throw Error('Replay checkpoint changed command binding');
+    // Only the edit history still refers to the old command table.
     const relocate = p => !p ? 0 : p === saved.space ? space : base + (p - saved.base);
-    directionSlots().set(saved.directions.map(p => BigInt(relocate(Number(p)))));
-    env.memory.view.setBigUint64(underSpace, BigInt(relocate(saved.underSpace)), true);
     env.commandBindingChanges = new Map(saved.changes.map(([key, change]) =>
         [key, {...change, original: relocate(change.original), command: relocate(change.command)}]));
 }
@@ -284,7 +259,7 @@ function pairedLayoutKey(byte, before, after) {
 
 // Keypad run and rush share a byte. On release, the first backup determines
 // whether the second empty backup removes a node or inserts an empty one.
-function coveredSlot(env, byte, allowShared=false) {
+export function coveredSlot(env, byte, allowShared=false) {
     if (byte === 32) return env.requireGlobal('cmd.update_rest_on_space.unrestonspace');
     const start = env.requireGlobal('cmd.reset_commands.back_dir_key');
     const keys = env.memory.HEAPU8.subarray(start,start+24), slot = keys.indexOf(byte);
