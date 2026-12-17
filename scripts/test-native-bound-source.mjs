@@ -5,10 +5,11 @@ function clean(v){if(Array.isArray(v))return v.map(clean);if(!v||typeof v!=='obj
 for(const [name,factory]of [['mondata','createNativeMondata'],['stairs','createNativeStairs'],['artifact','createNativeArtifact'],['uhitm','createNativeUhitm'],['makemon','createNativeMakemon'],['hacklib','createNativeHacklib'],['wintty','createNativeWintty'],['getpos','createNativeGetpos'],['pline','createNativePline'],['do','createNativeDo'],['weapon','createNativeWeapon'],['do_wear','createNativeDoWear'],['objnam','createNativeObjnam'],['do_name','createNativeDoName']]){
  const before=parse(fs.readFileSync('js/ported/'+name+'.js','utf8'),{ecmaVersion:'latest',sourceType:'module'}),after=parse(fs.readFileSync('js/nethack/native/'+name+'.js','utf8'),{ecmaVersion:'latest',sourceType:'module'});
  const fn=after.body.find(node=>node.type==='ExportNamedDeclaration').declaration;assert.equal(fn.id.name,factory);assert.deepEqual(fn.params.map(x=>x.name),['C']);
- if(name==='wintty'){
+ const sharedCount={wintty:72,getpos:22,objnam:88}[name];
+ if(sharedCount){
   // One policy tree, with a generated binding for the synchronous C scope.
   const binding=before.body.find(n=>n.type==='ExportNamedDeclaration').declaration.declarations[0];
-  const source=before.body.find(n=>n.type==='ImportDeclaration'&&n.source.value==='../nethack/native/wintty.js');
+  const source=before.body.find(n=>n.type==='ImportDeclaration'&&n.source.value==='../nethack/native/'+name+'.js');
   assert.equal(source.specifiers[0].imported.name,factory);
   assert.equal(binding.init.callee.name,source.specifiers[0].local.name);
   const names=fn.body.body.at(-1).argument.properties.map(p=>{
@@ -17,8 +18,9 @@ for(const [name,factory]of [['mondata','createNativeMondata'],['stairs','createN
   });
   assert.deepEqual(binding.id.properties.map(p=>p.value.name),names);
   const functions=fn.body.body.filter(n=>n.type==='FunctionDeclaration');
-  assert.equal(functions.length,72);
-  for(const f of functions)assert.ok(names.includes(f.id.name));
+  assert.equal(functions.length,sharedCount);
+  const privateFunctions=functions.map(f=>f.id.name).filter(id=>!names.includes(id));
+  assert.deepEqual(privateFunctions,name==='objnam'?['verbForSubject']:[]);
   console.log(JSON.stringify({passed:true,module:name,functions:functions.length,sharedFactory:true}));
   continue;
  }
