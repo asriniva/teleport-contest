@@ -191,6 +191,29 @@ import { callbackArguments, callbackPlayback, createCallbackHistory } from '../j
     }
 }
 
+// A changing position should not charge the whole pack on every move.
+{
+    const history = createCallbackHistory(), playback = callbackPlayback(), entries = [];
+    const inventory = Array.from({length:52}, (_, oid) => ({oid, quantity:1, called:'a stack of arrows'}));
+    for (let turn = 0; turn < 1500; turn++) {
+        const entry = {key:'event:cmd_before'}, x = turn % 79 + 1, y = Math.floor(turn / 79);
+        inventory[0].quantity = turn % 5;
+        history.begin(entry, 'move');
+        history.host('fixture', 'hero', [turn % 3], {x, y, inventory});
+        history.end(entry);
+        assert.ok(entry.callback, 'lost moving hero at turn ' + turn);
+        entries.push(entry);
+    }
+    for (const [turn, entry] of entries.entries()) {
+        playback.start(entry);
+        const hero = playback.consume('fixture', 'hero', JSON.stringify([turn % 3]));
+        assert.equal(hero.x, turn % 79 + 1);
+        assert.equal(hero.inventory[0].quantity, turn % 5);
+        hero.inventory[0].quantity = -1;
+        playback.finish();
+    }
+}
+
 // Both ends grow when the middle square changes. A repeated row also has
 // multiple possible matches for its midpoint, including the correct one.
 for (const repeated of [false, true]) {
