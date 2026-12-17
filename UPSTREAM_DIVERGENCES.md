@@ -1,5 +1,32 @@
 ## Active Phase II profile and validation
 
+### Share unstyled blank cells in decoded observations
+
+In the workspace js/phase2-observation.js, decodeFrame pre-fills each
+independent row with one frozen default space. Literal plain spaces
+and cursor skips keep that value. Styled spaces and visible characters
+still receive their own cells. A caller can replace a row entry but
+can no longer mutate a plain space in place. Neither the native tty
+nor history records use this object as mutable state. No changes to
+pristine upstream, the inherited contest C recorder, dependencies,
+defaults, kit or portable save format.
+
+With Node 25.6 and forced GC in a local harness only, keeping 250
+redraw observations after 25 warmups used 8.3 instead of 28.4 MiB of
+additional JS heap in Base and 24.9 instead of 30.7 MiB in Quendor.
+Serialized observation hashes matched 82fe721c. Separate checks covered
+row replacement, frozen cells, cursor skips and colored and inverse
+spaces. These figures do not measure whole-process peak RSS or predict
+private performance credit. The normalized delta drops by 12 bytes
+and remains above the full-credit limit.
+
+The worked example, Undo, command retry, LiveSnap, metadata inventory,
+2,720 randomized history operations, 28 branches and 176 revisits passed.
+Five inherited contest-patched Darwin C recordings matched 5,402
+observations with 60 JS history actions and 12 fresh imports. Twelve
+local Base and Quendor workloads matched the settled observation hashes
+of bbab9a3c and 82fe721c. The private Undo score drop remains unexplained.
+
 ### Resume top-level counts from their editing state
 
 In the workspace js/ported/cmd.js get_count now initializes the ordinary
