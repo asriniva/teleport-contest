@@ -158,6 +158,13 @@ const unterminated = bounded.malloc(48);
 bounded.HEAPU8.fill(65, unterminated, 64);
 assert.equal(boundedRuntime.format('%.3s', unterminated), 'AAA');
 assert.equal(boundedRuntime.format('%.0s', 100000), '');
+assert.equal(boundedRuntime.format('%.3s', BigInt(unterminated)), 'AAA');
+assert.equal(boundedRuntime.format('%s', 0n), '(null)');
+assert.throws(() => boundedRuntime.format('%s', 1n << 48n), RangeError);
+memory.withScope(scope => {
+    const unseen = BigInt(scope.cstring('something'));
+    assert.equal(libc.format('%s expels %s.', 'The purple worm', unseen), 'The purple worm expels something.');
+});
 memory.withScope(scope => {
     const musl = createCStdlib(memory, { profile: 'musl' });
     for (const [text, int, long, error] of [

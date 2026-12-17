@@ -1,4 +1,4 @@
-import { readPendingRegions } from './livesnap-regions.js';
+import { transferPendingRegions } from './livesnap-regions.js';
 import { readPendingTransfer } from './extension-travel.js';
 import { transferTutorialWarning } from './livesnap-tutorial-warning.js';
 import { transferTutorialSuspension } from './livesnap-tutorial.js';
@@ -156,7 +156,7 @@ export function serializeLivesnap(program,config,{inputSequence=0,screen,share}=
     const extensionState=env.extensions?.exportState();
     if(extensionState)global.extensions[snap.modules]=extensionState;
     if (env.pendingExtensionTransfer) global.extensions[snap.transfer] = readPendingTransfer(env);
-    const pendingRegions = readPendingRegions(env,G);
+    const pendingRegions = transferPendingRegions(env,G);
     if (pendingRegions) global.extensions[snap.pendingRegions] = pendingRegions;
     const requirements=new Set(), documents={};
     function collect(row) {

@@ -1,5 +1,52 @@
 ## Active Phase II profile and validation
 
+### Preserving cloud visibility on Undo and formatting native monster messages
+
+Workspace phase2-adapter.mjs skips new private portable replay points
+while any visible region is active. Adding a second cloud behind a first
+can leave the previous line of sight in effect. A full vision rebuild
+then shows a different square on the next search. Replaying the cloud's
+creation from earlier history keeps the live visibility. This can take
+longer on cloud-heavy levels. Heap checkpoints, public exports, history
+limits and the wire format are unchanged. Private replay checks for
+boolean options and displayed frame now share one failure path. The
+importer clones the save and launch config together, preserving any
+shared references within the private copy.
+
+Public import still derives vision by recalculating it. In a Base route
+with two clouds on level 24, importing directly at the second cloud
+then searching showed a cloud in place of one floor cell. Rebuilding
+regions incrementally fixed that case but lost a visible cloud on a
+separate redraw and mapping route, so that experiment was discarded.
+The public save does not include the preceding visibility cache.
+
+Workspace js/c-runtime/stdlib.js normalizes BigInt pointers for %s to
+the numeric heap address before the existing null, precision and bounds
+checks. A purple worm expelling a vampire out of sight in Quendor used
+a native pointer to the shared word "something" and previously threw
+during formatting. scripts/test-js-runtime.mjs covers this conversion,
+a bounded read, null and an out-of-range pointer. No C or ABI changes.
+
+Workspace js/nethack/livesnap-regions.js shares message field mappings
+and the pending level region traversal across import and export, with
+the corresponding calls in livesnap-import.js and livesnap-export.js.
+All seven pending region types, including exclusion rectangles, padding
+and UTF-8 names, round-tripped in Base and Quendor across search, Undo
+and Redo. Existing input validation still applies.
+
+On Node 25.6 Darwin arm64 the new two-level detour in
+scripts/test-phase2-undo.mjs failed at the next search without the
+region guard and passed with it. The Quendor expulsion message and both
+attack frames matched after Undo, Redo and replay. The runtime suite
+passed 1,294 native C comparisons using the prepared Phase I reference
+sources and allocation probe backend with the workspace runtime.
+The worked example and 22 Quendor reloads over 2,531 keys passed.
+Five traces from the inherited contest-patched Darwin C recorder,
+distinct from pristine upstream, matched 5,402 observations with
+60 history actions and 12 fresh imports. The last checked hosted
+grade fell from 92.23 at bbab9a3c to 84.53 at d192535d. Neither
+reproduction is known to be in the private judge.
+
 ### Sharing map conversion and omitting default glyphs
 
 Workspace js/nethack/livesnap-level.js replaces the internal readMap

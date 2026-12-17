@@ -3,7 +3,7 @@ import { installPendingTransfer } from './extension-travel.js';
 import { transferTutorialWarning } from './livesnap-tutorial-warning.js';
 import { transferTutorialSuspension } from './livesnap-tutorial.js';
 import { writeBubbles } from './livesnap-bubbles.js';
-import { installPendingRegions, writeRegions } from './livesnap-regions.js';
+import { transferPendingRegions, writeRegions } from './livesnap-regions.js';
 import { transferCallbacks } from './livesnap-callbacks.js';
 import { installNativeTypes } from './extension-types.js';
 import { installMapDescriptions } from './map-descriptions.js';
@@ -469,7 +469,7 @@ function applyOptions(flags,fields,values,fallback) {
 // Install independent parts before reconnecting pointers owned by them.
 export function installLivesnapCore(program, saved, resumeModuleLoad = false) {
     const env=program.environment, {global,currentLevel}=saved;
-    const moduleState=global.extensions?.[snap.modules];
+    const ext=global.extensions??{},moduleState=ext[snap.modules];
     const ids=saved.enabledModules;
     if (!resumeModuleLoad) {
         check(Boolean(global.tutorial?.suspension)===(currentLevel.identity.dungeon===global.dungeon.tutorialDungeon),'tutorial suspension and current dungeon');
@@ -501,10 +501,10 @@ export function installLivesnapCore(program, saved, resumeModuleLoad = false) {
     installLevel(env,currentLevel,actors,saved.ownedLevels);
     transferHero(env,global.hero,actors);
     installQueues(env,global,currentLevel,actors,saved.queues.get(currentLevel.levelId));
-    if (global.extensions?.[snap.pendingRegions]) installPendingRegions(env,G,global.extensions[snap.pendingRegions]);
-    if (global.extensions?.[snap.transfer]) {
+    if (ext[snap.pendingRegions]) transferPendingRegions(env,G,ext[snap.pendingRegions]);
+    if (ext[snap.transfer]) {
         check(global.hero.destinationType.deferred && global.hero.destinationLevel, 'pending hero transfer destination');
-        installPendingTransfer(env, global.extensions[snap.transfer]);
+        installPendingTransfer(env, ext[snap.transfer]);
     }
     if(global.tutorial?.suspension)transferTutorialSuspension(env,global.tutorial.suspension,actors);
     const hero=G('u');
@@ -525,7 +525,7 @@ export function installLivesnapCore(program, saved, resumeModuleLoad = false) {
     monster.mnum=hero.umonnum;
     monster.data=env.requireGlobal('mons')+hero.umonnum*env.ctypes.size('struct permonst');
     monster.cham=hero.mcham;
-    applyOptions(G('iflags'),wizardOptionFields,saved.wizardFlags ?? global.extensions?.[snap.wizardOptions]);
+    applyOptions(G('iflags'),wizardOptionFields,saved.wizardFlags ?? ext[snap.wizardOptions]);
     env.resolve('reset_glyphmap')(2);
     env.resolve('max_rank_sz')();
     env.resolve('vision_reset')();

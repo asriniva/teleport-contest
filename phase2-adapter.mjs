@@ -31,9 +31,8 @@ function drainRngLog(filesystem) {
 }
 
 export async function importLivesnap(record, config = record?.config, context) {
-    const checkpoint = structuredClone(record);
-    config = config === record?.config ? checkpoint?.config : structuredClone(config);
-    return openSession(config, context, checkpoint, validateLivesnap(checkpoint, config, {ownedLevels:true}));
+    const [checkpoint, launch] = structuredClone([record, config]);
+    return openSession(launch, context, checkpoint, validateLivesnap(checkpoint, launch, {ownedLevels:true}));
 }
 
 export function createSession(config, context) {
@@ -296,7 +295,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     }
     function rememberReplayPoint({leaving = false, key, exporting}) {
         const tip = current();
-        const checkpointInterval = knownSelection ? 256 : 128;
+        const interval = knownSelection ? 256 : 128, store = moduleScope.installed;
         // The leave hook has rewound the uncommitted branch to its command boundary.
         const fork = leaving && branchStart === nextKey;
         if (exporting) {
@@ -311,18 +310,18 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             || parked || (!fork && branchStart !== null) || nextKey !== tip?.end) return;
         const env = activeEnv();
         if (knownSelection) {
-            if (!moduleScope.installed || (!exporting && !leaving && nextKey < (nextPeriodic ?? checkpointInterval))) return;
+            if (!store || (!exporting && !leaving && nextKey < (nextPeriodic ?? interval))) return;
         } else {
             if (!tip.options.enabled) return;
             const levels = env.livesnapLevels.size;
             const prior = replayPoints[0]?.record.game.manifest.levels.length;
-            const periodic = nextPeriodic === undefined ? (levels >= 8 ? 0 : checkpointInterval)
-                : nextPeriodic - (prior && levels >= prior + 3 ? checkpointInterval - 24 : 0);
+            const periodic = nextPeriodic === undefined ? (levels >= 8 ? 0 : interval)
+                : nextPeriodic - (prior && levels >= prior + 3 ? interval - 24 : 0);
             // A rewind can land before the first departure. Keep periodic coverage there too
             // and allow earlier travel checkpoints on return trips between known levels.
             if (!exporting && nextKey < periodic) {
                 if (levels <= (prior ?? 0) + 1
-                    && nextKey < periodic - checkpointInterval + (levels ? 24 : checkpointInterval / 2)) return;
+                    && nextKey < periodic - interval + (levels ? 24 : interval / 2)) return;
                 const name = key && boundCommand(env, recorderKey(key.charCodeAt(0)));
                 if (!['up', 'down', 'wizlevelport'].includes(name) && !(name === '#' && !levels && nextPeriodic)) return;
             }
@@ -331,17 +330,18 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             // After a branch, keep departure checkpoints closer for short module histories.
             const moduleDelay = conductMarks.size ? Math.min(32, limit) : 32;
             nextDeparture = nextKey + (knownSelection ? moduleDelay : 96);
-            nextPeriodic = nextKey + checkpointInterval;
+            nextPeriodic = nextKey + interval;
             // A public export can already have retained this pre-departure boundary.
             if (replayPoints.some(point => point.tip === tip
                 && point.extensionIndex === extensionIndex && point.last === lastCall())) return;
         }
         // Level-file writes invalidate heap checkpoints. Keep recent portable
         // checkpoints in descending input order within the shared size budget.
-        const store = moduleScope.installed;
         try {
             // Portable saves omit host files. Keep the persistent game files alongside the record.
-            if (env.changedExternalFile) return;
+            // Live clouds can block sight without triggering a full vision recalculation.
+            // Replaying their creation preserves the visibility used by the next move.
+            if (env.changedExternalFile || env.resolve('any_visible_region')()) return;
             const optionsFile = env.changedOptionsFile ? env.filesystem.snapshotFile(env.changedOptionsFile) : undefined;
             const disk = tip.files ?? snapshotFiles();
             const snapshot = exporting ?? capturePoint(tip);
@@ -818,10 +818,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 env.startupGlyphMemo = () => startupGlyphMemo;
                 const frame = restoreLivesnap(opened.program, savedPoint.parts, savedPoint.record);
                 restoringReplayPoint = false;
-                if (env.booleanOptionValues() !== savedPoint.booleanOptions)
-                    throw new Error('Replay checkpoint changed boolean options');
-                if (!sameFrame(frame, tip.frame))
-                    throw new Error('Replay checkpoint changed the displayed frame');
+                if (env.booleanOptionValues() !== savedPoint.booleanOptions || !sameFrame(frame, tip.frame))
+                    throw Error('Replay checkpoint changed options or display');
                 if (snapshotFiles() !== disk) {
                     env.restoreFiles(disk);
                     if (snapshotFiles() !== disk)

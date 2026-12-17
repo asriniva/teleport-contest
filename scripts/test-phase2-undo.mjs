@@ -1743,3 +1743,58 @@ for (const record of [baseRecord, quendor]) {
     }
     assert.deepEqual(await revisit(true),await revisit(false));
 }
+
+// A newly formed cloud behind another cloud need not trigger a full
+// vision recalculation. Rebuilding the view can reveal it a move early.
+{
+    const create = name => '\x07'+name+'\n', wish = item => '\x17'+item+'\n', visit = n => '\x16'+n+'\n';
+    // Reproduce the monster movements and RNG leading to the first cloud on level 24.
+    const route = [
+        create('tame cockatrice'), create('tame dog'), '#overview\n s',
+        wish('blessed figurine of a dog'), '#wizmap\n', create('peaceful priest'), ' ', visit('1'),
+        's \x1b', create('shopkeeper'), ' ssl \x1b#overview\n 10s \x1b', create('tame dog'),
+        create('peaceful priest'), ' ', wish('blessed scroll of teleportation'), visit('8'),
+        create('tame dog'), '#wizdetect\nh \x1b', create('tame vampire'), '10s \x1b',
+        wish('blessed magic lamp'), wish('blessed scroll of teleportation'),
+        wish('blessed figurine of a dog'), 's', create('tame tiger'), visit('15'), ' \x1bl',
+        create('tame vampire'), create('shopkeeper'), ' ', wish('blessed figurine of a dog'),
+        wish('blessed scroll of teleportation'), 's#overview\n #wizdetect\n', create('tame tiger'),
+        wish('blessed scroll of teleportation'), visit('22'), ' ', create('tame dog'), 's ',
+        wish('blessed magic lamp'), create('tame red dragon'), 'k \x1b', create('tame red dragon'),
+        '#overview\n 10s \x1b', wish('blessed scroll of teleportation'), create('tame purple worm'),
+        visit('29'), create('tame long worm'), '#overview\n 10s \x1bs', create('tame purple worm'),
+        create('tame long worm'), create('shopkeeper'), ' ', create('tame cockatrice'), 's#overview\n ',
+        visit('36'), ' \x1b', create('tame pony'), 's:s', create('tame pony'), '#wizdetect\nsh \x1b',
+        wish('blessed magic lamp'), 'l \x1b', visit('3'), wish('blessed magic lamp'),
+        create('tame red dragon'), ':', wish('blessed figurine of a dog'), create('tame dog'), 'j \x1b',
+        create('tame red dragon'), 'l', wish('blessed figurine of a dog'), create('tame purple worm'),
+        visit('10'), create('shopkeeper'), ' ', create('tame mimic'), 'j. \x1b',
+        create('peaceful priest'), ' ', create('tame vampire'), wish('blessed wand of digging'),
+        'j \x1b#wizmap\n', create('tame mimic'), visit('17'), 'l \x1b', create('peaceful priest'),
+        ' sh ', create('tame pony'), '10s \x1b', wish('blessed figurine of a dog'), '#wizmap\n.s',
+        visit('24'), '.s',
+    ].join('');
+    const start = await importLivesnap(baseRecord);
+    let first;
+    try {
+        await navigate(start.session,route);
+        first = await start.session.exportLivesnap();
+    } finally { await start.session.close(); }
+    async function search(detour) {
+        const {session} = await importLivesnap(first);
+        try {
+            const before = await navigate(session,'10s');
+            const save = await session.exportLivesnap();
+            assert.equal(save.game.parts['level:24'].ordering.regions.length,2);
+            if (detour) {
+                for (const depth of [2,3]) {
+                    let x = await navigate(session,visit(depth));
+                    while (x.phase === 'prompt') x = await session.step(' ');
+                }
+                restored(await navigate(session,'2'+ctrlZ),before);
+            }
+            return await session.step('s');
+        } finally { await session.close(); }
+    }
+    assert.deepEqual(await search(true),await search(false));
+}
