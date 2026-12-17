@@ -1,6 +1,6 @@
 // World tables which remain mutable after NetHack initializes its ruleset.
 import { readCemetery, writeCemetery } from './livesnap-level.js';
-import { recordViews, snap, defs, distinct, nativeSpelling, portableText, scalars, gameGlobals, scalarFields, invalid, invalidState, enums, objectTypes, enumKey, enumIndex, decodeNativeText, encodeNativeText, nativeLevel } from './livesnap-state.js';
+import { roomIndex, recordViews, snap, defs, distinct, nativeSpelling, portableText, scalars, gameGlobals, scalarFields, invalid, invalidState, enums, objectTypes, enumKey, enumIndex, decodeNativeText, encodeNativeText, nativeLevel } from './livesnap-state.js';
 
 const objectSlots = [...enums.object, ...enums.objectAppearance].sort((a,b) => a.cIndex-b.cIndex);
 // Spell directions start at zero. Weapon strike bits share only the neutral slot.
@@ -444,9 +444,7 @@ export function transferWorld(environment, saved, extensions) {
             item.feat.msalign=altar.indexOf(wire.features.altarAlignment??null);
             item.feat.shoptype=wire.features.shopType==='untended'?13:wire.features.shopType?enumIndex('roomType',wire.features.shopType):0;
             for(const room of wire.rooms??[]){
-                const slot=Number(room.room?.slice(5));
-                if(room.room!=='room:'+slot || !Number.isInteger(slot) || slot<0 || slot>=item.msrooms.length)
-                    invalidState('overview room slot');
+                const slot=roomIndex(room.room,item.msrooms.length,'overview room slot');
                 scalars(item.msrooms[slot],room,'?seen ?untended',true);
             }
         } else {

@@ -1,5 +1,40 @@
 ## Active Phase II profile and validation
 
+### Bound room slots when restoring monster records
+
+On f4d32945 the seed 481 wizard encountered a vault guard on level 7.
+The save named room:8. Replacing that number with 999 still produced
+a successful import because the slot fit egd.vroom. The guard uses
+this field to index the native room array when moving gold.
+
+In the workspace js/nethack/livesnap-state.js now checks canonical,
+nonnegative, bounded room numbers. livesnap-entities.js applies the
+native room array length to guard, priest and shopkeeper slots before
+adding the appropriate bias. Guards keep an unbiased index. This checks
+storage bounds and does not require a currently occupied room. The same
+helper in livesnap-hero.js, livesnap-level.js and livesnap-world.js keeps
+the distinct signed-byte membership, six-bit tile and overview array
+limits. Historical memberships can still refer to absent rooms.
+scripts/test-phase2-livesnap.mjs exercises negative and oversized guard
+indices and a shop room one past the array. A separate level 30 probe preserved a priest with
+shrine room:0 and rejected room:82 on the same record.
+
+A temporary test dropped the gold and followed the summoned guard
+through a twelve-cell corridor, repeatedly importing, undoing and
+redoing while the corridor grew. The corresponding journey matched
+1,181 observations from the inherited contest-patched Darwin C recorder.
+The pristine upstream checkout and the recorder were unchanged.
+Three longer recordings matched 3,876 screens, RNG streams and animation
+sequences with 95 additional navigation checks and 19 fresh imports.
+The vault journey extends one of those recordings, so the totals overlap.
+The worked example and runtime metadata inventory passed.
+The full Livesnap and Undo suites passed locally. Temporary potion and
+scroll routes on Base and Quendor matched before and after the change
+across 76 fresh imports and counted navigation pairs. The leaderboard
+still showed bbab9a3c at 92.226, down from 92.615 with 43 of 64 Undo
+and 144 of 161 Livesnap cases passing. It does not identify the failed
+inputs or show whether the new rejection checks affect those cases.
+
 ### Long level histories across the export cache limit
 
 In phase2-adapter.mjs the workspace now gives the serialized export

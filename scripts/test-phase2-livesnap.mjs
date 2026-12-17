@@ -972,6 +972,10 @@ for (const field of ['weight', 'nutritionRemaining']) {
         vaultRoom:'trap:0', goal:[0,0], previousPosition:[0,0], homeLevel:level, warningCount:0,
         dropGoldDemandCount:0, witnessFlags:'0'};
     await assert.rejects(importLivesnap(parked), /vaultRoom outside native room IDs/);
+    for (const id of ['room:-1','room:82','room:999']) {
+        vault.vaultRoom = id;
+        await assert.rejects(importLivesnap(parked), /vaultRoom outside native room IDs/);
+    }
     vault.vaultRoom = 'room:0';
     for (const bits of [0,0x200]) {
         if (bits) guard.unmodeledState = {mstate:bits};
@@ -1304,7 +1308,7 @@ for (const [configured, saved, shown] of [
         batch.reverse();
         await assert.rejects(importLivesnap(twoLevels),/shop bill batch order/);
         const shop=monsters[monster].extra.shopkeeper;
-        for (const [field,value] of [['shopRoom','trap:7'],['shopRoom','room:263'],
+        for (const [field,value] of [['shopRoom','trap:7'],['shopRoom','room:82'],['shopRoom','room:263'],
             ['homePosition',[65609,16]],['doorPosition',[73,-65521]]]) {
             const original=shop[field];
             shop[field]=value;

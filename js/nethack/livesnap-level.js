@@ -1,6 +1,6 @@
 import { readBubbles } from './livesnap-bubbles.js';
 import { readRegions } from './livesnap-regions.js';
-import { recordViews, snap, engravingTypes, defs, scalars, writeNumber, invalid, portableText, textSpelling, encodeNativeText, enums, enumIndex, enumKey, gameGlobals, nativeLevel } from './livesnap-state.js';
+import { roomIndex, recordViews, snap, engravingTypes, defs, scalars, writeNumber, invalid, portableText, textSpelling, encodeNativeText, enums, enumIndex, enumKey, gameGlobals, nativeLevel } from './livesnap-state.js';
 import { glyphRecord, glyphNumber } from './livesnap-glyph.js';
 
 const visibleTextKeys = ['actualText','rememberedText','pristineText'];
@@ -152,9 +152,9 @@ export function writeMap(level, lastSeen, map) {
         tile.seenv=val('seenDirections',0);tile.edge=Number(val('roomEdge',false));
         const room=val('room');
         if(room && val('roomMembershipSearch'))throw TypeError('Conflicting Livesnap room membership');
-        tile.roomno=room?Number(room.slice(5))+3:
+        // Six-bit roomno with ROOMOFFSET 3.
+        tile.roomno=room?roomIndex(room,61,'tile room ID')+3:
             val('roomMembershipSearch')?enumIndex('roomMembershipSearch',val('roomMembershipSearch')):0;
-        if(room && (tile.roomno<3 || room!=='room:'+(tile.roomno-3)))invalid('tile room ID');
         seen[x][y]=enumIndex('terrain',map.memory.lastSeenTerrain?.[j]??'stone');
         tile.glyph=glyphNumber(map.memory.rememberedGlyph?.[j]??{kind:'unexplored'});
     }

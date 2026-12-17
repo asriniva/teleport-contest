@@ -1,5 +1,5 @@
 import { readSavedTerrain, writeSavedTerrain } from './livesnap-level.js';
-import { recordViews, snap, nativeSpelling, portableText, textSpelling, coord, writeNumber, scalars, entityNumber, invalidState, enums, objectTypes, enumIndex, enumKey, gameGlobals, decodeNativeText, encodeNativeText, nativeLevel, transferLevel } from './livesnap-state.js';
+import { roomIndex, recordViews, snap, nativeSpelling, portableText, textSpelling, coord, writeNumber, scalars, entityNumber, invalidState, enums, objectTypes, enumIndex, enumKey, gameGlobals, decodeNativeText, encodeNativeText, nativeLevel, transferLevel } from './livesnap-state.js';
 
 const losses = ['none', 'other', 'dropped', 'stolen', 'destroyed'];
 const speeds = ['normal', 'slowed', 'fast'];
@@ -323,10 +323,8 @@ function monsterExtra(env,c,row,writing,allocate,commandContext){
         if(writing)p[field]=typeIndex(env,group,r[key]);else r[key]=typeKey(env,group,p[field]);
     }
     function room(p,field,r,key,bias=3){
-        if(writing){
-            p[field]=Number(r[key].slice(5))+bias;
-            if(r[key]!=='room:'+(p[field]-bias))unsupported(key+' outside native room IDs');
-        }else r[key]='room:'+(p[field]-bias);
+        if(writing)p[field]=roomIndex(r[key],gameGlobals(env)('svr').rooms.length,key+' outside native room IDs')+bias;
+        else r[key]='room:'+(p[field]-bias);
     }
     for(const [key,field] of [['shopkeeper','eshk'],['priest','epri'],['minion','emin'],['pet','edog'],['bones','ebones'],['vaultGuard','egd']]){
         if(writing ? !extra[key] : !c.mextra?.[field])continue;

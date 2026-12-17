@@ -19,6 +19,13 @@ export function entityNumber(id, kind) {
     return Number.isInteger(n) && n > 0 && n <= 0xffffffff && id === kind + ':' + n ? n : 0;
 }
 
+// Membership strings and overview slots can outlive the room they named.
+export function roomIndex(id, count, label) {
+    const i = Number(id?.slice(5));
+    if (!Number.isInteger(i) || i < 0 || i >= count || id !== 'room:' + i) invalid(label);
+    return i;
+}
+
 export function invalid(reason) {
     throw TypeError('Invalid Livesnap ' + reason);
 }

@@ -1,6 +1,6 @@
 import { transferAppearance, typeIndex, typeKey } from './livesnap-entities.js';
 import { glyphRecord, glyphNumber } from './livesnap-glyph.js';
-import { recordViews, defs, distinct, coord, scalars, gameGlobals, writeNumber, invalidState, enums, enumKey, enumIndex, transferLevel } from './livesnap-state.js';
+import { roomIndex, recordViews, defs, distinct, coord, scalars, gameGlobals, writeNumber, invalidState, enums, enumKey, enumIndex, transferLevel } from './livesnap-state.js';
 
 const attributes = ['strength', 'intelligence', 'wisdom', 'dexterity', 'constitution', 'charisma'];
 export const hungerCategories = defs.hungerState.properties.category.enum;
@@ -114,11 +114,9 @@ export function transferHero(environment, saved, entities, suspended) {
         if(writing){
             const rooms=hero.rooms[key]??[];
             if(rooms.length>=slots.length) throw Error('Unterminated Livesnap room membership '+key);
-            for(let i=0;i<slots.length;i++){
-                slots[i]=i<rooms.length ? Number(rooms[i].slice(5))+3 : 0;
-                if(i<rooms.length && (slots[i]<3 || rooms[i]!=='room:'+(slots[i]-3)))
-                    invalidState('room membership '+key);
-            }
+            // Signed byte membership with ROOMOFFSET 3.
+            for(let i=0;i<slots.length;i++)
+                slots[i]=i<rooms.length ? roomIndex(rooms[i],125,'room membership '+key)+3 : 0;
         }else {
             const rooms=[];for(let i=0;i<slots.length&&slots[i];i++)rooms.push('room:'+(slots[i]-3));
             if(rooms.length)hero.rooms[key]=rooms;
