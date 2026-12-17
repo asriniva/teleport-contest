@@ -312,7 +312,8 @@ for (const withLandmark of [false, true]) {
         if ((await started.session.step(key)).phase === 'terminal') break;
     await started.session.close();
 
-    const resumed = await createSession(config, { storage });
+    const launch = withLandmark ? {...config,datetime:'20260115120100'} : config;
+    const resumed = await createSession(launch, { storage });
     try {
         let obs = resumed.observation;
         for (let i = 0; i < 10 && obs.phase === 'prompt'; ++i) {
@@ -322,6 +323,18 @@ for (const withLandmark of [false, true]) {
         assert.equal(obs.phase, 'command');
         const restored = await resumed.session.exportLivesnap();
         assert.deepEqual(restored.game.parts.global.player, snapshot.game.parts.global.player);
+        const global = restored.game.parts.global, original = global.extensions['org.nethack.original-birth'];
+        assert.deepEqual(original, withLandmark ? {birthDatetime:snapshot.game.parts.global.time.birthDatetime} : undefined);
+        const {session:copy} = await importLivesnap(restored,launch);
+        try {
+            assert.deepEqual(await copy.exportLivesnap(),restored);
+            for (const key of 's.\x1a#redo\n\x1ah')
+                assert.deepEqual(await copy.step(key),await resumed.session.step(key));
+        } finally { await copy.close(); }
+        if (original) {
+            original.birthDatetime = global.time.birthDatetime;
+            await assert.rejects(importLivesnap(restored),/original birth datetime/);
+        }
         assert.deepEqual(restored.game.parts[currentLevel].extensions?.[landmarkKey],
             snapshot.game.parts[currentLevel].extensions?.[landmarkKey]);
     } finally {

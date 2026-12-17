@@ -1,5 +1,51 @@
 ## Active Phase II profile and validation
 
+### Preserving the character birthday across a changed launch clock
+
+After a native save at noon and a file restore at 12:01, ca6dfa39
+emitted the noon character birth with the 12:01 launch config and
+rejected its own LiveSnap. The strict birth check described below
+still applies to the pinned clock in the portable time record.
+Workspace js/nethack/livesnap-export.js uses the pinned start of
+the timing interval for that instant. When ubirthday differs, the
+global org.nethack.original-birth extension records the original
+birthDatetime in canonical UTC seconds. This is registered in
+js/nethack/livesnap-extensions.js. js/nethack/livesnap-import.js
+checks its shape and date, rejects a redundant copy, and installs
+the character instant for game decisions such as shop pricing.
+The clock and character birthday agree on ordinary new games and
+same-clock restores, which do not need the extra requirement.
+
+The writer also shares optional extension insertion, constructs
+the configured option record once, and selects launch fields by
+name. The reader checks types and launch agreement in one pass.
+scripts/test-phase2-session.mjs now exercises ordinary file restore
+and portable reload under both clocks, including a map annotation,
+Undo, Redo, branching and invalid duplicate birthday rejection.
+No change to native files, C, dependencies or builds.
+
+Two fresh traces from the inherited contest-patched Darwin C
+recorder, distinct from pristine upstream, covered chronicle-save
+and unicode-save-restore. All 173 recorded observations, 7,055
+ordered draws and 15 animation frames matched. The older Unicode
+recording has a different starting map. Ten exports across these
+and the cloud and lamp file routes passed the version 1 document
+schemas and immediate re-export. All 139 subsequent inputs matched
+the uninterrupted games. Five other traces matched 5,402 observations
+with 60 history actions and 12 fresh imports. Undo, command retry,
+LiveSnap, session, menu options, metadata and worked example checks
+passed, plus 28 branch comparisons and 176 history revisits.
+
+This is a port-specific extension. A different representation in
+a reference export can still cause a semantic mismatch. Fourteen
+older cached exports with conflicting clocks still lack a way to
+distinguish them from malformed records. They remain rejected.
+Both bbab9a3c and ca6dfa39 rejected the same 14 of 497 local files
+including duplicates, and matched each other over 2,200 mixed Base
+and Quendor actions. This defect predates the score decline from
+92.23 to 84.53 at d192535d. Its contribution to scoring is unknown.
+The separate cloud visibility discrepancy remains unresolved.
+
 ### Checking cached blank squares during full redraws
 
 Workspace js/nethack/bindings/display.js calls isok before testing

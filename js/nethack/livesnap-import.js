@@ -25,17 +25,16 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
     check(closed(record, ['format', 'config', 'settings', 'game']) &&
         record.format === 'mazes-phase2-session-3', 'session envelope');
     const saved = record.config;
-    check(closed(saved, ['seed','datetime','tzOffset','nethackrc'],
-        ['unix_username','configfile_path','jsModules']), 'saved config');
-    check(Number.isSafeInteger(saved.seed) && Number.isSafeInteger(saved.tzOffset) &&
-        typeof saved.nethackrc === 'string' && typeof saved.datetime === 'string' &&
-        /^\d{14}$/.test(saved.datetime), 'launch settings');
-    for (const name of ['unix_username','configfile_path'])
-        check(!own(saved, name) || typeof saved[name] === 'string', name);
+    const optional=['unix_username','configfile_path'];
+    check(closed(saved, ['seed','datetime','tzOffset','nethackrc'], [...optional,'jsModules']), 'saved config');
     check(object(config), 'launch config');
-    for (const name of ['seed','datetime','nethackrc','unix_username','configfile_path'])
-        check(saved[name] === config[name], 'launch mismatch for ' + name);
-    check((config.tzOffset ?? 0) === saved.tzOffset, 'launch mismatch for tzOffset');
+    for (const name of ['seed','tzOffset','datetime','nethackrc',...optional]) {
+        const value=saved[name], offset=name==='tzOffset';
+        if (offset || name==='seed') check(Number.isSafeInteger(value),'launch settings');
+        else if (own(saved,name)) check(typeof value==='string',name);
+        check(value===(offset ? config[name]??0 : config[name]), 'launch mismatch for ' + name);
+    }
+    check(/^\d{14}$/.test(saved.datetime),'launch settings');
     check(!own(saved, 'jsModules') || (Array.isArray(saved.jsModules) && saved.jsModules.length > 0),
         'empty saved module list');
     const installed = config.jsModules ?? [];
@@ -154,9 +153,13 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
     for (const rows of [history.messages,history.gameLog])
         for (const entry of rows ?? []) checkTurn(entry.move);
     check(parts[currentLevel].lastActiveMove === time.moves, 'current level last active move');
-    const birth = time.birthDatetime;
+    const birth = time.birthDatetime, original = global.extensions?.[snap.originalBirth];
+    const canonical = value => typeof value==='string' && value.length===20 &&
+        new Date(value).toJSON()===value.replace('Z','.000Z');
+    if (original!==undefined) check(closed(original,['birthDatetime']) &&
+        canonical(original.birthDatetime) && original.birthDatetime!==birth, 'original birth datetime');
     const local = new Date(Date.parse(birth) - saved.tzOffset * 60000);
-    check(new Date(birth).toJSON() === birth.replace('Z', '.000Z')
+    check(canonical(birth)
         && local.toJSON()?.replace(/\D/g, '') === saved.datetime + '000', 'birth datetime');
     check(time.elapsedSimulationSeconds === '0' && time.realTimeSeconds === '0', 'pinned clock counters');
     const generated = dungeon.generatedLevels, overview = global.knowledge.levelOverview ?? {};
@@ -489,7 +492,7 @@ export function installLivesnapCore(program, saved, resumeModuleLoad = false) {
     }
     const G=gameGlobals(env);
     transferPlayer(env,G,global);
-    env.memory.view.setBigInt64(env.requireGlobal('ubirthday'),BigInt(Date.parse(global.time.birthDatetime)/1000),true);
+    env.memory.view.setBigInt64(env.requireGlobal('ubirthday'),BigInt(Date.parse((ext[snap.originalBirth]??global.time).birthDatetime)/1000),true);
     G('svm').moves = BigInt(global.time.moves);
     G('svc').context.ident = Number(global.identity.nextEntity);
     G('svh').hackpid=env.services.getpid();
