@@ -60,6 +60,20 @@ function start() {
         const offset = female ? layouts.detect.GLYPH_RIDDEN_FEM_OFF : layouts.detect.GLYPH_RIDDEN_MALE_OFF;
         assert.equal(env.heroDisplayGlyph(), species + offset);
     }
+    // Resistance suppresses the display roll. An unresisted hallucination
+    // consumes exactly one roll without advancing the gameplay generator.
+    const {HALLUC,HALLUC_RES,GLYPH_RIDDEN_FEM_OFF,NUMMONS} = layouts.detect;
+    hero.uprops[HALLUC].intrinsic = 10n;
+    hero.uprops[HALLUC_RES].extrinsic = 1n;
+    const before = readRng(env,config.seed);
+    assert.equal(env.heroDisplayGlyph(),species + GLYPH_RIDDEN_FEM_OFF);
+    assert.deepEqual(readRng(env,config.seed),before);
+    hero.uprops[HALLUC_RES].extrinsic = 0n;
+    const glyph = env.heroDisplayGlyph() - GLYPH_RIDDEN_FEM_OFF;
+    assert.ok(glyph >= 0 && glyph < NUMMONS);
+    const after = readRng(env,config.seed);
+    assert.deepEqual(after.core,before.core);
+    assert.equal(after.display.remaining,(before.display.remaining || before.display.results.length) - 1);
 }
 
 async function exercise(invoke,verify) {

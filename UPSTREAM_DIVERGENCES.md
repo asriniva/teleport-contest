@@ -1,5 +1,42 @@
 ## Active Phase II profile and validation
 
+### Sharing the mounted and detected monster glyph calculation
+
+The workspace port in js/nethack/monster-glyph.js now implements
+the common display.h selection for mounts and detected monsters.
+The display and detect adapters in js/nethack/bindings supply their
+existing display RNG calls. The helper reads the native fields through
+the active adapter, including the raw pmidx, and resolves a registered
+species to its prototype once. As before, an unresisted hallucination
+draws a species instead. The old direct pmidx accessor remains for
+other display code. js/ported/detect.js and its generated counterpart
+js/nethack/native/address/detect.js share the adapter implementation.
+This removes two copies of the rule without changing the intended
+glyph offsets, input, serialization or command history. The metadata
+inventory updates the two binding hashes and declaration lines.
+No change to C, dependencies or build settings.
+
+The standalone detection fixture on 71f71553 already failed to supply
+heroDisplayGlyph. scripts/test-tu-detect.mjs now calls the production
+renderer with the fixture's live memory and uses the existing backend
+growth assertion for resizable buffers. In a scratch tree with the
+local reference fixtures, all 42 entry points passed 1,267 isolated C
+comparisons. This environment only exercises controlled dependencies.
+scripts/test-phase2-monster-hooks.mjs checks display draws and resistance
+using a Guardian assigned as a mount for rendering only.
+
+Eight Knight traces from the inherited contest-patched Darwin recorder,
+distinct from pristine upstream C, matched 576 observations and 23,751
+ordered RNG calls with navigation detours. Those traces had no animation
+frames. Five further traces matched 5,402 observations including screen,
+RNG and frame comparisons, with 60 navigation actions and 12 imports.
+Generator checks, native address source, plans, dispatch and entries,
+production window bindings, monster hooks, Undo, command retry, LiveSnap,
+metadata and the worked example passed. Base and Quendor also passed
+28 branch comparisons and 176 history revisits. These checks do not
+establish private judge performance, explain the public Undo decline
+or resolve the separate cloud visibility discrepancy.
+
 ### Keeping LiveSnap module types separate from glyph kinds and races
 
 The workspace validator in js/nethack/livesnap-validation.js

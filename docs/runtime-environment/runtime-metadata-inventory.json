@@ -722,7 +722,7 @@
     },
     {
       "file": "js/nethack/bindings/detect.js",
-      "line": 6,
+      "line": 7,
       "name": "schema"
     },
     {
@@ -737,7 +737,7 @@
     },
     {
       "file": "js/nethack/bindings/display.js",
-      "line": 13,
+      "line": 14,
       "name": "schema"
     },
     {
@@ -1371,7 +1371,7 @@
     },
     {
       "file": "js/nethack/bindings/detect.js",
-      "sha256": "04409de10925901ced4117c7966cb37c0e63934ab8f920f770c0981da88eeb63"
+      "sha256": "dee4182c620ce712dbb2c5aaf73adf89e007d78516c9f3e02c1f1de384854816"
     },
     {
       "file": "js/nethack/bindings/dig.js",
@@ -1383,7 +1383,7 @@
     },
     {
       "file": "js/nethack/bindings/display.js",
-      "sha256": "3594e7e6ac027212b10eda502a3d67c5a9038b887f5a7fe0af18fcd15ecfc565"
+      "sha256": "38ef1f6b9a73929b412b402d686a47ae460943d2ecf93e5fd130b222f260f00b"
     },
     {
       "file": "js/nethack/bindings/do.js",

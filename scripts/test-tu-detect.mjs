@@ -4,7 +4,7 @@ import {referenceLabelFor as fixtureReferenceLabelFor} from './native-test-backe
 const fixtureReferenceLabel=fixtureReferenceLabelFor("detect");
 import {createProbe,createReference,loadFixture,fixtureImports} from './pure-js-fixtures/load.mjs';
 import assert from './native-test-assert.mjs';
-import {referenceBackend} from './native-test-backend.mjs';
+import {memoryCheckpoint,assertMemoryGrowth,referenceBackend} from './native-test-backend.mjs';
 import {readFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
@@ -17,7 +17,18 @@ const rf=await factory('reference'),hf=await factory('hybrid'),reference=await r
 function text(m,p){p=Number(p);if(!p)return null;let e=p;while(m.HEAPU8[e])e++;return Buffer.from(m.HEAPU8.slice(p,e)).toString('utf8');}
 function layout(m){const out={};for(let i=0;i<m._probe_layout_count();i++)out[text(m,m._probe_layout_name(i))]=Number(BigInt.asIntN(64,m._probe_layout_value(i)));return out;}
 const L=layout(reference),envs=new WeakMap(),ops=Object.keys(schema.functionTypes),index=name=>{const i=ops.indexOf(name);if(i<0)throw Error(name);return i;};
-const runtime={detect(services,name,...args){let e=envs.get(services.moduleKey);if(!e){e=createDetectEnvironment(services,L,core);envs.set(services.moduleKey,e);}const stack=services.stackSave();try{const v=withCEnvironment(e,e.nativeNamespace[name],...args.map(e.ptr));return schema.functionTypes[name].split('(')[0].includes('*')?BigInt(v??0):v;}finally{services.stackRestore(stack);}}};
+// The standalone DETECT probe has no display owner. Read its hero through
+// the production display accessors against the probe's own memory.
+import {heroDisplayGlyph} from '../js/nethack/bindings/display.js';
+import {installDirectDisplayFields} from '../js/nethack/bindings/display-direct.js';
+function attachDisplay(e,services) {
+ const display=Object.create(e);
+ installDirectDisplayFields(display,()=>new FixtureDataView(services.heap().buffer),e.ptr);
+ display.nativeNamespace=e;
+ display.rn2_on_display_rng=n=>e.callProc(e.functionPointer('rn2_on_display_rng'),'int (int)',n);
+ e.heroDisplayGlyph=()=>heroDisplayGlyph(display);
+}
+const runtime={detect(services,name,...args){let e=envs.get(services.moduleKey);if(!e){e=createDetectEnvironment(services,L,core);attachDisplay(e,services);envs.set(services.moduleKey,e);}const stack=services.stackSave();try{const v=withCEnvironment(e,e.nativeNamespace[name],...args.map(e.ptr));return schema.functionTypes[name].split('(')[0].includes('*')?BigInt(v??0):v;}finally{services.stackRestore(stack);}}};
 const hybrid=await hf({nethackPorted:runtime}),modules=[reference,hybrid];
 function manual(m){let next=0;const cache=new Map();const ptr=Number;return {moduleKey:m,heap:()=>m.HEAPU8,dataView:()=>new FixtureDataView(m.HEAPU8.buffer),global:i=>ptr(m._teleport_detect_global(i)),read:(k,a,f)=>m._teleport_detect_read(k,BigInt(a),f),write:(k,a,f,v)=>m._teleport_detect_write(k,BigInt(a),f,v),address:(k,a,f)=>ptr(m._teleport_detect_address(k,BigInt(a),f)),literal:s=>{if(cache.has(s))return cache.get(s);const at=ptr(m._teleport_detect_literal_storage())+next;next+=m.lengthBytesUTF8(s)+1;m.stringToUTF8(s,at,next);cache.set(s,at);return at;},stackAlloc:n=>ptr(m.stackAlloc(n)),stackSave:()=>m.stackSave(),stackRestore:v=>m.stackRestore(v)};}
 const re=createDetectEnvironment(manual(reference),L,core);envs.set(reference,re);
@@ -100,7 +111,7 @@ for(const aflag of [0,1]){reset();each((m,e)=>{spot(m,9,9,{typ:L.SDOOR});spot(m,
 reset();each((m,e)=>{spot(m,10,10,{typ:L.DOOR,flags:K.D_ISOPEN,seenv:17,candig:1,glyph:L.GLYPH_OBJ_OFF+K.APPLE});field(m,e.field(level(m),'dlevel_t','flags').address,'levelflags','hero_memory',1);const at=e.field(e.svl,'instance_globals_saved_l','lastseentyp').address+(10*21+10);cell(m,at,'signed char',1);});const beforeRm=modules.map(m=>Buffer.from(m.HEAPU8.slice(spot(m,10,10),spot(m,10,10)+L['size:struct rm'])).toString('hex'));action('reveal_terrain_getglyph',[10,10,0,K.GLYPH_NOTHING,0]);assert.ok(text(hybrid,hybrid._probe_trace()).includes('wallstate:10:10;'));comparisons++;modules.forEach((m,i)=>assert.equal(Buffer.from(m.HEAPU8.slice(spot(m,10,10),spot(m,10,10)+L['size:struct rm'])).toString('hex'),beforeRm[i]));comparisons+=2;
 // Saved 64-bit detection status and live callback memory after heap growth.
 reset();const wideStatus=9007199254741013n;each(m=>prop(m,L.DETECT_MONSTERS,0n,wideStatus));action('do_vicinity_map',[0]);each((m,e)=>assert.equal(field(m,e.field(e.u,'you','uprops').address+L.DETECT_MONSTERS*L['size:struct prop'],'prop','extrinsic'),wideStatus));comparisons+=2;
-reset();option(3,1);option(4,1);const memories=modules.map(m=>m.HEAPU8.buffer);action('browse_map',m=>[K.TER_OBJ,pool(m,8)]);modules.forEach((m,i)=>assert.notEqual(m.HEAPU8.buffer,memories[i]));comparisons+=2;
+reset();option(3,1);option(4,1);const memories=modules.map(memoryCheckpoint);action('browse_map',m=>[K.TER_OBJ,pool(m,8)]);modules.forEach((m,i)=>assertMemoryGrowth(m,memories[i]));comparisons+=2;
 // Typed pointer normalization never rewrites arbitrary matching scalar bytes.
 reset();each(m=>field(m,pool(m,0),'obj','quan',BigInt(pool(reference,0,1))+(m===hybrid?1n:0n)));assert.notDeepEqual(recordBytes(hybrid,pool(hybrid,0),'obj').bytes,recordBytes(reference,pool(reference,0),'obj').bytes);comparisons++;reset();
 const savedStack=hybrid._probe_stack(),oldgetpos=he.getpos;he.getpos=()=>{throw Error('fixture getpos throw');};try{assert.throws(()=>withCEnvironment(he,core.browse_map,K.TER_OBJ,pool(hybrid,8)),/fixture getpos throw/);}finally{delete he.getpos;}assert.equal(C,undefined);assert.equal(hybrid._probe_stack(),savedStack);comparisons+=2;
