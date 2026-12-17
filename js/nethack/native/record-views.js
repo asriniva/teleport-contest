@@ -338,8 +338,9 @@ export function createNativeRecordViews(environment) {
         viewDefinitions.set(out, row);
         if (!Object.hasOwn(out, storageAddress)) Object.defineProperty(out, storageAddress, { value: at });
         const recordShape = shape(row);
-        if (recordShape.slots && !Object.hasOwn(out, projectionCache)) Object.defineProperty(out, projectionCache, {
-            value: []
+        // Even slotless rows need the game-local key before their game-specific accessors.
+        if (!Object.hasOwn(out, projectionCache)) Object.defineProperty(out, projectionCache, {
+            value: recordShape.slots ? [] : null
         });
         if (!Object.hasOwn(out, Symbol.toPrimitive) && !Object.hasOwn(out, 'valueOf')) Object.defineProperty(
             out, Symbol.toPrimitive, { value: nativeStorageAddress });

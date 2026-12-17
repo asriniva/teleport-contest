@@ -1,5 +1,52 @@
 ## Active Phase II profile and validation
 
+### Preserve record shapes and avoid duplicate Undo departure saves
+
+In js/nethack/native/record-views.js, the per-game projectionCache
+symbol now precedes the accessors on all native records. A record with
+no cached fields stores null there and still allocates no cache array.
+Skipping the property entirely in d7f400a7 allowed V8 to reuse the first
+game's shape before encountering different accessors in the next game.
+This supersedes that omission. The private symbol is visible to reflection.
+Native addresses, field values, enumerable keys and portable saves are unchanged.
+
+In phase2-adapter.mjs, committing a branch at the newest saved point
+keeps its departure delay. Resetting it at every branch could trigger
+another full private LiveSnap one key after the first. A different point
+still resets the delay, and a level builder can still request a capture.
+Only extension level_leave checks this threshold, so the unused Base
+delay was removed. Base periodic and travel selection are unchanged.
+Skipping the extra capture can require replay from the fork on a later
+return to the departure. No changes to the kit, engine defaults, pristine
+upstream C or inherited contest recorder patches.
+
+Darwin arm64, Node 25.6.0 with a 768 MiB heap. In a scratch test of 25
+trips between levels per example game after 251 redraws, with counted
+Undo and alternating Redo, the trace hashes matched 8d15f1c9. Private
+captures went from 26 to 3 in Quendor and remained at 4 in Base.
+Six-trip comparisons of full exported records per game matched after
+accounting for the expected conduct increment. A diagnostic probe of
+V8 fast properties found 6,720 of 8,400 Base map cells on dictionary
+storage in five launches before the record change. With this change
+all 42,000 cells per game used fast properties in the longer test.
+The probe is outside the submission and V8 behavior can vary.
+
+Three sequential before/after pairs without probes, reversing order
+for pairs two and three, matched Quendor traces. Median elapsed time
+fell from 20.448 to 19.685 seconds. Median peak RSS after ten trips
+fell from 957 to 916 MiB. The first trip exceeding 1 GiB moved from
+12 to 14 in every pair, but all runs exceeded that limit and median
+peak over 25 trips rose from 1,047 to 1,056 MiB. This does not fix
+the long-session memory problem or establish a Linux judge result.
+
+Native record views, state values, bridge, descriptor state, state links,
+Undo, command retry, LiveSnap, inventory and the worked example passed.
+Scratch comparisons passed 28 branch trials and 176 restores. Five
+inherited contest-patched Darwin C recorder traces matched 5,402
+observations with 60 navigation actions and 12 fresh imports. The last
+public result checked was still e95f2159 at 81.64/100, down from 84.53
+on d192535d, including 12.34/25 Undo and 19.86/25 LiveSnap.
+
 ### Reuse verified Undo branches across repeated level changes
 
 In phase2-adapter.mjs a verified, unwound branch boundary can now use

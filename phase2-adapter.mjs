@@ -335,8 +335,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         }
         if (!exporting) {
             // After a branch, keep departure checkpoints closer for short module histories.
-            const moduleDelay = conductMarks.size ? Math.min(32, limit) : 32;
-            nextDeparture = nextKey + (knownSelection ? moduleDelay : 96);
+            nextDeparture = nextKey + (conductMarks.size ? Math.min(32, limit) : 32);
             nextPeriodic = nextKey + interval;
             // A public export can already have retained this pre-departure boundary.
             if (replayPoints.some(point => point.tip === tip
@@ -989,7 +988,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         if (phase === 'command') {
             editorFrames = undefined;
             if (branchStart !== null) {
-                nextDeparture = branchStart;
+                // Keep the departure delay when we just captured this exact fork.
+                if (replayPoints[0]?.tip !== point) nextDeparture = branchStart;
                 if (replayPoints[0]?.tip.end > branchStart) {
                     replayPoints = replayPoints.filter(point => point.tip.end <= branchStart);
                     // Base can replace the discarded checkpoint once play passes the old tip.
