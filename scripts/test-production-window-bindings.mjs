@@ -3,6 +3,7 @@ import './pure-js-probes/deny-wasm.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createStandaloneProgram} from '../js/nethack/program.js';
+import {initializeDisplay} from '../js/nethack/bindings/display.js';
 import {winttyState} from '../js/nethack/bindings/wintty.js';
 const layouts=JSON.parse(fs.readFileSync('js/wasm/tu-layouts.json'));
 const {environment:env}=createStandaloneProgram({layouts,readKey(){throw Error('Unexpected input');}});
@@ -87,5 +88,34 @@ assert.equal(bindings,25);assert.equal(dispatches,100);assert.equal(rejections,5
     }
     assert.equal(env.transport.stackPosition(), depth);
     assert.equal(nativeState.depth, level);
+}
+
+// A native glyph callback may change the frame color during a single row.
+{
+    const {environment:game}=createStandaloneProgram({layouts,readKey(){throw Error('Unexpected input');}});
+    const display=initializeDisplay(game.start('display').environment);
+    const tty=winttyState({moduleKey:game}).environments.get(layouts.wintty);
+    const {ctypes,memory}=game;
+    const address=(name,field)=>ctypes.fieldAddress('struct instance_globals_'+name,game.requireGlobal('g'+name),field);
+    const frame=ctypes.fieldAddress('struct win_settings',address('w','wsettings'),'map_frame_color');
+    const slot=ctypes.locate('struct window_procs',game.requireGlobal('windowprocs'),'win_print_glyph').at;
+    memory.view.setBigUint64(slot,tty.services.callbackPointer('tty_print_glyph'),true);
+    memory.view.setUint32(frame,8,true);
+    ctypes.setField('struct instance_flags',game.requireGlobal('iflags'),'bgcolors','boolean',1);
+    const seen=[];
+    tty.environment.nativeNamespace.tty_print_glyph=(win,x,y,fg,bg,color)=>{
+        seen.push(color);
+        memory.view.setUint32(frame,x===1?2:8,true);
+    };
+    Object.defineProperty(display,'mapxy_valid',{value:()=>true});
+    display.indirect=site=>assert.equal(site,9); // Only the final window refresh.
+    const buffer=address('g','gbuf'), stride=ctypes.size('gbuf_entry');
+    for(let y=0;y<21;y++){
+        memory.view.setInt16(address('g','gbuf_start')+y*2,1,true);
+        memory.view.setInt16(address('g','gbuf_stop')+y*2,y?0:3,true);
+    }
+    for(let x=1;x<=3;x++)display.field(buffer+x*stride,'gbuf_entry','gnew').value=1;
+    display.nativeNamespace.flush_screen(0);
+    assert.deepEqual(seen,[8,2,8]);
 }
 console.log('PASS: '+bindings+' production window bindings across8 owners, '+dispatches+' live dispatches, '+rejections+' invalid-pointer/signature rejections, verified callback-time growth, replacement, integer/boolean narrowing, full-width menu flags, pointers and stack preservation.');

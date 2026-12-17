@@ -65,6 +65,8 @@ export function createDisplayEnvironment(services){
   const mapWindowIdentifier=()=>arena.view.getInt32(mapWindow(),true);
   mapWindowIdentifier.nativeAddress=true;
   Object.defineProperty(env,'mapWindowIdentifier',{value:mapWindowIdentifier});
+  const frame=ctypes.fieldAddress('struct win_settings',env.display_address_instance_globals_w_wsettings(envOwner.requireGlobal('gw')),'map_frame_color');
+  Object.defineProperty(env,'mapFrameColor',{get:()=>arena.Uint32[frame/4]});
  }
  env.nativeFields=createNativeAddressFields(env,services,schema,decode,ptr);
  installNativeDisplayValues(env,services,schema,decode);
@@ -169,7 +171,7 @@ function redrawMemory(C, redraw, show_glyph) {
             // After cls every destination is blank and every row is already dirty.
             const source = redraw[shown];
             if (!redraw.cleared || source === undefined) show_glyph(x, y, shown, redraw);
-            else if (isok(x,y) && source) C.copy(buffer + (y * 80 + x) * stride, source, stride);
+            else if (source && isok(x,y)) C.copy(buffer + (y * 80 + x) * stride, source, stride);
         }
     }
 }

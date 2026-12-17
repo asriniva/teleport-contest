@@ -1,5 +1,33 @@
 ## Active Phase II profile and validation
 
+### Live frame colors during a map flush
+
+js/nethack/bindings/display.js binds the measured uint32 frame-color
+address once per game and reads it through the active arena view. The
+portable flush_screen in js/ported/display.js and its generated native
+address version now check for the default color on every native glyph.
+A native callback can change that setting before the next cell. Nondefault
+colors still use the background and valid-position checks. A cleared
+redraw also skips the position check for cached blanks that need no copy.
+No history rules, C sources, compiler flags, dependencies or defaults changed.
+
+scripts/test-production-window-bindings.mjs now changes the color inside a
+native callback. The old row was 8,8,8 and the corrected row is 8,2,8.
+The generator and source checks, direct field and callback tests, all four
+worked examples, Undo, Livesnap and Quendor map handoffs passed. Temporary history probes
+checked 267 inputs each on Base and Quendor, including exports after Undo
+and Redo. The inherited contest-patched Darwin recorder supplied the 28
+replay comparisons (1,722 steps). None of these establish a private score.
+
+The separate prepared Phase I reference build passed 71 native value checks.
+Its complete glyph suite stops at different 5.0.0 and 5.0.1 startup banners,
+also reproduced before this change. Running the glyph checks independently
+matched all 38,496 cases. Two older DISPLAY branch tests still stop at
+map_object because their isolated adapter lacks the objectGlyph service.
+The same stack cleanup assertion occurred before this change. The published
+8d4531ea result remains below the preceding 92.7561 correctness score at
+92.6145, with 45 of 64 Undo cases passing compared with 50 previously.
+
 ### Shared object container checks and mouse dispatch
 
 The JS port uses one containerType predicate in js/ported/container.js for
