@@ -1,5 +1,40 @@
 ## Active Phase II profile and validation
 
+### Sharing the movement backup table across LiveSnap and Undo
+
+In workspace js/nethack/livesnap-options.js, the LiveSnap exporter,
+backup lookup and private Undo binding check now read the same
+reset_commands table of 24 native keys. Export visits Space and each
+distinct movement byte once. Keypad run and rush use the same byte
+and the first backup determines its command. The exporter still
+distinguishes an empty swapped Z from a stock Z hidden on Y and
+sorts backup entries by byte. It shares layout lookups within each
+edit and the Space slot lookup with Undo. This removes a separate
+construction of the movement list. The six supported layouts, ABI,
+wire format, C sources, dependencies and build remain unchanged.
+
+On Darwin arm64 with Node 25.6, scratch comparisons against c081a64c
+matched hashes of option records, their extensions and native Undo
+binding signatures over 11,320 cases. These included four commands
+on each nonzero byte, 1,800 Space and layout combinations, 6,000
+longer edit sequences and 2,500 cases with another layout change
+after import. These direct checks exercised table state, including
+attempted edits which the game may decline. Separately 54 bound
+option sequences across nine games matched through reload, search,
+Undo and Redo. Repeating with 24 autopickup commands before export
+filled each 20-message history and removed toggle confirmations.
+These tests do not measure hosted Undo timings or establish a
+change in the private correctness score.
+
+The full Undo, LiveSnap, binding, menu, symbol, command retry,
+runtime metadata and worked example checks passed. Five traces
+from the inherited contest-patched Darwin C recorder, distinct
+from pristine upstream, matched 5,402 observations with 60 history
+actions and 12 imports. Another 28 branches and 176 history stress
+checks passed. The last checked public score was 84.53 at d192535d,
+down from 92.23 at bbab9a3c. The public cloud visibility issue
+described below remains unresolved.
+
 ### Retaining visibility in private Undo checkpoints
 
 Workspace phase2-adapter.mjs now permits a private replay checkpoint
