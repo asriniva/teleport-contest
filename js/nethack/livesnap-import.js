@@ -316,7 +316,7 @@ function installMap(env, state, map, owned) {
 function installLevel(env, wire, actors, owned) {
     const G = gameGlobals(env), V = recordViews(env);
     writeBubbles(env,wire);
-    writeRegions(env,wire);
+    const deferred = writeRegions(env,wire);
     installMap(env,G('svl'),wire.map,owned);
     writeLevelFeatures(env,wire);
     for (const [target,source] of [[G('svu').updest,wire.arrival.upDestination],[G('svd').dndest,wire.arrival.downDestination]]) {
@@ -370,6 +370,7 @@ function installLevel(env, wire, actors, owned) {
     const track=env.state('track');
     track.utcnt=wire.heroTrack.count; track.utpnt=wire.heroTrack.nextIndex;
     wire.heroTrack.slots.forEach(([x,y],i)=>{track.utrack[i].x=x;track.utrack[i].y=y;});
+    return deferred;
 }
 
 function installScripts(env, global) {
@@ -503,7 +504,7 @@ export function installLivesnapCore(program, saved, resumeModuleLoad = false) {
     transferWorld(env,global);
     installInactiveLevels(env,saved);
     const actors=writeEntities(env,saved,currentLevel);
-    installLevel(env,currentLevel,actors,saved.ownedLevels);
+    const deferred = installLevel(env,currentLevel,actors,saved.ownedLevels);
     transferHero(env,global.hero,actors);
     installQueues(env,global,currentLevel,actors,saved.queues.get(currentLevel.levelId));
     if (ext[snap.pendingRegions]) transferPendingRegions(env,G,ext[snap.pendingRegions]);
@@ -533,6 +534,7 @@ export function installLivesnapCore(program, saved, resumeModuleLoad = false) {
     applyOptions(G('iflags'),wizardOptionFields,saved.wizardFlags ?? ext[snap.wizardOptions]);
     env.resolve('reset_glyphmap')(2);
     env.resolve('max_rank_sz')();
+    // Rebuild the last view, then install later blockers without redrawing it.
     env.resolve('vision_reset')();
     // Derive line of sight without revealing terrain, actors or engravings.
     const notices=G('a11y');
@@ -540,6 +542,13 @@ export function installLivesnapCore(program, saved, resumeModuleLoad = false) {
     notices.mon_notices_blocked++;
     try { env.resolve('vision_recalc')(0); }
     finally { notices.mon_notices_blocked--; state.restoring=0; }
+    for (const cloud of deferred) {
+        cloud.visible = 1;
+        for (const r of cloud.rects)
+            for (let x=Math.max(1,r.lx); x<=Math.min(79,r.hx); x++)
+                for (let y=Math.max(0,r.ly); y<=Math.min(20,r.hy); y++)
+                    env.resolve('block_point')(x,y);
+    }
     installMap(env,G('svl'),currentLevel.map,saved.ownedLevels);
     state.something_worth_saving=1;
     state.beyond_savefile_load=1;

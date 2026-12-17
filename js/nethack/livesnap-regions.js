@@ -24,7 +24,11 @@ export function readRegions(env, entities, ordering, inactive) {
         if (cloud.ttl !== -1n) region.expirationMove = String(r.svm.moves + cloud.ttl);
         if (cloud.player_flags & r.REG_HERO_INSIDE) region.heroInside = true;
         if (!(cloud.player_flags & r.REG_NOT_HEROS)) region.blamedOnHero = true;
-        if (cloud.visible) region.visible = true;
+        if (cloud.visible) {
+            region.visible = true;
+            if (!inactive && !env.viewClouds?.includes(cloud.address))
+                region.extensions = {[snap.pendingCloud]:{pending:true}};
+        }
         if (cloud.n_monst) region.monstersInside = cloud.monsters.slice(0,cloud.n_monst).map(monsterId);
         (entities.regions ??= {})[id] = region;
         (ordering.regions ??= []).push(id);
@@ -39,6 +43,7 @@ export function writeRegions(env, level) {
     r.gm.max_regions = capacity;
     r.gr.regions = capacity ? env.memory.calloc(capacity, r.pointerSize) : 0;
     r.svn.n_regions = ids.length;
+    const deferred = [];
     for (const [i,id] of ids.entries()) {
         const row = level.entities.regions[id];
         if (id !== 'region:' + (i+1) || row?.id !== id ||
@@ -77,10 +82,12 @@ export function writeRegions(env, level) {
         if (cloud.max_monst) cloud.monsters = env.memory.calloc(cloud.max_monst, r.unsignedSize);
         for (const [j,mon] of roster.entries()) cloud.monsters[j] = monsterNumber(mon);
         cloud.arg.a_int = row.damage;
-        cloud.visible = Number(!!row.visible);
+        if (row.extensions?.[snap.pendingCloud]) deferred.push(cloud);
+        else cloud.visible = Number(!!row.visible);
         cloud.glyph = r.cmap_to_glyph(row.damage ? r.S_poisoncloud : r.S_cloud);
         r.gr.regions[i] = cloud;
     }
+    return deferred;
 }
 
 // Native lr_types order (dungeon.h). Coordinates have already been made absolute by levregion_add.

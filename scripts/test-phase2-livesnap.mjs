@@ -2504,6 +2504,38 @@ levelFacts.cemetery = [
 }
 const remembered = global.knowledge.levelOverview['level:1'].finalRestingPlaces = structuredClone(levelFacts.cemetery);
 remembered[0].known = true;
+// A cloud formed behind another one can block paths before it affects the view.
+{
+    const record = structuredClone(base), level = record.game.parts['level:1'];
+    const key = 'org.nethack.pending-cloud-occlusion';
+    record.game.manifest.requirements = [key];
+    level.regionAllocationCapacity = 10;
+    level.entities.regions = {};
+    level.ordering.regions = ['region:1','region:2'];
+    for (const [i,id] of level.ordering.regions.entries()) {
+        level.entities.regions[id] = {id,kind:'gas cloud',attachment:{kind:'none'},damage:0,
+            displaySymbol:'cloud',visible:true,monsterRosterCapacity:0,
+            rectangles:[{lowX:5+i,highX:5+i,lowY:6,highY:6}]};
+    }
+    const pending = level.entities.regions['region:2'];
+    pending.extensions = {[key]:{pending:false}};
+    await assert.rejects(importLivesnap(record), /pending cloud/);
+    pending.extensions[key].pending = true;
+    const {session} = await importLivesnap(record);
+    const marked = async () => (await session.exportLivesnap()).game.parts['level:1']
+        .entities.regions['region:2'].extensions?.[key];
+    try {
+        assert.deepEqual(await marked(), {pending:true});
+        const redraw = await session.step('\x12');
+        assert.equal(await marked(), undefined);
+        await session.step('\x1a');
+        assert.deepEqual(await marked(), {pending:true});
+        let redo;
+        for (const k of '#redo\n') redo = await session.step(k);
+        assert.deepEqual(redo.screen, redraw.screen);
+        assert.equal(await marked(), undefined);
+    } finally { await session.close(); }
+}
 // A distant gas cloud expires on the first turn. Its roster still reserves
 // five slots, and the answered targeting message has no pending history line.
 const cloud = {id:'region:1', kind:'gas cloud', rectangles:[{lowX:68,lowY:8,highX:69,highY:10}],

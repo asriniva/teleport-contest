@@ -103,6 +103,7 @@ export function captureCommand(program) {
         field(env.enableMthrowu().context, 'do_not_annoy'),
         field(env.enableMonsterLifecycle().siegeMessageMove, 'value'),
         field(env.lastCannibalismCheckMove, 'value'),
+        field(env, 'viewClouds'),
         field(env, 'savedMealHunger'),
         () => { env.commandBindingChanges = bindingChanges && new Map(bindingChanges); },
         env.captureRegexHandles(), env.captureGetpos(), env.captureHiliteMenu(),

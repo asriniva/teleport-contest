@@ -1,5 +1,53 @@
 ## Active Phase II profile and validation
 
+### Delayed gas cloud occlusion across LiveSnap and Undo
+
+The workspace port in js/ported/vision.js calls rememberClouds in
+js/nethack/native/spatial-state.js on each actual vision rebuild.
+The generated js/nethack/native/vision.js has the same call and picks
+up existing source whitespace from scripts/generate-native-vision.py.
+js/nethack/command-checkpoint.js restores the per-game list of visible
+region addresses from that rebuild on retry. The list stays local.
+
+A new opaque region outside sight can change path blockers without
+triggering a new view. In js/nethack/livesnap-regions.js an active
+visible cloud absent from that list now carries the required extension
+org.nethack.pending-cloud-occlusion with pending set to true. The key
+is in livesnap-extensions.js and livesnap-validation.js checks its
+owner and payload. Import in livesnap-import.js derives sight without
+these clouds, then installs their blockers with block_point over the
+in-bounds rectangles. The next recalculation uses all current clouds.
+No visibility arrays, native addresses or renderer data are used as
+wire inputs for this calculation. The private Undo copy is retained.
+No C, build or dependency changes.
+
+This resolves the previously recorded two-cloud public continuation
+failure for new saves. Older records without the marker still rebuild
+with all clouds. Other readers need to implement the marker to resume
+these records. This tracks additions, not arbitrary expired blockers
+or reuse of the same address between vision updates.
+
+scripts/test-phase2-livesnap.mjs covers invalid marker state and a
+two-cloud redraw, Undo and redo. On the level 24 route, five of eight
+command-boundary continuations diverged on 002a9686. All eight now
+matched uninterrupted play over 19 further keys each, including a map
+reveal and a redraw. Another prefix ended at a prompt and was excluded.
+The version 1 schema passed for the manifest and all 12 parts. The
+generator check, native source comparison, dispatch and 232 visibility
+checks passed with the existing asset cache. The older standalone
+vision comparison against the cached full C build still stops at stdout
+on both revisions. The first difference is the 5.0.1-0 Teleport banner
+versus 5.0.0 MacOS. The test used relocated inputs with the original
+hash checks. It did not reach the cell comparisons.
+
+The full Undo, command retry, LiveSnap, worked example and metadata
+inventory checks passed, as did 11 two-level Undo detours following
+cloud creation, 28 branch cases and 176 stress checks. Five local
+recordings from the inherited contest-patched Darwin C recorder
+(distinct from pristine upstream) matched screen, RNG and animation
+over 5,402 observations with 60 history actions and 12 fresh imports
+checked in JS. No private leaderboard outcome is inferred.
+
 ### Refreshing native records after late schema registration
 
 In js/nethack/native/record-views.js fixed tables and inline arrays now

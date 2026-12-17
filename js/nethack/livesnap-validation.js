@@ -399,6 +399,9 @@ export function validateReferences(manifest,parts) {
         requirements.add(key);
         const entities=part.entities;
         switch (key) {
+        case snap.pendingCloud:
+            return check(part === parts[manifest.currentLevel] && entities?.regions?.[owner.id] === owner
+                && owner.visible && closed(state,['pending']) && state.pending === true, 'pending cloud');
         case snap.absentMonster: {
             const id=state?.monster;
             if (entities?.regions?.[owner.id]!==owner || owner.attachment.kind!=='none'
