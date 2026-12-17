@@ -1,5 +1,33 @@
 ## Active Phase II profile and validation
 
+### Skipping unused record caches on LiveSnap import and replay
+
+Workspace js/nethack/native/record-views.js now counts slots only
+for aggregates and pointers to records. Raw pointers still read the
+arena directly. Records with no slots skip the private cache array.
+This supersedes unconditional array creation. To keep the change
+small, field declarations and ownership checks again use the Phase I
+implementation, including its assumption that field names are C
+identifiers. The cache remains private to each game. No changes to C,
+defaults, terminal I/O, save format or history policy.
+
+On Node 25.6 Darwin arm64, instrumentation counted 4,200 records
+without slots on one Base example import, including 1,701 map cells.
+This measures avoided allocations, not a wall time or hosted score.
+Native record views, state values, bridge, descriptor state and
+terminal output passed. The branch checks covered 28 runs. Across
+13 adjusted replay routes, 556 observations matched uninterrupted
+JavaScript play with 45 detours. These checks used the configured
+command key and avoided injecting navigation before conduct reports
+or at ambiguous cancellations. Five omitted the comparison against
+host-specific C screen text. They do not establish full C parity.
+
+Stress checks passed 91 Base and 85 Quendor cases. The comparison
+source was the inherited contest-patched Darwin C recorder, distinct
+from pristine upstream. The last checked hosted result fell from
+92.23 at bbab9a3c to 84.53 at d192535d, with Undo falling from
+43 to 33 fully passing cases out of 64. The cause is unconfirmed.
+
 ### Sharing floor container menus across Loot and Tip
 
 Workspace js/ported/pickup.js and the generated running copy in

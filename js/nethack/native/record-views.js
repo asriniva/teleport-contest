@@ -139,10 +139,6 @@ export function createNativeRecordViews(environment) {
         return kind ? arena.scalar(kind, p).get() : ctypes.load(type, p);
     }
 
-    function fieldDeclaration(name, field) {
-        return field.ctype.replace(/\s+(\w+)$/, (suffix, word) => word === name ? '' : suffix);
-    }
-
     function sharedDescriptor(field, slots, declared, scalar) {
         const offset = field.offset;
         let result;
@@ -189,9 +185,9 @@ export function createNativeRecordViews(environment) {
                     }
                 };
             } else if (scalar.endsWith('*')) {
-                const slot = slots.next++;
                 const target = scalar.slice(0, -1).trim(),
-                    pointee = isRecord(target);
+                    pointee = isRecord(target),
+                    slot = pointee && slots.next++;
                 result = {
                     enumerable: true,
                     get() {
@@ -251,7 +247,7 @@ export function createNativeRecordViews(environment) {
     }
 
     function descriptor(type, p, name, field) {
-        const declared = fieldDeclaration(name, field),
+        const declared = field.ctype.replace(new RegExp('\\s+' + name + '$'), ''),
             scalar = ctypes.abiType(declared),
             at = p + field.offset;
         if (field.bits !== undefined) {
@@ -273,7 +269,7 @@ export function createNativeRecordViews(environment) {
         // Only aggregate and pointer fields need projection slots.
         const slots = { next: 0 };
         const fields = Object.entries(row.fields).map(([name, field]) => {
-            const declared = fieldDeclaration(name, field), scalar = ctypes.abiType(declared);
+            const declared = field.ctype.replace(new RegExp('\\s+' + name + '$'), ''), scalar = ctypes.abiType(declared);
             return {
                 name,
                 field,
@@ -294,7 +290,7 @@ export function createNativeRecordViews(environment) {
                 }
             }
         }));
-        const result = { fields, aliases };
+        const result = { fields, aliases, slots: slots.next };
         shapes.set(row.type, result);
         return result;
     }
@@ -332,21 +328,20 @@ export function createNativeRecordViews(environment) {
             return old;
         }
         memory.bounds(at, row.size);
-        const prior = sharedType && owner.records.get(sharedType + ':' + at);
-        const out = prior ?? { address: at };
+        const out = (sharedType ? owner.records.get(sharedType + ':' + at) : undefined) ?? { address: at };
         byAddress.set(at, out);
         if (sharedType) owner.records.set(sharedType + ':' + at, out);
         viewDefinitions.set(out, row);
         if (!Object.hasOwn(out, storageAddress)) Object.defineProperty(out, storageAddress, { value: at });
-        if (!Object.hasOwn(out, projectionCache)) Object.defineProperty(out, projectionCache, {
+        const recordShape = shape(row);
+        if (recordShape.slots && !Object.hasOwn(out, projectionCache)) Object.defineProperty(out, projectionCache, {
             value: []
         });
         if (!Object.hasOwn(out, Symbol.toPrimitive) && !Object.hasOwn(out, 'valueOf')) Object.defineProperty(
             out, Symbol.toPrimitive, { value: nativeStorageAddress });
-        const recordShape = shape(row);
         for (const { name, field, shared, counted }
             of recordShape.fields)
-            if (!prior || !Object.hasOwn(out, name)) {
+            if (!Object.hasOwn(out, name)) {
                 if (shared && counted) owner.fields++;
                 Object.defineProperty(out, name, shared ?? descriptor(type, at, name, field));
             }
