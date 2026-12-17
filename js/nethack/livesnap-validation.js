@@ -1,4 +1,4 @@
-import { snap, entityNumber, onMap, distinct, ruleset, defs, textSpelling, invalid, sameJson } from './livesnap-state.js';
+import { signed64, snap, entityNumber, onMap, distinct, ruleset, defs, textSpelling, invalid, sameJson } from './livesnap-state.js';
 // Compile the assertions actually used by the version-1 interchange schema.
 // The supplied module catalogue extends object and monster enums by base type.
 import { directionBinding, viDirections, keypadDirections, wizardOptionFields, mapOptionFields } from './livesnap-options.js';
@@ -287,7 +287,6 @@ function validateBoundaryStreams(streams) {
 export function validateReferences(manifest,parts) {
     const requirements=new Set(),ids=new Set();
     const billed=new Set(parts.global.ordering.billObjects??[]);
-    const signed64 = value => String(BigInt.asIntN(64,BigInt(value)))===value;
     function validateCemetery(entries) {
         for (const grave of entries ?? []) {
             if (!onMap(grave.position) || !/^\d{14}$/.test(grave.deathDatetime)

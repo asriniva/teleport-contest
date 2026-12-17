@@ -1,5 +1,41 @@
 ## Active Phase II profile and validation
 
+### Shared signed turn checks for portable imports
+
+The workspace changes in js/nethack/livesnap-state.js provide one
+canonical signed decimal check for native 64-bit fields. It rules out
+overlong strings before conversion to BigInt. livesnap-validation.js
+uses it for shop damage, engravings and worms, livesnap-queues.js for
+timer deadlines, and livesnap-presentation.js for status and highlight
+times. Unsigned timer IDs retain their own range.
+
+In js/nethack/livesnap-import.js, check the version 1 command context
+and history fields ending in Move together before installing the game.
+This removes a list of individual counters and reports the offending
+field on overflow. The four native counters for attribute checks,
+clairvoyance, Snickersnee and the stethoscope now receive this check
+before the existing native write checks. The monster alignment cache
+keeps its neutral treatment for stale moves. Level times are checked
+in the existing level pass. No changes to C, dependencies or the kit.
+
+scripts/test-phase2-livesnap.mjs checks both overflow directions and
+the named errors. Local probes compared 9,003 decimal values near
+zero and the signed limits, plus malformed values. Base and Quendor
+both preserved the signed endpoints for the stethoscope across a move,
+Undo, Redo and reimport. A five-move window passed 320 mixed commands
+per profile including counted navigation, cancellation and branching.
+A further 145 commands per profile and layout passed with the four
+keypad modes and swapped Y/Z. The Undo, LiveSnap, extension, engraving,
+command retry and worked example suites passed, as did 28 branch
+comparisons and 176 revisits. The metadata check flagged the new queue
+fields declaration location. Regenerating docs/runtime-environment/runtime-metadata-inventory.json
+changed only line 137 to 136 and the recheck passed.
+
+Against 43 recordings from the inherited contest-patched Darwin C
+recorder, distinct from pristine upstream, the local probes matched
+7,293 screen, RNG and animation observations with 780 history actions
+and 156 fresh imports. No hidden workload or score gain is established.
+
 ### Shared LiveSnap schema checks and plain JSON module state
 
 In js/nethack/livesnap-validation.js the workspace validator now selects

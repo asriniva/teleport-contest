@@ -7,7 +7,7 @@ import { installPendingRegions, writeRegions } from './livesnap-regions.js';
 import { transferCallbacks } from './livesnap-callbacks.js';
 import { installNativeTypes } from './extension-types.js';
 import { installMapDescriptions } from './map-descriptions.js';
-import { writeList, recordViews, snap, onMap, distinct, ruleset, scalars, invalid, sameJson, delayedShapeChanges, enumIndex, gameGlobals, writeRng, reservedLuaStream, nativeLevel } from './livesnap-state.js';
+import { signed64, writeList, recordViews, snap, onMap, distinct, ruleset, scalars, invalid, sameJson, delayedShapeChanges, enumIndex, gameGlobals, writeRng, reservedLuaStream, nativeLevel } from './livesnap-state.js';
 import { rect, roomFields, stairFields, writeLevelFeatures, writeMap } from './livesnap-level.js';
 import { transferHero } from './livesnap-hero.js';
 import { initialThreeLineClip, restoreUtf8Shadow, writeDisplayFlags, writePresentation } from './livesnap-presentation.js';
@@ -137,17 +137,18 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
     check(immediateKiller?.name !== '', 'empty immediate killer');
     check(global.player.gameSeed === String(saved.seed), 'player game seed');
     check(sameJson(global.rng.lua,reservedLuaStream(saved.seed)), 'reserved Lua RNG stream');
-    const ctx = global.commandContext;
-    function checkTurn(counter, label = 'turn counter') {
-        const value = BigInt(counter ?? 0);
-        check(BigInt.asIntN(64, value) === value, label+' outside native range');
+    function checkTurn(value, label = 'turn counter') {
+        if (value != null && !signed64(value)) invalid(label+' outside native range');
     }
-    const history = global.history;
-    for (const counter of [global.time.moves, global.tutorial?.suspension?.moves, global.identity.heroSequence, ctx.lastBoulderPushMessageMove,
-        ctx.lastMonsterCombatNoiseMove, ctx.lastWarningWailMove, ctx.lastShopkeeperFollowMessageMove,
-        ctx.lastShopkeeperPickComplaintMove, history.returningWeaponMessageCooldownMove,
-        history.elementalSiegeMessageCooldownMove, history.lastCannibalismCheckMove,
-        history.pendingMessage?.move, ...levels.map(level => level.lastActiveMove)]) checkTurn(counter);
+    const {history, commandContext} = global;
+    // A stale alignment cache is ignored, never installed as a native counter.
+    for (const row of [commandContext, history])
+        for (const [key,value] of Object.entries(row))
+            if (key.endsWith('Move') && key !== 'monsterAlignmentCacheMove') checkTurn(value, key);
+    checkTurn(global.time.moves);
+    checkTurn(global.tutorial?.suspension?.moves);
+    checkTurn(global.identity.heroSequence);
+    checkTurn(history.pendingMessage?.move);
     for (const rows of [history.messages,history.gameLog])
         for (const entry of rows ?? []) checkTurn(entry.move);
     check(parts[manifest.currentLevel].lastActiveMove === global.time.moves, 'current level last active move');
@@ -161,6 +162,7 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
     const invocation = global.dungeon.invocationPosition;
     if (invocation) check(onMap(invocation), 'invocation position outside the map');
     for (const level of levels) {
+        checkTurn(level.lastActiveMove);
         check(BigInt(level.lastActiveMove) <= BigInt(global.time.moves), 'level last active move is in the future');
         check(level.levelId === manifest.currentLevel || level.waterLevel?.heroSteeringBubble == null,
             'steering bubble on an inactive level');

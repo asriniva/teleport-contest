@@ -1,4 +1,4 @@
-import { writeList, recordViews, snap, invalid, gameGlobals,enumKey,enumIndex,enums } from './livesnap-state.js';
+import { signed64, writeList, recordViews, snap, invalid, gameGlobals,enumKey,enumIndex,enums } from './livesnap-state.js';
 import lightAbi from './light-abi.json' with { type: 'json' };
 
 const maxTimerId = 0xffffffffffffffffn;
@@ -72,8 +72,7 @@ export function validateQueues(global, levels, currentLevel) {
                 || Object.hasOwn(aliases,native) || remaining.has(native))
                 invalid('timer identity alias '+id);
         }
-        const deadline=BigInt(timer.deadline);
-        if(BigInt.asIntN(64,deadline)!==deadline)invalid('timer deadline for '+id);
+        if(!signed64(timer.deadline))invalid('timer deadline for '+id);
         if(enums.timerAction.find(row=>row.key===timer.action)?.targetKind!==timer.kind)
             invalid('timer action for '+id);
         let owner;

@@ -1,6 +1,6 @@
 import { defsyms } from '../ported/drawing.js';
 import { nativeStateFor } from './native/state-bridge.js';
-import { recordViews, snap, defs, scalars, invalidState, enumKey, enumIndex, enums, gameGlobals, decodeNativeText, encodeNativeText } from './livesnap-state.js';
+import { signed64, recordViews, snap, defs, scalars, invalidState, enumKey, enumIndex, enums, gameGlobals, decodeNativeText, encodeNativeText } from './livesnap-state.js';
 import { readWishHistory, writeWishHistory } from './zap.js';
 import layouts from '../wasm/tu-layouts.json' with {type:'json'};
 import { optionLines, conditionRows } from './livesnap-options.js';
@@ -148,14 +148,12 @@ function captureStatusHighlights(env) {
 
 function restoreStatusHighlights(env,G,saved) {
     const gb=G('gb'), current=gb.blstats[G('gn').now_or_before_idx], update=env.resolve('tty_status_update');
-    const turn = value => typeof value==='string' && value.length<=20 && /^-?(0|[1-9]\d*)$/.test(value)
-        && BigInt.asIntN(64,BigInt(value)).toString()===value;
-    if (!turn(saved?.moves) || !Array.isArray(saved.fields) || !saved.fields.length || saved.fields.length>layouts.botl.MAXBLSTATS)
+    if (!signed64(saved?.moves) || !Array.isArray(saved.fields) || !saved.fields.length || saved.fields.length>layouts.botl.MAXBLSTATS)
         invalidState('status highlight timers');
     gb.bl_hilite_moves=BigInt(saved.moves);
     let previous=-1;
     for (const {index,relation,color,time,changed,behavior=layouts.botl.BL_TH_UPDOWN} of saved.fields) {
-        if (!Number.isInteger(index) || index<=previous || index>=layouts.botl.MAXBLSTATS || !turn(time) || (changed!==0 && changed!==1))
+        if (!Number.isInteger(index) || index<=previous || index>=layouts.botl.MAXBLSTATS || !signed64(time) || (changed!==0 && changed!==1))
             invalidState('status highlight field');
         previous=index;
         const source=gb.blstats[0][index];
@@ -551,11 +549,10 @@ export function writePresentation(env, presentation, global, writeSlot) {
     for (const {row,col} of presentation?.extensions?.[snap.ttyMap]?.cells??[])
         env.restoreUtf8ShadowCell({cury:row,curx:col});
     if(presentation?.statusTimeShown!=null){
-        const shown = BigInt(presentation.statusTimeShown);
-        if (BigInt.asIntN(64, shown) !== shown) invalidState('statusTimeShown outside native range');
+        if (!signed64(presentation.statusTimeShown)) invalidState('statusTimeShown outside native range');
         const svm=G('svm'),gu=G('gu'),moves=svm.moves,update=gu.update_all;
         try {
-            gu.update_all=1;svm.moves=shown;
+            gu.update_all=1;svm.moves=BigInt(presentation.statusTimeShown);
             call('timebot');
         } finally {svm.moves=moves;gu.update_all=update;}
     }

@@ -1221,15 +1221,16 @@ for (const [type, field] of [['dagger','enchantment'], ['wand of light','charges
             [history, 'lastCannibalismCheckMove'], [history.messages[0], 'move'], [history.pendingMessage, 'move'], [history.gameLog[0], 'move']]) {
             const original = entry[field];
             entry[field] = value;
-            await assert.rejects(importLivesnap(invalid), /turn counter outside native range/);
+            await assert.rejects(importLivesnap(invalid), new RegExp((field === 'move' ? 'turn counter' : field) + ' outside native range'));
             if (original === undefined) delete entry[field];
             else entry[field] = original;
         }
-        for (const field of ['lastBoulderPushMessageMove','lastMonsterCombatNoiseMove','lastWarningWailMove',
+        for (const field of ['nextAttributeCheckMove','nextClairvoyanceMove','lastSnickersneeMove','lastStethoscopeMove',
+            'lastBoulderPushMessageMove','lastMonsterCombatNoiseMove','lastWarningWailMove',
             'lastShopkeeperFollowMessageMove','lastShopkeeperPickComplaintMove']) {
             const context = {...record.game.parts.global.commandContext, [field]:value};
             invalid.game.parts.global.commandContext = context;
-            await assert.rejects(importLivesnap(invalid), /turn counter outside native range/);
+            await assert.rejects(importLivesnap(invalid), new RegExp(field + ' outside native range'));
         }
         invalid.game.parts.global.commandContext = record.game.parts.global.commandContext;
         invalid.game.parts.global.identity.heroSequence = value;
