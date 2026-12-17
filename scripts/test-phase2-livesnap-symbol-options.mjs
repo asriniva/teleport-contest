@@ -165,7 +165,9 @@ try{
     assert.deepEqual(display.primaryCustomGlyphOverrides,[partial,...pending]);
     assert.deepEqual(display.rogueCustomGlyphOverrides,[{...pending[0],symbolSet:'RogueIBM',color:'black'}]);
 }finally{await inactiveCopy.session.close();}
-for(const rules of [[{...pending[0],glyph:'g_unknown_symbol'}],[{...pending[0],glyph:'g_swallow_giant_ant_top_left'}],[{...pending[0],codePoint:0xd800}],[...pending,...pending]]){
+for(const rules of [[{...pending[0],glyph:'g_unknown_symbol'}],[{...pending[0],glyph:'g_swallow_giant_ant_top_left'}],
+    ...[0,0xd800,0x110000].map(codePoint=>[{...pending[0],codePoint}]),
+    [{...pending[0],color:'#aa00zz'}],[{symbolSet:'plain',glyph:'g_sink'}],[...pending,...pending]]){
     inactive.game.parts.presentation.displayOptions.primaryCustomGlyphOverrides=rules;
     await assert.rejects(async()=>importLivesnap(inactive),/Invalid (custom glyph|Livesnap schema)/);
 }

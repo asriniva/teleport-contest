@@ -1,5 +1,35 @@
 ## Active Phase II profile and validation
 
+### LiveSnap custom glyph import
+
+In js/nethack/livesnap-custom-glyphs.js, the workspace importer now
+uses the existing presentation schema for color and Unicode bounds.
+It copies each validated override, normalizes RGB black and looks up
+only the requested names while scanning the native cache. This avoids
+building pairs and a second complete name index. Named set, membership,
+duplicate and empty override checks remain in the importer. Direct use
+of the internal transfer helper assumes a schema-checked document.
+No C, build, dependency, terminal or scoring changes.
+
+scripts/test-phase2-livesnap-symbol-options.mjs adds rejection checks
+for zero, out-of-range Unicode, malformed RGB and missing values.
+The suite, metadata inventory and worked example passed. A separate
+probe found 6,610 distinct names for 6,610 distinct glyph numbers in
+the tested base cache and round-tripped RGB and Unicode endpoints.
+
+After the edit, Undo, command retry and LiveSnap passed, along with
+28 branch comparisons and 176 revisits. Five Darwin recorder runs
+matched 5,402 observations with 60 history actions and 12 imports.
+
+Before this edit, 224 of 229 sampled recordings matched across 15,186
+observations, including screen, RNG and animation checks, with periodic
+LiveSnap reload and continuation comparisons. The other five differed
+on Darwin device or temporary configuration paths. They passed after
+the edit only with those screen rows excluded in a diagnostic rerun.
+These recordings use the inherited contest-patched Darwin C recorder,
+distinct from pristine upstream C. Hosted performance and hidden
+correctness effects remain unverified.
+
 ### Native integer fields and replayed frames during Undo
 
 In the workspace js/nethack/native/record-views.js, narrow and wide
