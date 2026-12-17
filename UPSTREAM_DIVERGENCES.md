@@ -1,5 +1,35 @@
 ## Active Phase II profile and validation
 
+### Retain Undo across raw Lua scalar reads
+
+In the workspace js/lua/abi.js, saveLookup now checks the heap record
+for a managed value or string. Integers, floats and booleans need no
+record and short interned strings have a record outside heap.objects.
+Those reads can now preserve a private command checkpoint. The global
+or field choice and field index are shared by lookup, identity and
+Redo. Metatables, possible stack growth, untracked managed values and
+unsafe key allocations still invalidate the checkpoint. This changes
+private history eligibility only. The wire format, dependencies,
+pristine C sources, contest recorder, kit and defaults are unchanged.
+
+The regression in scripts/test-phase2-command-retry.mjs failed before
+the change on math.pi. It now checks that reading that value, the
+maximum integer and the version string preserves rollback and Redo.
+A local probe repeated 500 round trips, checking Lua stack depth and
+tracked bytes and then reading back the float, integer and string.
+Separate boolean and 40, 41 and 120 byte string checks passed. A trial
+change to Lua heap traversal showed no consistent benefit during
+Quendor level travel and is excluded. No general speedup or reduction
+in peak resident memory is established.
+
+The worked example, Undo, command retry, LiveSnap, metadata inventory,
+2,720 randomized history operations, 28 branches and 176 revisits
+passed. Five inherited contest-patched Darwin C recordings matched
+5,402 observations with 60 JS history actions and 12 fresh imports.
+The last published grade checked was 81.64/100 on e95f2159, down
+from 84.53 on d192535d. Private judge failures remain unresolved
+and the weighted delta exceeds the full-credit threshold.
+
 ### Keep Undo checkpoints with byte-preserving history
 
 In the workspace phase2-adapter.mjs, rememberReplayPoint now checks

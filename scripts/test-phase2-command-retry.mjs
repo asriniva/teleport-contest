@@ -159,6 +159,25 @@ exportLivesnap(program,record.config);
 assert.equal(invalidations,0,'exporting a settled game must preserve its Lua checkpoint');
 const size = () => [lua('gettop'),lua('gc',3,0),lua('gc',4,0)];
 const initial = size(), core = env.services.literal('nhcore'), key = env.services.literal('missing_lookup_key');
+// Raw scalar reads push a value without allocating a new Lua object.
+for (const [name,field,type] of [['math','pi',3],['math','maxinteger',3],['_VERSION',null,4]]) {
+    const globalKey = env.services.literal(name), fieldKey = field && env.services.literal(field);
+    const start = captureCommand(program);
+    invalidations = 0;
+    lua('getglobal',globalKey);
+    if (field) lua('getfield',-1,fieldKey);
+    assert.equal(lua('type',-1),type);
+    assert.equal(invalidations,0,field ?? name);
+    const end = captureCommand(program), after = size();
+    assert.ok(end.keepForRedo());
+    assert.ok(start());
+    assert.deepEqual(size(),initial);
+    assert.ok(end());
+    assert.deepEqual(size(),after);
+    assert.equal(lua('type',-1),type);
+    assert.ok(start());
+    assert.deepEqual(size(),initial);
+}
 const before = captureCommand(program);
 const editors = ['resumeMoreInput','resumeCountInput','resumeLineInput','resumePositionInput'];
 for (const name of editors) env[name] = () => assert.fail('abandoned input handler');
