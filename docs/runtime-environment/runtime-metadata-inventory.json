@@ -1351,7 +1351,7 @@
     },
     {
       "file": "js/nethack/bindings/cmd.js",
-      "sha256": "c615c7366569441156956a4ed160934636bd6f9246cb4e2d1a6269b59bd04317"
+      "sha256": "1df8bfb99dc02ed1b9854cfd65f4b9433e2e2e926148e96312c6c21375c4c0e8"
     },
     {
       "file": "js/nethack/bindings/coloratt.js",
@@ -1543,7 +1543,7 @@
     },
     {
       "file": "js/nethack/bindings/mkobj.js",
-      "sha256": "bc6a6ff13d72fd10335792c103432218e3dd465821b7d4b2f945c2eaa105aebf"
+      "sha256": "a33b1ab823946dbe1034c28b5f3d121067bba529aa3ef08a64c66d93e26ac878"
     },
     {
       "file": "js/nethack/bindings/mkroom.js",
@@ -1715,7 +1715,7 @@
     },
     {
       "file": "js/nethack/bindings/sp_lev.js",
-      "sha256": "6fc1874097992aa0755db4da4f033f07fdacb9447bb13b44c483f071f3672eab"
+      "sha256": "d4817f1a10fb8f90a792c205e0df138e568fc823376e17d9d4c2c535429412dc"
     },
     {
       "file": "js/nethack/bindings/spell.js",

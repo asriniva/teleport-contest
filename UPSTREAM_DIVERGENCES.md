@@ -1,5 +1,47 @@
 ## Active Phase II profile and validation
 
+### Reuse local static slots during Undo and simplify container and weapon redraws
+
+Workspace changes in js/c-runtime/adapter-factories.js add localStatics.
+The CMD, MKOBJ and SP_LEV adapters in js/nethack/bindings now share the
+lookup of function-local static storage. Each environment caches the slot
+index after a successful initialization and still resolves the current
+address on each call. Keys and slot order are fixed by the measured schema.
+CMD records the freshly filled bytes for rollback. MKOBJ keeps its existing
+initializer and fallback invalidation. SP_LEV still invalidates before
+initialization. Updated the three binding hashes in
+docs/runtime-environment/runtime-metadata-inventory.json.
+
+In js/ported/pickup.js and js/nethack/native/address/pickup.js, the
+three-argument container_at now accepts optional internal menu data.
+Loot and Tip use the same scan as counting. Counting skips glyph and name
+generation. In the dothrow.js files in those directories, the returning
+weapon redraw reads the impact coordinates once, tests the same visibility
+bit and passes those coordinates to newsym. The code assumes the same
+eight-byte row pointers and byte cells as before. Generated address code
+keeps existing layout outside the edits. No changes to upstream C,
+inherited contest patches, defaults, wire format, terminal capabilities,
+transport, shadow recording or terminal emulation.
+
+Both generator checks passed. The source audit checked 1,179 functions.
+Native dispatch, 42,569 field plan checks and the metadata inventory passed.
+An isolated slot test checked interrupted initialization, 1,000 repeated
+lookups with changed addresses, separate game state and an unknown key.
+The archived Phase I PICKUP comparison stopped on both the parent and the
+pickup edit because query_objlist expects objectGlyph, absent in that
+fixture. A separate comparison using its original C fixture passed the
+initial state and 24 container_at calls with and without a floor object,
+including narrowing of coordinates and counts.
+
+Undo, LiveSnap, command retry, menu options, item hooks, aklys and
+Mjollnir, the worked example, 28 branch cases and 180 stress operations
+passed. Thirty-seven recordings from the inherited contest-patched Darwin
+C executable matched 11,282 observations with 470 extra history actions.
+These include eight container sessions and six polymorph sessions. One
+polymorph session covers only the prefix before an unanswered form prompt.
+The leaderboard still showed 81.20/100 correctness for 6e140c99, down
+from 92.23 at bbab9a3c. Private timing and scores remain unverified.
+
 ### Share Lua read history across a counted Undo
 
 Workspace changes to phase2-adapter.mjs and js/nethack/command-checkpoint.js
