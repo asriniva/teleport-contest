@@ -1,5 +1,42 @@
 ## Active Phase II profile and validation
 
+### Use native extension identities across LiveSnap and Undo
+
+Workspace js/nethack/extension-game.js reads object, monster and
+artifact identities from the live native type tables. Startup, native
+restore and LiveSnap import already install them. Remove the parallel
+ID labels and their checkpoint copies in extension-state.js, the label
+writes in extension-objects.js and livesnap-entities.js, and the
+base-type builder fallback and replay flag in extension-build.js.
+Builders still validate names and pass qualified IDs to Lua. Standalone
+internal callers must install the native tables before building module
+entities. An old artifact label can no longer outlive oartifact on an
+imported object. The approach does not infer changes from object names.
+
+The shared module store now retains its Undo restore function until a
+state change or import. Module data still detaches on first write.
+An empty private reflection checkpoint uses null, distinct from the
+undefined input that reconstructs public mirrors. Nonempty reflection
+maps are cloned on capture and restore. No public format, dependency,
+build, pristine C or inherited recorder changes.
+
+scripts/test-phase2-extensions.mjs exercises two modules across shared
+installations, unchanged writes and repeated branch restores.
+scripts/test-phase2-extension-objects.mjs imports a created Quendor
+egg, clears the native artifact field and restores its checkpoint.
+The same direct mutation on 63686c22 left the old name visible.
+The revised object view returned null and restored the name on Undo.
+This probe isolates a field change, not a complete in-game conversion.
+
+The worked example, extension catalogue, builder, extension map,
+relaunch, extension objects, permutation structures, item hooks,
+monster creation and hooks, prize, endgame stash, command retry,
+Undo and LiveSnap suites passed. Five inherited contest-patched Darwin
+C recordings matched 5,402 observations. All 28 branch cases and 180
+stress operations passed. Thirteen paired Quendor history rounds at
+1, 17, 100 and 250 moves agreed with 63686c22 on observations and
+exports. Concurrent runs do not establish a speed or public score gain.
+
 ### Share command records across Undo and LiveSnap
 
 Workspace js/nethack/environment.js adds the four measured command-abi

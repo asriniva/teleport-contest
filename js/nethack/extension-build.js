@@ -46,15 +46,14 @@ function roomView(env,ptr,getTypeName) {
         lit:!!r.rlit, irregular:!!r.irregular, needjoining:!!r.needjoining, type:env.memory.readString(getTypeName())};
 }
 
-function entityType(installed,nativeTypes,name,values,label = name) {
+function qualifyEntity(installed,name,values,label = name) {
     if (!values[0]?.id?.includes(':')) return;
-    const type = 'mod:' + values[0].id, base = installed.baseKey(name,type);
-    if (!base) throw Error(label + ': unknown ' + type);
-    values[0] = {...values[0],id:nativeTypes ? type : base};
-    return type;
+    const type = 'mod:' + values[0].id;
+    if (!installed.baseKey(name,type)) throw Error(label + ': unknown ' + type);
+    values[0] = {...values[0],id:type};
 }
 
-function placeWithContents(env,L,op,label,installed,onClose) {
+function placeWithContents(env,L,op,label,onClose) {
     const priorEntity = env.builderEntity, priorClose = env.deferBuilderClose;
     let created, close, room, mergedFrom, mergedInto;
     const priorMerge = env.builderInventoryMerge;
@@ -71,9 +70,7 @@ function placeWithContents(env,L,op,label,installed,onClose) {
     if (op.hasContents) onClose(close);
     if (op.name === 'region') return room;
     if (!created) return null;
-    const view = env.builderEntityView(op.name,created === mergedFrom ? mergedInto : created);
-    if (op.type) installed.setEntityType(op.name,view.oid ?? view.mid,op.type);
-    return view;
+    return env.builderEntityView(op.name,created === mergedFrom ? mergedInto : created);
 }
 
 export function runtimeDes(env,G,op) {
@@ -96,7 +93,7 @@ export function runtimeDes(env,G,op) {
             [gc.coder,gx.xstart,gx.xsize,gy.ystart,gy.ysize] = [coder,0,80,0,21];
             if (op.name === 'object' || op.name === 'monster') {
                 let close = false;
-                const entity = placeWithContents(env,L,op,op.name,env.extensions.installed,release => { close = !!release; });
+                const entity = placeWithContents(env,L,op,op.name,release => { close = !!release; });
                 return {entity,close};
             }
             if (op.hasContents) {
@@ -133,11 +130,11 @@ function makeArea(bounds,apply) {
 
 export function runtimeMapBuilderApi(apply,env) {
     const place = name => async (...values) => {
-        const type = entityType(env.extensions.installed,!!env.extensionTypes,name,values);
+        qualifyEntity(env.extensions.installed,name,values);
         const field = name === 'monster' ? 'inventory' : 'contents', callback = values[0]?.[field];
         const hasContents = typeof callback === 'function';
         if (hasContents) values[0] = {...values[0],[field]:true};
-        const {entity,close} = await apply({...desOperation(name,values),type,hasContents});
+        const {entity,close} = await apply({...desOperation(name,values),hasContents});
         try {
             if (hasContents && entity) await callback(entity);
             return entity;
@@ -190,13 +187,13 @@ export function buildExtensionLevel(env, L, filename, installed, moduleId, level
             return;
         }
         if (op.name !== 'object' && op.name !== 'monster' && !op.hasContents) return executeLua(env,L,op.source,filename,op);
-        return placeWithContents(env,L,op,filename,installed,close => closeContents.push(close));
+        return placeWithContents(env,L,op,filename,close => closeContents.push(close));
     }
     async function execute(entry, history) {
-        const ops = [], nativeTypes = !!env.extensionTypes;
-        history?.begin(entry, nativeTypes);
+        const ops = [];
+        history?.begin(entry);
         try {
-            await runBuilder(filename, installed, moduleId, level, nativeTypes, op => {
+            await runBuilder(filename, installed, moduleId, level, op => {
                 ops.push(op);
                 try {
                     const value = apply(op);
@@ -218,18 +215,18 @@ export function buildExtensionLevel(env, L, filename, installed, moduleId, level
     return env.runExtensionBoundary('level:' + level.id, execute, replay);
 }
 
-function runBuilder(filename, installed, moduleId, level, nativeTypes, record) {
+function runBuilder(filename, installed, moduleId, level, record) {
     const des = Object.fromEntries(desNames.map(name => [name,(...values) => {
         if (name === 'map_description') {
             const {x, y, ...rest} = values[0];
             return record({name, spec:{x, y, text:rest.text, glyph:rest.glyph, color:rest.color}});
         }
-        const type = (name === 'object' || name === 'monster') ? entityType(installed,nativeTypes,name,values,filename) : undefined;
+        if (name === 'object' || name === 'monster') qualifyEntity(installed,name,values,filename);
         const field = name === 'object' || name === 'region' ? 'contents' : name === 'monster' ? 'inventory' : undefined;
         const callback = field && values[0]?.[field];
-        if (typeof callback !== 'function') return record({...desOperation(name,values),type});
+        if (typeof callback !== 'function') return record(desOperation(name,values));
         values[0] = {...values[0],[field]:true};
-        const entity = record({...desOperation(name,values),type,hasContents:true});
+        const entity = record({...desOperation(name,values),hasContents:true});
         return (async () => {
             try {
                 if (entity) await callback(entity);
@@ -254,7 +251,7 @@ function canRecordBuilderOp(op) {
 export async function replayBuilder(installed, entry, playback) {
     const filename = entry.key.slice(6) + '.lua', builder = installed.builders.get(filename);
     if (!builder) playback.unsupported();
-    await runBuilder(filename, installed, builder.moduleId, builder.level, entry.callback.payload, op => {
+    await runBuilder(filename, installed, builder.moduleId, builder.level, op => {
         if (!canRecordBuilderOp(op)) playback.unsupported();
         return playback.consume(builder.moduleId, 'build', JSON.stringify([op]));
     });

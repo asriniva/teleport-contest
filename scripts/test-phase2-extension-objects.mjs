@@ -2,6 +2,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createSession, importLivesnap } from '../phase2-adapter.mjs';
 import { createStandaloneEnvironment } from '../js/nethack/environment.js';
+import {buildExtensionImports, createExtensionCatalogue} from '../js/nethack/extensions.js';
+import {restoreLivesnap, validateLivesnap} from '../js/nethack/livesnap-import.js';
+import {prepareRecorderLaunch} from '../js/standalone-recorder-adapter.js';
+import {phase2RecordingProfile} from '../js/recording-profile.js';
+import {DEFAULT_RECORDING_EPOCH} from '../js/wasm-replay-support.js';
+import {captureCommand} from '../js/nethack/command-checkpoint.js';
 const saved=JSON.parse(fs.readFileSync('phase2/example/quendor.livesnap.json'));
 // The final artifact ID fits in a signed byte. Only artilist needs a trailing sentinel.
 for (const count of [94, 95]) {
@@ -106,7 +112,30 @@ for(const [from,to,error] of [
     const {session} = await createSession(config);
     try {
         for (const key of '?\nnny s') await session.step(key);
-        const placed = eggState(await session.exportLivesnap());
+        const placedSave = await session.exportLivesnap();
+        const placed = eggState(placedSave);
+        // An imported artifact can lose its identity without changing its object ID.
+        // Exercise the same native field read used by inventory and objects_at.
+        {
+            const modules = await buildExtensionImports(config.jsModules);
+            const {content} = modules.get('quendor');
+            const counts = Object.fromEntries(['object','monster','artifact'].map(k=>[k,content[k+'s'].length]));
+            const launch = await prepareRecorderLaunch(config,phase2RecordingProfile(config),DEFAULT_RECORDING_EPOCH);
+            const {program} = launch(()=>32,undefined,false,counts);
+            const env = program.environment;
+            env.extensions = createExtensionCatalogue(config.jsModules);
+            env.prepareExtensions = () => env.extensions.install(modules,env);
+            restoreLivesnap(program,validateLivesnap(placedSave),placedSave);
+            let egg = env.globals.svl.level.objlist;
+            while (egg && !egg.oartifact) egg = egg.nobj;
+            const artifact = () => env.builderEntityView('object',egg.address).artifact;
+            const restore = captureCommand(program);
+            assert.equal(artifact(),'quendor:egg_artifact');
+            egg.oartifact = 0;
+            assert.equal(artifact(),null);
+            assert.ok(restore());
+            assert.equal(artifact(),'quendor:egg_artifact');
+        }
         assert.deepEqual(placed[0], {exists:true, found:true, levelDefined:true});
         assert.equal(placed[1].length, 1);
         await session.step('.');

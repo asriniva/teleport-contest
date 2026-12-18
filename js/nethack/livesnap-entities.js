@@ -103,7 +103,7 @@ const simpleState={
 const maxSpe={corpse:3,figurine:3,statue:7,egg:2,leash:0,'potion origin':0,'spellbook study':0,novel:0};
 
 function objectState(env, c, row, placement, writing, commandContext) {
-    const ext=env.extensions?.installed, base=ext?.baseKey('object',row.type)??row.type;
+    const base=env.extensions?.installed?.baseKey('object',row.type)??row.type;
     const def = writing ? objectTypes.byKey.get(base) : (env.extensionTypes?.find('object',c.otyp) ?? objectTypes.byIndex.get(c.otyp));
     if (!def) unsupported('object type');
     if (writing) {
@@ -111,13 +111,11 @@ function objectState(env, c, row, placement, writing, commandContext) {
         c.oclass = enumIndex('objectClass', def.class);
         c.where = index(where, placement.kind);
         c.o_id = numericId(row.id, 'object');
-        if (base !== row.type) ext.setEntityType('object',c.o_id,row.type);
         const letter = row.inventoryLetter.charCodeAt(0);
         if (letter === 0 || letter > 255) unsupported('inventory letter');
         c.invlet = letter || 0;
         c.how_lost = index(losses, row.lossReason);
         c.oartifact = row.artifact ? typeIndex(env,'artifact',row.artifact) : 0;
-        if (row.artifact?.startsWith('mod:')) ext.setEntityType('artifact',c.o_id,row.artifact);
         [c.ox,c.oy] = row.position ?? [0,0];
         if (row.propertiesMask !== '0') unsupported('object properties');
         const extra=row.extra;
@@ -442,8 +440,6 @@ function monsterState(env, c, row, writing, chainKind='floor', commandContext) {
         if (remnant && (row.inventory?.length || row.wielded || row.wormState.kind !== 'none'))
             throw Error('Invalid live inventory, weapon or worm on a monster remnant');
         c.m_id = remnant && row.id === 'monster:0' ? 0 : numericId(row.id,'monster');
-        const ext=env.extensions?.installed,base=ext?.baseKey('monster',row.species)??row.species;
-        if(!remnant && base!==row.species)ext.setEntityType('monster',c.m_id,row.species);
         c.mnum = typeIndex(env,'monster',row.species);
         // get_mtraits supplies the species pointer when an object revives.
         if (!remnant) c.data = env.requireGlobal('mons') + c.mnum * env.ctypes.size('struct permonst');

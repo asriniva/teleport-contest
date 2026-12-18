@@ -30,17 +30,17 @@ export function extensionGame(env, scope = {}) {
     const objectClass=table('objects','struct objclass'), descriptor=table('obj_descr','struct objdescr');
     const classSymbol=table('def_oc_syms','struct class_sym');
     function object(o) {
-        const key = env.extensionTypes ? env.extensionTypes.find('object',o.otyp)?.key : installed().entityType('object',o.o_id);
+        const key = env.extensionTypes?.find('object',o.otyp)?.key;
         const type = key && installed().type('object',key);
         const cls = objectClass(o.otyp), desc = descriptor(cls.oc_name_idx);
         const name = type?.name ?? (type ? type.id.split(':')[1].replaceAll('_',' ') : text(desc.oc_name));
         const symbol = classSymbol(o.oclass);
         return { oid:o.o_id, id:name, type:type?.id ?? name, quantity:Number(o.quan), class:String.fromCharCode(symbol.sym),
             material:type?.material ?? enumKey('material',cls.oc_material), called:text(o.oextra?.oname), eroded:o.oeroded,
-            artifact:(env.extensionTypes?.find('artifact',o.oartifact)?.key ?? installed().entityType('artifact',o.o_id))?.slice(4) ?? null, locked:!!o.olocked, broken:!!o.obroken };
+            artifact:env.extensionTypes?.find('artifact',o.oartifact)?.key.slice(4) ?? null, locked:!!o.olocked, broken:!!o.obroken };
     }
     function monsterKey(m) {
-        return env.extensionTypes ? env.extensionTypes.find('monster',m.data.pmidx)?.key : installed().entityType('monster',m.m_id);
+        return env.extensionTypes?.find('monster',m.data.pmidx)?.key;
     }
     function monster(m) {
         const id = monsterKey(m);
@@ -109,14 +109,11 @@ export function extensionGame(env, scope = {}) {
         refreshMovedLight(m);
         return true;
     }
-    const reflections = new Map();
+    let reflections = new Map();
     const actorAt = (x,y) => (u.ux===x && u.uy===y) || level.monsters[x][y];
     const occupied = (x,y) => actorAt(x,y) || level.objects[x][y];
-    function copyReflections(source, target = new Map()) {
-        for (const [key, entry] of source) target.set(key, entry.slice());
-        return target;
-    }
-    env.captureReflections = () => copyReflections(reflections);
+    // An empty checkpoint must not reconstruct mirrors from the module's current state.
+    env.captureReflections = () => reflections.size ? structuredClone(reflections) : null;
     function* declaredReflections() {
         if (u.uz.dnum !== G.svd.dungeon_topology.d_sokoban_dnum) return;
         for (const [id, definition] of installed().definitions) {
@@ -139,8 +136,8 @@ export function extensionGame(env, scope = {}) {
     };
     env.restoreReflections = (saved, backing) => {
         reflections.clear();
-        if (saved) {
-            copyReflections(saved, reflections);
+        if (saved !== undefined) {
+            if (saved) reflections = structuredClone(saved);
             return;
         }
         for (const [sx,sy,x,y] of declaredReflections()) {

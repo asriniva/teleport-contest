@@ -515,18 +515,24 @@ const restoreCommand=installed.captureCommand(), sampleState=installed.apis.get(
     rebuilt.selectFromMenu(['quendor']);
     const other = rebuilt.install(namespaces, {});
     installed.shareCommandState(other);
-    const [first, second] = state.objectTypes;
-    other.setEntityType('object', 7, first.key);
+    assert.equal(other.captureCommand(), restoreCommand);
+    other.writeState('quendor', 'marker', 7);
+    const labeled = installed.captureCommand();
+    assert.notEqual(labeled, restoreCommand);
     other.writeState('simple', 'branch', 1);
     const restoreFirst = other.captureCommand();
-    installed.setEntityType('object', 7, second.key);
+    assert.notEqual(labeled, restoreFirst);
+    other.writeState('simple', 'branch', 1);
+    assert.equal(installed.captureCommand(), restoreFirst);
+    installed.writeState('quendor', 'marker', 8);
     sampleState.set('branch', 2);
     sampleState.set('branch', 3);
     const restoreSecond = installed.captureCommand();
-    for (const [restore, key, branch] of [[restoreFirst, first.key, 1], [restoreCommand, undefined, undefined], [restoreSecond, second.key, 3]]) {
+    for (const [restore, marker, branch] of [[restoreFirst, 7, 1], [restoreCommand, undefined, undefined], [restoreSecond, 8, 3]]) {
         restore();
-        assert.equal(other.entityType('object', 7), key);
-        assert.equal(installed.entityType('object', 7), key);
+        assert.equal(other.captureCommand(), restore);
+        assert.equal(other.readState('quendor', 'marker'), marker);
+        assert.equal(installed.readState('quendor', 'marker'), marker);
         assert.equal(other.readState('simple', 'branch'), branch);
         assert.equal(sampleState.get('branch'), branch);
     }

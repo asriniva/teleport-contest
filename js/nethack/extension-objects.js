@@ -200,9 +200,9 @@ export function extensionObjectActions(env, G, views, objectView, monsterView, o
             if (item?.artifact !== undefined) throw TypeError('Unexpected inventory artifact');
             return {item,index:objectType(owner,item).cIndex};
         });
-        return {key:type.key,index:type.cIndex,x,y,peaceful:spec.peaceful,tame:spec.tame,inventory};
+        return {index:type.cIndex,x,y,peaceful:spec.peaceful,tame:spec.tame,inventory};
     }
-    function createMonster({key,index,x,y,peaceful,tame,inventory}) {
+    function createMonster({index,x,y,peaceful,tame,inventory}) {
         const flags = layouts.makemon, data = env.requireGlobal('mons') + index * env.ctypes.size('struct permonst');
         const allowed = env.transport.scoped(() => {
             const size=env.ctypes.size('struct monst'), probe=env.transport.stackAlloc(size);
@@ -225,7 +225,6 @@ export function extensionObjectActions(env, G, views, objectView, monsterView, o
             configureObject(obj,item);
             call('mpickobj',ptr,Number(obj));
         }
-        env.extensions.installed.setEntityType('monster',mon.m_id,key);
         return monsterView(mon);
     }
     function markPrize(owner, id) {
