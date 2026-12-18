@@ -1,5 +1,51 @@
 ## Active Phase II profile and validation
 
+### Restore inherited terrain flags and share Undo option defaults
+
+In js/nethack/livesnap-context.js, import and export now use one
+terrain flag transfer. The starting floor on return, Rogue and ordinary
+main-dungeon mazes can retain the last builder's level initialization
+and iced-pool flags. For these floors the fallback uses the latest
+departure among other saved floors that can initialize terrain.
+Same-turn travel uses the highest remaining object or monster ID,
+then the lowest lexical level ID to resolve ties consistently. The
+current floor is excluded. This is an estimate. Revisits, removed
+entities, bones and module-specific builders can obscure generation
+order. The explicit terrain extension still wins on import and module
+exports preserve it when native flags differ from the estimate.
+A save without the extension cannot disambiguate every history.
+
+In js/ported/options-data.js the configured table now starts from the
+Phase I initializers, retains the contest map_mode policy and copies
+the enabled in-game travel Boolean row for Undo, replacing its name,
+index, address and help. The two table sizes and configuration marks
+follow the enlarged list when Undo is available. This assumes the two
+options continue to share policy. The time of literal allocation can
+differ. In js/ported/options.js the four ambiguity loops use OPTCOUNT
+directly for these small nonnegative indices. No C source, build flags,
+dependencies or wire fields changed.
+
+scripts/test-phase2-undo.mjs checks three Quendor routes with a
+redraw hook placing ice, fresh import, Undo and Redo. In a separate
+13-route probe stripping only the terrain extension, seven previously
+different ice origins now match uninterrupted play. Across 39 Quendor
+arrivals the extension appeared six times instead of ten. Fresh loads
+and continued play matched on those arrivals and 39 Base arrivals.
+A separate empty-floor tie probe checked both orders and an explicit
+override. Inert initializer comparisons with 217 and 218 options
+matched the previous table values and sizes. The branch comparison
+matched 136 observations and 30 sorted exports against 425a1a3f.
+
+Darwin checks covered Undo, LiveSnap, menu options, command retry,
+runtime metadata, the public example, 28 branches and 176 stress
+cases. Five inherited contest-patched Darwin C recordings, distinct
+from pristine upstream, matched 5,402 observations with 60 history
+actions and 12 imports. The final lexical tie-break was checked
+separately with both empty-level orders, the explicit override and
+the terrain regressions after the full suites had started. The public
+grade still covered e95f2159 at 81.6422/100 with Undo 31/64 and
+LiveSnap 139/161. Hidden-case and timing gains remain unverified.
+
 ### Reuse built-in glyph names across LiveSnap imports
 
 In workspace phase2-adapter.mjs the adapter keeps one startup glyph

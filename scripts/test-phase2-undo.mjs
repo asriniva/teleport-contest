@@ -1448,11 +1448,34 @@ try {
     const record = structuredClone(quendor), mod = record.config.jsModules[0];
     const board = 'levels/boards_1_3.mjs';
     const init = "await api.des.level_init({ style:'solidfill', fg:' ' });";
-    mod.files[board] = mod.files[board].replace(init,init+" await api.des.level_flags('icedpools');");
     mod.files[mod.entry] = mod.files[mod.entry].replace('export function install(api) {', `export function install(api) {
         api.on('cmd_before', async cmd => {
             if (cmd === 'redraw') await api.des.terrain(31,10,'I');
         });`);
+    for (const [route,origin] of [[[1],'moat'], [[2,16],undefined], [[2,25,27],'moat']]) {
+        const {session:live} = await importLivesnap(record);
+        try {
+            let prior;
+            for (const depth of route) {
+                prior = await navigate(live,'\x16'+depth+'\n');
+                while (prior.phase === 'prompt') prior = await live.step(' ');
+            }
+            const arrival = await live.exportLivesnap();
+            assert.ok(!arrival.game.manifest.requirements.includes('org.nethack.terrain-placement'));
+            const {session:copy} = await importLivesnap(arrival);
+            try {
+                const after = await live.step('\x12'), save = await live.exportLivesnap();
+                assert.equal(save.game.parts[save.game.manifest.currentLevel].map.columns.iceOrigin?.[831],origin);
+                assert.deepEqual(await copy.step('\x12'),after);
+                assert.deepEqual((await copy.exportLivesnap()).game.parts,save.game.parts);
+                restored(await live.step(ctrlZ),prior);
+                assert.deepEqual(await live.exportLivesnap(),arrival);
+                restored(await navigate(live,'#redo\n'),after);
+                assert.deepEqual(await live.exportLivesnap(),save);
+            } finally { await copy.close(); }
+        } finally { await live.close(); }
+    }
+    mod.files[board] = mod.files[board].replace(init,init+" await api.des.level_flags('icedpools');");
     const {session} = await importLivesnap(record);
     async function command(keys) {
         let o = await navigate(session,keys);

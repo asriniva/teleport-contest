@@ -62,16 +62,42 @@ function travelCursorFromHistory(context, history, env, move, presentation) {
     return false;
 }
 
-// Room-based towns and quest fillers skip level_init. Revisits may retain other flags.
-function terrainDefaults(dungeon,level,G) {
-    const special=Object.values(dungeon.specialLevels??{}).find(s=>s.level===level);
-    const branch=dungeon.generatedLevels[level].address.dungeon, quest=branch===dungeon.questDungeon;
-    let initialized=special ? level!==dungeon.levelAnchors.oracle : !!dungeon.dungeons[branch].fillLevel;
-    if(special?.flags?.town || (quest && !special)){
-        const flags=G('svl').level.flags;
-        initialized=!!(flags.is_maze_lev || flags.is_cavernous_lev);
+// Native mazes and Rogue bypass des.level_init. Returning to the
+// starting floor also leaves the last builder's flags in effect.
+function transferTerrain(env,G,dungeon,level,extensions,writing) {
+    const memory=env.memory.HEAPU8, init=env.requireGlobal('sp_lev.splev_init_present'), ice=env.requireGlobal('sp_lev.icedpools');
+    const {levelAnchors,generatedLevels,mainDungeon}=dungeon;
+    const specials=Object.values(dungeon.specialLevels??{});
+    const inherited=(key,maze)=>key==='level:1' || key===levelAnchors.rogueLevel ||
+        (maze && generatedLevels[key].address.dungeon===mainDungeon && !specials.some(s=>s.level===key));
+    let flags=G('svl').level.flags, maze=flags.is_maze_lev, cavern=flags.is_cavernous_lev;
+    if(inherited(level,maze)){
+        // Same-turn travel can tie departure times. Use the newest entity
+        // as a hint, retaining an explicit override whenever this is wrong.
+        const current=level; let latest=-1n, newest=-1;
+        for(const part of env.livesnapLevels?.values()??[]){
+            if(part.levelId===current || inherited(part.levelId,part.flags.maze))continue;
+            const move=BigInt(part.lastActiveMove);
+            if(move<latest)continue;
+            let last=0;
+            for(const group of [part.entities.objects,part.entities.monsters])
+                for(const key in group)last=Math.max(last,id(key));
+            if(move===latest && (last<newest || (last===newest && part.levelId>=level)))continue;
+            latest=move; newest=last; level=part.levelId;
+            maze=part.flags.maze; cavern=part.flags.cavernous;
+        }
     }
-    return {initialized,icedPools:quest && enumKey('role',G('flags').initrole)==='valkyrie'};
+    const special=specials.find(s=>s.level===level);
+    const branch=generatedLevels[level].address.dungeon, quest=branch===dungeon.questDungeon;
+    const initialized=special?.flags?.town || (quest && !special) ? !!(maze || cavern)
+        : special ? level!==levelAnchors.oracle : !!dungeon.dungeons[branch].fillLevel;
+    const icedPools=quest && enumKey('role',G('flags').initrole)==='valkyrie';
+    if(writing){
+        const state=extensions[snap.terrain]??{initialized,icedPools};
+        memory[init]=+state.initialized;
+        memory[ice]=+state.icedPools;
+    }else if(!!memory[init]!==initialized || !!memory[ice]!==icedPools)
+        extensions[snap.terrain]={initialized:!!memory[init],icedPools:!!memory[ice]};
 }
 
 const id=value=>value?Number(value.split(':').at(-1)):0;
@@ -232,13 +258,7 @@ export function readContext(env, extensions = {}, history, dungeon, globalEntiti
     }
     if(queue.length)out.repeatCommand=queue.map(entry=>repeatEntry(env,entry));
     // Base level generation resets these flags. Live module callbacks can reuse them.
-    if(env.extensions?.installed?.identities.modules.length){
-        const initialized=Boolean(env.memory.HEAPU8[env.requireGlobal('sp_lev.splev_init_present')]);
-        const icedPools=Boolean(env.memory.HEAPU8[env.requireGlobal('sp_lev.icedpools')]);
-        const defaults=terrainDefaults(dungeon,activeLevel,G);
-        if(initialized!==defaults.initialized || icedPools!==defaults.icedPools)
-            extensions[snap.terrain]={initialized,icedPools};
-    }
+    if(env.extensions?.installed?.identities.modules.length)transferTerrain(env,G,dungeon,activeLevel,extensions,false);
     const active=Boolean(iFlags.getloc_travelmode);
     if(history && active!==travelCursorFromHistory(out,history,env,move,presentation))extensions[snap.travelCursor]={active};
     return out;
@@ -302,9 +322,7 @@ export function writeContext(env, global, entities, presentation) {
         trap.time_needed=setting.remainingTurns;
         trap.force_bungle=Number(setting.forceBungle);
     }
-    const terrain=extensions[snap.terrain]??terrainDefaults(global.dungeon,global.hero.level,G);
-    env.memory.HEAPU8[env.requireGlobal('sp_lev.splev_init_present')]=Number(terrain.initialized);
-    env.memory.HEAPU8[env.requireGlobal('sp_lev.icedpools')]=Number(terrain.icedPools);
+    transferTerrain(env,G,global.dungeon,global.hero.level,extensions,true);
     iFlags.getloc_travelmode=Number(extensions[snap.travelCursor]?.active??travelCursorFromHistory(s,history,env,global.time.moves,presentation));
     [iFlags.travelcc.x,iFlags.travelcc.y]=s.rememberedTravelTarget??[0,0];
     // #retravel checks travelcc but pathfinds with the hero's target.
