@@ -1,5 +1,50 @@
 ## Active Phase II profile and validation
 
+### Resume extended map commands after cursor input
+
+Workspace js/nethack/commands.js matches an interrupted cursor against
+the active command function. For doextcmd it reads ge.ext_tlist, the
+selection that NetHack leaves for rhack. js/ported/cmd.js passes the
+result of cancellation or travel to the same command completion path
+as ordinary input. This avoids rewinding to the previous checkpoint and
+executing #glance or #travel again. A quick look can only finish this
+way on Escape. Prefix commands, Ctrl-A, module input and other commands
+keep their existing replay rules. First-use Lua tips can still force a
+restart.
+
+scripts/generate-native-address.mjs now imports extcmdlist_length with
+extcmdlist from the source command module. js/nethack/native/address/cmd.js
+uses that initializer and the shared cursor service. The count and native
+layout did not change. scripts/test-native-address-source.mjs checks both
+imports by name and continues to compare the remaining command bodies
+and all exports. The generator check, inverse source comparison across
+14 ports, native dispatch and command function checks passed. No changes
+to pristine upstream C, inherited contest patches, dependencies, launch
+defaults, terminal transport, screen decoding or portable record format.
+
+scripts/test-phase2-undo.mjs covers extended quick look, cancelled travel
+and destination selection with Undo, Redo and a fresh import. Local
+comparisons with 137aeb7c matched observation and save hashes in all six
+keypad layouts. In alternating runs with other tests active, median CPU
+for Escape after #glance and two cursor moves fell from 8.53 to 1.24 ms,
+and selecting a destination after #travel and one move fell from 13.78
+to 8.24 ms. Direct quick-look Escape rose from 1.16 to 1.63 ms in the
+same sample. Each median used 16 warm observations. These timings do
+not establish judge performance or the reason for private failures.
+
+Repeating in reverse order after the other tests finished gave medians
+of 3.30 to 0.67 ms for extended quick look, 6.94 to 3.97 ms for travel
+and 0.65 to 0.63 ms for direct quick look. All timing runs produced the
+same hash. The final Undo and LiveSnap suites passed. The final version
+matched 21,119 observations across 25 local recordings by the inherited
+contest-patched Darwin C recorder, including 3,251 cursor observations
+with 180 additional navigation checks and 36 fresh imports. These are
+the recorded prefixes where a generator stopped at a prompt. Some long
+multi-session Darwin test processes exceeded 1 GiB resident memory.
+Linux worker memory and private correctness remain unverified. The
+public result checked for 6e140c99 was 81.20 correctness, with 12.22
+of 25 for Undo.
+
 ### Share bounded native string writes during LiveSnap restore
 
 Workspace js/nethack/livesnap-state.js adds writeCString for an already

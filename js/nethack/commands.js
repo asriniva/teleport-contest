@@ -38,6 +38,19 @@ export function enableCommands(environment, layouts) {
         environment));
     group.services.extensionBeforeCommand = pointer => environment.extensions?.installed &&
         environment.extensions.dispatch('cmd_before', environment.memory.readString(pointer));
+    group.services.resumeCursor = (game, cursor, func, finish) => {
+        // Extended commands leave the selected table entry for rhack to consume.
+        // Only resume the matching top-level cursor, never a nested command.
+        const resume = cursor.cancelLook ?? cursor.finishTravel;
+        if (!resume) return;
+        if (func == game.functionPointer("doextcmd")) {
+            const entry = game.field(game.ge, "instance_globals_e", "ext_tlist").value;
+            if (!entry) return;
+            func = game.field(entry, "ext_func_tab", "ef_funct").value;
+        }
+        if (func == game.functionPointer(cursor.cancelLook ? "doquickwhatis" : "dotravel"))
+            cursor.finishDispatch = choice => finish(resume(choice));
+    };
     group.services.heroCanJump = () => {
         const { intrinsic, extrinsic } = environment.globals.u.uprops[layouts.worn.JUMPING];
         return Boolean(intrinsic || extrinsic);

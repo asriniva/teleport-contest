@@ -199,6 +199,28 @@ try {
     } finally { session.close(); }
 }
 
+// Extended map commands must finish the same command after cursor input resumes.
+{
+    const {session, first} = await start({nethackrc: config.nethackrc + 'OPTIONS=!tips\n'});
+    try {
+        let previous = first;
+        for (const keys of ['#glance\nhh\x1b', '#travel\nl\x1b', '#travel\nh.']) {
+            const target = play(session, keys);
+            assert.equal(target.phase, 'command');
+            const saved = await session.exportLivesnap();
+            restored(session.step(ctrlZ), previous);
+            restored(play(session,'#redo\n'), target);
+            const copy = await importLivesnap(saved);
+            try {
+                assert.deepEqual(await copy.session.exportLivesnap(), saved);
+                assert.deepEqual(session.step('s'), copy.session.step('s'));
+                restored(session.step(ctrlZ), target);
+                previous = play(session, '#redo\n');
+            } finally { copy.session.close(); }
+        }
+    } finally { session.close(); }
+}
+
 // Cancelling the quick-look cursor restores verbose mode and completes one move.
 {
     const {session, first} = await start();

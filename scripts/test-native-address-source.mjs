@@ -31,7 +31,7 @@ for(const[name,{schema}]of Object.entries(ports)){
  if(name==='cmd'){
   assert.equal(imports.length,1);
   assert.equal(imports[0].source.value,'../../../ported/cmd.js');
-  assert.deepEqual(imports[0].specifiers.map(s=>[s.imported.name,s.local.name]),[['extcmdlist','extcmdlist']]);
+  assert.deepEqual(imports[0].specifiers.map(s=>[s.imported.name,s.local.name]),[['extcmdlist','extcmdlist'],['extcmdlist_length','extcmdlist_length']]);
   assert.equal(schema.data.extcmdlist.initializerExport,'extcmdlist');
  }else assert.equal(imports.length,0);
  const windowBindings=new Map();
@@ -102,7 +102,7 @@ for(const[name,{schema}]of Object.entries(ports)){
   return true;
  });
  const expected=old.body.filter(n=>n.type!=='ImportDeclaration').map(n=>n.type==='ExportNamedDeclaration'?n.declaration:n)
-  .filter(n=>!(name==='cmd' && n.declarations?.[0]?.id.name==='extcmdlist'));
+  .filter(n=>!(name==='cmd' && ['extcmdlist','extcmdlist_length'].includes(n.declarations?.[0]?.id.name)));
  assert.deepEqual(clean(invert(actual)),clean(expected),name+' source policy/RNG AST after inverse lowering');
  functions+=expected.filter(n=>n.type==='FunctionDeclaration').length;
 }
