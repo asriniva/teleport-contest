@@ -1,5 +1,44 @@
 ## Active Phase II profile and validation
 
+### Preserve empty monster allocations after a disguise changes
+
+In workspace js/nethack/livesnap-state.js, emptyExtra checks the saved
+extra fields and the three appearance details that need native storage.
+js/nethack/livesnap-entities.js and livesnap-validation.js share this
+check. A stale mcorpsenm on a monster without active appearance details
+used to suppress its allocation in org.nethack.empty-entity-extras.
+Keep the ID in that existing extension for active and inactive levels.
+The inactive species number stays off the wire as required by FIELDS.md.
+On reload, newmextra reconstructs the neutral NON_PM sentinel. The
+allocation matters for the wizard statistics screen and Undo checkpoints.
+
+livesnap-entities.js and livesnap-import.js now reuse the existing game
+constructors newmextra and newoextra for monster and object storage.
+newomonst initializes attached monster remnants. Live appearance details
+and named or populated records retain their normal representation.
+No new wire fields, defaults, dependencies or build changes. Neither
+pristine C nor the inherited contest-patched Darwin recorder changed.
+
+scripts/test-phase2-command-retry.mjs simulates inactive species data
+on the Base jackal and checks fresh import, re-export and rollback.
+db2d8148 lost the allocation. A temporary #stats comparison for two
+stale values showed 512 fmon bytes before and 576 after the fix.
+The never-allocated and neutral allocated controls stayed at 512 and
+576 respectively. Six appearance round trips covered altar, corpse,
+slime mold, statue, monster and self. The worked example and the
+command retry, Undo and LiveSnap suites passed.
+Across 28 patched recorder traces, 5,729 observations matched and
+140 export hashes agreed with db2d8148. Five more trace runs passed
+5,402 observations and 60 navigation checks.
+
+Six randomized Base and Quendor runs compared screens and saves at
+506 Undo and Redo destinations across level changes. These checks do
+not establish whether the private reference exports the same extension
+for stale data. The last public result at testing was 137aeb7c, down
+from 92.2256 to 81.6547 correctness and from 43 to 32 of 64 Undo cases
+compared with bbab9a3c. LiveSnap passed 139 of 161. The cause of the
+drop and the score impact of this change remain unknown.
+
 ### Check full binding pointers across Undo and LiveSnap
 
 In workspace js/nethack/livesnap-options.js, Undo and LiveSnap now use

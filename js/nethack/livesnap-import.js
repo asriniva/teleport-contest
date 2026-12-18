@@ -411,14 +411,11 @@ function installScripts(env, global) {
 // Removing a name leaves the native extra allocated and counted by #stats.
 function restoreEmptyEntityExtras(env, actors, ids) {
     return ids?.filter(id => {
-        if (id.startsWith('monster:')) {
-            const mon = actors.monsters.get(id);
-            if (mon && !mon.mextra) mon.mextra = env.invoke('newmextra');
-            return !!mon;
-        }
-        const obj = actors.objects.get(id);
-        if (obj && !obj.oextra) obj.oextra = env.memory.calloc(1,env.ctypes.size('struct oextra'));
-        return !!obj;
+        const monster=id.startsWith('monster:');
+        const owner=(monster ? actors.monsters : actors.objects).get(id);
+        const field=monster ? 'mextra' : 'oextra';
+        if(owner && !owner[field])owner[field]=env.invoke('new'+field);
+        return !!owner;
     });
 }
 

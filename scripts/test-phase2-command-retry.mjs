@@ -55,6 +55,25 @@ const {program} = launch(()=>32);
 restoreLivesnap(program,validateLivesnap(record),record);
 const env = program.environment, L = Number(gameGlobals(env)('gl').luacore);
 const beforeItemCommands = captureCommand(program);
+// A discarded disguise can leave a species number in an otherwise empty mextra.
+{
+    const bare = game => {
+        let mon=game.environment.globals.svl.level.monlist;
+        while(mon.m_id!==14)mon=mon.nmon;
+        return mon;
+    };
+    const mon=bare(program);
+    assert.ok(!mon.mextra);
+    mon.mextra=env.invoke('newmextra');
+    mon.mextra.mcorpsenm=3;
+    const save=exportLivesnap(program,record.config);
+    const copy=launch(()=>32).program;
+    restoreLivesnap(copy,validateLivesnap(save),save);
+    assert.equal(bare(copy).mextra?.mcorpsenm,-1);
+    assert.deepEqual(exportLivesnap(copy,record.config),save);
+    assert.ok(beforeItemCommands());
+    assert.ok(!bare(program).mextra);
+}
 // Reusing a checkpoint must restore both the movement record and its nested coordinates.
 {
     const {movement,turn}=program.commandState, messages=nativeStateFor(env).plineState;

@@ -9,6 +9,11 @@ export function signed64(value) {
         && String(BigInt.asIntN(64, BigInt(value))) === value;
 }
 
+// Only active disguise details require storage. Ignore stale native appearance data.
+export function emptyExtra({extra,appearance:a}) {
+    return Object.values(extra).every(v=>v==null) && a?.fruit==null && a?.altarAlignment==null && a?.objectSpecies==null;
+}
+
 export function inMap(x,y) {
     return Number.isInteger(x) && x > 0 && x < 80 && Number.isInteger(y) && y >= 0 && y < 21;
 }
