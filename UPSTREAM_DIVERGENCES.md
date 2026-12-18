@@ -1,5 +1,51 @@
 ## Active Phase II profile and validation
 
+### Release superseded Undo buffers before replay and on close
+
+In workspace phase2-adapter.mjs each session tracks resizable native
+buffers without holding on to their game objects. discardRuntime now
+checks each buffer against the alternate runtime, provisional Redo and
+pending module restore. It shrinks abandoned buffers to zero, including
+on restart and close. Previously only the active buffer was released
+and any alternate game prevented release. The active page cache still
+drops when its buffer is released. Fixed buffers and other JS allocations
+continue to depend on the collector.
+
+The alternate runtime now stores the two checkpoints in one map and
+uses the active game's nearest-checkpoint lookup. Its module callback
+index stays with the module data. Exporting a rewound command uses
+one loop for the initial verified replay and any necessary relaunch.
+The retained attempt still suppresses prompt predictions and checks
+the target frame and RNG count. A mismatch still forces a clean replay.
+With persistent storage, prompt and command file snapshots are captured
+when absent using the same nullish check as editor frames. No changes
+to the wire format, defaults, dependencies, C build or recorder.
+
+A temporary Darwin Node 25.6.0 probe held references to each buffer
+to isolate explicit cleanup from garbage collection. In both Base and
+Quendor it used a 250-move window, 251 redraws, then 12 trips between
+levels 2 and 3 with counted Undo, alternating Redo and a save each time.
+Each game launched seven runtimes. At 7cc880f4 six buffers totaling
+19.58 MiB per game still had storage after close. With the change no
+more than two had storage at a trip boundary and none after close.
+The complete observation and export hashes matched the parent for
+both games. This test does not measure normal RSS or judge timings.
+
+The Undo, LiveSnap, extension relaunch and session suites passed on
+the final adapter, including storage on close and retry after a failed
+write. Ten fresh traces from the inherited contest-patched Darwin C
+recorder matched 2,818 observations and 50 fresh imports, including
+level regeneration and explicit flips. Before the final nullish file
+cache simplification, the extension and command retry suites, worked
+example and five further traces with 5,402 observations and 60 history
+checks also passed. The pristine C checkout, recorder build and
+dependencies are unchanged.
+
+The latest public score checked during the investigation was still
+137aeb7c at 81.6547 correctness, down from 92.2256 at bbab9a3c. Undo
+fell from 43 to 32 of 64 cases, with LiveSnap at 139 of 161. The
+private failure causes and any effect on the grade remain unverified.
+
 ### Reuse signed cursor values during Undo redraws and restore the live viewport
 
 In workspace js/nethack/native/wintty.js, tty_curs now reuses the
