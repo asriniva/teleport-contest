@@ -34,12 +34,21 @@ changed = {
     'history', 'knox.lua', 'medusa-1.lua', 'nhcore.lua', 'nhlib.lua',
     'options', 'quest.lua', 'themerms.lua', 'tut-1.lua',
 }
+def render(value):
+    return json.dumps(value, ensure_ascii=False)
+
+def edit_size(edit):
+    return len(render(edit).encode('utf-8'))
+
 def text_edits(before, after):
     # Anchor on matching lines, then retain common text within changed hunks.
     # String.slice uses UTF-16 code units, even for supplementary characters.
     def units(text):
         return len(text.encode('utf-16-le')) // 2
     edits = []
+    # Each extra splice has to carry two offsets and JSON punctuation.
+    # Reuse the intervening text when that costs less than a second splice.
+    source = ''.join(before).encode('utf-16-le')
     offsets = [0]
     for line in before:
         offsets.append(offsets[-1] + units(line))
@@ -50,12 +59,17 @@ def text_edits(before, after):
         new = ''.join(after[k:l])
         start = end = 0
         for a, b, size in difflib.SequenceMatcher(None, old, new, autojunk=False).get_matching_blocks():
-            # Avoid splitting one replacement into many edits over tiny matches.
-            if 0 < size < 16 and a and b and a + size < len(old) and b + size < len(new):
-                continue
             if a != start or b != end:
                 offset = offsets[i] + units(old[:start])
-                edits.append([offset, units(old[start:a]), new[end:b]])
+                edit = [offset, units(old[start:a]), new[end:b]]
+                if edits:
+                    pos, remove, text = edits[-1]
+                    gap = source[2 * (pos + remove):2 * offset].decode('utf-16-le')
+                    merged = [pos, offset + edit[1] - pos, text + gap + edit[2]]
+                    if edit_size([merged]) <= edit_size([edits[-1], edit]):
+                        edits.pop()
+                        edit = merged
+                edits.append(edit)
             start, end = a + size, b + size
     return edits
 
@@ -73,7 +87,12 @@ for row in manifest:
     data = ''.join(after).encode('utf-8')
     row.update(bytes=len(data), sha256=sha(data))
 assert updates.keys() == changed
-update_bytes = (json.dumps(updates, indent=2, ensure_ascii=False) + '\n').encode('utf-8')
+# One splice per line keeps its coordinates beside its replacement text.
+groups = []
+for name, edits in updates.items():
+    rows = ',\n    '.join(map(render, edits))
+    groups.append(f'  {render(name)}: [\n    {rows}\n  ]')
+update_bytes = ('{\n' + ',\n'.join(groups) + '\n}\n').encode('utf-8')
 metadata={'version':1,'files':manifest,'fileCount':len(entries),'totalBytes':sum(e['bytes']for e in manifest),'bundleSha256':sha(bundle_bytes),'updatesSha256':sha(update_bytes),'provenance':{'source':'Sealed prepared Phase I assets with the Phase II resource updates. The file manifest describes the loaded bytes.','upstream':receipt['upstream'],'profile':receipt['profile'],'buildEnvironment':receipt['buildEnvironment'],'referenceReceiptSha256':sha(receipt_path.read_bytes()),'preparedPristineDifferencesSha256':difference_hash,'exporterSha256':sha(Path(__file__).read_bytes()),'originalCBuilderSha256':builder_hash,'loaderSha256':sha((root/'js/nethack/game-assets.js').read_bytes()),'phase2':'Text changes from the f08b2abe3 recorder install; nhcore.lua and nhlib.lua retain their prepared Phase I header lines.'},'licenses':{'NetHack':'Verbatim original game license is both the /nethack/license bundle member and game-assets.LICENSE.','terminfo':'Pinned compiled xterm-256color entry; nethack-c/wasm/terminfo/README.md and LICENSE.ncurses remain unchanged.'},'scope':'Game data only: exact157 filenames/bytes/source modes, including five empty600 baseline files. No Wasm, compiled runtime, expected session output, saved games or engine policies. Loader/default selection is a separate gated change.'}
 outputs={root/'js/nethack/game-assets.json':bundle_bytes,root/'js/nethack/game-asset-updates.json':update_bytes,root/'js/nethack/game-assets-manifest.json':(json.dumps(metadata,indent=2)+'\n').encode(),root/'js/nethack/game-assets.LICENSE':(assets/'license').read_bytes()}
 for p,data in outputs.items():

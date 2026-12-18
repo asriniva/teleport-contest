@@ -1,5 +1,36 @@
 ## Active Phase II profile and validation
 
+### Merge adjacent Phase II resource edits by encoded size
+
+Workspace scripts/export-standalone-game-assets.py replaces the fixed
+16-character match cutoff with a comparison of the UTF-8 JSON sizes of
+one combined edit and two separate edits. This greedy choice can cross
+line boundaries. It keeps the original UTF-16 offsets and copies the
+intervening text into the replacement when merging. It does not seek
+a global minimum. js/nethack/game-asset-updates.json now contains 102
+edits instead of 130, each on one line. js/nethack/game-assets-manifest.json
+and docs/runtime-environment/runtime-metadata-inventory.json record the
+new generator and data hashes. The loader, sealed base, dependencies,
+defaults, terminal, recording, emulation and LiveSnap format are unchanged.
+
+The generator check used the sealed Phase I receipt, historical builder
+blob 564b7a42ff97371e5a2d1e5ed137bccd90c33e0c and installed resources
+from the inherited contest-patched Darwin recorder. The pristine C tree
+and the separate patched build are unchanged. All 157 loaded files and
+modes matched 1b4fd15c byte for byte. Both asset tests, the inventory
+check and all worked example segments passed. A scratch test replayed
+1,500 randomized Unicode edits with the loader loop. Five patched C
+traces matched 5,402 observations and 60 history checks. Base and
+Quendor redraw, Undo, Redo and export hashes matched earlier runs.
+
+A separate comparison of bbab9a3c and 1b4fd15c after 250 redraws
+matched the expected Undo and Redo screens on each revision. Counted
+Undo took at most 1.1 ms at the local 95th percentile across the four
+tested workloads per profile. This does not establish judge speed or
+explain the public drop from 92.2256 to 81.6547 correctness at 137aeb7c.
+Undo fell from 43 to 32 of 64 and LiveSnap passed 139 of 161. Full
+delta credit remains out of reach with this change alone.
+
 ### Preserve empty level annotations through LiveSnap and Undo
 
 Workspace js/nethack/livesnap-world.js now treats only null or missing

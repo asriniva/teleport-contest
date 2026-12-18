@@ -191,12 +191,12 @@
     {
       "file": "js/nethack/game-asset-updates.json",
       "group": "supporting_data_manifests",
-      "sha256": "31b2ddc6b9fc5b01d6a7ea77877c5ef0c65c5f826a31ac151925442421e62924"
+      "sha256": "b7fe7e072ced5b943348421ea55827c0ca7415ef342126890b62c617b8f4dd74"
     },
     {
       "file": "js/nethack/game-assets-manifest.json",
       "group": "supporting_data_manifests",
-      "sha256": "8e7d168dcc1eca1f3ba4079a82a0381b4bb7039e4eb701166c9f3f0e5c937325"
+      "sha256": "dc916d054583cbd1b8f12256a9e14b92f51d104a9d314923c88112011962828b"
     },
     {
       "file": "js/nethack/game-assets.json",
