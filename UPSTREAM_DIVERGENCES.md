@@ -1,5 +1,42 @@
 ## Active Phase II profile and validation
 
+### Refresh shared embedded records after late registration
+
+In workspace js/nethack/native/record-views.js, an embedded view with
+an older provider version now goes back through the existing record
+lookup. Its address and identity stay fixed. Arrays and unshared
+records have no version and keep their cached projections. In
+js/nethack/save-lifecycle.js and js/nethack/restore-lifecycle.js,
+disguise packing, clearing and restoration, role selection and saved
+object state use the per-game globals already bound by environment.js.
+These lookups require the standalone environment's global getters.
+No defaults, wire fields, terminal handling or dependencies changed.
+
+The new scripts/test-native-record-views.mjs case failed on e648742c.
+A provider added after reading u.uz was skipped on the next read.
+It now runs once across two more reads and direct lookup. All 396
+record types passed. A local probe of the save and restore services
+checked 20 disguise combinations, slot clearing and the restored role
+name against the parent. This did not exercise a complete disk save.
+Seven imports and exports of a 22-level game and 1,500 Base and Quendor
+redraw observations with 40 exports matched the parent by hash.
+Two interleaved runs per version with other suites active averaged
+801 ms before and 817 ms after across 12 warm imports each on Darwin.
+Final process RSS was 848 to 852 MiB. These timings are noisy and
+cannot establish judge performance.
+The full Undo and LiveSnap suites passed, along with command retry,
+extensions, relaunch, window binding, native
+terminal output, metadata inventory and worked example checks.
+
+The pristine upstream tree and the separately built Darwin recorder
+with inherited contest patches are unchanged. Eleven patched recorder
+traces matched 6,568 observations and 170 history checks. Another 28
+matched 5,729 observations and reproduced 140 prior export hashes.
+Only recorded prefixes were exercised. Private failures remain unknown.
+The last public score checked was 81.6547 at 137aeb7c, down from
+92.2256 at bbab9a3c. Undo fell from 43 to 32 of 64 and LiveSnap
+passed 139 of 161. This change has no verified public result.
+
 ### Share unchanged map descriptions between Undo commands
 
 In the workspace js/nethack/map-descriptions.js, captureMapDescriptions

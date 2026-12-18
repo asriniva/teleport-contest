@@ -108,6 +108,15 @@ for (const [type,field] of [['struct objclass','oc_name_idx'],['struct objdescr'
     assert.equal(table[1],second);
     assert.equal(seen.length,2);
 }
+// Embedded records must also pick up a provider registered after the first read.
+{
+    const hero=other.allocate('struct you'),level=hero.uz,seen=[];
+    nativeStateFor(second).registerSchemas(new Map([['struct d_level',at=>seen.push(at)]]));
+    assert.equal(hero.uz,level);
+    assert.equal(hero.uz,level);
+    assert.deepEqual(seen,[level.address]);
+    assert.equal(other.record('struct d_level',level.address),level);
+}
 // A cached map column still resolves its cells against the live arena and current providers.
 {
     const type='struct rm',stride=second.ctypes.size(type),base=second.memory.calloc(80*21,stride);
