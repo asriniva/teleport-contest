@@ -1,5 +1,4 @@
 import { patternSpellings, savePattern } from './livesnap-menu-options.js';
-import cmdAbi from './command-abi.json' with {type:'json'};
 import { writeList, snap, defs, scalars, scalarFields, decodeNativeText, encodeNativeText, enumKey, enumIndex } from './livesnap-state.js';
 
 // Option names from optlist.h and their fields in struct instance_flags.
@@ -175,30 +174,30 @@ export function optionLines(env,counter,writer) {
 }
 
 // Both the live binding list and Undo checkpoints use the same native layouts.
-function offsets({fields}) {
-    return Object.fromEntries(Object.entries(fields).map(([name, field]) => [name, field.offset]));
-}
-const bindAt = offsets(cmdAbi.records.Cmd_bind);
-const commandAt = offsets(cmdAbi.records.ext_func_tab);
+const commandAt = (env, at) => env.views.record('struct ext_func_tab', at);
 
-// Data pointers in the adapter's 128 MiB heap fit in the low word of each little-endian slot.
-// Writes still replace the full native pointer.
-const commandSize = cmdAbi.records.ext_func_tab.size;
+function* commandTable(env) {
+    const size = env.ctypes.size('struct ext_func_tab');
+    for (let at = env.requireGlobal('extcmdlist'); ; at += size) {
+        const entry = commandAt(env, at);
+        if (!entry.ef_txt) return;
+        yield entry;
+    }
+}
+
 export function commandName(env, at) {
-    const p = at && env.memory.view.getUint32(at + commandAt.ef_txt, true);
+    const p = at && commandAt(env, at).ef_txt;
     return p ? env.memory.readString(p) : null;
 }
 
 export function commandLookup(env, exclude = 0) {
-    const commands = new Map();
-    let at = env.requireGlobal('extcmdlist');
+    const commands = new Map(), table = commandTable(env);
     return name => {
         while (!commands.has(name)) {
-            const key = commandName(env, at);
-            if (key === null) break;
-            const flags = env.memory.view.getUint32(at + commandAt.flags, true);
-            if (!(flags & exclude)) commands.set(key, {at, flags});
-            at += commandSize;
+            const entry = table.next().value;
+            if (!entry) break;
+            const {address:at, flags, ef_txt} = entry;
+            if (!(flags & exclude)) commands.set(env.memory.readString(ef_txt), {at, flags});
         }
         return commands.get(name);
     };
@@ -207,12 +206,11 @@ export function commandLookup(env, exclude = 0) {
 // Read one native node per key in list order. Empty slots and explicit
 // bindings to a command's original key are hidden by the changed-key menu.
 function visitBindings(env, visit, only) {
-    const view = env.memory.view, ptr = at => view.getUint32(at,true);
-    for (let at = Number(env.globals.gc.Cmd.cmdbinds); at; at = ptr(at+bindAt.next)) {
-        const byte = view.getUint8(at+bindAt.key);
+    for (let node = env.globals.gc.Cmd.cmdbinds; node; node = node.next) {
+        const byte = node.key;
         if (only !== undefined && byte !== only) continue;
-        const command = ptr(at+bindAt.cmd), explicit = view.getUint8(at+bindAt.userbind);
-        const result = visit(at,byte,command,explicit,ptr(at+bindAt.param),command && view.getUint8(command+commandAt.key)!==byte);
+        const command = node.cmd;
+        const result = visit(node, byte, env.address(command), node.userbind, node.param, command && command.key !== byte);
         if (only !== undefined) return result;
     }
 }
@@ -231,6 +229,7 @@ function movementKeys(env) {
 // Check the actual commands and parameters too before continuing private replay.
 export function undoKeyBindings(env, saved) {
     const base = env.requireGlobal('extcmdlist'), space = env.requireGlobal('cmd.update_rest_on_space.restonspace');
+    const commandSize = env.ctypes.size('struct ext_func_tab');
     const index = p => !p ? 0 : p === space ? 1 : 2 + (p - base) / commandSize;
     const backup = env.requireGlobal('cmd.reset_commands.back_dir_cmd');
     const state = [env.globals.gc.Cmd.extcmd_char, ...movementKeys(env)];
@@ -306,7 +305,7 @@ export function readOptions(env, extensions, toggles) {
         };
         const active=new Map(), keys=[], present=new Uint8Array(256);
         visitBindings(env,(at,byte,command,explicit,param,alias)=>{
-            const parameterized=command && (view.getUint32(command+commandAt.flags,true)&16384);
+            const parameterized=command && (at.cmd.flags&16384);
             present[byte]=1;
             // Match get_changed_key_binds without splitting a parameter at embedded newlines.
             if(explicit && alias){
@@ -323,8 +322,7 @@ export function readOptions(env, extensions, toggles) {
             keys.push(byte);
             if(byte<128 || command)active.set(byte,{command,explicit,alias,param,parameterized});
         });
-        for(let at=env.requireGlobal('extcmdlist');pointer(at+commandAt.ef_txt);at+=commandSize){
-            const byte=view.getUint8(at+commandAt.key);
+        for(const {key:byte} of commandTable(env)){
             if(byte && !present[byte])addBinding(keyOf(byte),'nothing');
         }
         const changes=[...(edits??[])].sort(([a],[b])=>a-b);
@@ -357,7 +355,7 @@ export function readOptions(env, extensions, toggles) {
         // Rebinding a movement key changes its visible command, leaving its backup intact.
         const nonDefault=(byte,cmd)=>{
             const alternate=alternates?.get(byte);
-            return alternate ? cmd!==alternate : cmd && view.getUint8(cmd+commandAt.key)!==byte;
+            return alternate ? cmd!==alternate : cmd && commandAt(env,cmd).key!==byte;
         };
         // Keypad run and rush share a slot. A Y/Z swap can also hide the
         // stock Z command on Y, or an empty slot where Z normally lives.
@@ -365,7 +363,7 @@ export function readOptions(env, extensions, toggles) {
             if(coveredKeys.has(byte))continue;
             const cmd=pointer(coveredSlot(env,byte,true));
             const changed=northwestKeys.includes(byte) ? !!cmd
-                : zKeys.includes(byte) ? !cmd || view.getUint8(cmd+commandAt.key)!==byte
+                : zKeys.includes(byte) ? !cmd || commandAt(env,cmd).key!==byte
                 : nonDefault(byte,cmd);
             if(changed)remember('backups',byte,nameOf(cmd));
         }
@@ -528,7 +526,7 @@ function transferOptions(G,f,i,out,writing) {
 // Existing command nodes keep their list position when C rebinds them.
 function restoreBindingOrder(env,cmd,bytes,includeHidden=false,stock,moved) {
     if(bytes.size<2)return;
-    const view=env.memory.view, nodes=[], indices=[], visible=new Map();
+    const nodes=[], indices=[], visible=new Map();
     visitBindings(env,(p,byte,command,explicit,param,alias)=>{
         if(moved?.delete(byte)){
             if(!command)throw Error('Invalid moved binding');
@@ -538,7 +536,7 @@ function restoreBindingOrder(env,cmd,bytes,includeHidden=false,stock,moved) {
         }
         if(stock?.has(byte)){
             if(!command || alias)throw Error('Invalid stock binding');
-            view.setUint8(p+bindAt.userbind,1);
+            p.userbind=1;
             stock.delete(byte);
         }
         if(bytes.has(byte) && (includeHidden || (explicit && alias))){
@@ -554,7 +552,7 @@ function restoreBindingOrder(env,cmd,bytes,includeHidden=false,stock,moved) {
     const ordered=keys.filter(byte=>visible.has(byte)).map(byte=>visible.get(byte));
     if(indices.every((index,i)=>nodes[index]===ordered[i]))return;
     indices.forEach((index,i)=>{nodes[index]=ordered[i];});
-    nodes.forEach((p,i)=>view.setBigUint64(p+bindAt.next,BigInt(nodes[i+1]??0),true));
+    nodes.forEach((p,i)=>{p.next=nodes[i+1]??0;});
     cmd.cmdbinds=nodes[0];
 }
 
@@ -678,13 +676,13 @@ export function writeOptions(env,saved,extensions) {
         }
         // A layout reset can leave an empty Space node that would capture the next rebind.
         // Without an explicit order, a saved empty Space could only have been first.
-        const head=Number(G.gc.Cmd.cmdbinds), space=boundCommand(env,32);
+        const head=G.gc.Cmd.cmdbinds, space=boundCommand(env,32);
         if(!f.rest_on_space && !bytes.has(32) && (order?.keys ? !order.keys.includes(32)
-            : space===null && env.memory.HEAPU8[head+bindAt.key]!==32))
+            : space===null && head.key!==32))
             call('bind_key',32,env.services.literal('nothing'),0);
         if(order?.keys?.includes(32) && !f.rest_on_space && space===undefined)call('cmdbind_add',32,0,0);
         // Without a saved order, the option's Wait precedes aliases added during import.
-        if(f.rest_on_space && !order?.keys && !bytes.has(32) && space==='wait' && env.memory.HEAPU8[head+bindAt.key]!==32){
+        if(f.rest_on_space && !order?.keys && !bytes.has(32) && space==='wait' && head.key!==32){
             call('cmdbind_add',32,0,0);
             call('update_rest_on_space');
         }

@@ -28,6 +28,8 @@ import { createObjectsState, createObjectsEnvironment } from './bindings/objects
 import * as monst from '../ported/monst.js';
 import { createMonstState, createMonstEnvironment } from './bindings/monst.js';
 import records from './records.json' with { type: 'json' };
+import commands from './command-abi.json' with { type: 'json' };
+const metadata = {...records, records: {...records.records, ...commands.records}};
 import { createStdio } from '../c-runtime/stdio.js';
 import { createStandaloneLua } from './lua.js';
 import { createRndState, createRndEnvironment } from './bindings/rnd.js';
@@ -143,7 +145,7 @@ export function createStandaloneEnvironment(options = {}) {
         bitfields,
         ctypes,
         services
-    } = createNetHackRuntime(base, records, inputs.getenv);
+    } = createNetHackRuntime(base, metadata, inputs.getenv);
     const variables = createEnvironmentServices(base.memory, {
         get: inputs.getenv,
         set: inputs.setBytes

@@ -1,5 +1,29 @@
 ## Active Phase II profile and validation
 
+### Share command records across Undo and LiveSnap
+
+Workspace js/nethack/environment.js adds the four measured command-abi
+records to the game type table. They have no names in common with
+the base records. js/nethack/commands.js reuses the game's C types and
+reads the hero's Jumping property through the existing hero view.
+js/nethack/livesnap-options.js traverses typed command and binding
+records for import, export and private Undo verification. This replaces
+a second offset table and manual pointer access. Binding history still
+uses numeric addresses within a game and relocates them on replay.
+The wire format, movement backups and command lookup order stay the
+same. Refreshed three source line references in the runtime metadata
+inventory. No changes to pristine upstream C, the inherited contest
+patches, build, adapter protocol or scoring.
+
+A local cross-check on each of the Base and Quendor example imports
+compared 132 binding nodes and 173 command entries against direct
+field reads, plus 12 intrinsic and extrinsic Jumping combinations.
+The inventory, session, worked example, command binding, menu option,
+command retry, Undo and LiveSnap checks passed, along with 28 branch
+checks and 180 stress operations. Five inherited contest-patched
+Darwin C recordings matched 5,402 observations. This reduces duplicate
+code. No private correctness or timing improvement has been verified.
+
 ### Distinguish a replacement gas cloud at a reused address
 
 Workspace js/nethack/native/spatial-state.js now records the live
