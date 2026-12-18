@@ -1,6 +1,7 @@
 // Compare a freshly imported game against a running game across a real level change.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { scalars } from '../js/nethack/livesnap-state.js';
 import { glyphRecord, glyphNumber } from '../js/nethack/livesnap-glyph.js';
 import layouts from '../js/wasm/tu-layouts.json' with { type: 'json' };
 import { createSession, importLivesnap } from '../phase2-adapter.mjs';
@@ -8,6 +9,18 @@ import { createSession, importLivesnap } from '../phase2-adapter.mjs';
 const load = async path => JSON.parse(await readFile(new URL('../phase2/example/'+path, import.meta.url)));
 const example = await load('session.json');
 const base = await load('base.livesnap.json');
+// Native snake_case, explicit exceptions and both flag defaults share one mapping.
+{
+    const fields = 'pileLimit ?hasShop !menuOverlay autoDig:?autodig';
+    const native = {pile_limit:5, has_shop:1, menu_overlay:0, autodig:1}, saved = {};
+    scalars(native, saved, fields, false);
+    assert.deepEqual(saved, {pileLimit:5, hasShop:true, menuOverlay:false, autoDig:true});
+    scalars(native, {pileLimit:8}, fields, true);
+    assert.deepEqual(native, {pile_limit:8, has_shop:0, menu_overlay:1, autodig:0});
+    const explicit = {pileLimit:0};
+    scalars(explicit, saved, 'pileLimit:pileLimit', true);
+    assert.equal(explicit.pileLimit, 5);
+}
 // Exercise the entire remembered and drawn glyph vocabulary, including
 // all eight swallowed views for every species. Zap and explosion frames
 // are transient and have no descriptor in the portable schema.

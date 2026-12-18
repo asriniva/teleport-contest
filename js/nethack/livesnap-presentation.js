@@ -13,8 +13,8 @@ import { DEC_TO_UNICODE } from '../dec-graphics.js';
 const decBytes=new Map(Object.entries(DEC_TO_UNICODE).map(([byte,glyph])=>[glyph,byte]));
 const decRuns=new RegExp('(['+[...decBytes.keys()].join('')+']+)','u');
 const displayFlags=`useColor:!wc_color useInverse:!wc_inverse customColors:!customcolors customSymbols:!customsymbols
-    hitPointBar:?wc2_hitpointbar persistentInventory:?perm_invent menuOverlay:!menu_overlay
-    useMenuColor:?use_menu_color topScoresWindow:?toptenwin`;
+    hitPointBar:?wc2_hitpointbar persistentInventory:?perm_invent !menuOverlay
+    ?useMenuColor topScoresWindow:?toptenwin`;
 const mapFlags=`highlightPets:?wc_hilite_pet highlightObjectPiles:?hilite_pile
     useLocationMenus:?getloc_usemenu skipSimilarTerrain:?getloc_moveskip`;
 const displayProperties=defs.displayOptionsPresentation.properties;

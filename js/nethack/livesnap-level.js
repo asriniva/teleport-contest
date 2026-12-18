@@ -156,11 +156,11 @@ export function transferMap(level,seen,map) {
 }
 
 const levelFields=`fountainCount:nfountains sinkCount:nsinks temperature stasisUntilMove:$stasis_until
-    hasShop:?has_shop hasVault:?has_vault hasZoo:?has_zoo hasCourt:?has_court
-    hasMorgue:?has_morgue hasBeehive:?has_beehive hasBarracks:?has_barracks hasTemple:?has_temple
-    hasSwamp:?has_swamp noTeleport:?noteleport hardFloor:?hardfloor noMagicMapping:?nommap
-    heroMemory:?hero_memory shortSightedMonsters:?shortsighted ?graveyard sokobanRules:?sokoban_rules
-    maze:?is_maze_lev cavernous:?is_cavernous_lev ?arboreal hasTown:?has_town wizardBones:?wizard_bones
+    ?hasShop ?hasVault ?hasZoo ?hasCourt
+    ?hasMorgue ?hasBeehive ?hasBarracks ?hasTemple
+    ?hasSwamp noTeleport:?noteleport hardFloor:?hardfloor noMagicMapping:?nommap
+    ?heroMemory shortSightedMonsters:?shortsighted ?graveyard ?sokobanRules
+    maze:?is_maze_lev cavernous:?is_cavernous_lev ?arboreal ?hasTown ?wizardBones
     corridorMaze:?corrmaze randomMonsterGeneration:?rndmongen deathDrops:?deathdrops noAutoSearch:?noautosearch
     ?fumaroles ?stormy`;
 const trapFields='seen:?tseen triggeredOnce:?once madeByHero:?madeby_u';

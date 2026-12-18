@@ -500,21 +500,21 @@ function transferOptions(G,f,i,out,writing) {
     scalars(f,out,`pickupBurden:pickup_burden:burden selectedPantheon:pantheon:pantheon
         menuStyle:menu_style:menuStyle runDisplayMode:runmode:runDisplayMode
         paranoidConfirmations:$paranoia_bits versionComponents:$versinfo autoUnlockActions:$autounlock
-        pileLimit:pile_limit scoreListTop:end_top scoreListAround:end_around
+        pileLimit scoreListTop:end_top scoreListAround:end_around
         ?acoustics armorStatus:?armorstatus autoDig:?autodig autoQuiver:?autoquiver autoOpen:?autoopen
-        ?beginner mailEnabled:?biff bonesEnabled:?bones confirmTameAttack:?confirm darkRoom:?dark_room
+        ?beginner mailEnabled:?biff bonesEnabled:?bones confirmTameAttack:?confirm ?darkRoom
         debugMode:?debug showOwnScores:?end_own exploreMode:?explore goldUsesUnknownClass:?goldX
         helpEnabled:?help tipsEnabled:?tips tutorialEnabled:?tutorial ignoreInterrupts:?ignintr
-        implicitUncursed:?implicit_uncursed insuranceCheckpoint:?ins_chkpt
-        constantInventoryLetters:?invlet_constant litCorridor:?lit_corridor mentionDecor:?mention_decor
-        mentionWalls:?mention_walls timedDelay:?nap ?pickup pickupStolen:?pickup_stolen
-        pickupThrown:?pickup_thrown pushOldWeapon:?pushweapon quickFarsight:?quick_farsight
-        restOnSpace:?rest_on_space safePet:?safe_dog safeWait:?safe_wait showExperience:?showexp
+        ?implicitUncursed insuranceCheckpoint:?ins_chkpt
+        constantInventoryLetters:?invlet_constant ?litCorridor ?mentionDecor
+        ?mentionWalls timedDelay:?nap ?pickup ?pickupStolen
+        ?pickupThrown pushOldWeapon:?pushweapon ?quickFarsight
+        ?restOnSpace safePet:?safe_dog ?safeWait showExperience:?showexp
         showScore:?showscore showVersion:?showvers silentBell:?silent sortInventory:?sortpack
         sparkleEffects:?sparkle standoutMore:?standout terrainStatus:?terrainstatus showTime:?time
         ?tombstone verboseCombat:?verbose weaponStatus:?weaponstatus showHeroAsRace:?showrace
         travelCommandEnabled:?travelcmd fruitCreated:?made_fruit`,writing);
-    scalars(i,out,`messageHistoryLimit:msg_history statusUpdates:!status_updates commandAssistance:?cmdassist fireAssist:?fireassist autoDescribe:?autodescribe
+    scalars(i,out,`messageHistoryLimit:msg_history !statusUpdates commandAssistance:?cmdassist fireAssist:?fireassist autoDescribe:?autodescribe
         eightBitInput:?wc_eight_bit_input inventorySelectionMenus:?force_invmenu
         locationCommandMenu:?herecmd_menu queryMenus:?query_menu popupDialogs:?wc_popup_dialog
         showDamageMessages:?showdamage showPriceQuotes:?pricequotes extendedCommandMenu:?extmenu`,writing);

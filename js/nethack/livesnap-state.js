@@ -197,7 +197,7 @@ export function writeRng(environment, saved) {
 }
 
 // Static wire key -> native field mappings. ? and ! mark flags defaulting to false and true, $ a decimal
-// string. Omit the wire key and colon when the two names are identical. A third component names a ruleset enum.
+// string. A lone wire key maps camelCase to snake_case. A third component names a ruleset enum.
 const mappings = new Map();
 export function scalarFields(mapping) {
     if (!mappings.has(mapping)) {
@@ -205,7 +205,8 @@ export function scalarFields(mapping) {
             const [key, field = key, group] = pair.split(':');
             const mode = field[0];
             const name = mode === '?' || mode === '!' || mode === '$' ? field.slice(1) : field;
-            return [key === field ? name : key, name, mode, group];
+            if (pair === key) return [name, name.replace(/[A-Z]/g, c => '_' + c.toLowerCase()), mode, group];
+            return [key, name, mode, group];
         }));
     }
     return mappings.get(mapping);

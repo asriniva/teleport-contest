@@ -1,5 +1,39 @@
 ## Active Phase II profile and validation
 
+### Derive regular LiveSnap field names once
+
+Workspace js/nethack/livesnap-state.js now derives the native snake_case
+name from a lone camelCase wire key when caching scalar mappings.
+The mappings in livesnap-context.js, livesnap-entities.js, livesnap-hero.js,
+livesnap-level.js, livesnap-options.js, livesnap-presentation.js and
+livesnap-world.js in the same directory omit 48 redundant native names.
+Explicit aliases still handle abbreviations, irregular names and enums.
+This rule inserts one underscore per capital letter. Names with different
+acronym conventions still need explicit aliases. No schema, serialized
+field, default, native layout, pristine C source or inherited contest
+recorder patch changed.
+
+A temporary comparison checked all 48 expanded tuples against the old
+spellings. scripts/test-phase2-livesnap.mjs checks both directions, default
+true and false flags, numeric values and explicit aliases. The first pass
+used equality of the two parsed names to detect shorthand. The final
+check tests for an omitted alias, preserving explicit same-name mappings
+as well. The focused regression and all tuple comparisons passed after
+that refinement. No existing mapping required an explicit same-name
+camelCase alias.
+
+A temporary comparison with 0e12ae64 matched SHA-256 hashes of all
+140 exported JSON records taken every thirteenth command across 28
+recordings. Both versions matched screens, animation frames and RNG
+at 5729 observations from the inherited contest-patched Darwin recorder.
+These are local parity checks, not a private reference save comparison.
+The first pass also matched 156 Undo and Redo observations and saves in
+12 Base games with repeated keyboard changes. The temporary probe counted
+each actual command boundary, including a separate Escape after a menu
+had already closed. The public result still covered 137aeb7c at 81.655/100
+with 32/64 Undo and 139/161 LiveSnap, below 92.226/100 at bbab9a3c.
+No private score improvement has been established.
+
 ### Refresh Base retry checkpoints by input distance
 
 In workspace phase2-adapter.mjs, advance now checks the distance from

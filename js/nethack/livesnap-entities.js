@@ -11,7 +11,7 @@ const equipmentSlots = {
 };
 const objectFields = `?blessed ?cursed knownExact:?known knownDescription:?dknown knownBuc:?bknown
         knownErosionProof:?rknown knownContents:?cknown knownLock:?lknown knownTrap:?tknown ?unpaid
-        noCharge:?no_charge lit:?lamplit ?greased ?globby pickedUpPreviously:?pickup_prev ?ghostly
+        ?noCharge lit:?lamplit ?greased ?globby pickedUpPreviously:?pickup_prev ?ghostly
         weight:owt nutritionRemaining:oeaten timersAttached:timed quantity:$quan $age wornMask:$owornmask`;
 const monBools = `?female invisible:?minvis invisibilityBlocked:?invis_blkd intrinsicallyInvisible:?perminvis
         cancelled:?mcan buried:?mburied undetected:?mundetected canSee:?mcansee revived:?mrevived
@@ -361,13 +361,13 @@ function monsterExtra(env,c,row,writing,allocate,commandContext){
         if(key==='priest'){
             room(p,'shroom',r,'shrineRoom');
             coord(writing,p.shrpos,r,'shrinePosition');level(p.shrlevel,r,'shrineLevel');
-            scalars(p,r,`shrineAlignment:shralign:alignment cheapskateCount:cheapskate_count lastIntoneMove:$intone_time lastEnterMove:$enter_time
+            scalars(p,r,`shrineAlignment:shralign:alignment cheapskateCount lastIntoneMove:$intone_time lastEnterMove:$enter_time
         lastHostileMove:$hostile_time lastPeacefulMove:$peaceful_time`,writing);
             continue;
         }
         room(p,'shoproom',r,'shopRoom');
         coord(writing,p.shk,r,'homePosition');coord(writing,p.shd,r,'doorPosition');level(p.shoplevel,r,'shopLevel');
-        scalars(p,r,`shopType:shoptype:roomType $robbed $credit $debit $loan ?following ?surcharge dismissKops:?dismiss_kops
+        scalars(p,r,`shopType:shoptype:roomType $robbed $credit $debit $loan ?following ?surcharge ?dismissKops
         sequenceWasPeaceful:?seq_peaceful breakSequence:break_seq visitCount:visitct`,writing);
         for(const [name,f] of [['customerName','customer'],['shopkeeperName','shknam']]){
             const customer = name === 'customerName';

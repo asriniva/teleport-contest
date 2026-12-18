@@ -152,8 +152,8 @@ function transferContextFields(env,G,c,s,writing) {
     }
     scalars(c,s,'wizardCount:no_of_wizards mysteriousForceCounter:mysteryforce randomizedEscapeIntroducer:rndencode warningLevel:warnlevel '
         + 'nextAttributeCheckMove:$next_attrib_check nextClairvoyanceMove:$seer_turn lastSnickersneeMove:$snickersnee_turn lastStethoscopeMove:$stethoscope_seq tipsShown:$tips '
-        + '?travel firstTravelStep:?travel1 forceFight:?forcefight suppressPickup:?nopick madeAmulet:?made_amulet monstersMoving:?mon_moving '
-        + 'movementInProgress:?mv objectBypassesPresent:?bypasses doorOpenedThisMonsterTurn:?door_opened resumeWish:?resume_wish',writing);
+        + '?travel firstTravelStep:?travel1 forceFight:?forcefight suppressPickup:?nopick ?madeAmulet monstersMoving:?mon_moving '
+        + 'movementInProgress:?mv objectBypassesPresent:?bypasses doorOpenedThisMonsterTurn:?door_opened ?resumeWish',writing);
     scalars(G.gm,s,'makeObjectTrapWarningCount:mkot_trap_warn_count',writing);
     scalars(c.digging,s.digging,'effort lastDigMove:$lastdigtime ?down chewing:?chew ?warned ?quiet',writing);
     const turns='usedTurns:usedtime requiredTurns:reqtime';
@@ -190,7 +190,7 @@ function transferTargets(env,G,c,s,level,entities,writing) {
         lock.picktyp=attempt?.method.kind==='picking'?typeIndex(env,'object',attempt.method.tool):
             Number(attempt?.method.force==='blade');
     }
-    scalars(lock,attempt??{},'usedTurns:usedtime successChance:chance magicKey:?magic_key',writing);
+    scalars(lock,attempt??{},'usedTurns:usedtime successChance:chance ?magicKey',writing);
     for(const [owner,field,row,key='object',kind='object'] of [
         [c.tin,'tin',s.tin],[c.spbook,'book',s.spellbook],[c.victual,'piece',s.meal],
         [lock,'box',attempt,'box'],[c.polearm,'hitmon',s.polearm,'lastTarget','monster']]){

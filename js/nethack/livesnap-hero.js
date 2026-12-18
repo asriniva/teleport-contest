@@ -67,7 +67,7 @@ export function transferHero(environment, saved, entities, suspended) {
     choice('uhandedness',hero,'handedness',['right-handed','left-handed']);
     group('roleplay',u.uroleplay,'?blind ?nudist ?deaf ?pauper rerollEnabled:?reroll bonesFilesLoaded:numbones rerollsUsed:numrerolls');
     group('conduct',u.uconduct,'animalFood:unvegetarian animalProduct:unvegan food gnostic weaponHits:weaphit kills:killer literate objectPolymorphs:polypiles selfPolymorphs:polyselfs wishes artifactWishes:wisharti historicElbereth:hf_reserved1 sokobanCheats:sokocheat petsObtained:pets reserved1 reserved2 reserved3 reserved4');
-    group('events',u.uevent,'minorOracle:?minor_oracle majorOracle:?major_oracle readTribute:?read_tribute questCalled:?qcalled questExpelled:?qexpelled questCompleted:?qcompleted castleTuneKnowledge:uheard_tune openedCastleDrawbridge:?uopened_dbridge ?invoked enteredGehennom:?gehennom_entered handOfElbereth:uhand_of_elbereth demigod:?udemigod vibratingSquare:?uvibrated ?ascended amuletWish:?amulet_wish');
+    group('events',u.uevent,'?minorOracle ?majorOracle ?readTribute questCalled:?qcalled questExpelled:?qexpelled questCompleted:?qcompleted castleTuneKnowledge:uheard_tune openedCastleDrawbridge:?uopened_dbridge ?invoked enteredGehennom:?gehennom_entered handOfElbereth:uhand_of_elbereth demigod:?udemigod vibratingSquare:?uvibrated ?ascended ?amuletWish');
     group('possessions',u.uhave,'?amulet ?bell ?book candelabrum:?menorah questArtifact:?questart');
     const pol=group('polymorph',u,'currentHp:mh maximumHp:mhmax remainingTurns:mtimedone');
     species('umonster',pol,'baseSpecies');species('umonnum',pol,'currentSpecies');
