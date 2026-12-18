@@ -1,5 +1,28 @@
 ## Active Phase II profile and validation
 
+### Restore movement coordinates in place during Undo
+
+Workspace js/nethack/command-checkpoint.js now saves and restores the
+fields of the capitalized monster name cache, message state, movement,
+its spotloc pair and turn counters through the same reset list. Keep
+the movement record's reference to the original pair and restore its
+x and y separately. This removes a new coordinate allocation on each
+restore and keeps existing references current. It assumes the remaining
+movement arrays are read-only after initialization. The private reset
+order changes, with these records restored before the other reset hooks.
+No changes to portable state, C sources or the inherited contest patches.
+
+scripts/test-phase2-command-retry.mjs alternates two checkpoints three
+times with intervening writes. On 63d7aca7 the retained pair still held
+(40, 7) after restoring (0, 0). The reference check and worked example
+passed here. A player-visible effect of the old alias is unverified.
+Local Base and Quendor runs checked 2,760 actions across history limits
+1, 7, 53 and 250, comparing settled observations on navigation and
+sampling saved conduct. Five recordings from the inherited contest-patched
+Darwin C recorder matched across 5,402 observations and 60 extra history
+checks. These samples do not establish parity with pristine upstream
+or predict private judge performance.
+
 ### Share the native command lookup on Undo
 
 Workspace js/nethack/commands.js exposes the existing port of cmdbind_get

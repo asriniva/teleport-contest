@@ -35,6 +35,31 @@ const {program} = launch(()=>32);
 restoreLivesnap(program,validateLivesnap(record),record);
 const env = program.environment, L = Number(gameGlobals(env)('gl').luacore);
 const beforeItemCommands = captureCommand(program);
+// Reusing a checkpoint must restore both the movement record and its nested coordinates.
+{
+    const {movement,turn}=program.commandState, messages=nativeStateFor(env).plineState;
+    const names=env.capitalizedMonsterNames, location=movement.spotloc;
+    const read=()=>[movement.spotloc.x,movement.spotloc.y,movement.spotterrain,
+        turn.mvl_wtcap,messages.in_pline,names.CapMonstCnt];
+    const initial=read();
+    Object.assign(movement.spotloc,{x:15,y:7});
+    movement.spotterrain=3;
+    turn.mvl_wtcap=2;
+    messages.in_pline=1;
+    names.CapMonstCnt=4;
+    const changed=read(), later=captureCommand(program);
+    for(let i=0;i<3;i++){
+        movement.spotloc.x=40;
+        assert.ok(beforeItemCommands());
+        assert.equal(movement.spotloc,location);
+        assert.deepEqual(read(),initial);
+        movement.spotloc.y=10;
+        assert.ok(later());
+        assert.equal(movement.spotloc,location);
+        assert.deepEqual(read(),changed);
+    }
+    assert.ok(beforeItemCommands());
+}
 // The native hero's conduct counter travels with its heap page in both directions.
 {
     const conduct=env.globals.u.uconduct;
