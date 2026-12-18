@@ -233,7 +233,7 @@ export function enableOptions(environment, layouts) {
     if (exports.initoptions) {
         const initialize = exports.initoptions;
         exports.initoptions = () => {
-            initialize();
+            try { initialize(); } finally { delete environment.startupGlyphMemo; }
             if (environment.phase2) {
                 environment.configuredWizardOptions = readWizardOptions(environment);
                 const marks = environment.requireGlobal('options.opt_set_in_config');

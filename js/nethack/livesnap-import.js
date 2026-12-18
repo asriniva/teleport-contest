@@ -272,7 +272,6 @@ function initializeRuntime(env, saved) {
         env.restoringConfig = true;
         try { env.invoke('initoptions'); } finally {
             delete env.restoringConfig;
-            delete env.startupGlyphMemo;
         }
         env.invoke('rng_log_init');
         // The tty windows and level glyph map initialize before presentation restore.

@@ -1,5 +1,37 @@
 ## Active Phase II profile and validation
 
+### Share startup glyph names on fresh replay and reuse parser field views
+
+Workspace phase2-adapter.mjs now offers the existing pointer-free glyph
+name table during ordinary launches as well as LiveSnap restores. In
+js/nethack/options.js the initoptions wrapper clears the hook on exit,
+including errors, replacing the import-only cleanup in livesnap-import.js.
+Later custom symbols still use private runtime state. A hit still marks
+the allocation layout as changed. Rebuilding a binary save still bypasses
+the shortcut so addresses have their original layout.
+
+In js/nethack/configuration.js only the fixed, addressable scalar fields
+of _cnf_parser_state opt into direct cells in the bounded field cache in
+js/c-runtime/adapter-factories.js. This replaces the separate last-frame
+cache. Nested reads use the current frame address and field values stay
+live. Bitfields and other records keep their existing accessors. Regenerated
+docs/runtime-environment/runtime-metadata-inventory.json to correct the
+existing extension-state.js types line number from 81 to 80.
+
+Local comparisons against 16867a88 matched eight fresh launches through
+Undo and a branch, and four runs including persisted save bytes. Median
+startup CPU after the first launch changed from 483 to 439 ms in this
+small sample. Initial launch is excluded from judge Undo timing. Nested
+configuration reads, varargs, adapter memory, scalar loads, inventory,
+session, command retry and the worked example passed. Five recordings
+from the inherited contest-patched Darwin C recorder matched at 5,402
+observations with 60 additional navigation checks and 12 fresh imports.
+Base and Quendor passed 28 branch cases and 180 stress operations. The
+Undo, LiveSnap and symbol suites passed. Neither the inherited recorder
+patches nor pristine upstream C changed. These checks do not establish
+hidden-case correctness or judge timing. The public result checked for
+6e140c99 was 81.20 correctness, including 12.22 of 25 for Undo.
+
 ### Preserve the owner of a held monster across LiveSnap and Undo
 
 Workspace js/nethack/livesnap-entities.js exposes the existing timer

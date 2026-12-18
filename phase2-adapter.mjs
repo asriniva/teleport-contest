@@ -824,7 +824,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             if (path === '/nethack' || (path.startsWith('/nethack/') && shouldPersistGameFile(path)))
                 files = undefined;
         };
-        if (reuseNames && (checkpoint || savedPoint)) env.startupGlyphMemo = () => {
+        if (reuseNames) env.startupGlyphMemo = () => {
             // A cache hit skips allocations whose addresses can appear in native saves.
             if (startupGlyphMemo.entries) alteredAllocationLayout = true;
             return startupGlyphMemo;
