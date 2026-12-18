@@ -1,11 +1,37 @@
 // Compare a freshly imported game against a running game across a real level change.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { glyphRecord, glyphNumber } from '../js/nethack/livesnap-glyph.js';
+import layouts from '../js/wasm/tu-layouts.json' with { type: 'json' };
 import { createSession, importLivesnap } from '../phase2-adapter.mjs';
 
 const load = async path => JSON.parse(await readFile(new URL('../phase2/example/'+path, import.meta.url)));
 const example = await load('session.json');
 const base = await load('base.livesnap.json');
+// Exercise the entire remembered and drawn glyph vocabulary, including
+// all eight swallowed views for every species. Zap and explosion frames
+// are transient and have no descriptor in the portable schema.
+{
+    const {detect, glyphs} = layouts;
+    const reverse = row => Object.fromEntries(Object.entries(row).reverse());
+    assert.equal(glyphNumber(glyphRecord(-1)), detect.GLYPH_UNEXPLORED_OFF);
+    for (let i = 0; i <= detect.GLYPH_NOTHING_OFF; i++) {
+        if ((i >= glyphs.GLYPH_ZAP_OFF && i < detect.GLYPH_CMAP_C_OFF) ||
+            (i >= glyphs.GLYPH_EXPLODE_OFF && i < detect.GLYPH_WARNING_OFF)) {
+            assert.throws(() => glyphRecord(i), /Unrepresentable remembered glyph/);
+            continue;
+        }
+        const record = reverse(glyphRecord(i));
+        if (record.kind === 'terrain') {
+            record.wallSet ??= null;
+            record.altarAlignment ??= null;
+        } else if (record.kind === 'object') {
+            record.pileTop ??= false;
+            record.detail = reverse(record.detail);
+        }
+        assert.equal(glyphNumber(record), i);
+    }
+}
 // Round-trip every enum value, including defaults, character codes and gaps in native numbering.
 {
     const { $defs } = await load('../state/livesnap.schema.json');

@@ -1,5 +1,43 @@
 ## Active Phase II profile and validation
 
+### Share LiveSnap glyph conversion across remembered and swallowed views
+
+Workspace js/nethack/livesnap-glyph.js reads display offsets from the
+detect layout, the first swallowed symbol from symbols and the trap
+offset from artifact. This replaces merging all translation unit
+layouts at startup. Swallowed views now use the same frozen records
+and reverse lookup as other glyphs. The reverse key uses the closed
+version 1 fields in fixed order, with NUL separating enum labels and
+numbers. Null and omitted optional labels agree, as do false and
+omitted pile markers. This assumes the pinned vocabulary and prior
+schema validation. Additional glyph fields or NUL-bearing labels
+would require revisiting this key. Unrecognized swallowed views now
+use the common unsupported glyph diagnostic. Unrepresentable zap
+and explosion frames remain outside this wire vocabulary.
+
+scripts/test-phase2-livesnap.mjs covers 9,529 native numbers and
+the unexplored sentinel with reordered keys and explicit defaults,
+plus rejection of the two transient ranges. Separate parent and
+candidate runs produced matching hashes of all these records and
+1,494 object aliases and pile variants. In two isolated Node 25.6
+runs per version, loading the converter after its dependencies took
+19.1 and 19.2 ms before and 6.5 ms each after. Retained heap fell by
+about 420 KB. Twelve reverse passes across the valid inputs took
+64.6 and 65.9 ms before and 32.2 ms each after. These measurements
+exclude game startup and do not predict judge timings.
+
+Undo, LiveSnap, command retry, symbol options, ball and regions,
+extension map, worked example, 28 branch cases and 180 stress
+operations passed. Five existing C traces matched 5,402 observations
+and 60 extra history actions. Six effects and four engulfment runs
+matched 6,812 observations and 385 extra history actions, including
+fresh imports and continuation checks. Reference recordings used the
+inherited contest-patched Darwin executable. No changes to pristine C,
+contest patches, terminal capabilities or transport, shadow recording,
+emulation, launch defaults or save format. Private scores remain
+unverified. The leaderboard checked during development showed 81.20
+correctness for 6e140c99.
+
 ### Count carried luck in random rolls
 
 Workspace js/nethack/environment.js supplies the sum of u.uluck and
