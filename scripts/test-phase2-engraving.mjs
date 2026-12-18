@@ -55,6 +55,17 @@ try {
     const copy = await importLivesnap(saved);
     try { assert.deepEqual(await copy.session.exportLivesnap(), saved); }
     finally { await copy.session.close(); }
+    // BUFSZ includes the NUL. Count the bytes of the last character at the cursor.
+    context.text = '雪'.repeat(85);
+    context.nextCharacterIndex = 255;
+    const full = await importLivesnap(saved);
+    try {
+        await full.session.step('s');
+        await full.session.step('\x1a');
+        assert.deepEqual((await full.session.exportLivesnap()).game.parts.global.commandContext.engraving, context);
+    } finally { await full.session.close(); }
+    context.text += 'x';
+    await assert.rejects(importLivesnap(saved), /engraving text or cursor/);
     for (const [text,nextCharacterIndex] of [['',1],['é',3],['a\0b',1]]) {
         Object.assign(context,{text,nextCharacterIndex});
         await assert.rejects(importLivesnap(saved), /engraving text or cursor/);

@@ -1,6 +1,6 @@
 import { readBubbles } from './livesnap-bubbles.js';
 import { readRegions } from './livesnap-regions.js';
-import { roomIndex, writeList, snap, engravingTypes, defs, scalars, coord, writeNumber, invalid, portableText, textSpelling, encodeNativeText, enums, enumIndex, enumKey, nativeLevel } from './livesnap-state.js';
+import { roomIndex, writeList, writeCString, snap, engravingTypes, defs, scalars, coord, writeNumber, invalid, portableText, textSpelling, encodeNativeText, enums, enumIndex, enumKey, nativeLevel } from './livesnap-state.js';
 import { glyphRecord, glyphNumber } from './livesnap-glyph.js';
 
 const visibleTextKeys = ['actualText','rememberedText','pristineText'];
@@ -199,8 +199,7 @@ export function writeCemetery(env,entries,extensions,id){
         for(const [field,key] of [[p.who,'who'],[p.how,'deathReason'],[p.when,'deathDatetime']]){
             const raw=extensions?.[snap.cemeteryBytes]?.[id+':'+i+':'+key];
             const bytes=raw ? String.fromCharCode(...raw) : encodeNativeText(row[key]);
-            if(bytes.length>=field.length)throw Error('Livesnap cemetery text exceeds its native field');
-            env.memory.writeString(field.address,bytes);
+            writeCString(env.memory,field,bytes,'cemetery text');
         }
         [p.frpx,p.frpy]=row.position;
         p.bonesknown=Number(!!row.known);

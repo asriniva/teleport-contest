@@ -1,6 +1,6 @@
 import { defsyms } from '../ported/drawing.js';
 import { nativeStateFor } from './native/state-bridge.js';
-import { signed64, snap, defs, scalars, invalidState, enumMask, maskKeys, decodeNativeText, encodeNativeText } from './livesnap-state.js';
+import { signed64, writeCString, snap, defs, scalars, invalidState, enumMask, maskKeys, decodeNativeText, encodeNativeText } from './livesnap-state.js';
 import { readWishHistory, writeWishHistory } from './zap.js';
 import layouts from '../wasm/tu-layouts.json' with {type:'json'};
 import { optionLines, conditionRows, transferChoices } from './livesnap-options.js';
@@ -495,9 +495,7 @@ export function writePresentation(env, presentation, global, writeSlot, turn) {
     w.maxcol=BigInt(h.oldestAtNextWrite && recall===ring.length ? -recall : (cursor-recall+cap)%cap);
     for(const [buffer,key,text] of [[G.gt.toplines,'pendingMessage',h.pendingMessage?.text],
         [G.gp.prevmsg,'repeatSuppressionMessage',h.repeatSuppressionMessage]]){
-        const bytes=historyBytes(text??'',key);
-        if(bytes.length>=buffer.length)throw Error('Message exceeds native buffer');
-        m.writeString(buffer.address,bytes);
+        writeCString(m,buffer,historyBytes(text??'',key),key);
     }
     storage.pending=h.pendingMessage;
     if(h.versionInformationInitialized)env.invoke('get_lua_version');

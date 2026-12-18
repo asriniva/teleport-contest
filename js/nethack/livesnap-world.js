@@ -1,7 +1,7 @@
 // World tables which remain mutable after NetHack initializes its ruleset.
 import { typeIndex, typeKey } from './livesnap-entities.js';
 import { readCemetery, writeCemetery } from './livesnap-level.js';
-import { roomIndex, writeList, snap, defs, distinct, nativeSpelling, portableText, scalars, scalarFields, invalid, invalidState, enums, objectTypes, enumKey, enumIndex, decodeNativeText, encodeNativeText, nativeLevel } from './livesnap-state.js';
+import { roomIndex, writeList, writeCString, snap, defs, distinct, nativeSpelling, portableText, scalars, scalarFields, invalid, invalidState, enums, objectTypes, enumKey, enumIndex, decodeNativeText, encodeNativeText, nativeLevel } from './livesnap-state.js';
 
 const objectSlots = [...enums.object, ...enums.objectAppearance].sort((a,b) => a.cIndex-b.cIndex);
 // Spell directions start at zero. Weapon strike bits share only the neutral slot.
@@ -68,11 +68,7 @@ export function transferWorld(environment, saved, extensions) {
         if (readChar(byte) !== key) invalidState('bones key');
         return byte;
     };
-    const storeText = (buffer, value) => {
-        const bytes = new TextEncoder().encode(value);
-        if (bytes.includes(0) || bytes.length >= buffer.length) throw Error('Livesnap string cannot fit its C field');
-        for (let i=0;i<=bytes.length;i++) buffer[i]=bytes[i]??0;
-    };
+    const storeText = (buffer, value) => writeCString(memory,buffer,encodeNativeText(value));
     const row = (type, base, index) => views.record(type, base + ctypes.size(type)*index);
     const svd = global.svd, svm = global.svm;
     const objects = requireGlobal('objects');
@@ -188,8 +184,7 @@ export function transferWorld(environment, saved, extensions) {
     function transferKiller(raw, entry, key) {
         if (writing) {
             const bytes=saved.extensions?.[snap.killerBytes]?.[key];
-            if(bytes)memory.writeString(raw.name.address,Uint8Array.from(bytes));
-            else storeText(raw.name,entry?.name??'');
+            writeCString(memory,raw.name,bytes ? String.fromCharCode(...bytes) : encodeNativeText(entry?.name??''));
             raw.format=formats.indexOf(entry?.format??formats[0]);
         } else return {name:portableName(snap.killerBytes,key,text(raw.name)),format:formats[raw.format]};
     }
@@ -250,12 +245,11 @@ export function transferWorld(environment, saved, extensions) {
         for(const fruit of [...(overlays.fruits ?? [])].reverse()){
             const rec=views.allocate('struct fruit');
             rec.fid=Number(fruit.id.slice(6));
-            if(fruit.name.includes('\0'))invalidState('fruit name');
             const original=fruit.id===saved.commandContext.currentFruit?preferred:launchNames.get(rec.fid);
             const fallback=nativeSpelling(fruit.name,original), override=spellings?.[fruit.id];
             const bytes=override ? String.fromCharCode(...override) : fallback;
-            if(bytes.length>=rec.fname.length || (override && bytes===fallback))invalidState('fruit name bytes');
-            memory.writeString(rec.fname.address,bytes);
+            if(override && bytes===fallback)invalidState('fruit name bytes');
+            writeCString(memory,rec.fname,bytes,'fruit name bytes');
             rec.nextf=gf.ffruit;gf.ffruit=rec;
         }
     } else {
@@ -484,8 +478,7 @@ export function transferPlayer(env,G,saved) {
             if(value===bytes) invalid('redundant fruit name bytes');
             bytes=value;
         }
-        if(bytes.length>=target.length) invalid('native string extent');
-        if(bytes!==original) env.memory.writeString(target.address,bytes);
+        if(bytes!==original) writeCString(env.memory,target,bytes);
     }
     name('name',ident.plname);
     name('fruitName',ident.pl_fruit,saved?.extensions?.[snap.fruitBytes]?.preferred);

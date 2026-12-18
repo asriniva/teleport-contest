@@ -1,5 +1,5 @@
 import { readSavedTerrain, writeSavedTerrain } from './livesnap-level.js';
-import { refId, entityLink, lookup, roomIndex, snap, nativeSpelling, portableText, textLabel, textSpelling, coord, transferBits, writeNumber, scalars, entityNumber, invalidState, enums, enumMask, maskKeys, objectTypes, enumIndex, enumKey, decodeNativeText, encodeNativeText, nativeLevel, transferLevel } from './livesnap-state.js';
+import { refId, entityLink, lookup, roomIndex, writeCString, snap, nativeSpelling, portableText, textLabel, textSpelling, coord, transferBits, writeNumber, scalars, entityNumber, invalidState, enums, enumMask, maskKeys, objectTypes, enumIndex, enumKey, decodeNativeText, encodeNativeText, nativeLevel, transferLevel } from './livesnap-state.js';
 
 const losses = ['none', 'other', 'dropped', 'stolen', 'destroyed'];
 const speeds = ['normal', 'slowed', 'fast'];
@@ -375,9 +375,7 @@ function monsterExtra(env,c,row,writing,allocate,commandContext){
             if(writing){
                 let bytes=nativeSpelling(r[name],player);
                 if(customer) bytes=nativeTextBytes(row,snap.customerBytes,r[name],p[f].length,bytes) ?? bytes;
-                if(bytes.includes('\0'))invalidState(name);
-                if(bytes.length>=p[f].length)throw Error('Shopkeeper name too long');
-                env.memory.writeString(p[f].address,bytes);
+                writeCString(env.memory,p[f],bytes,name);
             }else{
                 const bytes=env.memory.readString(p[f].address);
                 r[name]=customer ? portableText(bytes,raw => (row.extensions??={})[snap.customerBytes]={bytes:raw},player)

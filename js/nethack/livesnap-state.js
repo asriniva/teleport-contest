@@ -120,6 +120,12 @@ export function encodeNativeText(text) {
     return Array.from(utf8Encoder.encode(text), b => String.fromCharCode(b)).join('');
 }
 
+// The input already contains native bytes, including any saved partial UTF-8 sequence.
+export function writeCString(memory, field, bytes, label = 'native string') {
+    if (bytes.includes('\0') || bytes.length >= field.length) invalidState(label);
+    memory.writeString(field.address, bytes);
+}
+
 // A launch spelling can already reproduce a truncated native UTF-8 string.
 export function nativeSpelling(name, original) {
     return original !== undefined && decodeNativeText(original) === name ? original : encodeNativeText(name);

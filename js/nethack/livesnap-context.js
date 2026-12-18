@@ -1,5 +1,5 @@
 import { commandName, commandLookup } from './livesnap-options.js';
-import { refId, entityLink, lookup, snap, onMap, transferLevel, engravingTypes, scalars, coord, writeNumber, invalidState, portableText, encodeNativeText, enumKey, enumMask, maskKeys } from './livesnap-state.js';
+import { refId, entityLink, lookup, writeCString, snap, onMap, transferLevel, engravingTypes, scalars, coord, writeNumber, invalidState, portableText, encodeNativeText, enumKey, enumMask, maskKeys } from './livesnap-state.js';
 import { nativeTextBytes, typeIndex, typeKey } from './livesnap-entities.js';
 import { hungerCategories } from './livesnap-hero.js';
 
@@ -290,16 +290,15 @@ export function writeContext(env, global, entities, presentation) {
     c.move=1;
     c.current_fruit=id(s.currentFruit);c.startingpet_mid=id(s.startingPet);
     c.startingpet_typ=s.startingPetSpecies?typeIndex(env,'monster',s.startingPetSpecies):-1;
-    if(s.jingle.includes('\0'))invalidState('jingle');
-    env.memory.writeString(c.jingle.address,s.jingle);
+    writeCString(env.memory,c.jingle,s.jingle,'jingle');
     if (c.spbook.delay > 0) invalidState('positive spellbook delay');
     if (!['', 'disrobing', 'disarming'].includes(s.takeoff.verb)) invalidState('takeoff verb');
-    env.memory.writeString(c.takeoff.disrobing.address,s.takeoff.verb);
+    writeCString(env.memory,c.takeoff.disrobing,s.takeoff.verb);
     const engr=c.engraving, e=s.engraving;
     const bytes=nativeTextBytes(global,snap.stylusBytes,e.text,engr.text.length) ?? encodeNativeText(e.text);
-    if(bytes.length>=engr.text.length)throw Error('Livesnap engraving text exceeds its native field');
-    if(bytes.includes('\0') || e.nextCharacterIndex>bytes.length)invalidState('engraving text or cursor');
-    env.memory.writeString(engr.text.address,bytes);engr.nextc=e.text?engr.text.address+e.nextCharacterIndex:0;
+    if(e.nextCharacterIndex>bytes.length)invalidState('engraving text or cursor');
+    writeCString(env.memory,engr.text,bytes,'engraving text or cursor');
+    engr.nextc=e.text?engr.text.address+e.nextCharacterIndex:0;
     engr.stylus=e.stylus ? lookup(entities.objects,refId(e.stylus)) : e.text ? env.requireGlobal('hands_obj') : 0;
     env.engravingStylusAllocation=env.memory.live.get(engr.stylus?.address);
     engr.type=engravingTypes.indexOf(e.type);

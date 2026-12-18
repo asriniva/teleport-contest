@@ -1,5 +1,35 @@
 ## Active Phase II profile and validation
 
+### Share bounded native string writes during LiveSnap restore
+
+Workspace js/nethack/livesnap-state.js adds writeCString for an already
+encoded native byte string. It rejects embedded NUL and reserves the
+terminator in the destination field before writing through memory.
+livesnap-world.js uses it for world and player names, killer text, castle
+tune, dungeon strings, level prototypes and fruit. This replaces the local
+TextEncoder and element loop with the shared encoding and memory paths.
+livesnap-context.js uses it for jingle, takeoff verb and engraving text,
+livesnap-entities.js for shopkeeper and customer names, livesnap-level.js
+for cemetery fields and livesnap-presentation.js for pending and repeated
+messages. The callers still choose the original native spelling when
+available. Some malformed records now get a different error message and
+oversized player names now raise Error through invalidState.
+
+scripts/test-phase2-engraving.mjs exercises a 255-byte UTF-8 string at
+the end cursor through Undo and rejects one extra byte. Local Base and
+Quendor probes also accepted the 31-byte player and fruit names, 62-byte
+pet names and 255-byte killer names through Undo and rejected one byte
+over each limit. Two mixed command sequences in both games matched
+through 384 fresh imports and subsequent commands before and after the
+change. Five inherited contest-patched Darwin C recordings matched over
+5,402 observations with 60 navigation checks and 12 fresh imports. The
+recorder patches and pristine upstream C were untouched. The worked
+example, Undo and LiveSnap suites, 28 branch cases and 180 stress operations
+passed. All 90 display probes matched, 88 with optional presentation
+extensions removed before import. These checks
+do not establish parity with private judge inputs. The public result
+checked for 6e140c99 was 81.20 correctness and 12.22 of 25 for Undo.
+
 ### Share startup glyph names on fresh replay and reuse parser field views
 
 Workspace phase2-adapter.mjs now offers the existing pointer-free glyph
