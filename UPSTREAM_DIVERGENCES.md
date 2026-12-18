@@ -1,5 +1,35 @@
 ## Active Phase II profile and validation
 
+### Check the active travel destination before restoring history
+
+Workspace js/nethack/livesnap-validation.js now applies map bounds to
+the active hero's travelTarget when commandContext.travel is true.
+Previously a save with x equal to zero or 80, for example, survived
+import, export and Undo. The native cmd.c travel command checks isok
+before starting travel. The portable active target and remembered
+cursor can differ. Each must be on the map when present. Inactive
+travel still requires an absent or null active target. Reference
+checks share the global hero, command context and tutorial suspension
+lookups. No changes to navigation, defaults, the portable schema,
+terminal, recording, transport, pristine C tree or patched C build.
+
+scripts/test-phase2-livesnap.mjs rejects four out-of-bounds targets and
+compares complete exports before and after Undo and Redo with distinct
+destinations at opposite map corners. The new check failed on a76f9d6f
+and passed on Base and Quendor here. A scratch comparison matched 504
+navigation checks across 84 branches with repeated fresh imports and
+travel, recall and repeat commands. The full Undo and LiveSnap suites,
+inventory, command retry and
+worked example checks passed. Five inherited contest-patched Darwin C
+traces matched 5,402 observations and 60 history checks. A further 34
+traces matched 6,895 observations. Among 155 sampled JS exports there
+were 25 with saddle history and one with pending cloud occlusion.
+The latter matched 25 further steps both with and without the marker.
+It remains necessary on other routes. These are local checks, without
+judge reference exports. They do not explain the public regression at
+137aeb7c from 92.2256 to 81.6547 correctness, Undo down from 43 to 32
+of 64 and LiveSnap at 139 of 161. Delta still exceeds 262,144 bytes.
+
 ### Merge adjacent Phase II resource edits by encoded size
 
 Workspace scripts/export-standalone-game-assets.py replaces the fixed

@@ -2845,6 +2845,29 @@ for (const alter of [
     await assert.rejects(()=>importLivesnap(save), /hero transition destination|hero travel target|corridor turn bias|missing swallower/);
 }
 
+// Active travel and the remembered cursor are separate map destinations.
+{
+    const save = structuredClone(base), {hero, commandContext} = save.game.parts.global;
+    Object.assign(commandContext, {travel:true, runMode:'automatic travel', rememberedTravelTarget:[1,0]});
+    for (const target of [[0,8], [80,1], [12,21], [1,-1]]) {
+        hero.travelTarget = target;
+        await assert.rejects(importLivesnap(save), /hero travel target/);
+    }
+    hero.travelTarget = [79,20];
+    const {session} = await importLivesnap(save);
+    try {
+        const start = await session.exportLivesnap();
+        assert.deepEqual(start.game.parts.global.hero.travelTarget, [79,20]);
+        assert.deepEqual(start.game.parts.global.commandContext.rememberedTravelTarget, [1,0]);
+        await session.step('\x12');
+        const tip = await session.exportLivesnap();
+        await session.step('\x1a');
+        assert.deepEqual(await session.exportLivesnap(), start);
+        await advance(session, '#redo\n');
+        assert.deepEqual(await session.exportLivesnap(), tip);
+    } finally { await session.close(); }
+}
+
 // A countdown requires a trap. An expired trap has no portable kind.
 for (const [kind, remainingTurns] of [['pit',0], ['none',3]]) {
     const save = structuredClone(base);
