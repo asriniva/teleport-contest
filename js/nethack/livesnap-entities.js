@@ -693,35 +693,38 @@ export function writeEntities(env, saved, levelPart) {
         tutorial:active&&source.tutorial,entities:{...active&&source.entities,objects:billRecords},
         ordering:{...active&&source.ordering,billObjects}};
     const globals = gameGlobals(env), views = recordViews(env), level = globals('svl').level;
-    const monsters = new Map(), objects = new Map(), owner = new Map();
+    const monsters = new Map(), objects = new Map(), deleted = [], free = [];
     for (const part of [global,levelPart]) {
         for (const [id,row] of Object.entries(part.entities?.objects ?? {})) {
             const obj = views.allocate('struct obj');
             objectState(env,obj,row,row.placement,true,global.commandContext);
             const prizes = global.commandContext?.achievementTracking;
             if (id === prizes?.sokobanPrize || id === prizes?.minesPrize) obj.nomerge = 1;
-            objects.set(id,obj); owner.set(id, part);
+            objects.set(id,obj);
+            if (part === global && row.placement.kind === 'deleted') deleted.push(id);
+            if (part === global && row.placement.kind === 'free') free.push(id);
         }
         for (const [id,row] of Object.entries(part.entities?.monsters ?? {})) {
             const mon = views.allocate('struct monst');
             monsterState(env,mon,row,true,row.placement,global.commandContext); monsters.set(id,mon);
         }
     }
-    const ordered = new Set();
-    function link(ids, registry, next, accept) {
+    const ordered = new Map();
+    function link(ids, registry, accept, linked = ordered) {
         let head = 0;
         for (const id of (ids ?? []).toReversed()) {
             const node = lookup(registry,id);
-            if (ordered.has(id)) throw Error('Competing Livesnap entity owners for ' + id);
-            ordered.add(id); accept?.(node,id);
-            node[next] = head; head = node;
+            if (linked.has(id)) throw Error('Competing Livesnap entity owners for ' + id);
+            linked.set(id,accept(node,id,head));
+            head = node;
         }
         return head;
     }
-    function objectChain(ids,placement, expectedPart, parent, parentId) {
-        return link(ids,objects,'nobj',(obj,id) => {
-            const part = owner.get(id), saved = part.entities.objects[id].placement;
-            if (saved.kind !== placement || part !== expectedPart) throw Error('Inconsistent placement for ' + id);
+    function objectChain(ids,placement, part, parent, parentId) {
+        return link(ids,objects,(obj,id,head) => {
+            obj.nobj = head;
+            const saved = part.entities.objects[id]?.placement;
+            if (saved?.kind !== placement) throw Error('Inconsistent placement for ' + id);
             if (placement === 'contained' || placement === 'monster-inventory') {
                 const container = placement === 'contained';
                 const ref = container ? saved.container : saved.monster;
@@ -729,9 +732,9 @@ export function writeEntities(env, saved, levelPart) {
                     throw Error('Incorrect owner reference for ' + id);
                 obj.v[container?'v_ocontainer':'v_ocarry'] = parent;
             }
+            return part;
         });
     }
-    const deleted = Object.keys(global.entities.objects ?? {}).filter(id => global.entities.objects[id].placement.kind === 'deleted');
     if (deleted.length) globals('go').objs_deleted = objectChain(deleted,'deleted',global);
     if(global.tutorial?.suspension && global.hero.level)
         globals('gg').gmst_invent = objectChain(global.tutorial.suspension.hero.inventory,'free',global);
@@ -740,7 +743,8 @@ export function writeEntities(env, saved, levelPart) {
     level.buriedobjlist = objectChain(levelPart.ordering.buriedObjects,'buried',levelPart);
     const gm=globals('gm'), steed=refId(global.hero.riding?.steed);
     function monChain(ids,part,...placements){
-        return link(ids,monsters,'nmon',(mon,id)=>{
+        return link(ids,monsters,(mon,id,head) => {
+            mon.nmon = head;
             const row=part.entities.monsters?.[id];
             if(!placements.includes(row?.placement))throw Error('Invalid monster owner '+id);
             mon.minvent=objectChain(row.inventory,'monster-inventory',part,mon,id);
@@ -783,28 +787,21 @@ export function writeEntities(env, saved, levelPart) {
     gm.mydogs=monChain(global.ordering?.followersInTransit,global,'following');
     gm.migrating_objs=objectChain(global.ordering?.migratingObjects,'migrating',global);
     globals('gb').billobjs=objectChain(global.ordering?.billObjects,'shop-bill',global);
-    // Free and deleted objects have no active ownership index. Walk from all roots:
-    // link adds children to the same Set, so a disconnected cycle stays unlinked.
-    for (const [id,obj] of objects) {
-        // A free global root can have contents or a command reference but no
-        // ownership chain. Remember its allocation so reuse cannot revive it.
-        if (!obj.where && active && owner.get(id)===global && !ordered.has(id))
-            (env.looseObjects??=[]).push([obj,env.memory.live.get(obj.address)]);
-        if (!obj.where || obj.where===9) ordered.add(id);
+    for (const id of free) if (!ordered.has(id)) {
+        const obj = objectChain([id],'free',global);
+        (env.looseObjects??=[]).push([obj,env.memory.live.get(obj.address)]);
     }
-    for (const id of ordered) {
-        const part = owner.get(id), contents = part?.entities.objects[id].contents;
+    // Linking adds children during iteration. Disconnected cycles stay unlinked.
+    for (const [id,part] of ordered) {
+        const contents = part?.entities.objects[id].contents;
         if (contents?.length) objects.get(id).cobj = objectChain(contents,'contained',part,objects.get(id),id);
     }
-    const piled = new Set();
+    const piled = new Map();
     for (const {at:[x,y],objects:ids} of levelPart.ordering.piles ?? []) {
-        let head = 0;
-        for (const id of ids.toReversed()) {
-            const node = lookup(objects,id);
-            if (node.where !== 1 || node.ox !== x || node.oy !== y || piled.has(id)) throw Error('Invalid pile ' + id);
-            piled.add(id); node.v.v_nexthere = head; head = node;
-        }
-        level.objects[x][y] = head;
+        level.objects[x][y] = link(ids,objects,(node,id,head) => {
+            node.v.v_nexthere = head;
+            if (node.where !== 1 || node.ox !== x || node.oy !== y) throw Error('Invalid pile ' + id);
+        },piled);
     }
     for (const [id,obj] of objects) {
         if (obj.where === 1 && !piled.has(id)) throw Error('Missing pile entry ' + id);

@@ -1,5 +1,30 @@
 ## Active Phase II profile and validation
 
+### Keep LiveSnap object owners during chain reconstruction
+
+In workspace js/nethack/livesnap-entities.js, collect global free and
+deferred deletion roots during allocation. Record the owning part when
+linking objects, traverse contents from linked roots and use the same
+reverse traversal with a separate membership map for floor piles.
+Duplicate pile members now report competing owners. A level-only free
+or deleted root previously loaded and vanished on export. Reject it
+as unlinked because the runtime retains these roots only globally.
+This is an importer limitation. Global suspended inventory, loose
+containers and the deletion queue retain their own handling.
+
+scripts/test-phase2-livesnap.mjs covers both rejected placements.
+The public Base fixture reproduced both losses before the edit.
+This changes no C source, build flags or dependencies. The reference
+recordings below use the inherited contest-patched Darwin recorder,
+which differs from pristine upstream NetHack.
+
+The worked example, Undo, LiveSnap, command retry, runtime metadata,
+28 branch checks and 176 revisits passed. Five recordings matched
+5,402 observations with 60 history actions and 12 imports. The 49
+item groups, 136 observations and 30 sorted exports matched prior
+traces. A separate cross-level spellbook Undo test passed. No
+private Undo score change has been verified.
+
 ### Shorten module replay after Undo across levels
 
 In workspace phase2-adapter.mjs, use the Base interval of 128 inputs

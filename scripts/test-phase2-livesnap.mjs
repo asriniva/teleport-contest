@@ -712,6 +712,15 @@ for (const field of ['reserved2', 'reserved3', 'reserved4']) {
         await assert.rejects(importLivesnap(record), /Uncarried Livesnap equipment/);
     }
 }
+// Level storage has no queue for free or deferred-deletion roots.
+for (const kind of ['free','deleted']) {
+    const record = structuredClone(base), level = record.game.parts['level:1'];
+    const [id] = level.ordering.piles.shift().objects;
+    level.ordering.floorObjects = level.ordering.floorObjects.filter(key => key !== id);
+    level.entities.objects[id].placement = {kind};
+    delete level.entities.objects[id].position;
+    await assert.rejects(importLivesnap(record), /unlinked object/);
+}
 // Deferred object deletion survives a save until the next command cleans up the queue.
 {
     const record = structuredClone(base), global = record.game.parts.global;
