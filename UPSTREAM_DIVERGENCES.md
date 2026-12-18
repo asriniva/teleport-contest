@@ -1,5 +1,42 @@
 ## Active Phase II profile and validation
 
+### Share LiveSnap travel flag handling
+
+Workspace js/nethack/livesnap-state.js adds transferBits for groups of
+adjacent default-false flags. livesnap-entities.js uses it for migrating
+object delivery, monster transit and monster departure flags.
+livesnap-hero.js uses it for portal removal and deferred transitions.
+This replaces separate packing and unpacking code. Named bits combine
+with the existing arrival or placement value on import. Export omits
+false flags and the existing monster residue checks still apply.
+The helper assumes consecutive bits in the supplied order within a
+32-bit word. It does not cover arbitrary long masks. No changes to
+upstream C, wire format or history retention.
+
+scripts/test-phase2-livesnap.mjs adds combined delivery flags through
+redraw, Undo and Redo, and checks both departure flags and stillArriving
+on active and inactive limbo monsters. A local 32-case sweep compared
+all combinations of monster transit flags, cycling through object
+delivery and hero transition settings. Each imported case matched the
+specified flags on export before and after this change. Eight cases
+without pending hero transitions also matched after redraw, Undo and
+Redo. The sweep does not verify gameplay after every possible transition.
+
+Three seeded local workloads each compared 30 Base and 30 Quendor
+fresh imports against the live session, including subsequent inputs,
+Undo, Redo and re-export. All 180 handoffs passed both before and
+after the change. A separate 48-case counted navigation probe passed
+after correcting the harness to close inventory before counting moves.
+The full Undo, LiveSnap, command retry, extension map, endgame stash,
+metadata and worked example checks passed along with 28 branch checks
+and 176 stress operations. Five inherited contest-patched Darwin C
+recordings, distinct from pristine upstream, matched 5,402 observations
+including 60 history actions and 12 fresh imports.
+
+The last published result checked was 81.2030/100 for 6e140c99,
+with Undo 32/64 and LiveSnap 139/161. Private failures and full
+delta credit remain unresolved.
+
 ### Share history choices and bit sets across LiveSnap and Undo
 
 Workspace js/nethack/livesnap-presentation.js now uses the same

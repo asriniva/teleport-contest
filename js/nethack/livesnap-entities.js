@@ -1,5 +1,5 @@
 import { readSavedTerrain, writeSavedTerrain } from './livesnap-level.js';
-import { refId, entityLink, lookup, roomIndex, recordViews, snap, nativeSpelling, portableText, textLabel, textSpelling, coord, writeNumber, scalars, entityNumber, invalidState, enums, enumMask, maskKeys, objectTypes, enumIndex, enumKey, gameGlobals, decodeNativeText, encodeNativeText, nativeLevel, transferLevel } from './livesnap-state.js';
+import { refId, entityLink, lookup, roomIndex, recordViews, snap, nativeSpelling, portableText, textLabel, textSpelling, coord, transferBits, writeNumber, scalars, entityNumber, invalidState, enums, enumMask, maskKeys, objectTypes, enumIndex, enumKey, gameGlobals, decodeNativeText, encodeNativeText, nativeLevel, transferLevel } from './livesnap-state.js';
 
 const losses = ['none', 'other', 'dropped', 'stolen', 'destroyed'];
 const speeds = ['normal', 'slowed', 'fast'];
@@ -63,26 +63,22 @@ function importGivenName(env, name, source) {
     if (name.includes('\0')) unsupported('given name containing NUL');
     return env.resolve('dupstr')(source ?? env.services.literal(encodeNativeText(name)));
 }
-const arrivalFlags={doNotBreak:1024,doNotScatter:2048,toSpecies:4096,leftovers:8192};
-const transitBits={bubbleMoving:16,endgameFree:32,endgameMigrating:64,obliterate:128,stillArriving:256};
 export function levelAddress(env,dnum,dlevel){
     const d=gameGlobals(env)('svd').dungeons[dnum],ledger=d.ledger_start+dlevel;
     return {levelId:'level:'+ledger,ledger,depth:d.depth_start+dlevel-1,dungeon:env.dungeonKeys?.[dnum]??env.memory.readString(d.dname.address)};
 }
 function migrateObject(env,c,p,writing){
+    const bits=transferBits(writing,p,writing?enumIndex('migrationArrival',p.arrival):Number(c.owornmask),
+        1024,'doNotBreak','doNotScatter','toSpecies','leftovers');
     if(writing){
         [c.ox,c.oy]=p.destination?nativeLevel(env,p.destination.levelId):[0,0];
         [c.omigr_from_dnum,c.omigr_from_dlevel]=nativeLevel(env,p.migrationOrigin.levelId);
-        let bits=enumIndex('migrationArrival',p.arrival);
-        for(const [key,mask] of Object.entries(arrivalFlags))if(p[key])bits|=mask;
         c.owornmask=BigInt(bits);
         if(p.toSpecies)c.corpsenm=enumMask('migrationTrait',p.migrationTraits);
     }else{
-        const bits=Number(c.owornmask);
         if(c.oy)p.destination=levelAddress(env,c.ox,c.oy);else p.destination=null;
         p.migrationOrigin=levelAddress(env,c.omigr_from_dnum,c.omigr_from_dlevel);
         p.arrival=enumKey('migrationArrival',bits&1023);
-        for(const [key,mask] of Object.entries(arrivalFlags))if(bits&mask)p[key]=true;
         if(p.toSpecies)p.migrationTraits=maskKeys('migrationTrait',c.corpsenm);
     }
 }
@@ -465,9 +461,9 @@ function monsterState(env, c, row, writing, chainKind='floor', commandContext) {
     const migrating=row.placement==='migrating' || row.placement==='limbo';
     // Migration reuses mux/muy and mtrack. Only one interpretation can survive a reload.
     const placementBits={floor:0,following:0,detached:1,deleted:2,migrating:4,limbo:12}[row.placement];
+    state=transferBits(writing,row.transitState,writing?placementBits:state,
+        16,'bubbleMoving','endgameFree','endgameMigrating','obliterate','stillArriving');
     if(writing){
-        state=placementBits;
-        for(const [key,mask] of Object.entries(transitBits))if(row.transitState?.[key])state|=mask;
         const residue=row.unmodeledState, raw=residue?.mstate??state;
         // monst.h reserves bits 0..9 and the three terrain-effect bits.
         if (residue && (Object.keys(residue).some(key=>key!=='mstate') || (raw & 0x700003ff)!==raw
@@ -481,7 +477,6 @@ function monsterState(env, c, row, writing, chainKind='floor', commandContext) {
         c.mstate=BigInt(raw);
         c.migflags=row.speciesLeftovers?8192n:0n;
     }else{
-        for(const [key,mask] of Object.entries(transitBits))if(state&mask)row.transitState[key]=true;
         // A living detached monster may have MON_DETACH instead of MON_OFFMAP, or both.
         if((state & ~0x1f0) !== placementBits)
             row.unmodeledState={mstate:state};
@@ -491,17 +486,16 @@ function monsterState(env, c, row, writing, chainKind='floor', commandContext) {
         if(writing && (row.track?.length || row.believedHeroPosition.some(Boolean)))
             invalidState('migration track or hero position');
         coord(writing,c.mtrack[1],row,'preferredPosition');
+        const origin=transferBits(writing,row,writing?0:c.mtrack[0].y,1,'arrivingFromDeeperLevel','originWasWizardTower');
         if(writing){
             [c.mux,c.muy]=nativeLevel(env,row.destinationLevel);
             c.mtrack[0].x=enumIndex('migrationArrival',row.arrivalMode);
-            c.mtrack[0].y=Number(!!row.arrivingFromDeeperLevel)+2*Number(!!row.originWasWizardTower);
+            c.mtrack[0].y=origin;
             [c.mtrack[2].x,c.mtrack[2].y]=nativeLevel(env,row.originLevel.levelId);
         }else{
             row.believedHeroPosition=[0,0];
             row.destinationLevel=levelAddress(env,c.mux,c.muy).levelId;
             row.arrivalMode=enumKey('migrationArrival',c.mtrack[0].x);
-            if(c.mtrack[0].y&1)row.arrivingFromDeeperLevel=true;
-            if(c.mtrack[0].y&2)row.originWasWizardTower=true;
             row.originLevel=levelAddress(env,c.mtrack[2].x,c.mtrack[2].y);
         }
     }else{

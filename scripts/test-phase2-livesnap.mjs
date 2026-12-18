@@ -2104,6 +2104,8 @@ for (const drawn of [undefined, null, []]) {
         finally { await session.close(); }
     }
     await roundTrip();
+    Object.assign(item.placement,{doNotBreak:true,doNotScatter:true,leftovers:true});
+    await roundTrip();
     item.wornMask = '256';
     await assert.rejects(() => importLivesnap(save), /migrating object has equipment bits/);
     item.wornMask = '0';
@@ -2923,11 +2925,14 @@ for (const source of [base, quendor]) {
     const record = structuredClone(source), level = record.game.parts['level:1'];
     const monster = Object.values(level.entities.monsters)[0];
     Object.assign(monster, {placement:'limbo', destinationLevel:'level:1', arrivalMode:'random location',
-        preferredPosition:[0,0], originLevel:{...level.identity}, track:[], believedHeroPosition:[0,0]});
+        preferredPosition:[0,0], originLevel:{...level.identity}, track:[], believedHeroPosition:[0,0],
+        arrivingFromDeeperLevel:true, originWasWizardTower:true, transitState:{stillArriving:true}});
     const {session} = await importLivesnap(record);
     try {
         const saved = await session.exportLivesnap();
-        assert.deepEqual(saved.game.parts['level:1'].entities.monsters[monster.id].originLevel, level.identity);
+        const restored = saved.game.parts['level:1'].entities.monsters[monster.id];
+        for (const key of ['originLevel','arrivingFromDeeperLevel','originWasWizardTower','transitState'])
+            assert.deepEqual(restored[key],monster[key],key);
     } finally { await session.close(); }
     monster.originLevel.depth = 999;
     await assert.rejects(importLivesnap(record), /inconsistent level address/);

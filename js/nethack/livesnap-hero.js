@@ -1,6 +1,6 @@
 import { transferAppearance, index, label, typeIndex, typeKey } from './livesnap-entities.js';
 import { glyphRecord, glyphNumber } from './livesnap-glyph.js';
-import { refId, entityLink, lookup, roomIndex, recordViews, defs, distinct, coord, scalars, gameGlobals, writeNumber, invalidState, enums, enumKey, enumIndex, transferLevel } from './livesnap-state.js';
+import { refId, entityLink, lookup, roomIndex, recordViews, defs, distinct, coord, transferBits, scalars, gameGlobals, writeNumber, invalidState, enums, enumKey, enumIndex, transferLevel } from './livesnap-state.js';
 
 // The pinned v1 schema lists these in native A_STR through A_CHA order.
 const attributes = defs.attributes.required;
@@ -42,13 +42,12 @@ export function transferHero(environment, saved, entities, suspended) {
     const context=global('svc').context;
     if(!suspended && (writing ? hero.travelTarget : context.travel))coord(writing,u,hero,'travelTarget','tx','ty');
     const transition=hero.destinationType ??= {};
-    if (writing) u.utotype = enumIndex('arrivalMask',transition.mechanism)
-        | (transition.removePortal ? 16 : 0) | (transition.deferred ? 32 : 0);
+    const bits=transferBits(writing,transition,writing?enumIndex('arrivalMask',transition.mechanism):u.utotype,
+        16,'removePortal','deferred');
+    if (writing) u.utotype=bits;
     else {
-        transition.mechanism=enumKey('arrivalMask',u.utotype & 15);
-        if(u.utotype&~55) throw Error('Invalid hero transition '+u.utotype);
-        if(u.utotype&16)transition.removePortal=true;
-        if(u.utotype&32)transition.deferred=true;
+        transition.mechanism=enumKey('arrivalMask',bits & 15);
+        if(bits&~55) throw Error('Invalid hero transition '+bits);
     }
     scalars(u,hero,'corridorTurnBias:last_str_turn movementPoints:umovement mortality:umortality moneyAtStart:$umoney0 vaultTurns:uinvault sleepStartMove:$usleep confuseMonsterCharges:umconf creamBlindnessTurns:ucreamed lastCleansedMove:$ucleansed moved:?umoved inWater:?uinwater buried:?uburied undetected:?uundetected canSenseUnsafeFood:?uedibility',writing);
     group('direction',u,'dx dy dz');

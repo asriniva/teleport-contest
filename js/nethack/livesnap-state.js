@@ -221,6 +221,18 @@ export function scalars(c, out, mapping, writing, omitZero = false) {
         else if (!omitZero || c[field]) out[key] = mode === '$' ? String(c[field]) : Number(c[field]);
     }
 }
+// Adjacent default-false flags, in order from the lowest named bit.
+// Import starts with any other packed fields. Export leaves those fields untouched.
+export function transferBits(writing,row,bits,mask,...keys) {
+    for (const key of keys) {
+        if (writing) {
+            if (row[key]) bits |= mask;
+        } else if (bits & mask) row[key] = true;
+        mask <<= 1;
+    }
+    return bits;
+}
+
 export function coord(writing, c, out, key, x='x', y='y') {
     if (writing) {
         writeNumber(c, x, out[key][0], key);
