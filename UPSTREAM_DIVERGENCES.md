@@ -1,5 +1,28 @@
 ## Active Phase II profile and validation
 
+### Use the LiveSnap hero record for Undo conduct
+
+Workspace phase2-adapter.mjs increments globals.u.uconduct.reserved1
+when accepting the first input of a branch. js/nethack/insight.js
+reads the same live field for conduct reports and the address of
+uachieved for the existing zero-terminated achievement count. Remove
+the internal environment.undoConduct alias and three separate address
+lookups. Keep the INSIGHT service getter for its translated caller.
+This reduces duplicate bindings. No change to the timing of branch
+marks, history depth, save fields, C sources or recorder patches.
+
+scripts/test-phase2-command-retry.mjs reads the signed heap value
+independently when rewinding and restoring. scripts/test-phase2-undo.mjs
+checks that a quit branch after Undo reports the third use in past
+tense. Ran that new case separately. The worked example, retry checks,
+all 32 achievement prefix lengths and 100 Base and Quendor detours
+with fresh imports passed. Local probes checked live reports for one
+through six uses, and quit reports for one, two, three and twelve.
+Five inherited contest-patched Darwin C recordings matched over 5,402
+observations. These cover ordinary continuation, while the additional
+Undo conduct assertions follow phase2/UNDO.md. Neither pristine C
+equivalence nor a hosted score improvement is established.
+
 ### Simplify remembered map redraws
 
 Workspace js/nethack/bindings/display.js installs canSpotSelf,

@@ -280,6 +280,20 @@ try {
     restored(rebound.session.step(ctrlZ), fight);
 } finally { rebound.session.close(); }
 const baseRecord = JSON.parse(readFileSync(new URL('../phase2/example/base.livesnap.json', import.meta.url)));
+// Quitting after Undo commits the branch before disclosure, even without a new command prompt.
+{
+    const record = structuredClone(baseRecord);
+    const {hero, gameplayFlags} = record.game.parts.global;
+    hero.conduct.reserved1 = 2;
+    const policy = gameplayFlags.disclosurePolicy;
+    for (const key of Object.keys(policy)) policy[key] = key === 'conduct' ? 'always' : 'never';
+    const {session} = await importLivesnap(record);
+    try {
+        const page = play(session, 's' + ctrlZ + '#quit\nyn'); // confirm quit, decline wizard core dump
+        assert.match(page.screen.cells.map(row => row.map(cell => cell.ch).join('')).join('\n'),
+            /You used undo thrice\./);
+    } finally { await session.close(); }
+}
 // A single species hides the 'a' response but still accepts it.
 for (const count of [1, 2]) {
     const record = structuredClone(baseRecord);

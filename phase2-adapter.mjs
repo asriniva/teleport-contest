@@ -688,7 +688,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         drainRngLog(env.filesystem);
         // A provisional branch supersedes marks from the abandoned future.
         const newBranch = branchStart !== null && nextKey >= branchStart;
-        if (newBranch ? nextKey === branchStart : conductMarks.has(nextKey)) env.undoConduct++;
+        if (newBranch ? nextKey === branchStart : conductMarks.has(nextKey)) env.globals.u.uconduct.reserved1++;
         terminal.frames.length = 0;
         return recorderKey(keys.charCodeAt(nextKey++));
     }

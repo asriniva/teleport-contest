@@ -39,14 +39,16 @@ const beforeItemCommands = captureCommand(program);
 {
     const conduct=env.globals.u.uconduct;
     assert.equal(env.globals.u,gameGlobals(env)('u','struct you'));
-    const count=env.undoConduct;
-    env.undoConduct++;
+    const at=env.ctypes.fieldAddress('struct u_conduct',conduct.address,'reserved1');
+    const raw=()=>env.memory.view.getBigInt64(at,true);
+    const count=raw();
+    env.globals.u.uconduct.reserved1++;
     const branch=captureCommand(program);
     assert.ok(beforeItemCommands());
-    assert.equal(env.undoConduct,count);
+    assert.equal(raw(),count);
     assert.equal(conduct.reserved1,count);
     assert.ok(branch());
-    assert.equal(env.undoConduct,count+1n);
+    assert.equal(raw(),count+1n);
     assert.equal(conduct.reserved1,count+1n);
     assert.ok(beforeItemCommands());
 }
