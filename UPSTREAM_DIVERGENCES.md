@@ -1,5 +1,41 @@
 ## Active Phase II profile and validation
 
+### Preserve individual endgame answer sets during Undo replay
+
+In workspace js/nethack/terminal-messages.js and phase2-adapter.mjs,
+retain the actual response string for each queued Base question.
+The earlier combined disclosure set unnecessarily restarted play for
+a or A on a possessions question. Reject unsupported printable keys
+locally with the tty bell, preserving the previous Ctrl-P exception.
+Accept a even after the hidden choice separator on single-species
+reports. Share the input tape update for predicted and acknowledged
+answers. This applies only to the recognized default-no yn and
+game-over disclosure previews. Other prompts can still require replay.
+No C source, wire format or history limit changed.
+
+scripts/test-phase2-undo.mjs checks the repeated question and both
+forms of the vanquished report. Sixteen local quit routes and twelve
+inspection routes matched prior observation and storage or save
+digests. In one offline Linux arm64 run with Node 25.6.0, 768 MiB
+V8 old space and a 1 GiB cgroup, a 61-key sequence with Undo, Redo,
+quit and 32 rejected answers matched the earlier digest. Elapsed
+time after adapter import fell from 42.5 to 6.7 seconds and peak
+cgroup memory from 763 to 367 MiB. This is a targeted measurement.
+Local Base and Quendor checks each restored and redid 17 moves
+24 times after 251 redraws. Five inherited contest-patched Darwin
+C recordings (distinct from pristine upstream) matched 5,402
+observations including 60 history actions and 12 fresh imports.
+The worked example and 28 branch checks passed.
+
+The last leaderboard result checked was 81.6422/100 for e95f2159,
+down from 92.2256 for bbab9a3c. Undo passed 31/64 and LiveSnap
+139/161 on e95f2159. Neither the specific private failures nor a
+score improvement for this change have been verified. Full delta
+credit remains unresolved.
+
+The full Undo, LiveSnap, command retry, runtime metadata and endgame
+stash checks and 176 stress operations passed.
+
 ### Resume Base questions after the first map tip
 
 In workspace phase2-adapter.mjs the existing Base pre-tip checkpoint

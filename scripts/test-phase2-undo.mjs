@@ -72,7 +72,9 @@ function restored(observation, expected) {
         restored(play(session, '#redo\n'), survived);
         assert.deepEqual(await session.exportLivesnap(), alive);
         restored(session.step(ctrlZ), prior);
-        assert.match(play(session, 'k    y').screen.cells[0].map(c => c.ch).join(''), /possessions identified/);
+        const possessions = play(session, 'k    y');
+        assert.match(possessions.screen.cells[0].map(c => c.ch).join(''), /possessions identified/);
+        restored(play(session, 'aAa'), possessions);
     } finally { await session.close(); }
 }
 
@@ -277,8 +279,21 @@ try {
     assert.match(count.screen.cells[0].map(cell => cell.ch).join(''), /Suspend command not available/);
     restored(rebound.session.step(ctrlZ), fight);
 } finally { rebound.session.close(); }
-// A saved key layout can differ from the rc file after an in-game option change.
 const baseRecord = JSON.parse(readFileSync(new URL('../phase2/example/base.livesnap.json', import.meta.url)));
+// A single species hides the 'a' response but still accepts it.
+for (const count of [1, 2]) {
+    const record = structuredClone(baseRecord);
+    for (const vital of Object.values(record.game.parts.global.progress.monsterVitality).slice(0, count))
+        vital.born = vital.died = 1;
+    const {session} = await importLivesnap(record);
+    try {
+        const question = play(session, 's' + ctrlZ + '#redo\n#quit\nynnn');
+        assert.match(question.screen.cells[0].map(c => c.ch).join(''), /creatures vanquished/);
+        assert.match(session.step('A').screen.cells[0].map(c => c.ch).join(''),
+            count === 1 ? /Vanquished creatures/ : /Sort order/);
+    } finally { await session.close(); }
+}
+// A saved key layout can differ from the rc file after an in-game option change.
 {
     const record = structuredClone(baseRecord);
     record.game.parts.global.gameplayFlags.commandBindings = [{key:'~',command:'#'}, {key:'#',command:'nothing'}];

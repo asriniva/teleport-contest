@@ -76,12 +76,12 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     const pendingSpaces = [];
     // Disclosures often repeat a response. Keep the actual question visible until its key arrives.
     // Prompts with yn, ynq and ynaq ring and reprompt on other printable keys. Ctrl-P can change the next read.
-    const answer = (previewKey, choices) => ({previewKey,
-        rejects: code => code > 32 && code < 127 && !choices.includes(String.fromCharCode(code))
+    const answer = previewKey => ({previewKey,
+        rejects: (code, choices) => code > 32 && code < 127 && !choices.includes(String.fromCharCode(code).toLowerCase())
             && !keys.includes('\x10', current()?.end),
         ring: () => activeEnv().resolve('tty_nhbell')()
     });
-    const disclosureAnswer = answer('y', 'ynaqYNAQ'), decline = answer('n', 'ynYN');
+    const disclosureAnswer = answer('y'), decline = answer('n');
     const dismissals = {};
     let checkpoints = new Map();
     let commandsSinceCapture = 0, alternateRuntime;
@@ -617,11 +617,11 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     }
 
     function previewInput(env,boundary) {
-        const base = !usesExtensions(), previous = pendingSpaces.at(-1)?.wait.message;
+        const base = !usesExtensions(), choices = env.promptAnswer, previous = pendingSpaces.at(-1)?.wait.message;
         // When Lua cleared the native checkpoint, a different answer can
         // still restart from a portable save and verify the question.
-        const wait = env.waitingForSpace || (base && env.promptAnswer
-            && (env.promptAnswer === 'y' ? disclosureAnswer
+        const wait = env.waitingForSpace || (base && choices
+            && (choices !== 'yn' ? disclosureAnswer
                 : (previous || (!retry && replayPoints.length) || gameGlobals(env)('program_state').gameover) && decline));
         if (!wait) return;
         const startupMore = position < 0 && env.extensions.installed && !extensionCalls.length
@@ -644,7 +644,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             // separate hints by the first input of the command that opened them.
             const group = kind === 'message' ? keys[current()?.end] ?? kind : kind;
             const predicted = dismissals[group] ?? wait.previewKey;
-            pendingSpaces.push({ observation: observationAtBoundary(true), files, wait, read:boundary, kind, group, predicted,
+            pendingSpaces.push({ observation: observationAtBoundary(true), files, wait, choices, read:boundary, kind, group, predicted,
                 endgameMenu: kind === 'menu' && !!gameGlobals(env)('program_state').gameover });
             phase = 'terminal';
             keys += predicted;
@@ -1060,10 +1060,10 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 if (phase === 'command') cancelled = false;
                 const tip = current();
                 if (pendingSpaces.length) {
-                    const {wait, kind, group, predicted, read, observation, endgameMenu} = pendingSpaces[0];
+                    const {wait, choices, kind, group, predicted, read, observation, endgameMenu} = pendingSpaces[0];
                     const offset = keys.length - pendingSpaces.length, code = recorderKey(key.charCodeAt(0));
                     const stays = (key === '>' && wait.nextPageStays) || (key === '.' && wait.selectAllStays);
-                    if (stays || wait.rejects?.(code)) {
+                    if (stays || wait.rejects?.(code, choices)) {
                         if (!stays) wait.ring();
                         keys = keys.slice(0,offset) + key + keys.slice(offset);
                         nextKey++;
@@ -1090,11 +1090,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                         || (endgameMenu && pendingSpaces[1]?.wait.page?.file === false))
                         && wait.acceptMenuSpace?.(cursorAfterMenu);
                     const acknowledged = menuSpace || pageReturn || (defaultPrediction && wait.acceptMessageReturn?.(code));
-                    const sameKey = code === predicted.charCodeAt(0);
-                    if ((sameKey && key !== predicted) || closedPage || acknowledged) {
-                        keys = keys.slice(0,offset) + key + keys.slice(offset+1);
-                    }
-                    if (sameKey || closedPage || acknowledged) {
+                    if (response === predicted || closedPage || acknowledged) {
+                        if (key !== predicted) keys = keys.slice(0,offset) + key + keys.slice(offset+1);
                         pendingSpaces.shift();
                         if (pendingSpaces.length) return pendingSpaces[0].observation;
                         if (pendingPhase instanceof DeferredCallback) {
