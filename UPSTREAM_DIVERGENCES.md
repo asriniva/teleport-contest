@@ -1,5 +1,40 @@
 ## Active Phase II profile and validation
 
+### Preserve empty level annotations through LiveSnap and Undo
+
+Workspace js/nethack/livesnap-world.js now treats only null or missing
+names as absent when converting object type names and level annotations.
+An empty annotation keeps an allocated C string of length zero. It
+survives in both the overview and the generated level and selects the
+replacement prompt after Undo. The previous import discarded the string.
+This concerns portable saves. Native disk records with a zero length may
+still lose that distinction. The fruit chain now uses the existing
+reverse list writer. Preferred and historical fruits share the startup
+spelling fallback and redundant byte check. The historical error message
+now specifies redundancy. js/nethack/livesnap-state.js and
+js/nethack/livesnap-level.js share conversion of validated byte overrides
+for names, killer records, cemetery entries and engravings, including
+incomplete UTF-8. No change to the pristine reference source, inherited
+contest patches, C build, terminal, transport or defaults.
+
+scripts/test-phase2-livesnap.mjs covers import, replacement, Undo, the
+prompt, clearing and Redo. A direct comparison with b01a8ae3 reproduced
+the old prompt failure and matched a three-fruit list with a truncated
+UTF-8 name. Base and Quendor each passed 85 screen and save comparisons
+across 230 moves. Seven imports and exports of a 22-level save matched
+the recorded digest. Local inherited contest-patched Darwin C traces
+matched 5,402 observations and 60 history checks in five runs, 1,166
+observations and 110 history checks in six polymorph runs and 5,729
+observations in 28 runs with 140 matching prior JS export hashes.
+The full Undo and LiveSnap suites passed, as did command retry,
+extension, relaunch, inventory and example tests.
+
+The local scorer measured 755,192 weighted bytes before this change.
+The 262,144-byte full credit limit is still exceeded. Public results
+for 137aeb7c fell from 92.2256 to 81.6547 correctness, with Undo down
+from 43 to 32 of 64 and LiveSnap at 139 of 161. These local checks
+do not explain that regression or establish judge performance.
+
 ### Check coordinate arguments once during extension replay
 
 Workspace js/nethack/extension-callback-history.js now owns the

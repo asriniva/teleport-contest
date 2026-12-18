@@ -122,7 +122,9 @@ export function decodeNativeText(bytes) {
     return utf8Decoder.decode(Uint8Array.from(bytes, c => c.charCodeAt(0)));
 }
 
-export function encodeNativeText(text) {
+// Validated byte overrides can include a partial UTF-8 sequence, even in a long engraving.
+export function encodeNativeText(text, bytes) {
+    if (bytes) return bytes.map(b=>String.fromCharCode(b)).join('');
     if (!/[^\x00-\x7f]/.test(text)) return text;
     return Array.from(utf8Encoder.encode(text), b => String.fromCharCode(b)).join('');
 }
@@ -152,7 +154,7 @@ export const textLabel = key => key.split('.').at(-1).replaceAll('-', ' ');
 export function textSpelling(bytes, text, limit = Infinity, fallback) {
     if (!Array.isArray(bytes) || !bytes.length || bytes.length >= limit) return;
     for (const b of bytes) if (!Number.isInteger(b) || b < 1 || b > 255) return;
-    const raw = bytes.map(b=>String.fromCharCode(b)).join('');
+    const raw = encodeNativeText(text,bytes);
     if (decodeNativeText(raw) === text && raw !== (fallback ?? encodeNativeText(text))) return raw;
 }
 

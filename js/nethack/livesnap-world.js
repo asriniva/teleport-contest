@@ -45,6 +45,14 @@ export function transferVitality(environment,vitals,progress,knowledge,writing) 
     }
 }
 
+function fruitSpelling(name,original,raw,reject=invalidState) {
+    const fallback=nativeSpelling(name,original);
+    if (!raw) return fallback;
+    const bytes=encodeNativeText(name,raw);
+    if (bytes===fallback) reject('redundant fruit name bytes');
+    return bytes;
+}
+
 export function transferWorld(environment, saved, extensions) {
     const { ctypes, memory, requireGlobal } = environment;
     const views = environment.views;
@@ -61,6 +69,11 @@ export function transferWorld(environment, saved, extensions) {
     const text = p => p ? memory.readString(Number(p.address ?? p)) : '';
     function portableName(extension,key,bytes,original) {
         return portableText(bytes, raw => (extensions[extension] ??= {})[key]=raw, original);
+    }
+    // An empty C string still has an address. Only null means no name.
+    function transferName(item,field,row,key,extension,id) {
+        if (writing) item[field]=row[key]==null ? 0 : memory.cstring(encodeNativeText(row[key],saved.extensions?.[extension]?.[id]));
+        else if (item[field]) row[key]=portableName(extension,id,text(item[field]));
     }
     const readChar = n => n ? String.fromCharCode(n & 255) : '';
     const bonesByte = key => {
@@ -122,11 +135,8 @@ export function transferWorld(environment, saved, extensions) {
         if (writing && slot.baseIndex != null && !(known.encountered && known.nameKnown))
             invalidState('added object knowledge for '+slot.key);
         scalars(obj,known,'nameKnown:?oc_name_known encountered:?oc_encountered',writing);
-        if (writing) {
-            if (known.userName?.includes('\0')) invalidState('object type name');
-            const spelling=saved.extensions?.[snap.typeBytes]?.[slot.key];
-            obj.oc_uname=known.userName == null ? 0 : memory.cstring(spelling ? String.fromCharCode(...spelling) : encodeNativeText(known.userName));
-        } else if (obj.oc_uname) known.userName=portableName(snap.typeBytes,slot.key,text(obj.oc_uname));
+        if (writing && known.userName?.includes('\0')) invalidState('object type name');
+        transferName(obj,'oc_uname',known,'userName',snap.typeBytes,slot.key);
         for (const kind of ['buy','sell']) {
             const min = 'oc_'+kind+'_minseen', max = 'oc_'+kind+'_maxseen';
             const low = kind+'PriceMinimumSeen', high = kind+'PriceMaximumSeen';
@@ -184,7 +194,7 @@ export function transferWorld(environment, saved, extensions) {
     function transferKiller(raw, entry, key) {
         if (writing) {
             const bytes=saved.extensions?.[snap.killerBytes]?.[key];
-            writeCString(memory,raw.name,bytes ? String.fromCharCode(...bytes) : encodeNativeText(entry?.name??''));
+            writeCString(memory,raw.name,encodeNativeText(entry?.name??'',bytes));
             raw.format=formats.indexOf(entry?.format??formats[0]);
         } else return {name:portableName(snap.killerBytes,key,text(raw.name)),format:formats[raw.format]};
     }
@@ -241,17 +251,11 @@ export function transferWorld(environment, saved, extensions) {
     if(writing) {
         const launchNames=new Map(), spellings=saved.extensions?.[snap.fruitBytes];
         for(let fruit=gf.ffruit;fruit;fruit=fruit.nextf)launchNames.set(fruit.fid,text(fruit.fname));
-        gf.ffruit=0;
-        for(const fruit of [...(overlays.fruits ?? [])].reverse()){
-            const rec=views.allocate('struct fruit');
+        gf.ffruit=writeList(views,'struct fruit',overlays.fruits,(rec,fruit)=>{
             rec.fid=Number(fruit.id.slice(6));
             const original=fruit.id===saved.commandContext.currentFruit?preferred:launchNames.get(rec.fid);
-            const fallback=nativeSpelling(fruit.name,original), override=spellings?.[fruit.id];
-            const bytes=override ? String.fromCharCode(...override) : fallback;
-            if(override && bytes===fallback)invalidState('fruit name bytes');
-            writeCString(memory,rec.fname,bytes,'fruit name bytes');
-            rec.nextf=gf.ffruit;gf.ffruit=rec;
-        }
+            writeCString(memory,rec.fname,fruitSpelling(fruit.name,original,spellings?.[fruit.id]),'fruit name bytes');
+        },'nextf');
     } else {
         const configured=environment.configuredFruit, current=global.svc.context.current_fruit;
         portableName(snap.fruitBytes,'preferred',preferred,configured?.bytes);
@@ -416,10 +420,13 @@ export function transferWorld(environment, saved, extensions) {
             writeLevel(item.lev,id);
             item.final_resting_place=saved.extensions?.[snap.overviewFallback]?.levels.includes(id)?0:writeCemetery(environment,wire.finalRestingPlaces,saved.extensions,id);
             item.br=branchPointers.get(wire.knownBranch)??0;
-            const spelling=saved.extensions?.[snap.annotationBytes]?.[id];
-            const annotation=spelling ? String.fromCharCode(...spelling) : encodeNativeText(wire.customName??'');
-            item.custom=annotation?memory.cstring(annotation):0;
-            item.custom_lth=annotation.length;
+        } else {
+            if(item.final_resting_place)wire.finalRestingPlaces=readCemetery(environment,item.final_resting_place,extensions,id);
+            if(item.br)wire.knownBranch='branch:'+item.br.id;
+        }
+        transferName(item,'custom',wire,'customName',snap.annotationBytes,id);
+        if(writing){
+            item.custom_lth=item.custom ? memory.strlen(Number(item.custom)) : 0;
             item.feat.msalign=altar.indexOf(wire.features.altarAlignment??null);
             item.feat.shoptype=wire.features.shopType==='untended'?13:wire.features.shopType?enumIndex('roomType',wire.features.shopType):0;
             for(const room of wire.rooms??[]){
@@ -427,9 +434,6 @@ export function transferWorld(environment, saved, extensions) {
                 scalars(item.msrooms[slot],room,'?seen ?untended',true);
             }
         } else {
-            if(item.final_resting_place)wire.finalRestingPlaces=readCemetery(environment,item.final_resting_place,extensions,id);
-            if(item.br)wire.knownBranch='branch:'+item.br.id;
-            if(item.custom)wire.customName=portableName(snap.annotationBytes,id,text(item.custom));
             if(item.feat.msalign)wire.features.altarAlignment=altar[item.feat.msalign];
             if(item.feat.shoptype)wire.features.shopType=item.feat.shoptype===13?'untended':enumKey('roomType',item.feat.shoptype);
             for(let i=0;i<item.msrooms.length;i++)if(item.msrooms[i].seen||item.msrooms[i].untended){
@@ -448,7 +452,7 @@ export function transferWorld(environment, saved, extensions) {
                 const wire={level:id,address:{levelId:id,ledger,dungeon:name,depth:depthStart+n-1}};
                 if(item.flags&1)wire.visited=true;
                 if(item.flags&4||id===current)wire.partExists=true;
-                if(knowledge.levelOverview[id]?.customName)wire.annotation=knowledge.levelOverview[id].customName;
+                if(knowledge.levelOverview[id]?.customName!=null)wire.annotation=knowledge.levelOverview[id].customName;
                 dungeon.generatedLevels[id]=wire;
             }
         }
@@ -472,12 +476,7 @@ export function transferPlayer(env,G,saved) {
         if(!saved){ p[key]=decodeNativeText(original); return; }
         if(p[key].includes('\0')) invalid('player identity string contains NUL');
         // Preserve truncated UTF-8 from startup unless the save supplies a different spelling.
-        let bytes=nativeSpelling(p[key],original);
-        if(raw){
-            const value=String.fromCharCode(...raw);
-            if(value===bytes) invalid('redundant fruit name bytes');
-            bytes=value;
-        }
+        const bytes=fruitSpelling(p[key],original,raw,invalid);
         if(bytes!==original) writeCString(env.memory,target,bytes);
     }
     name('name',ident.plname);

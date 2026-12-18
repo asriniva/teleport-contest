@@ -2124,6 +2124,35 @@ for (const drawn of [undefined, null, []]) {
     } finally { await copy?.close(); await session.close(); }
 }
 
+// A present, empty annotation is distinct from an unset name, even after Undo.
+{
+    const record = structuredClone(base), id = 'level:1', g = record.game.parts.global;
+    g.knowledge.levelOverview[id].customName = g.dungeon.generatedLevels[id].annotation = '';
+    const {session} = await importLivesnap(record);
+    async function checkName(value) {
+        const world = (await session.exportLivesnap()).game.parts.global;
+        assert.equal(world.knowledge.levelOverview[id].customName, value);
+        assert.equal(world.dungeon.generatedLevels[id].annotation, value);
+    }
+    try {
+        await checkName('');
+        await advance(session, '#annotate\nnew\n');
+        await checkName('new');
+        await session.step('\x1a');
+        await checkName('');
+        const prompt = await advance(session, '#annotate\n');
+        assert.match(prompt.screen.cells[0].map(c => c.ch).join(''), /^Replace annotation "" with\?/);
+        await advance(session, ' \n');
+        await checkName(undefined);
+        await session.step('\x1a');
+        await checkName('');
+        await advance(session, '#redo\n');
+        await checkName(undefined);
+    } finally {
+        await session.close();
+    }
+}
+
 // The overview and generated-level record share the player's annotation.
 {
     const {session} = await importLivesnap(base);
