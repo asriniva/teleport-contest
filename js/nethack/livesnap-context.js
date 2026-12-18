@@ -152,17 +152,17 @@ function transferContextFields(env,G,c,s,writing) {
     }
     scalars(c,s,'wizardCount:no_of_wizards mysteriousForceCounter:mysteryforce randomizedEscapeIntroducer:rndencode warningLevel:warnlevel '
         + 'nextAttributeCheckMove:$next_attrib_check nextClairvoyanceMove:$seer_turn lastSnickersneeMove:$snickersnee_turn lastStethoscopeMove:$stethoscope_seq tipsShown:$tips '
-        + 'travel:?travel firstTravelStep:?travel1 forceFight:?forcefight suppressPickup:?nopick madeAmulet:?made_amulet monstersMoving:?mon_moving '
+        + '?travel firstTravelStep:?travel1 forceFight:?forcefight suppressPickup:?nopick madeAmulet:?made_amulet monstersMoving:?mon_moving '
         + 'movementInProgress:?mv objectBypassesPresent:?bypasses doorOpenedThisMonsterTurn:?door_opened resumeWish:?resume_wish',writing);
     scalars(G.gm,s,'makeObjectTrapWarningCount:mkot_trap_warn_count',writing);
-    scalars(c.digging,s.digging,'effort lastDigMove:$lastdigtime down:?down chewing:?chew warned:?warned quiet:?quiet',writing);
+    scalars(c.digging,s.digging,'effort lastDigMove:$lastdigtime ?down chewing:?chew ?warned ?quiet',writing);
     const turns='usedTurns:usedtime requiredTurns:reqtime';
     scalars(c.tin,s.tin,turns,writing);
-    scalars(c.victual,s.meal,turns+' nutritionPerTurnCode:nmod couldChoke:?canchoke fullWarningGiven:?fullwarn eating:?eating resetAtTurnEnd:?doreset',writing);
+    scalars(c.victual,s.meal,turns+' nutritionPerTurnCode:nmod couldChoke:?canchoke fullWarningGiven:?fullwarn ?eating resetAtTurnEnd:?doreset',writing);
     scalars(c.spbook,s.spellbook,'remainingDelay:delay',writing);
     scalars(c.takeoff,s.takeoff,'remainingMask:$mask currentMask:$what remainingDelay:delay cancelledPuttingOn:?cancelled_don',writing);
     scalars(c.engraving,s.engraving,'actionCount:actionct',writing);
-    scalars(c.tribute,s.tribute,'enabled:?enabled bookStocked:?bookstock deathNoticed:?Deathnotice',writing);
+    scalars(c.tribute,s.tribute,'?enabled bookStocked:?bookstock deathNoticed:?Deathnotice',writing);
     scalars(c.lifelist,s.lifeLists,'seenUpClose:$total_seen_upclose photographed:$total_photographed',writing);
 }
 

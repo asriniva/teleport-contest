@@ -1,5 +1,37 @@
 ## Active Phase II profile and validation
 
+### Count carried luck in random rolls
+
+Workspace js/nethack/environment.js supplies the sum of u.uluck and
+u.moreluck to the default RNG binding, following include/you.h and
+src/rnd.c. Explicit luck callbacks and the zero fallback before hero
+initialization are unchanged. Reading base luck alone skipped the
+inner rn2 draw of rnl when an item supplied the adjustment. This
+shifted subsequent rolls, including after importing a save. One
+recorded hidden-door search diverged at input 1144 with a blessed
+luckstone. It now matches with nine reloads. Replaying three further
+traces with only the old RNG binding reproduced divergences in search
+and erosion. The changed binding applies to standalone play as well.
+
+scripts/test-phase2-command-retry.mjs checks positive, negative and
+cancelled bonuses on an imported game across repeated rollback,
+including the number of core draws. js/nethack/livesnap-context.js and
+js/nethack/livesnap-hero.js use the existing single-name scalar syntax
+for identical native and wire names. Flags and decimal strings keep
+their conversions. No changes to the save format, terminal transport,
+shadow recording, emulation, defaults for launching a game, pristine C
+source or inherited contest patches. Reference observations were made
+with the inherited contest-patched Darwin recorder build.
+
+Native RNG dispatch, command retry, worked example, Undo, LiveSnap,
+28 branch checks and 180 stress operations passed. Five reference
+traces matched 5,402 observations and 60 extra history actions. Six
+polymorph recordings matched 270 history actions and 6,646 observations.
+Six luckstone runs matched 4,333 observations with 24 reloads. Checks
+included RNG, screens and animation frames. These results do not
+establish private case coverage or speed on the judge. The latest
+published result checked during development was 81.20 at 6e140c99.
+
 ### Preserve checkpoint output across equal-length branches
 
 Workspace js/nethack/command-checkpoint.js now copies a nonempty rng.log

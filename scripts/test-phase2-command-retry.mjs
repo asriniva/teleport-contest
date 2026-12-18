@@ -136,6 +136,27 @@ const beforeItemCommands = captureCommand(program);
     assert.ok(start());
 }
 
+// The imported seed rolls 3 on rnl(7). A nonzero adjustment also draws
+// rn2(38), so a missed luckstone changes all subsequent core draws.
+{
+    const u = env.globals.u, roll = env.resolve('rnl');
+    for (const [base, carried, result, draws] of [[0,3,2,2],[0,-3,4,2],[-3,3,3,1]]) {
+        assert.ok(beforeItemCommands());
+        u.uluck = base;
+        u.moreluck = carried;
+        const saved = captureCommand(program);
+        for (let attempt = 0; attempt < 2; attempt++) {
+            const core = env.state('rnd').rnglist[0].rng_state;
+            const remaining = core.n;
+            assert.equal(roll(7), result);
+            assert.equal(remaining - core.n, draws);
+            u.moreluck = 0;
+            assert.ok(saved());
+        }
+    }
+    assert.ok(beforeItemCommands());
+}
+
 // Both ISAAC streams overwrite their word arrays on a refill.
 const random = env.resolve('rn2'), displayRandom = env.resolve('rn2_on_display_rng');
 const draw = () => Array.from({length:600}, () => [random(10000),displayRandom(10000)]);
