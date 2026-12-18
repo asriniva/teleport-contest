@@ -1008,6 +1008,21 @@ for (const [group, field, value] of [
     const {session} = await importLivesnap(record);
     try { assert.deepEqual((await session.exportLivesnap()).game.parts['level:1'].entities.worms[id],worm); }
     finally { await session.close(); }
+    const detached=structuredClone(record), offMap=detached.game.parts['level:1'].entities.monsters[monster.id];
+    offMap.placement='detached';
+    offMap.transitState.stillArriving=true;
+    // remove_worm clears each wx, including the head helper, but leaves wy.
+    const tail=detached.game.parts['level:1'].entities.worms[id];
+    tail.segments=tail.segments.map(([,y])=>[0,y]);
+    const restored=await importLivesnap(detached);
+    try {
+        for(const keys of ['', '\x12', '\x1a', '#redo\n']){
+            for(const key of keys)await restored.session.step(key);
+            const saved=(await restored.session.exportLivesnap()).game.parts['level:1'];
+            assert.deepEqual(saved.entities.worms[id],tail);
+            assert.equal(saved.entities.monsters[monster.id].placement,'detached');
+        }
+    } finally { await restored.session.close(); }
     const twoWorms=structuredClone(record), floor=twoWorms.game.parts['level:1'], other=floor.entities.monsters['monster:46'];
     other.species='long worm';
     other.wormState={kind:'level worm',wormId:'worm:10'};
@@ -1016,6 +1031,9 @@ for (const [group, field, value] of [
     const pair=await importLivesnap(twoWorms);
     try { assert.deepEqual((await pair.session.exportLivesnap()).game.parts['level:1'].ordering.worms,floor.ordering.worms); }
     finally { await pair.session.close(); }
+    other.wormState.wormId=id;
+    await assert.rejects(importLivesnap(twoWorms), /worm owner/);
+    other.wormState.wormId='worm:10';
     floor.ordering.worms.reverse();
     await assert.rejects(importLivesnap(twoWorms), /worm slot order/);
     for(const segments of [[body,body], [body,body,monster.position], [level.entities.monsters['monster:46'].position,monster.position]]){

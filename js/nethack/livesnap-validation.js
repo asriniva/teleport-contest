@@ -586,6 +586,7 @@ export function validateReferences(manifest,parts) {
                 if(unlinked.size)throw TypeError('Incomplete Livesnap '+kind+' order in '+part);
             }
         }
+        let tails = 0;
         const occupied = new Set();
         function occupy(position,id,steed=false){
             if(!onMap(position))invalid('entity position '+id);
@@ -610,6 +611,7 @@ export function validateReferences(manifest,parts) {
                     (row.extra?.attachedMonster && (BigInt(row.extra.attachedMonster.wornMask) & ~monsterMask) !== 0n))
                     invalid('equipment mask for '+id);
                 if (kind === 'monsters') {
+                    if (row.wormState.kind==='level worm') tails++;
                     const wielded = refId(row.wielded), pack = row.inventory ?? [];
                     let armor = 0n;
                     for (const item of pack) {
@@ -644,9 +646,15 @@ export function validateReferences(manifest,parts) {
                 ids.add(id);
             }
         }
-        for(const [id,worm] of Object.entries(doc.entities?.worms??{})){
-            const owner = doc.entities.monsters?.[refId(worm.monster)];
-            if(owner?.wormState.wormId!==id)invalid('worm owner '+id);
+        const order=doc.ordering?.worms??[], worms=doc.entities?.worms??{};
+        if(order.length!==tails || Object.keys(worms).length!==tails)invalid('worm ownership');
+        let previous=0;
+        for(const id of order){
+            const slot=entityNumber(id,'worm'), worm=worms[id];
+            if(slot<=previous)invalid('worm slot order');
+            previous=slot;
+            const owner=doc.entities.monsters?.[refId(worm?.monster)];
+            if(worm?.id!==id || owner?.wormState.wormId!==id)invalid('worm owner '+id);
             if(!signed64(worm.nextGrowthMove))invalid('worm growth deadline '+id);
             if(owner.placement==='floor'){
                 const head = worm.segments.at(-1);

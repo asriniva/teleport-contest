@@ -1,5 +1,44 @@
 ## Active Phase II profile and validation
 
+### Preserve off-map long worms through LiveSnap and Undo
+
+Workspace js/nethack/livesnap-entities.js restores each tail when linking
+its monster. Only floor occupants other than the steed call place_wsegs.
+That routine writes the body to the occupancy grid and resets the final
+helper to the monster coordinates. On 7a9877b8 a detached monster with
+a cleared tail gained a head x coordinate of 43 on import. With an
+in-bounds body the same code also left a phantom occupant for detached
+and deleted monsters. The saved tail, head helper and growth deadline now
+survive without placing off-map segments. This follows FIELDS.md sections
+9.6 and 10 on ordered segments and occupancy. livesnap-validation.js
+counts level tails during monster validation and checks numeric slot
+order, IDs, ownership and deadlines together before restoration. Native
+segment allocation follows monster linking order. Wire order remains
+numeric. No change to C or the JS display path, schema, transport,
+recording, dependencies or defaults.
+
+scripts/test-phase2-livesnap.mjs covers a synthetic detached worm marked
+still arriving with x cleared as in remove_worm. Its tail survives import,
+redraw, Undo and Redo. The test also rejects two owners claiming one
+tail. A separate grid probe showed monster 14 on body and head squares
+only for floor placement after the change. A two-worm run matched prior
+observations and export hashes over 22 commands including growth and
+counted rewinds of 1, 3, 7 and 12 moves with Redo. Synthetic off-map
+fixtures without the arrival flag can still trigger the native newsym
+warning on redraw. Natural occurrence, mounted worms and re-entry from
+inactive levels with off-map tails remain unverified.
+
+The full Undo and LiveSnap suites, worked example, command retry and
+metadata inventory passed.
+Across 39 inherited contest-patched Darwin C recorder traces, 12,297
+observations and 170 navigation checks matched. The 140 sampled JS
+export hashes matched 7a9877b8 with room keys normalized. The recorder
+uses patched f08b2abe3 sources, distinct from the pristine 16ff591 tree.
+Public 137aeb7c fell from bbab9a3c's 92.23 to 81.65 correctness,
+including Undo dropping from 43 to 32 of 64. The board gives no
+case diagnostics. Hidden coverage and the reason for the drop remain
+unknown.
+
 ### Share LiveSnap discovery ranges and species lookups
 
 Workspace js/nethack/livesnap-world.js derives stock discovery ranges
