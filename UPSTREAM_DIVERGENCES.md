@@ -1,5 +1,54 @@
 ## Active Phase II profile and validation
 
+### Reduce allocation during Undo workloads and share branch lookup
+
+In workspace js/nethack/native/record-views.js, the normalizer for
+64-bit integer fields and arrays now converts with BigInt. The signed
+or unsigned DataView or typed array store already narrows the result
+to 64 bits. Conversion still precedes fetching the backing storage,
+including when valueOf grows memory. Pointer conversion is unchanged.
+In js/nethack/status.js, only inherited functions and unresolved names
+need a forwarding closure. The common property read no longer captures
+a value or key for an inline closure. Missing functions still resolve
+at call time and native arguments still pass their addresses.
+
+The same status adapter uses replacementBranchName and retains the
+native literal conversion. js/nethack/extension-game.js and
+js/nethack/extension-dungeon.js use replacementBranch for callbacks
+and dungeon initialization. Both the lookup and the initializer use
+the live globals.svd view of the saved dungeon record, so
+js/nethack/game-startup.js drops the separate views argument.
+Only the Sokoban replacement role is supported by this lookup.
+No schema, history limit, launch default, pristine C code or inherited
+contest recorder patch changed.
+
+scripts/test-native-record-views.mjs adds oversized negative record and
+signed array writes. All 396 record types passed 46,087 comparisons
+against the legacy view plus the new assertions. The travel case in
+scripts/test-phase2-extension-relaunch.mjs checks the departure module
+level and a null landing level in the main dungeon. A temporary direct
+describe_level probe compared the initial, undone and redone labels in
+Base and Quendor, including the branch name. The worked example and
+five traces from the inherited contest-patched Darwin recorder passed,
+covering 5402 observations and 60 additional navigation checks.
+
+Temporary Node 25.6 Darwin workers with a 768 MiB old-space limit
+alternated Base and Quendor imports, each with historyLimit 250, 165
+redraws, 48 mixed commands, counted Undo, full Redo, export and close.
+Observations at both navigation targets matched. Sampling after two
+warmups identified allocations at the former integer normalizer and
+status proxy. Across six more sessions per worker, V8 total_allocated_bytes
+increased by 2805 and 2770 MiB on 20aece3c, versus 2693 and 2666 MiB
+here in two runs in opposite order. These totals include reclaimed bytes.
+In separate 36-session runs peak RSS was 1042 and 1006 MiB before,
+923 and 1008 MiB after. A single bbab9a3c run reached 1032 MiB.
+Concurrent jobs and collection timing varied. Peak improvement is
+inconclusive and the Linux 1 GiB limit is still a risk.
+
+The last public grade checked was 81.655/100 for 137aeb7c, down from
+92.226 at bbab9a3c. Undo passed 32/64, LiveSnap 139/161. The cause of
+the private failures and any score change remain unverified.
+
 ### Derive regular LiveSnap field names once
 
 Workspace js/nethack/livesnap-state.js now derives the native snake_case

@@ -137,6 +137,15 @@ first.mstrategy={valueOf(){second.memory.grow(previousBuffer.byteLength+1);retur
 assert.notEqual(second.memory.buffer,previousBuffer);
 assert.equal(monsters[0],first);
 assert.equal(first.mstrategy,(1n<<63n)+42n);
+// BigInt stores narrow to the destination width for records and array elements.
+first.mstrategy = -(1n << 80n) - 1n;
+assert.equal(first.mstrategy, (1n << 64n) - 1n);
+const longs = other.array('long', second.memory.calloc(2, 8), 2);
+longs[0] = (1n << 80n) + (1n << 63n);
+longs[1] = -1n;
+assert.equal(longs[0], -(1n << 63n));
+assert.equal(longs[1], -1n);
+first.mstrategy = (1n << 63n) + 42n;
 const high=second.ctypes.fieldAddress('struct monst',otherAt,'mstrategy')+4;
 second.memory.view.setUint32(high,0,true);
 assert.equal(first.mstrategy,42n);

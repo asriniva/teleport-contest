@@ -38,6 +38,7 @@ mod.files[mod.entry] = mod.files[mod.entry].replace('export function install(api
     const set = api.state.set;
     api.state.set = (key,value) => set(key, key === 'arrivalCount' ? value + 1 : value);
     api.on('hero_climb', async () => {
+        api.state.set('departure', hero().level);
         api.state.set('climbs', ++climbs);
         if (api.state.get('prefix')) await api.transfer('dungeon:0:1', 'Across', [4,4]);
         else await api.pline('Silver ☾ marker');
@@ -48,9 +49,9 @@ mod.files[mod.entry] = mod.files[mod.entry].replace('export function install(api
         const visit = ++arrivals;
         api.state.set('arrivalCount', 0);
         const answer = await yn('Check the ☾ landing?');
-        const { x, y } = hero();
+        const { x, y, level } = hero();
         const coin = await createObject({id:'gold piece', quantity:climbs+visit}, x, y);
-        api.state.set('landing', {climbs, visit, answer, position:[x,y], id:coin.oid});
+        api.state.set('landing', {climbs, visit, answer, level, position:[x,y], id:coin.oid});
     });`);
 
 async function cross(session, answer, expectedClimbs) {
@@ -61,12 +62,13 @@ async function cross(session, answer, expectedClimbs) {
     assert.equal(result.phase, 'command');
     const {game} = await session.exportLivesnap();
     const global = game.parts.global;
-    const {landing,climbs,arrivalCount} = global.extensions['ai.mazesofmenace.phase2.modules.v1'].moduleState.quendor;
+    const {landing,climbs,arrivalCount,departure} = global.extensions['ai.mazesofmenace.phase2.modules.v1'].moduleState.quendor;
+    assert.equal(departure,'colossal-cave');
     assert.equal(arrivalCount,1);
     const level = game.parts[game.manifest.currentLevel];
     const coin = level.entities.objects['object:' + landing.id];
     assert.equal(climbs,expectedClimbs);
-    assert.deepEqual(landing,{climbs, visit:1, answer, position:coin.position, id:landing.id});
+    assert.deepEqual(landing,{climbs, visit:1, answer, level:null, position:coin.position, id:landing.id});
     assert.equal(coin.quantity,String(climbs+1));
     return coin;
 }
