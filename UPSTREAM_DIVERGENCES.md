@@ -1,5 +1,47 @@
 ## Active Phase II profile and validation
 
+### Keep verified Undo forks on first return
+
+Workspace phase2-adapter.mjs now allows a private replay checkpoint at
+the first verified, unwound return to a branch boundary, even before
+that position has a prior conduct mark. The minimum gap remains 64
+input bytes. When a command may still cancel or Redo, keep earlier and
+later checkpoints in descending input order within the same seven-point
+and size limits. On a committed branch discard the superseded future
+before checking whether the new tip already has a departure checkpoint.
+The old path could replay the same 123 inputs twice after Undo across
+level writes. No changes to conduct, public history depth, portable
+save format, the kit or upstream C. An extra capture can displace
+another point or raise peak memory. This supersedes the requirement
+for an earlier mark described under 8d15f1c9.
+
+scripts/test-phase2-undo.mjs extends repeated Quendor branches with
+251 prior redraws and cancellation of a nonempty extended command
+before Redo. A scratch comparison across five two-level trips per
+example game matched parent observations and full exports, including
+the conduct increment on branches. An earlier scratch probe counted
+keys during arrival prompts as commands, changing inputSequence by
+two on both revisions. The comparison passes after dismissing arrival
+prompts before counting each move.
+
+A local Linux arm64 VM ran Node 25.6.0 on one CPU with a 768 MiB
+heap and 1 GiB cgroup. Following 251 redraws, 25 Quendor trips between
+levels with counted Undo and alternating Redo took 34.899 seconds,
+versus 36.827 for 282914e3. The third trip took 1.355 versus 2.310
+seconds. All observation hashes matched. Peak cgroup memory rose to
+961 from 940 MiB. This is one comparison and provides no private
+benchmark result. A separate packed record reader experiment was
+discarded because it raised delta without a clear timing benefit.
+
+A separate 14-level trial per game checked navigation, cancellation
+and exports against the original screens and saves. All hashes matched
+the parent. Undo, command retry, LiveSnap, inventory, the worked example,
+28 branch comparisons and 162 stress operations passed. Five recordings
+from the inherited contest-patched Darwin C build, distinct from pristine
+upstream, matched 5,402 observations with 60 history actions and 12 fresh
+imports. Published correctness for 6e140c99 was 81.20/100, down from
+81.64 for e95f2159. Private Undo failures remain unresolved.
+
 ### Validate LiveSnap timer aliases with the exporter
 
 Workspace js/nethack/livesnap-queues.js now validates level timer

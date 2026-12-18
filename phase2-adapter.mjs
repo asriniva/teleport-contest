@@ -321,7 +321,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             if (!nextKey || (!fork && !atTip())) return;
             if (fork && !leaving) {
                 // Repeated trips from here would otherwise replay the same long prefix.
-                if (!conductMarks.has(nextKey) || nextKey - (replayPointForInput()?.tip.end ?? 0) < 64) return;
+                if (nextKey - (replayPointForInput()?.tip.end ?? 0) < 64) return;
             } else if (leaving ? nextKey < nextDeparture : phase !== 'command' || nextKey !== keys.length) return;
         }
         if (!opened || rebuildingScope || rebuildSave
@@ -392,9 +392,9 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 markers,
                 keyBindings, lightState, booleanOptions,
                 reflections:env.captureReflections?.(), extensionIndex, last:lastCall()};
-            const retained = replayPoints.filter(prior => exporting ? prior.tip.end > nextKey : prior.tip.end < nextKey);
-            if (exporting) retained.push(point);
-            else retained.unshift(point);
+            // A verified fork may still cancel or Redo. Keep both sides until the branch commits.
+            const retained = [point, ...replayPoints.filter(p => p.tip.end !== nextKey)]
+                .sort((a, b) => b.tip.end - a.tip.end);
             // Prefer recent public exports. Periodic captures also cover the history floor.
             while (retained.length > 7 || retainedSize(retained) > exportBudget) {
                 let drop = retained.length - 1;
@@ -1005,8 +1005,6 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         if (phase === 'command') {
             editorFrames = undefined;
             if (branchStart !== null) {
-                // Keep the departure delay when we just captured this exact fork.
-                if (replayPoints[0]?.tip !== point) nextDeparture = branchStart;
                 if (replayPoints[0]?.tip.end > branchStart) {
                     replayPoints = replayPoints.filter(point => point.tip.end <= branchStart);
                     // Base can replace the discarded checkpoint once play passes the old tip.
@@ -1014,6 +1012,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                         && (!position || longReplay(branchStart, timeline.length, redoCalls));
                     nextPeriodic = replace ? branchStart : Math.min(branchStart + 128, knownSelection ? Infinity : timeline.length);
                 }
+                // Keep the departure delay when we just captured this exact fork.
+                if (replayPoints[0]?.tip !== point) nextDeparture = branchStart;
                 for (const offset of conductMarks) if (offset >= branchStart) conductMarks.delete(offset);
                 conductMarks.add(branchStart);
                 trimCommands(branchStart);

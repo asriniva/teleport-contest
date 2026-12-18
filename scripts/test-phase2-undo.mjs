@@ -1830,12 +1830,15 @@ for (const record of [baseRecord, quendor]) {
                 }
                 return view;
             }
+            // A long prefix can force portable replay before the first branch.
+            await navigate(session,'\x12'.repeat(251));
             await trip();
             for (let i=0; i<3; i++) {
                 const start = await session.step('s');
                 const tip = travel ? await trip() : await session.step('\x12');
                 const count = travel ? '3' : '1';
                 restored(await navigate(session,count+ctrlZ),start);
+                restored(await navigate(session,'#abc\x1b\x1b'),start);
                 restored(await navigate(session,'#redo '+count+'\n'),tip);
                 restored(await navigate(session,count+ctrlZ),start);
                 await session.step('s');
