@@ -15,6 +15,22 @@ assert.deepEqual(styled.cells[0].slice(0, 3), [
     {ch: 'A', color: 14, attr: 7}, {ch: 'B', color: 14, attr: 4}, {ch: 'C', color: 'default', attr: 0}
 ]);
 
+// Decode repeated cells without sharing mutable rows or leaking a style across frames.
+{
+    const frame = {screen: '\x1b[31;1m@@\x1b[39m@\x1b[22m@\n@', cursor: [1,1]};
+    const first = decodeFrame(frame), second = decodeFrame(frame);
+    const [red, repeat, bold, plain] = first.cells[0];
+    assert.equal(red, repeat);
+    assert.ok(Object.isFrozen(red));
+    assert.deepEqual(bold, {ch:'@', color:'default', attr:2});
+    assert.deepEqual(plain, {ch:'@', color:'default', attr:0});
+    first.cells[0][0] = plain;
+    assert.deepEqual(second.cells[0][0], {ch:'@', color:1, attr:2});
+    assert.equal(first.cells[1][0], plain);
+    const collision = decodeFrame({screen:'AŁA😀😁😀', cursor:[6,0]});
+    assert.equal(collision.cells[0].slice(0,6).map(cell => cell.ch).join(''), 'AŁA😀😁😀');
+}
+
 const example = JSON.parse(readFileSync(new URL('../phase2/example/session.json', import.meta.url)));
 const { config, keys } = example.segments[0];
 {

@@ -1,5 +1,43 @@
 ## Active Phase II profile and validation
 
+### Bound decoded cell storage and reuse the active TTY during LiveSnap
+
+In workspace js/phase2-observation.js, decodeFrame now shares frozen
+cells for all glyphs. The existing blank-cell strategy previously
+covered only unstyled default spaces. Each of 17 foreground choices
+and eight attribute masks has at most 256 slots. A hit requires the
+whole character to match, including supplementary Unicode characters.
+Foreground 16 is an internal index for the default. The decoder uses
+a table for setting and clearing the three SGR attributes. Coordinates,
+rows and frames are still independent. Callers can replace entries but
+cannot edit individual cell fields in place. The table holds no game
+references. It changes decoded observations only, leaving raw frame
+capture, terminal emulation and terminal selection unchanged.
+
+In js/nethack/livesnap-presentation.js, read the live display, message
+window, map window, clipping flag and bounds through the running game's
+wintty context. Use transport.pointer and storePointer for the message
+ring so pointer conversion and memory bounds checks are shared. A
+common row reader trims only trailing ASCII spaces for pending message
+spelling and visible message export. No change to save format, default
+options, dependencies, pristine C or the inherited contest-patched
+Darwin recorder.
+
+scripts/test-phase2-session.mjs covers attribute resets, row replacement,
+shared immutable cells and Unicode collisions. A temporary comparison
+with 71c6cee5 matched 11,192 frames including animations from 33 local
+recorder traces, plus 500 synthetic frames with all foreground choices,
+attribute changes, DEC graphics and supplementary characters. The TTY
+accessor changes also preserved 140 sampled export hashes on 28 of the
+traces. Local Node 25.6.0 workers with a 768 MiB old-space limit kept
+250 redraw observations after 250 warmups in each game. Heap growth
+between forced collections in that probe fell from 6315 to 4519 KiB
+in Base and 22457 to 6035 KiB in Quendor. Serialized observation hashes
+matched. Warm decoder timings varied and were slightly slower in a
+separate comparison. These figures do not establish process peak RSS,
+a speedup or any private judge result. The public result checked for
+137aeb7c was 81.6547/100, down from 92.2256 at bbab9a3c.
+
 ### Share LiveSnap blank-cell rules and narrow glyph attribute checks
 
 In workspace js/nethack/livesnap-presentation.js, blankCell identifies

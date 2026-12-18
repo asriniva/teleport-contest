@@ -77,17 +77,12 @@ function transferStatusOptions(env, display, writing, extensions) {
     }
 }
 
-function tty(env) {
-    const V=env.views, m=env.memory, addr=name=>env.requireGlobal(name);
-    const pointer=p=>Number(m.view.getBigUint64(p,true));
-    const id=m.view.getInt32(addr('WIN_MESSAGE'),true);
-    const window=V.record('struct WinDesc',pointer(addr('wins')+id*8));
-    const display=V.record('struct DisplayDesc',pointer(addr('ttyDisplay')));
-    return {window,display,pointer};
-}
+const tty=env=>env.start('wintty').environment.nativeContext;
+const messageWindowOf=t=>t.windowAt(t.WIN_MESSAGE);
+const rowText=row=>row.map(cell=>cell.ch).join('').replace(/ +$/,'');
 
 export function messageHistoryWriteSlot(env) {
-    return Number(tty(env).window.maxrow);
+    return Number(messageWindowOf(tty(env)).maxrow);
 }
 
 // g_pututf8 writes to the tty without updating the recorder's four-byte cell.
@@ -105,8 +100,8 @@ export function initialThreeLineClip(heroY) {
 }
 
 export function captureMapClip(env) {
-    if (env.memory.HEAPU8[env.requireGlobal('clipping')])
-        return Object.fromEntries(clipBounds.map(name => [name,env.memory.view.getInt32(env.requireGlobal(name),true)]));
+    const t=tty(env);
+    if (t.clipping) return Object.fromEntries(clipBounds.map(name=>[name,t[name]]));
 }
 
 export function restoreUtf8Shadow(env, bytes, cells) {
@@ -227,19 +222,19 @@ function transferHistoryFields(env,G,h,writing,turn) {
 }
 
 export function readHistory(env, extensions = {}, screen, turn = {mvl_change:0}) {
-    const G=env.globals, owner=nativeStateFor(env), {window:w,pointer,display}=tty(env);
+    const G=env.globals, owner=nativeStateFor(env), t=tty(env), w=messageWindowOf(t);
     const moves=owner.toplHistory.moves, capacity=Number(w.rows), cursor=Number(w.maxrow);
     function historyText(bytes, key, extension = snap.messageBytes) {
         const text=decodeNativeText(bytes);
         if(text.includes('\uFFFD') && historySpelling(env,G,text,extension,
-            key==='pendingMessage' && display.toplin && !w.cury ? screen?.cells[0].map(c=>c.ch).join('').replace(/ +$/,'') : null)!==bytes)
+            key==='pendingMessage' && t.ttyDisplay.toplin && !w.cury && screen ? rowText(screen.cells[0]) : null)!==bytes)
             (extensions[extension]??={})[key]=Array.from(bytes,ch=>ch.charCodeAt(0));
         return text;
     }
     const messages=[], data=Number(w.data);
     let oldest;
     for(let i=0;i<capacity;i++) {
-        const slot=(cursor+i)%capacity, addr=pointer(data+8*slot);
+        const slot=(cursor+i)%capacity, addr=env.transport.pointer(data+8*slot);
         if(!addr) continue;
         const move=moves[slot], text=historyText(env.memory.readString(addr),'messages:'+messages.length);
         if(text || move!==undefined){
@@ -276,9 +271,7 @@ function captureMapTty(env, G, display, window, firstGlyph, stride) {
     {
         const flags=G.iflags;
         const petAttr=flags.wc_hilite_pet ? ([0,2,0,0,4,0,0,1][flags.wc2_petattr]??0) : 0;
-        const view=env.memory.view, wins=env.requireGlobal('wins');
-        const id=view.getInt32(env.requireGlobal('WIN_MAP'),true);
-        const {offx,offy}=env.views.record('struct WinDesc',Number(view.getBigUint64(wins+id*8,true)));
+        const view=env.memory.view, t=tty(env), {offx,offy}=t.windowAt(t.WIN_MAP);
         const {clipx,clipy,clipxmax,clipymax}=viewport??{clipx:0,clipy:0,clipxmax:80,clipymax:21};
         const L=wintty, unicode=L.offset_struct_glyphinfo_gm+L.offset_struct_glyph_map_entry_u;
         const shadow=env.requireGlobal('nomux_buf'), size=env.ctypes.size('nomux_cell');
@@ -333,7 +326,7 @@ function transferDrawn(env,G,drawn,firstGlyph,stride){
 }
 
 export function readPresentation(env,history,screen) {
-    const G=env.globals,{display,window}=tty(env);
+    const G=env.globals, t=tty(env), display=t.ttyDisplay, window=messageWindowOf(t);
     const first=G.gg.gbuf[0][0].glyphinfo.address, stride=env.ctypes.size('gbuf_entry');
     const drawnGlyphs=[];
     transferDrawn(env,G,drawnGlyphs,first,stride);
@@ -341,7 +334,7 @@ export function readPresentation(env,history,screen) {
     if(history.pendingMessage)messageWindow.stagedMessages=[history.pendingMessage.text];
     if(display.toplin){
         messageWindow.currentMessages=screen?.cells?
-            [screen.cells.slice(0,Number(window.cury)+1).map(row=>row.map(cell=>cell.ch).join('').replace(/ +$/,'')).join('\n')]:
+            [screen.cells.slice(0,Number(window.cury)+1).map(rowText).join('\n')]:
             messageWindow.stagedMessages?.slice()??[];
         if(display.toplin===1 && messageWindow.currentMessages.length)messageWindow.requiresAcknowledgement=true;
     }
@@ -368,7 +361,7 @@ export function readPresentation(env,history,screen) {
         if(end)extensions[snap.inactiveRow]={bytes:Array.from(bytes.subarray(0,end))};
     }
     // Map row 20 and status row 0 share terminal row 21 in this layout.
-    if (i.wc2_statuslines===3 && !env.memory.HEAPU8[env.requireGlobal('clipping')]
+    if (i.wc2_statuslines===3 && !t.clipping
         && !(env.implicitOverlapRow && env.positionInputOffset?.()===0)) {
         const at=env.requireGlobal('nomux_buf')+overlapOffset;
         extensions[snap.overlapRow]={bytes:Array.from(env.memory.HEAPU8.subarray(at,at+320))};
@@ -409,7 +402,7 @@ export function transferDisplayFlags(env,i,presentation,writing){
 
 export function writePresentation(env, presentation, global, writeSlot, turn) {
     const G=env.globals, owner=nativeStateFor(env), m=env.memory;
-    const {window:w,display,pointer}=tty(env), h=global.history;
+    const t=tty(env), w=messageWindowOf(t), display=t.ttyDisplay, h=global.history;
     const {extensions:extra={}, messageWindow={}, statusTimeShown, displayOptions:d={}, drawnGlyphs:drawn}=presentation??{};
     if (Object.hasOwn(extra,snap.moreKey)) {
         const key=extra[snap.moreKey]?.key;
@@ -437,7 +430,7 @@ export function writePresentation(env, presentation, global, writeSlot, turn) {
     if(!Number.isSafeInteger(recall)||recall<0||recall>ring.length)throw Error('Invalid message recall offset');
     const storage=owner.toplHistory;
     for(let slot=0;slot<cap;slot++){
-        const at=Number(w.data)+8*slot,p=pointer(at);
+        const p=env.transport.pointer(Number(w.data)+8*slot);
         if(p)m.view.setUint8(p,0);
         // An imported empty string is still committed. Null means its move is unknown.
         storage.moves[slot]=undefined;
@@ -477,7 +470,7 @@ export function writePresentation(env, presentation, global, writeSlot, turn) {
         const slot=h.oldestAtNextWrite&&i===0?cursor:(cursor+cap-ring.length+i)%cap;
         const text=historyBytes(entry.text,'messages:'+i), bytes=text.length+1, addr=storage.slot(slot,bytes);
         m.writeString(addr,text);
-        m.view.setBigUint64(Number(w.data)+8*slot,BigInt(addr),true);
+        env.transport.storePointer(Number(w.data)+8*slot,addr);
         m.view.setInt16(Number(w.datlen)+2*slot,bytes,true);
         storage.moves[slot]=entry.move??null;
     }
@@ -529,8 +522,7 @@ export function writePresentation(env, presentation, global, writeSlot, turn) {
     }
     if (Object.hasOwn(extra,snap.statusHighlights))
         restoreStatusHighlights(env,G,extra[snap.statusHighlights]);
-    const id=m.view.getInt32(env.requireGlobal('WIN_MESSAGE'),true);
-    call('tty_clear_nhwindow',id);
+    call('tty_clear_nhwindow',t.WIN_MESSAGE);
     w.curx=w.cury=0n;
     if(lines.length){
         for(const run of visible.split(decRuns)){
