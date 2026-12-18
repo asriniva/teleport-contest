@@ -42,11 +42,30 @@ export function createSession(config, context) {
     return openSession(structuredClone(config), context);
 }
 
+// Keep the public methods outside the game scope. A caller can retain
+// any of them after close without keeping the game or its history alive.
+function sessionHandle(game) {
+    return {
+        step(key) {
+            if (!game) throw Error('NetHack session has ended');
+            return game.step(key);
+        },
+        exportLivesnap() {
+            return game ? game.exportLivesnap() : Promise.reject(Error('Livesnap requires a command boundary'));
+        },
+        close() {
+            game?.close();
+            game = undefined;
+        }
+    };
+}
+
 async function openSession(config, { storage } = {}, checkpoint, saved) {
     const profile = phase2RecordingProfile(config);
     // Observations use the shadow screen. Raw terminal output need not survive Undo.
-    let launch = await prepareRecorderLaunch(config, profile, DEFAULT_RECORDING_EPOCH, {stdout() {}});
-    let initialFiles = storage?.getItem(stateKey), baseline;
+    const launch = await prepareRecorderLaunch(config, profile, DEFAULT_RECORDING_EPOCH, {stdout() {}});
+    const initialFiles = storage?.getItem(stateKey);
+    let baseline;
     const historicalCommand = Symbol();
     let rebuildingScope = false;
     const waiting = new Error('Waiting for a key');
@@ -132,10 +151,10 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     }
     let extensionCalls = [], redoCalls, redoScope, redoRuntime;
     let moduleScope = {}, knownSelection, preparedModules, pendingModuleRestore, extensionIndex = 0;
-    let callbackHistory = createCallbackHistory();
+    const callbackHistory = createCallbackHistory();
     function lastCall(index = extensionIndex) { return extensionCalls[index - 1]; }
     const kinds = ['monster','object','artifact'];
-    let identities = saved?.global.extensions?.[snap.modules];
+    const identities = saved?.global.extensions?.[snap.modules];
     let savedTableSizes;
     if (saved?.enabledModules.length && kinds.every(kind => Array.isArray(identities?.[kind + 'Types'])))
         savedTableSizes = Object.fromEntries(kinds.map(kind => [kind, identities[kind + 'Types'].length]));
@@ -1044,9 +1063,9 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     const observation = await advance();
     return {
         observation,
-        session: {
+        session: sessionHandle({
             step(key) {
-                if (closed || phase === 'terminal') throw Error('NetHack session has ended');
+                if (phase === 'terminal') throw Error('NetHack session has ended');
                 if (typeof key !== 'string' || key.length !== 1) throw TypeError('Expected one key');
                 // Dismissing a post-cancel message can replay the same move.
                 if (phase === 'command') cancelled = false;
@@ -1157,7 +1176,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 return advance();
             },
             async exportLivesnap() {
-                if (closed || phase !== 'command') throw Error('Livesnap requires a command boundary');
+                if (phase !== 'command') throw Error('Livesnap requires a command boundary');
                 const point = current();
                 const previous = exportedPoints.get(point) ?? replayPoints.find(saved => saved.tip === point);
                 if (previous) return readPoint(previous);
@@ -1210,7 +1229,6 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 return readPoint(snapshot);
             },
             close() {
-                if (closed) return;
                 if (storage) {
                     const state = pendingSpaces.length ? pendingSpaces[0].files
                         : phase === 'command' || parked || !opened || nextKey !== keys.length
@@ -1218,22 +1236,9 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                     storage.setItem(stateKey, state);
                 }
                 closed = true;
-                invalidateRetry();
-                // A suspended map cursor can keep the native game alive through its completion callback.
-                delete waiting.travelCursor;
-                pendingSpaces.length = 0;
-                pendingPhase = discardedPrompt = undefined;
-                history.length = 0;
-                exportedPoints.clear();
-                replayPoints = [];
-                checkpoint = saved = config = identities = callbackHistory = undefined;
-                conductMarks.clear();
-                extensionCalls.length = 0;
-                alternateRuntime = redoRuntime = redoScope = redoCalls = parked = editorFrames = undefined;
+                alternateRuntime = redoRuntime = undefined;
                 discardRuntime();
-                moduleScope = knownSelection = preparedModules = pendingModuleRestore = launch = initialFiles = baseline = storage = files = retry = lastRead = checkedRead = undefined;
-                timeline = keys = '';
             }
-        }
+        })
     };
 }

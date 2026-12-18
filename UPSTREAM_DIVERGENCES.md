@@ -1,5 +1,44 @@
 ## Active Phase II profile and validation
 
+### Detach closed Undo and LiveSnap sessions from game state
+
+Workspace phase2-adapter.mjs creates the public session handle outside
+the private game closure. Its methods share one reference to the game
+which close releases after the original storage write and native runtime
+discard succeed. This replaces the individual clearing of history arrays,
+saved documents, cursor references, callback journals and related fields.
+Launch data and the callback journal can remain constant. A failed storage
+write still allows retry. Closed handles, including detached methods, keep
+the same synchronous step error, rejected export promise and idempotent
+close. No change to session defaults, tty capabilities, transport, shadow
+recording, terminal emulation, the portable save format, pristine C or
+the inherited contest recorder patches.
+
+Workspace scripts/test-phase2-undo.mjs covers a failed storage write
+after Undo, export before retry, repeated close and detached calls.
+A separate temporary probe retained seven closed Base and Quendor
+sessions and their methods, with one Quendor game live during the other
+six. The parent and change matched on a digest of observations, saves
+and storage writes. After forced collection the parent retained seven
+of seven recording profiles, wait errors, history arrays, conduct sets
+and checkpoint maps. All those weak references cleared with this change.
+Both versions released the seven native environments. This checks
+reachability through public handles. It does not promise immediate
+collection or lower peak memory during active play.
+
+The full Undo and LiveSnap suites, worked example, command retry,
+28 branch cases and 180 stress operations passed.
+
+Two temporary runs of 900 inputs each used forced rest in Base and
+Quendor. Thirty fresh imports matched observations and save contents.
+At 28 checkpoints, counted Undo by 30 and full Redo returned the expected
+screens, turn, empty event streams and exports. Five inherited contest-
+patched Darwin C recordings matched 5,402 observations with 60 additional
+navigation actions. The public data for 137aeb7c shows 81.655/100,
+up from 81.203 at 6e140c99 and down from 92.226 at bbab9a3c. Undo still
+passed 32/64 and LiveSnap 139/161. The cause of those private failures
+and the impact of this change on the judge remain unverified.
+
 ### Share token scanning across extension module requests
 
 Workspace js/vendor/es-module-lexer/lexer.js keeps the MIT-licensed

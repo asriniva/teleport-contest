@@ -577,6 +577,23 @@ for (const [redo, pending] of [[false, ''], [true, ''], [false, '#red'], [true, 
     assert.equal(writes, 1);
     assert.equal(Object.hasOwn(saved.files, path), redo);
 }
+{
+    let attempts = 0;
+    const storage = {getItem:()=>null, setItem() {
+        if (++attempts === 1) throw Error('storage unavailable');
+    }};
+    const {session:{step,close,exportLivesnap}} = await createSession(config,{storage});
+    const first = step(' ');
+    step('s');
+    restored(step(ctrlZ),first);
+    assert.throws(close,/storage unavailable/);
+    await exportLivesnap();
+    close();
+    close();
+    assert.equal(attempts,2);
+    assert.throws(()=>step('s'),/session has ended/);
+    await assert.rejects(exportLivesnap(),/command boundary/);
+}
 console.log('Verified that close publishes only the restored file state.');
 
 {
