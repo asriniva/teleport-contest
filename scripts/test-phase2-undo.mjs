@@ -363,6 +363,29 @@ for (const open of ['i','\x01','#inventory\n']) {
         assert.deepEqual(session.step('T'), first);
     } finally { await session.close(); }
 }
+// Identical expressions can carry different actions. Preserve both list orders.
+{
+    const record = structuredClone(baseRecord);
+    const rows = actions => actions.map(action => ({pattern:'silver ☾ marker', action}));
+    const rules = {
+        autopickupExceptions: rows(['always pick up', 'never pick up']),
+        messageRules: rows(['show', 'suppress repeats', 'hide', 'stop for acknowledgement'])
+    };
+    Object.assign(record.game.parts.global.gameplayFlags, rules);
+    const {session, observation} = await importLivesnap(record);
+    async function checkRules() {
+        const flags = (await session.exportLivesnap()).game.parts.global.gameplayFlags;
+        for (const [key, expected] of Object.entries(rules)) assert.deepEqual(flags[key], expected);
+    }
+    try {
+        await checkRules();
+        const end = session.step('s');
+        restored(session.step(ctrlZ), observation);
+        await checkRules();
+        restored(play(session, '#redo\n'), end);
+        await checkRules();
+    } finally { await session.close(); }
+}
 for (const redo of [false, true]) {
     const record = structuredClone(baseRecord);
     record.game.parts.global.gameplayFlags.messageRules = [{pattern:'anything to zap', action:'hide'}];

@@ -1,5 +1,31 @@
 ## Active Phase II profile and validation
 
+### Share LiveSnap rule mappings across Undo and fresh imports
+
+Workspace js/nethack/livesnap-options.js now uses transferRules for
+both directions of the message and autopickup lists. Each list has
+one mapping for its native head, type, release function, byte extension,
+action field and action names. The existing export traversal and reverse
+allocation on import keep row order. Export takes the magnitude of the
+native action code, including temporarily hidden message types. Native
+grab is a boolean. Import still checks for NUL and compiles each regex.
+No change to the wire format, options, dependencies, pristine upstream
+or inherited contest patches.
+
+scripts/test-phase2-undo.mjs checks duplicate patterns with all six
+actions after import, Undo and Redo. A separate Base and Quendor check
+also verified the intermediate search. The worked example, 28 branch
+cases and 176 revisits passed. The five inherited contest-patched Darwin
+C recordings matched 5,402 observations with 60 JS history actions and
+12 fresh imports. Against 2267789d, 136 observations and 30 sorted
+game part exports matched. Separate local screen probes passed 1,500
+history actions before the change and 750 across five alternate layouts
+afterward. The probes do not identify private failures. The last public
+grade seen was 81.64/100 on e95f2159, down from 84.53 on d192535d.
+Delta remains above the full-credit threshold.
+Undo including the new test, command retry, LiveSnap, menu options,
+command bindings and the runtime metadata inventory passed locally.
+
 ### Reuse native map columns during Undo and LiveSnap
 
 In workspace js/nethack/native/record-views.js, fixed inline
