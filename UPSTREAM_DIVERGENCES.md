@@ -1,5 +1,52 @@
 ## Active Phase II profile and validation
 
+### Share unchanged map descriptions between Undo commands
+
+In the workspace js/nethack/map-descriptions.js, captureMapDescriptions
+remembers which directory is shared with the last checkpoint. The first
+edit copies the directory and only the affected level's map. Further
+edits to shared levels copy each on first write. Forgetting a level
+removes its directory entry without copying any rows. Restoring a
+checkpoint reinstates its shared directory. Rows still change by
+replacement. This relies on all edits going through the map helpers.
+The last shared directory may remain until another capture or restore.
+
+The per-game landmark state now owns the drawing callback. Both
+js/nethack/native/wintty.js and js/nethack/livesnap-presentation.js
+skip it while that state is absent. Removed the forwarding function in
+js/nethack/window-system.js. The drawing rules, recorder shadow, raw
+terminal transport, wire format and launch defaults are unchanged.
+Regenerated docs/runtime-environment/runtime-metadata-inventory.json
+for the two moved declarations in window-system and one in presentation.
+This also updates the already stale lua-sandbox and status line numbers
+and the bindings/termcap checksum. No changes to those three sources.
+
+scripts/test-phase2-command-retry.mjs checks inactive map sharing and
+forgetting and recreating the active level across Undo and Redo.
+In a synthetic 40-level test with 50 rows per level, 250 edits and
+251 retained checkpoints, distinct level maps fell from 10,040 to 290
+and their entries from 502,000 to 14,500. All 502 restores matched the
+parent. A second model checked all 12 levels after each of 5,000 random
+operations including 493 restores. These counts do not measure judge
+memory use or speed. Parent and candidate hashes also matched over
+1,500 observations and 40 exports in Base and Quendor redraw histories.
+
+The full Undo, LiveSnap, command retry, extension, relaunch, permutation, window binding,
+terminal output, metadata inventory and worked example checks passed.
+The transport test used cached, hash-checked native C and the tu79
+snapshot's SDK probe. The main checkout's default cached probe had
+different baud constants and failed the SDK layout assertion. The SDK
+test passed with the matching snapshot. No production dependency changed.
+Eleven inherited contest-patched Darwin C traces matched 6,568
+observations with 170 additional history checks, including six new
+polymorph traces. Some generated inputs stopped at another form prompt,
+so only the recorded prefixes were compared. The pristine upstream
+tree and the separately patched recorder build are unchanged.
+
+Public 137aeb7c scored 81.6547 correctness, down from 92.2256 at
+bbab9a3c. Undo fell from 43 to 32 of 64 cases. LiveSnap scored 139
+of 161. The private causes and any effect of this revision are unknown.
+
 ### Restore Lua error handling after themed levels and share level conversions
 
 In workspace js/nethack/livesnap-import.js, loading a saved themed room

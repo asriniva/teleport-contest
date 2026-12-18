@@ -6,7 +6,6 @@ import layouts from '../wasm/tu-layouts.json' with {type:'json'};
 import { optionLines, conditionRows, transferChoices } from './livesnap-options.js';
 import { attrs, patternSpellings, savePattern, transferMenuOptions } from './livesnap-menu-options.js';
 import { transferSymbolOptions } from './livesnap-symbol-options.js';
-import { descriptionDrawing } from './map-descriptions.js';
 import { glyphRecord, glyphNumber } from './livesnap-glyph.js';
 import { DEC_TO_UNICODE } from '../dec-graphics.js';
 
@@ -285,7 +284,7 @@ function captureMapTty(env, G, display, window, firstGlyph, stride) {
                 && !(view.getUint8(at+2)!==petAttr && (view.getUint32(glyph+L.offset_struct_glyphinfo_gm+L.offset_struct_glyph_map_entry_glyphflags,true)&L.MG_PET))) continue;
             const [ch,fg,attr,decgfx]=env.memory.HEAPU8.subarray(at,at+size);
             if (blankCell(ch,fg,attr)) continue;
-            if (descriptionDrawing(env,x,y,glyph)?.ch!=null) continue;
+            if (env.landmarks?.draw(x,y,glyph)?.ch!=null) continue;
             cells.push({row,col,ch:ch||32,fg,attr,decgfx});
         }
     }

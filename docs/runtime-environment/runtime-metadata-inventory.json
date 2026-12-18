@@ -1192,7 +1192,7 @@
     },
     {
       "file": "js/nethack/livesnap-presentation.js",
-      "line": 133,
+      "line": 132,
       "name": "fields"
     },
     {
@@ -1207,7 +1207,7 @@
     },
     {
       "file": "js/nethack/lua-sandbox.js",
-      "line": 221,
+      "line": 235,
       "name": "globals"
     },
     {
@@ -1257,7 +1257,7 @@
     },
     {
       "file": "js/nethack/status.js",
-      "line": 21,
+      "line": 22,
       "name": "nativeSchema"
     },
     {
@@ -1287,12 +1287,12 @@
     },
     {
       "file": "js/nethack/window-system.js",
-      "line": 45,
+      "line": 44,
       "name": "primitive"
     },
     {
       "file": "js/nethack/window-system.js",
-      "line": 265,
+      "line": 263,
       "name": "types"
     },
     {
@@ -1739,7 +1739,7 @@
     },
     {
       "file": "js/nethack/bindings/termcap.js",
-      "sha256": "f2626089f348a574fe61452aeedfdf06db6b00d5edb6ed04e515279984df73ec"
+      "sha256": "6108458e87dc3e35a0c58fee335d1669e8a39a812ec532c02366855e8c8d9a00"
     },
     {
       "file": "js/nethack/bindings/timeout.js",

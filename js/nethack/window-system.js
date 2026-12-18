@@ -1,4 +1,3 @@
-import { descriptionDrawing } from './map-descriptions.js';
 import { createNativeWindowCallbacks } from './native/window-callbacks.js';
 import { nativeStateFor } from './native/state-bridge.js';
 import { createNativeRecordViews } from './native/record-views.js';
@@ -204,7 +203,6 @@ export function enableWindowSystem(environment, layouts, terminalOptions) {
                 return environment.transport.scoped(() => callWintty(t, L, 'tty_askname', saved));
             };
         },
-        mapDescriptionGlyph: (x,y,glyph) => descriptionDrawing(environment,x,y,glyph),
         showExtensionMenu: () => environment.showExtensionMenu?.(),
         nativeOwner: owner,
         moduleKey: environment,
