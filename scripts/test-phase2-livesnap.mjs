@@ -1338,6 +1338,26 @@ for (const [type, field] of [['dagger','enchantment'], ['wand of light','charges
             assert.equal((await s.exportLivesnap()).game.parts.global.history.messageRecallOffset, undefined);
         } finally { await s.close(); }
     }
+    // A committed empty string occupies a slot. The next unused slot wraps to the live line.
+    history.messages = [{text:''}, {text:'Newest.'}];
+    const {session:short} = await importLivesnap(record);
+    try {
+        const read = async () => (await short.exportLivesnap()).game.parts.global.history;
+        for (const offset of [1, 2]) {
+            await short.step('\x10');
+            assert.deepEqual(await read(), {...history, messageRecallOffset:offset});
+        }
+        const empty = await short.step('\x10');
+        assert.deepEqual(await read(), history);
+        await short.step('\x1a');
+        assert.deepEqual(await read(), {...history, messageRecallOffset:2});
+        let redo;
+        for (const key of '#redo\n') redo = await short.step(key);
+        assert.deepEqual(redo.screen, empty.screen);
+        assert.deepEqual(await read(), history);
+        const live = await short.step('\x10');
+        assert.equal(live.screen.cells[0].map(c=>c.ch).join('').trimEnd(), history.pendingMessage.text);
+    } finally { await short.close(); }
     history.messageRecallOffset = history.messages.length + 1;
     await assert.rejects(importLivesnap(record), /message recall offset/);
     history.messageRecallOffset = history.messages.length;

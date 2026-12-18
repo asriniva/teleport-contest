@@ -1,5 +1,31 @@
 ## Active Phase II profile and validation
 
+### Restore LiveSnap recall slots using the tty occupancy rule
+
+In workspace js/nethack/livesnap-presentation.js, clear the pointer and
+length tables together with the move list on import. Populate only the
+committed entries and use the same nonzero pointer test as tty Ctrl-P
+when exporting. Previously an unused slot could retain a pointer to
+a cleared string and export needed a second check against move metadata.
+An empty committed entry with unknown move still has a pointer. Preserve
+the full, partial and insurance checkpoint cursor positions. No change
+to the save format, launch defaults, input, display, recorder or native
+allocation policy. The initial short-history probe also passed before
+the change. No hidden failure has been attributed to this path.
+
+scripts/test-phase2-livesnap.mjs adds a short imported ring with an
+empty oldest entry and checks recall, Undo, Redo and the next live line.
+On Darwin with Node 25.6, Undo, LiveSnap, retry, inventory and the kit example
+passed. Movement and options probes on Base and Quendor matched 436
+previously saved states. Across 39 inherited contest-patched Darwin
+recorder traces, 12,297 observations and 170 navigation checks matched,
+as did 140 earlier JS export hashes with room key order normalized.
+The recorder builds patched f08b2abe3 sources separately from pristine
+16ff591. Local checks do not establish judge equivalence or timing.
+The public result dropped from 92.23 on bbab9a3c to 81.65 on 137aeb7c.
+Undo fell from 43 to 32 of 64 and LiveSnap passed 139 of 161.
+The private failure causes remain unresolved.
+
 ### Reuse the reserved Lua RNG stream during Undo and LiveSnap
 
 Workspace js/nethack/livesnap-state.js keeps one encoded ISAAC64 stream
