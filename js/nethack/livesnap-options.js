@@ -205,18 +205,17 @@ export function commandLookup(env, exclude = 0) {
 
 // Read one native node per key in list order. Empty slots and explicit
 // bindings to a command's original key are hidden by the changed-key menu.
-function visitBindings(env, visit, only) {
+function visitBindings(env, visit) {
     for (let node = env.globals.gc.Cmd.cmdbinds; node; node = node.next) {
         const byte = node.key;
-        if (only !== undefined && byte !== only) continue;
         const command = node.cmd;
-        const result = visit(node, byte, env.address(command), node.userbind, node.param, command && command.key !== byte);
-        if (only !== undefined) return result;
+        visit(node, byte, env.address(command), node.userbind, node.param, command && command.key !== byte);
     }
 }
 
 export function boundCommand(env, byte) {
-    return visitBindings(env, (at,key,command) => commandName(env,command), byte);
+    const node = env.views.record('struct Cmd_bind', env.invoke('cmdbind_get', byte));
+    if (node) return commandName(env, node.cmd);
 }
 
 // reset_commands saves walk, run and rush for each of eight directions.

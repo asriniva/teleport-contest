@@ -1,5 +1,23 @@
 ## Active Phase II profile and validation
 
+### Share the native command lookup on Undo
+
+Workspace js/nethack/commands.js exposes the existing port of cmdbind_get
+internally. In js/nethack/livesnap-options.js use it for single-key lookups
+when choosing Undo checkpoints and restoring Space. Keep the ordered list
+walk for full exports. A missing node still yields undefined and an empty
+binding yields null. No change to key semantics, the wire format or the
+inherited contest patches is intended.
+
+All 256 Base lookup results matched the previous code. Local randomized
+checks included 2,400 option transfers with Space toggles and layout
+changes and 2,000 private binding restores with the extended-command
+key restored separately. Base and Quendor passed 28 branch cases and
+180 mixed history operations. Five recordings from the inherited
+contest-patched Darwin C recorder (distinct from pristine upstream)
+matched for 5,402 observations plus 60 history actions. These
+checks do not establish hidden-case parity or judge performance.
+
 ### Use native extension identities across LiveSnap and Undo
 
 Workspace js/nethack/extension-game.js reads object, monster and

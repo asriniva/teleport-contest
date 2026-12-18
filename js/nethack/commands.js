@@ -29,7 +29,7 @@ export function enableCommands(environment, layouts) {
             )), 'layout'],
         ctypes
     });
-    group.expose(['cmdbind_add']);
+    group.expose(['cmdbind_add', 'cmdbind_get']);
     group.services.rm_mapseen = ledger => {
         forgetMapDescriptions(environment, 'level:' + ledger);
         return environment.resolve('rm_mapseen')(ledger);
