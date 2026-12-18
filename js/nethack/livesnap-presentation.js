@@ -5,7 +5,7 @@ import { readWishHistory, writeWishHistory } from './zap.js';
 import layouts from '../wasm/tu-layouts.json' with {type:'json'};
 import { optionLines, conditionRows, transferChoices } from './livesnap-options.js';
 import { attrs, patternSpellings, savePattern, transferMenuOptions } from './livesnap-menu-options.js';
-import { prepareSymbolSet, transferSymbolOptions } from './livesnap-symbol-options.js';
+import { transferSymbolOptions } from './livesnap-symbol-options.js';
 import { descriptionDrawing } from './map-descriptions.js';
 import { glyphRecord, glyphNumber } from './livesnap-glyph.js';
 import { DEC_TO_UNICODE } from '../dec-graphics.js';
@@ -350,9 +350,6 @@ export function readPresentation(env,history,screen) {
     transferDisplayFlags(env,i,displayOptions,mapWindow,false,extensions);
     const idx=G.gn.now_or_before_idx;
     const storedTime=G.flags.time?G.gb.blstats[idx][16].a.a_long:G.svm.moves;
-    const names=G.gs.symset;
-    if(names[0].name)displayOptions.primarySymbolSet=env.memory.readString(names[0].name);
-    if(names[1].name)displayOptions.rogueSymbolSet=env.memory.readString(names[1].name);
     transferSymbolOptions(env,displayOptions,false);
     const highlights=displayOptions.statusHighlightTurns && captureStatusHighlights(env);
     const power=G.gb.blstats[idx][layouts.botl.BL_ENE].rawval.a_int;
@@ -464,18 +461,7 @@ export function writePresentation(env, presentation, global, writeSlot, turn) {
     const call=env.invoke;
     const rogue=G.svd.dungeon_topology.d_rogue_level, uz=G.u.uz;
     const activeSet=Number(!!(rogue.dnum || rogue.dlevel) && uz.dnum===rogue.dnum && uz.dlevel===rogue.dlevel);
-    let symbolsChanged=false;
-    for(const [slot,name] of [d.primarySymbolSet,d.rogueSymbolSet].entries()){
-        if(!prepareSymbolSet(env,slot,name))continue;
-        if(name){
-            if(!call('load_symset',env.services.literal(name),slot))throw Error('Unknown symbol set '+name);
-        }else{
-            call('clear_symsetentry',slot,1);
-            call(slot?'init_rogue_symbols':'init_primary_symbols');
-        }
-        symbolsChanged=true;
-    }
-    if(transferSymbolOptions(env,d,true) || symbolsChanged || G.gc.currentgraphics!==activeSet){
+    if(transferSymbolOptions(env,d,true) || G.gc.currentgraphics!==activeSet){
         call('assign_graphics',activeSet);
         call('check_gold_symbol');
     }

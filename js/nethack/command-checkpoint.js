@@ -134,8 +134,10 @@ export function captureCommand(program) {
     const pages = memory.commandPages = { before, after, copies };
     const restoreStack = env.transport.captureStackChunks();
     const restoreStdio = program.stdio.commandCheckpoint();
+    // A later branch can replace the log with different bytes of the same length.
     const descriptors = [...filesystem.descriptors].map(([fd, stream]) =>
-        ({ fd, stream, position: stream.position, length: stream.node.bytes?.length }));
+        ({ fd, stream, position: stream.position,
+            rngBytes: stream.node.name === 'rng.log' && stream.node.bytes.length ? stream.node.bytes.slice() : null }));
     const cwd = filesystem.currentPath, restoreErrno = field(env.libc, 'errno');
     const restoreStylus = field(env, 'engravingStylusAllocation');
     const rc = env.undoOptionsFile, changedOptionsFile = env.changedOptionsFile;
@@ -213,24 +215,17 @@ export function captureCommand(program) {
         });
         restoreStdio();
         restoreErrno();
-        for (const { stream, position, length, rngBytes } of descriptors) {
+        for (const { stream, position, rngBytes } of descriptors) {
             stream.position = position;
             if (rngBytes) filesystem.restoreFileBytes(stream.node, rngBytes);
-            else if (stream.node.name === 'rng.log') stream.node.bytes = stream.node.bytes.subarray(0, length);
+            else if (stream.node.name === 'rng.log') stream.node.bytes = stream.node.bytes.subarray(0, 0);
         }
         // A pending editor belongs to the abandoned command.
         env.resumeMoreInput = env.resumeCountInput = env.resumeLineInput = env.resumePositionInput = undefined;
         return true;
     };
     restore.keepForRedo = () => {
-        // Even an empty saved read list means the output and RNG bytes are retained too.
-        if (retainedReads) return true;
-        if (descriptors.some(({stream, length, rngBytes}) => stream.node.name === 'rng.log'
-            && !rngBytes && stream.node.bytes.length < length) || !restoreStdio.keepForRedo()) return false;
-        for (const entry of descriptors) {
-            if (entry.length && entry.stream.node.name === 'rng.log') entry.rngBytes ??= entry.stream.node.bytes.slice(0, entry.length);
-        }
-        if (luaReads[readCount - 1] === lastRead) retainedReads = luaReads.slice(0, readCount);
+        if (luaReads[readCount - 1] === lastRead) retainedReads ??= luaReads.slice(0, readCount);
         return true;
     };
     return restore;

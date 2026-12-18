@@ -1,5 +1,42 @@
 ## Active Phase II profile and validation
 
+### Preserve checkpoint output across equal-length branches
+
+Workspace js/nethack/command-checkpoint.js now copies a nonempty rng.log
+at capture and restores those bytes with the descriptor position.
+js/c-runtime/stdio.js saves the lists of buffered output chunks alongside
+the input and file state. Previously, delayed retention after AB, rewind
+to A and a write of X saved AX for both streams. Length alone could
+not distinguish those branches. scripts/test-phase2-command-retry.mjs
+now checks delayed and immediate retention together. The isolated
+delayed case failed on the parent and passed after the change.
+The private keepForRedo hook still retains matching Lua reads on demand.
+Nonempty logs and buffered output can cost more memory at capture.
+The adapter drains RNG output at input boundaries and routes stdout
+to a sink. Host writes cannot be undone.
+
+Workspace js/nethack/livesnap-symbol-options.js transfers both named
+sets before applying byte overrides, including the six fallback slots.
+This replaces the separate export assignments and import loop in
+js/nethack/livesnap-presentation.js. js/nethack/livesnap-custom-glyphs.js
+shares the checked load_symset call with named set restoration.
+The portable format, active graphics selection, terminal capabilities,
+transport, shadow screen, emulation and launch defaults are unchanged.
+No changes to pristine C or inherited contest patches. Comparisons use
+the inherited contest-patched Darwin recorder build.
+
+The final Undo, LiveSnap, symbol options, command retry and worked
+example runs passed, along with 28 branch cases and 180 stress operations.
+Five recorder traces matched 5,402 observations with 60 extra navigation
+actions and 12 imports. Another 25 matched 21,119 observations including
+screens, RNG and animations. After other suites finished, paired 250-move
+benchmarks gave capture p95 of 2.53 and 2.62 ms on the parent, 2.37 and
+2.42 ms here. Counted Undo p95 was 1.79 and 1.78 ms versus 1.75 and
+1.76 ms. First branch took 5.77 and 5.72 ms versus 5.79 and 6.07 ms.
+Capture varied substantially under concurrent load. Private cases,
+judge performance and the cause of the public drop to 81.20 at
+6e140c99 remain unverified.
+
 ### Resume extended map commands after cursor input
 
 Workspace js/nethack/commands.js matches an interrupted cursor against

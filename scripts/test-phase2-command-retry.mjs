@@ -321,11 +321,17 @@ assert.equal(io.fgetc(io.stdin), 65);
 assert.equal(io.ungetc(66, io.stdin), 66);
 append('B');
 const second=contents(), restoreSecond=captureCommand(program);
+// Delay retention until another branch has written the same byte count.
+const delayedOutput = captureCommand(program);
 restoreSecond.keepForRedo();
 assert.ok(restoreFirst());
 assert.equal(io.fgetc(io.stdin), 65);
 assert.deepEqual(contents(),first);
 assert.ok(restoreSecond.keepForRedo());
+append('X');
+assert.ok(delayedOutput.keepForRedo());
+assert.ok(delayedOutput());
+assert.deepEqual(contents(),second);
 append('X');
 assert.ok(restoreSecond());
 assert.equal(io.fgetc(io.stdin), 66);
