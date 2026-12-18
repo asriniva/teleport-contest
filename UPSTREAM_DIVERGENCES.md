@@ -1,5 +1,49 @@
 ## Active Phase II profile and validation
 
+### Share scalar accessors across option and command rows during Undo relaunch
+
+Workspace js/nethack/options.js and js/nethack/commands.js select the
+existing directRecord path for allopt_t and ext_func_tab. Both tables have
+fixed addressable scalar fields, including function pointers, and no
+bitfields. Use the measured address once per cached cell. Its type shares
+getters and setters which read current memory. Option mark and parser
+checks now read setwhere, opttyp and has_handler through this table.
+Window option membership uses the binding's wc_Opt size and wc_name
+accessor when building the same per-game name sets. The packed boolean
+scan remains unchanged. Revisit direct access if these records acquire
+bitfields or dynamic service addresses. No changes to key bindings,
+configuration defaults, callback ABI, save format, display, transport,
+terminal recording, dependencies or C.
+
+On Darwin Node 25.6, scratch instrumentation matched 189,867 option
+and 18,900 command field reads including checks after writes against
+the previous services. Base and Quendor detours with six counted
+rewinds apiece matched the parent observation and export digests.
+Across 18 launches, 96,546 table wrappers now used shared accessors.
+For five warm Quendor sessions kept open concurrently, forced collections
+showed 3,086 KiB less incremental JS heap in total than 96f06919. Total
+allocation varied. No peak memory or judge timing gain is established.
+
+A 120-move Quendor route with 30 branches matched the observation digest
+and 52 saves by value against bbab9a3c after checking the Undo conduct
+counter separately. A single-session run including saves in the digest
+matched 96f06919. Peak RSS in that run reached 1,065 MiB here, 1,045
+on 96f06919 and 1,130 on bbab9a3c. All exceed the Linux judge's 1 GiB
+limit on this Darwin test. The older public score of 92.23 on bbab9a3c
+fell to 81.72 on 6e05328f. Undo fell from 43 to 31 of 64. LiveSnap passed
+139 of 161. Private failure causes and Linux performance remain unknown.
+
+The Undo, LiveSnap, command retry, command binding, native command,
+menu, symbol, inventory and worked example checks passed. Option-change histories
+matched 218 previous snapshots. Scratch branch tests on 34 inherited
+contest-patched Darwin traces took 453 detours, undid each and resumed
+the recorded route. All 6,895 recorded observations matched, including
+RNG, screens and animations. The 616 save comparisons used uninterrupted
+JS as the control with the branch counter checked independently.
+Five further trace runs matched 5,402 observations and 60 navigation
+checks. The recorder uses patched f08b2abe3 sources separately from
+the pristine 16ff591 checkout.
+
 ### Reuse the active display stack frame for native tty glyphs
 
 Workspace js/nethack/window-system.js calls the original native
