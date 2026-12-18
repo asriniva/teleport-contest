@@ -5,6 +5,36 @@ import { Terminfo } from '../js/libraries/terminfo/index.js';
 import { createSession, importLivesnap } from '../phase2-adapter.mjs';
 
 const base=JSON.parse(await readFile(new URL('../phase2/example/base.livesnap.json',import.meta.url)));
+// A reload must rebuild the glyph map before menus or a redraw expose it.
+async function checkGlyphToggle(session, edit, field, enabled) {
+    const keys='#optionsfull\n:'+edit+'\n\n\x1b'+(edit==='color'?' \x1b\x1b':'');
+    let copy;
+    try {
+        let tip;
+        for (const key of keys) tip=await session.step(key);
+        const save=await session.exportLivesnap();
+        assert.equal(save.game.parts.presentation.displayOptions[field]??true,enabled);
+        const loaded=await importLivesnap(save);
+        copy=loaded.session;
+        assert.deepEqual(loaded.observation.screen,tip.screen);
+        for (const key of keys+'\x1a#redo\ns\x12')
+            assert.deepEqual(await copy.step(key),await session.step(key));
+        assert.deepEqual(await copy.exportLivesnap(),await session.exportLivesnap());
+    } finally { await copy?.close(); await session.close(); }
+}
+
+for (const edit of ['customcolors','color']) {
+    const record=JSON.parse(await readFile(new URL('../phase2/example/quendor.livesnap.json',import.meta.url)));
+    await checkGlyphToggle((await importLivesnap(record)).session,edit,'customColors',false);
+}
+for (const set of ['Enhanced1','Enhanced2']) for (const disabled of [false,true]) {
+    const {session}=await createSession({...base.config,seed:5068,
+        nethackrc:'OPTIONS=name:wizard,role:Wizard,race:human,gender:male,align:neutral,playmode:debug\n'
+            +'OPTIONS=!autopickup,!legacy,!tutorial,symset:'+set+'\nOPTIONS=color'+(disabled?',!customsymbols':'')+'\n'});
+    await session.step(' ');
+    await checkGlyphToggle(session,'customsymbols','customSymbols',disabled);
+}
+
 // Preserve explicit false values alongside flags whose default is false.
 {
     const options='!status_updates,!color,!use_inverse,!customcolors,!customsymbols,!menu_overlay,hilite_pet,hilite_pile,hitpointbar';

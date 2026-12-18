@@ -10,7 +10,7 @@ import { installMapDescriptions } from './map-descriptions.js';
 import { refId, defs, signed64, writeList, snap, onMap, distinct, ruleset, scalars, invalid, sameJson, enumIndex, writeRng, reservedLuaStream, nativeLevel, invalidState } from './livesnap-state.js';
 import { rect, roomFields, stairFields, writeLevelFeatures, transferMap } from './livesnap-level.js';
 import { transferHero } from './livesnap-hero.js';
-import { initialThreeLineClip, restoreUtf8Shadow, writeDisplayFlags, writePresentation } from './livesnap-presentation.js';
+import { initialThreeLineClip, restoreUtf8Shadow, transferDisplayFlags, writePresentation } from './livesnap-presentation.js';
 import { menuToggles, writeCrashOptions, wizardOptionFields, writeOptions, mapOptionFields } from './livesnap-options.js';
 import { writeContext } from './livesnap-context.js';
 import { transferPlayer, transferWorld } from './livesnap-world.js';
@@ -568,7 +568,7 @@ export function restoreLivesnap(program,saved,record,resumeModuleLoad=false) {
     writeOptions(env,gameplayFlags,ext);
     const flags=G.iflags;
     env.memory.HEAPU8[env.requireGlobal('options.undo')]=Number(record.settings.historyEnabled);
-    writeDisplayFlags(env,flags,saved.presentation);
+    transferDisplayFlags(env,flags,saved.presentation,true);
     const {toggles,messages,parsed,display}=menuToggles(env,global), map=ext[snap.mapOptions];
     if (toggles || map) {
         const options=G.go;

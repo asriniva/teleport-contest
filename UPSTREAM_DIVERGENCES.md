@@ -1,5 +1,29 @@
 ## Active Phase II profile and validation
 
+### Rebuild custom glyphs when restoring display options
+
+In js/nethack/livesnap-presentation.js, transferDisplayFlags now takes
+the presentation record in both directions. js/nethack/livesnap-import.js
+uses it directly. If restoring customcolors or customsymbols changes
+the startup setting, invoke the corresponding native reset before
+restoring the tty, in options.c order. Previously the flags could
+disagree with the glyph map. A Quendor load retained unwanted colors
+and Enhanced1 and Enhanced2 lost wall characters. The presentation
+module also shares the botl and wintty layout references.
+No new save fields, launch defaults, changes to pristine C or changes
+to the inherited contest-patched Darwin recorder.
+
+scripts/test-phase2-livesnap-symbol-options.mjs checks Quendor color
+and customcolors edits and both directions of customsymbols in the two
+Enhanced sets. It compares the loaded screen, subsequent menu input,
+Undo, Redo, search, redraw and re-export with uninterrupted play.
+The Quendor screen comparison failed on the parent and passes here.
+Local probes also passed all twelve combinations of those two Enhanced
+sets and DECgraphics, both custom options and both initial states.
+Five inherited recorder traces matched 5,402 observations and 60
+navigation checks. This covers option restoration at command boundaries.
+It does not establish parity for every symbol set or private workload.
+
 ### Reduce allocation during Undo workloads and share branch lookup
 
 In workspace js/nethack/native/record-views.js, the normalizer for

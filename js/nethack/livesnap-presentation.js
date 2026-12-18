@@ -10,6 +10,7 @@ import { descriptionDrawing } from './map-descriptions.js';
 import { glyphRecord, glyphNumber } from './livesnap-glyph.js';
 import { DEC_TO_UNICODE } from '../dec-graphics.js';
 
+const {botl,wintty}=layouts;
 const decBytes=new Map(Object.entries(DEC_TO_UNICODE).map(([byte,glyph])=>[glyph,byte]));
 const decRuns=new RegExp('(['+[...decBytes.keys()].join('')+']+)','u');
 const displayFlags=`useColor:!wc_color useInverse:!wc_inverse customColors:!customcolors customSymbols:!customsymbols
@@ -27,7 +28,7 @@ function transferStatusOptions(env, display, writing, extensions) {
     else if(gc.condmenu_sortorder)display.statusConditionSort='ranking';
     const enabled=[];
     let changed=false;
-    for(const [n,row] of conditionRows(env,layouts.botl).entries()){
+    for(const [n,row] of conditionRows(env,botl).entries()){
         const key=env.memory.readString(row.useroption);
         if(writing){
             const chosen=display.statusConditions?display.statusConditions.includes(key):!!row.opt;
@@ -70,7 +71,7 @@ function transferStatusOptions(env, display, writing, extensions) {
             let index=0;
             for(const field of G.gb.blstats[0])
                 for(let r=field.thresholds;r;r=r.next,index++)
-                    if(r.behavior===layouts.botl.BL_TH_TEXTMATCH && ambiguousText.test(rules[index]))
+                    if(r.behavior===botl.BL_TH_TEXTMATCH && ambiguousText.test(rules[index]))
                         (extensions[snap.statusLiterals]??={indices:[]}).indices.push(index);
         }
     }
@@ -92,7 +93,7 @@ export function messageHistoryWriteSlot(env) {
 // g_pututf8 writes to the tty without updating the recorder's four-byte cell.
 export function captureUtf8Shadow(env) {
     const G = env.globals;
-    if (G.gs.symset[G.gc.currentgraphics].handling !== layouts.wintty.H_UTF8) return;
+    if (G.gs.symset[G.gc.currentgraphics].handling !== wintty.H_UTF8) return;
     const at = env.requireGlobal('nomux_buf');
     return env.memory.HEAPU8.slice(at, at + 24 * 80 * 4);
 }
@@ -125,20 +126,20 @@ const overlapOffset=21*80*4;
 // A redraw can also select a different percentage rule after a temporary one.
 function retainSelection(field, unselected) {
     for (let r=field.thresholds;r;r=r.next)
-        if (r.behavior!==layouts.botl.BL_TH_UPDOWN) return unselected || !!field.thresholds.next;
+        if (r.behavior!==botl.BL_TH_UPDOWN) return unselected || !!field.thresholds.next;
     return false;
 }
 
 function captureStatusHighlights(env) {
     const gb=env.globals.gb, fields=[];
-    for (let index=0;index<layouts.botl.MAXBLSTATS;index++) {
+    for (let index=0;index<botl.MAXBLSTATS;index++) {
         const field=gb.blstats[0][index], rule=field.hilite_rule;
-        const temporary=rule && rule.behavior===layouts.botl.BL_TH_UPDOWN;
+        const temporary=rule && rule.behavior===botl.BL_TH_UPDOWN;
         if (temporary || retainSelection(field,!rule)) {
             // The parser uses LT_VALUE for rules without a comparison, the menu leaves zero.
-            const relation=rule && (rule.behavior===layouts.botl.BL_TH_ALWAYS_HILITE
-                || rule.behavior===layouts.botl.BL_TH_CRITICALHP) ? layouts.botl.LT_VALUE : rule?.rel ?? null;
-            fields.push({index, relation, color:rule ? rule.coloridx : layouts.botl.NO_COLOR,
+            const relation=rule && (rule.behavior===botl.BL_TH_ALWAYS_HILITE
+                || rule.behavior===botl.BL_TH_CRITICALHP) ? botl.LT_VALUE : rule?.rel ?? null;
+            fields.push({index, relation, color:rule ? rule.coloridx : botl.NO_COLOR,
                 ...!temporary && {behavior:rule ? rule.behavior : null}, time:String(field.time), changed:field.chg});
         }
     }
@@ -147,20 +148,20 @@ function captureStatusHighlights(env) {
 
 function restoreStatusHighlights(env,G,saved) {
     const gb=G.gb, current=gb.blstats[G.gn.now_or_before_idx], update=env.resolve('tty_status_update');
-    if (!signed64(saved?.moves) || !Array.isArray(saved.fields) || !saved.fields.length || saved.fields.length>layouts.botl.MAXBLSTATS)
+    if (!signed64(saved?.moves) || !Array.isArray(saved.fields) || !saved.fields.length || saved.fields.length>botl.MAXBLSTATS)
         invalidState('status highlight timers');
     gb.bl_hilite_moves=BigInt(saved.moves);
     let previous=-1;
-    for (const {index,relation,color,time,changed,behavior=layouts.botl.BL_TH_UPDOWN} of saved.fields) {
-        if (!Number.isInteger(index) || index<=previous || index>=layouts.botl.MAXBLSTATS || !signed64(time) || (changed!==0 && changed!==1))
+    for (const {index,relation,color,time,changed,behavior=botl.BL_TH_UPDOWN} of saved.fields) {
+        if (!Number.isInteger(index) || index<=previous || index>=botl.MAXBLSTATS || !signed64(time) || (changed!==0 && changed!==1))
             invalidState('status highlight field');
         previous=index;
         const source=gb.blstats[0][index];
-        if (behavior!==layouts.botl.BL_TH_UPDOWN && !retainSelection(source,behavior===null)) throw Error('Unexpected status highlight selection');
+        if (behavior!==botl.BL_TH_UPDOWN && !retainSelection(source,behavior===null)) throw Error('Unexpected status highlight selection');
         let rule=source.thresholds;
         while (rule && !(rule.behavior===behavior && rule.rel===relation && rule.coloridx===color))
             rule=rule.next;
-        if (!rule && !(behavior===null && relation===null && color===layouts.botl.NO_COLOR))
+        if (!rule && !(behavior===null && relation===null && color===botl.NO_COLOR))
             throw Error('Missing status highlight rule');
         for (const bank of [0,1]) {
             const field=gb.blstats[bank][index];
@@ -172,7 +173,7 @@ function restoreStatusHighlights(env,G,saved) {
         if (!G.gv.valset[index]) env.invoke('anything_to_s', field.val,field.a.address,field.anytype);
         update(index,field.val,0,field.percent_value,color,0);
     }
-    update(layouts.botl.BL_FLUSH,0,0,0,0,0);
+    update(botl.BL_FLUSH,0,0,0,0,0);
 }
 
 // allmain copies the byte-limited plname into the greeting and first log entry.
@@ -265,8 +266,8 @@ export function readHistory(env, extensions = {}, screen, turn = {mvl_change:0})
 function captureMapTty(env, G, display, window, firstGlyph, stride) {
     let viewport=captureMapClip(env);
     const cells=[];
-    const utf8=G.gs.symset[G.gc.currentgraphics].handling===layouts.wintty.H_UTF8 &&
-        (G.tty_procs.wincap2 & BigInt(layouts.wintty.WC2_U_UTF8STR));
+    const utf8=G.gs.symset[G.gc.currentgraphics].handling===wintty.H_UTF8 &&
+        (G.tty_procs.wincap2 & BigInt(wintty.WC2_U_UTF8STR));
     {
         const flags=G.iflags;
         const petAttr=flags.wc_hilite_pet ? ([0,2,0,0,4,0,0,1][flags.wc2_petattr]??0) : 0;
@@ -274,7 +275,7 @@ function captureMapTty(env, G, display, window, firstGlyph, stride) {
         const id=view.getInt32(env.requireGlobal('WIN_MAP'),true);
         const {offx,offy}=env.views.record('struct WinDesc',Number(view.getBigUint64(wins+id*8,true)));
         const {clipx,clipy,clipxmax,clipymax}=viewport??{clipx:0,clipy:0,clipxmax:80,clipymax:21};
-        const L=layouts.wintty, unicode=L.offset_struct_glyphinfo_gm+L.offset_struct_glyph_map_entry_u;
+        const L=wintty, unicode=L.offset_struct_glyphinfo_gm+L.offset_struct_glyph_map_entry_u;
         const shadow=env.requireGlobal('nomux_buf'), size=env.ctypes.size('nomux_cell');
         const messageBottom=display.toplin ? Number(window.cury) : -1;
         for(let y=clipy;y<clipymax;y++)for(let x=clipx+1;x<clipxmax;x++){
@@ -347,12 +348,12 @@ export function readPresentation(env,history,screen) {
     const capacity=Number(window.rows), cursor=Number(window.maxrow);
     if (history.messages.length===capacity && cursor!==1%capacity)
         extensions[snap.recall]={messagesUntilWrap:(capacity-cursor)%capacity};
-    transferDisplayFlags(env,i,displayOptions,mapWindow,false,extensions);
+    transferDisplayFlags(env,i,{displayOptions,mapWindow,extensions},false);
     const idx=G.gn.now_or_before_idx;
     const storedTime=G.flags.time?G.gb.blstats[idx][16].a.a_long:G.svm.moves;
     transferSymbolOptions(env,displayOptions,false);
     const highlights=displayOptions.statusHighlightTurns && captureStatusHighlights(env);
-    const power=G.gb.blstats[idx][layouts.botl.BL_ENE].rawval.a_int;
+    const power=G.gb.blstats[idx][botl.BL_ENE].rawval.a_int;
     const mapTty=captureMapTty(env,G,display,window,first,stride);
     if (!display.toplin) {
         const at=env.requireGlobal('nomux_buf'), bytes=env.memory.HEAPU8.subarray(at,at+80*4);
@@ -369,7 +370,7 @@ export function readPresentation(env,history,screen) {
     }
     if (mapTty) extensions[snap.ttyMap]=mapTty;
     if (highlights) extensions[snap.statusHighlights]=highlights;
-    const gold=G.gb.blstats[idx][layouts.botl.BL_GOLD].rawval.a_long;
+    const gold=G.gb.blstats[idx][botl.BL_GOLD].rawval.a_long;
     if (gold!==env.invoke('money_cnt', G.gi.invent?.address??0)) extensions[snap.displayedGold]={current:String(gold)};
     if (power!==G.u.uen) extensions[snap.displayedPower]={current:power};
     return {format:'nethack-livesnap-presentation-1',schemaVersion:1,partId:'presentation',
@@ -378,13 +379,13 @@ export function readPresentation(env,history,screen) {
         ...Object.keys(mapWindow).length&&{mapWindow},...storedTime!==G.svm.moves&&{statusTimeShown:String(storedTime)}};
 }
 
-// Restore display preferences before identifying changes made through the options menu.
-export function writeDisplayFlags(env,i,presentation) {
-    transferDisplayFlags(env,i,presentation?.displayOptions??{},presentation?.mapWindow??{},true,presentation?.extensions??{});
-}
-
-function transferDisplayFlags(env,i,d,map,writing,extensions){
+export function transferDisplayFlags(env,i,presentation,writing){
+    const {displayOptions:d={}, mapWindow:map={}, extensions={}}=presentation??{};
+    const {customcolors,customsymbols}=i;
     scalars(i,d,displayFlags,writing);
+    // The launch glyph map can still hold overrides from the original configuration.
+    if(i.customcolors!==customcolors)env.invoke('reset_customcolors');
+    if(i.customsymbols!==customsymbols)env.invoke('reset_customsymbols');
     scalars(i,map,mapFlags,writing);
     transferChoices(writing,displayProperties,d,[
         [i,'persistentInventoryMode','perminv_mode',[0,1,2,5,6,8]],
@@ -508,7 +509,7 @@ export function writePresentation(env, presentation, global, writeSlot, turn) {
     call('flush_screen',1);
     // A redraw can rotate the status buffers without calculating the percentage twice.
     const stats=G.gb.blstats;
-    for(const index of [layouts.botl.BL_HP,layouts.botl.BL_ENE,layouts.botl.BL_EXP]){
+    for(const index of [botl.BL_HP,botl.BL_ENE,botl.BL_EXP]){
         const a=stats[0][index], b=stats[1][index];
         a.percent_value=b.percent_value=a.percent_value || b.percent_value;
     }
