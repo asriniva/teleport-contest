@@ -41,19 +41,10 @@ function restoreHeapRange(memory, start, pages) {
     }
 }
 
-function copyRngState(state, env, restore) {
-    const cache = env.commandBatches ??= new WeakMap();
+function copyRngState(state) {
     const rnglist = state.rnglist.map(stream => {
-        const rng = stream.rng_state;
-        // Only the live side is a key. Between ISAAC refills only n changes.
-        let batch = cache.get(rng);
-        if (batch?.c === rng.c) batch = {...batch, n:rng.n};
-        else {
-            batch = {...rng, m:rng.m.slice(), r:rng.r.slice()};
-            if (restore) cache.set(batch, rng);
-            else cache.set(rng, batch);
-        }
-        return {...stream, rng_state:batch};
+        stream.rng_state.shared = true;
+        return {...stream, rng_state:{...stream.rng_state}};
     });
     return {...state, rnglist};
 }
@@ -122,7 +113,7 @@ export function captureCommand(program) {
     const { live } = previous && !previous.added.size && !previous.resized.size
         ? previous : trackAllocations(memory);
     const restoreFree = field(memory, 'available', ranges => ranges.map(range => ({ ...range })));
-    const rng = env.state('rnd'), randomState = copyRngState(rng, env);
+    const rng = env.state('rnd'), randomState = copyRngState(rng);
     // pline appends a fresh object per event. A shared event identifies its whole
     // prefix, even after branching. Worm slots can change independently.
     const arrays = [owner.chronicle, worms.wheads, worms.wtails, worms.growtimeValues];
@@ -204,7 +195,7 @@ export function captureCommand(program) {
             trackAllocations(memory, live);
         }
         restoreFree();
-        Object.assign(rng, copyRngState(randomState, env, true));
+        Object.assign(rng, copyRngState(randomState));
         owner.chronicle.length = copies[0].length;
         arrays.forEach((array, i) => {
             const saved = copies[i];

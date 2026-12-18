@@ -182,7 +182,6 @@ export function readRng(environment, seed) {
 }
 
 export function writeRng(environment, saved) {
-    environment.commandBatches = undefined;
     environment.boundaryReseeding = saved.boundaryReseeding;
     for (const [i, stream] of [saved.core, saved.display].entries()) {
         const ctx = environment.state('rnd').rnglist[i].rng_state;
@@ -191,10 +190,9 @@ export function writeRng(environment, saved) {
         ctx.b = word(stream.lastResult);
         ctx.c = word(stream.counter);
         ctx.n = stream.remaining;
-        for (let j=0;j<256;j++) {
-            ctx.m[j]=word(stream.memory[j]);
-            ctx.r[j]=word(stream.results[j]);
-        }
+        ctx.m = stream.memory.map(word);
+        ctx.r = stream.results.map(word);
+        ctx.shared = false;
     }
 }
 

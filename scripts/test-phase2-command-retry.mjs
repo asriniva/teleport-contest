@@ -4,6 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {withCEnvironment} from '../js/c-runtime/context.js';
 import {tele_trap} from '../js/ported/teleport.js';
 import {nativeStateFor} from '../js/nethack/native/state-bridge.js';
+import {isaac64_reseed} from '../js/isaac64.js';
 import {captureCommand} from '../js/nethack/command-checkpoint.js';
 import {captureMapDescriptions, forgetMapDescriptions, getMapDescription, setMapDescription} from '../js/nethack/map-descriptions.js';
 import {exportLivesnap} from '../js/nethack/livesnap-export.js';
@@ -169,16 +170,22 @@ assert.ok(beforeItemCommands());
 // Loading a different batch with the same counter must invalidate the saved words.
 {
     const seed = record.config.seed, changed = readRng(env,seed);
-    const core = env.state('rnd').rnglist[0].rng_state;
-    const batch = env.commandBatches.get(core);
-    assert.notEqual(batch.m,core.m);
-    assert.notEqual(batch.r,core.r);
-    captureCommand(program);
-    assert.equal(env.commandBatches.get(core),batch);
+    const core = () => env.state('rnd').rnglist[0].rng_state;
+    const {m,r} = core();
+    const retry = captureCommand(program);
+    isaac64_reseed(core(), Uint8Array.of(1,2,3));
+    assert.notEqual(core().m,m);
+    assert.notEqual(core().r,r);
+    assert.ok(retry());
+    assert.equal(core().m,m);
+    assert.equal(core().r,r);
+    assert.deepEqual(readRng(env,seed),changed);
     for (const stream of [changed.core,changed.display])
         for (const words of [stream.memory,stream.results])
             [words[0],words[1]] = [words[1],words[0]];
     writeRng(env,changed);
+    assert.notEqual(core().m,m);
+    assert.notEqual(core().r,r);
     const loaded = captureCommand(program), expected = draw();
     assert.ok(beforeItemCommands());
     assert.deepEqual(draw(),expectedDraws);

@@ -1,5 +1,41 @@
 ## Active Phase II profile and validation
 
+### Share ISAAC arrays across Undo restores until the next write
+
+Workspace js/nethack/command-checkpoint.js copies both random stream
+cursors and marks their arrays shared at capture and restore. This retires
+the per-environment batch cache. Workspace js/isaac64.js copies shared
+arrays before a refill or reseed writes to them. Workspace
+js/nethack/livesnap-state.js installs fresh arrays on import, including
+when the saved counter matches a retained batch. The wire format, PRNG
+sequence, defaults, transport and recorder settings are unchanged. Future
+direct writers to either array must also detach or replace it first.
+No change to pristine C or the inherited contest recorder patches.
+
+Workspace scripts/test-phase2-command-retry.mjs checks array identity on
+restore, isolation on reseed and import, and repeated 600-draw sequences
+for core and display. A separate Base probe counted distinct live arrays
+before and after 100 restores of one checkpoint. The parent used 404
+and this change used four. This measures allocation reuse only.
+
+The worked example, command retry, 28 branch cases and two temporary
+900-input forced-rest runs passed. The latter checked 30 fresh imports
+and 28 pairs of counted Undo and Redo across Base and Quendor. Five
+inherited contest-patched Darwin C recordings matched 5,402 observations
+with 60 extra navigation actions.
+
+Eight further recordings from the same patched recorder matched 1,094
+observations with 270 extra navigation actions. Both variants passed
+180 combined stress operations and repeated 24-move navigation checks
+with counts and time-advancing commands.
+
+The public grade for 137aeb7c was 81.655/100, below 92.226 for bbab9a3c.
+Undo fell from 43/64 to 32/64 and LiveSnap from 144/161 to 139/161.
+Before the change, both bbab9a3c and afb1dc0c passed the same six local
+Base workloads covering counts, inventory, menus, extended commands,
+time-advancing actions and informational commands. The private failures
+remain unexplained. No judge result for this change has been verified.
+
 ### Detach closed Undo and LiveSnap sessions from game state
 
 Workspace phase2-adapter.mjs creates the public session handle outside
