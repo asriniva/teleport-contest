@@ -1,5 +1,60 @@
 ## Active Phase II profile and validation
 
+### Resume Base questions after the first map tip
+
+In workspace phase2-adapter.mjs the existing Base pre-tip checkpoint
+rule now covers whatis and teleport as well as travel and glance.
+It follows the active binding and the same spacing, tip flag, size
+and replay eligibility rules. Lua can invalidate the native checkpoint
+on first use. A menu that never reaches the tip can still incur a
+capture and displace another private save.
+
+When restarting during Base input, the last prompt can now use a
+retained save if its observed input end immediately precedes this
+key. This replaces separate map cursor and game-over tests. The
+existing comparison checks the cursor, frame, prompt kind and RNG
+counter before dispatching the new key. On mismatch the launch
+fallback remains. It cannot detect all invisible differences.
+
+The bounded preview can now try the default n for a Base yn question
+after a pending message even without a native checkpoint, or when
+the native checkpoint is gone and portable replay points remain.
+Rejected printable keys keep the question and ring the bell through
+the existing answer handler. Another answer still rolls back the
+prediction and supplies the actual input. No change to extensions'
+question handling, C, the recorder, launch options or public saves.
+
+scripts/test-phase2-undo.mjs exercises the extra instructions page,
+teleport, inspecting the hero with twenty rejected answers, history
+navigation and the tip flag after a different move. Local comparisons
+against 60af7ed1 matched twelve answer variations including Ctrl-P,
+Escape and uppercase letters. Earlier probes before the preview change
+matched the parent for four default and rebound key paths after 251
+redraws, eight cursor sequences and four mixed routes with file
+commands, menu input, branching and normal quit. Answering yes to
+the wizard's explicit core dump request aborts both versions.
+
+In an offline arm64 Linux VM with one CPU, Node 25.6, a 768 MiB V8
+heap and 1 GiB worker cgroup, two Base imports each played 87 redraws,
+inspected the hero or kitten, typed 20 rejected x keys at the question,
+declined, cancelled, undid and redid the inspection and exported the
+result. Two paired runs in opposite order matched observation and
+save digests for both 124-input routes. Combined elapsed time after
+adapter import fell from 94.0 to 17.0 seconds and from 84.0 to 15.3
+seconds. Peak cgroup memory fell from 860 to 597 MiB and from 891 to
+610 MiB. No OOM kills occurred. These are targeted local comparisons,
+not timings for an individual judge session.
+
+The four mixed routes matched again on the final code. The worked
+example, 28 branch checks and 176 stress operations passed. Five
+recordings from the inherited contest-patched Darwin C build, distinct
+from pristine upstream, matched 5,402 observations including 60 history
+actions and 12 fresh imports. The last published result checked was
+81.6422/100 for e95f2159, with Undo 31/64 and LiveSnap 139/161.
+Private scores and full delta credit remain unresolved.
+
+The full Undo, LiveSnap, command retry and runtime metadata checks passed.
+
 ### Share repeated terrain queries during Undo replay
 
 Workspace js/nethack/extension-callback-history.js groups native

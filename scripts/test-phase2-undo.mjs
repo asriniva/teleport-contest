@@ -589,11 +589,11 @@ async function navigate(session, keys) {
     return result;
 }
 // The first map cursor tip invokes Lua after a long stretch of native checkpoints.
-{
+for (const prompt of [';  \x1b','/y  \x1b\x1b','/y   . ' + 'x'.repeat(20) + 'nn\x1b','\x14  \x1b']) {
     const {session} = await importLivesnap(baseRecord);
     try {
         const before = await navigate(session, '\x12'.repeat(84));
-        const after = await navigate(session, ';  \x1b');
+        const after = await navigate(session, prompt);
         assert.equal(after.phase,'command');
         restored(await navigate(session,'1'+ctrlZ),before);
         restored(await navigate(session,'#redo\n'),after);

@@ -343,7 +343,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                     && nextKey < periodic - interval + (levels ? 24 : interval / 2)) return;
                 const name = boundCommand(env, recorderKey(key.charCodeAt(0)));
                 // The first cursor tip runs Lua and invalidates native history.
-                if (name === 'glance' || name === 'travel') {
+                if (['glance','travel','whatis','teleport'].includes(name)) {
                     const G = gameGlobals(env);
                     if (!G('flags').tips || (G('svc').context.tips & 8n)) return; // TIP_GETPOS
                 } else if (!['up', 'down', 'wizlevelport'].includes(name) && !(name === '#' && !levels && nextPeriodic)) return;
@@ -618,9 +618,11 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
 
     function previewInput(env,boundary) {
         const base = !usesExtensions(), previous = pendingSpaces.at(-1)?.wait.message;
+        // When Lua cleared the native checkpoint, a different answer can
+        // still restart from a portable save and verify the question.
         const wait = env.waitingForSpace || (base && env.promptAnswer
             && (env.promptAnswer === 'y' ? disclosureAnswer
-                : (retry && previous || gameGlobals(env)('program_state').gameover) && decline));
+                : (previous || (!retry && replayPoints.length) || gameGlobals(env)('program_state').gameover) && decline));
         if (!wait) return;
         const startupMore = position < 0 && env.extensions.installed && !extensionCalls.length
             && (wait.page || (env.savedExtensionState && wait.message));
@@ -729,9 +731,10 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         // Rebuild native saves from the original storage image and allocation order.
         const reuseNames = !rebuildSave;
         if (rebuildSave) replayPoints = [];
-        const restoredPrompt = !knownSelection && replayPoints.length && opened && lastRead && !lastRead.command
-            && ((waiting.travelCursor && lastRead.inputEnd === keys.length - 1)
-                || (nextKey === keys.length - 1 && gameGlobals(activeEnv())('program_state').gameover));
+        // Check the prompt immediately preceding this key, including ordinary
+        // menus and questions whose native checkpoint was invalidated.
+        const restoredPrompt = !knownSelection && replayPoints.length && opened
+            && lastRead && !lastRead.command && lastRead.inputEnd === keys.length - 1;
         // A provisional branch can need its own redo runtime. Drop the extra module tip before launching another game.
         if (alternateRuntime?.navigationOnly || (alternateRuntime?.scope && redoRuntime?.opened && alternateRuntime.opened !== redoRuntime.opened))
             alternateRuntime = undefined;
