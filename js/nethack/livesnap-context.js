@@ -140,12 +140,60 @@ function transferContextFields(env,G,c,s,writing) {
     scalars(c.lifelist,s.lifeLists,'seenUpClose:$total_seen_upclose photographed:$total_photographed',writing);
 }
 
+// A command can retain an ID while its target is on another level.
+// A lock always points at a live box or current map cell when set.
+function transferTargets(env,G,c,s,level,entities,writing) {
+    const lock=G('gx').xlock;
+    if(!writing && (lock.box || lock.door || lock.usedtime)){
+        s.lockAttempt={method:lock.picktyp<=1
+            ? {kind:'forcing',force:lock.picktyp?'blade':'blunt'}
+            : {kind:'picking',tool:typeKey(env,'object',lock.picktyp)}};
+        if(lock.door){
+            const tiles=G('svl').level.locations, base=tiles[0][0].address;
+            const offset=lock.door.address-base, stride=tiles[1][0].address-base;
+            s.lockAttempt.door=[Math.floor(offset/stride),offset%stride/env.ctypes.size('struct rm')];
+        }
+    }
+    const attempt=s.lockAttempt, legacy=attempt?.target;
+    if(writing){
+        if(legacy && (attempt.box || attempt.door))invalidState('mixed lock targets');
+        const door=attempt?.door??legacy?.position;
+        if(attempt && !attempt.box && !legacy && !door && !attempt.usedTurns)invalidState('empty lock attempt');
+        if(door && !onMap(door))invalidState('lock door position');
+        lock.door=door?G('svl').level.locations[door[0]][door[1]]:0;
+        lock.picktyp=attempt?.method.kind==='picking'?typeIndex(env,'object',attempt.method.tool):
+            Number(attempt?.method.force==='blade');
+    }
+    scalars(lock,attempt??{},'usedTurns:usedtime successChance:chance magicKey:?magic_key',writing);
+    for(const [owner,field,row,key='object',kind='object'] of [
+        [c.tin,'tin',s.tin],[c.spbook,'book',s.spellbook],[c.victual,'piece',s.meal],
+        [lock,'box',attempt,'box'],[c.polearm,'hitmon',s.polearm,'lastTarget','monster']]){
+        const group=kind+'s', monster=kind==='monster', identity=monster?'m_id':'o_id';
+        if(writing){
+            const ref=owner===lock ? attempt?.box??legacy?.object : row[key];
+            const scope=ref?.$ref.split('#')[0];
+            const remote=owner!==lock && scope && scope!==level && scope!=='global';
+            const target=ref && !remote ? lookup(entities[group],refId(ref)) : 0;
+            if(!monster && target.where===9)throw Error('Deleted object in Livesnap command context');
+            owner[field]=target;
+            if(owner!==lock)owner[identity]=monster && target?0:id(ref?.$ref);
+        }else{
+            const node=owner[field], number=node?.[identity]??(owner!==lock && owner[identity]);
+            if(!number)continue;
+            const name=kind+':'+number;
+            const scope=node ? (entities?.[group]?.[name]?'':level)
+                : env.livesnapLevels?.values().find(l=>l.levelId!==level && l.entities?.[group]?.[name])?.levelId;
+            if(scope!=null)row[key]=entityLink(group,name,scope);
+        }
+    }
+}
+
 export function readContext(env, extensions = {}, history, dungeon, globalEntities, presentation) {
     const G=gameGlobals(env);
     const initiator=G('gc').Cmd.extcmd_char&255;
     if(initiator!==env.promptKey())extensions[snap.promptKey]={byte:initiator};
     const c=G('svc').context, text=p=>env.memory.readString(Number(p.address??p));
-    const meal=c.victual, engr=c.engraving;
+    const engr=c.engraving;
     const activeLevel='level:'+env.resolve('ledger_no')(G('u').uz.address);
     const engravingText = text(engr.text);
     const out={jingle:text(c.jingle),heroMovesThisCycle:true,
@@ -173,30 +221,7 @@ export function readContext(env, extensions = {}, history, dungeon, globalEntiti
         out.startingPet='monster:'+c.startingpet_mid;
         out.startingPetSpecies=typeKey(env,'monster',c.startingpet_typ);
     }
-    const lock=G('gx').xlock;
-    if(lock.box||lock.door||lock.usedtime){
-        const method=lock.picktyp<=1?{kind:'forcing',force:lock.picktyp?'blade':'blunt'}:
-            {kind:'picking',tool:typeKey(env,'object',lock.picktyp)};
-        out.lockAttempt={usedTurns:lock.usedtime,successChance:lock.chance,method};
-        if(lock.magic_key)out.lockAttempt.magicKey=true;
-        if(lock.door){
-            const tiles=G('svl').level.locations,base=tiles[0][0].address;
-            const offset=lock.door.address-base,stride=tiles[1][0].address-base;
-            out.lockAttempt.door=[Math.floor(offset/stride),offset%stride/env.ctypes.size('struct rm')];
-        }
-    }
-    // Live pointers belong to the global or current level table. Level
-    // changes can leave just an ID until the owning level is loaded again.
-    for(const [row,node,savedId,field='object',kind='object'] of [
-        [out.tin,c.tin.tin,c.tin.o_id],[out.spellbook,c.spbook.book,c.spbook.o_id],
-        [out.meal,meal.piece,meal.o_id],[out.lockAttempt,lock.box,0,'box'],
-        [out.polearm,c.polearm.hitmon,c.polearm.m_id,'lastTarget','monster']]){
-        if(!node && !savedId)continue;
-        const group=kind+'s', id=kind+':'+(node?node[kind==='object'?'o_id':'m_id']:savedId);
-        const scope=node ? (globalEntities?.[group]?.[id]?'':activeLevel)
-            : env.livesnapLevels?.values().find(level=>level.levelId!==activeLevel && level.entities?.[group]?.[id])?.levelId;
-        if(scope!=null)row[field]=entityLink(group,id,scope);
-    }
+    transferTargets(env,G,c,out,activeLevel,globalEntities,false);
     if(c.warntype.species)out.warningTarget.species=typeKey(env,'monster',c.warntype.speciesidx);
     if(c.novel.count)out.novel.passageIndices=Array.from(c.novel.pasg).slice(0,c.novel.count);
     let queue=env.repeatCommandEntries();
@@ -241,55 +266,27 @@ export function writeContext(env, global, entities, presentation) {
         if(!level)throw Error('Missing special level for monster alignment cache');
         selection.lev=level;
     }
-    const resolve=(group,ref)=>ref ? lookup(entities?.[group],refId(ref)) : 0;
-    function liveObject(ref){
-        const obj=resolve('objects',ref);
-        if(obj.where===9)throw Error('Deleted object in Livesnap command context');
-        return obj;
-    }
-    function restoreTarget(node,field,ref){
-        const monster=field==='hitmon';
-        const scope=ref?.$ref.split('#')[0];
-        node[field]=scope && scope!==global.hero.level && scope!=='global'?0:monster?resolve('monsters',ref):liveObject(ref);
-        node[monster?'m_id':'o_id']=monster && node[field]?0:id(ref?.$ref);
-    }
-    const lock=G('gx').xlock,attempt=s.lockAttempt;
-    const legacy=attempt&&!attempt.box&&!attempt.door?attempt.target:null;
-    const box=attempt?.box??(legacy?.kind==='box'?legacy.object:null);
-    const door=attempt?.door??(legacy?.kind==='door'?legacy.position:null);
-    if (attempt && !box && !door && !attempt.usedTurns) invalidState('empty lock attempt');
-    if (door && !onMap(door)) invalidState('lock door position');
-    lock.box=liveObject(box);
-    lock.door=door?G('svl').level.locations[door[0]][door[1]]:0;
-    lock.usedtime=attempt?.usedTurns??0;
-    scalars(lock,attempt??{},'successChance:chance',true);
-    lock.magic_key=Number(!!attempt?.magicKey);
-    lock.picktyp=attempt?.method.kind==='picking'?typeIndex(env,'object',attempt.method.tool):
-        Number(attempt?.method.force==='blade');
+    transferTargets(env,G,c,s,global.hero.level,entities,true);
     c.move=1;
     c.current_fruit=id(s.currentFruit);c.startingpet_mid=id(s.startingPet);
     c.startingpet_typ=s.startingPetSpecies?typeIndex(env,'monster',s.startingPetSpecies):-1;
     if(s.jingle.includes('\0'))invalidState('jingle');
     env.memory.writeString(c.jingle.address,s.jingle);
-    restoreTarget(c.tin,'tin',s.tin.object);
     if (c.spbook.delay > 0) invalidState('positive spellbook delay');
-    restoreTarget(c.spbook,'book',s.spellbook.object);
     if (!['', 'disrobing', 'disarming'].includes(s.takeoff.verb)) invalidState('takeoff verb');
     env.memory.writeString(c.takeoff.disrobing.address,s.takeoff.verb);
-    restoreTarget(c.victual,'piece',s.meal.object);
     const engr=c.engraving, e=s.engraving;
     const bytes=nativeTextBytes(global,snap.stylusBytes,e.text,engr.text.length) ?? encodeNativeText(e.text);
     if(bytes.length>=engr.text.length)throw Error('Livesnap engraving text exceeds its native field');
     if(bytes.includes('\0') || e.nextCharacterIndex>bytes.length)invalidState('engraving text or cursor');
     env.memory.writeString(engr.text.address,bytes);engr.nextc=e.text?engr.text.address+e.nextCharacterIndex:0;
-    engr.stylus=e.text && !e.stylus ? env.requireGlobal('hands_obj') : resolve('objects',e.stylus);
+    engr.stylus=e.stylus ? lookup(entities.objects,refId(e.stylus)) : e.text ? env.requireGlobal('hands_obj') : 0;
     env.engravingStylusAllocation=env.memory.live.get(engr.stylus?.address);
     engr.type=engravingTypes.indexOf(e.type);
     if(s.warningTarget.species){
         c.warntype.speciesidx=typeIndex(env,'monster',s.warningTarget.species);
         c.warntype.species=env.requireGlobal('mons')+c.warntype.speciesidx*env.ctypes.size('struct permonst');
     }else{c.warntype.species=0;c.warntype.speciesidx=-1;}
-    restoreTarget(c.polearm,'hitmon',s.polearm.lastTarget);
     const passages=s.novel.passageIndices??[];
     if(passages.length!==s.novel.passageCount || passages.length>c.novel.pasg.length)
         invalidState('novel passage count');

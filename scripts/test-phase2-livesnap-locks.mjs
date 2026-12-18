@@ -75,7 +75,7 @@ for(const action of ['box','door','force']){
 
 // Check reference identity, including fields which can be supplied independently on the wire.
 for(const [method,targets,canonical] of [
-    [{kind:'picking',tool:'credit card'},{target:{kind:'door',position:north}},{door:north}],
+    [{kind:'picking',tool:'credit card'},{box:null,door:null,target:{kind:'door',position:north}},{door:north}],
     [{kind:'picking',tool:'skeleton key'},{target:{kind:'box',object:box}},{box}],
     [{kind:'forcing',force:'blade'},{box,door:north},{box,door:north}],
 ]){
@@ -88,5 +88,14 @@ for(const [method,targets,canonical] of [
     if(canonical.door)assert.equal(lock.door.address,g('svl').level.locations[north[0]][north[1]].address);
     if(canonical.box)assert.equal(lock.box.address,g('svl').level.objects[u.ux][u.uy].address);
     assert.deepEqual(exportLivesnap(loaded,base.config).game.parts.global.commandContext.lockAttempt,{...fields,...canonical});
+}
+// A legacy target cannot silently override or be discarded by modern fields.
+for(const fields of [{door:north},{box}]) {
+    const input=structuredClone(fixture);
+    input.game.parts.global.commandContext.lockAttempt={
+        usedTurns:1,successChance:37,method:{kind:'picking',tool:'lock pick'},
+        target:{kind:'door',position:[1,1]},...fields
+    };
+    await assert.rejects(importLivesnap(input),/mixed lock targets/);
 }
 console.log('Verified interrupted chest and door picks, forced locks, targetless state and legacy target identity.');

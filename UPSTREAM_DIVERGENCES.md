@@ -1,5 +1,35 @@
 ## Active Phase II profile and validation
 
+### Preserve command targets and reject conflicting legacy locks
+
+Workspace js/nethack/livesnap-context.js now transfers the tin,
+spellbook, meal, lock box and polearm references in one table in
+both directions. Imports resolve live entities, retaining IDs for
+inactive levels where supported. Lock boxes must be live. Door
+targets still use the actual current map cell. The same scalar
+mapping transfers elapsed turns, success chance and magic key.
+A non-null legacy lock target alongside a non-null box or door now
+fails import. The previous importer silently discarded the legacy
+coordinate in a record with two different doors. This applies the
+legacy rule in phase2/state/FIELDS.md even if the values agree.
+A modern box and door can still coexist. No changes to defaults,
+wire keys, dependencies, pristine upstream or contest C patches.
+
+scripts/test-phase2-livesnap-locks.mjs verifies both mixed forms
+fail, an older target with explicit null modern fields still works,
+and canonical targets resolve to the right native addresses. Local
+probes passed 17 item-use sequences and six departures with fresh
+imports, then the six departures with Undo and continued play. One
+interrupted spellbook left on level one retained its reference from
+level two across 90 moves, Undo, Redo, Undo and a return trip. A
+separate comparison matched 136 observations and 30 sorted exports
+against 6e140c99. Five inherited contest-patched Darwin C recordings
+matched 5,402 observations with 60 JS history actions and 12 imports.
+The worked example, Undo, command retry, LiveSnap, runtime metadata
+inventory, 28 branches and 176 revisits passed. The last observed
+public grade, 81.64/100 on e95f2159, was down from 84.53 on d192535d.
+Private impact is unknown and delta remains above the full-credit limit.
+
 ### Share LiveSnap rule mappings across Undo and fresh imports
 
 Workspace js/nethack/livesnap-options.js now uses transferRules for
