@@ -1,5 +1,5 @@
 import { patternSpellings, savePattern } from './livesnap-menu-options.js';
-import { writeList, snap, defs, scalars, scalarFields, decodeNativeText, encodeNativeText, enumKey, enumIndex } from './livesnap-state.js';
+import { writeList, snap, defs, scalars, scalarFields, decodeNativeText, encodeNativeText, enumKey, enumIndex, invalid, invalidState } from './livesnap-state.js';
 
 // Option names from optlist.h and their fields in struct instance_flags.
 // Native bytes in the order of the version-1 disclosure choices.
@@ -9,7 +9,7 @@ function transferDisclosure(bytes,policy,writing) {
     disclosures.forEach((key,n)=>{
         const i=writing ? policies.indexOf(policy[key]) : policyKeys.indexOf(String.fromCharCode(bytes[n]));
         if(i<0 || (policies[i].endsWith(' order') && key!=='vanquished' && key!=='genocided'))
-            throw Error('Invalid Livesnap disclosure policy');
+            invalidState('disclosure policy');
         if(writing)bytes[n]=policyKeys.charCodeAt(i);
         else policy[key]=policies[i];
     });
@@ -564,13 +564,13 @@ export function writeOptions(env,saved,extensions) {
     if(saved.suppressAlertsBefore){
         const parts=saved.suppressAlertsBefore.split('.');
         if(parts.length!==3 || parts.some(n=>!/^(?:0|[1-9][0-9]{0,2})$/.test(n) || Number(n)>255)
-            || saved.suppressAlertsBefore==='0.0.0')throw Error('Invalid Livesnap alert version');
+            || saved.suppressAlertsBefore==='0.0.0')invalidState('alert version');
         f.suppress_alert=parts.reduce((v,n,j)=>v|(BigInt(n)<<BigInt(24-j*8)),0n);
     }
     // packorder fills omitted classes at option entry. A snapshot carries the full order.
     const orderClasses=saved.inventoryClassOrder, initial=classes(env,f.inv_order);
     if(orderClasses.length!==initial.length || !initial.every(key=>orderClasses.includes(key)))
-        throw TypeError('Invalid Livesnap inventory class order');
+        invalid('inventory class order');
     for(const [field,keys] of [[f.inv_order,orderClasses],[f.pickup_types,saved.pickupClasses??[]]])
         env.memory.writeString(field.address,Uint8Array.from(keys,key=>enumIndex('objectClass',key)));
     const layout=layouts.indexOf(saved.directionKeyLayout);
@@ -585,7 +585,7 @@ export function writeOptions(env,saved,extensions) {
     if(order && !bindingState && !order.stock && !order.moved
         && !(env.configuredViReset && layout<0 && !i.num_pad_mode && order.keys)
         && !bindings.some(bind=>bind.command!=='nothing') && !restoredLayoutOrder(order.keys??order.missing,saved.directionKeyLayout))
-        throw TypeError('Invalid Livesnap binding order');
+        invalid('binding order');
     if (oldPad!==i.num_pad || oldMode!==i.num_pad_mode || oldRest!==f.rest_on_space || (env.configuredViReset && !order?.keys))
         call('reset_commands',0);
     const spellings=patternSpellings(bindings,extensions,snap.bindingBytes,'command');

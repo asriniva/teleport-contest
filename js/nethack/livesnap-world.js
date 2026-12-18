@@ -278,7 +278,7 @@ export function transferWorld(environment, saved, extensions) {
             if(levelCount<1 || levelCount>32 || entryLevelNumber<1 || entryLevelNumber>levelCount ||
                 reachedLevelNumber<0 || reachedLevelNumber>levelCount || depthStart!==(depthStart|0) ||
                 ledgerStart!==(previous ? previous.ledgerStart+previous.levelCount : 0))
-                throw TypeError('Invalid Livesnap dungeon bounds for '+wire.displayName);
+                invalid('dungeon bounds for '+wire.displayName);
             for(let n=1;n<=levelCount;n++){
                 const ledger=ledgerStart+n, id='level:'+ledger, level=dungeon.generatedLevels[id];
                 environment.levelAddresses.set(id,[i,n]);

@@ -412,7 +412,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     }
     function trimCommands(end, redo) {
         checkpoints.forEach((command, point) => {
-            if (point.end > end && !(redo && command.restore.keepForRedo())) checkpoints.delete(point);
+            if (point.end > end && !(redo && command.restore.keepForRedo(redo))) checkpoints.delete(point);
         });
     }
     function nearest(end) {
@@ -508,7 +508,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             rebuildSave = false;
             lastRead = undefined;
         }
-        trimCommands(point.end, true);
+        trimCommands(point.end, {});
         for (let prior = point; opened && prior; prior = nearest(prior.end - 1)) {
             const checkpoint = checkpoints.get(prior);
             if (!checkpoint?.restore()) continue;

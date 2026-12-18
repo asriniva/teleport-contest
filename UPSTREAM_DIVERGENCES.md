@@ -1,5 +1,37 @@
 ## Active Phase II profile and validation
 
+### Share Lua read history across a counted Undo
+
+Workspace changes to phase2-adapter.mjs and js/nethack/command-checkpoint.js
+give each rewind a fresh object shared by its active runtime's checkpoints.
+The first eligible nonempty checkpoint copies the current Lua lookup list.
+The others reuse that copy up to their own saved lengths. Each checkpoint
+still checks its last read before retaining a list and checks overlapping
+identities before replay. Empty histories need no copy. A shorter prefix can
+keep later lookup closures alive until its checkpoint expires. The sharing
+assumes one runtime per checkpoint map and never crosses rewind calls.
+
+In js/nethack/livesnap-{entities,import,options,presentation,world}.js,
+eight validation failures use the existing invalid or invalidState helper.
+This removes repeated diagnostics while preserving the exception classes
+and messages. No changes to launch defaults, wire format, terminal
+capabilities, transport, shadow recording or terminal emulation. Neither
+pristine C nor the inherited contest patches changed.
+
+scripts/test-phase2-command-retry.mjs now restores two different prefixes
+retained together. A separate Node 25.6 experiment after a Base import
+restored 250 checkpoints with ten interleaved raw global reads. Lookup
+array copies fell from 250 to one and copied entries from 1,375 to ten.
+This measures copies only. Private performance and correctness remain
+unverified. The published result for 6e140c99 was 81.20/100 correctness,
+down from 92.23 at bbab9a3c, including 12.22/25 for Undo.
+
+Undo, LiveSnap, command retry, the worked example, 28 branch cases and
+180 stress operations passed. Fifteen inherited contest-patched Darwin
+C recordings matched 12,214 observations with 445 additional navigation
+actions. Separately, paired JS sessions matched across 17,791 input
+observations in 22 games with 303 detours, including post-branch exports.
+
 ### Share LiveSnap glyph conversion across remembered and swallowed views
 
 Workspace js/nethack/livesnap-glyph.js reads display offsets from the

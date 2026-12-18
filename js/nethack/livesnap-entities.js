@@ -1,5 +1,5 @@
 import { readSavedTerrain, writeSavedTerrain } from './livesnap-level.js';
-import { refId, entityLink, lookup, roomIndex, writeCString, snap, nativeSpelling, portableText, textLabel, textSpelling, coord, transferBits, writeNumber, scalars, entityNumber, invalidState, enums, enumMask, maskKeys, objectTypes, enumIndex, enumKey, decodeNativeText, encodeNativeText, nativeLevel, transferLevel } from './livesnap-state.js';
+import { refId, entityLink, lookup, roomIndex, writeCString, snap, nativeSpelling, portableText, textLabel, textSpelling, coord, transferBits, writeNumber, scalars, entityNumber, invalidState, enums, enumMask, maskKeys, objectTypes, enumIndex, enumKey, decodeNativeText, encodeNativeText, nativeLevel, transferLevel, invalid } from './livesnap-state.js';
 
 const losses = ['none', 'other', 'dropped', 'stolen', 'destroyed'];
 const speeds = ['normal', 'slowed', 'fast'];
@@ -121,7 +121,7 @@ function objectState(env, c, row, placement, writing, commandContext) {
         const extra=row.extra;
         if ((row.globby && extra.associatedIdentity != null) || (extra.billingWeight != null &&
             (!row.globby || !Number.isInteger(extra.billingWeight) || extra.billingWeight < 1 || extra.billingWeight > 0xffffffff)))
-            throw TypeError('Invalid Livesnap object billing weight or associated identity');
+            invalid('object billing weight or associated identity');
         const named = extra.givenName != null;
         if (row.nameSource !== (named ? row.artifact ? 'artifact' : row.ghostly ? 'bones' : 'player' : 'none'))
             unsupported('object name source');

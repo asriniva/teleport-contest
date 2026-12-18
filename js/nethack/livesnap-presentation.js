@@ -1,6 +1,6 @@
 import { defsyms } from '../ported/drawing.js';
 import { nativeStateFor } from './native/state-bridge.js';
-import { signed64, writeCString, snap, defs, scalars, invalidState, enumMask, maskKeys, decodeNativeText, encodeNativeText } from './livesnap-state.js';
+import { signed64, writeCString, snap, defs, scalars, invalidState, enumMask, maskKeys, decodeNativeText, encodeNativeText, invalid } from './livesnap-state.js';
 import { readWishHistory, writeWishHistory } from './zap.js';
 import layouts from '../wasm/tu-layouts.json' with {type:'json'};
 import { optionLines, conditionRows, transferChoices } from './livesnap-options.js';
@@ -407,7 +407,7 @@ export function writePresentation(env, presentation, global, writeSlot, turn) {
     const extra=presentation?.extensions;
     if (extra && Object.hasOwn(extra,snap.moreKey)) {
         const key=extra[snap.moreKey]?.key;
-        if (!Number.isInteger(key) || key < -128 || key > 127) throw TypeError('Invalid Livesnap More key');
+        if (!Number.isInteger(key) || key < -128 || key > 127) invalid('More key');
         display.dismiss_more=key;
     }
     const lines=presentation?.messageWindow?.currentMessages??[];

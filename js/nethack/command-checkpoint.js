@@ -224,8 +224,9 @@ export function captureCommand(program) {
         env.resumeMoreInput = env.resumeCountInput = env.resumeLineInput = env.resumePositionInput = undefined;
         return true;
     };
-    restore.keepForRedo = () => {
-        if (luaReads[readCount - 1] === lastRead) retainedReads ??= luaReads.slice(0, readCount);
+    // One rewind visits checkpoints from one runtime. Each uses only its own prefix.
+    restore.keepForRedo = (redo = {}) => {
+        if (readCount && luaReads[readCount - 1] === lastRead) retainedReads ??= redo.reads ??= luaReads.slice();
         return true;
     };
     return restore;
