@@ -90,6 +90,22 @@ assert.equal(bindings,25);assert.equal(dispatches,100);assert.equal(rejections,5
     assert.equal(nativeState.depth, level);
 }
 
+// A supplied engraving callback can return a different value on the second lookup.
+{
+    const services=Object.create(env.start('display').environment);
+    let calls=0;
+    const engr_at=()=>++calls;
+    engr_at.nativeAddress=true;
+    Object.defineProperty(services,'engr_at',{value:engr_at,configurable:true});
+    const display=createDisplayEnvironment(services);
+    display.display_read_rm_typ=()=>display.ROOM;
+    assert.equal(Number(display.floorEngraving(40,10,0)),1);
+    assert.equal(Number(display.floorEngraving(40,10,1)),2);
+    display.display_read_rm_typ=()=>display.STONE;
+    assert.equal(display.floorEngraving(40,10,1),0);
+    assert.equal(calls,2);
+}
+
 // Cached blanks still pass through the game's coordinate check on a full redraw.
 {
     const services=Object.create(env.start('display').environment);

@@ -1,5 +1,41 @@
 ## Active Phase II profile and validation
 
+### Reuse the current square's engraving during display
+
+In js/ported/display.js and js/nethack/native/address/display.js,
+feel_location and newsym pass their same-square engraving pointer
+(including a miss) to map_location after checking for revelation.
+js/nethack/bindings/display.js shares mapCells with redraw and uses
+that result only for the engine's own engraving chain. This avoids a
+second linear search during redraws and history replay. It assumes
+the native chain is stable within that call. No pointer survives the
+call. Direct calls without a hint and external engraving callbacks
+still query eligible terrain. Visibility, objects, traps, pools,
+save data, history limits and upstream C are unchanged.
+
+scripts/test-production-window-bindings.mjs checks external callback
+dispatch with both hints and the terrain restriction. It passed, as
+did the DISPLAY address source check and 21 focused Phase I fixture
+comparisons of map_location, feel_location and newsym on five terrain
+types. The broader legacy display matrix still stops at map_object
+with a 16-byte stack discrepancy on both parent and candidate.
+On a local Base save with 800 engravings, 100 redraws took 455 ms
+before and 373 ms after. Observation and export digests matched at
+0, 32, 256 and 800 engravings including counted Undo and Redo.
+These synthetic timings do not measure the private Undo benchmark.
+
+With other suites active a repeat was slower (581 to 617 ms). Two
+isolated repeats in alternating order took 391 and 395 ms before,
+365 and 357 ms after on the dense map. Empty maps took 320 and
+320 ms before, 316 and 323 ms after. Only the display adapter hash
+changed in docs/runtime-environment/runtime-metadata-inventory.json.
+Inventory, Undo, LiveSnap, command retry, extension map, endgame stash,
+worked example, 28 branch checks and 176 stress operations passed.
+Five recordings from the inherited contest-patched Darwin C build
+(not pristine upstream) matched across 5,402 observations, with
+60 history actions also checked. Public correctness at 6e140c99 was
+81.20/100, down from 81.64 at e95f2159. This change is ungraded.
+
 ### Share LiveSnap travel flag handling
 
 Workspace js/nethack/livesnap-state.js adds transferBits for groups of

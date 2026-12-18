@@ -72,6 +72,15 @@ export function createDisplayEnvironment(services){
  env.nativeFields=createNativeAddressFields(env,services,schema,decode,ptr);
  installNativeDisplayValues(env,services,schema,decode);
  installTetherDisplay(env);
+ // Sight and touch just searched this square. Only the built-in chain
+ // lookup is pure. External callbacks must still see each request.
+ const localEngravings=arena && services.engr_at.nativeState===services.nativeOwner;
+ env.floorEngraving=(x,y,known)=>{
+  if(!localEngravings)known=undefined;
+  if(known===0)return 0;
+  const terrain=env.display_read_rm_typ(mapCells(env)+(x*21+y)*env.sizes["struct rm"]);
+  return terrain===env.CORR || terrain===env.ICE || terrain===env.ROOM ? known??env.engr_at(x,y) : 0;
+ };
  env.canSpotSelf=(swallowed,hidden)=>canSpotSelf(env,swallowed,hidden);
  env.redrawMemory=(redraw,show)=>redrawMemory(env,redraw,show);
  env.rememberedTerrain=(lev,glyph,wasLit)=>rememberedTerrain(env,lev,glyph,wasLit);
@@ -150,11 +159,13 @@ function rememberedTerrain(C, lev, glyph, wasLit) {
     return glyph;
 }
 
+const mapCells = C => C.display_address_dlevel_t_locations(C.display_address_instance_globals_saved_l_level(C.svl));
+
 function redrawMemory(C, redraw, show_glyph) {
     const reflect = C.extensionReflection, isok = C.isok;
     const buffer = C.display_address_instance_globals_g_gbuf(C.gg), stride = C.sizes["gbuf_entry"];
     /* Only monster glyphs can change appearance with location during this pass. */
-    const map = C.display_address_dlevel_t_locations(C.display_address_instance_globals_saved_l_level(C.svl));
+    const map = mapCells(C);
     const size = C.sizes["struct rm"];
     for (let x = 1; x < 80; x++) {
         let cell = map + x * 21 * size;
