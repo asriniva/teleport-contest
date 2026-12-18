@@ -79,7 +79,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     const answer = previewKey => ({previewKey,
         rejects: (code, choices) => code > 32 && code < 127 && !choices.includes(String.fromCharCode(code).toLowerCase())
             && !keys.includes('\x10', current()?.end),
-        ring: () => activeEnv().resolve('tty_nhbell')()
+        ring: () => activeEnv().invoke('tty_nhbell')
     });
     const disclosureAnswer = answer('y'), decline = answer('n');
     const dismissals = {};
@@ -985,8 +985,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         const frames = terminal.frames;
         const frame = frames.findLast(frame => !frame.animation);
         const screen = decodeFrame(frame);
-        const turn = Number(env.ctypes.getField('struct instance_globals_saved_m',
-            env.requireGlobal('svm'), 'moves', 'long'));
+        const turn = Number(env.globals.svm.moves);
         const animationFrames = frames.filter(entry => entry.animation).map(decodeFrame);
         const point = current(), rng = env.state('rnd').rng_call_count;
         const unchanged = !preview && phase === 'prompt' && turn === point?.turn

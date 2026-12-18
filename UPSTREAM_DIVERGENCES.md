@@ -1,5 +1,28 @@
 ## Active Phase II profile and validation
 
+### Share combat consumption and observation lookups
+
+Workspace js/ported/uhitm.js hmon_hitmon_misc_obj now shares consume
+between three egg paths, pie and blinding and acid venoms. Remember
+whether the whole stack goes before freeing a thrown object or using
+up a wielded item. Eggs consume the whole stack unless transformed.
+Keep the existing consumedWeapons marker for the caller. This folds
+the repeated C useup_eggs expansion and single-item logic together
+while retaining the inherited recorder's obj_gone behavior. In
+phase2-adapter.mjs read turns from the live svm record and invoke
+tty_nhbell through the shared linker helper to reduce duplicate code.
+No wire, history or C changes.
+
+A local differential probe matched 224 combinations of stack size,
+throw mode, item and target effects against 99831cbf using fixture
+services. Monster, item and shapeshifter explosion regressions passed.
+The worked example, command retry and five contest-patched Darwin C
+recordings passed (5,402 observations of screens, RNG and animations).
+The recordings lack a separate turn field, so a temporary adapter compared
+both turn reads at 7,544 prompts and 2,030 command boundaries without
+a mismatch. These checks do not establish
+full combat coverage, pristine upstream equivalence or private scores.
+
 ### Share live global records within a game
 
 Workspace js/nethack/environment.js exposes the existing native record
