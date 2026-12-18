@@ -8,7 +8,7 @@ import { enableLevelCapture, serializeLivesnap } from './js/nethack/livesnap-exp
 import { captureMapClip, captureUtf8Shadow, messageHistoryWriteSlot } from './js/nethack/livesnap-presentation.js';
 import { undoLightState } from './js/nethack/livesnap-queues.js';
 import { boundCommand, undoKeyBindings, readWizardOptions } from './js/nethack/livesnap-options.js';
-import { snap, gameGlobals } from './js/nethack/livesnap-state.js';
+import { snap } from './js/nethack/livesnap-state.js';
 
 import { createCallbackHistory, canReplayEffect } from './js/nethack/extension-callback-history.js';
 import { attachExtensionSave } from './js/nethack/extension-save.js';
@@ -344,8 +344,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 const name = boundCommand(env, recorderKey(key.charCodeAt(0)));
                 // The first cursor tip runs Lua and invalidates native history.
                 if (['glance','travel','whatis','teleport'].includes(name)) {
-                    const G = gameGlobals(env);
-                    if (!G('flags').tips || (G('svc').context.tips & 8n)) return; // TIP_GETPOS
+                    const G = env.globals;
+                    if (!G.flags.tips || (G.svc.context.tips & 8n)) return; // TIP_GETPOS
                 } else if (!['up', 'down', 'wizlevelport'].includes(name) && !(name === '#' && !levels && nextPeriodic)) return;
             }
         }
@@ -386,7 +386,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 implicitThreeLineClip:!!env.implicitThreeLineClip, wizardFlags:readWizardOptions(env)};
             // Public saves canonicalize this host marker even if the module changed it.
             const markers = (knownSelection?.selected ?? []).map(({id}) => [id, structuredClone(store.readState(id, '__host_enabled'))]);
-            const {opt_need_redraw, opt_need_glyph_reset} = gameGlobals(env)('go');
+            const {opt_need_redraw, opt_need_glyph_reset} = env.globals.go;
             const point = {...snapshot, extras, size, disk, optionsFile, tip,
                 pendingVisuals:{opt_need_redraw, opt_need_glyph_reset},
                 markers,
@@ -542,8 +542,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         if (position < 0 || nextKey !== keys.length) return;
         if (action === 'cancel') {
             // A repeated # prompt may follow a completed action in this move.
-            const G = gameGlobals(activeEnv());
-            if (G('gc').command_count > G('gm').multi + 1n) return;
+            const G = activeEnv().globals;
+            if (G.gc.command_count > G.gm.multi + 1n) return;
             if (branchStart === null) {
                 cancelled = true;
                 return;
@@ -622,13 +622,13 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         // still restart from a portable save and verify the question.
         const wait = env.waitingForSpace || (base && choices
             && (choices !== 'yn' ? disclosureAnswer
-                : (previous || (!retry && replayPoints.length) || gameGlobals(env)('program_state').gameover) && decline));
+                : (previous || (!retry && replayPoints.length) || env.globals.program_state.gameover) && decline));
         if (!wait) return;
         const startupMore = position < 0 && env.extensions.installed && !extensionCalls.length
             && (wait.page || (env.savedExtensionState && wait.message));
         // Repeat and extended commands use the same single-page inventory window.
         const inventory = retry && env.pickWindow !== undefined
-            && env.pickWindow === gameGlobals(env)('gc').cached_pickinv_win;
+            && env.pickWindow === env.globals.gc.cached_pickinv_win;
         if ((!retry || env.filePagerDepth || wait === decline || wait.page || inventory || (wait.message && base))
             && pendingSpaces.length < (wait.page?.file ? 16
                 : wait === disclosureAnswer || pendingSpaces.some(p => p.wait === disclosureAnswer) ? 24 : 8)
@@ -645,7 +645,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             const group = kind === 'message' ? keys[current()?.end] ?? kind : kind;
             const predicted = dismissals[group] ?? wait.previewKey;
             pendingSpaces.push({ observation: observationAtBoundary(true), files, wait, choices, read:boundary, kind, group, predicted,
-                endgameMenu: kind === 'menu' && !!gameGlobals(env)('program_state').gameover });
+                endgameMenu: kind === 'menu' && !!env.globals.program_state.gameover });
             phase = 'terminal';
             keys += predicted;
         }
@@ -850,7 +850,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 if (optionsFile) env.filesystem.writeFile(optionsPath, optionsFile);
                 undoKeyBindings(env, savedPoint.keyBindings);
                 undoLightState(env, savedPoint.lightState);
-                Object.assign(gameGlobals(env)('go'), savedPoint.pendingVisuals);
+                Object.assign(env.globals.go, savedPoint.pendingVisuals);
                 files = disk;
                 env.state('rnd').rng_call_count = tip.rng;
                 for (const [id, value] of markers)

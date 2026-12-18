@@ -1,5 +1,5 @@
 // Persistent NetHack 5 regions are gas clouds. Keep their native table and roster order.
-import { refId, entityLink, recordViews, snap, entityNumber, invalidState, decodeNativeText, encodeNativeText } from './livesnap-state.js';
+import { refId, entityLink, snap, entityNumber, invalidState, decodeNativeText, encodeNativeText } from './livesnap-state.js';
 
 const monsterId = id => 'monster:' + id;
 const monsterNumber = id => entityNumber(id,'monster') || invalidState('gas cloud monster ID');
@@ -58,7 +58,7 @@ export function writeRegions(env, level) {
         const rectangles = r.rectArray(address, n);
         for (const [j,q] of row.rectangles.entries())
             Object.assign(rectangles[j], {lx:q.lowX, ly:q.lowY, hx:q.highX, hy:q.highY});
-        const cloud = r.region(env.resolve('create_region')(address,n));
+        const cloud = r.region(env.invoke('create_region', address,n));
         env.services.free(address);
         cloud.attach_2_u = Number(row.attachment.kind === 'hero');
         const target = refId(row.attachment.monster) ?? row.extensions?.[snap.absentMonster]?.monster;
@@ -94,10 +94,10 @@ export const pendingRegionTypes = ['stair-down','stair-up','portal','branch','te
 const corners = ['x1','y1','x2','y2'];
 
 export function transferPendingRegions(env,G,saved) {
-    const regions=saved?.regions ?? [], count=saved?regions.length:G('gn').num_lregions;
+    const regions=saved?.regions ?? [], count=saved?regions.length:G.gn.num_lregions;
     if (!count) return;
-    const size=env.ctypes.size('lev_region'), views=recordViews(env);
-    const base=saved?env.memory.calloc(count,size):Number(G('gl').lregions);
+    const size=env.ctypes.size('lev_region'), views=env.views;
+    const base=saved?env.memory.calloc(count,size):Number(G.gl.lregions);
     for (let i=0;i<count;i++) {
         const p=views.record('lev_region',base+i*size);
         if (saved) {
@@ -120,6 +120,6 @@ export function transferPendingRegions(env,G,saved) {
         }
     }
     if (!saved) return {regions};
-    G('gl').lregions=base;
-    G('gn').num_lregions=count;
+    G.gl.lregions=base;
+    G.gn.num_lregions=count;
 }

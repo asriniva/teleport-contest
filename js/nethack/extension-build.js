@@ -1,5 +1,4 @@
 import { setMapDescription } from './map-descriptions.js';
-import { recordViews, gameGlobals } from './livesnap-state.js';
 
 const desNames = ['door','engraving','exclusion','feature','ladder','level_flags','level_init','levregion',
     'map','map_description','monster','non_diggable','non_passwall','object','region','stair','teleport_region','terrain','trap'];
@@ -35,14 +34,14 @@ function executeLua(env,L,source,label,op) {
         if (makingArea) {
             // Keep the resolved rectangle; the builder's Lua state is closed after generation.
             const ptr = call('l_selection_check')(L,-1);
-            const {bounds} = recordViews(env).record('struct selectionvar',env.address(ptr));
+            const {bounds} = env.views.record('struct selectionvar',env.address(ptr));
             return [bounds.lx,bounds.ly,bounds.hx,bounds.hy];
         }
     } finally { call('lua_settop')(L,top); }
 }
 
 function roomView(env,ptr,getTypeName) {
-    const r = recordViews(env).record('struct mkroom',ptr);
+    const r = env.views.record('struct mkroom',ptr);
     return {width:r.hx-r.lx+1, height:r.hy-r.ly+1, region:{x1:r.lx,y1:r.ly,x2:r.hx,y2:r.hy},
         lit:!!r.rlit, irregular:!!r.irregular, needjoining:!!r.needjoining, type:env.memory.readString(getTypeName())};
 }
@@ -83,12 +82,12 @@ export function runtimeDes(env,G,op) {
         return;
     }
     if (op.name === 'finishRegion') {
-        env.resolve('add_doors_to_room')(Number(G('svr').rooms[op.index]));
+        env.invoke('add_doors_to_room', Number(G.svr.rooms[op.index]));
         return;
     }
-    const L = Number(G('gl').luacore);
+    const L = Number(G.gl.luacore);
     if (!L) throw Error('No runtime Lua state for '+op.name);
-    const gx = G('gx'), gy = G('gy'), gc = G('gc');
+    const gx = G.gx, gy = G.gy, gc = G.gc;
     const saved = [Number(gc.coder),gx.xstart,gx.xsize,gy.ystart,gy.ysize];
     return env.transport.scoped(() => {
         const size = env.ctypes.size('struct sp_coder'), coder = env.transport.stackAlloc(size);
@@ -105,7 +104,7 @@ export function runtimeDes(env,G,op) {
                 const prior = env.deferBuilderClose;
                 env.deferBuilderClose = (_,ptr,getTypeName) => {
                     if (!ptr) return false;
-                    created = {index:G('svn').nroom-1, room:roomView(env,ptr,getTypeName)};
+                    created = {index:G.svn.nroom-1, room:roomView(env,ptr,getTypeName)};
                     // The temporary coder ends here. Register doors after JS has placed the contents.
                     return true;
                 };
@@ -165,13 +164,13 @@ export function runtimeMapBuilderApi(apply,env) {
 }
 
 export function runtimeTrap(env,G,...args) {
-    const call = (name,...values) => env.resolve(name)(...values);
+    const call = env.invoke;
     const [spec,x,y] = args;
     const pos = Array.isArray(x) ? x : spec?.coord ?? (spec && typeof spec === 'object' ? [spec.x,spec.y] : [x,y]);
     const before = new Map();
-    for (let t=G('gf').ftrap; t; t=t.ntrap) before.set(Number(t),[t.ttyp,t.tseen]);
+    for (let t=G.gf.ftrap; t; t=t.ntrap) before.set(Number(t),[t.ttyp,t.tseen]);
     runtimeDes(env,G,desOperation('trap',args));
-    for (let t=G('gf').ftrap; t; t=t.ntrap) {
+    for (let t=G.gf.ftrap; t; t=t.ntrap) {
         const previous = before.get(Number(t));
         if (!previous || t.ttyp!==previous[0] || t.tseen!==previous[1] || (t.tx===pos[0] && t.ty===pos[1]))
             call('newsym',t.tx,t.ty);
@@ -179,15 +178,15 @@ export function runtimeTrap(env,G,...args) {
 }
 
 export function buildExtensionLevel(env, L, filename, installed, moduleId, level) {
-    const G = gameGlobals(env);
+    const G = env.globals;
     const closeContents = [];
     function apply(op) {
         if (op.name === 'endContents') return closeContents.pop()?.();
         if (op.name === 'rn2') return env.services.rn2(op.bound);
         if (op.name === 'map_description') {
             const { x, y, ...rest } = op.spec;
-            const room = G('gc').coder?.croom;
-            setMapDescription(env,{x:x + (room?.lx ?? G('gx').xstart), y:y + (room?.ly ?? G('gy').ystart), ...rest});
+            const room = G.gc.coder?.croom;
+            setMapDescription(env,{x:x + (room?.lx ?? G.gx.xstart), y:y + (room?.ly ?? G.gy.ystart), ...rest});
             return;
         }
         if (op.name !== 'object' && op.name !== 'monster' && !op.hasContents) return executeLua(env,L,op.source,filename,op);

@@ -1,4 +1,4 @@
-import { refId, entityLink, onMap, sameJson, lookup, signed64, writeList, recordViews, snap, invalid, gameGlobals,enumKey,enumIndex,enums } from './livesnap-state.js';
+import { refId, entityLink, onMap, sameJson, lookup, signed64, writeList, snap, invalid,enumKey,enumIndex,enums } from './livesnap-state.js';
 import lightAbi from './light-abi.json' with { type: 'json' };
 
 const maxTimerId = 0xffffffffffffffffn;
@@ -128,7 +128,7 @@ export function validateQueues(parts, levels, currentLevel) {
 // updating the current view. Copy its active rows and bounds, never pointers.
 export function undoLightState(env, saved) {
     const fields = [];
-    const G=gameGlobals(env), v=G('gv'), {view,buffer}=env.memory;
+    const G=env.globals, v=G.gv, {view,buffer}=env.memory;
     const first=view.getBigUint64(Number(v.viz_array),true);
     let i=0;
     // Pack the contiguous 80-byte rows in the same units as the light fields.
@@ -140,7 +140,7 @@ export function undoLightState(env, saved) {
     }
     if(saved)v.vision_full_recalc=saved[i++];
     else fields.push(v.vision_full_recalc);
-    for(let p=G('gl').light_base;p;p=p.next){
+    for(let p=G.gl.light_base;p;p=p.next){
         if(saved){p.x=saved[i++];p.y=saved[i++];p.flags=saved[i++];}
         else fields.push(p.x,p.y,p.flags);
     }
@@ -149,14 +149,14 @@ export function undoLightState(env, saved) {
 }
 
 export function readQueues(env,levelId,data,levelOnly) {
-    const G=gameGlobals(env),V=recordViews(env),timers=[],lights=[];
+    const G=env.globals,V=env.views,timers=[],lights=[];
     const objectId=ptr=>'object:'+V.record('struct obj',env.address(ptr)).o_id;
     function owner(kind,id){
         if(data.levelEntities[kind]?.[id])return levelId;
         if(levelOnly||data.globalEntities[kind]?.[id])return '';
         throw Error('Missing owner of '+id);
     }
-    for(let p=G('gt').timer_base;p;p=p.next){
+    for(let p=G.gt.timer_base;p;p=p.next){
         const kind=enumKey('timerKind',p.kind), id='timer:'+p.tid;
         let target;
         if(kind==='level'){
@@ -169,7 +169,7 @@ export function readQueues(env,levelId,data,levelOnly) {
         }
         timers.push({id,kind,deadline:String(p.timeout),action:enumKey('timerAction',p.func_index),target});
     }
-    for(let p=G('gl').light_base;p;p=p.next){
+    for(let p=G.gl.light_base;p;p=p.next){
         let kind,actor;
         if(p.type===1){
             kind='objects';
@@ -177,7 +177,7 @@ export function readQueues(env,levelId,data,levelOnly) {
         } else if(p.type===2){
             const mon=V.record('struct monst',env.address(p.id.a_void));
             kind='monsters';
-            if(mon.address!==G('gy').youmonst.address)actor='monster:'+mon.m_id;
+            if(mon.address!==G.gy.youmonst.address)actor='monster:'+mon.m_id;
         } else throw Error('Unsupported persistent light kind '+p.type);
         const part=actor?owner(kind,actor):'',id='light:'+(actor??'hero');
         if(levelOnly&&!part)continue;
@@ -190,19 +190,19 @@ export function readQueues(env,levelId,data,levelOnly) {
 }
 
 export function installQueues(env,global,level,actors,{timers,lights}) {
-    const G=gameGlobals(env),views=recordViews(env);
-    G('gt').timer_base=writeList(views,'struct fe',timers,(p,t)=>{
+    const G=env.globals,views=env.views;
+    G.gt.timer_base=writeList(views,'struct fe',timers,(p,t)=>{
         p.tid=BigInt(t.id.slice(6));p.timeout=BigInt(t.deadline);p.kind=enumIndex('timerKind',t.kind);p.func_index=enumIndex('timerAction',t.action);
         if(t.kind==='level')p.arg.a_long=(BigInt(t.target.position[0])<<16n)|BigInt(t.target.position[1]);
         else {
             p.arg.a_void=lookup(actors.objects,refId(t.target)).address;
         }
     });
-    G('gl').light_base=writeList(views,'struct ls_t',lights,(p,ref)=>{
+    G.gl.light_base=writeList(views,'struct ls_t',lights,(p,ref)=>{
         const [scope,id]=ref.$ref.split('#/entities/lightSources/');
         const light=(scope?level:global).entities.lightSources[id];
         const mon=light.heroAttached||light.target.$ref.includes('/monsters/');
-        const actor=light.heroAttached?G('gy').youmonst:lookup(mon?actors.monsters:actors.objects,refId(light.target));
+        const actor=light.heroAttached?G.gy.youmonst:lookup(mon?actors.monsters:actors.objects,refId(light.target));
         p.type=mon?2:1;p.id.a_void=actor.address;p.range=light.radius;
         const coord=name=>env.ctypes.fieldAddress('struct ls_t',p.address,name);
         env.resolve(mon?'get_mon_location':'get_obj_location')(actor.address,coord('x'),coord('y'),0);

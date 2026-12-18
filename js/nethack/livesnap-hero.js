@@ -1,6 +1,6 @@
 import { transferAppearance, index, label, typeIndex, typeKey } from './livesnap-entities.js';
 import { glyphRecord, glyphNumber } from './livesnap-glyph.js';
-import { refId, entityLink, lookup, roomIndex, recordViews, defs, distinct, coord, transferBits, scalars, gameGlobals, writeNumber, invalidState, enums, enumKey, enumIndex, transferLevel } from './livesnap-state.js';
+import { refId, entityLink, lookup, roomIndex, defs, distinct, coord, transferBits, scalars, writeNumber, invalidState, enums, enumKey, enumIndex, transferLevel } from './livesnap-state.js';
 
 // The pinned v1 schema lists these in native A_STR through A_CHA order.
 const attributes = defs.attributes.required;
@@ -8,9 +8,9 @@ export const hungerCategories = defs.hungerState.properties.category.enum;
 const traps = defs.heroTrapState.properties.kind.enum;
 export function transferHero(environment, saved, entities, suspended) {
     const { memory, requireGlobal } = environment;
-    const views = recordViews(environment);
-    const global = gameGlobals(environment);
-    const u = suspended ? views.record('struct you',environment.address(suspended.gmst_ubak)) : global('u');
+    const views = environment.views;
+    const global = environment.globals;
+    const u = suspended ? views.record('struct you',environment.address(suspended.gmst_ubak)) : global.u;
     const writing = saved !== undefined;
     const hero = saved ?? {};
     function group(key, c, mapping) {
@@ -39,7 +39,7 @@ export function transferHero(environment, saved, entities, suspended) {
     coord(writing,u,hero,'previousPosition','ux0','uy0');
     level(u.uz,'level'); level(u.uz0,'previousLevel'); level(u.ucamefrom,'cameFromLevel');
     if(writing ? hero.destinationLevel : u.utotype)level(u.utolev,'destinationLevel');
-    const context=global('svc').context;
+    const context=global.svc.context;
     if(!suspended && (writing ? hero.travelTarget : context.travel))coord(writing,u,hero,'travelTarget','tx','ty');
     const transition=hero.destinationType ??= {};
     const bits=transferBits(writing,transition,writing?enumIndex('arrivalMask',transition.mechanism):u.utotype,
@@ -121,7 +121,7 @@ export function transferHero(environment, saved, entities, suspended) {
             if(rooms.length)hero.rooms[key]=rooms;
         }
     }
-    const spellbook = suspended?.gmst_spl_book ?? global('svs').spl_book;
+    const spellbook = suspended?.gmst_spl_book ?? global.svs.spl_book;
     if(writing){
         if (hero.spells.length >= spellbook.length) invalidState('spell list length');
         const firstSpell = enumIndex('object', 'spellbook of dig'), blankPaper = enumIndex('object', 'spellbook of blank paper');
@@ -137,7 +137,7 @@ export function transferHero(environment, saved, entities, suspended) {
         hero.spells=[];
         for(const spell of spellbook){if(!spell.sp_id)break;hero.spells.push({spell:enumKey('object',spell.sp_id),level:spell.sp_lev,knowledge:spell.sp_know});}
     }
-    const monster=global('gy').youmonst;
+    const monster=global.gy.youmonst;
     if(suspended) {
         if(!writing) pol.appearance={kind:'self',value:null};
     }
@@ -170,12 +170,12 @@ export function transferHero(environment, saved, entities, suspended) {
             (hero.achievements??=[]).push(row);
         }
     }
-    const l=global('svl').level;
+    const l=global.svl.level;
     function entityRef(target,key,node,pool) {
         if(!writing&&node){
             const id=pool==='monsters'?'monster:'+node.m_id:'object:'+node.o_id;
             // A suspended rider stays on the entry level, but the pony travels with the live hero.
-            const part=suspended && key==='steed' ? 'level:'+environment.resolve('ledger_no')(global('u').uz.address)
+            const part=suspended && key==='steed' ? 'level:'+environment.invoke('ledger_no', global.u.uz.address)
                 : pool==='monsters'||node.where===1?hero.level:'';
             target[key]=entityLink(pool,id,part);
         }
@@ -188,7 +188,7 @@ export function transferHero(environment, saved, entities, suspended) {
     // setworn tracks rings without a named property in slot zero, outside the save table.
     if (writing) for (const key of ['leftRing','rightRing']) {
         const ring = entityRef(hero.equipment,key,0,'objects');
-        if (ring && !views.advance(global('objects','struct objclass'),ring.otyp).oc_oprop)
+        if (ring && !views.advance(global.objects,ring.otyp).oc_oprop)
             u.uprops[0].extrinsic |= ring.owornmask;
     }
     if(suspended) return hero; // Equipment comes from the sequestered inventory's worn masks.

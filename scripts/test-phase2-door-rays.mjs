@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {importLivesnap} from '../phase2-adapter.mjs';
 
+const modulesKey = 'ai.mazesofmenace.phase2.modules.v1';
 const fixture = JSON.parse(await readFile(new URL('../phase2/example/quendor.livesnap.json', import.meta.url)));
 const mod = fixture.config.jsModules[0];
 mod.files[mod.entry] = mod.files[mod.entry].replace('export function install(api) {', `export function install(api) {
@@ -67,7 +68,7 @@ for (const [wand, state, action, text, variant] of [
             view = await session.step(' ');
         }
         const after = await session.exportLivesnap();
-        const events = Object.values(after.game.parts.global.extensions)[0].moduleState.quendor.door_ray_test || [];
+        const events = after.game.parts.global.extensions[modulesKey].moduleState.quendor.door_ray_test || [];
         const hits = events.filter(([tx,ty]) => tx === x && ty === 10);
         const expected = text ? [[x, 10, 'magic', action, text]] : [];
         if (variant === 'secret' && wand === 'fire')
@@ -112,7 +113,7 @@ for (const [species, state, action, message] of [
         const view = await session.step('.');
         assert.ok(view.screen.cells[0].map(c => c.ch).join('').includes(message.replace('door', 'window')));
         const after = await session.exportLivesnap();
-        const log = Object.values(after.game.parts.global.extensions)[0].moduleState.quendor.door_ray_test;
+        const log = after.game.parts.global.extensions[modulesKey].moduleState.quendor.door_ray_test;
         assert.deepEqual(log.filter(([x,y]) => x === 52 && y === 10), [[52,10,'monster',action,message]]);
     } finally { await session.close(); }
 }

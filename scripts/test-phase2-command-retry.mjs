@@ -37,13 +37,17 @@ const env = program.environment, L = Number(gameGlobals(env)('gl').luacore);
 const beforeItemCommands = captureCommand(program);
 // The native hero's conduct counter travels with its heap page in both directions.
 {
+    const conduct=env.globals.u.uconduct;
+    assert.equal(env.globals.u,gameGlobals(env)('u','struct you'));
     const count=env.undoConduct;
     env.undoConduct++;
     const branch=captureCommand(program);
     assert.ok(beforeItemCommands());
     assert.equal(env.undoConduct,count);
+    assert.equal(conduct.reserved1,count);
     assert.ok(branch());
     assert.equal(env.undoConduct,count+1n);
+    assert.equal(conduct.reserved1,count+1n);
     assert.ok(beforeItemCommands());
 }
 // A peek moves the repeat queue to native nodes, where callers can edit it.
@@ -501,6 +505,8 @@ for (const offMap of [0n,1n]) {
     assert.deepEqual(exportLivesnap(staged,record.config).game.parts['level:1'].entities.monsters[id],g.entities.monsters[id]);
     const {program: copy}=launch(()=>32);
     restoreLivesnap(copy,validateLivesnap(snapshot),snapshot);
+    assert.notEqual(copy.environment.globals.gm,source.globals.gm);
+    assert.notEqual(copy.environment.globals.u,source.globals.u);
     assert.equal(gameGlobals(copy.environment)('gm').migrating_mons.mstate,12n|offMap);
     assert.deepEqual(exportLivesnap(copy,record.config),snapshot);
     for(const game of [original,copy]) game.environment.resolve('losedogs')();

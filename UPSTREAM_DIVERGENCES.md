@@ -1,5 +1,36 @@
 ## Active Phase II profile and validation
 
+### Share live global records within a game
+
+Workspace js/nethack/environment.js exposes the existing native record
+owner as views. Its globals getters resolve the 46 DECL instance groups
+and nine named records lazily at fixed linker addresses. Keep live
+views per game so heap restores remain visible. Revisit the hero
+record on access to pick up newly registered providers. invoke resolves
+each symbol at call time. Arguments now evaluate before symbol lookup,
+which can affect error order for an unresolved symbol.
+
+In phase2-adapter.mjs and js/nethack/{livesnap-*,extension-*,options,
+map-descriptions,monster-lifecycle}.js use these accessors in place of
+repeated lookup closures and record caches to reduce weighted delta.
+The livesnap-state.js gameGlobals diagnostic helper still accepts an
+explicit type. Implicit lookup is limited to the 55 exposed names.
+Refresh the livesnap-custom-glyphs.js source line in the runtime
+metadata inventory. No changes to history limits, wire formats, kit,
+pristine upstream C or inherited contest recorder patches.
+
+scripts/test-phase2-command-retry.mjs checks retained conduct through
+Undo and replay and record isolation after import. In scripts/test-phase2-door-rays.mjs
+read the module extension by its versioned key at both event checks.
+Selecting the first extension instead failed on 8dc8f6e6 as well.
+White House ray and monster checks now pass with unchanged assertions.
+Local checks include 60 randomized import and continuation runs with
+identical parent and revised observation and save digests,
+the worked example, metadata inventory, 46,087 native record checks,
+all 55 mappings in two games, 180 mixed Base and Quendor operations
+and 5,402 observations from five contest-patched Darwin C recordings.
+Private correctness and timing effects remain unverified.
+
 ### Keep verified Undo forks on first return
 
 Workspace phase2-adapter.mjs now allows a private replay checkpoint at
