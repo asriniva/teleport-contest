@@ -3,7 +3,7 @@ import { emptyExtra, refId, entityLink, signed64, entityNumber, onMap, distinct,
 // Compile the assertions actually used by the version-1 interchange schema.
 // The supplied module catalogue extends object and monster enums by base type.
 import { directionBinding, backupKey, wizardOptionFields, mapOptionFields } from './livesnap-options.js';
-import { validateEngravingBytes } from './livesnap-level.js';
+import { engravingLines } from './livesnap-level.js';
 import { pendingRegionTypes } from './livesnap-regions.js';
 import { isObject as object } from './extension-loader.js';
 
@@ -397,7 +397,7 @@ export function validateReferences(manifest,parts) {
         }
         case snap.engravingBytes:
             if (entities?.engravings?.[owner.id]!==owner) invalid('engraving text bytes owner');
-            return validateEngravingBytes(owner);
+            return;
         case snap.saddleHistory:
         case snap.objectBytes:
             if (entities?.objects?.[owner.id]!==owner)
@@ -567,8 +567,10 @@ export function validateReferences(manifest,parts) {
                     const row=rows[id];
                     if(!unlinked.delete(id) || row.id!==id || !onMap(row.position) || id!==prefix+':'+row.position.join(':'))
                         invalid(kind+' entry '+id+' in '+part);
-                    if(kind==='engravings' && !signed64(row.completionMove))
-                        throw TypeError('Livesnap engraving completion move outside native range in '+part);
+                    if(kind==='engravings') {
+                        if(!signed64(row.completionMove)) invalid('engraving completion move outside native range in '+part);
+                        engravingLines(row);
+                    }
                     if(kind==='traps' && ((row.destinationLevel!=null && !['hole','trap door','level teleporter','magic portal'].includes(row.type))
                         || (row.destinationPosition && !onMap(row.destinationPosition))
                         || (row.type==='rolling boulder trap' && (!onMap(row.launchPosition) || !onMap(row.secondaryLaunchPosition)))))

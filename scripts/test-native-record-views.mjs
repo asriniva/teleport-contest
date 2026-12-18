@@ -1,3 +1,4 @@
+import {createNativeDescriptorViews} from '../js/nethack/native/descriptor-state.js';
 import measured from '../js/nethack/records.json' with {type:'json'};
 import supplemental from '../js/nethack/supplemental-record-layouts.json' with {type:'json'};
 import assert from 'node:assert/strict';
@@ -9,6 +10,19 @@ import {nativeStateFor} from '../js/nethack/native/state-bridge.js';
 const env=createStandaloneEnvironment(),{memory,ctypes}=env;
 const native=createNativeRecordViews(env),legacy=createRecordViews(env,fieldAliases),owner=nativeStateFor(env);
 assert.equal(createNativeRecordViews(env),native,'all game adapters use one complete native record owner');
+{
+ const rm=ctypes.record('struct rm'),at=memory.calloc(1,rm.size),tile=native.record('struct rm',at);
+ tile.typ=15;
+ const view=createNativeDescriptorViews({
+  owner,schemas:{rm:{ctype:'struct rm',fields:[{name:'typ',d:{t:'i8'}}]}},records:{rm},addr:Number,
+  memory:()=>memory.view,decorate(name,obj){Object.defineProperty(obj,'lateTerrain',{get(){return this.typ}})}
+ });
+ assert.equal(native.record('struct rm',at),tile);
+ assert.equal(view('rm',at),tile);
+ assert.equal(tile.lateTerrain,15);
+ tile.typ=12;
+ assert.equal(view('rm',at).lateTerrain,12);
+}
 let checks=0,fields=0;
 const types=process.env.NATIVE_RECORD_VIEW_ALL_TYPES==='1'?Object.keys({...measured.records,...supplemental.records}):['struct monst','struct you','struct prop','struct permonst','struct obj','struct rm','struct instance_globals_saved_c','struct window_procs'];
 for(const type of types){

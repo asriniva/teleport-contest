@@ -1,5 +1,38 @@
 ## Active Phase II profile and validation
 
+### Validate recoverable engraving bytes before restore and reuse complete native fields
+
+In js/nethack/livesnap-level.js, engravingLines checks optional raw spellings,
+encodes all three visible strings and the available recoverable strings, and
+returns native text plus its visible byte offset for each slot. Restoration uses
+these for allocation, writes and pointers. js/nethack/livesnap-validation.js
+calls the same check on every linked engraving, keeping extension ownership
+checks separate. A bad suffix without raw extensions now raises TypeError
+during validation instead of Error during installation. Terrain, room and
+completion move diagnostics use the shared invalid helper, changing wording.
+scripts/test-phase2-engraving.mjs checks both actual and remembered suffixes.
+
+In js/nethack/native/descriptor-state.js skip redundant per-field scans for
+types marked complete by the native owner. This relies on the owner installing
+every measured field. Partial providers keep their scans and all providers
+still cache, decorate and enrich views. scripts/test-native-record-views.mjs
+checks late registration on a live map cell, identity and alias updates.
+No changes to dependencies, build, recording, defaults or wire format.
+
+Descriptor, inline globals, bridge, all 396 native record types, engraving,
+command retry, Undo, LiveSnap and four unscored worked segments passed.
+Six Darwin traces from the inherited contest-patched f08b2abe3 recorder
+(separate from pristine 16ff591) matched 2,871 observations including ordered
+RNG and animation across 93 fresh handoffs. Neither C tree was changed.
+
+Temporary Quendor sampling showed 6.50 vs 2.49 MiB of descriptor view
+allocations per session. Linux ARM64, Node 25.6, 768 MiB heap and 1 GiB worker
+limit matched the 753-input, 30-rewind digest on 92b57e9d, candidate, candidate,
+92b57e9d with peak RSS 966804, 952764, 964860 and 999556 KiB respectively.
+These samples establish neither a consistent speedup nor a hidden failure
+cause. Public correctness fell from 92.23 to 81.72 at 6e05328f, Undo from
+43 to 31 of 64, with LiveSnap at 139 of 161. Later changes remain ungraded.
+
 ### Build linked C functions on demand and preserve door printer calls
 
 In workspace js/c-runtime/linker.js, publish enumerable configurable accessors
