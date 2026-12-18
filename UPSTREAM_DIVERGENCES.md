@@ -1,5 +1,46 @@
 ## Active Phase II profile and validation
 
+### Keep Lua string allocations live across map tip Redo
+
+Workspace js/lua/abi.js now journals the bundled map tip alongside raw
+Lua lookups in saveLookup. A Redo of an earlier lookup can intern the
+same key at a new logical pointer. Restoring the entire tracker.blocks
+map then reinstated the old pointer and the following Undo threw
+"Lua allocator block/size mismatch" when freeing the key. Restore now
+updates the allocation records of the current thread's stack and call
+frames in the native and Lua allocator maps. It leaves other allocations
+live and copies the saved ABI string map. Ordinary lookups and tips
+share the handle, journal limit and state checks and use entries with
+identity, restore and redo. js/nethack/command-checkpoint.js calls the
+entry's restore method on rewind. The bundled five-instruction tip,
+collector cycle and handler checks still gate this optimization.
+Arbitrary Lua calls still require replay. No change to the Lua allocator
+checks, terminal, recording, transport, defaults, schema or C sources.
+
+scripts/test-phase2-command-retry.mjs now interns a previously missing
+global key before the tip. The second rewind failed on 2667d8ec. Three
+rewind and replay pairs now preserve stack height and allocation counts.
+Scratch Base and Quendor histories exercised 8,348 keys across three
+seeds with a 12-move limit, including counts, cancellations, branches,
+exports and cursor commands. The failing Base run now completes. Its
+1,401 observations and the corresponding 1,386 Quendor observations
+matched the hashes from bbab9a3c and 137aeb7c. These runs checked the
+saved hero on sampled navigations. The published drop from 92.23 to
+81.65 correctness and from 43 to 32 of 64 Undo cases at 137aeb7c
+predates the tip optimization. This crash cannot explain that drop.
+
+The full Undo and LiveSnap suites, worked example and metadata inventory
+passed. The additional scripts/test-phase2-undo.mjs case ran separately.
+Looking at the map, rewinding, moving north and looking again made the
+old runtime fail during a second counted Undo after Redo. The fixed
+runtime matched the original and branched exports and the restored
+observations. Local comparisons
+matched 12,297 observations and 170 history checks across 39 inherited
+contest-patched Darwin C recorder traces, plus 140 prior JS export hashes
+with room keys normalized. The recorder uses patched f08b2abe3 sources,
+separate from the pristine 16ff591 checkout. Private case results and
+performance remain unverified.
+
 ### Preserve off-map long worms through LiveSnap and Undo
 
 Workspace js/nethack/livesnap-entities.js restores each tail when linking

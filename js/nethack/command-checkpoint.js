@@ -164,7 +164,7 @@ export function captureCommand(program) {
         }
         if (compareReads) for (let i = 0; i < overlap; i++) luaReads[i] = retainedReads[i];
         if (readFd !== undefined) filesystem.close(readFd);
-        while (luaReads.length > readCount) luaReads.pop()();
+        while (luaReads.length > readCount) luaReads.pop().restore();
         while (luaReads.length < readCount) {
             const lookup = retainedReads[luaReads.length];
             lookup.redo();

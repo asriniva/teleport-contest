@@ -668,6 +668,27 @@ async function navigate(session, keys) {
         assert.deepEqual(await session.exportLivesnap(), save);
     } finally { await session.close(); }
 }
+// A branch can re-intern a Lua lookup before the first map tip runs again.
+{
+    const {session, observation} = await importLivesnap(baseRecord);
+    const look = '/y. \x1b\x1b ';
+    try {
+        const initial = await session.exportLivesnap();
+        await navigate(session, look);
+        await session.exportLivesnap();
+        restored(await navigate(session, '9'+ctrlZ), observation);
+        await navigate(session, 'k');
+        const branch = await session.exportLivesnap();
+        const tip = await navigate(session, look);
+        restored(await navigate(session, '#undo 9\n'), observation);
+        restored(await navigate(session, '#redo 9\n'), tip);
+        restored(await navigate(session, '4'+ctrlZ), observation);
+        const start = await session.exportLivesnap();
+        assert.deepEqual(start, initial);
+        await navigate(session, '#redo\n');
+        assert.deepEqual(await session.exportLivesnap(), branch);
+    } finally { await session.close(); }
+}
 // The first map cursor tip invokes Lua after a long stretch of native checkpoints.
 for (const prompt of [';  \x1b','/y  \x1b\x1b','/y   . ' + 'x'.repeat(20) + 'nn\x1b','\x14  \x1b']) {
     const {session} = await importLivesnap(baseRecord);

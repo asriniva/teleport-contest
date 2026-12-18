@@ -344,6 +344,8 @@ const initial = size(), core = env.services.literal('nhcore'), key = env.service
 // The first position tip invokes nh.text, growing the VM stack and string storage.
 {
     const start = captureCommand(program);
+    // Redo interns a new copy of this key before restoring the tip.
+    lua('getglobal',key);
     env.invoke('l_nhcore_call',4);
     assert.equal(invalidations,0);
     const after = size(), end = captureCommand(program);
