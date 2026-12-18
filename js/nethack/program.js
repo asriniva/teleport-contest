@@ -81,23 +81,25 @@ export function createStandaloneProgram({
     const commandInput = {
         reading: false,
         keysRead: 0,
-        readCount(read, resume) {
+        read(read, resume) {
+            this.reading = !resume;
             const before = this.keysRead;
             try { return read(); }
             catch (error) {
                 // An interrupted multi-key read must replay its consumed prefix.
-                if (error === env.lineInputExhausted && this.keysRead === before) {
+                if (resume && error === env.lineInputExhausted && this.keysRead === before) {
                     env.resumeCountInput = () => {
                         env.resumeCountInput = undefined;
                         return turn.environment.nativeTurn(resume);
                     };
                 }
                 throw error;
-            }
+            } finally { this.reading = false; }
         }
     };
     env.enableTerminalInput(layouts, { readKey: () => {
         const key = readKey(commandInput.reading);
+        commandInput.reading = false; // An altmeta continuation is a prompt.
         commandInput.keysRead++;
         return key;
     } });

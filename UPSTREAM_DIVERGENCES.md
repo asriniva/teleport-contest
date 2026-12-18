@@ -1,5 +1,29 @@
 ## Active Phase II profile and validation
 
+### Share first-key tracking for counted Undo
+
+In workspace js/ported/cmd.js and its generated counterpart
+js/nethack/native/address/cmd.js, restore the Phase I readchar and
+readchar_core implementations. Pass one per-session reader and a
+counting flag through get_count. In js/nethack/program.js the reader
+marks only the first terminal key of a top-level read as a command.
+Clear the mark after consumption and on unwind so an AltMeta continuation
+is a prompt. Only a count continuation interrupted before consuming input
+may resume directly. Keypad n starts that continuation immediately.
+This removes duplicate input tracking without changing bindings, saves,
+build settings, dependencies or recorder defaults.
+
+The generator check, native source and entry checks, command retry and
+four worked example segments passed. All 524 observations and associated
+command exports matched the previous implementation across six keypad
+layouts with AltMeta both on and off. Six Darwin recorder traces matched
+2,871 observations including screens, animation and ordered RNG with 93
+fresh LiveSnap handoffs. The inherited contest recorder uses patched
+f08b2abe3 sources separately from pristine 16ff591. This does not establish
+Linux timing or hidden case gains. Public correctness on 6e05328f fell
+from 92.23 to 81.72 out of 100 with 31 of 64 Undo and 139 of 161 LiveSnap
+cases passing. The present change is ungraded.
+
 ### Reuse level ordering during LiveSnap export and Undo capture
 
 In workspace js/nethack/livesnap-export.js, use one lexically ordered
