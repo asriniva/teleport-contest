@@ -1,5 +1,54 @@
 ## Active Phase II profile and validation
 
+### Reduce changed heap spans held by Undo checkpoints
+
+The workspace js/nethack/command-checkpoint.js splits changed spans
+at 1 KiB instead of 2 KiB. It scans every saved span without a length
+guard. The command literal arena is fixed for the lifetime of the
+transport. CMemory allocation grows the high water mark and free leaves
+it in place. Restoring a checkpoint is the only operation that lowers
+memory.end and it also restores the corresponding page lists. Revisit
+this assumption if the allocator starts trimming its heap. New memory
+still copies in one block. scripts/test-phase2-command-retry.mjs checks
+a write across the smaller boundary and restores both versions.
+
+This affects internal checkpoint storage only. No change to the C build,
+portable LiveSnap format, commands, recording, terminal transport or
+dependencies. Darwin Node 25.6 comparisons with cf3932ef matched full
+Undo and Redo observations and three saves per game after 251 redraws
+and 250 mixed moves. Distinct backing buffers in the captured spans
+totalled 2,930,064 bytes in Base, down from 3,968,400, and 3,865,200 in
+Quendor, down from 5,654,128. Span references increased from 9,892 to
+13,208 and from 41,917 to 58,176 respectively. These counts exclude JS
+object overhead. A scratch differential checked 5,000 randomized heap
+states each with Node Buffer and the fallback word comparison, including
+growth, restoration of earlier branches and reuse without changes.
+
+In 36 interleaved rounds per game of 16 redraws, search, counted Undo
+and Redo, both versions matched every observation and the final saves.
+Under concurrent test load, forward p95 thread CPU time in milliseconds
+went from 6.636 to 7.984 in Base and 13.687 to 13.346 in Quendor.
+Running separately, the same comparison measured 2.960 to 2.877 ms
+in Base and 5.164 to 5.228 ms in Quendor.
+A 120-move Quendor stress route with 30 branches matched the previous
+observation and save digest but peaked at 1,038 MiB on Darwin. That
+exceeds the Linux worker's 1 GiB allowance. No reliable speed or peak
+RSS gain is established.
+
+Six new inherited contest-patched Darwin recorder traces across six
+roles matched 2,871 observations, including RNG, screen and animation
+comparisons. The new checkpoint code passed 75 inserted Undo detours
+and 102 save comparisons against uninterrupted JS with conduct checked
+separately. A second pass matched 93 live handoffs across these routes.
+The full Undo, LiveSnap, command retry, metadata inventory and worked
+example checks passed. Two additional mixed routes in Base and Quendor
+matched uninterrupted play over 80 reloads with counted rewinds.
+The recorder uses modified f08b2abe3 sources distinct from
+the pristine 16ff591 checkout. The public result dropped from 92.23 on
+bbab9a3c to 81.72 on 6e05328f. Undo fell from 43 to 31 of 64 and
+LiveSnap passed 139 of 161 on 6e05328f. The private failures and
+Linux performance remain unverified.
+
 ### Share immutable launch files across Undo replays
 
 In the workspace adapter, js/standalone-recorder-adapter.js selects

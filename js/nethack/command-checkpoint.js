@@ -4,7 +4,7 @@ import { nativeStateFor } from './native/state-bridge.js';
 import { captureWishHistory } from './zap.js';
 import { captureMapDescriptions } from './map-descriptions.js';
 
-// Keep untouched spans together. Bisect changed spans at 2 KiB boundaries.
+// Keep untouched spans together. Bisect changed spans at 1 KiB boundaries.
 function captureHeapRange(memory, start, end, previous) {
     const heap = memory.HEAPU8, pages = [];
     const words = typeof Buffer === 'undefined' && new Uint32Array(memory.buffer, 0, end / 4);
@@ -16,19 +16,18 @@ function captureHeapRange(memory, start, end, previous) {
     }
     function capture(page) {
         if (same(page)) pages.push(page);
-        else if (page.length <= 2048) pages.push(heap.slice(start, start + page.length));
+        else if (page.length <= 1024) pages.push(heap.slice(start, start + page.length));
         else {
-            const mid = Math.ceil(page.length / 4096) * 2048;
+            const mid = Math.ceil(page.length / 2048) * 1024;
             capture(page.subarray(0, mid));
             capture(page.subarray(mid));
             return;
         }
         start += page.length;
     }
-    for (const page of previous ?? []) {
-        if (start + page.length > end) break;
-        capture(page);
-    }
+    // The arena stays fixed. Only a restore can shrink memory.end, and it
+    // reinstates the corresponding pages at the same time.
+    previous?.forEach(capture);
     if (start < end) pages.push(heap.slice(start, end));
     return pages;
 }
