@@ -1,5 +1,38 @@
 ## Active Phase II profile and validation
 
+### Share LiveSnap container traversal with departing stashes
+
+Workspace js/nethack/extension-stash.js now calls readEntities in
+js/nethack/livesnap-entities.js when the normal departure snapshot is
+unavailable. Its optional stashFilter selects floor and buried roots
+only. Contents retain their native order and owner references, including
+nested containers and ordinary items. Placement comes from the owning
+list, which assumes that list agrees with the object's native location.
+The fallback now detects cycles in root chains and duplicate retained
+object IDs. It still skips monsters and unrelated objects. No changes
+to the exchange format, launch defaults, terminal capabilities, input
+or output transport, shadow recording, screen emulation, pristine C or
+the inherited contest patches.
+
+In a temporary comparison during the Quendor endgame stash test, the
+prior and shared traversals agreed on 19 sets of nonempty containers
+and their contents, including 15 empty results and one nine-object
+result with nested contents. The separate endgame test passed fresh
+import, retention, disclosure and scoring. These comparisons exercise
+the traversal directly. They do not force a failed departure snapshot.
+
+A second temporary probe invoked captureStashes on four Quendor
+snapshots. All 30 captured rows matched full level exports, including
+the trophy case each time. Undo, LiveSnap, the worked example, command retry, 28 branch
+cases and 180 stress operations passed. Five inherited contest-patched
+Darwin C recordings matched across 5,402 observations and 60 additional
+navigation actions. The pristine reference was unchanged.
+
+Public data still grades 6e140c99 at 81.203/100, down from 92.226
+at bbab9a3c. Undo fell from 21.068 to 12.217/25. No public improvement
+is verified here. The first Redo editor after reversing a Lua map tip
+can still require a full native restart and portable restore.
+
 ### Resume full look cancellation and shorten replay before the first map tip
 
 Workspace js/ported/pager.js records which look command suspended at the

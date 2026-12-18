@@ -528,18 +528,6 @@ function chain(head, link) {
     return nodes;
 }
 // A native level discarded upon endgame entry can still supply its designated container.
-export function readStashTree(env, box, levelId) {
-    const rows={};
-    function collect(obj, placement) {
-        const id=objId(obj), row=rows[id]={};
-        objectState(env,obj,row,placement,false);
-        if (obj.cobj) row.contents=chain(obj.cobj,c=>c.nobj).map(child=>
-            collect(child,{kind:'contained',container:equipmentRef(id)}));
-        return id;
-    }
-    collect(box,{kind:where[box.where],level:levelId});
-    return rows;
-}
 export function restoreStashTree(env, rows, root) {
     const views=env.views;
     function restore(row) {
@@ -558,7 +546,7 @@ export function restoreStashTree(env, rows, root) {
     return restore(root);
 }
 
-export function readEntities(env, levelId, {levelOnly=false,emptyEntityExtras}={}) {
+export function readEntities(env, levelId, {stashFilter,levelOnly=!!stashFilter,emptyEntityExtras}={}) {
     const globals = env.globals, views = env.views;
     const level = globals.svl.level, globalEntities = {}, levelEntities = {}, equipment = {};
     const globalOrdering = {}, levelOrdering = {};
@@ -567,8 +555,9 @@ export function readEntities(env, levelId, {levelOnly=false,emptyEntityExtras}={
     const trap = !levelOnly && globals.gt.trapinfo;
     const trapAddress = trap && trap.tobj?.address;
     let engravingStylus, trapSetting;
-    function objects(head, placement, entities) {
-        const nodes = chain(head, o=>o.nobj);
+    function objects(head, placement, entities, filter) {
+        const list = chain(head, o=>o.nobj);
+        const nodes = filter ? list.filter(filter) : list;
         for (const obj of nodes) {
             const id = objId(obj), row = {};
             if (seenObjects.has(id)) {
@@ -606,8 +595,10 @@ export function readEntities(env, levelId, {levelOnly=false,emptyEntityExtras}={
     }
     if (!levelOnly && globals.gu.unweapon) equipment.showBashingReminder = true;
     for (const [list, head, kind] of [['floorObjects',level.objlist,'floor'],['buriedObjects',level.buriedobjlist,'buried']]) {
-        if (head) levelOrdering[list] = objects(head,{kind,level:levelId},levelEntities);
+        if (head) levelOrdering[list] = objects(head,{kind,level:levelId},levelEntities,stashFilter);
     }
+    // Only the roots are filtered. Each retained container owns its whole subtree.
+    if (stashFilter) return {levelEntities};
     const lists=[[level.monlist,'floor','monsters',levelEntities,levelOrdering]];
     if(!levelOnly){
         lists.push([globals.gm.migrating_mons,'migrating','migratingMonsters',globalEntities,globalOrdering],
