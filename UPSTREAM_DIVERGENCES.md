@@ -1,5 +1,40 @@
 ## Active Phase II profile and validation
 
+### Share saved map descriptions and validate text and glyphs before installation
+
+Workspace js/nethack/map-descriptions.js and livesnap-validation.js now
+apply the live text and glyph checks to each saved row in direct validation.
+Empty or overlong text, NUL, CR, LF, space glyphs and unknown map symbols
+previously reached installation. Color lookup still needs the active engine.
+Reuse the nonempty array check across region, description, entity, cemetery
+and key binding extensions. scripts/test-phase2-livesnap.mjs exercises
+malformed descriptions and mutation of an exported position.
+
+In js/nethack/livesnap-level.js and livesnap-export.js, gather descriptions
+with the rest of the level extensions. map-descriptions.js builds a new
+row-major list from existing rows, which are replaced whole on update.
+It returns the extension wrapper shared with extension-save.js. Native
+save metadata enumerates the landmark directory in numeric ledger order
+instead of scanning all possible levels. This assumes valid ledger IDs
+and no in-place edits of internal rows. Public exports remain JSON copies.
+In extension-permute.js and map-descriptions.js use one terrain glyph lookup
+and background test for moving and stationary landmarks, including dark
+rooms. No build, dependency, defaults, wire format or C source changes.
+
+A local two-level check verified ledger and row ordering, isolation on edits
+and deletions, four alternating Undo and Redo restores and visibility on
+room, dark room and stone glyphs. The two room glyph numbers matched the
+old measured layout. The 250-move redraw benchmark passed on the parent,
+which does not establish performance on hidden workloads.
+Undo, LiveSnap, extension map and relaunch, permutation structures,
+command retry and all four unscored example segments passed. Six Darwin
+traces matched 2,871 observations including ordered RNG and animation
+with 93 fresh handoffs. The inherited contest recorder uses patched
+f08b2abe3 separately from pristine 16ff591. Public correctness at 0e8fef48
+is 81.83 versus 81.72 at 6e05328f and 92.23 at bbab9a3c. Undo passed 32/64
+versus 31 and 43 respectively. LiveSnap remains at 139/161. That grade
+predates this change and the public results do not isolate hidden failures.
+
 ### Validate recoverable engraving bytes before restore and reuse complete native fields
 
 In js/nethack/livesnap-level.js, engravingLines checks optional raw spellings,

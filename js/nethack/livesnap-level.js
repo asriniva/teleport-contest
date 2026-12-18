@@ -1,3 +1,4 @@
+import { readMapDescriptions } from './map-descriptions.js';
 import { readBubbles } from './livesnap-bubbles.js';
 import { readRegions } from './livesnap-regions.js';
 import { roomIndex, writeList, writeCString, snap, engravingTypes, defs, scalars, coord, writeNumber, invalid, portableText, textSpelling, encodeNativeText, enums, enumIndex, enumKey, nativeLevel } from './livesnap-state.js';
@@ -304,7 +305,7 @@ export function readCurrentLevel(env, ruleset, identity, inactive = false) {
     for(let i=0;i<G.gn.nsubroom;i++)addRoom(41+i);
     const track=env.state('track');
     const slots=track.utrack.slice(0,-1).map(c=>[c.x,c.y]);
-    const entities={},ordering={},extensions={};
+    const entities={},ordering={},extensions=readMapDescriptions(env,identity.levelId)??{};
     readRegions(env,entities,ordering,inactive);
     if(level.bonesinfo)entities.cemetery=readCemetery(env,level.bonesinfo,extensions,identity.levelId);
     for(let p=level.damagelist;p;p=p.next){

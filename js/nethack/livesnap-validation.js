@@ -1,3 +1,4 @@
+import { validateDescription } from './map-descriptions.js';
 import { snap, optionalTtyExtensions } from './livesnap-extensions.js';
 import { emptyExtra, refId, entityLink, signed64, entityNumber, onMap, distinct, ruleset, defs, textLabel, textSpelling, invalid, sameJson } from './livesnap-state.js';
 // Compile the assertions actually used by the version-1 interchange schema.
@@ -18,9 +19,10 @@ export function closed(value, required, optional = []) {
         Object.keys(value).every(key => required.includes(key) || optional.includes(key));
 }
 
+const nonempty = rows => Array.isArray(rows) && rows.length;
 function validatePendingRegions(saved) {
     check(closed(saved,['regions']) &&
-        Array.isArray(saved.regions) && saved.regions.length > 0, 'pending level regions');
+        nonempty(saved.regions), 'pending level regions');
     // levregion_add retains signed coordxy values. Placement clamps them only when the level is built.
     const bounds = r => Array.isArray(r) && r.length === 4 && [...r].every(coordxy);
     for (const row of saved.regions) {
@@ -33,13 +35,14 @@ function validatePendingRegions(saved) {
 
 function validateMapDescriptions(data) {
     check(closed(data, ['descriptions']) &&
-        Array.isArray(data.descriptions) && data.descriptions.length > 0, 'map descriptions');
+        nonempty(data.descriptions), 'map descriptions');
     let previous = -1;
     for (const row of data.descriptions) {
         check(closed(row, ['position','text'], ['glyph','color']) &&
             onMap(row.position) &&
-            (!own(row, 'glyph') || typeof row.glyph === 'string') &&
+            (!own(row, 'glyph') || row.glyph != null) &&
             (!own(row, 'color') || typeof row.color === 'string'), 'map description row');
+        validateDescription(row);
         const [x,y] = row.position, index = y * 80 + x;
         check(index > previous, 'map description position or order');
         previous = index;
@@ -443,7 +446,7 @@ export function validateReferences(manifest,parts) {
         }
         if (key===snap.emptyExtras || key===snap.overviewFallback) {
             const extras=key===snap.emptyExtras, field=extras?'entities':'levels', ids=state?.[field];
-            check(closed(state,[field]) && Array.isArray(ids) && ids.length && distinct(ids),
+            check(closed(state,[field]) && nonempty(ids) && distinct(ids),
                 extras?'empty entity extras':'overview cemetery levels');
             if (extras) {
                 for (const id of ids) {
@@ -489,14 +492,14 @@ export function validateReferences(manifest,parts) {
             const {stock,moved,missing,keys=missing}=state??{};
             const compact=missing && Object.keys(state).length===1;
             if(!Array.isArray(keys) || !compact && !closed(state,['keys'],['stock','moved','missing'])
-                || [stock,moved,missing].some(list=>list!==undefined && (!Array.isArray(list) || !list.length || !distinct(list) || list.some(key=>!keys.includes(key))))
+                || [stock,moved,missing].some(list=>list!==undefined && (!nonempty(list) || !distinct(list) || list.some(key=>!keys.includes(key))))
                 || keys.length<(compact?1:2) || keys.length>255 || !distinct(keys)
                 || keys.some(key=>!range(key,1,255)))
                 invalid('binding order');
         } else if (key===snap.covered) {
             const layouts=['vi','vi swapped y/z','keypad','phone digit','pc meta-0','space'];
             if(!state || !Object.keys(state).length || !Object.entries(state).every(([kind,rows])=>
-                ['covered','released','backups','assignments'].includes(kind) && Array.isArray(rows) && rows.length && rows.every((r,i)=>{
+                ['covered','released','backups','assignments'].includes(kind) && nonempty(rows) && rows.every((r,i)=>{
                     if(!r || !range(r.byte,1,255) || (i && rows[i-1].byte>=r.byte)
                         || typeof r.command!=='string')return false;
                     if(kind==='backups' || (kind==='released' && Object.keys(r).length===2))

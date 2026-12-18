@@ -1,3 +1,4 @@
+import { validateLivesnap } from '../js/nethack/livesnap-import.js';
 // Compare a freshly imported game against a running game across a real level change.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -3379,6 +3380,11 @@ for (const damage of [
     await assert.rejects(async () => importLivesnap(record), /Invalid Livesnap: map descriptions/);
 }
 {
+    for (const edit of [{text:''}, {text:'x'.repeat(161)}, {text:'a\nb'}, {glyph:' '}, {glyph:'S_no_such_symbol'}]) {
+        const record = structuredClone(quendor);
+        Object.assign(record.game.parts[levelId].extensions[namespace].descriptions[0],edit);
+        assert.throws(()=>validateLivesnap(record), /Invalid map description text|Invalid map glyph|Unknown map symbol/);
+    }
     const badMap = structuredClone(quendor), module = badMap.config.jsModules[0];
     module.files[module.entry] = "throw Error('Module evaluated before map validation');";
     badMap.game.parts[levelId].extensions[namespace].descriptions[0].glyph = 'S_no_such_symbol';
@@ -3396,6 +3402,8 @@ for (const {position:[x,y]} of landmarks.descriptions.filter(row => row.glyph===
 assert.deepEqual(imported.observation.rng,[]);
 const exported = await imported.session.exportLivesnap();
 assert.deepEqual(exported.game.parts[levelId].extensions[namespace],landmarks);
+exported.game.parts[levelId].extensions[namespace].descriptions[0].position[0]=0;
+assert.deepEqual((await imported.session.exportLivesnap()).game.parts[levelId].extensions[namespace],landmarks);
 for(const [section, fields] of Object.entries({knowledge:['objectTypeKnowledge'],progress:['artifacts','monsterVitality'],staticOverlays:['objectDefinitions']}))
     for(const field of fields)
         assert.deepEqual(exported.game.parts.global[section][field],quendor.game.parts.global[section][field]);
