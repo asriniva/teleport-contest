@@ -1,5 +1,35 @@
 ## Active Phase II profile and validation
 
+### Simplify remembered map redraws
+
+Workspace js/nethack/bindings/display.js installs canSpotSelf,
+rememberedTerrain and redrawMemory directly on the display environment
+to avoid three forwarding functions. Read the signed little-endian
+glyph at the start of each struct rm from the current DataView and
+copy completed cells within the live heap. The loop computes numeric
+addresses from existing map and buffer bases and measured strides.
+It assumes valid engine addresses. Keep the isok call, reflection,
+appearance and row order unchanged. Update the adapter checksum in
+docs/runtime-environment/runtime-metadata-inventory.json. No changes
+to C, terminal transport, history retention, formats or scoring.
+
+The worked example, inventory check and five inherited contest-patched
+Darwin C recordings passed (5,402 screens, animations and RNG traces).
+Compared with d2da8da3 in paired Base and Quendor sessions, 26 rounds
+of counted Undo, Redo and branching agreed on observations after
+replay and exported saves. Median forward times for 250 moves shifted
+from 496 to 493 ms and 939 to 935 ms locally. Timing varied and this
+does not establish a performance gain or private score.
+
+Display checks passed for 4,515 field operations and 71 native values.
+The older Phase I native glyph test stops at stdout on both revisions.
+The sole byte difference from that C reference is the existing Teleport
+version banner in place of 5.0.0 MacOS. With reference paths relocated
+in scratch storage (all 781 source digests retained), a separate probe
+compared stdout between revisions and checked all 38,496 glyph cases
+against that C build. Both passed. This reference is separate from the
+contest recorder and does not establish pristine upstream parity.
+
 ### Share combat consumption and observation lookups
 
 Workspace js/ported/uhitm.js hmon_hitmon_misc_obj now shares consume
