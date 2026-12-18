@@ -1,5 +1,42 @@
 ## Active Phase II profile and validation
 
+### Skip unused fallback accessors on Undo relaunch
+
+In workspace js/nethack/native/address-fields.js, skip constructing the
+record lookup closure when both native operations are available in the
+arena. Those readers and writers go directly through their compiled
+plans. Either missing operation still gets the same record lookup.
+The scalar read condition retains direct decoding of unsigned int bit
+fields. Both tests for direct access use the plans present at binding
+time. No change to C sources, build options, runtime dependencies, game
+defaults, terminal I/O, shadow recording or the portable save format.
+
+On Darwin Node 25.6, instrumented 16-move Base and Quendor routes with
+four counted rewinds each created 1,057 fallback accessors across 30,231
+field declarations, down from 9,641 on fd05f4bd. Both observation and
+save digests matched. Native field plans passed 42,569 checks and the
+prior-writer comparison passed 77,868. Native dispatch, state bridge,
+source inversion, address entries, command retry and all four worked
+example segments passed. The two source and entry tests used temporary
+Acorn 8.14.1 verified against package-lock.json. The entry test used
+the original assets cache from the main checkout.
+
+Six inherited contest-patched Darwin recorder routes matched 2,871
+observations including screen, RNG and animation frames, with 93 fresh
+handoffs. These compare against the patched f08b2abe3 source lineage,
+separate from pristine 16ff591. The preceding binding comparison ended
+with 400 of 415 direct matches. Eight device-name differences and seven
+config path differences matched in reruns using the Darwin random device
+or the recording's configfile_path. Production defaults remain unchanged.
+
+Linux ARM64 Node 25.6 tests in the temporary two-CPU VM with a 1 GiB
+worker cap matched the same 753-input Quendor digest and 30 rewinds in
+all four runs. In old, new, new, old order they took 34.85, 33.79, 32.86
+and 31.46 seconds. Peak RSS was 958, 986, 985 and 973 MiB respectively.
+The allocation count improvement does not establish a timing or RSS
+gain. The checked public 6e05328f grade remains down from 92.23 to 81.72
+out of 100 with Undo at 31 of 64. The current revision is ungraded.
+
 ### Share LiveSnap layout rules and streamline Undo binding capture
 
 In workspace js/nethack/livesnap-options.js and livesnap-validation.js
