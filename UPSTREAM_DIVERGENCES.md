@@ -1,5 +1,47 @@
 ## Active Phase II profile and validation
 
+### Reuse the reserved Lua RNG stream during Undo and LiveSnap
+
+Workspace js/nethack/livesnap-state.js keeps one encoded ISAAC64 stream
+keyed by seed. FIELDS section 4.4 reserves this stream at its initial
+state. Lua draws from core. Each read copies the scalar fields and both
+word arrays so callers cannot alter later exports or validation. The
+cache survives session close and retains no game references. A new seed
+replaces it. Core and display still encode live state and restore fresh
+arrays with sharing disabled. js/nethack/livesnap-validation.js checks
+optional level and event row order using adjacent entries. Absent arrays
+keep the schema's empty defaults. No change to wire format, random draw
+order, defaults, terminal, recording, transport, dependencies or C.
+
+scripts/test-phase2-command-retry.mjs covers alternating seeds, mutations
+of both arrays and the remaining count. scripts/test-phase2-livesnap.mjs
+checks a sparse keyed record without levels, counts, labels or monsters.
+The adapter still preserves optional boundaryReseeding data without
+advancing those streams. The published kit at 65d54696 specifies their
+representation but supplies no transition algorithm. Continuation for
+that mode remains unverified.
+
+Node 25.6 Darwin probes matched the prior digest across ten seed inputs.
+In 1,500 isolated RNG exports, warm runs used 144 to 145 MiB of cumulative
+V8 allocation versus 552 on 2534abc4. Two interleaved runs of 150 moves
+per game, with exports after each move and ten counted Undo/Redo pairs,
+matched export hashes. After warmup, reserved initializations went from
+150 to zero per game. Base allocated 803 and 805 MiB versus 810 and 853.
+Quendor allocated 1054 and 1055 MiB versus 1081 and 1083. CPU results
+varied. Peak memory and judge performance gains remain unproven.
+
+The full Undo and LiveSnap suites, command retry, monster hooks,
+metadata inventory and worked example passed.
+Scratch histories with movement, option changes and level crossings
+matched 436 full pre-change snapshots on navigation without prior forward
+exports in the replay sessions. Each game retained 100 moves. Comparisons
+against 39 inherited contest-patched Darwin recorder traces matched
+12,297 observations and 170 history checks, plus 140 prior JS export
+hashes with room keys normalized. The recorder uses patched f08b2abe3
+sources, separate from the pristine 16ff591 checkout. Public correctness
+fell from 92.23 on bbab9a3c to 81.65 on 137aeb7c, including Undo falling
+from 43 to 32 of 64. The cause and private equivalence remain unknown.
+
 ### Keep Lua string allocations live across map tip Redo
 
 Workspace js/lua/abi.js now journals the bundled map tip alongside raw

@@ -264,24 +264,15 @@ export function documentChecks(global) {
     return lastModuleSchema.checks;
 }
 
-function validateBoundaryStreams(streams) {
-    if (!streams) return;
-    const levels = streams.levels ?? [];
-    for (let i = 1; i < levels.length; i++) {
-        const prev = levels[i-1], next = levels[i];
-        if (next.dungeonNumber < prev.dungeonNumber ||
-            (next.dungeonNumber === prev.dungeonNumber && next.levelNumber <= prev.levelNumber))
-            invalid('level-stream order');
-    }
-    const keyed = streams.keyed;
+function validateBoundaryStreams({levels, keyed} = {}) {
+    if (levels?.some(({dungeonNumber:d,levelNumber:n},i) => i && (d < levels[i-1].dungeonNumber ||
+        d === levels[i-1].dungeonNumber && n <= levels[i-1].levelNumber))) invalid('level-stream order');
     if (!keyed) return;
-    const events = defs.keyedEventStream.properties.key.enum;
-    if (keyed.keys.some((row,i) => row.key !== events[i]))
-        invalid('event-stream order');
-    for (const [rows,field] of [[keyed.counts,'label'], [keyed.labels,'label'], [keyed.monsters,'monsterId']])
-        if (rows?.some((row,i) => i > 0 && row[field] <= rows[i-1][field]))
-            invalid('keyed-stream order');
-    if (keyed.labels?.some(({label}) => !events.some(event => label.startsWith(event + '|'))))
+    const {keys, labels, counts, monsters} = keyed, events = defs.keyedEventStream.properties.key.enum;
+    if (keys.some((row,i) => row.key !== events[i])) invalid('event-stream order');
+    for (const [rows,field] of [[counts,'label'], [labels,'label'], [monsters,'monsterId']])
+        if (rows?.some((row,i) => i && row[field] <= rows[i-1][field])) invalid('keyed-stream order');
+    if (labels?.some(({label}) => !events.some(event => label.startsWith(event + '|'))))
         invalid('event-stream label');
 }
 

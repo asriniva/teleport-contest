@@ -849,6 +849,14 @@ for (const kind of ['free','deleted']) {
     streams.keyed = {arrivalSeed:'1', arrivalTurn:0, labelTurn:0,
         keys:events.map(key=>({key,state:'1',births:0})), labels:[{label:'spawn|a',state:'2',births:0}],
         counts:[{label:'a',count:1}], monsters:[{monsterId:1,label:'a'}]};
+    const minimal = structuredClone(streams);
+    delete minimal.levels;
+    for (const name of ['counts','labels','monsters']) delete minimal.keyed[name];
+    record.game.parts.global.rng.boundaryReseeding = minimal;
+    const sparse = await importLivesnap(record);
+    try {
+        assert.deepEqual((await sparse.session.exportLivesnap()).game.parts.global.rng.boundaryReseeding, minimal);
+    } finally { await sparse.session.close(); }
     record.game.parts.global.rng.boundaryReseeding = streams;
     const {session} = await importLivesnap(record);
     try {

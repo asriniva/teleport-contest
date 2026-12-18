@@ -245,6 +245,12 @@ assert.ok(beforeItemCommands());
 // Loading a different batch with the same counter must invalidate the saved words.
 {
     const seed = record.config.seed, changed = readRng(env,seed);
+    const luaCopy = readRng(env,seed).lua;
+    luaCopy.memory[0] = luaCopy.results[0] = 'mutated';
+    luaCopy.remaining = -1;
+    assert.deepEqual(readRng(env,seed).lua,record.game.parts.global.rng.lua);
+    assert.notDeepEqual(readRng(env,seed+1).lua,changed.lua);
+    assert.deepEqual(readRng(env,seed).lua,changed.lua);
     const core = () => env.state('rnd').rnglist[0].rng_state;
     const {m,r} = core();
     const retry = captureCommand(program);

@@ -177,31 +177,33 @@ function encodeStream(ctx) {
         memory: Array.from(ctx.m, hex), results: Array.from(ctx.r, hex) };
 }
 
+// Lua draws from core. Its reserved stream is fixed by the seed (FIELDS 4.4).
+let luaSeed, luaStream;
 export function reservedLuaStream(seed) {
-    const bytes = new Uint8Array(8);
-    new DataView(bytes.buffer).setBigUint64(0, BigInt(seed), true);
-    return encodeStream(isaac64_init(bytes));
+    if (seed !== luaSeed || !luaStream) {
+        const bytes = new Uint8Array(8);
+        new DataView(bytes.buffer).setBigUint64(0, BigInt(seed), true);
+        luaStream = encodeStream(isaac64_init(bytes));
+        luaSeed = seed;
+    }
+    return {...luaStream, memory:luaStream.memory.slice(), results:luaStream.results.slice()};
 }
 
-export function readRng(environment, seed) {
-    const [core, display] = environment.state('rnd').rnglist;
-    return { core: encodeStream(core.rng_state), display: encodeStream(display.rng_state),
-        lua: reservedLuaStream(seed),
-        ...(environment.boundaryReseeding && {boundaryReseeding:environment.boundaryReseeding}) };
+export function readRng(env, seed) {
+    const [core,display] = env.state('rnd').rnglist, {boundaryReseeding} = env;
+    return {core:encodeStream(core.rng_state), display:encodeStream(display.rng_state),
+        lua:reservedLuaStream(seed), ...boundaryReseeding && {boundaryReseeding}};
 }
 
-export function writeRng(environment, saved) {
-    environment.boundaryReseeding = saved.boundaryReseeding;
-    for (const [i, stream] of [saved.core, saved.display].entries()) {
-        const ctx = environment.state('rnd').rnglist[i].rng_state;
-        const word = hex => BigInt('0x' + hex);
-        ctx.a = word(stream.accumulator);
-        ctx.b = word(stream.lastResult);
-        ctx.c = word(stream.counter);
-        ctx.n = stream.remaining;
-        ctx.m = stream.memory.map(word);
-        ctx.r = stream.results.map(word);
-        ctx.shared = false;
+export function writeRng(env, {core,display,boundaryReseeding}) {
+    env.boundaryReseeding = boundaryReseeding;
+    const word = hex => BigInt('0x' + hex);
+    for (const [i, stream] of [core,display].entries()) {
+        const {accumulator,lastResult,counter,remaining,memory,results} = stream;
+        Object.assign(env.state('rnd').rnglist[i].rng_state, {
+            a:word(accumulator), b:word(lastResult), c:word(counter), n:remaining,
+            m:memory.map(word), r:results.map(word), shared:false
+        });
     }
 }
 
