@@ -7,10 +7,9 @@ import { setMapDescription } from './map-descriptions.js';
 import { runtimeDes, runtimeMapBuilderApi, runtimeTrap } from './extension-build.js';
 import { extensionMap } from './extension-map.js';
 import { permuteRectangles } from './extension-permute.js';
-import { recordViews, sameJson, decodeNativeText, encodeNativeText, gameGlobals, enumKey, enumIndex } from './livesnap-state.js';
+import { recordViews, sameJson, decodeNativeText, encodeNativeText, gameGlobals, enumKey, enumIndex, inMap } from './livesnap-state.js';
 import { nativeStateFor } from './native/state-bridge.js';
 
-const inMap = (x,y) => Number.isInteger(x) && x > 0 && x < 80 && Number.isInteger(y) && y >= 0 && y < 21;
 function chain(node, next) {
     const list = [];
     for (;node;node=node[next]) list.push(node);

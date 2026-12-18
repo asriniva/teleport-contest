@@ -151,6 +151,26 @@ import { callbackArguments, callbackPlayback, createCallbackHistory } from '../j
 }
 
 {
+    // A repeated scan fits even when its unshared list would exceed the journal.
+    const history = createCallbackHistory(), replay = callbackPlayback();
+    function record(length, payload = '') {
+        const entry = {key:'event:end_turn'};
+        history.begin(entry, payload);
+        for (let i = 0; i < length; i++) history.note('fixture','get','square',1);
+        history.end(entry);
+        return entry;
+    }
+    const first = record(1600);
+    record(0, 'a'.repeat((4 * 1024 * 1024 - first.callback.bytes - 512) / 2));
+    const repeat = record(1600);
+    assert.equal(repeat.callback.calls, first.callback.calls);
+    replay.start(repeat);
+    for (let i = 0; i < 1600; i++) replay.consume('fixture','get','square',1);
+    replay.finish();
+    assert.equal(record(0, 'x'.repeat(256)).callback, undefined);
+}
+
+{
     // Many coordinates return the same floor contents. Keep their distinct arguments and owners.
     const history = createCallbackHistory(), playback = callbackPlayback();
     for (let i = 0; i < 8; i++) {

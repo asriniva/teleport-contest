@@ -9,8 +9,12 @@ export function signed64(value) {
         && String(BigInt.asIntN(64, BigInt(value))) === value;
 }
 
+export function inMap(x,y) {
+    return Number.isInteger(x) && x > 0 && x < 80 && Number.isInteger(y) && y >= 0 && y < 21;
+}
+
 export function onMap(position) {
-    return position && position[0]>=1 && position[0]<80 && position[1]>=0 && position[1]<21;
+    return Array.isArray(position) && position.length === 2 && inMap(position[0],position[1]);
 }
 
 export function distinct(values) {

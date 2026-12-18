@@ -1,5 +1,41 @@
 ## Active Phase II profile and validation
 
+### Account for shared module scans during Undo and share map bounds
+
+Workspace js/nethack/extension-callback-history.js now reserves the call
+record when first seen and charges all eight-byte references at the end
+of a callback, after comparing scans. Identical scans share the first
+list. Changed runs pay for their offsets and differing calls. A fresh
+sample is optional if its index would overflow the budget. The retained
+accounting limit is still 4 MiB. Temporary call arrays have a separate
+limit of 524,288 references and can temporarily increase memory use.
+This is an estimate, not a cap on process RSS. Unrecordable callbacks
+still require native replay. The callback cache still accepts column
+zero when interning argument pairs.
+
+scripts/test-phase2-extensions.mjs exercises a repeated scan with only
+416 bytes of room left. Before the fix the first 1,600-call repeat
+was dropped. In a separate run four repeats fit and the fifth was
+dropped. With ten 1,659-square scans and a varying 2,000-character
+state write per event, 893 events replayed versus 862 on 10548060.
+One scan per event gave 921 versus 917. These synthetic tests do not
+establish a private score or explain the published Undo failures.
+
+In js/nethack/livesnap-state.js share integer bounds for playable map
+cells with extension-game.js, extension-map.js, extension-objects.js
+and map-descriptions.js in the same directory. LiveSnap positions
+require two-element arrays without coercion. livesnap-validation.js
+uses this check for descriptions and trap setting. All 1,992 pairs
+from x -1 through 81 and y -1 through 22 and 13 malformed positions
+passed a direct check. No C code, generated assets, build settings,
+dependencies, public format or defaults changed. The inherited
+contest-patched recorder differs from pristine upstream NetHack.
+
+The final build passed Undo, command retry, LiveSnap, extensions,
+extension map and object checks, monster creation, item hooks, the
+worked example, runtime metadata, 28 branches and 176 revisits.
+Private leaderboard correctness and performance remain unverified.
+
 ### Keep LiveSnap object owners during chain reconstruction
 
 In workspace js/nethack/livesnap-entities.js, collect global free and

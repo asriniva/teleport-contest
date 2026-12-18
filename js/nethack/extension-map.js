@@ -1,5 +1,5 @@
 // Runtime map mutations use native terrain, obstruction, vision and display routines.
-import { enumIndex, enumKey, gameGlobals } from './livesnap-state.js';
+import { enumIndex, enumKey, gameGlobals, inMap } from './livesnap-state.js';
 import { nativeStateFor } from './native/state-bridge.js';
 import { setMapDescription } from './map-descriptions.js';
 
@@ -22,11 +22,8 @@ const terrainFlagBits = {
     fountain:{looted:1,warned:2}, sink:{pudding:1,dishwasher:2,ring:4}
 };
 
-function inBounds(x, y) {
-    return Number.isInteger(x) && x >= 1 && x < 80 && Number.isInteger(y) && y >= 0 && y < 21;
-}
 function checkPosition(x, y) {
-    if (!inBounds(x, y)) throw TypeError('Invalid map coordinate');
+    if (!inMap(x, y)) throw TypeError('Invalid map coordinate');
 }
 
 export function extensionMap(env) {
@@ -39,7 +36,7 @@ export function extensionMap(env) {
         if (vision.vision_full_recalc) call('vision_recalc', 0);
     }
     function wallAt(x, y) {
-        if (!inBounds(x, y)) return false;
+        if (!inMap(x, y)) return false;
         const current = level.locations[x][y].typ;
         return current > stone && current <= lastWall;
     }

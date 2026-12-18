@@ -18,9 +18,7 @@ export function canReplayEffect(op) {
 // Module state is already a private JSON copy. Keep scalar types, and
 // distinguish literal strings from serialized objects and arrays.
 function stateValue(value) {
-    if (typeof value === 'string') return ':' + value;
-    if (!value || typeof value !== 'object') return value;
-    return JSON.stringify(value);
+    return typeof value === 'string' ? ':' + value : value && typeof value === 'object' ? JSON.stringify(value) : value;
 }
 
 const squareArguments = new Array(80 * 21).fill(undefined);
@@ -46,15 +44,13 @@ export function createCallbackHistory() {
     let bytes = 0, active, paused, previous = dictionary(), samples = dictionary();
     const limit = 4 * 1024 * 1024;
     function charge(size) {
-        bytes += size;
-        if (bytes <= limit) return true;
+        if ((bytes += size) <= limit) return true;
         previous = samples = undefined;
         discard();
-        return false;
     }
     function shareScan({key, callback}) {
-        const {calls} = callback;
-        if (calls.length < 16 || typeof key !== 'string') return;
+        const {calls} = callback, size = calls.length * 8;
+        if (calls.length < 16 || typeof key !== 'string') return size;
         const scans = samples[key] ?? [];
         // State reads and writes often vary at the ends. A matching middle
         // call only selects the first candidate. Verify every shared run below.
@@ -83,24 +79,20 @@ export function createCallbackHistory() {
                 else changes.push(calls[i++]);
                 if (changes.length > calls.length / 5) continue nextScan;
             }
-            bytes -= calls.length * 8;
-            if (changes.length === 2 && changes[0] === sample.length) callback.calls = sample;
-            else {
-                callback.calls = changes;
-                callback.shared = sample;
-                bytes += changes.length * 8 + 40;
+            if (changes.length === 2 && changes[0] === sample.length) {
+                callback.calls = sample;
+                return 0;
             }
-            return;
+            callback.calls = changes;
+            callback.shared = sample;
+            return changes.length * 8 + 40;
         }
-        // Flat samples are already charged. Bound additional references per event.
-        if (!scans.length) {
-            const slot = 256 + 2 * key.length;
-            if (bytes + slot > limit) return;
-            bytes += slot;
-            samples[key] = scans;
-        }
+        const slot = scans.length ? 0 : 256 + 2 * key.length;
+        if (bytes + size + slot > limit) return size;
         if (scans.length === 16) scans.pop();
         scans.unshift(calls);
+        samples[key] = scans;
+        return size + slot;
     }
     function discard() {
         delete active?.callback;
@@ -129,7 +121,12 @@ export function createCallbackHistory() {
                 active = entry;
             }
         },
-        end(entry) { if (active === entry) { shareScan(entry); entry.callback.bytes = bytes; active = undefined; paused = false; } },
+        end(entry) {
+            if (active !== entry || !charge(shareScan(entry))) return;
+            entry.callback.bytes = bytes;
+            active = undefined;
+            paused = false;
+        },
         pause() { paused = !!active; },
         resume(entry) { if (entry === active) paused = false; },
         discard,
@@ -167,11 +164,10 @@ export function createCallbackHistory() {
             const table = (previous[id] ??= dictionary())[method] ??= dictionary();
             const bucket = table[group] ??= new Map();
             let call = bucket.get(index);
-            if (call && call.promised === promised) {
-                if (!charge(8)) return;
-            } else {
+            if (!call || call.promised !== promised) {
                 const pack = inventory && !bucket.size ? inventory.length * 2 + value.inventory.length * 256 : 0;
-                if (!charge(pack + (bucket.size ? 100 : 300) + (inventory ? 256 : 0)
+                // The first eight-byte reference is now counted with the completed list.
+                if (!charge(pack + (bucket.size ? 92 : 292) + (inventory ? 256 : 0)
                     + 2 * (id.length + method.length + key.length + (text?.length ?? 0)))) return;
                 if (inventory) {
                     bucket.inventory ??= copyHero(value).inventory;
@@ -179,7 +175,8 @@ export function createCallbackHistory() {
                 }
                 bucket.set(index, call = {id, method, key, text, promised});
             }
-            active.callback.calls.push(call);
+            // Bound scratch space independently. Only retained runs count after sharing.
+            if (active.callback.calls.push(call) > limit / 8) discard();
         }
     };
 }

@@ -1,6 +1,6 @@
 // Gameplay object operations use the same native instances as inventory and Livesnap.
 import { resolveBranchLevel } from './extension-travel.js';
-import { enums, objectTypes } from './livesnap-state.js';
+import { enums, objectTypes, inMap } from './livesnap-state.js';
 import layouts from '../wasm/tu-layouts.json' with {type:'json'};
 
 export function extensionObjectActions(env, G, views, objectView, monsterView, ownedMonster) {
@@ -168,7 +168,7 @@ export function extensionObjectActions(env, G, views, objectView, monsterView, o
         const definition=artifact && env.extensions.installed.type('artifact',artifact.key);
         if (id!==undefined && definition?.object!==spec.id) throw TypeError('Invalid object artifact');
         const onFloor=x!==undefined || y!==undefined;
-        if (onFloor && (!Number.isInteger(x)||x<1||x>79||!Number.isInteger(y)||y<0||y>20)) throw TypeError('Invalid object position');
+        if (onFloor && !inMap(x,y)) throw TypeError('Invalid object position');
         let obj=asObject(call('mksobj',type.cIndex,0,0));
         if (!obj) return null;
         if (artifact) {
@@ -194,7 +194,7 @@ export function extensionObjectActions(env, G, views, objectView, monsterView, o
     function prepareMonster(owner, spec, x, y) {
         const type = typeof spec?.id === 'string' && env.extensionTypes?.find('monster','mod:'+spec.id);
         if (!type || !type.key.startsWith('mod:'+owner+':')) throw TypeError('Unknown monster '+spec?.id);
-        if (!Number.isInteger(x)||x<1||x>79||!Number.isInteger(y)||y<0||y>20) throw TypeError('Invalid monster position');
+        if (!inMap(x,y)) throw TypeError('Invalid monster position');
         if (spec.inventory !== undefined && !Array.isArray(spec.inventory)) throw TypeError('Invalid monster inventory');
         const inventory=Array.from(spec.inventory ?? [], item => {
             if (item?.artifact !== undefined) throw TypeError('Unexpected inventory artifact');

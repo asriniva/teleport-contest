@@ -36,11 +36,11 @@ function validateMapDescriptions(data) {
     let previous = -1;
     for (const row of data.descriptions) {
         check(closed(row, ['position','text'], ['glyph','color']) &&
-            Array.isArray(row.position) && row.position.length === 2 &&
+            onMap(row.position) &&
             (!own(row, 'glyph') || typeof row.glyph === 'string') &&
             (!own(row, 'color') || typeof row.color === 'string'), 'map description row');
         const [x,y] = row.position, index = y * 80 + x;
-        check(range(x,1,79) && range(y,0,20) && index > previous, 'map description position or order');
+        check(index > previous, 'map description position or order');
         previous = index;
     }
 }
@@ -496,7 +496,6 @@ export function validateReferences(manifest,parts) {
             const id=state?.object;
             const tool=global.entities.objects?.[id] ?? parts[manifest.currentLevel].entities.objects?.[id];
             if (typeof id!=='string' || (tool?.type!=='beartrap' && tool?.type!=='land mine')
-                || !Array.isArray(state.position) || state.position.length!==2 || !state.position.every(Number.isInteger)
                 || !onMap(state.position) || !range(state.remainingTurns,0,14) || typeof state.forceBungle!=='boolean'
                 || Object.keys(state).length!==4)
                 invalid('trap-setting state');
