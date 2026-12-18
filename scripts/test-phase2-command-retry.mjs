@@ -72,7 +72,11 @@ assert.equal(env.globals.iflags.in_lua,1,'opening pager follows the first themed
     const noPager=structuredClone(record);
     delete noPager.game.parts.global.scriptState.data.questTextLoaded;
     const copy=launch(()=>32).program;
-    restoreLivesnap(copy,validateLivesnap(noPager),noPager);
+    const saved=validateLivesnap(noPager);
+    // Caller edits must not change the validated tiles.
+    noPager.game.parts[saved.currentLevel.levelId].map.columns.terrain[0]='invalid';
+    assert.notEqual(saved.currentLevel.map.columns.terrain[0],'invalid');
+    restoreLivesnap(copy,saved,noPager);
     assert.equal(copy.environment.globals.iflags.in_lua,0,'themed room restore must exit Lua');
     // The first command can reserve its literal arena from an existing free range.
     const {memory,transport}=copy.environment;

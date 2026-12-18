@@ -784,11 +784,11 @@ for (const [record, padding] of [[quendor,'\x12'], [baseRecord,'#foo\n']]) {
         restored(await navigate(session, '#redo\n#redo\n'), search);
         const wait = await session.step('.');
         const tip = await session.step('\x12');
-        // Reuse the same editor at both ends, then leave it with a different command.
-        for (let i = 0; i < 3; i++) {
-            restored(await navigate(session, '#undo 99\n'), wait);
+        // Alternate counts with a shared prompt prefix and cancel between visits.
+        for (const count of [99, 1, 2, 99, 1, 2]) {
+            restored(await navigate(session, '#undo ' + count + '\n'), wait);
             restored(await navigate(session, '#\x1b#\x1b'), wait);
-            restored(await navigate(session, '#redo 99\n'), tip);
+            restored(await navigate(session, '#redo ' + count + '\n'), tip);
         }
         await session.step('.');
         const {extensions} = (await session.exportLivesnap()).game.parts.global;

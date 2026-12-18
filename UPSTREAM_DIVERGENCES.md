@@ -1,5 +1,35 @@
 ## Active Phase II profile and validation
 
+### Reuse overlapping Undo editors and own validated LiveSnap maps
+
+In workspace phase2-adapter.mjs, keep distinct history editor inputs at
+each command in capture order, newest first. Charge each shared frame
+once against the existing 32,768 screen code-unit limit. Stop retaining
+older inputs when the next would exceed it. This avoids rerunning native
+reads when alternating counts share a prefix. Command history limits,
+the maximum editor length and the rules for accepting frames are unchanged.
+
+In js/nethack/livesnap-import.js, direct validation takes a private copy
+of the parts before checking them so later caller mutations cannot change
+the validated map. The public adapter and private replay already supply
+owned parts. Both paths now use the same packed tile and last-seen cache
+for vision and display restoration. Direct validation pays for the copy
+up front and validated level data must remain immutable. No change to
+the wire format, launch settings, build, dependencies or recorder.
+
+scripts/test-phase2-undo.mjs exercises alternating counts and cancellation
+with a Quendor command hook. scripts/test-phase2-command-retry.mjs edits
+the caller's original terrain before restore. An instrumented comparison
+of six Redo spellings over six cycles and a branch matched all observations
+and command exports across 337 input keys per game. Calls to the adapter
+input reader fell from 339 to 84 in Base and 446 to 101 in Quendor.
+The four worked segments and six Darwin traces matched, including 2,871
+recorded observations with ordered RNG, animation and 93 fresh handoffs.
+The inherited contest recorder uses patched f08b2abe3 sources separately
+from pristine 16ff591. No Linux timing or hidden gains are established.
+Public correctness on 6e05328f dropped from 92.23 to 81.72 out of 100,
+with 31 of 64 Undo and 139 of 161 LiveSnap cases passing.
+
 ### Share first-key tracking for counted Undo
 
 In workspace js/ported/cmd.js and its generated counterpart

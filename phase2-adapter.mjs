@@ -571,13 +571,18 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     function rememberEditor(text, delta) {
         if (!editorFrames?.length || editorFrames.length !== text.length - 1) return;
         const point = current();
-        // Undo and Redo can revisit the same point. Share its 32K screen text budget.
-        const size = editorFrames.reduce((n, frame) => n + frame.screen.length, 0);
-        if (size <= 32768) {
-            const prior = point.editor?.[0];
-            point.editor = [{text, frames: editorFrames, delta, size}];
-            if (prior && prior.text !== text && size + prior.size <= 32768) point.editor.push(prior);
+        // Count shared prompt frames only once, newest sequence first.
+        let remaining = 32768;
+        const seen = new Set();
+        function fits({frames}) {
+            for (const frame of frames) if (!seen.has(frame)) {
+                seen.add(frame);
+                remaining -= frame.screen.length;
+            }
+            return remaining >= 0;
         }
+        const entry = {text, frames:editorFrames, delta};
+        if (fits(entry)) point.editor = [entry, ...(point.editor ?? []).filter(e => e.text !== text && fits(e))];
     }
 
     const startsCount = (point, key) => point.options.numberPad ? key === 'n' : /^[0-9]$/.test(key);
