@@ -1,5 +1,50 @@
 ## Active Phase II profile and validation
 
+### Keep Undo history across the built-in map cursor tip
+
+Workspace js/nethack/lua-sandbox.js marks the external NHCORE_GETPOS_TIP
+call while native command history is active. js/nethack/lua.js passes
+the marker into js/lua/abi.js. Before the traceback handler push for
+show_getpos_tip, saveTip takes reversible snapshots of the Lua stack,
+thread call slots, debug registers, ABI string storage, allocation maps
+and VM accounting. The original callback still displays the tip through
+nh.text. A completed call appends its two states to the existing lookup
+journal. Native command pages still own the actual C memory.
+
+The guard assumes the bundled five-instruction constant-text callback
+and a cached traceback handler. It checks function identity, interpreter
+instruction count and collector cycle. It cannot roll back arbitrary
+Lua or a modified implementation of this callback. Interrupted calls,
+journal exhaustion and failed checks invalidate adapter checkpoints.
+Standalone callers without an invalidation hook can still suspend.
+Workspace phase2-adapter.mjs permits the usual speculative dismissal
+during that tip and retires the earlier precautionary portable save for
+map commands. A fallback replay can now start further back. Other
+departure and periodic saves remain. Launch defaults, tty capabilities,
+I/O transport, shadow recording, terminal emulation, exchange format,
+pristine C and inherited contest patches are unchanged.
+
+Workspace scripts/test-phase2-command-retry.mjs checks stack height
+and allocator counts through three Undo/Redo pairs. Temporary probes
+checked suspended reads with and without the adapter hook and a full
+lookup journal. Twelve Base and Quendor sequences matched parent
+observation and export hashes through repeated partial and full Redo,
+branching and fresh import. Thirteen inherited contest-patched Darwin C
+traces matched 6,496 observations with 330 additional history actions.
+
+Undo, LiveSnap, command retry, the worked example, 28 branch cases and
+180 stress operations passed. The optional standalone hook guard was
+also checked separately with command retry and two look sequences.
+
+On Node 25.6 with a 768 MiB old-space limit, three local runs of 15
+iterations each used 185 initial redraws and groups of 24 commands
+including glance. Per-run medians for counted Undo were 0.79 to 0.82 ms
+versus 0.91 to 1.04 ms before. The slowest Redo in each run took 9.46
+to 11.4 ms versus 557 to 737 ms before. Other tests ran concurrently.
+This is a local workload. The public data checked still grades 6e140c99
+at 81.203/100, down from 92.226 for bbab9a3c, including an Undo decline
+from 21.068 to 12.217/25. No new public result is confirmed.
+
 ### Share LiveSnap container traversal with departing stashes
 
 Workspace js/nethack/extension-stash.js now calls readEntities in

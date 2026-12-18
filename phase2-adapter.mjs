@@ -335,17 +335,11 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             // One shared config plus one document per inactive level.
             const prior = replayPoints[0]?.shared.size;
             const gap = nextKey + interval - (nextPeriodic ?? (levels >= 8 ? 0 : interval));
-            // Shorten the interval after rapid level changes. The first Lua cursor tip
-            // also needs a recent save, even on a game that has never changed levels.
+            // Shorten the interval after rapid level changes.
             if (key && gap < (prior && levels >= prior + 3 ? 24 : interval)) {
-                if (gap < 24 && levels <= (prior ?? 0) + 1) return;
+                if (gap < (levels ? 24 : interval / 2) && levels <= (prior ?? 0) + 1) return;
                 const name = boundCommand(env, recorderKey(key.charCodeAt(0)));
-                // The first cursor tip runs Lua and invalidates native history.
-                if (['glance','travel','whatis','teleport'].includes(name)) {
-                    const G = env.globals;
-                    if (!G.flags.tips || (G.svc.context.tips & 8n)) return; // TIP_GETPOS
-                } else if ((!levels && gap < interval / 2)
-                    || !['up','down','wizlevelport'].includes(name) && !(name === '#' && !levels && nextPeriodic)) return;
+                if (!['up','down','wizlevelport'].includes(name) && !(name === '#' && !levels && nextPeriodic)) return;
             }
         }
         if (!exporting) {
@@ -628,7 +622,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         // Repeat and extended commands use the same single-page inventory window.
         const inventory = retry && env.pickWindow !== undefined
             && env.pickWindow === env.globals.gc.cached_pickinv_win;
-        if ((!retry || env.filePagerDepth || wait === decline || wait.page || inventory || (wait.message && base))
+        if ((!retry || env.luaTip || env.filePagerDepth || wait === decline || wait.page || inventory || (wait.message && base))
             && pendingSpaces.length < (wait.page?.file ? 16
                 : wait === disclosureAnswer || pendingSpaces.some(p => p.wait === disclosureAnswer) ? 24 : 8)
             // A module waiting on its own prompt still needs the player's actual response.

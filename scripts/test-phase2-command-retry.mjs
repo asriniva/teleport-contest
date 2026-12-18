@@ -249,6 +249,22 @@ exportLivesnap(program,record.config);
 assert.equal(invalidations,0,'exporting a settled game must preserve its Lua checkpoint');
 const size = () => [lua('gettop'),lua('gc',3,0),lua('gc',4,0)];
 const initial = size(), core = env.services.literal('nhcore'), key = env.services.literal('missing_lookup_key');
+// The first position tip invokes nh.text, growing the VM stack and string storage.
+{
+    const start = captureCommand(program);
+    env.invoke('l_nhcore_call',4);
+    assert.equal(invalidations,0);
+    const after = size(), end = captureCommand(program);
+    assert.notDeepEqual(after,initial);
+    end.keepForRedo();
+    for (let i=0;i<3;i++) {
+        assert.ok(start());
+        assert.deepEqual(size(),initial);
+        assert.ok(end());
+        assert.deepEqual(size(),after);
+    }
+    assert.ok(start());
+}
 // Raw scalar reads push a value without allocating a new Lua object.
 for (const [name,field,type] of [['math','pi',3],['math','maxinteger',3],['_VERSION',null,4]]) {
     const globalKey = env.services.literal(name), fieldKey = field && env.services.literal(field);
