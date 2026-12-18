@@ -1,5 +1,60 @@
 ## Active Phase II profile and validation
 
+### Share immutable launch files across Undo replays
+
+In the workspace adapter, js/standalone-recorder-adapter.js selects
+shared assets with its private baseline. js/nethack/program.js passes
+the option to js/c-runtime/vfs.js when installing launch files. Each
+runtime still owns separate file nodes, positions, permissions and
+timestamps. A normal truncating install may retain the supplied byte
+array. An in-place write first copies shared data, growth already
+allocates a replacement, and truncation drops the old storage. Ordinary
+file installation still copies. The shared path requires immutable
+source arrays and writes through the filesystem. Direct mutation of
+internal node bytes would bypass isolation. js/nethack/game-files.js
+uses identity for unchanged data and compares other equal-length files
+by byte. This replaces the Node Buffer comparison and the preliminary
+scan for matching bundle entries. Large equal private copies may take
+longer to compare. The baseline uses installed paths after resolving
+configuration aliases. Persistence filters and save contents are unchanged.
+
+phase2-adapter.mjs retains future Lua lookups directly on navigation
+and discards future commands only on a committed fork. This separates
+the two former trimCommands call sites. In js/nethack, livesnap-extensions.js
+groups optional presentation names with the registry. livesnap-validation.js
+uses that group for owner checks. livesnap-state.js, map-descriptions.js
+and extension-save.js use the frozen registry. A scratch comparison with
+92e190d4 verified all 51 names and all 11 presentation keys. Internal
+imports now use a named export. No change to wire format, terminal
+capabilities, input or output transport, shadow recording, dependencies
+or the C build.
+
+On Darwin with Node 25.6, two fresh Quendor runtimes had distinct inodes
+and shared all 1,538,083 installed bytes across 157 paths, up from zero
+shared bytes. scripts/test-phase2-command-retry.mjs exercises overwrite,
+append, truncation, baseline and session isolation. A scratch comparison
+of 10,000 writes against 92e190d4 matched contents, offsets, errors and
+change notifications including open files across rename and unlink.
+The JS game files suite matched the existing MEMFS oracle from the
+main checkout. The Undo, LiveSnap, command retry, runtime metadata and worked example checks passed.
+
+Against 34 inherited contest-patched Darwin recorder traces, 6,895
+observations matched, including RNG, screens and animations. The run
+undid 453 detours and compared 616 saves to uninterrupted JS, checking
+the expected Undo counter separately. Five additional traces matched
+5,402 observations and 60 navigation checks. The recorder is built
+from patched f08b2abe3 sources separately from pristine 16ff591.
+
+A Quendor route with 120 moves, 30 branches and 753 route keys matched
+the previous observation and save digest. Peak RSS remains variable.
+A scratch trial of file sharing peaked at 1,041 MiB against a prior
+1,065 MiB. A further pair under load measured 998 MiB on 92e190d4
+and 1,040 MiB here, exceeding the Linux judge's 1 GiB limit on this
+Darwin test. Docker timed out. No Linux timing or peak improvement is
+established. The public result on 6e05328f fell to 81.72 from 92.23
+on bbab9a3c. Undo fell from 43 to 31 of 64 and LiveSnap passed 139
+of 161 on 6e05328f. Private case failures remain unexplained.
+
 ### Share scalar accessors across option and command rows during Undo relaunch
 
 Workspace js/nethack/options.js and js/nethack/commands.js select the

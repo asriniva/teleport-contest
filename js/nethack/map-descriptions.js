@@ -1,4 +1,4 @@
-import * as snap from './livesnap-extensions.js';
+import { snap } from './livesnap-extensions.js';
 import { enums, inMap } from './livesnap-state.js';
 import { terrainSymbols } from './livesnap-symbol-options.js';
 import layouts from '../wasm/tu-layouts.json' with {type:'json'};

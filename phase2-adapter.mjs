@@ -427,11 +427,6 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             // Optional capture must leave a playable command eligible for ordinary replay.
         }
     }
-    function trimCommands(end, redo) {
-        checkpoints.forEach((command, point) => {
-            if (point.end > end && !(redo && command.restore.keepForRedo(redo))) checkpoints.delete(point);
-        });
-    }
     function nearest(end, commands = checkpoints) {
         let point;
         for (const candidate of commands.keys())
@@ -519,7 +514,10 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             rebuildSave = false;
             lastRead = undefined;
         }
-        trimCommands(point.end, {});
+        // Future commands share one copy of this runtime's Lua reads for Redo.
+        const redo = {};
+        for (const [future, command] of checkpoints)
+            if (future.end > point.end) command.restore.keepForRedo(redo);
         for (let prior = point; opened && prior; prior = nearest(prior.end - 1)) {
             const checkpoint = checkpoints.get(prior);
             if (!checkpoint?.restore()) continue;
@@ -1025,7 +1023,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 if (replayPoints[0]?.tip !== point) nextDeparture = branchStart;
                 for (const offset of conductMarks) if (offset >= branchStart) conductMarks.delete(offset);
                 conductMarks.add(branchStart);
-                trimCommands(branchStart);
+                for (const prior of checkpoints.keys())
+                    if (prior.end > branchStart) checkpoints.delete(prior);
                 while (!atTip()) forgetPoint(history.pop());
                 if (alternateRuntime && ((alternateRuntime.scope && alternateRuntime.scope !== moduleScope)
                     || !history.includes(alternateRuntime.point))) alternateRuntime = undefined;

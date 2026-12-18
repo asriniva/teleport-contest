@@ -42,13 +42,25 @@ const record = JSON.parse(await readFile(new URL('../phase2/example/base.livesna
     assert.equal(original,b.baseline[path]);
     assert.deepEqual(a.baseline['/nethack/history'],new TextEncoder().encode(config.nethackrc));
     const env = a.program.environment, fs = env.filesystem;
+    assert.equal(fs.FS.analyzePath(path).object.bytes, original);
     const fd = fs.open(path,'r+');
     fs.write(fd,Uint8Array.of(original[0]^1));
     fs.close(fd);
     assert.notDeepEqual(fs.snapshotFile(path),original);
     assert.deepEqual(b.program.environment.filesystem.snapshotFile(path),original);
     assert.deepEqual(Object.keys(env.captureFiles(a.baseline).files),[path]);
-    assert.equal(first(()=>32).baseline,a.baseline);
+    const next = first(()=>32);
+    assert.equal(next.baseline,a.baseline);
+    const other = next.program.environment.filesystem;
+    const append = other.open(path,'a');
+    other.write(append,Uint8Array.of(42));
+    other.close(append);
+    const appended = other.snapshotFile(path);
+    assert.equal(appended.at(-1),42);
+    assert.deepEqual(appended.subarray(0,-1),original);
+    other.writeFile(path,Uint8Array.of(7));
+    assert.deepEqual(other.snapshotFile(path),Uint8Array.of(7));
+    assert.deepEqual(b.program.environment.filesystem.snapshotFile(path),original);
 }
 const launch = await prepareRecorderLaunch(record.config,phase2RecordingProfile(record.config),DEFAULT_RECORDING_EPOCH);
 const {program} = launch(()=>32);

@@ -80,7 +80,7 @@ export function sameJson(a, b) {
 export const defs = schema.$defs;
 export const engravingTypes = defs.engravingContext.properties.type.enum;
 export { ruleset, createNativeRecordViews as recordViews };
-export * as snap from './livesnap-extensions.js';
+export { snap } from './livesnap-extensions.js';
 export const enums = ruleset.enums;
 // Terrain, dungeon and transition masks use zero followed by one bit per choice.
 const masks = (...keys) => keys.map((key,i) => ({key, cValue:i ? 2 ** (i-1) : 0}));

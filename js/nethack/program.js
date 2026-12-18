@@ -30,7 +30,7 @@ export function createStandaloneProgram({
         const slash = name.lastIndexOf('/');
         if (slash > 0) env.filesystem.mkdirTree(name.slice(0, slash));
         const row = value instanceof Uint8Array || typeof value === 'string' ? { bytes: value } : value;
-        env.filesystem.writeFile(name, row.bytes, { mode: row.mode });
+        env.filesystem.writeFile(name, row.bytes, { mode: row.mode, sharedAsset: runtime.shareAssets });
     }
     const stdio = env.enableStdio(stdioOptions);
     env.enableSdkBoundary();

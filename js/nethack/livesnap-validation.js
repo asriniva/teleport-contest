@@ -1,4 +1,5 @@
-import { emptyExtra, refId, entityLink, signed64, snap, entityNumber, onMap, distinct, ruleset, defs, textLabel, textSpelling, invalid, sameJson } from './livesnap-state.js';
+import { snap, optionalTtyExtensions } from './livesnap-extensions.js';
+import { emptyExtra, refId, entityLink, signed64, entityNumber, onMap, distinct, ruleset, defs, textLabel, textSpelling, invalid, sameJson } from './livesnap-state.js';
 // Compile the assertions actually used by the version-1 interchange schema.
 // The supplied module catalogue extends object and monster enums by base type.
 import { directionBinding, viDirections, keypadDirections, wizardOptionFields, mapOptionFields } from './livesnap-options.js';
@@ -57,7 +58,6 @@ const flagOptions = new Map([
     [snap.mapOptions,['map options',['backgroundColors','pendingRedraw','pendingGlyphReset'],mapOptionFields]],
     [snap.wizardOptions,['wizard options',[],wizardOptionFields]]
 ]);
-const optionalTtyExtensions = [snap.statusLiterals, snap.moreKey, snap.recall, snap.overlapRow, snap.menuPatternBytes, snap.statusBytes, snap.inactiveRow, snap.statusHighlights, snap.displayedGold, snap.displayedPower, snap.ttyMap];
 const {objectWornMask, monsterAggregateFlags} = ruleset.bitsets;
 const objectMask = BigInt(objectWornMask.allowedMask);
 const maskFor = names => objectWornMask.flags.reduce((mask, flag) =>
@@ -377,7 +377,7 @@ export function validateReferences(manifest,parts) {
             return;
         }
         if (owner === manifest) invalid('manifest extension owner');
-        if (optionalTtyExtensions.includes(key)) {
+        if (optionalTtyExtensions.has(key)) {
             if (owner !== parts.presentation) invalid('tty presentation owner');
             return;
         }
