@@ -1,5 +1,38 @@
 ## Active Phase II profile and validation
 
+### Validate LiveSnap timer aliases with the exporter
+
+Workspace js/nethack/livesnap-queues.js now validates level timer
+coordinates in the scheduler loop, removing the separate scan in
+js/nethack/livesnap-validation.js. Bones can supply timer IDs already
+in use. For saves declaring org.nethack.timer-identities, validation
+decodes the native IDs in queue order and calls collectTimers on that
+sequence. Both the regenerated alias table and queue must match, so
+IDs reserved by later floors still count and aliases cannot refer to
+each other. This replaces the second allocator in the reader.
+Only records with this extension require a temporary second directory
+and queue. No upstream C, scheduler ordering, history policy or
+portable format changes.
+
+scripts/test-phase2-livesnap.mjs exercises a second duplicate across
+two Quendor level batches with equal deadlines, invalid alias order,
+an alias chain, redraw, Undo and Redo. A local sweep compared the
+prior and revised validators on 62,464 five-timer queues, including
+native IDs at the unsigned 64-bit limit. All decisions and accepted
+native ID sequences matched (10,274 accepted). This measures agreement
+with the parent, not independent proof of the wire format.
+
+Sixty local Base and Quendor handoffs with a triplicated timer ID
+matched continuing play, including Undo, Redo and fresh exports.
+The full Undo and LiveSnap suites, worked example, 28 branch checks
+and 162 stress operations passed. Five recordings from the inherited
+contest-patched Darwin C build, distinct from pristine upstream,
+matched 5,402 observations with 60 history actions and 12 imports.
+The metadata check passed after updating the fields line number in
+docs/runtime-environment/runtime-metadata-inventory.json.
+The public 6e140c99 result remains 81.20/100, below the prior
+81.64. No private score improvement has been verified.
+
 ### Reuse the current square's engraving during display
 
 In js/ported/display.js and js/nethack/native/address/display.js,

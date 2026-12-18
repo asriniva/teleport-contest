@@ -2962,12 +2962,30 @@ for (const source of [base, quendor]) {
         await assert.rejects(importLivesnap(record), /batch order/);
         [order[0],order[i]] = [order[i],order[0]];
     }
+    // A second collision must use the next free identity in queue order.
+    const second='timer:18446744073709551614';
+    g.extensions[key][second]='timer:2';
+    g.entities.timers[second]={...g.entities.timers[alias],id:second,target:{level:'level:1',position:[9,5]}};
+    g.scheduler.timerQueue.push(second);
+    const order=g.scheduler.timerQueue;
+    [order[3],order[4]]=[second,alias];
+    await assert.rejects(importLivesnap(record),/timer identity alias/);
+    [order[3],order[4]]=[alias,second];
+    g.extensions[key][second]=alias;
+    await assert.rejects(importLivesnap(record),/timer identity alias/);
+    g.extensions[key][second]='timer:2';
     const {session} = await importLivesnap(record);
     try {
         const saved = (await session.exportLivesnap()).game.parts.global;
         assert.deepEqual(saved.scheduler.timerQueue,g.scheduler.timerQueue);
         assert.deepEqual(saved.entities.timers,g.entities.timers);
         assert.deepEqual(saved.ordering.lightSources,g.ordering.lightSources);
+        for(const command of ['\x12','\x1a','#redo\n']){
+            await advance(session,command);
+            const restored=(await session.exportLivesnap()).game.parts.global;
+            assert.deepEqual(restored.scheduler.timerQueue,g.scheduler.timerQueue);
+            assert.deepEqual(restored.extensions[key],g.extensions[key]);
+        }
     } finally { await session.close(); }
 }
 {

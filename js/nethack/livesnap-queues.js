@@ -1,4 +1,4 @@
-import { refId, entityLink, lookup, signed64, writeList, recordViews, snap, invalid, gameGlobals,enumKey,enumIndex,enums } from './livesnap-state.js';
+import { refId, entityLink, onMap, sameJson, lookup, signed64, writeList, recordViews, snap, invalid, gameGlobals,enumKey,enumIndex,enums } from './livesnap-state.js';
 import lightAbi from './light-abi.json' with { type: 'json' };
 
 const maxTimerId = 0xffffffffffffffffn;
@@ -52,22 +52,11 @@ export function validateQueues(parts, levels, currentLevel) {
     const aliases=global.extensions?.[snap.timerIds];
     const next=BigInt(global.identity.nextTimer);
     if(next<0n || next>maxTimerId)invalid('timer allocation counter');
-    // Bones keep the previous game’s timer IDs and do not advance this game’s allocation counter.
-    if(aliases!==undefined && (!aliases || typeof aliases!=='object' || Array.isArray(aliases)
-        || !Object.keys(aliases).length || Object.keys(aliases).some(id=>!remaining.has(id))))
-        invalid('timer identity aliases');
-    let candidate=maxTimerId;
+    const decoded=aliases===undefined ? undefined : [];
     for(const id of global.scheduler.timerQueue??[]){
         const timer=timers[id];
         if(!remaining.delete(id) || timer.id!==id || !/^timer:(0|[1-9]\d*)$/.test(id) || BigInt(id.slice(6))>maxTimerId)
             invalid('timer identity or queue entry '+id);
-        if(aliases && Object.hasOwn(aliases,id)){
-            const native=aliases[id];
-            while(Object.hasOwn(timers,'timer:'+candidate) && !Object.hasOwn(aliases,'timer:'+candidate))candidate--;
-            if(id!=='timer:'+candidate-- || typeof native!=='string' || !Object.hasOwn(timers,native)
-                || Object.hasOwn(aliases,native) || remaining.has(native))
-                invalid('timer identity alias '+id);
-        }
         if(!signed64(timer.deadline))invalid('timer deadline for '+id);
         if(enums.timerAction.find(row=>row.key===timer.action)?.targetKind!==timer.kind)
             invalid('timer action for '+id);
@@ -79,12 +68,25 @@ export function validateQueues(parts, levels, currentLevel) {
             if(!object || object.placement.kind==='deleted')invalid('timer object for '+id);
             counts.set(object,(counts.get(object)??0)+1);
         }else{
+            if(!onMap(timer.target.position))invalid('timer position '+id);
             owner=parts[timer.target.level];
             if(!batches.has(timer.target.level))invalid('timer level for '+id);
         }
-        batch(owner,'timer').timers.push(aliases?.[id]?{...timer,id:aliases[id]}:timer);
+        const native=aliases?.[id];
+        if(native!==undefined && (typeof native!=='string' || !Object.hasOwn(timers,native)))
+            invalid('timer identity alias '+id);
+        const entry=native===undefined ? timer : {...timer,id:native};
+        decoded?.push(entry);
+        batch(owner,'timer').timers.push(entry);
     }
     if(remaining.size)invalid('timer missing from queue');
+    if(decoded){
+        // Re-encode in wire order, before splitting active and inactive queues for play.
+        const copy={entities:{},scheduler:{},extensions:{}};
+        collectTimers(copy,[{timers:decoded}]);
+        if(!sameJson(copy.extensions[snap.timerIds],aliases) ||
+            !sameJson(copy.scheduler.timerQueue,global.scheduler.timerQueue))invalid('timer identity aliases');
+    }
     const lights=new Map();
     for(const part of [global,...levels]){
         lights.set(part,new Set());

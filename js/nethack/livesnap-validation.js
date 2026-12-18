@@ -335,8 +335,6 @@ export function validateReferences(manifest,parts) {
     const target=parts.global.commandContext.rememberedTravelTarget;
     if(target && !onMap(target))invalid('remembered travel target');
     if(!onMap(parts.global.hero.position))invalid('hero position');
-    for(const timer of Object.values(parts.global.entities.timers??{}))
-        if(timer.kind==='level' && !onMap(timer.target.position))invalid('timer position '+timer.id);
     const overview=global.knowledge.levelOverview ?? {};
     function checkText(key,raw,part) {
         const label=textLabel(key);
