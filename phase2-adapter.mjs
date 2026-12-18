@@ -333,7 +333,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         const fork = branchStart === nextKey;
         // Only a periodic check at the command prompt supplies the next key.
         if (exporting) {
-            if (replayPoints.length && nextKey >= replayPoints.at(-1).tip.end && !(knownSelection && !position)) return;
+            if (replayPoints.length && (atTip() || nextKey >= replayPoints.at(-1).tip.end && !(knownSelection && !position))) return;
             if ((!nextKey && !replayPoints.length) || !matchesBoundary(tip, lastRead)) return;
         } else {
             if (!nextKey || (!fork && !atTip())) return;
@@ -375,7 +375,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             if (env.changedExternalFile) return;
             const optionsFile = env.changedOptionsFile ? env.filesystem.snapshotFile(env.changedOptionsFile) : undefined;
             const disk = tip.files ?? snapshotFiles();
-            const snapshot = exporting ?? capturePoint(tip);
+            // The public copy was parsed from this private, immutable boundary.
+            const snapshot = exporting ?? exportedPoints.get(tip) ?? capturePoint(tip);
             const utf8Shadow = captureUtf8Shadow(env);
             const keyBindings = undoKeyBindings(env), lightState = undoLightState(env);
             // Each tracked binding retains a key, two command addresses, its layout and JS entry storage.
@@ -415,8 +416,11 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 }
                 retained.splice(drop, 1);
             }
-            exportedPoints.delete(tip);
             replayPoints = retained;
+            if (retained.includes(point)) {
+                exportedPoints.delete(tip);
+                return true;
+            }
         } catch {
             // Optional capture must leave a playable command eligible for ordinary replay.
         }
@@ -1213,14 +1217,11 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                     }
                 }
                 const snapshot = capturePoint(point);
-                if (snapshot.size <= exportBudget) {
-                    if (!replayPoints.length || !atTip()) rememberReplayPoint({exporting:snapshot});
-                    if (!replayPoints.some(saved => saved.tip === point)) {
-                        exportedPoints.set(point,snapshot);
-                        for (const prior of exportedPoints.keys()) {
-                            if (retainedSize(exportedPoints.values()) <= exportBudget) break;
-                            exportedPoints.delete(prior);
-                        }
+                if (snapshot.size <= exportBudget && !rememberReplayPoint({exporting:snapshot})) {
+                    exportedPoints.set(point,snapshot);
+                    for (const prior of exportedPoints.keys()) {
+                        if (retainedSize(exportedPoints.values()) <= exportBudget) break;
+                        exportedPoints.delete(prior);
                     }
                 }
                 return readPoint(snapshot);

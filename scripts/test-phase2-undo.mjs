@@ -1871,6 +1871,29 @@ for (const record of [baseRecord, quendor]) {
     } finally { await session.close(); await control.close(); }
 }
 
+// An export can supply the next departure checkpoint. The caller owns only the parsed copy.
+for (const record of [baseRecord, quendor]) {
+    const {session} = await importLivesnap(record);
+    try {
+        await navigate(session,'s');
+        await session.exportLivesnap();
+        const before = await navigate(session,'\x12'.repeat(127));
+        const save = await session.exportLivesnap(), expected = structuredClone(save);
+        save.game.parts.global.hero.conduct.reserved1++;
+        save.config.nethackrc = '';
+        save.game.parts[save.game.manifest.currentLevel].map.columns = {};
+        let tip = await navigate(session,'\x162\n');
+        for (let i=0; tip.phase==='prompt' && i<8; i++) tip = await session.step(' ');
+        assert.equal(tip.phase,'command');
+        restored(await session.step(ctrlZ),before);
+        assert.deepEqual(await session.exportLivesnap(),expected);
+        restored(await navigate(session,'#redo\n'),tip);
+        restored(await session.step(ctrlZ),before);
+        await session.step('s');
+        assert.equal((await session.exportLivesnap()).game.parts.global.hero.conduct.reserved1,1);
+    } finally { await session.close(); }
+}
+
 // Repeated short branches can keep an older departure within the history window.
 {
     async function revisit(travel) {

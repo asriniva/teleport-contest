@@ -1,5 +1,50 @@
 ## Active Phase II profile and validation
 
+### Reuse an exported LiveSnap when Undo needs the same boundary
+
+Workspace phase2-adapter.mjs now consults the private serialized export
+for the exact history entry before serializing a new replay checkpoint.
+It still reads the native bindings, visual flags, disk state, lights and
+module markers at capture time. The capture helper reports success only
+when the point survives eviction. It removes that entry from the export
+cache on success. Otherwise a public export keeps its ordinary cache slot.
+The helper also owns the existing eligibility check at the history tip.
+Public records are still freshly parsed copies. Existing eviction budgets,
+file persistence, session defaults, the wire format, pristine C and the
+inherited contest recorder patches are unchanged.
+
+Workspace scripts/test-phase2-undo.mjs edits the returned config, hero
+conduct and map before crossing a level, then checks the earlier save,
+Redo and a fresh branch in Base and Quendor. The test waits for the
+arrival prompt to finish before sending Ctrl-Z.
+
+Two temporary runs against inherited contest-patched Darwin C recordings
+exported before level travel and revisited old positions. Instrumentation
+on the parent found 18 duplicate captures. Each matched the earlier
+serialized text and shared documents, with 169 ms total in rounded
+individual capture times. The new code reused all 18 private snapshots.
+Both revisions matched 555 recorded observations and 40 additional
+navigation checks. These measurements cover repeated captures, not total
+session speed or the Linux judge's performance points.
+
+Before editing, 28 local recorder traces across six roles matched 5,729
+observations and 204 fresh handoffs. Eighteen traces also matched after
+143 detours with counted Undo, Redo and a return to the original path.
+They include inventory handling, repeat commands, engraving and potion
+effects. These checks only cover completed input prefixes recorded by
+the local probes. Public results for 137aeb7c remained at 81.655/100,
+down from 92.226 at bbab9a3c. Undo passed 32/64 and LiveSnap 139/161.
+The causes of the private failures remain unverified.
+
+The first test version tried Undo during an arrival message and failed
+the command-phase assertion. The corrected full Undo suite, LiveSnap,
+worked example, command retry, 28 branch cases and 180 stress operations
+passed. Five more patched Darwin C recordings matched 5,402 observations
+and 60 navigation actions. The deep trips matched separate-process saves
+at all 40 navigation checks without prior public exports. Another pass
+mutated each returned save's seed, hero state and level memories before
+continuing. It also matched the recorded observations and saved states.
+
 ### Reuse unchanged installed files in the Undo baseline
 
 Workspace phase2-adapter.mjs opts into a private comparison baseline
