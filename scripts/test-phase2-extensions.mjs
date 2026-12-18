@@ -2,7 +2,29 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { buildExtensionImports, createExtensionCatalogue } from '../js/nethack/extensions.js';
 import { installExtensions } from '../js/nethack/extension-state.js';
-import { callbackArguments, callbackPlayback, createCallbackHistory } from '../js/nethack/extension-callback-history.js';
+import { argumentCheck, callbackArguments, callbackPlayback, createCallbackHistory } from '../js/nethack/extension-callback-history.js';
+
+{
+    const key = (name, args) => callbackArguments(args, argumentCheck(name));
+    assert.equal(key('objects_at', [0,4]), '[0,4]');
+    assert.equal(key('unknown', [0,4]), undefined);
+    assert.equal(key('objects_at', [-0,4]), undefined);
+    assert.equal(key('objects_at', [0,NaN]), undefined);
+    assert.equal(key('monster.create', [{id:'cat', peaceful:true}]), '[{"id":"cat","peaceful":true}]');
+    assert.equal(key('monster.create', [{id:'cat', x:-0}]), undefined);
+    const history = createCallbackHistory(), entry = {};
+    history.begin(entry, {});
+    history.host('one', 'objects_at', [0,4], []);
+    history.end(entry);
+    for (const [owner, name, args] of [
+        ['one','objects_at',[-0,4]], ['one','objects_at',[1,4]],
+        ['two','objects_at',[0,4]], ['one','monsterAt',[0,4]]
+    ]) {
+        const replay = callbackPlayback();
+        replay.start(entry);
+        assert.throws(() => replay.consume(owner, name, key(name, args)), /native replay/);
+    }
+}
 
 {
     const history = createCallbackHistory(), playback = callbackPlayback(), entry = {};

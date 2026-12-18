@@ -1,5 +1,41 @@
 ## Active Phase II profile and validation
 
+### Check coordinate arguments once during extension replay
+
+Workspace js/nethack/extension-callback-history.js now owns the
+argument checks previously in js/nethack/extensions.js. The latter
+selects the validator when binding a host method. Recording still
+checks the arguments before the host runs. During reconstruction,
+a pair of integer map coordinates already satisfies either argument
+rule, so the cached key needs no second pass. Other inputs use the
+selected validator. Unknown methods and lossy arguments produce no
+key, which cannot match a recorded string key and triggers native
+replay. This relies on the host wrapper passing dense rest arrays.
+No change to the public module API, serialized state, terminal,
+recording transport, build inputs or defaults.
+
+scripts/test-phase2-extensions.mjs checks negative zero, invalid
+nested arguments, a missing host method and mismatched module, key
+and method. A local comparison against 341380c8 matched validation
+and replay keys in 85,011 cases across 43 method names. In two runs
+per revision after 160 searches and across 70 rounds of eight recalls,
+counted Undo and Redo, median Quendor Redo took 12.0 to 12.1 ms
+versus 12.2 to 12.5 ms before. The difference is small. In a separate
+comparison both bbab9a3c and 341380c8 slowed down as the callback
+prefix grew. These Darwin measurements do not establish judge speed
+or explain the public drop from 92.2256 to 81.6547 correctness at
+137aeb7c. Undo fell from 43 to 32 of 64. LiveSnap passed 139 of 161.
+
+The full Undo, LiveSnap, extension, relaunch, map, object, permutation,
+item hook, monster hook, command retry, metadata inventory and worked
+example checks passed. Separate Base and Quendor runs passed 168
+randomized branch checks and 170 screen and export comparisons while
+seeking through 230 moves per profile. Full message ring and redraw
+hashes matched previously recorded runs. Five traces from the inherited
+contest-patched Darwin recorder matched 5,402 observations and 60
+additional history checks. This covers the recorded inputs only. The
+pristine upstream source and separately patched C build are unchanged.
+
 ### Share unchanged message timestamps across Undo commands
 
 Workspace js/nethack/command-checkpoint.js includes the message ring's
