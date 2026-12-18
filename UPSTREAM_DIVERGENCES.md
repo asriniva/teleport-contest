@@ -1,5 +1,48 @@
 ## Active Phase II profile and validation
 
+### Share repeated terrain queries during Undo replay
+
+Workspace js/nethack/extension-callback-history.js groups native
+map.getmap responses by their checked JSON value within each module.
+Different coordinates retain distinct call identities. The first call
+in a group pays the existing 292-byte estimate plus 512 bytes for the
+shared tile and flags, and the serialized key is charged once. Both
+capture and replay copy the view and its flags so a module can modify
+either. This relies on the current host returning only scalars and one
+flat flags object. The coordinate key cache now fills on demand.
+The estimates bound the replay policy, not exact resident bytes.
+Unusual maps with many unique cells can use up the budget earlier.
+The existing native replay fallback remains available.
+
+In js/nethack/extensions.js the module selection menu now restores
+curx and cury through the initialized native tty display view. It
+still restores the recorder shadow bytes separately. A stable sort
+puts new choices first, retaining catalogue order within each group.
+Shared menu line output avoids repeating role calls. This assumes
+the configured native tty and a stable display across menu calls.
+No change to C, dependencies, the public save format or game defaults.
+
+scripts/test-phase2-extensions.mjs exercises ten changing full scans
+and mutates both returned fields and nested flags. A separate probe
+with five shifting room numbers retained 40 of 40 scans versus four
+on bfbc0ff7. In two paired Darwin runs a Quendor module scanned 1,659
+cells per search or redraw and changed its returned views. Five
+counted Undo and Redo pairs and a branch matched saved state hashes
+against bfbc0ff7. The last three Redos per run took 8.2–15.6 ms
+versus 19.6–25.9 ms. A preliminary stock Quendor timing showed no
+clear overall improvement. These local samples do not predict the
+private workload. Six startup menu paths matched the parent across
+selection, cancellation and reopening.
+
+The callback changes passed Undo, LiveSnap and command retry. After
+the menu cleanup, extensions, the public example, runtime metadata,
+28 branch cases and 176 stress operations passed. Five inherited
+contest-patched Darwin C recordings, distinct from pristine upstream
+NetHack, matched 5,402 observations with 60 history actions and
+12 fresh imports. The last public results checked were 81.6422/100
+for e95f2159 with 31/64 Undo and 139/161 LiveSnap cases passing.
+The full-credit delta threshold is still unmet.
+
 ### Restore inherited terrain flags and share Undo option defaults
 
 In js/nethack/livesnap-context.js, import and export now use one

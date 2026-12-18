@@ -190,6 +190,35 @@ import { callbackArguments, callbackPlayback, createCallbackHistory } from '../j
 }
 
 {
+    // Changing map scans can share tile values, never the module's mutable results.
+    const history = createCallbackHistory(), replay = callbackPlayback(), entries = [];
+    const tile = {typ:24, typ_name:'room', mapchr:'.', glyph:2521, seenv:255, horizontal:false,
+        lit:false, waslit:true, edge:false, candig:true, has_trap:false, flags:{open:false}};
+    for (let turn = 0; turn < 10; turn++) {
+        const entry = {key:'event:end_turn'};
+        history.begin(entry, {turn});
+        for (let y = 0; y < 21; y++) for (let x = 1; x < 80; x++) {
+            const view = {...tile, roomno:(x + turn) % 5, flags:{...tile.flags}};
+            history.host('fixture','map.getmap',[x,y],view);
+            view.flags.open = true;
+        }
+        history.end(entry);
+        assert.ok(entry.callback, 'lost map scan at turn ' + turn);
+        entries.push(entry);
+    }
+    for (const [turn, entry] of entries.entries()) {
+        replay.start(entry);
+        for (let y = 0; y < 21; y++) for (let x = 1; x < 80; x++) {
+            const view = replay.consume('fixture','map.getmap',JSON.stringify([x,y]));
+            assert.deepEqual(view,{...tile, roomno:(x + turn) % 5});
+            view.roomno = -1;
+            view.flags.open = true;
+        }
+        replay.finish();
+    }
+}
+
+{
     // Walking back and forth should retain both hero views across hundreds of callbacks.
     const history = createCallbackHistory(), playback = callbackPlayback(), entries = [];
     const inventory = Array.from({length:32}, (_, oid) => ({oid, called:'a stack of arrows', quantity:10}));

@@ -21,7 +21,7 @@ function stateValue(value) {
     return typeof value === 'string' ? ':' + value : value && typeof value === 'object' ? JSON.stringify(value) : value;
 }
 
-const squareArguments = new Array(80 * 21).fill(undefined);
+const squareArguments = [];
 export function callbackArguments(args) {
     if (args.length === 2 && !('toJSON' in args)) {
         const x = args[0], y = args[1];
@@ -30,6 +30,8 @@ export function callbackArguments(args) {
     }
     return args.length ? JSON.stringify(args) : '';
 }
+
+const copyTile = view => ({...view, flags:{...view.flags}});
 
 // Hero fields are scalars except for the array of flat item views.
 export function copyHero(view) {
@@ -140,7 +142,9 @@ export function createCallbackHistory() {
         note(id, method, key, value, promised) {
             if (!active || paused) return;
             if (typeof key !== 'string') return discard();
-            const scan = method === 'objects_at';
+            // Native map views have scalar fields and one flat flag record.
+            const tile = method === 'map.getmap' && value?.flags;
+            const scan = tile || method === 'objects_at';
             let text, inventory;
             if (method === 'get' || method === 'set') text = stateValue(value);
             else if (scan && Array.isArray(value) && !value.length && !('toJSON' in value)) text = '[]';
@@ -167,8 +171,9 @@ export function createCallbackHistory() {
             if (!call || call.promised !== promised) {
                 const pack = inventory && !bucket.size ? inventory.length * 2 + value.inventory.length * 256 : 0;
                 // The first eight-byte reference is now counted with the completed list.
-                if (!charge(pack + (bucket.size ? 92 : 292) + (inventory ? 256 : 0)
-                    + 2 * (id.length + method.length + key.length + (text?.length ?? 0)))) return;
+                if (!charge(pack + (bucket.size ? 92 : tile ? 804 : 292) + (inventory ? 256 : 0)
+                    + 2 * (id.length + method.length + key.length + (tile && bucket.size ? 0 : text?.length ?? 0)))) return;
+                if (tile) text = bucket.tile ??= copyTile(value);
                 if (inventory) {
                     bucket.inventory ??= copyHero(value).inventory;
                     text = {...value, inventory:bucket.inventory};
@@ -202,6 +207,7 @@ export function callbackPlayback() {
             const text = call.text;
             if (text === '[]' && !call.promised && method === 'objects_at') return [];
             if (method === 'hero') return copyHero(text);
+            if (method === 'map.getmap' && text?.flags) return copyTile(text);
             if (method === 'get' || method === 'set') {
                 // State values are already private JSON copies.
                 if (stateValue(value) !== text) unsupported();
