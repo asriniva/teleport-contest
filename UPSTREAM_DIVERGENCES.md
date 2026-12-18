@@ -1,5 +1,41 @@
 ## Active Phase II profile and validation
 
+### Share unchanged message timestamps across Undo commands
+
+Workspace js/nethack/command-checkpoint.js includes the message ring's
+move numbers with the saved worm and game log arrays. A matching length
+and equal values in every slot allow sharing the previous copy. Restore
+writes into the live ring and restores its length. Unset slots and
+explicit undefined have the same meaning to the history reader.
+The game log still relies on append-only event identity. Standard I/O,
+errno, the engraving stylus allocation and map descriptions now use
+the common reset list. File descriptor positions and RNG log bytes
+still restore separately. The literal arena must be reserved before
+copying the allocator free ranges. An interim change that reversed
+those steps corrupted menu pointers on Undo and was discarded.
+
+scripts/test-phase2-command-retry.mjs covers this allocator ordering
+and repeated restores across an edited and shortened timestamp ring.
+In a separate 250-redraw probe, Base retained one timestamp array
+instead of 63 and Quendor one instead of 250. For 250 searches the
+counts fell from 62 to 5 and 250 to 7. Observations and exports after
+counted Undo and Redo matched c7c3184a. A full-ring test also matched
+1,146 observations and 32 exports across both profiles. These are
+array counts and local equivalence checks. Judge timing and memory
+credit remain unverified. No changes to terminal transport, recorder
+shadow screens, serialization, build inputs or defaults.
+
+The Undo, LiveSnap, command retry, extension, relaunch, inventory
+and worked example suites passed. Base and Quendor randomized branches
+passed 168 navigation checks. The pristine C tree and separately built
+Darwin recorder with inherited contest patches are unchanged. Eleven
+recorder traces matched 6,568 observations with 170 history checks.
+Another 28 matched 5,729 observations and reproduced 140 prior export
+hashes. This covers only recorded prefixes. The public 137aeb7c result
+of 81.6547 correctness fell from 92.2256 at bbab9a3c, with Undo down
+from 43 to 32 of 64 and LiveSnap at 139 of 161. The private causes
+and any public change from this patch remain unknown.
+
 ### Refresh shared embedded records after late registration
 
 In workspace js/nethack/native/record-views.js, an embedded view with

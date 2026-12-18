@@ -62,6 +62,13 @@ assert.equal(env.globals.iflags.in_lua,1,'opening pager follows the first themed
     const copy=launch(()=>32).program;
     restoreLivesnap(copy,validateLivesnap(noPager),noPager);
     assert.equal(copy.environment.globals.iflags.in_lua,0,'themed room restore must exit Lua');
+    // The first command can reserve its literal arena from an existing free range.
+    const {memory,transport}=copy.environment;
+    memory.free(memory.malloc(65536));
+    const restore=captureCommand(copy), {base,capacity}=transport.commandLiteralArena();
+    assert.ok(restore());
+    assert.ok(memory.available.every(r=>r.address+r.capacity<=base || r.address>=base+capacity),
+        'Undo must keep the command literal arena allocated');
 }
 const beforeItemCommands = captureCommand(program);
 // A discarded disguise can leave a species number in an otherwise empty mextra.
@@ -514,6 +521,27 @@ assert.equal(env.resolve('count_wsegs')(worm),segments);
 assert.equal(program.commandState.worms.growtimeValues[freeSlot],growth);
 env.resolve('see_wsegs')(worm);
 
+// A message ring can change in the middle without changing its length or last entry.
+{
+    const history=nativeStateFor(env).toplHistory, initial=captureCommand(program);
+    const original=history.moves.slice(), shared=env.memory.commandPages.copies.at(-1);
+    assert.deepEqual(shared,original);
+    captureCommand(program);
+    assert.equal(env.memory.commandPages.copies.at(-1),shared);
+    history.moves[1]='123';
+    const edited=captureCommand(program);
+    assert.notEqual(env.memory.commandPages.copies.at(-1),shared);
+    history.moves.length=1;
+    const shorter=captureCommand(program);
+    for(let i=0;i<2;i++){
+        assert.ok(edited());
+        assert.equal(history.moves[1],'123');
+        assert.ok(shorter());
+        assert.deepEqual(history.moves,original.slice(0,1));
+        assert.ok(initial());
+        assert.deepEqual(history.moves,original);
+    }
+}
 // Equal lengths alone cannot identify a log after Undo and branching.
 {
     const log=nativeStateFor(env).chronicle, start=captureCommand(program);

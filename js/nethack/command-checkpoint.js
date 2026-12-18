@@ -78,7 +78,6 @@ export function captureCommand(program) {
     const readCount = luaReads.length, lastRead = luaReads.at(-1);
     let retainedReads;
     const restoreExtension = env.extensions?.captureCommand?.();
-    const restoreDescriptions = restoreExtension && captureMapDescriptions(env);
     const owner = nativeStateFor(env);
     function field(object, key, copy = value => value) {
         const saved = copy(object[key]);
@@ -93,17 +92,18 @@ export function captureCommand(program) {
     });
     resets.push(
         field(owner.repeatCommands, 'entries', entries => entries?.slice() ?? null),
-        field(owner.toplHistory, 'moves', moves => moves.slice()),
         field(owner.toplHistory, 'pending'),
         field(env, 'commandBindingChanges', changes => changes?.size ? new Map(changes) : undefined),
         captureWishHistory(env),
         field(env.enableMthrowu().context, 'do_not_annoy'),
         field(env.enableMonsterLifecycle().siegeMessageMove, 'value'),
         field(env.lastCannibalismCheckMove, 'value'),
+        field(env.libc, 'errno'),
+        field(env, 'engravingStylusAllocation'),
         field(env, 'viewClouds'),
         field(env, 'savedMealHunger'),
         env.captureRegexHandles(), env.captureGetpos(), env.captureHiliteMenu(),
-        field(env, 'customGlyphPreferences'), restoreDescriptions, restoreExtension
+        field(env, 'customGlyphPreferences'), restoreExtension && captureMapDescriptions(env), restoreExtension
     );
     const arena = env.transport.commandLiteralArena();
     const overflow = arena.overflow, end = memory.end;
@@ -116,21 +116,22 @@ export function captureCommand(program) {
     const rng = env.state('rnd'), randomState = copyRngState(rng);
     // pline appends a fresh object per event. A shared event identifies its whole
     // prefix, even after branching. Worm slots can change independently.
-    const arrays = [owner.chronicle, worms.wheads, worms.wtails, worms.growtimeValues];
+    const arrays = [owner.chronicle, worms.wheads, worms.wtails, worms.growtimeValues, owner.toplHistory.moves];
     const copies = arrays.map((array, i) => {
         const prior = memory.commandPages?.copies[i];
-        return prior?.length === array.length && (i ? array.every((v,j) => v === prior[j])
-            : array.at(-1) === prior.at(-1)) ? prior : array.slice();
+        if (prior?.length !== array.length || (!i && array.at(-1) !== prior.at(-1))) return array.slice();
+        // Message slots may be sparse and can change anywhere in the ring.
+        if (i) for (let j = 0; j < array.length; j++) if (array[j] !== prior[j]) return array.slice();
+        return prior;
     });
     const pages = memory.commandPages = { before, after, copies };
     const restoreStack = env.transport.captureStackChunks();
-    const restoreStdio = program.stdio.commandCheckpoint();
+    resets.push(program.stdio.commandCheckpoint());
     // A later branch can replace the log with different bytes of the same length.
     const descriptors = [...filesystem.descriptors].map(([fd, stream]) =>
         ({ fd, stream, position: stream.position,
             rngBytes: stream.node.name === 'rng.log' && stream.node.bytes.length ? stream.node.bytes.slice() : null }));
-    const cwd = filesystem.currentPath, restoreErrno = field(env.libc, 'errno');
-    const restoreStylus = field(env, 'engravingStylusAllocation');
+    const cwd = filesystem.currentPath;
     const rc = env.undoOptionsFile, changedOptionsFile = env.changedOptionsFile;
     if (rc && !rc.bytes) rc.bytes = rc.node.bytes.slice();
 
@@ -156,7 +157,6 @@ export function captureCommand(program) {
             }
         }
         if (!restoreStack()) return false;
-        restoreStylus();
         if (rc && rc !== env.undoOptionsFile) {
             filesystem.restoreFileBytes(rc.node, rc.bytes);
             env.undoOptionsFile = rc;
@@ -196,16 +196,14 @@ export function captureCommand(program) {
         }
         restoreFree();
         Object.assign(rng, copyRngState(randomState));
-        owner.chronicle.length = copies[0].length;
         arrays.forEach((array, i) => {
             const saved = copies[i];
+            if (Array.isArray(array)) array.length = saved.length;
             for (let j = saved.length - 1; j >= 0; j--) {
                 if (!i && array[j] === saved[j]) break;
                 array[j] = saved[j];
             }
         });
-        restoreStdio();
-        restoreErrno();
         for (const { stream, position, rngBytes } of descriptors) {
             stream.position = position;
             if (rngBytes) filesystem.restoreFileBytes(stream.node, rngBytes);
