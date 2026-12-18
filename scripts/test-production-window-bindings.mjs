@@ -73,7 +73,7 @@ assert.equal(bindings,25);assert.equal(dispatches,100);assert.equal(rejections,5
     let invoked = 0;
     try {
         nativeNamespace.tty_print_glyph = (...args) => {
-            assert.equal(nativeState.depth, level + 1);
+            assert.equal(nativeState.depth, level + (invoked ? 2 : 1));
             assert.deepEqual(args, [3, 12, 5, 24, 0, 2]);
             env.transport.stackAlloc(64);
             if (++invoked === 1) throw Error('interrupted glyph');
@@ -81,8 +81,14 @@ assert.equal(bindings,25);assert.equal(dispatches,100);assert.equal(rejections,5
         assert.throws(glyph, /interrupted glyph/);
         assert.equal(env.transport.stackPosition(), depth);
         assert.equal(nativeState.depth, level);
-        assert.equal(glyph(), true);
-        assert.equal(invoked, 2);
+        // A replacement can allocate even when called from an active display frame.
+        nativeState.enter();
+        try {
+            assert.equal(glyph(), true);
+            assert.equal(invoked, 2);
+            assert.equal(env.transport.stackPosition(), depth);
+            assert.equal(nativeState.depth, level + 1);
+        } finally { nativeState.leave(); }
     } finally {
         nativeNamespace.tty_print_glyph = original;
     }

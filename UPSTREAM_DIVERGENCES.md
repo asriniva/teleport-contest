@@ -1,5 +1,42 @@
 ## Active Phase II profile and validation
 
+### Reuse the active display stack frame for native tty glyphs
+
+Workspace js/nethack/window-system.js calls the original native
+tty_print_glyph directly inside an active owner. The display routines
+flush_screen, redraw_map and row_refresh already save their stacks.
+The built-in renderer needs no stack storage of its own. Check the
+current renderer identity on every call. Standalone and replacement
+calls go through callWintty, which enters the owner, saves and restores
+the stack and unwinds on exceptions. Keep that protection if introducing
+stack locals into the built-in renderer. No changes to terminal
+selection, rendering rules, shadow recording, transport, emulation,
+serialization, defaults, dependencies or either C source tree.
+
+scripts/test-production-window-bindings.mjs checks a throwing replacement
+and a nested replacement allocating storage. Production bindings and
+1,127 native callback checks passed. On Darwin Node 25.6, an instrumented
+parent run saw an active owner and unchanged stack position across
+1,604,646 glyph calls. In two paired runs per build with 250 warmup
+redraws, 1,000 moves alternating nine redraws per search and five counted
+200-move Undo and Redo pairs per game, native stack saves after warmup
+fell from 310,998 to 253,039 in Base and 1,544,393 to 352,730 in Quendor.
+Sampled observations matched by hash and every Redo reproduced the
+original screen and turn. Concurrent tests affected timings. No reliable
+judge speed or memory gain has been established.
+
+Undo, LiveSnap, command retry, the metadata inventory and the worked
+example passed. Long movement and option histories matched 436 restored
+snapshots from the prior build across Base and Quendor.
+Across 39 inherited contest-patched Darwin recorder traces, 12,297
+observations and 170 navigation checks matched along with 140 prior JS
+export hashes with room keys normalized. Instrumentation on 34 traces
+saw no stack drift across 155,544 glyphs. The recorder builds patched
+f08b2abe3 sources separately from pristine 16ff591. Public correctness
+fell from 92.23 on bbab9a3c to 81.72 on 6e05328f. Undo fell from 43 to
+31 of 64. LiveSnap passed 139 of 161. The private failures remain
+unexplained and these probes do not establish private equivalence.
+
 ### Restore LiveSnap recall slots using the tty occupancy rule
 
 In workspace js/nethack/livesnap-presentation.js, clear the pointer and
