@@ -1,5 +1,39 @@
 ## Active Phase II profile and validation
 
+### Reuse built-in glyph names across LiveSnap imports
+
+In workspace phase2-adapter.mjs the adapter keeps one startup glyph
+table for fresh imports and private Undo restarts. Options initialize
+before module content, saved types and glyph overrides are installed.
+The existing glyph bridge caches only pointer-free names and reverse
+indices and copies the table before writing or allocating a private
+string. The table now lives as long as the adapter module. New games
+still use their ordinary startup path. A table hit marks a changed
+allocation layout. Native save and bones replay bypass the table so
+address-dependent file content can be regenerated in original order.
+No C source, generated files, dependencies, build settings, public
+format or defaults changed.
+
+On Darwin, six independent builds of the table gave the same 6,610
+entries and reverse index for Base and Quendor with stock options,
+explicit glyph customizations and a keypad/symbol configuration.
+Three multilevel trips with changes of direction in history matched
+213de365 across 620 inputs, native file bytes and resumed observations.
+The separate branch comparison matched 136 observations and 30 sorted
+exports. Five inherited contest-patched Darwin C recordings, which
+differ from pristine upstream NetHack, matched 5,402 observations with
+60 history actions and 12 fresh imports.
+
+Two paired Linux VM runs used Node 25.6 with a 768 MiB V8 heap
+and a 1 GiB cgroup. Each run imported Quendor 30 times, played the
+same keys including Undo and Redo and closed the sessions. Peak
+cgroup memory fell from 936 to 877 MiB and, with the run order
+reversed, from 899 to 844 MiB. Times were 41.04 to 36.85 seconds
+and 38.91 to 39.04 seconds. All four observation digests matched.
+The timing result is mixed. These runs do not measure private
+judge credit. Undo, command retry, LiveSnap, symbol options, the
+worked example, runtime metadata, 28 branches and 176 revisits passed.
+
 ### Account for shared module scans during Undo and share map bounds
 
 Workspace js/nethack/extension-callback-history.js now reserves the call

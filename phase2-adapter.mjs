@@ -15,6 +15,9 @@ import { attachExtensionSave } from './js/nethack/extension-save.js';
 import { buildExtensionImports, createExtensionCatalogue } from './js/nethack/extensions.js';
 import { validateLivesnap, restoreLivesnap } from './js/nethack/livesnap-import.js';
 
+// initoptions runs before any saved or module types are installed. Only
+// pointer-free built-in glyph names survive the runtime that computed them.
+const startupGlyphMemo = {};
 const stateKey = 'vfs:/teleport-standalone-state.json';
 const resumableEndTurnActions = new Set(['stateWrite', 'rn2', 'displayRn2', 'step', 'shove', 'pline', 'reflect', 'unreflect', 'setDescription', 'reveal', 'setStructure']);
 
@@ -59,7 +62,6 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         exportedPoints.delete(point);
     }
     const conductMarks = new Set();
-    let startupGlyphMemo = {};
     let position = -1, timeline = '', branchStart = null;
     let opened, phase, keys = '', nextKey = 0;
     let closed = false, cancelled = false, files;
@@ -689,18 +691,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         return recorderKey(keys.charCodeAt(nextKey++));
     }
 
-    function enterCheckpoint(resumeModuleLoad = false, reuseNames = false) {
-        if (!resumeModuleLoad && saved.enabledModules.length) {
-            activeEnv().startupGlyphMemo = () => {
-                if (!startupGlyphMemo.entries) return startupGlyphMemo;
-                if (reuseNames) {
-                    // Skipping the first table build changes addresses written to native saves.
-                    reuseNames = false;
-                    alteredAllocationLayout = true;
-                    return startupGlyphMemo;
-                }
-            };
-        }
+    function enterCheckpoint(resumeModuleLoad = false) {
         restoreLivesnap(opened.program, saved, checkpoint, resumeModuleLoad);
         if (!keys.length) {
             phase = 'command';
@@ -736,7 +727,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     function restart() { return runHistoricalCommands(restartNative); }
     function restartNative(tryEarlierPoint = true) {
         // Rebuild native saves from the original storage image and allocation order.
-        const reuseNames = keys.length > 0 && !rebuildSave;
+        const reuseNames = !rebuildSave;
         if (rebuildSave) replayPoints = [];
         const restoredPrompt = !knownSelection && replayPoints.length && opened && lastRead && !lastRead.command
             && ((waiting.travelCursor && lastRead.inputEnd === keys.length - 1)
@@ -830,13 +821,17 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             if (path === '/nethack' || (path.startsWith('/nethack/') && shouldPersistGameFile(path)))
                 files = undefined;
         };
+        if (reuseNames && (checkpoint || savedPoint)) env.startupGlyphMemo = () => {
+            // A cache hit skips allocations whose addresses can appear in native saves.
+            if (startupGlyphMemo.entries) alteredAllocationLayout = true;
+            return startupGlyphMemo;
+        };
         if (savedPoint) {
             const {tip, optionsFile, markers} = savedPoint;
             nextKey = tip.end;
             extensionIndex = savedPoint.extensionIndex;
             try {
                 restoringReplayPoint = true;
-                env.startupGlyphMemo = () => startupGlyphMemo;
                 const record = readPoint(savedPoint, true);
                 const parts = validateLivesnap(record, config, {ownedLevels:true, privateLevelSchemas});
                 const frame = restoreLivesnap(opened.program, Object.assign(parts, savedPoint.extras), record);
@@ -871,7 +866,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 throw reachedRestoredCommand;
             return resumeCommand();
         }
-        if (checkpoint) return enterCheckpoint(false, reuseNames);
+        if (checkpoint) return enterCheckpoint();
         return opened.program.run(['-u', opened.name], { programName: 'nethack' });
     }
 
@@ -1239,7 +1234,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 history.length = 0;
                 exportedPoints.clear();
                 replayPoints = [];
-                checkpoint = saved = config = identities = callbackHistory = startupGlyphMemo = undefined;
+                checkpoint = saved = config = identities = callbackHistory = undefined;
                 conductMarks.clear();
                 extensionCalls.length = 0;
                 alternateRuntime = redoRuntime = redoScope = redoCalls = parked = editorFrames = undefined;
