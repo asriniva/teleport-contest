@@ -21,6 +21,32 @@ try {
     house = await arrival.session.exportLivesnap();
 } finally { await arrival.session.close(); }
 
+// The module receives the native door line before replacing it with window text.
+for (const [state, key, command, action, line] of [
+    ['closed', 'o', 'open', 'opened', 'The door opens.'],
+    ['open', 'c', 'close', 'closed', 'The door closes.'],
+]) {
+    const save = structuredClone(house), {parts, manifest} = save.game;
+    parts.global.hero.position = [53, 10];
+    const map = parts[manifest.currentLevel].map;
+    map.columns.doorState[10 * map.width + 52] = state;
+    const {session, observation} = await importLivesnap(save);
+    try {
+        await session.step(key);
+        const view = await session.step('h');
+        assert.match(view.screen.cells[0].map(cell => cell.ch).join(''), /window/);
+        const after = await session.exportLivesnap();
+        const log = after.game.parts.global.extensions[modulesKey].moduleState.quendor.door_ray_test;
+        assert.deepEqual(log, [[52, 10, command, action, line]]);
+        assert.deepEqual(await session.step('\x1a'), {...observation, animationFrames: [], rng: []});
+        assert.deepEqual(await session.exportLivesnap(), save);
+        let redo;
+        for (const k of '#redo\n') redo = await session.step(k);
+        assert.deepEqual(redo, {...view, animationFrames: [], rng: []});
+        assert.deepEqual(await session.exportLivesnap(), after);
+    } finally { await session.close(); }
+}
+
 for (const [wand, state, action, text, variant] of [
     ['fire', 'doorway', 'burned', 'The door is consumed in flames!'],
     ['cold', 'doorway', 'shattered', 'The door freezes and shatters!'],

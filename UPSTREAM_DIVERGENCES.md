@@ -1,5 +1,49 @@
 ## Active Phase II profile and validation
 
+### Build linked C functions on demand and preserve door printer calls
+
+In workspace js/c-runtime/linker.js, publish enumerable configurable accessors
+for unclaimed function names. First read installs the usual writable callable
+on the service table. Inherited assignments install a local override without
+changing the table. This avoids creating unused wrappers on an Undo relaunch
+or LiveSnap import. The descriptor is an accessor until read or assigned and
+prototype lookup now happens at first read. Internal tables must remain
+configurable during linking. js/nethack/address-ports.js shares forwarding
+for optional extension callbacks while retaining native method boundaries
+and live getters for builder merges, teleport selection and reflections.
+
+In js/ported/lock.js, share door-state classification between opening, lock
+selection and the occupation. Route the original You, You_cant, pline and
+pline_The calls through withDoorMessage, including magic and disarm messages.
+Remove the separate formatting and dispatch adapters in js/nethack/lock.js.
+This fixes the open-door lock trace and keeps listener replacements in the
+normal message path. No dependency, build, recording, save or default changes.
+
+scripts/test-native-linker-dispatch.mjs covers inherited overrides and shared
+identity. scripts/test-phase2-door-rays.mjs now checks opening and closing the
+White House window, native event text, module output, Undo and Redo saves.
+Ten manual Quendor door combinations, native linker and callback prototype
+tests, address source, entry and dispatch checks, item hooks, extension maps
+and objects, command retry, LiveSnap locks, Undo, LiveSnap and all four worked
+segments passed. Six Darwin recordings matched 2,871 observations including
+ordered RNG, animation and 93 fresh handoffs. The inherited contest recorder
+uses patched f08b2abe3 sources separately from pristine 16ff591.
+
+Two legacy checks remain red. With cached fixtures the LOCK translation-unit
+test passes the open-door trace then expects cleared trap knowledge after
+disarming a box. Phase II lock.c at f08b2abe3 explicitly sets tknown to one.
+The standalone LOCK test stops at its historical js/standalone/lock.js source
+hash after locating old build inputs. No expected hashes were changed.
+
+A temporary two-CPU Linux ARM64 VM ran Node 25.6 with a 768 MiB heap and a
+1 GiB worker limit. The final comparison matched the Quendor digest for
+753 inputs and 30 rewinds in all four runs. In original, changed, changed,
+original order elapsed times were 31.82, 30.01, 31.47 and 31.29 seconds,
+with peak RSS 938, 929, 975 and 965 MiB. This does not establish a peak
+memory or timing improvement. The public 6e05328f grade remains down from
+92.23 to 81.72 out of 100 with Undo 31/64 and LiveSnap 139/161. No hidden
+score improvement has been verified for this change.
+
 ### Reuse overlapping Undo editors and own validated LiveSnap maps
 
 In workspace phase2-adapter.mjs, keep distinct history editor inputs at

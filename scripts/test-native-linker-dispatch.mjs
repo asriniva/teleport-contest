@@ -8,6 +8,12 @@ const native=value=>{assert.equal(C,marker);return value;};native.nativeDirect=t
 const legacy=value=>{assert.equal(C,moduleContext);env.transport.stackAlloc(16);return value+1;};
 const entry=env.register('_dispatch',{_native_dispatch_probe:native,_legacy_dispatch_probe:legacy},moduleContext,{initialize(){assert.equal(C,moduleContext);env.transport.stackAlloc(16);initialized++;}});
 const resolved=env.resolve('_native_dispatch_probe');assert.equal(initialized,0);
+const derived=Object.create(env.services);
+derived._legacy_dispatch_probe=native;
+assert.equal(derived._legacy_dispatch_probe,native);
+assert.notEqual(env.services._legacy_dispatch_probe,native);
+assert.equal(derived._native_dispatch_probe,env.services._native_dispatch_probe);
+assert.ok(Object.keys(env.services).includes('_native_dispatch_probe'));
 assert.equal(env.services._native_dispatch_probe.nativeEntry,native);assert.equal(initialized,0);
 // The native stack retains its first chunk. Check cursor restoration as well as allocation count.
 const mark=env.transport.stackSave();
