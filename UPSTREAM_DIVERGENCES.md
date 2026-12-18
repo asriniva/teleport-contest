@@ -1,5 +1,53 @@
 ## Active Phase II profile and validation
 
+### Shorten module replay after Undo across levels
+
+In workspace phase2-adapter.mjs, use the Base interval of 128 inputs
+for periodic private LiveSnap capture in module games, previously 256.
+This only changes when to attempt capture. The decision to replace an
+available native checkpoint with a later portable one is unchanged.
+Capture still defers while a count might become Undo. The seven-point
+and shared size limits, public history length, wire format, dependencies,
+kit, pristine upstream and inherited contest patches are unchanged.
+More frequent captures can add work and evict older checkpoints earlier.
+
+On 2cd66587 a local Quendor CPU profile attributed 3,842 of 6,552
+samples in the later portion of a repeated travel test to restarting
+the native game, including replay. Level-file changes had cleared
+its command checkpoints. The first Redo could require replay from
+launch when the departure was after the Undo destination. A scratch
+trace of the revised adapter confirmed use of saved boundaries at
+128 and 251. First Redo CPU time decreased from 1,211 to 751 ms
+after 174 inputs and from 1,542 to 1,022 ms after 251. Results were
+similar after 88 and 341 inputs. Settled hashes matched.
+
+A discarded local refactor also changed when to prefer a portable
+point and accidentally removed the module state binding. Optional
+captures failed silently, so it replayed from launch. The 25-trip
+Linux test took 155 seconds with other suites running and 83.7
+seconds alone versus 37.5 seconds on 2cd66587 alone. Neither that
+refactor nor those test results apply to the submitted one-line edit.
+
+In a fresh Linux arm64 VM, one virtual CPU, Node 25.6.0 with a
+768 MiB heap and a 1 GiB worker cgroup, 25 Quendor trips after 251
+redraws took 36.3 seconds versus 37.8 on 2cd66587. Both completed
+with matching trip hashes. Peak cgroup memory increased to 959
+from 936 MiB. A local six-round elapsed-time test after 251 inputs
+reduced first travel Redo from 1,517 to 1,019 ms and total forward
+capture time from 3,921 to 3,399 ms. Travel capture p95 was 346
+versus 348 ms. Mixed command capture p95 was 9.3 versus 8.6 ms.
+These single paired runs cannot establish private performance credit.
+
+The final edit passed the worked example, Undo, LiveSnap, command
+retry, runtime metadata, 28 branch checks and 176 revisits. Five
+inherited contest-patched Darwin C recordings matched 5,402
+observations with 60 JS history actions and 12 imports. Longer
+Base and Quendor sessions passed 9,677 inputs with 60 navigation
+checks. A separate comparison matched 136 observations and 30
+sorted exports with 2cd66587. The last public grade seen was 81.64
+on e95f2159, down from 84.53 on d192535d. Delta remains above
+the full-credit limit.
+
 ### Preserve command targets and reject conflicting legacy locks
 
 Workspace js/nethack/livesnap-context.js now transfers the tin,

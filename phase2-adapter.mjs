@@ -308,7 +308,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     }
     function rememberReplayPoint({leaving, key, exporting} = {}) {
         const tip = current();
-        const interval = knownSelection ? 256 : 128, store = moduleScope.installed;
+        const interval = 128, store = moduleScope.installed;
         // Both a rewound leave hook and a verified replay can stop at the fork.
         const fork = branchStart === nextKey;
         // Only a periodic check at the command prompt supplies the next key.
