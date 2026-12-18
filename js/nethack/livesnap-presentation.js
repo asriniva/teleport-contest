@@ -1,6 +1,6 @@
 import { defsyms } from '../ported/drawing.js';
 import { nativeStateFor } from './native/state-bridge.js';
-import { signed64, writeCString, snap, defs, scalars, invalidState, enumMask, maskKeys, decodeNativeText, encodeNativeText, invalid } from './livesnap-state.js';
+import { tty, signed64, writeCString, snap, defs, scalars, invalidState, enumMask, maskKeys, decodeNativeText, encodeNativeText, invalid } from './livesnap-state.js';
 import { readWishHistory, writeWishHistory } from './zap.js';
 import layouts from '../wasm/tu-layouts.json' with {type:'json'};
 import { optionLines, conditionRows, transferChoices } from './livesnap-options.js';
@@ -77,7 +77,6 @@ function transferStatusOptions(env, display, writing, extensions) {
     }
 }
 
-const tty=env=>env.start('wintty').environment.nativeContext;
 const messageWindowOf=t=>t.windowAt(t.WIN_MESSAGE);
 const rowText=row=>row.map(cell=>cell.ch).join('').replace(/ +$/,'');
 

@@ -14,6 +14,8 @@ export function emptyExtra({extra,appearance:a}) {
     return Object.values(extra).every(v=>v==null) && a?.fruit==null && a?.altarAlignment==null && a?.objectSpecies==null;
 }
 
+export const tty=env=>env.start('wintty').environment.nativeContext;
+
 export function inMap(x,y) {
     return Number.isInteger(x) && x > 0 && x < 80 && Number.isInteger(y) && y >= 0 && y < 21;
 }

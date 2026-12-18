@@ -1,5 +1,51 @@
 ## Active Phase II profile and validation
 
+### Reuse signed cursor values during Undo redraws and restore the live viewport
+
+In workspace js/nethack/native/wintty.js, tty_curs now reuses the
+BigInt values 0 through 80 for WinDesc coordinates. It converts other
+signed coordinates individually. Both direct positioning and the
+one-column advance for a glyph continue writing the live window on
+every call. No coordinates, rows or windows are shared between games.
+
+The tty context lookup moved from js/nethack/livesnap-presentation.js
+to livesnap-state.js. livesnap-import.js writes the clipping flag and
+validated viewport bounds through this same context at the original
+point in restore. livesnap-menu-options.js reads WIN_INVEN through it
+when restoring heading styles. Menu object symbols use the same index
+check as heading colors and attributes. Direct calls with an unknown
+symbol style now report Invalid menu style. The default stays entries
+without headers. No changes to terminal capabilities, input or output
+transport, shadow recording, emulation, wire format, dependencies or
+build. Pristine C and the inherited contest-patched Darwin recorder
+are unchanged.
+
+A temporary cursor test covered 28,710 ordinary and glyph calls with
+x from -2 to 162 and y from -2 to 84. Two pairs of Node 25.6.0 Darwin
+workers in opposite orders measured 250 redraws after 250 warmups at
+history limit 250 with a 768 MiB old-space cap. All observation hashes
+matched c348aaa3. V8 total allocation during the measured redraws fell
+from 155,134 and 155,120 KiB to 153,384 and 154,569 KiB for Base and
+from 241,164 and 239,264 KiB to 225,481 and 224,251 KiB for Quendor.
+This includes reclaimed memory. The allocation difference in separate
+mixed six-session runs varied from a 42 MiB saving to a 3 MiB increase.
+
+In 40 successive alternating Base and Quendor sessions per build,
+165 redraws and 48 mixed commands preceded a counted Undo, full Redo,
+export and close. Both navigation observations matched in every session.
+Peak RSS reached 1,036 MiB at bbab9a3c, 1,007 at c348aaa3 and 1,017
+here. Concurrent work and GC timing varied. The Linux judge's 1 GiB
+limit remains a risk. These measurements do not demonstrate a peak
+memory improvement or identify the private failures.
+
+Wintty context, Undo, LiveSnap, menu options, session, command retry and
+the worked example passed. On 28 local patched C traces 5,729 screens,
+animation sequences and RNG observations matched, and 140 save hashes
+agreed with c348aaa3. Five further runs checked 5,402 observations and
+60 navigation results. The last public result checked was 137aeb7c at
+81.6547 correctness, down from 92.2256 at bbab9a3c. Undo fell from 43
+to 32 of 64 cases. LiveSnap passed 139 of 161. Private impact unknown.
+
 ### Preserve empty monster allocations after a disguise changes
 
 In workspace js/nethack/livesnap-state.js, emptyExtra checks the saved

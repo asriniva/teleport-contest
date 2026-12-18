@@ -1,4 +1,8 @@
 // Shared tty implementation. The standalone game binds its own C context.
+// WinDesc stores signed longs. Share the usual 80-column screen coordinates.
+const coordinates = Array.from({length:81}, (_,i)=>BigInt(i));
+const cursorLong = n => coordinates[n] ?? BigInt(n);
+
 export function createNativeWintty(C){
 
 
@@ -1893,9 +1897,9 @@ function tty_curs(window, x, y, glyphDisplay = undefined)  /* coordinates (and c
     }
 /* DEBUG */
     x = (x - 1) | 0;
-    cw.curx = BigInt(glyphDisplay ? x + 1 : x);
+    cw.curx = cursorLong(glyphDisplay ? x + 1 : x);
 /* column 0 is not used */
-    cw.cury = BigInt(y);
+    cw.cury = cursorLong(y);
     x = (x + cw.offx) | 0;
     y = (y + cw.offy) | 0;
     if (Number(!!(C.clipping && Number(window == C.WIN_MAP)))) {

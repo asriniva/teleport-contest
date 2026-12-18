@@ -7,7 +7,7 @@ import { transferPendingRegions, writeRegions } from './livesnap-regions.js';
 import { transferCallbacks } from './livesnap-callbacks.js';
 import { installNativeTypes } from './extension-types.js';
 import { installMapDescriptions } from './map-descriptions.js';
-import { refId, defs, signed64, writeList, snap, onMap, distinct, ruleset, scalars, invalid, sameJson, enumIndex, writeRng, reservedLuaStream, nativeLevel, invalidState } from './livesnap-state.js';
+import { tty, refId, defs, signed64, writeList, snap, onMap, distinct, ruleset, scalars, invalid, sameJson, enumIndex, writeRng, reservedLuaStream, nativeLevel, invalidState } from './livesnap-state.js';
 import { rect, roomFields, stairFields, writeLevelFeatures, transferMap } from './livesnap-level.js';
 import { transferHero } from './livesnap-hero.js';
 import { blankCell, initialThreeLineClip, restoreUtf8Shadow, transferDisplayFlags, writePresentation } from './livesnap-presentation.js';
@@ -560,10 +560,7 @@ export function restoreLivesnap(program,saved,record,resumeModuleLoad=false) {
     const actors=installLivesnapCore(program,saved,resumeModuleLoad);
     env.livesnapRuleset=structuredClone(record.game.manifest.ruleset);
     restoreEmptyEntityExtras(env,actors,saved.emptyEntityExtras);
-    if(saved.mapClip){
-        env.memory.HEAPU8[env.requireGlobal('clipping')]=1;
-        for(const [name,value] of Object.entries(saved.mapClip))env.memory.view.setInt32(env.requireGlobal(name),value,true);
-    }
+    if(saved.mapClip)Object.assign(tty(env),{clipping:1},saved.mapClip);
     const {global,presentation}=saved, {extensions:ext={},gameplayFlags}=global, G=env.globals;
     writeOptions(env,gameplayFlags,ext);
     const flags=G.iflags;
