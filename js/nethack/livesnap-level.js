@@ -101,16 +101,14 @@ export function writeSavedTerrain(state){
 
 const orientedTerrain=typ=>(typ>=1&&typ<=12)||typ===14||typ===19||typ===22||typ===23||typ===34;
 
-const mapColumns=grid=>Array.from({length:80},(_,x)=>grid[x]);
-
 const unexplored=glyphRecord(-1),unexploredNumber=glyphNumber(unexplored);
 
 // Supply a wire map to restore it. Without one, export the native cells.
-export function transferMap(level,lastSeen,map) {
+export function transferMap(level,seen,map) {
     const width=80,height=21,count=width*height;
     const {columns,memory}=map??{columns:{},memory:{}};
     const keys=map&&Object.keys(columns).filter(key=>terrainFields.has(key));
-    const tiles=mapColumns(level.locations),seen=mapColumns(lastSeen);
+    const tiles=level.locations;
     let i=0;
     const val=(key,zero)=>columns[key]?.[i]??zero;
     function column(key,value,zero,group=columns){

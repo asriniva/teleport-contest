@@ -1,5 +1,53 @@
 ## Active Phase II profile and validation
 
+### Reuse native map columns during Undo and LiveSnap
+
+In workspace js/nethack/native/record-views.js, fixed inline
+aggregates up to the map width (80 entries) have indexed accessors.
+Larger arrays now use the existing checked proxy for indexed reads
+and writes, avoiding per-slot getter and setter allocation on each
+restart. This replaces the special case for object catalogs. Private
+array reflection changes for these sizes, since proxy indices are
+not own properties. Only nested arrays cache their inner views,
+whose addresses stay fixed. A cell still resolves through record()
+on access, including after late schema registration. Scalar and
+pointer values remain live. The separate fixed table API is unchanged.
+
+In js/nethack/livesnap-level.js, transferMap uses the stable terrain
+and last-seen columns directly instead of building two temporary
+80-element arrays. Cell order, values and the wire format are
+unchanged. No changes to the kit, defaults, dependencies, pristine
+upstream or inherited contest recorder.
+
+scripts/test-native-record-views.mjs now holds a column across buffer
+growth and late registration and checks cell identity, writes, flat
+array aliases, one-past addresses and bounds. The all-types run passed
+46,087 comparisons across 396 record types. Fixed array, inline global,
+state bridge, state value, descriptor, state link and typed state tests
+passed. Two local 320-scan runs over an 80 by 21 struct rm grid took
+157 and 167 ms versus 272 and 273 ms on d0e9f29c. Full export timings
+varied. A separate comparison matched 30 exports of game parts with
+keys sorted and 136 Base and Quendor observations.
+
+The Linux arm64 VM used Node 25.6.0, a 768 MiB heap and a 1 GiB
+worker cgroup. After 251 redraws the Quendor example completed 25
+trips through levels 2 and 3 with counted Undo and alternating Redo.
+All trip hashes matched. Cgroup peaks were 937.2 and 940.3 MiB on
+d0e9f29c, 954.0 and 940.2 MiB for the native change alone and 938.9
+MiB with both changes. No OOM kills occurred. The final run took
+75.6 seconds with other tests running. This is a local stress test,
+not evidence of a private score or a consistent peak memory reduction.
+A separate trial replacing the fixed table getters as well was discarded.
+
+The native change passed 2,720 randomized history operations, command
+retry, monster hooks and extension objects. The combined change passed
+the worked example, LiveSnap, 28 branches and 176 revisits. The five
+inherited contest-patched Darwin C recordings matched 5,402 observations
+with 60 JS history actions and 12 fresh imports. Base and Quendor
+export hashes matched the parent over 64 redraws each.
+The full Undo and runtime metadata checks passed on the combined
+revision. Delta remains above the full-credit limit.
+
 ### Share LiveSnap reference construction and resolution
 
 In workspace js/nethack/livesnap-state.js, entityLink builds local

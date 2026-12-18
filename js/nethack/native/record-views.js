@@ -105,9 +105,10 @@ export function createNativeRecordViews(environment) {
             const out = createArrayView(target, {
                 length: Math.max(length, extensionLength(child, p) ?? 0),
                 allowLeadingZeroes: true,
-                // Object catalogs are mostly used by address. Project their rows on demand.
-                propertyCount: aggregate && child !== 'struct objclass' && child !== 'struct objdescr' ? length : undefined,
-                // Shared records refresh late schema providers through record().
+                // Keep fixed accessors for small arrays and map columns. Larger catalogs use indexed reads.
+                propertyCount: aggregate && length <= 80 ? length : undefined,
+                // Nested arrays have stable addresses. Their records still refresh late providers.
+                cacheReads: child.includes('['),
                 read,
                 write: (i, v) => {
                     const at = p + i * stride;

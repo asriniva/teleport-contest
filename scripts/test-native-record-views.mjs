@@ -108,6 +108,25 @@ for (const [type,field] of [['struct objclass','oc_name_idx'],['struct objdescr'
     assert.equal(table[1],second);
     assert.equal(seen.length,2);
 }
+// A cached map column still resolves its cells against the live arena and current providers.
+{
+    const type='struct rm',stride=second.ctypes.size(type),base=second.memory.calloc(80*21,stride);
+    const grid=other.value('struct rm[80][21]',base),column=grid[79],cell=column[20];
+    const seen=[];
+    nativeStateFor(second).registerSchemas(new Map([[type,at=>seen.push(at)]]));
+    assert.ok(second.memory.grow(second.memory.buffer.byteLength+1));
+    assert.equal(grid[79],column);
+    assert.equal(grid[79][20],cell);
+    assert.deepEqual(seen,[base+1679*stride]);
+    cell.typ=7;
+    assert.equal(grid[79][20].typ,7);
+    assert.throws(()=>grid[79][22],RangeError);
+    assert.throws(()=>grid[81],RangeError);
+    const flat=other.array(type,base,1680);
+    assert.equal(flat[1679],cell);
+    assert.equal(flat[1680].address,base+1680*stride);
+    assert.throws(()=>flat[1681],RangeError);
+}
 // Value conversion can replace the buffer before the field is written.
 const wide=other.record('UValue',second.memory.calloc(1,second.ctypes.size('UValue')));
 wide.u={valueOf(){assert.ok(second.memory.grow(second.memory.buffer.byteLength+1));return 42.25;}};
