@@ -1,5 +1,50 @@
 ## Active Phase II profile and validation
 
+### Share token scanning across extension module requests
+
+Workspace js/vendor/es-module-lexer/lexer.js keeps the MIT-licensed
+adaptation of es-module-lexer 1.7.0. One local scanner per parse now
+uses sticky patterns for whitespace, comments, strings, identifiers,
+punctuation, regexps and template text. A stack tracks nested expressions,
+control blocks and possible methods. Static imports and re-exports share
+binding and request handling. Unicode line separators no longer hide
+requests, and a computed import before a new top-level block is refused
+instead of being mistaken for a method. Property names such as return
+can precede division. Literal requests retain their existing escape
+decoder and rewrite spans. Dynamic imports and import.meta expose only
+the metadata used by the in-memory loader. Other consumers of general
+es-module-lexer metadata are unsupported.
+
+The scanner still assumes valid module syntax and uses heuristics for
+division versus regexp literals and for method declarations. It is not
+an independent security boundary. Native ES modules still validate the
+rewritten code. No changes to dependency versions, licensing, declared
+sources, module resolution, module caching, launch defaults, tty
+capabilities, transport, shadow recording, screen emulation, LiveSnap
+format, pristine C or inherited contest patches.
+
+Workspace scripts/test-phase2-extensions.mjs exercises nested template
+expressions, comments, regexps, namespace re-exports, property names,
+Unicode line breaks and computed requests. Temporary checks matched
+the parent metadata for 44 imports and 97 exports across all 19 Quendor
+files. Acorn 8.14.1 agreed on 8,892 request or import.meta locations
+and decoded names in 1,597 parseable repository JS modules up to one
+million code units. Another 1,008 generated valid examples checked
+request names and rewrite spans. Acorn was used only for local tests.
+Local Node 25.6 medians for scanning the entire Quendor tree over 25
+iterations with other tests running were about 6 to 9 ms, up from
+roughly 2 ms. The repeated-load factory path still skips this scan.
+No browser timing or full ECMAScript compatibility is claimed.
+
+The worked example, extension selection and relaunch, object and map
+suites, Undo and LiveSnap passed. Five inherited contest-patched Darwin
+C recordings matched 5,402 observations with 60 additional history
+actions. All 28 branch cases and 180 stress operations passed. No
+changes to the pristine reference or the contest recorder. The public
+data checked still grades 6e140c99 at 81.203/100, down from 92.226
+at bbab9a3c, with Undo down from 21.068 to 12.217/25. The local
+checks do not establish a new leaderboard correctness result.
+
 ### Keep Undo history across the built-in map cursor tip
 
 Workspace js/nethack/lua-sandbox.js marks the external NHCORE_GETPOS_TIP

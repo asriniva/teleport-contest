@@ -580,6 +580,11 @@ assert.throws(()=>createExtensionCatalogue([{...simple,invalid:true}]),/expected
     for (const source of [
         "import { x /* 'ignored' */ } from './lib.mjs'; export const get=()=>({x})",
         "export const get=()=>import( './lib.mjs' )",
+        "const o={import(x){return x},return:34}; export const get=async()=>({x:o.import(o.return / 2)})",
+        "export const get=async()=>({x:Number(`before${`${(await import('./lib.mjs')).x}`}`.slice(6))})",
+        "export default /[/']import('ignored')/; export const get=()=>import('./lib.mjs')",
+        "export * as ns from './lib.mjs'; export const get=()=>import('./lib.mjs')",
+        "import\u2028{ x } from './lib.mjs'; export const get=()=>({x})",
         "export const get=()=>import(/* before */ './li\\x62.mjs' /* after */, {with:{}})",
         "export { x as getValue } from './lib.mjs'; export const get=()=>import('./lib.mjs')"
     ]) {
@@ -590,6 +595,7 @@ assert.throws(()=>createExtensionCatalogue([{...simple,invalid:true}]),/expected
             if (source.includes('getValue')) assert.equal(module.getValue,17);
         }
     }
+    await assert.rejects(buildExtensionImports([tree("const path='./lib.mjs'; const promise=import(path)\n{}")]), /relative/);
     for (const request of ["'./lib' + '.mjs'", "'..\\x2foutside.mjs'", "'./missing.mjs'"])
         await assert.rejects(buildExtensionImports([tree("export const get=()=>import( "+request+" )")]),
             /relative|leaves module tree|missing import/);
