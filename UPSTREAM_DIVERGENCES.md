@@ -1,5 +1,38 @@
 ## Active Phase II profile and validation
 
+### Reuse level ordering during LiveSnap export and Undo capture
+
+In workspace js/nethack/livesnap-export.js, use one lexically ordered
+level list for the overview fallback scan, manifest and document walk.
+Keep current timers first and sort the other queues by numeric ledger
+as before. If multiple cached levels failed, the first error now follows
+level ID order. Skip absent entity directories and collect extension keys
+only when an extension object exists. The shared entityLink helper forms
+the monster references for leashes and regions. Changes to references
+still copy the affected row before editing it. No change to the wire
+format, C build, dependencies, game defaults, recording or terminal I/O.
+
+On Darwin Node 25.6 the 48-move Base and Quendor comparisons with
+6e7057f8 matched observation and save hashes across 570 forward inputs
+and 24 counted rewinds. Instrumentation counted 13,123 of 13,233 calls
+without extensions and 451 of 876 directory checks without rows. These
+cases now avoid constructing empty fallback objects and arrays. This
+does not measure total memory or runtime. A scratch differential checked
+400 combinations of current and previous monster owners, absent owners,
+leashes, regions and extra requirements. It matched the prior exporter
+and left source rows unchanged.
+
+The full Undo and LiveSnap suites and all four worked example segments
+passed. Six short-history runs in Base and Quendor compared frequent
+and sparse exports, command observations, navigation and conduct across
+3,301 inputs with a seven-move limit. Six Darwin C recordings matched
+2,871 observations with 93 live handoffs, including screen, animation
+and ordered RNG comparisons. The inherited contest recorder uses patched
+f08b2abe3 sources separately from pristine 16ff591. No Linux timing or
+hidden score improvement is established. Public correctness on 6e05328f
+was down from 92.23 to 81.72 out of 100 with 31 of 64 Undo cases and
+139 of 161 LiveSnap cases passing. This revision remains ungraded.
+
 ### Skip unused fallback accessors on Undo relaunch
 
 In workspace js/nethack/native/address-fields.js, skip constructing the
