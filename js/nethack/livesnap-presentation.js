@@ -1,6 +1,6 @@
 import { defsyms } from '../ported/drawing.js';
 import { nativeStateFor } from './native/state-bridge.js';
-import { signed64, recordViews, snap, defs, scalars, invalidState, enums, gameGlobals, decodeNativeText, encodeNativeText } from './livesnap-state.js';
+import { signed64, recordViews, snap, defs, scalars, invalidState, enumMask, maskKeys, gameGlobals, decodeNativeText, encodeNativeText } from './livesnap-state.js';
 import { readWishHistory, writeWishHistory } from './zap.js';
 import layouts from '../wasm/tu-layouts.json' with {type:'json'};
 import { optionLines, conditionRows, transferChoices } from './livesnap-options.js';
@@ -12,7 +12,6 @@ import { DEC_TO_UNICODE } from '../dec-graphics.js';
 
 const decBytes=new Map(Object.entries(DEC_TO_UNICODE).map(([byte,glyph])=>[glyph,byte]));
 const decRuns=new RegExp('(['+[...decBytes.keys()].join('')+']+)','u');
-const messageKinds=defs.historyState.properties.lastMessageKind.enum;
 const displayFlags=`useColor:!wc_color useInverse:!wc_inverse customColors:!customcolors customSymbols:!customsymbols
     hitPointBar:?wc2_hitpointbar persistentInventory:?perm_invent menuOverlay:!menu_overlay
     useMenuColor:?use_menu_color topScoresWindow:?toptenwin`;
@@ -206,7 +205,13 @@ function historySpelling(env,G,text,extension,line) {
     return bytes;
 }
 
-function transferHistoryFields(env,G,h,writing) {
+function transferHistoryFields(env,G,h,writing,turn) {
+    transferChoices(writing,defs.historyState.properties,h,[
+        [G('iflags'),'lastMessageKind','last_msg'],
+        [env.enableUhitm().context,'nextCleaverSweepDirection','cleave_clockwise',[1,0]],
+        [turn,'pendingDelayedShapeChange','mvl_change']
+    ]);
+    scalars(G('gs'),h,'simpleOptionsHelpEnabled:?simple_options_help',writing);
     scalars(env.enableMthrowu().context,h,'returningWeaponMessageCooldownMove:$do_not_annoy',writing,true);
     scalars(env.enableMonsterLifecycle().siegeMessageMove,h,'elementalSiegeMessageCooldownMove:$value',writing,true);
     scalars(env.lastCannibalismCheckMove,h,'lastCannibalismCheckMove:$value',writing,true);
@@ -215,7 +220,7 @@ function transferHistoryFields(env,G,h,writing) {
     scalars(G('gw'),h,'warningArtifactVisibleMonsterCount:warn_obj_cnt',writing,true);
 }
 
-export function readHistory(env, extensions = {}, screen) {
+export function readHistory(env, extensions = {}, screen, turn = {mvl_change:0}) {
     const G=gameGlobals(env), owner=nativeStateFor(env), {window:w,pointer,display}=tty(env);
     const moves=owner.toplHistory.moves, capacity=Number(w.rows), cursor=Number(w.maxrow);
     function historyText(bytes, key, extension = snap.messageBytes) {
@@ -238,11 +243,11 @@ export function readHistory(env, extensions = {}, screen) {
     }
     const out={messages,gameLog:owner.chronicle.map((entry,i)=>({
         move:String(entry.turn),text:historyText(entry.text,'gameLog:'+i),
-        ...(entry.flags && {attributes:enums.gameLogAttribute.filter(a=>BigInt(a.cValue)&entry.flags).map(a=>a.key)})
+        ...(entry.flags && {attributes:maskKeys('gameLogAttribute',Number(entry.flags))})
     }))};
     const wishes=readWishHistory(env);
     if(wishes.length)out.wishHistory=wishes.map((bytes,i)=>historyText(bytes,i,snap.wishBytes));
-    transferHistoryFields(env,G,out,false);
+    transferHistoryFields(env,G,out,false,turn);
     if(env.memory.HEAPU8[G('gl').lua_ver.address])out.versionInformationInitialized=true;
     if(env.memory.HEAPU8[env.requireGlobal('pager.whatDoesIntroShown')])out.whatDoesIntroShown=true;
     if(oldest===cursor)out.oldestAtNextWrite=true;
@@ -253,11 +258,7 @@ export function readHistory(env, extensions = {}, screen) {
     else if(pending?.text==='')out.pendingMessage=pending;
     const prev=env.memory.readString(G('gp').prevmsg.address);
     if(prev)out.repeatSuppressionMessage=historyText(prev,'repeatSuppressionMessage');
-    const i=G('iflags');
-    if(i.last_msg)out.lastMessageKind=messageKinds[i.last_msg];
     if(G('gl').last_hider)out.lastHidingMonster='monster:'+G('gl').last_hider;
-    if(G('gs').simple_options_help)out.simpleOptionsHelpEnabled=true;
-    if(env.enableUhitm().context.cleave_clockwise)out.nextCleaverSweepDirection='clockwise';
     return out;
 }
 
@@ -403,7 +404,7 @@ function transferDisplayFlags(env,i,d,map,writing,extensions){
     else if(i.hilite_delta)d.statusHighlightTurns=Number(i.hilite_delta);
 }
 
-export function writePresentation(env, presentation, global, writeSlot) {
+export function writePresentation(env, presentation, global, writeSlot, turn) {
     const G=gameGlobals(env), owner=nativeStateFor(env), m=env.memory;
     const {window:w,display,pointer}=tty(env), h=global.history;
     const extra=presentation?.extensions;
@@ -420,9 +421,8 @@ export function writePresentation(env, presentation, global, writeSlot) {
         return raw ? String.fromCharCode(...raw) : historySpelling(env,G,text,extension,key==='pendingMessage'?visible:null);
     }
     writeWishHistory(env,(h.wishHistory??[]).map((text,i)=>historyBytes(text,i,snap.wishBytes)));
-    transferHistoryFields(env,G,h,true);
+    transferHistoryFields(env,G,h,true,turn);
     m.HEAPU8[env.requireGlobal('pager.whatDoesIntroShown')]=Number(h.whatDoesIntroShown ?? false);
-    env.enableUhitm().context.cleave_clockwise=Number(h.nextCleaverSweepDirection==='clockwise');
     const cap=Number(w.rows), ring=h.messages??[];
     if (!lines.length && presentation?.messageWindow?.requiresAcknowledgement)
         invalidState('acknowledgement without a visible message');
@@ -458,9 +458,7 @@ export function writePresentation(env, presentation, global, writeSlot) {
         cursor=writeSlot;
     }
     const i=G('iflags');
-    i.last_msg=messageKinds.indexOf(h.lastMessageKind??'none');
     G('gl').last_hider=h.lastHidingMonster?Number(h.lastHidingMonster.slice(8)):0;
-    G('gs').simple_options_help=Number(!!h.simpleOptionsHelpEnabled);
     const d=presentation?.displayOptions??{};
     (d.warningCodePoints??warningDefaults).forEach((value,n)=>{G('gw').warnsyms[n]=value;});
     const call=(name,...args)=>env.resolve(name)(...args);
@@ -505,7 +503,7 @@ export function writePresentation(env, presentation, global, writeSlot) {
     if(h.versionInformationInitialized)env.resolve('get_lua_version')();
     owner.chronicle.length=0;
     for(const [i,e] of (h.gameLog??[]).entries()){
-        const flags=(e.attributes??[]).reduce((bits,key)=>bits|BigInt(enums.gameLogAttribute.find(a=>a.key===key).cValue),0n);
+        const flags=BigInt(enumMask('gameLogAttribute',e.attributes));
         owner.chronicle.push({turn:BigInt(e.move),text:historyBytes(e.text,'gameLog:'+i),flags});
     }
     if(global.gameplayFlags.terrainStatus)call('classify_terrain');

@@ -1,5 +1,57 @@
 ## Active Phase II profile and validation
 
+### Share history choices and bit sets across LiveSnap and Undo
+
+Workspace js/nethack/livesnap-presentation.js now uses the same
+schema choices in both directions for the last message, Cleaver
+direction and delayed shape change. Clockwise is native one and
+counterclockwise zero. The simple options help flag uses the existing
+scalar transfer. livesnap-export.js and livesnap-import.js supply the
+turn state to this transfer, replacing the separate delayed change
+table in livesnap-state.js. This moves restoration of the pending
+change to the history step, still before resuming command processing.
+Standalone message readers without a turn default to no pending change.
+
+livesnap-state.js now converts sets of ruleset flags to and from
+native masks for game log attributes as well as migration and warning
+traits in livesnap-entities.js and livesnap-context.js. This replaces
+a linear search per imported log attribute and repeated BigInt
+conversions per exported bit. It assumes the existing 16 log bits
+and numeric trait masks that fit 32 bits. Wider registries would
+require review. No C, schema or extension format changes.
+
+scripts/test-phase2-livesnap.mjs covers all three history choices,
+combined log attributes and both warning masks. An additional local
+65,536-entry import covered every game log mask, compared each
+exported entry, then searched, undid, redid and undid again. The
+observation and final save digest matched c8abb1f1. The combined
+warning case was also run separately after adding it to the suite.
+
+Last checked leaderboard result for 6e140c99 was 81.2030/100,
+down from 81.6422 on e95f2159. Undo passed 32/64, LiveSnap 139/161,
+Base 111/125 and extensions 55/62. Undo performance credit is not
+reported separately. Private failures and full delta credit remain
+unresolved.
+
+Updated the line reference for captureStatusHighlights in
+docs/runtime-environment/runtime-metadata-inventory.json. The
+metadata check passed after this correction. The Undo, LiveSnap,
+command retry, shapeshifter explosions, monster message cooldown,
+endgame stash and worked example checks passed, as did 28 branch
+checks and 176 stress operations. Five recordings from the inherited
+contest-patched Darwin C build, distinct from pristine upstream,
+matched 5,402 observations including 60 history actions and 12 imports.
+
+On Linux arm64 with Node 25.6.0, 768 MiB old space and a 1 GiB
+cgroup, 250 warmup redraws followed by six rounds at each of 1,
+17, 100 and 250 moves reproduced the same endpoint digests as
+bbab9a3c and c8abb1f1. Each round included a search, counted Undo,
+Redo, Undo and replay. Base and Quendor elapsed times after import
+were 17.8 and 38.3 seconds on bbab9a3c, 17.9 and 37.7 on c8abb1f1,
+and 17.5 and 37.5 on this revision in isolation. A concurrent run
+with other tests took 30.3 and 63.4 seconds. These timings do not
+establish a speedup or explain the leaderboard change.
+
 ### Preserve individual endgame answer sets during Undo replay
 
 In workspace js/nethack/terminal-messages.js and phase2-adapter.mjs,

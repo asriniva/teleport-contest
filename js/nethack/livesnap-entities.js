@@ -1,5 +1,5 @@
 import { readSavedTerrain, writeSavedTerrain } from './livesnap-level.js';
-import { refId, entityLink, lookup, roomIndex, recordViews, snap, nativeSpelling, portableText, textLabel, textSpelling, coord, writeNumber, scalars, entityNumber, invalidState, enums, objectTypes, enumIndex, enumKey, gameGlobals, decodeNativeText, encodeNativeText, nativeLevel, transferLevel } from './livesnap-state.js';
+import { refId, entityLink, lookup, roomIndex, recordViews, snap, nativeSpelling, portableText, textLabel, textSpelling, coord, writeNumber, scalars, entityNumber, invalidState, enums, enumMask, maskKeys, objectTypes, enumIndex, enumKey, gameGlobals, decodeNativeText, encodeNativeText, nativeLevel, transferLevel } from './livesnap-state.js';
 
 const losses = ['none', 'other', 'dropped', 'stolen', 'destroyed'];
 const speeds = ['normal', 'slowed', 'fast'];
@@ -69,13 +69,6 @@ export function levelAddress(env,dnum,dlevel){
     const d=gameGlobals(env)('svd').dungeons[dnum],ledger=d.ledger_start+dlevel;
     return {levelId:'level:'+ledger,ledger,depth:d.depth_start+dlevel-1,dungeon:env.dungeonKeys?.[dnum]??env.memory.readString(d.dname.address)};
 }
-// The same species traits occupy an int on objects and long masks on warnings.
-export function traitMask(keys = []) {
-    return keys.reduce((mask,key)=>mask|enumIndex('migrationTrait',key),0);
-}
-export function traitKeys(mask) {
-    return enums.migrationTrait.filter(t=>mask&t.cValue).map(t=>t.key);
-}
 function migrateObject(env,c,p,writing){
     if(writing){
         [c.ox,c.oy]=p.destination?nativeLevel(env,p.destination.levelId):[0,0];
@@ -83,14 +76,14 @@ function migrateObject(env,c,p,writing){
         let bits=enumIndex('migrationArrival',p.arrival);
         for(const [key,mask] of Object.entries(arrivalFlags))if(p[key])bits|=mask;
         c.owornmask=BigInt(bits);
-        if(p.toSpecies)c.corpsenm=traitMask(p.migrationTraits);
+        if(p.toSpecies)c.corpsenm=enumMask('migrationTrait',p.migrationTraits);
     }else{
         const bits=Number(c.owornmask);
         if(c.oy)p.destination=levelAddress(env,c.ox,c.oy);else p.destination=null;
         p.migrationOrigin=levelAddress(env,c.omigr_from_dnum,c.omigr_from_dlevel);
         p.arrival=enumKey('migrationArrival',bits&1023);
         for(const [key,mask] of Object.entries(arrivalFlags))if(bits&mask)p[key]=true;
-        if(p.toSpecies)p.migrationTraits=traitKeys(c.corpsenm);
+        if(p.toSpecies)p.migrationTraits=maskKeys('migrationTrait',c.corpsenm);
     }
 }
 export function typeIndex(env,group,key){

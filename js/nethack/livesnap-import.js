@@ -7,7 +7,7 @@ import { transferPendingRegions, writeRegions } from './livesnap-regions.js';
 import { transferCallbacks } from './livesnap-callbacks.js';
 import { installNativeTypes } from './extension-types.js';
 import { installMapDescriptions } from './map-descriptions.js';
-import { refId, defs, signed64, writeList, recordViews, snap, onMap, distinct, ruleset, scalars, invalid, sameJson, delayedShapeChanges, enumIndex, gameGlobals, writeRng, reservedLuaStream, nativeLevel } from './livesnap-state.js';
+import { refId, defs, signed64, writeList, recordViews, snap, onMap, distinct, ruleset, scalars, invalid, sameJson, enumIndex, gameGlobals, writeRng, reservedLuaStream, nativeLevel } from './livesnap-state.js';
 import { rect, roomFields, stairFields, writeLevelFeatures, transferMap } from './livesnap-level.js';
 import { transferHero } from './livesnap-hero.js';
 import { initialThreeLineClip, restoreUtf8Shadow, writeDisplayFlags, writePresentation } from './livesnap-presentation.js';
@@ -566,7 +566,6 @@ export function restoreLivesnap(program,saved,record,resumeModuleLoad=false) {
         for(const [name,value] of Object.entries(saved.mapClip))env.memory.view.setInt32(env.requireGlobal(name),value,true);
     }
     const {global}=saved, {extensions:ext={},gameplayFlags}=global, G=gameGlobals(env);
-    program.commandState.turn.mvl_change=delayedShapeChanges.indexOf(global.history.pendingDelayedShapeChange ?? 'none');
     writeOptions(env,gameplayFlags,ext);
     const flags=G('iflags');
     env.memory.HEAPU8[env.requireGlobal('options.undo')]=Number(record.settings.historyEnabled);
@@ -602,7 +601,7 @@ export function restoreLivesnap(program,saved,record,resumeModuleLoad=false) {
         const cells=saved.presentation?.extensions?.[snap.ttyMap]?.cells;
         if (saved.utf8Shadow || cells) env.restoreUtf8ShadowCell = restoreUtf8Shadow(env, saved.utf8Shadow, cells);
         if (hero) hero.uen = saved.displayedPower;
-        writePresentation(env,saved.presentation,global,saved.messageWriteSlot);
+        writePresentation(env,saved.presentation,global,saved.messageWriteSlot,program.commandState.turn);
     } finally {
         delete env.restoringStatusGold;
         env.restoreUtf8ShadowCell = undefined;

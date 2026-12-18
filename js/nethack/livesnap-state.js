@@ -87,7 +87,14 @@ const enumTables = Object.fromEntries(Object.entries({
     byKey: new Map(rows.map(row => [row.key, row]))
 }]));
 export const objectTypes = enumTables.object;
-export const delayedShapeChanges = ['none', 'polymorph', 'lycanthropy'];
+
+// Registry order is canonical. These sets occupy at most 32 bits in native storage.
+export function enumMask(group, keys = []) {
+    return keys.reduce((mask,key)=>mask|enumIndex(group,key),0);
+}
+export function maskKeys(group, mask) {
+    return enums[group].filter(t=>mask&t.cValue).map(t=>t.key);
+}
 
 const utf8Decoder = new TextDecoder('utf-8', {ignoreBOM:true});
 const utf8Encoder = new TextEncoder();

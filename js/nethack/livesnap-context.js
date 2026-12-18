@@ -1,6 +1,6 @@
 import { commandName, commandLookup } from './livesnap-options.js';
-import { refId, entityLink, lookup, snap, onMap, transferLevel, engravingTypes, scalars, coord, writeNumber, invalidState, portableText, encodeNativeText, enumKey, gameGlobals } from './livesnap-state.js';
-import { traitMask, traitKeys, nativeTextBytes, typeIndex, typeKey } from './livesnap-entities.js';
+import { refId, entityLink, lookup, snap, onMap, transferLevel, engravingTypes, scalars, coord, writeNumber, invalidState, portableText, encodeNativeText, enumKey, enumMask, maskKeys, gameGlobals } from './livesnap-state.js';
+import { nativeTextBytes, typeIndex, typeKey } from './livesnap-entities.js';
 import { hungerCategories } from './livesnap-hero.js';
 
 function travelCursorFromHistory(context, history, env, move, presentation) {
@@ -144,9 +144,9 @@ function transferContextFields(env,G,c,s,writing) {
         }
     }
     for(const [key,field] of [['objectTraits','obj'],['polymorphedTraits','polyd']]){
-        if(writing)c.warntype[field]=BigInt(traitMask(s.warningTarget[key]));
+        if(writing)c.warntype[field]=BigInt(enumMask('migrationTrait',s.warningTarget[key]));
         else {
-            const traits=traitKeys(Number(BigInt.asUintN(32,c.warntype[field])));
+            const traits=maskKeys('migrationTrait',Number(BigInt.asUintN(32,c.warntype[field])));
             if(traits.length)s.warningTarget[key]=traits;
         }
     }

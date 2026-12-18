@@ -13,11 +13,12 @@ const base = await load('base.livesnap.json');
         ['global','gameplayFlags',['vanquishedSort','lootLetterStyle','discoverySort','lootSort',
             'menuInvertBehavior','previousMessageDisplay','pickupBurden','selectedPantheon','menuStyle','runDisplayMode']],
         ['global','commandContext',['lastReportedBurden','runMode']],
+        ['global','history',['lastMessageKind','nextCleaverSweepDirection','pendingDelayedShapeChange']],
         ['presentation','displayOptions',['persistentInventoryMode','statusLines']],
         ['presentation','mapWindow',['coordinateDisplay','locationFilter','petHighlightAttribute']]
     ];
     const choices = groups.flatMap(([part,group,keys]) => keys.map(key => {
-        const suffix = part === 'presentation' ? 'Presentation' : group === 'commandContext' ? 'State' : '';
+        const suffix = part === 'presentation' ? 'Presentation' : ['commandContext','history'].includes(group) ? 'State' : '';
         const field = $defs[group + suffix].properties[key];
         return {part,group,key,values:field.enum ?? $defs[field.$ref.split('/').at(-1)].enum, fallback:field.default};
     }));
@@ -304,6 +305,23 @@ for (const [table,key,phrase] of [
         try {
             const saved = await session.exportLivesnap();
             assert.deepEqual(saved.game.parts.global.history.gameLog, [...log, entry]);
+        } finally { await session.close(); }
+    }
+    // The log uses all sixteen low bits. Warning masks use sparse monster traits.
+    {
+        const record = structuredClone(base);
+        const {gameLogAttribute, migrationTrait} = (await load('../state/nethack-5.0.0.json')).enums;
+        const target = record.game.parts.global.commandContext.warningTarget;
+        target.objectTraits = migrationTrait.map(t => t.key);
+        target.polymorphedTraits = ['undead', 'giant'];
+        const event = {...entry, attributes:gameLogAttribute.map(t => t.key)};
+        record.game.parts.global.history.gameLog.push(event);
+        const {session} = await importLivesnap(record);
+        try {
+            for (const key of 's\x1a') await session.step(key);
+            const {history, commandContext} = (await session.exportLivesnap()).game.parts.global;
+            assert.deepEqual(history.gameLog.at(-1), event);
+            assert.deepEqual(commandContext.warningTarget, target);
         } finally { await session.close(); }
     }
     // This fits the save budget but exceeds the engine's argument limit for splice.
