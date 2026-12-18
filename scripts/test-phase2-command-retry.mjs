@@ -52,6 +52,44 @@ const beforeItemCommands = captureCommand(program);
     assert.equal(conduct.reserved1,count+1n);
     assert.ok(beforeItemCommands());
 }
+// Expiring a distant cloud can release its address before another vision rebuild.
+{
+    const start = captureCommand(program);
+    const r = env.enableRegion().context;
+    const pending = () => exportLivesnap(program,record.config).game.parts['level:1']
+        .entities.regions['region:1'].extensions?.['org.nethack.pending-cloud-occlusion'];
+    env.invoke('create_gas_cloud',65,8,1,0);
+    env.invoke('vision_recalc',0);
+    const first = r.gr.regions[0], saved = captureCommand(program);
+    assert.equal(pending(),undefined);
+    first.ttl = 0n;
+    env.invoke('run_regions');
+    env.invoke('create_gas_cloud',5,5,1,0);
+    assert.equal(r.gr.regions[0].address,first.address);
+    assert.deepEqual(pending(),{pending:true});
+    const replacement = captureCommand(program);
+    assert.ok(saved());
+    assert.equal(pending(),undefined);
+    assert.ok(replacement());
+    assert.deepEqual(pending(),{pending:true});
+    // Before the next redraw, the replacement already blocks paths but the last view is unchanged.
+    function visibility(game) {
+        const {memory,ctypes} = game.environment;
+        const pointer = at => Number(memory.view.getBigUint64(at,true));
+        const rows = pointer(ctypes.fieldAddress('struct instance_globals_v',game.environment.requireGlobal('gv'),'viz_array'));
+        return Array.from({length:21},(_,y) => {
+            const row = pointer(rows + 8*y);
+            return Array.from(memory.HEAPU8.subarray(row,row+80), bits => bits & 3); // COULD_SEE and IN_SIGHT
+        });
+    }
+    const snapshot = exportLivesnap(program,record.config);
+    const {program:copy} = launch(()=>32);
+    restoreLivesnap(copy,validateLivesnap(snapshot),snapshot);
+    assert.deepEqual(visibility(copy),visibility(program));
+    env.invoke('vision_recalc',0);
+    assert.equal(pending(),undefined);
+    assert.ok(start());
+}
 // A peek moves the repeat queue to native nodes, where callers can edit it.
 {
     const start=captureCommand(program);

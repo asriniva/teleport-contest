@@ -1,5 +1,33 @@
 ## Active Phase II profile and validation
 
+### Distinguish a replacement gas cloud at a reused address
+
+Workspace js/nethack/native/spatial-state.js now records the live
+allocator block for each visible region at vision rebuild. In
+js/nethack/livesnap-regions.js compare that identity when deciding
+whether an active cloud still needs pending-cloud-occlusion. The
+allocator can give the next cloud the same address immediately after
+expiration. Undo already restores allocation identities. No native
+address or block is serialized. Share the cloud display symbol rule
+between import and export and combine row checks. Invalid range,
+message and expiration diagnostics now use the common Invalid Livesnap
+prefix. The bounds, wire schema and inactive level behavior stay the
+same. This supersedes the address reuse limitation below. It does not
+reconstruct expired blockers or repair old records missing the marker.
+
+scripts/test-phase2-command-retry.mjs expires a distant cloud, reuses
+its address, restores both checkpoints and compares all 1,680 visibility
+cells after fresh import. The missing marker assertion failed on
+c703d2ac. A local probe varied the new position across 27 squares.
+Omitting the marker changed 213 cells across 23 cases, up to 43 in
+one case. All 27 fixed imports matched before and after vision rebuild.
+The worked example, cloud validation cases, ball regions, retry,
+232 native visibility checks and 180 mixed history operations passed.
+Five inherited contest-patched Darwin C recordings matched 5,402
+observations. The replacement probe compares against live JS play.
+No pristine upstream C, recorder, build or scoring changes. Impact
+on private cases remains unknown.
+
 ### Use the LiveSnap hero record for Undo conduct
 
 Workspace phase2-adapter.mjs increments globals.u.uconduct.reserved1
