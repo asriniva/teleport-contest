@@ -31,6 +31,25 @@ import {LuaChunkReader} from '../js/lua/incremental-lexer.js';
 }
 
 const record = JSON.parse(await readFile(new URL('../phase2/example/base.livesnap.json',import.meta.url)));
+// A private Undo baseline may share installed bytes, but each game owns its writes.
+{
+    const config = {...record.config, configfile_path:'/nethack/./history'};
+    const prepare = () => prepareRecorderLaunch(config,phase2RecordingProfile(config),DEFAULT_RECORDING_EPOCH,undefined,true);
+    const first = await prepare(), second = await prepare();
+    const a = first(()=>32), b = second(()=>32);
+    const path = '/nethack/quest.lua', original = a.baseline[path];
+    assert.ok(original.length);
+    assert.equal(original,b.baseline[path]);
+    assert.deepEqual(a.baseline['/nethack/history'],new TextEncoder().encode(config.nethackrc));
+    const env = a.program.environment, fs = env.filesystem;
+    const fd = fs.open(path,'r+');
+    fs.write(fd,Uint8Array.of(original[0]^1));
+    fs.close(fd);
+    assert.notDeepEqual(fs.snapshotFile(path),original);
+    assert.deepEqual(b.program.environment.filesystem.snapshotFile(path),original);
+    assert.deepEqual(Object.keys(env.captureFiles(a.baseline).files),[path]);
+    assert.equal(first(()=>32).baseline,a.baseline);
+}
 const launch = await prepareRecorderLaunch(record.config,phase2RecordingProfile(record.config),DEFAULT_RECORDING_EPOCH);
 const {program} = launch(()=>32);
 restoreLivesnap(program,validateLivesnap(record),record);

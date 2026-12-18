@@ -1,5 +1,57 @@
 ## Active Phase II profile and validation
 
+### Reuse unchanged installed files in the Undo baseline
+
+Workspace phase2-adapter.mjs opts into a private comparison baseline
+owned by the launch closure in js/standalone-recorder-adapter.js. The
+same launch can rebuild games for Undo or LiveSnap without passing the
+baseline through the adapter. For each original file under /nethack,
+the baseline shares the bundled byte array only after comparing the
+installed bytes. Files created or changed by the launch, including a
+config path that resolves to an asset, get independent copies. Every
+writable filesystem still owns its bytes. The shared comparison arrays
+must be treated as read-only internally. They are outside the public
+session interface. Other recorder launches still copy their baselines.
+
+Workspace js/nethack/game-files.js records changed files during traversal
+and retains the path set for deletions. It uses directory entries on the
+standalone filesystem and readFile on MEMFS. The transient path filter
+still precedes reads. Workspace js/c-runtime/vfs.js takes a snapshot
+directly from the file node and retires the unused withFileBytes helper.
+The save payload, options snapshots, recorder defaults, pristine C and
+inherited contest patches are unchanged.
+
+Workspace scripts/test-phase2-command-retry.mjs checks independent writes,
+an aliased config path and relaunch. A temporary Base comparison measured
+156 shared baseline arrays covering 1,529,928 of 1,538,083 bytes and checked
+that no writable file shared its backing buffer. The JS game file test
+matched the existing compiled MEMFS oracle for large files, changes,
+deletions, transient files, encoding and restoration. Its temporary copy
+pointed at the existing oracle in the main checkout.
+
+A temporary macOS Node 25.6 worker with a 768 MiB old-space limit
+imported 36 alternating Base and Quendor sessions, with fresh storage
+per session and historyLimit 250. Each ran 165 redraws, 48 mixed
+commands, counted Undo and full Redo with observation comparisons,
+then export and close. Peak process RSS measured 1,040 MiB on 92cd0194,
+1,000 MiB on an intermediate version and 948 MiB on the final code.
+Peak measurements vary with collection and concurrent test activity.
+The earlier high score revision bbab9a3c also reached 1,026 MiB without
+storage. These runs establish a local risk around the 1 GiB judge limit.
+They do not identify a private failure or guarantee Linux memory usage.
+
+The intermediate baseline change passed 28 branch cases, 180 stress
+operations and 5,402 observations plus 60 navigation actions from five
+inherited contest-patched Darwin C recordings. The public grade for
+137aeb7c was 81.655/100, down from 92.226 at bbab9a3c. Undo still
+passed 32/64 and LiveSnap 139/161. The private outcomes for this change
+remain unverified.
+
+The final worked example, command retry, Undo and LiveSnap suites passed.
+The full suites can exceed 1 GiB per process while testing multiple games.
+Eight more recordings from the patched recorder matched 1,094 observations
+and 270 extra navigation actions on the final code.
+
 ### Share ISAAC arrays across Undo restores until the next write
 
 Workspace js/nethack/command-checkpoint.js copies both random stream

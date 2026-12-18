@@ -63,9 +63,8 @@ function sessionHandle(game) {
 async function openSession(config, { storage } = {}, checkpoint, saved) {
     const profile = phase2RecordingProfile(config);
     // Observations use the shadow screen. Raw terminal output need not survive Undo.
-    const launch = await prepareRecorderLaunch(config, profile, DEFAULT_RECORDING_EPOCH, {stdout() {}});
+    const launch = await prepareRecorderLaunch(config, profile, DEFAULT_RECORDING_EPOCH, {stdout() {}}, true);
     const initialFiles = storage?.getItem(stateKey);
-    let baseline;
     const historicalCommand = Symbol();
     let rebuildingScope = false;
     const waiting = new Error('Waiting for a key');
@@ -785,16 +784,14 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         const disk = savedPoint?.disk ?? initialFiles;
         const reserve = !preparedModules && savedTableSizes;
         try {
-            opened = launch(readKey, disk, false, reserve || typeCounts, baseline);
+            opened = launch(readKey, disk, false, reserve || typeCounts);
         } catch (error) {
             // If the saved reservation fails, obtain sizes from the actual
             // module declarations through the normal two-launch restore.
             if (!reserve) throw error;
             savedTableSizes = undefined;
-            opened = launch(readKey, disk, false, typeCounts, baseline);
+            opened = launch(readKey, disk, false, typeCounts);
         }
-        // Fresh runtimes have independent writable files but the same installed assets.
-        baseline = opened.baseline;
         // The adapter consumes shadow colors and discards stdout.
         opened.program.terminal.services.shadowColorsOnly = true;
         const env = activeEnv();
