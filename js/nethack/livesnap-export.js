@@ -77,7 +77,7 @@ export function serializeLivesnap(program,config,{inputSequence=0,screen,share}=
             memory.finalRestingPlaces=structuredClone(part.entities.cemetery);
         }
     }
-    const hero=transferHero(env),moves=String(G.svm.moves);
+    const hero=transferHero(env,undefined,data),moves=String(G.svm.moves);
     hero.inventory=data.inventory;
     hero.equipment=data.equipment;
     const gameId=env.livesnapGameId??'game:'+config.seed, nextEntity=String(G.svc.context.ident);

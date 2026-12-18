@@ -151,11 +151,6 @@ export function undoLightState(env, saved) {
 export function readQueues(env,levelId,data,levelOnly) {
     const G=env.globals,V=env.views,timers=[],lights=[];
     const objectId=ptr=>'object:'+V.record('struct obj',env.address(ptr)).o_id;
-    function owner(kind,id){
-        if(data.levelEntities[kind]?.[id])return levelId;
-        if(levelOnly||data.globalEntities[kind]?.[id])return '';
-        throw Error('Missing owner of '+id);
-    }
     for(let p=G.gt.timer_base;p;p=p.next){
         const kind=enumKey('timerKind',p.kind), id='timer:'+p.tid;
         let target;
@@ -163,7 +158,7 @@ export function readQueues(env,levelId,data,levelOnly) {
             const packed=p.arg.a_long;
             target={level:levelId,position:[Number((packed>>16n)&65535n),Number(packed&65535n)]};
         } else {
-            const oid=objectId(p.arg.a_void),part=owner('objects',oid);
+            const oid=objectId(p.arg.a_void),part=data.owner('objects',oid);
             if(levelOnly&&!part)continue;
             target=entityLink('objects',oid,part);
         }
@@ -179,7 +174,7 @@ export function readQueues(env,levelId,data,levelOnly) {
             kind='monsters';
             if(mon.address!==G.gy.youmonst.address)actor='monster:'+mon.m_id;
         } else throw Error('Unsupported persistent light kind '+p.type);
-        const part=actor?owner(kind,actor):'',id='light:'+(actor??'hero');
+        const part=actor?data.owner(kind,actor):'',id='light:'+(actor??'hero');
         if(levelOnly&&!part)continue;
         const pool=part?data.levelEntities:data.globalEntities;
         (pool.lightSources??={})[id]={id,radius:p.range,...actor?{target:entityLink(kind,actor)}:{heroAttached:true}};

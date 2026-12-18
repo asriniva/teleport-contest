@@ -665,7 +665,12 @@ export function readEntities(env, levelId, {levelOnly=false,emptyEntityExtras}={
         const head = level.objects[x][y];
         if (head) (levelOrdering.piles ??= []).push({at:[x,y],objects:chain(head,o=>o.v.v_nexthere).map(objId)});
     }
-    return {inventory,suspendedInventory,equipment,globalEntities,globalOrdering,levelEntities,levelOrdering,billObjects,billRecords,engravingStylus,trapSetting};
+    function owner(kind,id){
+        if(levelEntities[kind]?.[id])return levelId;
+        if(levelOnly||globalEntities[kind]?.[id])return '';
+        throw Error('Missing owner of '+id);
+    }
+    return {owner,inventory,suspendedInventory,equipment,globalEntities,globalOrdering,levelEntities,levelOrdering,billObjects,billRecords,engravingStylus,trapSetting};
 
 }
 

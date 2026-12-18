@@ -7,7 +7,6 @@ const attributes = defs.attributes.required;
 export const hungerCategories = defs.hungerState.properties.category.enum;
 const traps = defs.heroTrapState.properties.kind.enum;
 export function transferHero(environment, saved, entities, suspended) {
-    const { memory, requireGlobal } = environment;
     const views = environment.views;
     const global = environment.globals;
     const u = suspended ? views.record('struct you',environment.address(suspended.gmst_ubak)) : global.u;
@@ -172,14 +171,12 @@ export function transferHero(environment, saved, entities, suspended) {
     }
     const l=global.svl.level;
     function entityRef(target,key,node,pool) {
-        if(!writing&&node){
+        if(writing)return target[key] ? lookup(entities[pool],refId(target[key])) : 0;
+        if(node){
             const id=pool==='monsters'?'monster:'+node.m_id:'object:'+node.o_id;
-            // A suspended rider stays on the entry level, but the pony travels with the live hero.
-            const part=suspended && key==='steed' ? 'level:'+environment.invoke('ledger_no', global.u.uz.address)
-                : pool==='monsters'||node.where===1?hero.level:'';
-            target[key]=entityLink(pool,id,part);
+            target[key]=entityLink(pool,id,entities.owner(pool,id));
         }
-        return writing && target[key] ? lookup(entities?.[pool],refId(target[key])) : 0;
+        return node;
     }
     for(const [target,key,field] of [[hero.riding,'steed','usteed'],[hero.swallowing,'stuckTo','ustuck']]){
         const node=entityRef(target,key,u[field],'monsters');
@@ -194,11 +191,10 @@ export function transferHero(environment, saved, entities, suspended) {
     if(suspended) return hero; // Equipment comes from the sequestered inventory's worn masks.
     const pieces={};
     for(const [key,name] of [['ball','uball'],['chain','uchain']]){
-        const at=requireGlobal(name), ptr=Number(memory.view.getBigUint64(at,true));
-        const node=views.record('struct obj',ptr);
-        const installed=entityRef(punishment,key,node,'objects');
-        pieces[key]=writing?installed:node;
-        if(writing)environment.transport.storePointer(at,environment.address(installed));
+        const at=environment.requireGlobal(name);
+        const node=writing?0:views.record('struct obj',environment.transport.pointer(at));
+        pieces[key]=entityRef(punishment,key,node,'objects');
+        if(writing)environment.transport.storePointer(at,environment.address(pieces[key]));
     }
     const order=[];
     if(pieces.ball&&pieces.chain&&pieces.ball.where===1&&pieces.chain.where===1&&

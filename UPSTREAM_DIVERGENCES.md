@@ -1,5 +1,27 @@
 ## Active Phase II profile and validation
 
+### Preserve the owner of a held monster across LiveSnap and Undo
+
+Workspace js/nethack/livesnap-entities.js exposes the existing timer
+and light ownership lookup on the collected entity directories.
+livesnap-queues.js and livesnap-hero.js share that lookup, passed to
+the active hero by livesnap-export.js and already available to the
+suspended hero. Derive steed, stuckTo, ball and chain references from
+the actual owner. Read ball and chain through the transport pointer
+helper on export and install the saved pointers directly on import.
+Level-only queue capture still skips global targets.
+
+On b0ba74bb a constructed save with a non-swallowing hold on a global
+follower exported a level reference and failed its next import. The
+new scripts/test-phase2-livesnap.mjs case checks the global reference
+after Undo, a fresh import and Redo. Local Base and Quendor checks also
+compared hold and polearm targets for followers and for floor, detached
+and deleted monsters through counted navigation and branching. These
+constructed states do not establish how often the hold occurs in play.
+Five inherited contest-patched Darwin C recordings matched across 5,402
+observations and 60 history checks. No changes to the inherited patches
+or pristine upstream. Hidden judge behavior remains unverified.
+
 ### Restore movement coordinates in place during Undo
 
 Workspace js/nethack/command-checkpoint.js now saves and restores the

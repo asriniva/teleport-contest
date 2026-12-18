@@ -997,6 +997,32 @@ for (const [group, field, value] of [
     monster.wormState = {kind:'detached segments',segmentCount:33};
     await assert.rejects(importLivesnap(record), /detached worm length/);
 }
+// A non-swallowing hold can name a monster in the global follower list.
+// A level-scoped link here would leave the exported document unresolved.
+{
+    const record=structuredClone(base), {global,'level:1':level}=record.game.parts;
+    const id='monster:14', follower=level.entities.monsters[id];
+    delete level.entities.monsters[id];
+    level.ordering.monsters=level.ordering.monsters.filter(key=>key!==id);
+    follower.placement='following';
+    (global.entities.monsters??={})[id]=follower;
+    global.ordering.followersInTransit=[id];
+    const link=global.hero.swallowing.stuckTo={$ref:'#/entities/monsters/'+id};
+    const {session}=await importLivesnap(record);
+    try {
+        await session.step('\x12');
+        await session.step('\x1a');
+        const saved=await session.exportLivesnap();
+        assert.deepEqual(saved.game.parts.global.hero.swallowing.stuckTo,link);
+        const fresh=await importLivesnap(saved);
+        try {
+            let redo;
+            for(const key of '#redo\n')redo=await session.step(key);
+            assert.deepEqual(redo.screen,(await fresh.session.step('\x12')).screen);
+            assert.deepEqual((await session.exportLivesnap()).game.parts.global.hero.swallowing.stuckTo,link);
+        } finally { await fresh.session.close(); }
+    } finally { await session.close(); }
+}
 // Objects with no species field can still carry a non-default native value.
 {
     const record=structuredClone(base), objects=record.game.parts.global.entities.objects;
