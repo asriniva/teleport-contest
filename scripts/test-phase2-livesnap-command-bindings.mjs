@@ -34,6 +34,14 @@ const old=captureCommand(program), bind=(key,command)=>env.resolve('bind_key')(k
     assert.ok(old());
     undoKeyBindings(env,saved);
 }
+// Undo compares the full native address, even when the low word still matches.
+for(const name of ['cmd.reset_commands.back_dir_cmd','cmd.update_rest_on_space.unrestonspace']){
+    const saved=undoKeyBindings(env), slot=env.requireGlobal(name);
+    env.memory.HEAPU8[slot+4]^=1;
+    assert.throws(()=>undoKeyBindings(env,saved),/changed command binding/);
+    assert.ok(old());
+    undoKeyBindings(env,saved);
+}
 // An occupied slot can change commands or parameters without moving in the list.
 for(const command of ['search','toggle(showexp)']){
     bind(126,'toggle(time)');

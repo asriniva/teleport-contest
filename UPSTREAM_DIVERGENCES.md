@@ -1,5 +1,40 @@
 ## Active Phase II profile and validation
 
+### Check full binding pointers across Undo and LiveSnap
+
+In workspace js/nethack/livesnap-options.js, Undo and LiveSnap now use
+the transport pointer reader for the 24 movement backups and the hidden
+Space binding. Restore uses the matching pointer writer. Previously a
+change to the upper word alone could pass the Undo comparison. Resolve
+saved assignments during validation, then replace the affected edits
+after restoring covered slots. Preserve the separate rest-on-space Wait
+address and paired layout changes. js/nethack/commands.js reads previous
+bindings and command keys through native record views. It and
+js/nethack/options.js share Y/Z, Meta and keypad classifications with
+the save code. No format, default, dependency or build changes. The
+pristine C checkout and inherited contest-patched Darwin recorder are
+unchanged.
+
+scripts/test-phase2-livesnap-command-bindings.mjs changes just the high
+word of each kind of backup and checks rejection followed by successful
+rollback. The assertion failed on 5057f351. This synthetic corruption
+does not establish that ordinary play can produce such addresses. All
+256 key classifications matched the old predicates. On 28 local patched
+recorder traces, 5,729 screens, animation sequences and RNG observations
+matched and 140 save hashes agreed with 0e12ae64. Five additional trace
+runs checked 5,402 observations and 60 navigation results.
+
+The Undo, LiveSnap, command binding, command retry and worked example
+checks passed. All 80 ordinary and 55 Meta-key layout probes passed
+before and after the change, checking reloads, rebindings and navigation.
+Temporary randomized runs covering Base and Quendor checked 1,200
+actions at history limits 1 and 250, including cancellation, toggling
+Undo, branch conduct and navigation. The last public result available
+during testing was 137aeb7c, down from 92.2256 to 81.6547 correctness
+and from 43 to 32 of 64 Undo cases compared with bbab9a3c. LiveSnap
+passed 139 of 161. Private failures, performance credit and the effect
+on public scores remain unverified.
+
 ### Bound decoded cell storage and reuse the active TTY during LiveSnap
 
 In workspace js/phase2-observation.js, decodeFrame now shares frozen

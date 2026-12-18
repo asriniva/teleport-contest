@@ -1,4 +1,4 @@
-import { viDirections, coveredSlot } from './livesnap-options.js';
+import { viDirections, coveredSlot, layoutKeys, zKeys, commandAt } from './livesnap-options.js';
 import { createNativeCommandFunctions } from './native/command-functions.js';
 // Original CMD adapter on measured standalone records and command tables.
 import abi from './command-abi.json' with { type: 'json' };
@@ -62,7 +62,7 @@ export function enableCommands(environment, layouts) {
     group.services.noteCommandBinding = (key, previous, command) => {
         const changes = environment.commandBindingChanges ??= new Map();
         const prior = changes.get(key), layout = environment.commandBindingLayout(key);
-        const active = previous ? Number(ctypes.getField('Cmd_bind', previous, 'cmd', 'struct ext_func_tab *')) : 0;
+        const active = environment.views.record('struct Cmd_bind', previous)?.cmd?.address ?? 0;
         // A reset installs movement even if the prior alias used that same command.
         // Space can change without a layout switch.
         const unchanged = active === prior?.command && (key === 32 || !active || !coveredSlot(environment, key, true));
@@ -75,10 +75,10 @@ export function enableCommands(environment, layouts) {
             || (!active && environment.alternateCommandBindings?.has(key)));
         // A Y/Z or keypad layout change can leave a custom command as the original binding.
         // A cleared Z key still overrides its stock command on reload after a Y/Z swap.
-        if (original !== command || moved || (!command && [26,90,122].includes(key))
+        if (original !== command || moved || (!command && zKeys.includes(key))
             || (layout === 'keypad' && viDirections.includes(key) && command !== (environment.alternateCommandBindings?.get(key) ?? 0))
-            || (command && [25,26,49,50,51,52,54,55,56,57,89,90,121,122].includes(key)
-                && ctypes.getField('ext_func_tab', command, 'key', 'uchar') !== key))
+            || (command && layoutKeys.includes(key)
+                && commandAt(environment, command).key !== key))
             changes.set(key, {original, command, layout, ...(moved && {moved:true})});
         else changes.delete(key);
     };

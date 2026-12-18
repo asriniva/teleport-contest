@@ -27,14 +27,17 @@ function restoredLayoutOrder(keys,layout,spaceBound,viReset) {
     // Leaving swapped vi reinserts Ctrl-Z before z. A fresh command table has z first.
     return layout!=='vi with y-z swap' && keys.includes(26) && keys.indexOf(26)<keys.indexOf(122);
 }
-const northwestKeys=[25,89,121], zKeys=[26,90,122];
-const metaYZ=key=>key>127 && [25,26,89,90,121,122].includes(key&127);
+const northwestKeys=[25,89,121];
+export const zKeys=[26,90,122];
+export const yzKeys=[...northwestKeys,...zKeys];
+export const layoutKeys=[...yzKeys,...keypadDirections];
+export const metaYZ=key=>key>127 && yzKeys.includes(key&127);
 // Retain empty nodes that can be reused by a later rebind or layout swap.
 const emptyDirection=(i,byte)=>(i.num_pad ? viDirections.includes(byte) : keypadDirections.includes(byte&127))
     || (i.num_pad || (i.num_pad_mode&1)) && northwestKeys.includes(byte)
     || (i.num_pad || !(i.num_pad_mode&1)) && zKeys.includes(byte);
 export const viDirections=[...'bhjklnu'].flatMap(ch=>[ch.charCodeAt(0),ch.toUpperCase().charCodeAt(0),ch.charCodeAt(0)&31]);
-export const directionBinding=byte=>byte===176 || viDirections.includes(byte) || keypadDirections.includes(byte&127) || byte<128 && !!pairedLayoutKey(byte);
+export const directionBinding=byte=>byte===176 || viDirections.includes(byte) || keypadDirections.includes(byte&127) || yzKeys.includes(byte);
 // PC keypad mode replaces Meta-0. Vi directions can hide aliases and empty slots.
 // Keep edits that the visible binding and keypad default cannot reconstruct.
 function keypadHistory(env,byte,layout,command,original,moved){
@@ -174,7 +177,7 @@ export function optionLines(env,counter,writer) {
 }
 
 // Both the live binding list and Undo checkpoints use the same native layouts.
-const commandAt = (env, at) => env.views.record('struct ext_func_tab', at);
+export const commandAt = (env, at) => env.views.record('struct ext_func_tab', at);
 
 function* commandTable(env) {
     const size = env.ctypes.size('struct ext_func_tab');
@@ -230,11 +233,11 @@ export function undoKeyBindings(env, saved) {
     const base = env.requireGlobal('extcmdlist'), space = env.requireGlobal('cmd.update_rest_on_space.restonspace');
     const commandSize = env.ctypes.size('struct ext_func_tab');
     const index = p => !p ? 0 : p === space ? 1 : 2 + (p - base) / commandSize;
-    const backup = env.requireGlobal('cmd.reset_commands.back_dir_cmd');
+    const backup = env.requireGlobal('cmd.reset_commands.back_dir_cmd'), {pointer} = env.transport;
     const state = [env.globals.gc.Cmd.extcmd_char, ...movementKeys(env)];
     for (let at = backup; at < backup + 24 * 8; at += 8)
-        state.push(index(env.memory.view.getUint32(at,true)));
-    state.push(index(env.memory.view.getUint32(coveredSlot(env,32),true)));
+        state.push(index(pointer(at)));
+    state.push(index(pointer(coveredSlot(env,32))));
     visitBindings(env, (at,byte,command,explicit,param) => {
         state.push(byte, index(command), explicit, param && env.memory.readString(param));
     });
@@ -293,8 +296,7 @@ export function readOptions(env, extensions, toggles) {
     const {alternateCommandBindings:alternates,commandBindingChanges:edits,commandBindingLayout:layoutFor}=env;
     if(alternates?.size || edits?.size || env.invoke('count_bind_keys'))env.transport.scoped(()=>{
         const buf=env.transport.stackAlloc(128);
-        const view=env.memory.view;
-        const pointer=at=>view.getUint32(at,true);
+        const {pointer}=env.transport;
         const nameOf=cmd=>cmd ? commandName(env,cmd) : 'nothing';
         const keyOf=byte=>env.memory.readString(Number(env.invoke('key2txt', byte,buf)));
         const remember=(kind,byte,command,change={},swapped=false)=>{
@@ -613,11 +615,25 @@ export function writeOptions(env,saved,extensions) {
             const changes=env.commandBindingChanges??=new Map();
             const address=name=>name==='nothing' ? 0 : lookup(name)?.at;
             if(bytes.get(178)==='nothing' && releasedMetaDigits(bindingState))changes.delete(178);
-            const coveredSlots=new Set();
-            for(const [kind,rows] of Object.entries(bindingState))for(const {byte,command,original,layout,swapped} of rows){
+            const coveredSlots=new Set(), affected=new Set(), assignments=new Map();
+            for(const [kind,rows] of Object.entries(bindingState))for(const {byte,command,original,layout,swapped,moved} of rows){
                 const cmd=address(command), prior=address(original);
                 if(cmd===undefined || (original!==undefined && prior===undefined))throw Error('Invalid saved command binding');
-                if(kind==='assignments')continue;
+                if(kind==='assignments'){
+                    // The option's Wait and the bindable Wait have different native addresses.
+                    const stock=byte===32 && original==='wait' ? env.requireGlobal('cmd.update_rest_on_space.restonspace') : prior;
+                    assignments.set(byte,{command:cmd,original:stock,layout,...moved && {moved}});
+                    if(byte===178 || keypadHistory(env,byte,layout,cmd,prior,moved)
+                        || (!cmd && prior && clearedMetaDigit(env,byte,layout))){affected.add(byte);continue;}
+                    const partner=pairedLayoutKey(byte);
+                    const paired=pairedLayoutKey(byte,layout,env.commandBindingLayout(byte));
+                    if(partner && (byte<128 || paired && metaYZ(byte)
+                        || prior && !cmd && rows.some(r=>r.byte===partner)
+                        || paired && [byte,paired].some(key=>bytes.get(key)?.split('(')[0]===command))){
+                        affected.add(byte);affected.add(partner);
+                    }
+                    continue;
+                }
                 if(kind==='backups' && emptyDirection(i,byte) && !cmd && (!bytes.has(byte) || (byte>127 || viDirections.includes(byte) || zKeys.includes(byte)) && bytes.get(byte)==='nothing')){
                     call('cmdbind_add',byte,0,0);
                     continue;
@@ -628,7 +644,7 @@ export function writeOptions(env,saved,extensions) {
                     if(!slot || coveredSlots.has(slot) || (byte===32 && !f.rest_on_space && kind!=='backups'))
                         throw Error('Invalid covered command key');
                     coveredSlots.add(slot);
-                    env.memory.view.setBigUint64(slot,BigInt(cmd),true);
+                    env.transport.storePointer(slot,cmd);
                     // An empty Space node would overwrite the restored backup on the next layout change.
                     if(byte===32 && !f.rest_on_space && !bytes.has(byte))call('bind_key',byte,env.services.literal('nothing'),0);
                     if(kind==='backups')continue;
@@ -649,28 +665,11 @@ export function writeOptions(env,saved,extensions) {
                 }
                 changes.set(byte,{command:cmd,original:prior,layout});
             }
-            if(bindingState.assignments){
-                const affected=new Set();
-                for(const {byte,layout,command,original,moved} of bindingState.assignments){
-                    if(byte===178 || keypadHistory(env,byte,layout,address(command),address(original),moved)
-                        || (command==='nothing' && original!=='nothing' && clearedMetaDigit(env,byte,layout))){affected.add(byte);continue;}
-                    const partner=pairedLayoutKey(byte);
-                    const paired=pairedLayoutKey(byte,layout,env.commandBindingLayout(byte));
-                    if(partner && (byte<128 || paired && !keypadDirections.includes(byte&127)
-                        || original!=='nothing' && command==='nothing' && bindingState.assignments.some(r=>r.byte===partner))){
-                        affected.add(byte);affected.add(partner);continue;
-                    }
-                    if(paired && [byte,paired].some(key=>bytes.get(key)?.split('(')[0]===command)){
-                        affected.add(byte);affected.add(paired);
-                    }
-                }
-                for(const byte of affected)changes.delete(byte);
-                for(const {byte,command,original,layout,moved} of bindingState.assignments){
-                    if(!affected.has(byte))throw Error('Invalid saved assignment history');
-                    // The option's Wait and the bindable Wait have different native addresses.
-                    const prior=byte===32 && original==='wait' ? env.requireGlobal('cmd.update_rest_on_space.restonspace') : address(original);
-                    changes.set(byte,{command:address(command),original:prior,layout,...moved && {moved}});
-                }
+            // A paired assignment can supersede an edit restored from a covered slot.
+            for(const byte of affected)changes.delete(byte);
+            for(const [byte,change] of assignments){
+                if(!affected.has(byte))throw Error('Invalid saved assignment history');
+                changes.set(byte,change);
             }
         }
         // A layout reset can leave an empty Space node that would capture the next rebind.
