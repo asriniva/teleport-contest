@@ -1,5 +1,44 @@
 ## Active Phase II profile and validation
 
+### Restore Lua error handling after themed levels and share level conversions
+
+In workspace js/nethack/livesnap-import.js, loading a saved themed room
+script now restores iflags.in_lua after nhl_init sets it. Ordinary
+makerooms clears the flag and the opening quest pager can set it again.
+Assume a loaded quest script on a single retained level was loaded
+after room creation. On later levels clear the flag so cfgfiles can
+report configuration errors outside Lua. The wire format does not
+record the last Lua call. Other load orders, regenerated levels and
+games with discarded levels can differ. No visible error message
+change or private case recovery was established.
+
+The same loader checks dungeon names against the equivalent schema
+enum. It shares temporary virtual Lua source replacement with extension
+startup in js/nethack/extension-dungeon.js. The VFS encodes the edited
+text as UTF-8 and restores the original bytes in finally, before the
+Sokoban topology adjustment. js/nethack/livesnap-level.js and the
+importer share door coordinates and the existing scalar mappings for
+room and trap types. Room bounds now precede type in JSON object order.
+No format, default, dependency or recorder changes.
+
+scripts/test-phase2-command-retry.mjs covers both opening pager states.
+A local probe compared uninterrupted and reloaded games at four
+boundaries each for three seeds with and without legacy. All 24 flags
+matched. The parent differed on levels two and three with legacy.
+The full Undo, LiveSnap, command retry, extension and extension relaunch
+suites and the worked example passed. An independent
+history model matched 660 actions each in Base and Quendor at limit
+250. Five inherited contest-patched Darwin C traces matched 5,402
+observations and 60 history checks. Another 28 matched 5,729 observations
+and 140 prior JS export hashes after restoring the prior room key order
+for hashing. The pristine upstream C tree differs from the patched
+recorder source. Neither changed here.
+
+The public result checked was still 137aeb7c at 81.6547 correctness,
+down from 92.2256 at bbab9a3c. Undo fell from 43 to 32 of 64 cases.
+LiveSnap scored 139 of 161 and delta efficiency was 38.2510 of 50.
+The causes of the private failures and this revision's score are unknown.
+
 ### Release superseded Undo buffers before replay and on close
 
 In workspace phase2-adapter.mjs each session tracks resizable native

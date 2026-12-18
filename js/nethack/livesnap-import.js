@@ -1,3 +1,4 @@
+import { withLuaSource } from './extension-dungeon.js';
 import { sameModule, isObject as object } from './extension-loader.js';
 import { installPendingTransfer } from './extension-travel.js';
 import { transferTutorialWarning } from './livesnap-tutorial-warning.js';
@@ -8,7 +9,7 @@ import { transferCallbacks } from './livesnap-callbacks.js';
 import { installNativeTypes } from './extension-types.js';
 import { installMapDescriptions } from './map-descriptions.js';
 import { tty, refId, defs, signed64, writeList, snap, onMap, distinct, ruleset, scalars, invalid, sameJson, enumIndex, writeRng, reservedLuaStream, nativeLevel, invalidState } from './livesnap-state.js';
-import { rect, roomFields, stairFields, writeLevelFeatures, transferMap } from './livesnap-level.js';
+import { transferDoors, rect, roomFields, stairFields, writeLevelFeatures, transferMap } from './livesnap-level.js';
 import { transferHero } from './livesnap-hero.js';
 import { blankCell, initialThreeLineClip, restoreUtf8Shadow, transferDisplayFlags, writePresentation } from './livesnap-presentation.js';
 import { menuToggles, writeCrashOptions, wizardOptionFields, writeOptions, mapOptionFields } from './livesnap-options.js';
@@ -324,14 +325,7 @@ function installLevel(env, wire, actors, owned) {
         rect(target,'',source?.area??{}); rect(target,'n',source?.exclusionArea??{});
         if (source == null) env.importedArrivalDefaults.set(wire.levelId,wire.arrival);
     }
-    const doors = wire.doors ?? [];
-    G.svd.doors_alloc = doors.length;
-    G.svd.doors = env.memory.calloc(doors.length,env.ctypes.size('coord'));
-    G.gd.doorindex = doors.length;
-    doors.forEach(([x,y],i)=>{
-        const dest=V.record('struct nhcoord',G.svd.doors.address+i*env.ctypes.size('coord'));
-        dest.x=x; dest.y=y;
-    });
+    transferDoors(env,wire.doors??[]);
     const rooms=G.svr.rooms, order=wire.roomOrder ?? [];
     let main=0, sub=0;
     check(order.length===Object.keys(wire.rooms??{}).length,'room directory');
@@ -342,7 +336,6 @@ function installLevel(env, wire, actors, owned) {
         check(!room.fillingMode || room.needsFilling,'room filling mode '+id);
         const c=rooms[i]; rect(c,'',room.bounds);
         scalars(c,room,roomFields,true);
-        c.rtype=enumIndex('roomType',room.type); c.orig_rtype=enumIndex('roomType',room.originalType);
         if (room.fillingMode==='level flags only') c.needfill=2;
         if (room.resident) c.resident=actors.monsters.get(refId(room.resident));
         c.nsubrooms=(room.subrooms ?? []).length;
@@ -374,26 +367,25 @@ function installLevel(env, wire, actors, owned) {
     return deferred;
 }
 
-function installScripts(env, global) {
-    const {filesystem,services,transport}=env, path='/nethack/nhlib.lua';
-    const original=filesystem.readFile(path), source=new TextDecoder().decode(original);
-    // Persistent script caches have already initialized their alignment order.
-    // Skip that single initialization while reopening the saved states.
-    const withoutShuffle=source.replace(/^shuffle\(align\);?$/m,'');
-    check(withoutShuffle!==source,'Lua helper library version');
-    filesystem.writeFile(path,withoutShuffle);
-    try {
+function installScripts(env, {global,levels}) {
+    const {services,transport,globals}=env;
+    // Persistent script caches already have an alignment order.
+    withLuaSource(env,'nhlib',source=>{
+        const edited=source.replace(/^shuffle\(align\);?$/m,'');
+        check(edited!==source,'Lua helper library version');
+        return edited;
+    },()=>{
         env.invoke('l_nhcore_init');
         transferCallbacks(env,global.scriptState.data);
         if(global.tutorial?.hungerWarningCompleted)transferTutorialWarning(env,true);
-        if (global.scriptState.data.questTextLoaded)
+        const {questTextLoaded}=global.scriptState.data;
+        if (questTextLoaded)
             check(env.invoke('load_questtext', 0),'quest text unavailable');
-        const slots=env.globals.gl.luathemes;
         // Display names can differ from the stable keys used in level addresses.
         const {dungeons}=global.dungeon;
         env.dungeonKeys=Object.keys(dungeons).sort((a,b)=>dungeons[a].ledgerStart-dungeons[b].ledgerStart);
         env.dungeonKeys.forEach((key,i)=>{
-            check(ruleset.enums.dungeon.some(row=>row.key===key),'unknown dungeon '+key);
+            check(defs.enum_dungeon.enum.includes(key),'unknown dungeon '+key);
             const d=dungeons[key];
             if (!d.themedRoomsAlignmentOrder) return;
             transport.scoped(()=>{
@@ -402,10 +394,12 @@ function installScripts(env, global) {
                     env.memory.view.setUint32(sbi+n*4,value,true);
                 const L=env.invoke('nhl_init', sbi);
                 check(L && env.invoke('nhl_loadlua', L,services.literal(d.themedRooms)),'themed rooms '+d.themedRooms);
-                slots[i]=L;
+                globals.gl.luathemes[i]=L;
+                // makerooms exits Lua. The opening pager runs after the first level.
+                globals.iflags.in_lua=questTextLoaded && levels.length===1 ? 1 : 0;
             });
         });
-    } finally { filesystem.writeFile(path,original); }
+    });
 }
 
 // Removing a name leaves the native extra allocated and counted by #stats.
@@ -498,7 +492,7 @@ export function installLivesnapCore(program, saved, resumeModuleLoad = false) {
     G.gl.locknum=global.gameplayFlags.debugMode?0:G.sysopt.maxplayers;
     env.invoke('getlock');
     env.invoke('set_savefile_name', 1);
-    installScripts(env,global);
+    installScripts(env,saved);
     transferWorld(env,global);
     installInactiveLevels(env,saved);
     const actors=writeEntities(env,saved,currentLevel);

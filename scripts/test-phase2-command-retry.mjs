@@ -54,6 +54,15 @@ const launch = await prepareRecorderLaunch(record.config,phase2RecordingProfile(
 const {program} = launch(()=>32);
 restoreLivesnap(program,validateLivesnap(record),record);
 const env = program.environment, L = Number(gameGlobals(env)('gl').luacore);
+assert.ok(env.globals.gl.luathemes[0]);
+assert.equal(env.globals.iflags.in_lua,1,'opening pager follows the first themed level');
+{
+    const noPager=structuredClone(record);
+    delete noPager.game.parts.global.scriptState.data.questTextLoaded;
+    const copy=launch(()=>32).program;
+    restoreLivesnap(copy,validateLivesnap(noPager),noPager);
+    assert.equal(copy.environment.globals.iflags.in_lua,0,'themed room restore must exit Lua');
+}
 const beforeItemCommands = captureCommand(program);
 // A discarded disguise can leave a species number in an otherwise empty mextra.
 {
