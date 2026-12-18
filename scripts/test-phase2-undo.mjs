@@ -204,7 +204,7 @@ try {
     const {session, first} = await start({nethackrc: config.nethackrc + 'OPTIONS=!tips\n'});
     try {
         let previous = first;
-        for (const keys of ['#glance\nhh\x1b', '#travel\nl\x1b', '#travel\nh.']) {
+        for (const keys of ['#glance\nhh\x1b', '#whatis\ny hh\x1b', '#travel\nl\x1b', '#travel\nh.']) {
             const target = play(session, keys);
             assert.equal(target.phase, 'command');
             const saved = await session.exportLivesnap();
@@ -643,7 +643,8 @@ async function navigate(session, keys) {
 for (const prompt of [';  \x1b','/y  \x1b\x1b','/y   . ' + 'x'.repeat(20) + 'nn\x1b','\x14  \x1b']) {
     const {session} = await importLivesnap(baseRecord);
     try {
-        const before = await navigate(session, '\x12'.repeat(84));
+        // Glance lands 57 inputs after the periodic save at 128.
+        const before = await navigate(session, '\x12'.repeat(prompt[0] === ';' ? 185 : 84));
         const after = await navigate(session, prompt);
         assert.equal(after.phase,'command');
         restored(await navigate(session,'1'+ctrlZ),before);

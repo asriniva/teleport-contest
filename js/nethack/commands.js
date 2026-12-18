@@ -48,7 +48,7 @@ export function enableCommands(environment, layouts) {
             if (!entry) return;
             func = game.field(entry, "ext_func_tab", "ef_funct").value;
         }
-        if (func == game.functionPointer(cursor.cancelLook ? "doquickwhatis" : "dotravel"))
+        if (func == game.functionPointer(cursor.look ?? "dotravel"))
             cursor.finishDispatch = choice => finish(resume(choice));
     };
     group.services.heroCanJump = () => {

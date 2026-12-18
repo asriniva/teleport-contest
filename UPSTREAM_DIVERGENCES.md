@@ -1,5 +1,43 @@
 ## Active Phase II profile and validation
 
+### Resume full look cancellation and shorten replay before the first map tip
+
+Workspace js/ported/pager.js records which look command suspended at the
+map cursor. js/nethack/commands.js checks that command against the actual
+dispatch target, including the selected extended command. Escape can now
+finish a matching top-level Base whatis through the same saved cursor and
+verbosity restoration as quick look. Other look selections, prefixes,
+nested dispatch, repeats and module sessions retain their existing paths.
+Dismissing a preceding message with Escape can still require replay.
+
+Workspace phase2-adapter.mjs uses the input gap since the periodic
+checkpoint interval started. With no inactive levels, an enabled and
+unseen map cursor tip can prompt an early save after 24 inputs instead of
+64. This shortens replay when the Lua tip invalidates native checkpoints.
+The ordinary 128-input interval, level growth and departure rules, private
+size limit and validation on replay remain. A menu that never enters the
+cursor can still trigger an unnecessary save and evict an older one.
+No changes to launch defaults, terminal capabilities, transport, shadow
+recording, screen emulation, portable serialization, pristine C or
+inherited contest patches.
+
+scripts/test-phase2-undo.mjs covers extended whatis cancellation and the
+first glance after 185 redraws. Eight additional sessions varied bindings,
+verbosity and tips. Observation and 56 export hashes matched the parent.
+Thirteen inherited contest-patched Darwin C traces matched 6,496
+observations with 330 additional history actions.
+
+Undo, LiveSnap, command retry, worked example, 28 branch cases and
+180 stress operations passed. In two isolated Node 25.6 runs per
+revision with the Base example after 185 redraws and three spaces
+after /y, cursor Escape went from 607 and 610 ms to 1 ms each.
+Opening #redo still needed replay, taking 437 and 434 ms compared
+with 528 and 550 ms previously. In separate 15-sample tests of the
+spacing change, the worst 24-move farlook batch improved but median
+forward time rose from 27–28 to 29–30 ms. These local timings do not
+establish private scores. The public result checked during development
+was 81.20/100 at 6e140c99, down from 92.23 at bbab9a3c.
+
 ### Reuse local static slots during Undo and simplify container and weapon redraws
 
 Workspace changes in js/c-runtime/adapter-factories.js add localStatics.

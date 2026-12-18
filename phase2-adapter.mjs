@@ -334,19 +334,18 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             const levels = env.livesnapLevels.size;
             // One shared config plus one document per inactive level.
             const prior = replayPoints[0]?.shared.size;
-            const periodic = nextPeriodic === undefined ? (levels >= 8 ? 0 : interval)
-                : nextPeriodic - (prior && levels >= prior + 3 ? interval - 24 : 0);
-            // A rewind can land before the first departure. Keep periodic coverage there too
-            // and allow earlier travel checkpoints on return trips between known levels.
-            if (key && nextKey < periodic) {
-                if (levels <= (prior ?? 0) + 1
-                    && nextKey < periodic - interval + (levels ? 24 : interval / 2)) return;
+            const gap = nextKey + interval - (nextPeriodic ?? (levels >= 8 ? 0 : interval));
+            // Shorten the interval after rapid level changes. The first Lua cursor tip
+            // also needs a recent save, even on a game that has never changed levels.
+            if (key && gap < (prior && levels >= prior + 3 ? 24 : interval)) {
+                if (gap < 24 && levels <= (prior ?? 0) + 1) return;
                 const name = boundCommand(env, recorderKey(key.charCodeAt(0)));
                 // The first cursor tip runs Lua and invalidates native history.
                 if (['glance','travel','whatis','teleport'].includes(name)) {
                     const G = env.globals;
                     if (!G.flags.tips || (G.svc.context.tips & 8n)) return; // TIP_GETPOS
-                } else if (!['up', 'down', 'wizlevelport'].includes(name) && !(name === '#' && !levels && nextPeriodic)) return;
+                } else if ((!levels && gap < interval / 2)
+                    || !['up','down','wizlevelport'].includes(name) && !(name === '#' && !levels && nextPeriodic)) return;
             }
         }
         if (!exporting) {
