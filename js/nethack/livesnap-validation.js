@@ -2,7 +2,7 @@ import { snap, optionalTtyExtensions } from './livesnap-extensions.js';
 import { emptyExtra, refId, entityLink, signed64, entityNumber, onMap, distinct, ruleset, defs, textLabel, textSpelling, invalid, sameJson } from './livesnap-state.js';
 // Compile the assertions actually used by the version-1 interchange schema.
 // The supplied module catalogue extends object and monster enums by base type.
-import { directionBinding, viDirections, keypadDirections, wizardOptionFields, mapOptionFields } from './livesnap-options.js';
+import { directionBinding, backupKey, wizardOptionFields, mapOptionFields } from './livesnap-options.js';
 import { validateEngravingBytes } from './livesnap-level.js';
 import { pendingRegionTypes } from './livesnap-regions.js';
 import { isObject as object } from './extension-loader.js';
@@ -500,7 +500,7 @@ export function validateReferences(manifest,parts) {
                     if(!r || !range(r.byte,1,255) || (i && rows[i-1].byte>=r.byte)
                         || typeof r.command!=='string')return false;
                     if(kind==='backups' || (kind==='released' && Object.keys(r).length===2))
-                        return Object.keys(r).length===2 && (keypadDirections.includes(kind==='backups' ? r.byte&127 : r.byte) || viDirections.includes(r.byte) || [25,26,32,89,90,121,122].includes(r.byte));
+                        return Object.keys(r).length===2 && backupKey(r.byte) && (kind==='backups' || r.byte<128);
                     return typeof r.original==='string' && layouts.includes(r.layout) && (Object.keys(r).length===4 ||
                         ((kind==='covered' && r.swapped===true || kind==='assignments' && directionBinding(r.byte) && r.moved===true) && Object.keys(r).length===5));
                 })) || state.covered?.some(c=>state.released?.some(r=>r.byte===c.byte && (!c.swapped || r.original!==undefined))))

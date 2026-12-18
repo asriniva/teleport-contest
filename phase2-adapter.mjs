@@ -335,7 +335,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         const fork = branchStart === nextKey;
         // Only a periodic check at the command prompt supplies the next key.
         if (exporting) {
-            if (replayPoints.length && (atTip() || nextKey >= replayPoints.at(-1).tip.end && !(knownSelection && !position))) return;
+            if (!atTip() && nextKey >= replayPoints.at(-1)?.tip.end && !(knownSelection && !position)) return;
             if ((!nextKey && !replayPoints.length) || !matchesBoundary(tip, lastRead)) return;
         } else {
             if (!nextKey || (!fork && !atTip())) return;
@@ -409,10 +409,10 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             // A verified fork may still cancel or Redo. Keep both sides until the branch commits.
             const retained = [point, ...replayPoints.filter(p => p.tip.end !== nextKey)]
                 .sort((a, b) => b.tip.end - a.tip.end);
-            // Prefer recent public exports. Periodic captures also cover the history floor.
+            // Space captures across history, including exports at the tip. Favor a requested rewind.
             while (retained.length > 7 || retainedSize(retained) > exportBudget) {
                 let drop = retained.length - 1;
-                if (!exporting && drop > 1 && retained[drop - 1].tip.end > history[0].end) {
+                if ((!exporting || atTip()) && drop > 1 && retained[drop - 1].tip.end > history[0].end) {
                     const gaps = retained.slice(2).map((p,i) => retained[i].tip.end - p.tip.end);
                     drop = gaps.lastIndexOf(Math.min(...gaps)) + 1;
                 }

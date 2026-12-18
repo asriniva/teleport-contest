@@ -1,5 +1,73 @@
 ## Active Phase II profile and validation
 
+### Share LiveSnap layout rules and streamline Undo binding capture
+
+In workspace js/nethack/livesnap-options.js and livesnap-validation.js
+one predicate identifies keys with backup slots. Only keypad directions
+have Meta backups. Space has a separate slot and PC Meta-0 can move
+without a backup. Released slots reuse the empty-direction check with
+a separate Space rule. The binding iterator yields native nodes so Undo
+reads only the key, command address, user flag and parameter. Menu and
+restore code decide which aliases they need. Restoration uses the active
+command table and reverses visible keys only for the changed-key menu.
+These changes reduce duplicated checks and reads. They leave the public
+format, default bindings, C build, dependencies and recording unchanged.
+
+Darwin Node 25.6.0 matched 64c2339b across 2,100 randomized binding
+sequences, including further layout switches and writes. Eligibility
+matched for key bytes 1 through 255 and 576 released layout cases.
+The command-binding, menu options, Undo, LiveSnap, command retry, metadata
+inventory and four worked example checks passed.
+
+In workspace phase2-adapter.mjs, retain an eligible export at the latest
+move as a private replay point even if another point already exists.
+Use the periodic capture spacing rule to evict nearby points first for
+those exports. Keep the existing special treatment of earlier requested
+moves. The seven-point and serialized size caps still apply. More exports
+now incur the checks for private state and may change which earlier
+restart is available. This helps only when exports occur during play.
+
+On a 120-move Quendor route, 30 counted rewinds plus level changes,
+prompts and branches required 27 launches including the initial launch.
+The sum of input distances from restart points to requested positions
+fell from 1,205 to 444. Both versions matched uninterrupted play on
+753 forward key observations and 53 saves after verifying and clearing
+the separate branch conduct count. Serialized hashes differed, so this
+is structural equality of JSON values, not byte equality.
+
+With both changes, two scratch runs with a 17-move window checked Base
+and Quendor after nine level trips in 36 moves each. Mutating returned
+saves left private snapshots intact. Ten navigations per game through
+the history floor and back matched saved observations and full exports.
+Branch conduct advanced once. Separate mixed routes matched through
+24 fresh handoffs including counted Undo, Redo and new branches.
+
+The binding-only revision matched 696 observations and 96 handoffs
+across 24 keyboard routes against inherited contest-patched Darwin
+C recordings. These use the f08b2abe3 source lineage separately from
+pristine 16ff591. The wider test set includes Darwin #version screens
+that report /dev/random while the submitted profile uses /dev/urandom.
+With only a test-time device substitution the 11 version-related routes
+matched 1,715 observations and 150 handoffs. No Linux C comparison.
+
+A temporary network-isolated Linux ARM64 VM ran the Quendor stress
+route with Node 25.6.0, a 768 MiB old space limit and a 1 GiB worker
+cgroup. The harness used a Debian userspace and Docker Desktop kernel.
+No VM assets or packages ship with the game. With two virtual CPUs and
+the binding changes in both versions, paired runs in old, new, new,
+old adapter order took 67.36, 56.52, 52.09 and 60.40 s wall time and
+89.70, 76.39, 69.43 and 81.11 s process CPU time. All matched their
+respective Darwin digests without OOM events. Separate runs under
+varying host load took 74.05 and 78.48 s on one virtual CPU and 49.06
+and 61.08 s on two, old then new. Both revisions can exceed 60 s.
+This is a synthetic route. It does not establish hidden case results
+or the source of leaderboard losses.
+
+The public result for 6e05328f fell from 92.23 on bbab9a3c to 81.72
+out of 100, with Undo down from 43 to 31 of 64 and LiveSnap at 139
+of 161. This revision is ungraded. The weighted delta remains above
+the full-credit limit of 262,144 bytes.
+
 ### Reduce changed heap spans held by Undo checkpoints
 
 The workspace js/nethack/command-checkpoint.js splits changed spans
