@@ -1,5 +1,36 @@
 ## Active Phase II profile and validation
 
+### Share LiveSnap blank-cell rules and narrow glyph attribute checks
+
+In workspace js/nethack/livesnap-presentation.js, blankCell identifies
+empty cells and spaces with foreground 0 or 7 and no attribute. Map
+capture, message-row trimming and the corresponding checks in
+js/nethack/livesnap-import.js share that rule. Both modules reuse the
+presentation fields during validation and restore. Save fields, row
+lengths, clipping and launch defaults are unchanged.
+
+In js/nethack/bindings/termcap.js, the existing recorder-only drawing
+path now accepts combinations of the display.h hero, corpse, invisible,
+ridden, statue, nothing, unexplored and male bits. None requests a tty
+attribute. Other bits, including unknown ones, still select full glyph
+handling. All color, graphics mode, frame and shadow-only guards remain.
+js/nethack/native/wintty.js simplifies the basic color assignment and
+writes numeric zero directly for extended color flags. Terminal selection,
+output transport and emulation are unchanged. Neither pristine NetHack C
+nor the inherited contest-patched Darwin recorder was edited.
+
+scripts/test-native-terminal-output.mjs passed 117 checks including
+the flag combinations and attribute fallbacks. The new cases in
+scripts/test-phase2-livesnap-symbol-options.mjs preserve colored and
+highlighted spaces through import and export and reject plain trailing
+spaces and empty map overrides. Local comparisons with 28 recordings
+from the inherited recorder matched 5,729 observations including screens,
+animation frames and RNG. All 140 sampled export hashes matched the
+earlier 0e12ae64 run. Coverage is limited to these recorded paths and
+local tests. The public result available during testing was 81.6547/100
+for 137aeb7c, down from 92.2256 for bbab9a3c. The public summary does
+not identify individual failed cases.
+
 ### Rebuild custom glyphs when restoring display options
 
 In js/nethack/livesnap-presentation.js, transferDisplayFlags now takes

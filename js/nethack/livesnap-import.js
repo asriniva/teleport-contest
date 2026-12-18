@@ -10,7 +10,7 @@ import { installMapDescriptions } from './map-descriptions.js';
 import { refId, defs, signed64, writeList, snap, onMap, distinct, ruleset, scalars, invalid, sameJson, enumIndex, writeRng, reservedLuaStream, nativeLevel, invalidState } from './livesnap-state.js';
 import { rect, roomFields, stairFields, writeLevelFeatures, transferMap } from './livesnap-level.js';
 import { transferHero } from './livesnap-hero.js';
-import { initialThreeLineClip, restoreUtf8Shadow, transferDisplayFlags, writePresentation } from './livesnap-presentation.js';
+import { blankCell, initialThreeLineClip, restoreUtf8Shadow, transferDisplayFlags, writePresentation } from './livesnap-presentation.js';
 import { menuToggles, writeCrashOptions, wizardOptionFields, writeOptions, mapOptionFields } from './livesnap-options.js';
 import { writeContext } from './livesnap-context.js';
 import { transferPlayer, transferWorld } from './livesnap-world.js';
@@ -93,7 +93,8 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
     const manifestRuleset = rulesetWithDefaults(manifest.ruleset);
     for (const part of [global, ...levels])
         check(sameJson(rulesetWithDefaults(part.ruleset), manifestRuleset), 'ruleset mismatch for ' + part.partId);
-    const mapTty=presentation?.extensions?.[snap.ttyMap];
+    const extra=presentation?.extensions??{};
+    const mapTty=extra[snap.ttyMap];
     if (mapTty!==undefined) {
         check(closed(mapTty,[],['viewport','cells']) && Object.keys(mapTty).length, 'tty map');
         if (own(mapTty,'viewport')) {
@@ -108,7 +109,7 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
             for (const c of cells) {
                 check(closed(c,['row','col','ch','fg','attr','decgfx']) && range(c.row,1,21) && range(c.col,0,79) &&
                     range(c.ch,32,255) && range(c.fg,0,15) && range(c.attr,0,7) && range(c.decgfx,0,1) &&
-                    (c.ch!==32 || c.fg!==7 && c.fg!==0 || c.attr) && c.row*80+c.col>previous, 'tty map cell');
+                    !blankCell(c.ch,c.fg,c.attr) && c.row*80+c.col>previous, 'tty map cell');
                 previous=c.row*80+c.col;
             }
         }
@@ -118,17 +119,17 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
             && row.bytes.length%4===0 && row.bytes.every((n,i)=>range(n,0,[255,15,7,1][i%4])
                 && (i%4!==0 || n===0 || n>=32));
     }
-    const row=presentation?.extensions?.[snap.inactiveRow];
+    const row=extra[snap.inactiveRow];
     if(row!==undefined){
         const bytes=row?.bytes;
         check(validTtyRow(row) && !presentation.messageWindow.currentMessages?.length
-            && (bytes.at(-4)>32 || ![0,7].includes(bytes.at(-3)) || bytes.at(-2)), 'inactive tty message row');
+            && !blankCell(bytes.at(-4),bytes.at(-3),bytes.at(-2)), 'inactive tty message row');
     }
-    const overlap=presentation?.extensions?.[snap.overlapRow];
+    const overlap=extra[snap.overlapRow];
     if(overlap!==undefined)
         check(validTtyRow(overlap) && overlap.bytes.length===320 && presentation.displayOptions?.statusLines==='three'
             && !mapTty?.viewport, 'overlapping tty status row');
-    const power=presentation?.extensions?.[snap.displayedPower];
+    const power=extra[snap.displayedPower];
     if (power!==undefined)
         check(closed(power,['current']) && int32(power.current) &&
             power.current!==global.hero.energy.current, 'displayed power');
@@ -260,6 +261,8 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
 }
 
 function initializeRuntime(env, saved) {
+    const {displayOptions,extensions}=saved.presentation??{};
+    const {messageHistoryLimit}=saved.global.gameplayFlags;
     const {services,transport} = env, G=env.globals;
     transport.scoped(() => {
         const argv = transport.stackAlloc(16), argc = transport.stackAlloc(4);
@@ -276,23 +279,23 @@ function initializeRuntime(env, saved) {
         env.invoke('rng_log_init');
         // The tty windows and level glyph map initialize before presentation restore.
         const flags=G.iflags;
-        flags.msg_history=saved.global.gameplayFlags.messageHistoryLimit;
-        const statusLines=saved.presentation?.displayOptions?.statusLines==='three'?3:2;
+        flags.msg_history=messageHistoryLimit;
+        const statusLines=displayOptions?.statusLines==='three'?3:2;
         // Selecting three lines during play clips the 80x24 tty to 20 map rows.
         // cliparound(hero) fixes the origin at either edge. Between them, a
         // stock record cannot distinguish prior scrolling from the initial origin.
-        env.implicitOverlapRow=!saved.presentation?.extensions?.[snap.overlapRow];
+        env.implicitOverlapRow=!extensions?.[snap.overlapRow];
         env.implicitThreeLineClip=saved.implicitThreeLineClip ??
-            (statusLines===3 && flags.wc2_statuslines!==3 && env.implicitOverlapRow && !saved.presentation.extensions?.[snap.ttyMap]);
+            (statusLines===3 && flags.wc2_statuslines!==3 && env.implicitOverlapRow && !extensions?.[snap.ttyMap]);
         if (env.implicitThreeLineClip && statusLines===3)
             saved.mapClip??=initialThreeLineClip(saved.global.hero.position[1]);
         flags.wc2_statuslines=statusLines;
-        flags.wc_color=Number(saved.presentation?.displayOptions?.useColor??true);
+        flags.wc_color=Number(displayOptions?.useColor??true);
         env.invoke('tty_init_nhwindows', argc,argv);
     });
     env.invoke('vision_init');
     env.invoke('init_sound_disp_gamewindows');
-    check(G.iflags.msg_history===saved.global.gameplayFlags.messageHistoryLimit, 'messageHistoryLimit');
+    check(G.iflags.msg_history===messageHistoryLimit, 'messageHistoryLimit');
 }
 
 // Session-owned map documents are immutable. Both native arrays contain only scalar fields.
@@ -564,11 +567,11 @@ export function restoreLivesnap(program,saved,record,resumeModuleLoad=false) {
         env.memory.HEAPU8[env.requireGlobal('clipping')]=1;
         for(const [name,value] of Object.entries(saved.mapClip))env.memory.view.setInt32(env.requireGlobal(name),value,true);
     }
-    const {global}=saved, {extensions:ext={},gameplayFlags}=global, G=env.globals;
+    const {global,presentation}=saved, {extensions:ext={},gameplayFlags}=global, G=env.globals;
     writeOptions(env,gameplayFlags,ext);
     const flags=G.iflags;
     env.memory.HEAPU8[env.requireGlobal('options.undo')]=Number(record.settings.historyEnabled);
-    transferDisplayFlags(env,flags,saved.presentation,true);
+    transferDisplayFlags(env,flags,presentation,true);
     const {toggles,messages,parsed,display}=menuToggles(env,global), map=ext[snap.mapOptions];
     if (toggles || map) {
         const options=G.go;
@@ -584,11 +587,11 @@ export function restoreLivesnap(program,saved,record,resumeModuleLoad=false) {
     if(ext[snap.crashOptions])writeCrashOptions(env,ext[snap.crashOptions]);
     const padding=ext[snap.ttyOptions]?.nullPadding ?? toggles?.null;
     if(padding!=null)G.flags.null=Number(padding);
-    writeContext(env,global,actors,saved.presentation);
+    writeContext(env,global,actors,presentation);
     delete env.levelAddresses;
     const notices = G.a11y;
     const hero = saved.displayedPower === undefined ? null : G.u;
-    const gold=saved.presentation?.extensions?.[snap.displayedGold];
+    const gold=presentation?.extensions?.[snap.displayedGold];
     if (gold!==undefined) {
         if (typeof gold?.current!=='string' || Object.keys(gold).length!==1 || !/^(0|[1-9]\d{0,18})$/.test(gold.current)
             || BigInt(gold.current)>0x7fffffffffffffffn || BigInt(gold.current)===env.invoke('money_cnt', G.gi.invent?.address??0))
@@ -597,24 +600,24 @@ export function restoreLivesnap(program,saved,record,resumeModuleLoad=false) {
     }
     notices.mon_notices_blocked++;
     try {
-        const cells=saved.presentation?.extensions?.[snap.ttyMap]?.cells;
+        const cells=presentation?.extensions?.[snap.ttyMap]?.cells;
         if (saved.utf8Shadow || cells) env.restoreUtf8ShadowCell = restoreUtf8Shadow(env, saved.utf8Shadow, cells);
         if (hero) hero.uen = saved.displayedPower;
-        writePresentation(env,saved.presentation,global,saved.messageWriteSlot,program.commandState.turn);
+        writePresentation(env,presentation,global,saved.messageWriteSlot,program.commandState.turn);
     } finally {
         delete env.restoringStatusGold;
         env.restoreUtf8ShadowCell = undefined;
         if (hero) hero.uen = global.hero.energy.current;
         notices.mon_notices_blocked--;
     }
-    if (saved.presentation?.drawnGlyphs == null) {
+    if (presentation?.drawnGlyphs == null) {
         // A full redraw can remember hallucinated objects and advance display RNG.
         const levelState = G.svl;
         installMap(env,levelState,saved.currentLevel.map,saved.ownedLevels);
         writeRng(env,global.rng);
     }
     const configured=ext[snap.configOptions];
-    env.restoreConfigOptions(configured?.names, toggles, parsed || configured?.parsed, saved.presentation?.displayOptions?.statusConditions);
+    env.restoreConfigOptions(configured?.names, toggles, parsed || configured?.parsed, presentation?.displayOptions?.statusConditions);
     if (configured?.initial!==undefined) G.go.opt_initial=Number(configured.initial);
     env.memory.HEAPU8[env.requireGlobal('options.give_opt_msg')]=Number(configured?.messages ?? messages);
     env.invoke('nomux_capture_write_input_boundary');

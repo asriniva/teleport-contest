@@ -109,7 +109,15 @@ try {
  assert.equal(draw(32,2048),true);
  assert.deepEqual([...shadow],[32,2,1,0]);
  assert.equal(draw(254,0),false);
- assert.equal(draw(64,tty.MG_PET),false);
+ for(const flag of [tty.MG_PET,tty.MG_OBJPILE,tty.MG_FEMALE,tty.MG_DETECT,tty.MG_BW_LAVA,
+     tty.MG_BW_ICE,tty.MG_BW_SINK,tty.MG_BW_ENGR,0x4000]){
+  assert.equal(draw(64,flag|1),false);
+  checks++;
+ }
+ for(const flags of [1,2,4,32,64,1024,4096,0x1c67]){
+  assert.equal(draw(32,flags),true);
+  checks++;
+ }
  assert.deepEqual([...shadow],[32,2,1,0]);
  assert.equal(draw(65,0,3),true);
  assert.deepEqual([...shadow],[65,3,1,0]);
@@ -118,7 +126,7 @@ try {
  screen.framecolor=1;
  assert.equal(draw(66,0,3),false);
  assert.deepEqual([...shadow],[65,3,1,0]);
- checks+=12;
+ checks+=11;
 } finally {
  delete local.shadowColorsOnly;
  shadow.set(prior);

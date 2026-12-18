@@ -5,6 +5,28 @@ import { Terminfo } from '../js/libraries/terminfo/index.js';
 import { createSession, importLivesnap } from '../phase2-adapter.mjs';
 
 const base=JSON.parse(await readFile(new URL('../phase2/example/base.livesnap.json',import.meta.url)));
+// A space with a color or attribute can be the last visible cell of a closed menu.
+{
+    const record=structuredClone(base), name='org.nethack.tty-inactive-message-row';
+    const bytes=[32,5,0,0,32,7,1,0];
+    record.game.parts.presentation.extensions={[name]:{bytes}};
+    const {session}=await importLivesnap(record);
+    try {
+        assert.deepEqual((await session.exportLivesnap()).game.parts.presentation.extensions[name].bytes,bytes);
+    } finally { await session.close(); }
+    bytes.length=4;
+    const colored=await importLivesnap(record);
+    try {
+        assert.deepEqual((await colored.session.exportLivesnap()).game.parts.presentation.extensions[name].bytes,bytes);
+    } finally { await colored.session.close(); }
+    for(const fg of [0,7]){
+        bytes[1]=fg;
+        await assert.rejects(importLivesnap(record),/inactive tty message row/);
+        record.game.parts.presentation.extensions={'org.nethack.tty-map':{cells:[{row:1,col:0,ch:32,fg,attr:0,decgfx:0}]}};
+        await assert.rejects(importLivesnap(record),/tty map cell/);
+        record.game.parts.presentation.extensions={[name]:{bytes}};
+    }
+}
 // A reload must rebuild the glyph map before menus or a redraw expose it.
 async function checkGlyphToggle(session, edit, field, enabled) {
     const keys='#optionsfull\n:'+edit+'\n\n\x1b'+(edit==='color'?' \x1b\x1b':'');

@@ -122,6 +122,11 @@ export function restoreUtf8Shadow(env, bytes, cells) {
 
 const overlapOffset=21*80*4;
 
+// Empty cells and plain spaces with a default foreground leave no visible mark.
+export function blankCell(ch,fg,attr) {
+    return (!ch || ch===32) && (!fg || fg===7) && !attr;
+}
+
 // A menu edit can leave a matching rule pending until the next field update.
 // A redraw can also select a different percentage rule after a temporary one.
 function retainSelection(field, unselected) {
@@ -287,7 +292,7 @@ function captureMapTty(env, G, display, window, firstGlyph, stride) {
             if (!(u && view.getBigUint64(u+L.offset_struct_unicode_representation_utf8str,true))
                 && !(view.getUint8(at+2)!==petAttr && (view.getUint32(glyph+L.offset_struct_glyphinfo_gm+L.offset_struct_glyph_map_entry_glyphflags,true)&L.MG_PET))) continue;
             const [ch,fg,attr,decgfx]=env.memory.HEAPU8.subarray(at,at+size);
-            if ((!ch || ch===32) && (fg===7 || !fg) && !attr) continue;
+            if (blankCell(ch,fg,attr)) continue;
             if (descriptionDrawing(env,x,y,glyph)?.ch!=null) continue;
             cells.push({row,col,ch:ch||32,fg,attr,decgfx});
         }
@@ -359,7 +364,7 @@ export function readPresentation(env,history,screen) {
         const at=env.requireGlobal('nomux_buf'), bytes=env.memory.HEAPU8.subarray(at,at+80*4);
         // A tty menu can leave part of row zero visible after the logical message was cleared.
         let end=bytes.length;
-        while(end && (!bytes[end-4] || bytes[end-4]===32) && (!bytes[end-3] || bytes[end-3]===7) && !bytes[end-2])end-=4;
+        while(end && blankCell(bytes[end-4],bytes[end-3],bytes[end-2]))end-=4;
         if(end)extensions[snap.inactiveRow]={bytes:Array.from(bytes.subarray(0,end))};
     }
     // Map row 20 and status row 0 share terminal row 21 in this layout.
@@ -405,13 +410,13 @@ export function transferDisplayFlags(env,i,presentation,writing){
 export function writePresentation(env, presentation, global, writeSlot, turn) {
     const G=env.globals, owner=nativeStateFor(env), m=env.memory;
     const {window:w,display,pointer}=tty(env), h=global.history;
-    const extra=presentation?.extensions;
-    if (extra && Object.hasOwn(extra,snap.moreKey)) {
+    const {extensions:extra={}, messageWindow={}, statusTimeShown, displayOptions:d={}, drawnGlyphs:drawn}=presentation??{};
+    if (Object.hasOwn(extra,snap.moreKey)) {
         const key=extra[snap.moreKey]?.key;
         if (!Number.isInteger(key) || key < -128 || key > 127) invalid('More key');
         display.dismiss_more=key;
     }
-    const lines=presentation?.messageWindow?.currentMessages??[];
+    const lines=messageWindow.currentMessages??[];
     const visible=lines.join('\n').replace(/ +(?=\n|$)/g,'');
     function historyBytes(text, key, extension = snap.messageBytes) {
         if(text.includes('\0'))invalidState('NUL in history text');
@@ -422,7 +427,7 @@ export function writePresentation(env, presentation, global, writeSlot, turn) {
     transferHistoryFields(env,G,h,true,turn);
     m.HEAPU8[env.requireGlobal('pager.whatDoesIntroShown')]=Number(h.whatDoesIntroShown ?? false);
     const cap=Number(w.rows), ring=h.messages??[];
-    if (!lines.length && presentation?.messageWindow?.requiresAcknowledgement)
+    if (!lines.length && messageWindow.requiresAcknowledgement)
         invalidState('acknowledgement without a visible message');
     if (visible.includes('\0')) invalidState('NUL in tty message');
     if(ring.length>cap)throw Error('Message history exceeds tty capacity');
@@ -445,8 +450,8 @@ export function writePresentation(env, presentation, global, writeSlot, turn) {
     let cursor=ring.length;
     if(ring.length===cap)cursor=1%cap;
     else if(ring.length && h.oldestAtNextWrite)cursor--;
-    if (Object.hasOwn(presentation?.extensions??{},snap.recall)) {
-        const state=presentation.extensions[snap.recall], wrap=state?.messagesUntilWrap;
+    if (Object.hasOwn(extra,snap.recall)) {
+        const state=extra[snap.recall], wrap=state?.messagesUntilWrap;
         if (!Number.isInteger(wrap) || wrap<0 || wrap>=cap || ring.length!==cap || Object.keys(state).length!==1)
             invalidState('combination message recall');
         cursor=(cap-wrap)%cap;
@@ -457,7 +462,6 @@ export function writePresentation(env, presentation, global, writeSlot, turn) {
     }
     const i=G.iflags;
     G.gl.last_hider=h.lastHidingMonster?Number(h.lastHidingMonster.slice(8)):0;
-    const d=presentation?.displayOptions??{};
     (d.warningCodePoints??warningDefaults).forEach((value,n)=>{G.gw.warnsyms[n]=value;});
     const call=env.invoke;
     const rogue=G.svd.dungeon_topology.d_rogue_level, uz=G.u.uz;
@@ -493,7 +497,6 @@ export function writePresentation(env, presentation, global, writeSlot, turn) {
     }
     if(global.gameplayFlags.terrainStatus)call('classify_terrain');
     call('status_initialize',1); // Reassess fields after restoring options and polymorph.
-    const drawn = presentation?.drawnGlyphs;
     call('docrt_flags', drawn == null ? 0 : 1);
     if (drawn != null) {
         // Replaying saved glyphs skips the redraw that remembers which cells to erase next.
@@ -514,18 +517,18 @@ export function writePresentation(env, presentation, global, writeSlot, turn) {
         a.percent_value=b.percent_value=a.percent_value || b.percent_value;
     }
     // Restore visible map cells before message and status rows can cover them.
-    for (const {row,col} of presentation?.extensions?.[snap.ttyMap]?.cells??[])
+    for (const {row,col} of extra[snap.ttyMap]?.cells??[])
         env.restoreUtf8ShadowCell({cury:row,curx:col});
-    if(presentation?.statusTimeShown!=null){
-        if (!signed64(presentation.statusTimeShown)) invalidState('statusTimeShown outside native range');
+    if(statusTimeShown!=null){
+        if (!signed64(statusTimeShown)) invalidState('statusTimeShown outside native range');
         const svm=G.svm,gu=G.gu,moves=svm.moves,update=gu.update_all;
         try {
-            gu.update_all=1;svm.moves=BigInt(presentation.statusTimeShown);
+            gu.update_all=1;svm.moves=BigInt(statusTimeShown);
             call('timebot');
         } finally {svm.moves=moves;gu.update_all=update;}
     }
-    if (Object.hasOwn(presentation?.extensions??{},snap.statusHighlights))
-        restoreStatusHighlights(env,G,presentation.extensions[snap.statusHighlights]);
+    if (Object.hasOwn(extra,snap.statusHighlights))
+        restoreStatusHighlights(env,G,extra[snap.statusHighlights]);
     const id=m.view.getInt32(env.requireGlobal('WIN_MESSAGE'),true);
     call('tty_clear_nhwindow',id);
     w.curx=w.cury=0n;
@@ -543,10 +546,10 @@ export function writePresentation(env, presentation, global, writeSlot, turn) {
             }
         }
     }
-    display.toplin=!lines.length?0:presentation.messageWindow.requiresAcknowledgement?1:2;
+    display.toplin=!lines.length?0:messageWindow.requiresAcknowledgement?1:2;
     call('curs_on_u');
-    const row=presentation?.extensions?.[snap.inactiveRow];
+    const row=extra[snap.inactiveRow];
     if(row)m.HEAPU8.set(row.bytes,env.requireGlobal('nomux_buf'));
-    const overlap=presentation?.extensions?.[snap.overlapRow];
+    const overlap=extra[snap.overlapRow];
     if(overlap)m.HEAPU8.set(overlap.bytes,env.requireGlobal('nomux_buf')+overlapOffset);
 }

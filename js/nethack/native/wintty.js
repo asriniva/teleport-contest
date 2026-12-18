@@ -2914,17 +2914,16 @@ function tty_print_glyph(window, x, y, glyphinfo, bkglyphinfo, frameColor = unde
     }
     const useColor = C.iflags.use_color;
     if (useColor) {
-        (display.colorflags = C.NH_BASIC_COLOR);
+        display.colorflags = C.NH_BASIC_COLOR;
         const previous = display.color;
         if (previous !== C.NO_COLOR && previous !== color) C.term_end_color();
 /* we don't link with termcap.o if NO_TERMS is defined */
         let customColor;
         if (landmark?.color == null && (customColor = C.glyphCustomColor(glyphinfo)) && !C.calling_from_update_inventory) {
-            if (customColor & C.NH_BASIC_COLOR) {
-                color = customColor & 0xffffff;
-            } else if ((C.tty_procs.wincap2 & C.WC2_EXTRACOLORS) && C.iflags.colorcount >= 256) {
+            if (customColor & C.NH_BASIC_COLOR) color = customColor & 0xffffff;
+            else if ((C.tty_procs.wincap2 & C.WC2_EXTRACOLORS) && C.iflags.colorcount >= 256) {
                 C.term_start_extracolor(customColor, C.glyphColorIndex(glyphinfo));
-                (display.colorflags = C.uint(0));
+                display.colorflags = 0;
                 (colordone = C.TRUE);
             }
         }
@@ -2933,7 +2932,7 @@ function tty_print_glyph(window, x, y, glyphinfo, bkglyphinfo, frameColor = unde
                 display.curx++;
                 return;
             }
-            (display.color = color);
+            display.color = color;
             if (Number(color != C.NO_COLOR)) C.term_start_color(C.int(color));
         }
     }
