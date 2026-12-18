@@ -1,5 +1,29 @@
 ## Active Phase II profile and validation
 
+### Refresh Base retry checkpoints by input distance
+
+In workspace phase2-adapter.mjs, advance now checks the distance from
+retryOffset at a command boundary in place of counting four commands.
+After four or more consumed keys the next eligible command captures a
+fresh retry point. This prevents a long binding edit from running again
+at each prompt in the next menu. Single-key runs keep the four-key
+interval. Counts, extended commands and installed modules keep their
+early captures. A command in progress can still replay its own inputs.
+Short multi-key commands may now incur more captures. History limits,
+LiveSnap format, pristine C and inherited contest patches are unchanged.
+
+scripts/test-phase2-undo.mjs imports Base, rebinds a key, visits two
+menus, steps back three commands and checks both restored observations
+and the redone export. In two local runs per version, eight menu visits
+following four rebindings took 1858 and 1884 ms on 374faad6 and 641 and
+650 ms here. Hashes over observations and command-boundary exports
+matched. These timings exclude the edits and navigation themselves.
+Local comparisons with the inherited contest-patched Darwin recorder
+covered five traces with 5402 observations, 18 item traces with 143
+history detours, eight inventory traces with 40 reimports and two
+deep trips with 40 navigation checks. Private cases and their timing
+remain unverified. The scored adapter shrank by 79 normalized bytes.
+
 ### Reuse an exported LiveSnap when Undo needs the same boundary
 
 Workspace phase2-adapter.mjs now consults the private serialized export

@@ -102,7 +102,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     const disclosureAnswer = answer('y'), decline = answer('n');
     const dismissals = {};
     let checkpoints = new Map();
-    let commandsSinceCapture = 0, alternateRuntime;
+    let alternateRuntime;
     // Before the first command the player may still select a module.
     const usesExtensions = () => activeEnv().extensions.installed
         || (position < 0 && config.jsModules?.length);
@@ -518,7 +518,6 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 activeEnv().extensions.useScope(moduleScope);
             }
             checkpoints = alternate.commands;
-            commandsSinceCapture = 0;
             alteredAllocationLayout = true;
             rebuildSave = false;
             lastRead = undefined;
@@ -908,11 +907,10 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 const point = current();
                 // Counts and extended commands can navigate without making a move.
                 const key = keys[nextKey], env = activeEnv();
-                if (!resumingHook && (!retry || usesExtensions() || ++commandsSinceCapture >= 4
+                if (!resumingHook && (!retry || usesExtensions() || nextKey - retryOffset >= 4
                     || (point?.options.enabled && nextKey === point.end && keys.length === nextKey + 1
                         && (startsCount(point, key)
                             || (env.commandBindingChanges?.size ? boundCommand(env, recorderKey(key.charCodeAt(0))) : key) === '#')))) {
-                    commandsSinceCapture = 0;
                     // Replay can start at an earlier checkpoint than the requested boundary.
                     const {prior, checkpoint} = checkedRead ?? {};
                     rememberCommand(point, checkpoint && prior.end === nextKey && checkpoints.get(prior) === checkpoint

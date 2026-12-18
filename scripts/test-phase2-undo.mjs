@@ -656,6 +656,18 @@ async function navigate(session, keys) {
     for (const key of keys) result = await session.step(key);
     return result;
 }
+// A long binding edit and two short menus span multiple retry checkpoints.
+{
+    const {session, observation} = await importLivesnap(baseRecord);
+    try {
+        await navigate(session, '#optionsfull\n:bind keys\n\naz:search\n \x1b');
+        const tip = await navigate(session, 'Obb\x1bOba\x1b');
+        const save = await session.exportLivesnap();
+        restored(await navigate(session, '3' + ctrlZ), observation);
+        restored(await navigate(session, '#redo 3\n'), tip);
+        assert.deepEqual(await session.exportLivesnap(), save);
+    } finally { await session.close(); }
+}
 // The first map cursor tip invokes Lua after a long stretch of native checkpoints.
 for (const prompt of [';  \x1b','/y  \x1b\x1b','/y   . ' + 'x'.repeat(20) + 'nn\x1b','\x14  \x1b']) {
     const {session} = await importLivesnap(baseRecord);
