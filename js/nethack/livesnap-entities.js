@@ -435,7 +435,7 @@ function monsterState(env, c, row, writing, chainKind='floor', commandContext) {
         c.m_id = remnant && row.id === 'monster:0' ? 0 : numericId(row.id,'monster');
         c.mnum = typeIndex(env,'monster',row.species);
         // get_mtraits supplies the species pointer when an object revives.
-        if (!remnant) c.data = env.requireGlobal('mons') + c.mnum * env.ctypes.size('struct permonst');
+        if (!remnant) c.data = env.speciesAddress(c.mnum);
         c.cham = row.originalShapechangerSpecies ? typeIndex(env,'monster',row.originalShapechangerSpecies) : -1;
         c.mspeed = index(speeds,row.speed); c.permspeed = index(speeds,row.intrinsicSpeed);
     } else {

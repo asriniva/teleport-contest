@@ -521,7 +521,7 @@ export function installLivesnapCore(program, saved, resumeModuleLoad = false) {
     const monster=G.gy.youmonst;
     monster.m_id=1;
     monster.mnum=hero.umonnum;
-    monster.data=env.requireGlobal('mons')+hero.umonnum*env.ctypes.size('struct permonst');
+    monster.data=env.speciesAddress(hero.umonnum);
     monster.cham=hero.mcham;
     applyOptions(G.iflags,wizardOptionFields,saved.wizardFlags ?? ext[snap.wizardOptions]);
     env.invoke('reset_glyphmap', 2);

@@ -1,5 +1,45 @@
 ## Active Phase II profile and validation
 
+### Share LiveSnap discovery ranges and species lookups
+
+Workspace js/nethack/livesnap-world.js derives stock discovery ranges
+once from the ordered ruleset, skipping generic slots, filling missing
+classes backwards and retaining both end markers. Module objects stay
+outside those ranges. Restore copies the starts before init_oclass_probs.
+The active game and livesnap-tutorial.js share discovery transfer with
+independent write cursors. This assumes the shipped stock class ordering.
+environment.js shares the per-game mons address calculation with
+extension-objects.js, livesnap-context.js, livesnap-entities.js,
+livesnap-import.js and livesnap-world.js. Vitality restore reads geno
+directly from each native species, including module species, to recover
+G_NOCORPSE. No changes to history rules, defaults, terminal, recording,
+transport, schema, dependencies or either C tree.
+
+scripts/test-phase2-command-retry.mjs passed checks of stock class
+boundaries and 383 species against native records. Scratch instrumentation
+counted 846 fewer record lookups on Base import and 851 fewer on Quendor.
+Some lookups may be cache hits. Two runs with 250 moves retained,
+repeated level changes and counted Undo produced identical observation
+and export hashes against cd739cd1. Combined peak RSS on Darwin was
+1002 and 1010 MiB before, 1000 and 1001 after. Allocation results varied.
+These measurements establish no reliable performance gain.
+
+Local comparisons matched 5,729 observations across 28 inherited
+contest-patched Darwin recorder traces and 140 prior JS export hashes
+with room key order normalized. Six polymorph traces passed 1,166
+observations and 110 history checks. Seven imports and exports of a
+22-level game retained the prior digest. Five more traces matched
+5,402 observations and 60 history checks. The full Undo and LiveSnap
+suites, metadata inventory, worked example, extension selection, objects,
+relaunch, monster creation, monster and item hooks passed. Travel
+replay matched 168 navigation checks across Base and Quendor.
+The recorder uses patched
+f08b2abe3 sources, separate from the pristine 16ff591 checkout.
+The published 137aeb7c regressed from 92.23 to 81.65 correctness
+relative to bbab9a3c, including Undo falling from 43 to 32 of 64.
+The board gives no case diagnostics. Hidden equivalence and the cause
+of that regression remain unverified.
+
 ### Check the active travel destination before restoring history
 
 Workspace js/nethack/livesnap-validation.js now applies map bounds to

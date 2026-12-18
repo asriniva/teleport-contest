@@ -70,6 +70,27 @@ assert.equal(env.globals.iflags.in_lua,1,'opening pager follows the first themed
     assert.ok(memory.available.every(r=>r.address+r.capacity<=base || r.address>=base+capacity),
         'Undo must keep the command literal arena allocated');
 }
+// Check the restored stock ranges against native o_init order, including
+// generic slots, empty classes and both sentinels.
+{
+    const {svb, svd, svm} = env.globals;
+    const starts = Array.from(svb.bases), count = starts.length - 2;
+    let i = count;
+    for (let cls=0; cls<starts.length; cls++) {
+        assert.equal(starts[cls], i);
+        while (i < svd.disco.length) {
+            const obj = env.views.record('struct objclass', env.requireGlobal('objects') + i * env.ctypes.size('struct objclass'));
+            if (obj.oc_class !== cls) break;
+            i++;
+        }
+    }
+    assert.equal(i, svd.disco.length);
+    for (let n=0; n<env.vitalityCount; n++) {
+        const species = env.views.record('struct permonst', env.requireGlobal('mons') + n * env.ctypes.size('struct permonst'));
+        assert.equal(env.speciesAddress(n), species.address);
+        assert.equal(svm.mvitals[n].mvflags & 16, species.geno & 16);
+    }
+}
 const beforeItemCommands = captureCommand(program);
 // A discarded disguise can leave a species number in an otherwise empty mextra.
 {

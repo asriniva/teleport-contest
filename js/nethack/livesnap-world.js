@@ -4,6 +4,13 @@ import { readCemetery, writeCemetery } from './livesnap-level.js';
 import { roomIndex, writeList, writeCString, snap, defs, distinct, nativeSpelling, portableText, scalars, scalarFields, invalid, invalidState, enums, objectTypes, enumKey, enumIndex, decodeNativeText, encodeNativeText, nativeLevel } from './livesnap-state.js';
 
 const objectSlots = [...enums.object, ...enums.objectAppearance].sort((a,b) => a.cIndex-b.cIndex);
+// o_init skips one generic slot per class plus slot zero. The stock
+// discovery ranges stop before module types and end with two sentinels.
+const classCount = enums.objectClass.length + 1, bases = [];
+for (const slot of objectSlots.slice(classCount))
+    bases[enumIndex('objectClass',slot.class)] ??= slot.cIndex;
+for (let i=classCount+1; i>=0; i--) bases[i] ??= bases[i+1] ?? objectSlots.length;
+
 // Spell directions start at zero. Weapon strike bits share only the neutral slot.
 const directionKeys=defs.enum_objectDirection.enum;
 const spellDirections=directionKeys.slice(1,5), weaponDirections=[directionKeys[0],...directionKeys.slice(5)];
@@ -12,8 +19,12 @@ function appearancePhrase(slot) {
     return slot.baseIndex == null ? (slot.defaultAppearance ?? slot.description) || null : null;
 }
 
-export function writeObjectDiscoveries(keys = [], disco, classBases) {
-    const bases = Array.from(classBases), next = bases.slice();
+export function transferDiscoveries(keys = [], disco, writing) {
+    if (!writing) {
+        for (const id of disco) if (id) keys.push(enumKey('object',id));
+        return;
+    }
+    const next = bases.slice();
     let previous = -1;
     if (!distinct(keys)) throw Error('Duplicate Livesnap object discovery');
     for (let i=0;i<disco.length;i++) disco[i]=0;
@@ -27,15 +38,15 @@ export function writeObjectDiscoveries(keys = [], disco, classBases) {
 }
 
 export function transferVitality(environment,vitals,progress,knowledge,writing) {
-    const views=environment.views, types=environment.extensionTypes?.groups;
+    const types=environment.extensionTypes?.groups;
     for (const species of types ? [...enums.monster,...types.monster] : enums.monster) {
         const vital = vitals[species.cIndex];
         const entry = writing ? progress.monsterVitality[species.key] : (progress.monsterVitality[species.key]={});
         scalars(vital,entry,'born died ?seenClose ?photographed',writing);
         if (writing) {
             if (species.baseIndex != null && entry.genocided) invalidState('genocide of '+species.key);
-            const monster = views.record('struct permonst',environment.requireGlobal('mons')+species.cIndex*environment.ctypes.size('struct permonst'));
-            vital.mvflags = (monster.geno&16)|(entry.extinct?1:0)|(entry.genocided?18:0)|(knowledge.eggKnowledge?.[species.key]?8:0);
+            const geno = environment.ctypes.getField('struct permonst',environment.speciesAddress(species.cIndex),'geno','unsigned short');
+            vital.mvflags = (geno&16)|(entry.extinct?1:0)|(entry.genocided?18:0)|(knowledge.eggKnowledge?.[species.key]?8:0);
         }
         else {
             if(vital.mvflags&1)entry.extinct=true;
@@ -154,24 +165,11 @@ export function transferWorld(environment, saved, extensions) {
         }
     }
     if (writing) {
-        // Rebuild the class starts which o_init computes at new-game time.
         const starts = global.svb.bases;
-        let previousClass = -1;
-        const classCount=starts.length-2;
-        for(const slot of objectSlots.slice(classCount)) {
-            const cls=row('struct objclass',objects,slot.cIndex).oc_class;
-            if(cls!==previousClass) {starts[cls]=slot.cIndex;previousClass=cls;}
-        }
-        starts[classCount]=starts[classCount+1]=objectSlots.length;
-        for(let cls=classCount-1;cls>=0;cls--)
-            if(!starts[cls])starts[cls]=starts[cls+1];
+        for(let i=0;i<bases.length;i++)starts[i]=bases[i];
         environment.invoke('init_oclass_probs');
-        // disco[] reserves one contiguous slice per class, even with empty slots.
-        writeObjectDiscoveries(knowledge.objectDiscoveries,svd.disco,starts);
-    } else for(let i=0;i<svd.disco.length;i++) {
-        if(svd.disco[i]) knowledge.objectDiscoveries.push(enumKey('object',svd.disco[i]));
     }
-
+    transferDiscoveries(knowledge.objectDiscoveries,svd.disco,writing);
     transferVitality(environment,svm.mvitals,progress,knowledge,writing);
     const origins='?gift ?wish ?named viaDip:?viadip levelDefined:?lvldef ?bones randomlyGenerated:?rndm';
     const artifactFlags='?exists ?found '+origins, originKeys=scalarFields(origins).map(([key])=>key);
