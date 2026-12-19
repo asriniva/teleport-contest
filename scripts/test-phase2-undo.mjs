@@ -1514,6 +1514,26 @@ try {
         assert.equal(view.phase, 'command');
         return view;
     }
+    // Rewriting existing level files also serializes the core Lua variables.
+    // Alternate both directions so a stale file or allocation survives into play.
+    for (const record of [baseRecord,quendor]) {
+        const {session} = await importLivesnap(record);
+        try {
+            for (const depth of [2,3,2]) await visit(session,depth);
+            for (const depth of [3,2,3,2]) {
+                const prior = await session.step('s');
+                const arrival = await visit(session,depth);
+                const expected = await session.exportLivesnap();
+                assert.equal(expected.game.manifest.currentLevel,'level:'+depth);
+                restored(await session.step(ctrlZ),prior);
+                restored(await navigate(session,'#redo\n'),arrival);
+                restored(await session.step(ctrlZ),prior);
+                assert.deepEqual(await visit(session,depth),arrival);
+                expected.game.parts.global.hero.conduct.reserved1++;
+                assert.deepEqual(await session.exportLivesnap(),expected);
+            }
+        } finally { await session.close(); }
+    }
     const direct = (await importLivesnap(baseRecord)).session;
     let reference, expected;
     try {

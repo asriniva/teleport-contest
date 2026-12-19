@@ -1,5 +1,43 @@
 ## Active Phase II profile and validation
 
+### Keep Undo checkpoints on return trips through visited levels
+
+Workspace phase2-adapter.mjs and js/nethack/command-checkpoint.js share
+the current numeric lock and level file buffers, timestamps and copies
+of the LiveSnap level, queue and departed stash maps across unchanged
+checkpoints. Rewrites truncate those files, leaving earlier buffers
+available for Undo and Redo. This assumes replacement buffers and stable
+map values. Directory changes, including new files, still force replay.
+Options and persistent file handling retain their separate paths.
+
+js/nethack/lua-sandbox.js and js/lua/abi.js extend the bundled map tip
+checkpoint mechanism to save_luadata. The core serializer still runs.
+For the empty variable path, check its identity, 29 instructions, paused
+collector, unchanged cycle and two new header-only records. Detach and
+restore the closure and table in the live list, object maps and allocator
+maps with the command. Unexpected activity falls back to replay. This
+depends on the bundled code and does not cover arbitrary Lua mutations.
+No C, build, dependency, storage format or terminal changes. Darwin
+recorder checks use inherited contest patches on f08b2abe3, separate
+from pristine 16ff591.
+
+scripts/test-phase2-undo.mjs adds Base and Quendor return trips with
+Redo and branching. Undo, LiveSnap, command retry, extension relaunch,
+session, level object gender and four unscored example segments passed.
+Six recorder traces matched 2,871 observations including ordered RNG
+and animation through 93 fresh handoffs. Compared with 8a976ec0,
+12 repeated cycles needed one launch instead of 13 in each game.
+Observations and 120 parsed exports matched, with JSON key order
+differences. Under a 1 GiB Linux limit two Quendor runs took 4.48 and
+4.57 seconds versus 12.61 and 12.25, peak RSS at most 479172 versus
+920220 KiB. A separate 753-key Quendor route needed 19 launches versus
+27 and matched observations and 53 parsed saves. Darwin peak RSS still
+reached 1069376 KiB on that route. New level generation still invalidates
+checkpoints. Private performance and correctness remain unverified.
+The public 0e8fef48 score of 81.83 fell from 92.23 at bbab9a3c, with
+Undo 32/64 versus 43/64 and LiveSnap 139/161 on 0e8fef48. This change
+adds checkpoint code and costs about 0.024 local delta points.
+
 ### Refresh cached native addresses when a provider registers
 
 Workspace js/nethack/native/address-state.js now checks the schema version
