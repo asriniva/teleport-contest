@@ -1,5 +1,43 @@
 ## Active Phase II profile and validation
 
+### Refresh cached native addresses when a provider registers
+
+Workspace js/nethack/native/address-state.js now checks the schema version
+on successful address hits as well as misses. A new provider was skipped on
+a second read at the same address. In native/state-bridge.js, start enrichment
+at the record's prior provider count. This avoids reinitializing a record
+through old providers when a new one registers. It assumes the append-only
+registration order and one registration per increment. scripts/test-native-state-bridge.mjs
+covers both cached results and counts initializations. The old accessor
+missed the new field and a forced refresh called the first provider twice.
+
+In js/nethack/address-ports.js enumerate each module's own public functions
+for deferred binding during launch, grouping setup by module and using the
+optional forwarding helper for corpse menu names. The forwarding helper returns
+undefined when absent for that optional menu, matching its optional callers.
+The adapter assumes enumerable own exports like the supplied ES modules.
+Inherited or nonenumerable functions are no longer deferred. Sixteen port
+namespaces exposed the same 717 public functions from 1,384 keys against
+the 4,279-name catalogue. No build, defaults, dependency or C changes.
+
+State bridge, typed state, all 396 record types, native address source,
+entries and dispatch, linker dispatch, command retry, item hooks, extension
+objects, Undo, LiveSnap and four unscored segments passed. Six Darwin
+traces matched 2,871 observations including ordered RNG and animation
+with 93 fresh handoffs. The inherited contest recorder uses patched
+f08b2abe3 separately from pristine 16ff591.
+
+Against 7feb94d2 a 753-input Quendor route matched observations through
+30 rewinds. All 53 exports matched as parsed records with branch counts
+checked separately. The prior map change moved the level extensions key
+in serialized output. Concurrent peak RSS was 996752 versus 1012336 KiB
+and user CPU 48.29 versus 48.41 seconds. No performance gain established.
+A discarded temporary file checkpoint experiment still needed 27 launches
+because Lua operations also invalidated history. Public correctness at
+0e8fef48 was 81.83, down from 92.23 at bbab9a3c, with Undo 32/64 versus
+43/64 and LiveSnap 139/161. These results predate this change and do not
+identify the private failures.
+
 ### Share saved map descriptions and validate text and glyphs before installation
 
 Workspace js/nethack/map-descriptions.js and livesnap-validation.js now

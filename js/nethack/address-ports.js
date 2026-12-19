@@ -38,7 +38,6 @@ import {createDetectEnvironment} from './bindings/detect.js';
 import * as spLev from '../ported/sp_lev.js';
 import {callSpLev} from './bindings/sp_lev.js';
 import {C, withCEnvironment} from '../c-runtime/context.js';
-const publicFunctionNames = Object.keys(publicFunctions.functions);
 const ports={mklev:[mklev,callMklev],mkmaze:[mkmaze,callMkmaze],pickup:[pickup,callPickup],shk:[shk,callShk],invent:[invent,callInvent],dothrow:[dothrow,callDothrow],display:[display,callDisplay],dungeon:[dungeon,callDungeon],
     mkobj:[mkobj,createMkobjEnvironment,'factory'],muse:[muse,createMuseEnvironment,'factory'],pray:[pray,createPrayEnvironment,'factory'],detect:[detect,createDetectEnvironment,'factory'],sp_lev:[spLev,(s,l,n,...a)=>callSpLev(s,l,spLev,n,...a),'layout']};
 export function enableAddressPort(environment,name,{only,definition:providedDefinition,adapter:providedAdapter,ctypes:providedTypes,backingAddresses={},nativeRuntime=false}={}) {
@@ -64,9 +63,11 @@ export function enableAddressPort(environment,name,{only,definition:providedDefi
     const forward=(key,source=key)=>{local[key]=(...args)=>env[source]?.(...args);};
     const expose=key=>Object.defineProperty(local,key,{get:()=>env[key]});
     if(name==='dothrow') {
+        local.simpleonames = obj => env.resolve('simpleonames')(obj);
         local.moduleProjectileHit = mon => nativeState.extensionAttackMonster?.(mon,'projectile',false);
     }
     if(name==='detect') {
+        local.heroDisplayGlyph = () => env.heroDisplayGlyph();
         local.beginObjectDetection = () => {
             if (!env.extensionTypes?.groups.object.length) return;
             const previous = env.detectedObjectTypes;
@@ -83,9 +84,11 @@ export function enableAddressPort(environment,name,{only,definition:providedDefi
         };
     }
     if(name==='mkmaze') expose('selectTeleportSquare');
-    if(name==='invent' || name==='pickup') local.corpseMenuNames = head => env.corpseMenuNames(head);
-    if(name==='mkobj') expose('builderInventoryMerge');
-    if(name==='mkobj') local.extensionMonster = index => env.extensionTypes?.find('monster',index);
+    if(name==='invent' || name==='pickup') forward('corpseMenuNames');
+    if(name==='mkobj') {
+        expose('builderInventoryMerge');
+        local.extensionMonster = index => env.extensionTypes?.find('monster',index);
+    }
     if(name==='pickup') {
         forward('extensionObjectType');
         forward('notifyPickup', 'extensionPickup');
@@ -102,12 +105,10 @@ export function enableAddressPort(environment,name,{only,definition:providedDefi
         };
     }
     if(['display','pickup','shk','invent','dothrow'].includes(name))local.objectGlyph = obj => env.objectGlyph(obj);
-    if (name === 'dothrow') local.simpleonames = obj => env.resolve('simpleonames')(obj);
     if (name === 'shk') {
         local.glyphInfoSize = ctypes.size('struct glyphinfo');
         local.map_glyphinfo = (...args) => env.resolve('map_glyphinfo')(...args);
     }
-    if(name==='detect')local.heroDisplayGlyph = () => env.heroDisplayGlyph();
     if(name==='display' || name==='detect')
         local.extensionGlyphIndex=(group,index)=>env.extensionTypes?.find(group,index)?.baseIndex ?? index;
     if(name==='display'){
@@ -189,9 +190,8 @@ export function enableAddressPort(environment,name,{only,definition:providedDefi
     const wrappers=Object.fromEntries(Object.entries(namespace).filter(([key,fn])=>typeof fn==='function'&&(!only||only.includes(key))&&!/StaticInitializers$/.test(key)&&(!schema.functionTypes||Object.hasOwn(schema.functionTypes,key))).map(([key])=>[key,bind(key)]));
     environment.register(name,wrappers,local);
     for(const[key,call]of Object.entries(wrappers))nativeState.functions.set(key,call);
-    // Built-in module exports are fixed across engine rebuilds. Callbacks belong to this engine.
-    const names = providedAdapter ? publicFunctionNames : (pair.publicNames ??= publicFunctionNames.filter(fn => typeof namespace[fn] === 'function'));
-    environment.deferFunctions(name,Object.fromEntries(names.filter(fn=>typeof namespace[fn]==='function'&&!Object.hasOwn(wrappers,fn)).map(fn=>[fn,bind(fn)])));
+    // Only the module's other public functions can become deferred calls.
+    environment.deferFunctions(name,Object.fromEntries(Object.keys(namespace).filter(fn=>Object.hasOwn(publicFunctions.functions,fn)&&typeof namespace[fn]==='function'&&!Object.hasOwn(wrappers,fn)).map(fn=>[fn,bind(fn)])));
     return{
         services:local,layout:keys,nativeExecution:execution,
         expose:names=>{for(const key of names)if(typeof namespace[key]!=='function')throw new Error('Unknown '+name+' export '+key);const extra=Object.fromEntries(names.map(key=>[key,bind(key)]));environment.extend(name,extra);for(const[key,call]of Object.entries(extra))nativeState.functions.set(key,call);},

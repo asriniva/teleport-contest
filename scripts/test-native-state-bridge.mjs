@@ -1,5 +1,21 @@
 import assert from 'node:assert/strict';
-import {NativeStateBridge} from '../js/nethack/native/state-bridge.js';
+import {connectNativeAddressState} from '../js/nethack/native/address-state.js';
+import {NativeStateBridge,nativeStateFor} from '../js/nethack/native/state-bridge.js';
+// A cached address must see newly installed providers exactly once.
+{
+ const bridge=nativeStateFor({}),tile={typ:3},calls=[];
+ bridge.records.set('struct rm:16',tile);
+ const {accessor}=connectNativeAddressState({},{nativeOwner:bridge});
+ const get=accessor({ctype:'rm'},{name:'typ',canonical:'char'});
+ const late=accessor({ctype:'rm'},{name:'late',canonical:'char'});
+ bridge.registerSchemas(new Map([['struct rm',at=>calls.push(at)]]));
+ assert.equal(get(16),tile);
+ assert.equal(late(16),undefined);
+ bridge.registerSchemas(new Map([['struct rm',at=>{calls.push(at);tile.late=1;}]]));
+ assert.equal(get(16).late,1);
+ assert.equal(late(16),tile);
+ assert.deepEqual(calls,[16,16]);
+}
 const owner=new NativeStateBridge();
 let reads=0,writes=0,heap=2;
 const object={};
