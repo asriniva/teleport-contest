@@ -88,4 +88,17 @@ for(const moduleName of ['display','invent']){
  };
  const expected=values(baseline);assert.deepEqual(values(candidate),expected);checks++;actualFields+=expected.length/3;
 }
+{
+ let address=64,attempts=0;
+ const row={name:'f.table'};
+ const resolve=candidate.localStatics({global(index){assert.equal(index,1);return address;}},
+  {globals:['x'],backings:[row]},Number,'TEST',(at,entry,value)=>{
+   assert.equal(entry,row);assert.equal(at,address);attempts++;value();
+  });
+ assert.throws(()=>resolve('f','table',()=>{throw Error('retry');}),/retry/);
+ assert.equal(resolve('f','table',()=>{}),64);
+ address=96;
+ assert.equal(resolve('f','table',assert.fail),96);
+ assert.equal(attempts,2);checks++;
+}
 fs.writeFileSync(new URL('../.cache/immutable-selector-contracts.json',import.meta.url),JSON.stringify({checks,actualFields,actualFieldReads:actualFields*3,baseCommit:BASE,candidate:'current production source',scope:'Detailed trace/identity scenarios, not native or recorder validation.'},null,2)+'\n');console.log({checks,actualFields});
