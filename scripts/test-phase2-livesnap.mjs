@@ -1,3 +1,4 @@
+import { documentChecks } from '../js/nethack/livesnap-validation.js';
 import { validateLivesnap } from '../js/nethack/livesnap-import.js';
 // Compare a freshly imported game against a running game across a real level change.
 import assert from 'node:assert/strict';
@@ -10,6 +11,19 @@ import { createSession, importLivesnap } from '../phase2-adapter.mjs';
 const load = async path => JSON.parse(await readFile(new URL('../phase2/example/'+path, import.meta.url)));
 const example = await load('session.json');
 const base = await load('base.livesnap.json');
+// The ID alphabet is ASCII. The jingle schema counts Unicode code points.
+{
+    const global = structuredClone(base.game.parts.global);
+    const {manifest, globalDocument} = documentChecks(global);
+    const valid = gameId => manifest({...base.game.manifest, gameId});
+    assert.equal(valid(''), false);
+    assert.equal(valid('x'.repeat(255)), true);
+    assert.equal(valid('x'.repeat(256)), false);
+    global.commandContext.jingle = '😀'.repeat(4) + '\ud800';
+    assert.equal(globalDocument(global), true);
+    global.commandContext.jingle += 'a';
+    assert.equal(globalDocument(global), false);
+}
 // Native snake_case, explicit exceptions and both flag defaults share one mapping.
 {
     const fields = 'pileLimit ?hasShop !menuOverlay autoDig:?autodig';

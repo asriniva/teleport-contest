@@ -1,4 +1,4 @@
-import { sameJson } from './livesnap-state.js';
+import { sameJson, fitsText } from './livesnap-state.js';
 import assets from './game-assets-manifest.json' with {type:'json'};
 
 // Native names from dungeon.lua, including prototypes with numbered variants.
@@ -39,11 +39,8 @@ function checkDepth(depth) {
 
 function validate(value, depth) {
     checkDepth(depth);
-    if (typeof value === 'string' && value.length > 1048576) {
-        let points = 0;
-        for (const _ of value)
-            if (++points > 1048576) throw new TypeError('Extension state string too long');
-    }
+    if (typeof value === 'string' && !fitsText(value, 1048576))
+        throw new TypeError('Extension state string too long');
     if (value === null || typeof value !== 'object') return;
     for (const key of Object.keys(value)) validateMember(key, value[key], depth);
 }

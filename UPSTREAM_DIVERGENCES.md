@@ -1,5 +1,15 @@
 ## Active Phase II profile and validation
 
+### Bound Unicode validation during LiveSnap import
+
+Workspace changes in js/nethack/livesnap-state.js and extension-state.js share a code-point limit check that returns immediately for strings within the UTF-16 length bound and stops at the first excess code point otherwise. In js/nethack/livesnap-validation.js the version 1 minima are all one, so the minimum check only tests for a nonempty string. Maximum checks use the shared helper. Each anyOf compiles its alternatives once into a left-to-right short-circuit predicate. The intended accepted set is unchanged. Revisit the minimum check for a future schema with other lower bounds. No changes to native code, dependencies, compiler settings, default options or record format. The inherited contest recorder uses patched f08b2abe3, distinct from pristine 16ff591.
+
+scripts/test-phase2-livesnap.mjs covers ASCII game ID limits and Unicode jingle length in schema validation. The workspace comparison against 1faa8753 matched 1,800 mutations of Base and Quendor example documents and 120 Unicode cases. Measured Node heap growth around validation of an 8 MiB overlong ASCII game ID fell from 67,115,424 to 55,240 bytes in one isolated run. This measures allocation for malformed input, not judge performance. Normalized code fell by 11 bytes.
+
+Investigation on the parent covered six 460-action Base and Quendor sequences with history limit 12. Paired sessions with and without exports matched, as did a separate run bypassing the export cache. Across these routes 1,198 forward moves also matched separately imported continuations with the branch conduct mark applied. These comparisons test internal consistency and do not establish reference equivalence. On the candidate six recorder traces matched 1,606 observations and 74 fresh imports. The public worked example and the Undo, LiveSnap, extensions, extension relaunch, command retry and extension map suites passed.
+
+The latest checked public result remains 1f595521 at 84.63 correctness and 38.42 delta. Undo fell to 33/64 from 34/64 at 8a976ec0 and 43/64 at bbab9a3c. LiveSnap was 140/161 versus 144/161 at bbab9a3c, where correctness was 92.23. The cause of the hidden regression and any score improvement are unverified.
+
 ### Track only active JSON ancestors during extension state writes
 
 In this workspace, `js/nethack/extension-state.js` now pops completed branches up to the JSON replacer's holder and checks the current path length plus four instead of allocating a depth WeakMap per composite write. Serialization and validation share the same 256-level guard. Long strings use code-point iteration with the same early stop after 1,048,576 points. This reduces temporary state during callback reconstruction on Undo branches and Redo. The first reconstruction still replays the callback prefix. No change to stored data, default settings, C code, dependencies, or build flags. The recorder uses inherited contest patches at f08b2abe3, distinct from pristine 16ff591.
