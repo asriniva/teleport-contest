@@ -1202,12 +1202,12 @@
     },
     {
       "file": "js/nethack/livesnap-validation.js",
-      "line": 261,
+      "line": 257,
       "name": "types"
     },
     {
       "file": "js/nethack/lua-sandbox.js",
-      "line": 235,
+      "line": 238,
       "name": "globals"
     },
     {
@@ -1383,7 +1383,7 @@
     },
     {
       "file": "js/nethack/bindings/display.js",
-      "sha256": "7a34a772202c00cb2146fb7b6b5d03502b420dd5e1dab48c50621b07b44802ea"
+      "sha256": "dd207872a3a48497720d1ae5af854235ac014a058c24f76ba9d6a7419d0ab983"
     },
     {
       "file": "js/nethack/bindings/do.js",

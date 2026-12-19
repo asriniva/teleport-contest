@@ -1,5 +1,29 @@
 ## Active Phase II profile and validation
 
+### Reuse the measured glyph reader for remembered map redraws
+
+Workspace js/nethack/bindings/display.js now walks consecutive struct rm
+entries from column 1 through 79 and reads each glyph with the existing
+display_read_rm_glyph binding. This shares the measured field offset,
+signed read and address checks during redraws including Undo replay.
+The loop still visits 21 rows per column, invokes reflection and checks
+coordinates for cached blanks. No intended screen, input, RNG, history,
+LiveSnap format, C, dependency or default changes. The regenerated
+docs/runtime-environment/runtime-metadata-inventory.json records the
+binding hash and corrects stale line references to livesnap-validation.js
+and lua-sandbox.js.
+
+The metadata inventory, direct fields, production window bindings,
+extension map, command retry, Undo, LiveSnap and four example segments
+passed. Six inherited contest-patched Darwin C recordings, separate from
+pristine 16ff59115, matched 1,606 observations with 74 fresh imports.
+Two local 1,200-redraw runs at history limit 250 gave capture p95 of
+2.20 and 2.13 ms versus 2.29 and 2.28 on 2eb5c2ad. Total capture times
+overlapped, so a general speedup is unproven. The display change saves
+18 normalized bytes. Public 1f595521 still shows 84.63 versus 92.23 on
+bbab9a3c and Undo 33/64 versus 43/64. LiveSnap remains at 140/161.
+These results predate the edit and do not identify hidden failures.
+
 ### Synchronize combat item consumption across native and portable hits
 
 In js/nethack/native/uhitm.js the workspace now uses the portable
