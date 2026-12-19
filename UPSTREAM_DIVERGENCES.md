@@ -1,5 +1,33 @@
 ## Active Phase II profile and validation
 
+### Reuse the service setter when Undo or LiveSnap starts another game
+
+Workspace js/c-runtime/linker.js removes the per-symbol install closure.
+On first read, assign the new wrapper to the owning services table through
+its existing setter. The setter defines a writable, configurable, enumerable
+value on its receiver. A derived environment can still override an unread
+service locally. As before, the table must stay configurable while linking.
+This saves 75 normalized bytes. A Quendor heap snapshot showed 2,945
+install closures before the change. No consistent speed or RSS gain has
+been established. A separate shared descriptor experiment was discarded.
+
+scripts/test-native-linker-dispatch.mjs checks isolated registrations in
+two environments, an override before first read and the resulting property
+flags. Linker dispatch, Undo, command retry, LiveSnap, extension relaunch,
+session and four unscored example segments passed. Base and Quendor
+80-move routes each matched b501c111 through 20 rewinds, with fresh
+imports and follow-up exports compared during play. Peak RSS reached
+1047152 KiB in the combined Darwin run. Twelve Darwin recorder traces
+matched 6,149 observations including ordered RNG and animation, with
+209 fresh LiveSnap handoffs. The reference uses inherited contest patches
+on f08b2abe3, separate from pristine 16ff591. No C, build, dependency,
+recording transport, save format or default changed.
+
+Public correctness for 0e8fef48 remained 81.83, down from 92.23 at
+bbab9a3c. Undo passed 32/64 versus 43/64 and LiveSnap passed 139/161
+at 0e8fef48. These results predate this revision and the preceding
+level travel change. The remaining private failures are unidentified.
+
 ### Keep Undo checkpoints on return trips through visited levels
 
 Workspace phase2-adapter.mjs and js/nethack/command-checkpoint.js share
