@@ -8,15 +8,19 @@ for(const [name,factory]of [['mondata','createNativeMondata'],['stairs','createN
  const sharedCount={wintty:72,getpos:22,objnam:88}[name];
  if(sharedCount){
   // One policy tree, with a generated binding for the synchronous C scope.
-  const binding=before.body.find(n=>n.type==='ExportNamedDeclaration').declaration.declarations[0];
+  const binding=before.body.find(n=>n.type==='ExportDefaultDeclaration').declaration;
+  const context=before.body.find(n=>n.source?.value==='../c-runtime/context.js').specifiers[0];
+  assert.equal(context.imported.name,'bindPortable');
+  assert.equal(binding.callee.name,context.local.name);
   const source=before.body.find(n=>n.type==='ImportDeclaration'&&n.source.value==='../nethack/native/'+name+'.js');
   assert.equal(source.specifiers[0].imported.name,factory);
-  assert.equal(binding.init.callee.name,source.specifiers[0].local.name);
+  assert.deepEqual(binding.arguments.map(a=>a.name),[source.specifiers[0].local.name]);
   const names=fn.body.body.at(-1).argument.properties.map(p=>{
    assert.ok(p.shorthand);
    return p.key.name;
   });
-  assert.deepEqual(binding.id.properties.map(p=>p.value.name),names);
+  const {default:portable}=await import('../js/ported/'+name+'.js');
+  assert.deepEqual(Object.keys(portable),names.toSorted());
   const functions=fn.body.body.filter(n=>n.type==='FunctionDeclaration');
   assert.equal(functions.length,sharedCount);
   const privateFunctions=functions.map(f=>f.id.name).filter(id=>!names.includes(id));

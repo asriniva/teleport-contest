@@ -10,7 +10,7 @@ import assert from './native-test-assert.mjs';
 import fs from 'node:fs';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
-import * as core from '../js/ported/objnam.js';
+import core from '../js/ported/objnam.js';
 import {callObjnam,objnamState,createObjnamEnvironment} from '../js/nethack/bindings/objnam.js';
 import {C,R,T,withCEnvironment} from '../js/c-runtime/context.js';
 const custom=process.env.TELEPORT_OBJNAM_PROBE_DIR,dir=resolve(custom??'.cache/tu-probes');

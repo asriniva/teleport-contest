@@ -34,3 +34,10 @@ export const activeContext = new Proxy({}, {
     },
     set(_, key, value) { return Reflect.set(C, key, value); }
 });
+
+// Keep the same key order and read-only surface as the generated module namespaces.
+export function bindPortable(factory) {
+    const members = factory(activeContext), api = Object.create(null);
+    for (const key of Object.keys(members).sort()) api[key] = members[key];
+    return Object.freeze(api);
+}

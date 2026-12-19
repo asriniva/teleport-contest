@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
 import { C, withCEnvironment } from '../js/c-runtime/context.js';
-import * as targeting from '../js/ported/getpos.js';
-import * as naming from '../js/ported/objnam.js';
+import targeting from '../js/ported/getpos.js';
+import naming from '../js/ported/objnam.js';
 import { createNativeGetpos } from '../js/nethack/native/getpos.js';
 import { createNativeObjnam } from '../js/nethack/native/objnam.js';
 
 for (const [portable, factory] of [[targeting, createNativeGetpos], [naming, createNativeObjnam]]) {
     const bound = factory({});
+    assert.ok(Object.isFrozen(portable));
+    assert.equal(Object.getPrototypeOf(portable), null);
     assert.deepEqual(Object.keys(portable), Object.keys(bound).sort());
     for (const [name, value] of Object.entries(bound)) {
         if (typeof value === 'function') assert.equal(portable[name].length, value.length, name);

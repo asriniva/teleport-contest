@@ -1,7 +1,7 @@
 // Development-only source/configuration/data guard; never imported by the game.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import * as data from '../js/ported/objnam.js';
+import data from '../js/ported/objnam.js';
 const source=fs.readFileSync('nethack-c/upstream/src/objnam.c','utf8');
 const prepared=fs.readFileSync('.cache/wasm64-build/tree/src/objnam.c','utf8');
 const js=fs.readFileSync('js/nethack/native/objnam.js','utf8');

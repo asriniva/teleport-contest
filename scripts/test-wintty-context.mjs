@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { C, withCEnvironment } from '../js/c-runtime/context.js';
-import * as tty from '../js/ported/wintty.js';
+import tty from '../js/ported/wintty.js';
 import { createNativeWintty } from '../js/nethack/native/wintty.js';
 
 const bound = createNativeWintty({});
+assert.ok(Object.isFrozen(tty));
+assert.equal(Object.getPrototypeOf(tty), null);
 assert.deepEqual(Object.keys(tty), Object.keys(bound).sort());
 for (const [name, value] of Object.entries(bound)) {
     if (typeof value === 'function') assert.equal(tty[name].length, value.length, name);

@@ -1152,7 +1152,7 @@
     },
     {
       "file": "js/nethack/extension-state.js",
-      "line": 80,
+      "line": 78,
       "name": "types"
     },
     {
@@ -1202,7 +1202,7 @@
     },
     {
       "file": "js/nethack/livesnap-validation.js",
-      "line": 257,
+      "line": 253,
       "name": "types"
     },
     {
@@ -1607,7 +1607,7 @@
     },
     {
       "file": "js/nethack/bindings/objnam.js",
-      "sha256": "d01bb36212575c41799e016cd744a7bc5659f35810aaeb5f307289510162d982"
+      "sha256": "5814de8bd46768a54317384e66b3cd99432506956790959073060695a0ba36e5"
     },
     {
       "file": "js/nethack/bindings/options.js",
@@ -1811,7 +1811,7 @@
     },
     {
       "file": "js/nethack/bindings/wintty.js",
-      "sha256": "bde238b025ddcdadf328ec8b47bca1cfa62bc1fc74ef68d373d632f1e6778e9e"
+      "sha256": "a192e96c56a11d99f4d7e088fe10af55929f2bad6ca351dcd4226440b3e21b36"
     },
     {
       "file": "js/nethack/bindings/wizard.js",
