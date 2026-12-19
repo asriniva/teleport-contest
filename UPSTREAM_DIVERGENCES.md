@@ -1,5 +1,39 @@
 ## Active Phase II profile and validation
 
+### Restore the shared header property definition on game relaunch
+
+Workspace js/nethack/monster-creation.js reads a layout value into a
+local variable after checking inherited properties. This reuses the
+Phase I header descriptor while retaining the existing Object.keys
+iteration, live alias checks and late prototype attachment. A paired
+probe matched 62,832 own properties and the prototypes across 120
+Base and Quendor contexts. No intended behavior change, C edits,
+new dependencies, build changes, launch defaults or format changes.
+
+The workspace test scripts/test-native-connected-monsters.mjs now
+checks reads and writes on a real partial HACK hero in an isolated
+binding. Removing a type flag from the complete native hero did not
+install the legacy guard on either the parent or candidate. The test
+also observes stackSave on transport, which the native movement entry
+uses, and compares the turn loop's movemon with the installed native
+lifecycle function. The separate public wrapper check remains. The
+connected monster test passed through move 85.
+
+With a 768 MiB Node heap in a 1 GiB Linux worker, two 72-command routes
+matched caedde51 on main route observation digests. Each checked 24
+detours with counted Undo, cancellation and Redo, and 36 export, close
+and fresh import cycles including save equality and empty history.
+Base took 47.5 versus 46.2 seconds and Quendor 48.3 versus 47.1.
+No performance gain is established. Six Darwin C traces from the
+inherited contest-patched recorder, separate from pristine 16ff59115,
+matched 1,606 observations with 74 fresh imports. The HACK reuse,
+monster creation, monster hooks, command retry, Undo, LiveSnap and
+four example segments passed.
+
+The local scored reduction is 68 weighted bytes. Public 1f595521
+still shows 84.63 versus 92.23 on bbab9a3c, Undo 33/64 versus 43/64,
+and LiveSnap 140/161. The hidden regression remains unresolved.
+
 ### Reuse the measured glyph reader for remembered map redraws
 
 Workspace js/nethack/bindings/display.js now walks consecutive struct rm

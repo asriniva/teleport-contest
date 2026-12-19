@@ -14,6 +14,7 @@ import {enableMonsterLifecycle} from '../js/nethack/monster-lifecycle.js';
 import {nativeStateFor} from '../js/nethack/native/state-bridge.js';
 import {callBotl} from '../js/nethack/bindings/botl.js';
 import {eatContext} from '../js/nethack/bindings/eat.js';
+import {createHackEnvironment} from '../js/nethack/bindings/hack.js';
 import {callVision} from '../js/nethack/bindings/vision.js';
 import {C,withCEnvironment} from '../js/c-runtime/context.js';
 const reference='.cache/full-original-c-v1';
@@ -228,9 +229,15 @@ withCEnvironment(petMarker,()=>{
 assert.equal(environment.transport.scoped(()=>hero),hero,'canonical records remain synchronous values across legacy scopes');
 assert.equal(hero.table,undefined,'legacy table probes observe ordinary missing JS properties on complete records');
 assert.equal(hero.then,undefined,'complete records are not promises');
-owner.completeRecordTypes.delete('struct you');
-try{assert.throws(()=>hero.table,/Unknown HACK record field/,'partial legacy projections retain their unknown-field guard');}
-finally{owner.completeRecordTypes.add('struct you');}
+// A complete native record has no legacy guard to toggle. Exercise a partial
+// HACK projection with its own module and storage, leaving the live hero intact.
+{
+    const heap=new Uint8Array(65536);
+    const hack=createHackEnvironment({moduleKey:{},heap:()=>heap,inRoomsBuffer:()=>32},layouts.hack);
+    const partial=hack.view('you',128);
+    assert.throws(()=>partial.table,/Unknown HACK record field you\.table/);
+    assert.throws(()=>{partial.table=1;},/Unknown HACK record field you\.table/);
+}
 const turn=environment.state('game-startup-context');
 const savedNativeTurn=turn.nativeTurn,dispatchMarker={nativeLinkerCaller:true};
 turn.nativeTurn=fn=>{assert.equal(C,dispatchMarker,'published native calls do not switch the caller environment');return savedNativeTurn(fn);};
@@ -241,13 +248,13 @@ try{withCEnvironment(dispatchMarker,()=>{
 });}finally{turn.nativeTurn=savedNativeTurn;}
 assert.equal(environment.services.m_move.nativeEntry,owner.functions.get('m_move'));
 for(const name of ['domove','lookaround','test_move','money_cnt'])assert.ok(environment.services[name].nativeEntry===owner.functions.get(name),name+' is published as direct native movement');
-const movementMarker={nativeMovementCaller:true},priorStackSave=environment.services.stackSave;let movementStackChecks=0;
-try{environment.services.stackSave=()=>{assert.equal(C,movementMarker,'published native movement retains the caller environment');movementStackChecks++;return priorStackSave();};withCEnvironment(movementMarker,()=>assert.equal(environment.services.money_cnt(0),0n));assert.ok(movementStackChecks>0);}
-finally{environment.services.stackSave=priorStackSave;}
+const movementMarker={nativeMovementCaller:true},priorStackSave=environment.transport.stackSave;let movementStackChecks=0;
+try{environment.transport.stackSave=()=>{assert.equal(C,movementMarker,'published native movement retains the caller environment');movementStackChecks++;return priorStackSave();};withCEnvironment(movementMarker,()=>assert.equal(environment.services.money_cnt(0),0n));assert.ok(movementStackChecks>0);}
+finally{environment.transport.stackSave=priorStackSave;}
 
 assert.equal(environment.services.movemon.nativeEntry,owner.functions.get('movemon'));
 assert.equal(turn.u,hero,'turn loop consumes the canonical hero');
-assert.equal(turn.movemon,owner.functions.get('movemon'),'turn dependencies call the native engine directly');
+assert.equal(turn.movemon,lifecycle.context.nativeLifecycle.movemon,'turn dependencies call the native engine directly');
 assert.equal(environment.services.moveloop_core.nativeEntry,owner.functions.get('moveloop_core'));
 assert.equal(turn.u.uprops[1],owner.records.get('struct prop:'+turn.u.uprops[1].address));
 const temporaryCount=environment.memory.live.size,scopeMarker={nativeTurnCaller:true};
