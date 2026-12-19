@@ -10,8 +10,8 @@
   },
   "jsonSources": 121,
   "coreJsonSources": 112,
-  "inlineTableDeclarations": 138,
-  "inlineTableFiles": 99,
+  "inlineTableDeclarations": 139,
+  "inlineTableFiles": 100,
   "adapterFiles": 130,
   "sharedAliasSource": {
     "file": "js/nethack/declarations.js",
@@ -625,6 +625,11 @@
     }
   ],
   "inlineTables": [
+    {
+      "file": "js/c-runtime/context.js",
+      "line": 48,
+      "name": "fields"
+    },
     {
       "file": "js/c-runtime/memory.js",
       "line": 4,
@@ -1411,7 +1416,7 @@
     },
     {
       "file": "js/nethack/bindings/dothrow.js",
-      "sha256": "15379334530d287c1690b41e51dad907a4d44456bf2921b6bae46f5ad1541f50"
+      "sha256": "3e7881d4641b99a55aeb3440d5219855e3aee6d468b1bc8d359a61b7fadfa897"
     },
     {
       "file": "js/nethack/bindings/drawing.js",
@@ -1487,7 +1492,7 @@
     },
     {
       "file": "js/nethack/bindings/invent.js",
-      "sha256": "4d208b2f2400b7fa6f7417ee30ec43a7da1d179c02c6c6c8653315883b578dee"
+      "sha256": "119443073653bcf318bebe70407113675a3a2cb9c96eb5e8229175216cf74ab9"
     },
     {
       "file": "js/nethack/bindings/ioctl.js",
@@ -1619,7 +1624,7 @@
     },
     {
       "file": "js/nethack/bindings/pickup.js",
-      "sha256": "8ae446ae45f05339adf7552a083d68586c98f6e7534b963a45c0ef684697d112"
+      "sha256": "fab6254992db1312678cb903984a1b83b6583f3f922259c156824ecccde4c612"
     },
     {
       "file": "js/nethack/bindings/pline.js",
@@ -1699,7 +1704,7 @@
     },
     {
       "file": "js/nethack/bindings/shk.js",
-      "sha256": "a297a548c48bec8df3626b6cc63eeaf80e1223bdded265d4a76eec2e2f6c9bd4"
+      "sha256": "1e48875741f88aa871b51c279c3e4cfc6aaae3a01a034f11506bc4f42d5f5a28"
     },
     {
       "file": "js/nethack/bindings/shknam.js",

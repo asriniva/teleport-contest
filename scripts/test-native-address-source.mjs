@@ -1,3 +1,4 @@
+import {addressSource, compiledPorts} from './address-source.mjs';
 // Invert the lowering at AST level and compare every source policy node.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -17,12 +18,23 @@ const scalarCells=[
 function clean(v){if(Array.isArray(v))return v.map(clean);if(!v||typeof v!=='object')return v;return Object.fromEntries(Object.entries(v).filter(([k])=>!['start','end','raw'].includes(k)).map(([k,x])=>[k,clean(x)]));}
 let functions=0,operations=0,nativeValueAllocations=0,nativeRngCallers=0,cellOperations=0;
 for(const[name,{schema}]of Object.entries(ports)){
- const old=parse(fs.readFileSync('js/ported/'+name+'.js','utf8'),{ecmaVersion:'latest',sourceType:'module'});
+ if(compiledPorts.has(name)){
+  const original=await import(pathToFileURL(addressSource(name)));
+  const {default:runtime}=await import('../js/ported/'+name+'.js');
+  assert.deepEqual(Object.keys(runtime),Object.keys(original),name+' public members');
+  for(const [key,value] of Object.entries(original)){
+   if(typeof value==='function'){
+    assert.equal(typeof runtime[key],'function');
+    assert.equal(runtime[key].length,value.length,name+'.'+key);
+   }else assert.deepEqual(runtime[key],value);
+  }
+ }
+ const old=parse(fs.readFileSync(addressSource(name),'utf8'),{ecmaVersion:'latest',sourceType:'module'});
  const next=parse(fs.readFileSync('js/nethack/native/address/'+name+'.js','utf8'),{ecmaVersion:'latest',sourceType:'module'});
  const factory=next.body.find(n=>n.type==='ExportNamedDeclaration').declaration;
  const imports=next.body.filter(n=>n.type==='ImportDeclaration');
  for(const path of ['./container.js','./here-actions.js']){
-  const helper=old.body.find(n=>n.type==='ImportDeclaration'&&n.source.value===path);
+  const helper=old.body.find(n=>n.type==='ImportDeclaration'&&n.source.value===(compiledPorts.has(name) ? "../../js/ported/"+path.slice(2) : path));
   if(!helper)continue;
   const binding=imports.pop();
   assert.equal(binding.source.value,'../../../ported/'+path.slice(2));

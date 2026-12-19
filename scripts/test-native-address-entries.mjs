@@ -1,3 +1,4 @@
+import {addressSource} from './address-source.mjs';
 import {parseCPrototype} from '../js/c-runtime/prototypes.js';
 // All generated entry signatures/plans plus observed actual MAIN execution.
 import fs from 'node:fs';import assert from 'node:assert/strict';import {parse} from 'acorn';
@@ -16,13 +17,13 @@ eq(publicEntry.nativeValuesEntry.nativeExecutionState.scope,undefined,'permanent
 let readyOwners=0;
 for(const [port,{schema}]of Object.entries(ports)){
  const sourceTypes=JSON.parse(fs.readFileSync('nethack-c/wasm/tu-fragments/'+port+'-schema.json')).functionTypes;
- const source=fs.readFileSync('js/ported/'+port+'.js','utf8'),ast=parse(source,{ecmaVersion:'latest',sourceType:'module'}),functions=ast.body.filter(n=>n.type==='ExportNamedDeclaration'&&n.declaration?.type==='FunctionDeclaration'&&!/StaticInitializers$/.test(n.declaration.id.name)).map(n=>n.declaration);
+ const source=fs.readFileSync(addressSource(port),'utf8'),ast=parse(source,{ecmaVersion:'latest',sourceType:'module'}),functions=ast.body.filter(n=>n.type==='ExportNamedDeclaration'&&n.declaration?.type==='FunctionDeclaration'&&!/StaticInitializers$/.test(n.declaration.id.name)).map(n=>n.declaration);
  let actual;for(const fn of Object.values(env.start(port).namespace)){if(fn?.nativeValuesEntry?.nativeExecutionState?.ready){actual=fn.nativeValuesEntry.nativeExecutionState;break;}}if(actual)readyOwners++;
  const primary=env.start(port).environment,scope={services:primary},localOwner={depth:1};
  for(const fn of functions){
-  const name=fn.id.name;if(fn.params.some(p=>p.type!=='Identifier')||schema.functionTypes?.[name]?.includes('...'))continue;
-  // Command helpers also take JS continuation state outside the C ABI.
-  const params=port==='cmd'?schema.sourceParameters[name]:fn.params;
+  const name=fn.id.name;const prototype=schema.functionTypes?.[name]??sourceTypes[name];
+  if(prototype.includes('...'))continue;
+  const params=parseCPrototype(prototype).parameters;
   const argumentsIn=params.map((_,i)=>i%2?{address:i+17}:i+17),expected=argumentsIn.map(v=>v?.address??v),events=[];
   const context=actual?.context??{ptr:v=>Number(v),i64:v=>BigInt.asIntN(64,BigInt(v)),u64:v=>BigInt.asUintN(64,BigInt(v))};
   if(port==='cmd'||port==='sp_lev')for(let i=0;i<expected.length;i++){const t=schema.sourceParameters[name][i].canonical;expected[i]=context[t==='long'?'i64':t==='unsigned long'?'u64':'ptr'](expected[i]);}

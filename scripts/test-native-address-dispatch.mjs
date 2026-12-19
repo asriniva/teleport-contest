@@ -1,11 +1,33 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createStandaloneEnvironment} from '../js/nethack/environment.js';
-import {C,withCEnvironment} from '../js/c-runtime/context.js';
+import {C,withCEnvironment,bindAddress} from '../js/c-runtime/context.js';
 import {createJsRuntime,CPanic} from '../js/nethack/runtime.js';
 import {nativeStateFor} from '../js/nethack/native/state-bridge.js';
 // Retained runtime dependencies must work from a native closure with no C
 // context, and must not borrow another game's active context.
+// Portable address kernels capture their helpers before the first game starts.
+// Enter a second owner from a read and verify that the next write uses the first.
+{
+ const kernel=bindAddress(context=>{
+  const read=context.nativeFields.readers[0],write=context.nativeFields.writers[0];
+  const scalar=context.readInt32At;
+  return context.nativeAddressNamespaceReady({
+   copy(at){write(at, read(at)+scalar(at));}
+  },context);
+ });
+ const writes=[];
+ function game(value,enter){
+  return {value,readInt32At(at){return this.value+at;},nativeFields:{
+   readers:[at=>{enter?.();return value*at;}],
+   writers:[(at,n)=>writes.push([value,at,n])]
+  }};
+ }
+ const second=game(2),first=game(1,()=>withCEnvironment(second,kernel.copy,4));
+ withCEnvironment(first,kernel.copy,3);
+ assert.deepEqual(writes,[[2,4,14],[1,3,7]]);
+ assert.equal(C,undefined);
+}
 const runtime=createJsRuntime({initialBytes:1024,maximumBytes:2048});
 const own=runtime.services.alloc(13);runtime.memory.bounds(own,16);
 assert.equal(C,undefined);
