@@ -1,5 +1,13 @@
 ## Active Phase II profile and validation
 
+### Defer the startup glyph rebuild during LiveSnap import
+
+In js/nethack/options.js the options binding skips reset_glyphmap only while restoringConfig is set during import. installLivesnapCore in js/nethack/livesnap-import.js still rebuilds after installing the saved hero and level. Ordinary initialization and later changes continue calling the display implementation. The Phase II configuration capture now lives in captureConfig with the same initial values and menu closures. This avoids constructing a temporary glyph map on import and on Undo paths which restart from a save. The change depends on keeping the final rebuild before play resumes. It does not prevent level creation or Lua calls from invalidating checkpoints.
+
+Command retry, Undo, LiveSnap, menu options, symbol options and all four worked segments passed. Custom RGB, Unicode and named symbols survived conflicting startup settings. Six Darwin recordings from the inherited contest patches at f08b2abe3 (pristine upstream 16ff591) matched 1,606 observations including RNG and animation through 74 fresh imports. There were also 60 alternative branches and 84 save comparisons after checking and normalizing conduct. Two runs of ten Base trips through two levels on each of dcef8bed and this revision gave the same observation digest with 250 moves retained. Timings varied and one run had a large clock jump. No end-to-end speed gain is established.
+
+Weighted additions against 87baf07 fall by 32 to 748,558. Full credit requires 262,144 or fewer. The latest public result checked was e41dbf49 with 84.87 correctness and 38.42 delta. Undo recovered one case from 1f595521 to 34/64 and LiveSnap held at 140/161. Both remain below bbab9a3c with 43 and 144 passes respectively. The public totals do not isolate failed checks or judge timings.
+
 ### Distinguish special command bindings when restoring a private Undo checkpoint
 
 Workspace js/nethack/livesnap-options.js now compares command pointers by exact byte offset from extcmdlist. The private JSON check uses null for an empty slot and true for the separate restonspace command. Previously subtracting the base, dividing by the entry size and adding two made two stale addresses before the table compare equal to those slots. A mismatch rejects that checkpoint and uses the existing replay fallback. Public LiveSnap, C sources, build settings, dependencies, terminal capture, storage and gameplay defaults are unchanged. The test game's private binding string grew from 1,534 to 1,800 characters, included in the existing checkpoint budget.
