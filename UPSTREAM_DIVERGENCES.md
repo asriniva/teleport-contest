@@ -1,5 +1,13 @@
 ## Active Phase II profile and validation
 
+### Track only active JSON ancestors during extension state writes
+
+In this workspace, `js/nethack/extension-state.js` now pops completed branches up to the JSON replacer's holder and checks the current path length plus four instead of allocating a depth WeakMap per composite write. Serialization and validation share the same 256-level guard. Long strings use code-point iteration with the same early stop after 1,048,576 points. This reduces temporary state during callback reconstruction on Undo branches and Redo. The first reconstruction still replays the callback prefix. No change to stored data, default settings, C code, dependencies, or build flags. The recorder uses inherited contest patches at f08b2abe3, distinct from pristine 16ff591.
+
+Added a shared sibling and toJSON regression in `scripts/test-phase2-extensions.mjs`. All 334 local traversal comparisons matched, and the isolated 85,000 nested writes took 72 ms versus 80–82 ms previously. Extension tests passed including emoji and a lone surrogate. Extension relaunch, command retry, extension map, Undo, LiveSnap and the public example passed in this pass. The Unicode loop simplification landed during the suite run, and the dedicated extension suite was rerun afterward. Six recorder traces matched across 1,606 observations and 74 fresh imports. Base and Quendor matched the prior replay hashes on six workloads each. Normalized extension state size fell from 12,440 to 12,387 bytes.
+
+The last public result checked was 1f595521 at 84.63 correctness and 38.42 delta. Undo fell to 33/64 from 34/64 at 8a976ec0 and 43/64 at bbab9a3c. LiveSnap was 140/161 versus 144/161 at bbab9a3c, where correctness was 92.23. Hidden case causes, judge timings and any public improvement remain unverified.
+
 ### Restore the shared header property definition on game relaunch
 
 Workspace js/nethack/monster-creation.js reads a layout value into a

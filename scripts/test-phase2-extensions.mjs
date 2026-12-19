@@ -642,6 +642,9 @@ for(const request of ['node:fs','../escape.mjs','./absent.mjs']){
     let nested = 1;
     const wrap = child => ({ get next() { return child; } });
     for (let i = 0; i < 251; i++) nested = wrap(nested);
+    const shared = [{x: 1}];
+    state.set('siblings', {deep: [[shared]], shared, alias: {toJSON: () => shared}});
+    assert.deepEqual(state.get('siblings'), {deep: [[[{x: 1}]]], shared, alias: shared});
     state.set('depth', nested);
     const boundary = state.get('depth');
     assert.throws(() => state.set('depth', wrap(nested)), TypeError);
