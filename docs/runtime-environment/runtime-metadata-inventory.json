@@ -1388,7 +1388,7 @@
     },
     {
       "file": "js/nethack/bindings/display.js",
-      "sha256": "dd207872a3a48497720d1ae5af854235ac014a058c24f76ba9d6a7419d0ab983"
+      "sha256": "fb9e0bc605951c1836ede1ea64b94a10f2afe3e643dd54e86fb3c0f14a907d3d"
     },
     {
       "file": "js/nethack/bindings/do.js",
@@ -1424,7 +1424,7 @@
     },
     {
       "file": "js/nethack/bindings/dungeon.js",
-      "sha256": "4df5e3cc5624ea6084493c3aff1bdd87027bb1bf34b2c2d995bd4511a64f4f19"
+      "sha256": "2ad29954cca0f205076610b9df089e53df570d9cc80ec669b45fb700066dbaa9"
     },
     {
       "file": "js/nethack/bindings/earlyarg.js",

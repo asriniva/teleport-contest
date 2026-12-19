@@ -3,10 +3,10 @@ from pathlib import Path
 from test_module_imports import rebase_test_module
 import hashlib,json,subprocess
 r=Path(__file__).resolve().parents[1];w=r/'.cache/dungeon-first-pass/wrong-code';w.mkdir(exist_ok=True,parents=True)
-paths=[r/'nethack-c/upstream/src/dungeon.c',r/'.cache/wasm64-build/tree/src/dungeon.c',r/'.cache/dungeon-first-pass/dungeon-reference.wasm',r/'js/ported/dungeon.js']
+paths=[r/'nethack-c/upstream/src/dungeon.c',r/'.cache/wasm64-build/tree/src/dungeon.c',r/'.cache/dungeon-first-pass/dungeon-reference.wasm',r/'js/nethack/native/address/dungeon.js']
 sha=lambda p:hashlib.sha256(p.read_bytes()).hexdigest();before={str(p):sha(p)for p in paths}
-s=paths[-1].read_text();start=s.index('export function pick_level(');end=s.index('\nexport function ',start+1);block=s[start:end];assert block.count('return i;')==1;wrong=s[:start]+block.replace('return i;','return C.i16(i+1);')+s[end:];assert wrong!=s
-(w/'dungeon.js').write_text(rebase_test_module(wrong,r/'js/ported/dungeon.js'));(w/'dungeon-runtime.js').write_text(rebase_test_module((r/'js/nethack/bindings/dungeon.js').read_text(),r/'js/nethack/bindings/dungeon.js',{(r/'js/ported/dungeon.js').resolve():(w/'dungeon.js').as_uri()}))
+s=paths[-1].read_text();start=s.index('function pick_level(');end=s.index('\nfunction ',start+1);block=s[start:end];assert block.count('return i;')==1;wrong=s[:start]+block.replace('return i;','return C.i16(i+1);')+s[end:];assert wrong!=s
+(w/'dungeon.js').write_text(rebase_test_module(wrong,r/'js/nethack/native/address/dungeon.js'));(w/'dungeon-runtime.js').write_text(rebase_test_module((r/'js/nethack/bindings/dungeon.js').read_text(),r/'js/nethack/bindings/dungeon.js',{(r/'js/nethack/native/address/dungeon.js').resolve():(w/'dungeon.js').as_uri()}))
 focus="""import assert from 'node:assert/strict';
 import refFactory from REF;
 import hybridFactory from HYBRID;

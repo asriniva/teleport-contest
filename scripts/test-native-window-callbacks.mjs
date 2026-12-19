@@ -86,7 +86,7 @@ const changed=structuredClone(schema);changed.callbackCalls[3].types[0]='long';
 assert.throws(()=>connectNativeDisplayWindows(environment,services,changed),/Review native display window ABI 3/);checks++;
 // Guard every compiler call site against its actual source field, rather than
 // inferring the field from a signature shared by several callbacks.
-for(const source of ['js/ported/display.js','js/nethack/native/address/display.js']){
+for(const source of ['src/ported/display.js','js/nethack/native/address/display.js']){
  const ast=parse(fs.readFileSync(source,'utf8'),{ecmaVersion:'latest',sourceType:'module'}),seen=new Set();
  function visit(n){if(!n||typeof n!=='object')return;if(Array.isArray(n)){n.forEach(visit);return;}
   if(n.type==='CallExpression'&&n.callee.object?.name==='C'&&n.callee.property?.name==='indirect'){
@@ -106,7 +106,7 @@ for(const [site,name]of dungeonWindowFields.entries()){
  assert.equal(dungeonServices['indirect'+site](functions.functionPointer(fn,sig),...args),67);checks++;
 }
 const dungeonFields=Object.entries(dungeonSchema.schema).flatMap(([kind,row])=>row.fields.map(f=>({kind,field:f.name})));
-for(const source of ['js/ported/dungeon.js','js/nethack/native/address/dungeon.js']){
+for(const source of ['src/ported/dungeon.js','js/nethack/native/address/dungeon.js']){
  const ast=parse(fs.readFileSync(source,'utf8'),{ecmaVersion:'latest',sourceType:'module'}),seen=new Set();
  function visit(n){if(!n||typeof n!=='object')return;if(Array.isArray(n)){n.forEach(visit);return;}
   if(n.type==='CallExpression'&&n.callee.object?.name==='C'&&n.callee.property?.name==='indirect'){
