@@ -1,5 +1,13 @@
 ## Active Phase II profile and validation
 
+### Reuse query records when matching shifted Undo scans
+
+In workspace js/nethack/extension-callback-history.js, shareScan indexes the sample backwards on the eighth miss by writing a scratch position on each private query record. This replaces a temporary Map per comparison. Only an identical record in the current sample can supply an offset, since an absent query can retain an older position. Repeated queries still resolve to the first occurrence. The position can survive for the lifetime of the record and adds a field to indexed records. Playback ignores it. The four MiB accounting, native fallback, public saves, inherited contest patches and pristine C source are unchanged.
+
+A local interleaved comparison against 087fedc6 recorded 480 changing full-map scans per run with three different patterns of repeated coordinates, insertions and omissions. Every query replayed and the final charge stayed at 2,165,608 bytes. Scan recording consumed 198–237 ms CPU before and 111–121 ms after. All 48 Quendor batches of 64 commands with full history matched the observation digest including RNG and animation. Forward times for twelve batches overlapped at 3.252–3.257 seconds before and 3.217–3.272 seconds after. No whole-game speed gain is established. Fifty Quendor cycles with history limit one preserved cancellation screens and saves through Undo and Redo.
+
+The extension, extension relaunch, extension map, Undo, command retry and LiveSnap suites and the worked example passed. Weighted additions against 87baf07 fall by 32 to 748,526, above the 262,144 allowance. The public result checked was e41dbf49 at 84.87 correctness and 38.42 delta with Undo 34/64 and LiveSnap 140/161. This remains below bbab9a3c at 92.23 with 43 and 144 passes. The public data does not identify failed cases or separate performance points.
+
 ### Defer the startup glyph rebuild during LiveSnap import
 
 In js/nethack/options.js the options binding skips reset_glyphmap only while restoringConfig is set during import. installLivesnapCore in js/nethack/livesnap-import.js still rebuilds after installing the saved hero and level. Ordinary initialization and later changes continue calling the display implementation. The Phase II configuration capture now lives in captureConfig with the same initial values and menu closures. This avoids constructing a temporary glyph map on import and on Undo paths which restart from a save. The change depends on keeping the final rebuild before play resumes. It does not prevent level creation or Lua calls from invalidating checkpoints.
