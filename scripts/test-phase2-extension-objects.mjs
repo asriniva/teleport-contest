@@ -38,7 +38,8 @@ for(const [from,to,error] of [
         ["type: 'claw', dice: 4", fields + ", dice: 4", /Invalid monster attack type or damage/]),
     ["resistances: ['poison', 'sleep', 'stone']","resistances: null",/Invalid monster resistance list/],
     ["resistances: ['poison', 'sleep', 'stone']","resistances: ['fire', , 'cold']",/Invalid extension type value/],
-    ["color: 'black'","color: '7garbage'",/Invalid monster color/],
+    ...['7garbage','turquoise','transparent','NO-color'].map(color=>
+        ["color: 'black'",`color: '${color}'`,/Invalid monster color/]),
 ]){
     const config=structuredClone(saved.config), module=config.jsModules[0];
     module.files[module.entry]=module.files[module.entry].replace(from,to);

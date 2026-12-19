@@ -3385,6 +3385,12 @@ for (const damage of [
         Object.assign(record.game.parts[levelId].extensions[namespace].descriptions[0],edit);
         assert.throws(()=>validateLivesnap(record), /Invalid map description text|Invalid map glyph|Unknown map symbol/);
     }
+    for(const color of ['not-a-color','4','red\0extra','blacK']){
+        const record=structuredClone(quendor);
+        record.game.parts[levelId].extensions[namespace].descriptions[0].color=color;
+        assert.throws(()=>validateLivesnap(record), /Invalid map color/);
+        await assert.rejects(importLivesnap(record), /Invalid map color/);
+    }
     const badMap = structuredClone(quendor), module = badMap.config.jsModules[0];
     module.files[module.entry] = "throw Error('Module evaluated before map validation');";
     badMap.game.parts[levelId].extensions[namespace].descriptions[0].glyph = 'S_no_such_symbol';

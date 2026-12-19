@@ -1,5 +1,42 @@
 ## Active Phase II profile and validation
 
+### Validate map colors before installing LiveSnap levels
+
+Workspace js/nethack/map-descriptions.js builds one lookup from the
+existing js/ported/coloratt.js names and aliases and the LiveSnap color
+registry's C tokens. It accepts ASCII letters and ignores case, spaces,
+hyphens and underscores as match_str2clr does for names. Numeric and
+non-ASCII spellings are excluded. validateLivesnap previously accepted
+an unknown color that importLivesnap rejected during installation.
+validateDescription now checks colors with text and glyphs. The same
+lookup handles edits, comparisons and drawing without a per-game alias
+map or native literal allocations. Imports and permutations retain alias
+spelling. js/nethack/livesnap-validation.js checks all present description
+fields for null or undefined before checking values. js/nethack/extension-types.js
+uses the same lookup for monsters and still excludes no color and its
+aliases. This assumes the pinned color catalogue. No C, dependency,
+build, defaults, terminal transport, RNG or wire format changes.
+
+scripts/test-phase2-command-retry.mjs compared 26 names and aliases
+in two spellings each against the translated game parser. LiveSnap
+and extension object tests add invalid names, numeric input and aliases
+for no color. Command retry, LiveSnap, symbol options, extension objects,
+extension map, extension relaunch, Undo and all four unscored examples
+passed. The final null check consolidation was retested with command
+retry, extension map and LiveSnap. Six new Darwin recordings matched
+1,606 observations including ordered RNG, screens and animation through
+74 fresh imports with counted Undo and Redo checks. These use inherited
+contest patches on f08b2abe3, separate from pristine 16ff591.
+Base and Quendor matched cabfecaf at five search endpoints and full
+exports per game after 90-move redraw and search cycles. Each rewind
+and Redo matched the original boundary. Timing was disrupted by pauses.
+No speed improvement or private score change is established.
+
+Public 8a976ec0 rose from 81.83 to 84.60, still below 92.23 at bbab9a3c.
+Undo rose from 32 to 34 of 64 and LiveSnap from 139 to 140 of 161.
+Extensions fell from 58 to 57 of 62. These results predate this change,
+b501c111 and cabfecaf. The individual private failures remain unknown.
+
 ### Reuse the service setter when Undo or LiveSnap starts another game
 
 Workspace js/c-runtime/linker.js removes the per-symbol install closure.

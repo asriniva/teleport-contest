@@ -6,7 +6,8 @@ import {tele_trap} from '../js/ported/teleport.js';
 import {nativeStateFor} from '../js/nethack/native/state-bridge.js';
 import {isaac64_reseed} from '../js/isaac64.js';
 import {captureCommand} from '../js/nethack/command-checkpoint.js';
-import {captureMapDescriptions, forgetMapDescriptions, getMapDescription, setMapDescription} from '../js/nethack/map-descriptions.js';
+import {colornames} from '../js/ported/coloratt.js';
+import {namedMapColor, captureMapDescriptions, forgetMapDescriptions, getMapDescription, setMapDescription} from '../js/nethack/map-descriptions.js';
 import {exportLivesnap} from '../js/nethack/livesnap-export.js';
 import {restoreLivesnap,validateLivesnap} from '../js/nethack/livesnap-import.js';
 import {captureUtf8Shadow,readHistory} from '../js/nethack/livesnap-presentation.js';
@@ -324,6 +325,13 @@ assert.ok(beforeEating());
 assert.equal(readHistory(env).lastCannibalismCheckMove,undefined);
 assert.equal(checkHuman(),1);
 assert.ok(beforeEating());
+// Color aliases must resolve identically before and after game initialization.
+for (const {name} of colornames) if (name) {
+    for (const spelling of [name, name.toUpperCase().split('').join('_- ')]) {
+        const expected = env.resolve('match_str2clr')(env.services.literal(spelling), 1);
+        assert.equal(namedMapColor(spelling)?.cIndex, expected, spelling);
+    }
+}
 const unmarked = captureMapDescriptions(env);
 assert.throws(()=>setMapDescription(env,{x:2,y:3,text:'First landmark',color:'red\0extra'}),/Invalid map color/);
 setMapDescription(env,{x:2,y:3,text:'First landmark'});

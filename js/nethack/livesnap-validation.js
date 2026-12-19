@@ -39,9 +39,7 @@ function validateMapDescriptions(data) {
     let previous = -1;
     for (const row of data.descriptions) {
         check(closed(row, ['position','text'], ['glyph','color']) &&
-            onMap(row.position) &&
-            (!own(row, 'glyph') || row.glyph != null) &&
-            (!own(row, 'color') || typeof row.color === 'string'), 'map description row');
+            onMap(row.position) && Object.values(row).every(v=>v!=null), 'map description row');
         validateDescription(row);
         const [x,y] = row.position, index = y * 80 + x;
         check(index > previous, 'map description position or order');
