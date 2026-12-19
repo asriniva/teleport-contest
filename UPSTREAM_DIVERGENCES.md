@@ -1,5 +1,46 @@
 ## Active Phase II profile and validation
 
+### Remember separate message dismissals during Undo replay
+
+Workspace phase2-adapter.mjs now groups queued ordinary tty message
+previews by the first command key and their position in the pending
+queue for both Base and extension games. This lets the player read
+the first arrival message with Space and dismiss later ones with
+Escape without forcing the same replay on each subsequent trip.
+The pending entry stores one group. Inventory and menu hints remain
+separate, disclosure answers stay outside the menu group, and the
+actual response still replaces the prediction or triggers retry.
+Message mismatches in module games can use the existing command retry
+or portable prompt verification. Hints affect speculative work only.
+No changes to C, build, dependencies, default profile, input encoding,
+terminal rendering, serialization or history retention.
+
+Undo, LiveSnap, command retry, endgame stash, extension relaunch and
+the four unscored example segments passed. Against 1f595521 the Linux
+Quendor route matched all 2,056 step observations including detours
+and 40 rewinds and the sampled save digest with conduct checked
+separately. Elapsed time was about 56 versus 42 seconds and peak RSS
+1012328 versus 1005988 KiB in a 1 GiB worker. Timing varied under
+concurrent load. A separate 2,057-input run that changed a predicted
+Escape to Enter also matched observations and saves. These checks
+do not establish the same speedup for other routes. Generating fresh
+levels still invalidates native checkpoints when Lua runs room code.
+
+Of 32 inherited contest-patched Darwin C recordings, separate from
+pristine upstream, 29 matched 6,187 observations, 681,520 ordered RNG
+calls and 1,248 animation frames directly. Three showed /dev/random
+on the version screen where the Linux profile shows /dev/urandom.
+All three matched with a test-only device override, one also requiring
+the original Darwin configfile_path for option help. Neither override
+is in the submitted code. Public 8a976ec0 still shows 84.60 versus
+92.23 on bbab9a3c, Undo 34/64 versus 43/64 and LiveSnap 140/161.
+Extensions fell from 58/62 on 0e8fef48 to 57/62. These scores predate
+the change and do not identify private failures.
+
+Instrumentation counted 34 restartNative calls including startup
+versus 36 on the parent. The same route required one discarded
+preview instead of three. Weighted delta falls by 65 bytes.
+
 ### Resolve native record arrays once for Undo and LiveSnap
 
 Workspace js/nethack/native/record-views.js selects the record reader
