@@ -1947,6 +1947,34 @@ for (const record of [baseRecord, quendor]) {
     } finally { await session.close(); }
 }
 
+// Partial Redo can return to different commands on either side of a level change.
+for (const record of [baseRecord, quendor]) {
+    const {session} = await importLivesnap(record, {...record.config, historyLimit:16});
+    try {
+        const before = await navigate(session,'\x12'.repeat(7));
+        let arrival = await navigate(session,'\x162\n');
+        while (arrival.phase === 'prompt') arrival = await session.step(' ');
+        assert.equal(arrival.phase,'command');
+        const early = await session.step('s');
+        const middle = await navigate(session,'\x12\x12s');
+        await navigate(session,'\x12'.repeat(9));
+        restored(await navigate(session,'14'+ctrlZ),before);
+        for (const [count,point] of [[2,early],[5,middle],[1,arrival]]) {
+            restored(await navigate(session,'#redo '+count+'\n'),point);
+            restored(await navigate(session,'#\x1b'),point);
+            restored(await navigate(session,count+ctrlZ),before);
+        }
+        restored(await navigate(session,'#redo 2\n'),early);
+        const branch = await session.step('s');
+        restored(await navigate(session,'#redo 99\n'),branch);
+        const save = await session.exportLivesnap();
+        assert.equal(save.game.parts.global.hero.conduct.reserved1,1);
+        restored(await navigate(session,'2'+ctrlZ),arrival);
+        restored(await navigate(session,'#redo 2\n'),branch);
+        assert.deepEqual(await session.exportLivesnap(),save);
+    } finally { await session.close(); }
+}
+
 // Repeated short branches can keep an older departure within the history window.
 {
     async function revisit(travel) {
