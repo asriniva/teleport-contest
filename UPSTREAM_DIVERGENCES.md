@@ -1,5 +1,49 @@
 ## Active Phase II profile and validation
 
+### Share LiveSnap field checks with extension loading and map edits
+
+Workspace js/nethack/extension-loader.js now owns the closed object
+check previously in livesnap-validation.js. Both that file and
+livesnap-import.js import it. In the same directory extensions.js uses
+it for module records and manifest fields. Wrong shapes, missing fields
+and unknown fields in parsed manifests now report invalid manifest
+fields without the individual key. Types, identities and branch rules
+are still checked separately. extension-permute.js shares the field
+check for animation options and iterates a dense copy of the order so
+a hole fails before the map is touched. extension-travel.js uses the
+LiveSnap onMap check for optional transfer coordinates. The accepted
+integer bounds remain x 1 through 79 and y 0 through 20. No change to
+the C source, build, dependencies, display transport or wire format.
+
+scripts/test-phase2-permutation-structures.mjs covers a missing first
+destination. Direct checks rejected each missing manifest field, extra
+fields, null and array manifests, malformed or out-of-range landing
+pairs and accepted the two opposite map corners and omitted landings.
+Six Darwin recordings from the inherited contest-patched f08b2abe3
+recorder, separate from pristine 16ff591, matched 1,606 observations
+including ordered RNG, screens and animation with 74 fresh imports
+and counted Undo and Redo checks at eligible boundaries.
+
+A local Linux VM with a 1 GiB limit and a 768 MiB Node heap matched
+2e442083 on both 120-command routes with 40 detour rewinds per game.
+The main route observation and export digests matched, with reserved1
+checked separately. Peak RSS rose from 952416 to 954276 KiB for Base
+and 982600 to 993124 KiB for Quendor. Under concurrent test load Base
+took about 61 seconds and Quendor 56. These synthetic runs do not
+establish a speedup or compliance with a 60 second replay deadline.
+A discarded experiment retaining temporary file creations still
+needed 35 launches on Quendor because Lua invalidated checkpoints.
+
+Public 8a976ec0 predates this work. Correctness was 84.60, below
+92.23 at bbab9a3c, with Undo 34/64 versus 43/64, LiveSnap 140/161
+and extensions 57/62, down from 58 at 0e8fef48. The public results
+do not identify the individual failures. Local weighted code delta
+falls by 368 bytes against 2e442083, still above full credit.
+
+Undo, LiveSnap, command retry, permutation structures, extension
+selection, extension relaunch, extension map and the four unscored
+example segments passed.
+
 ### Validate map colors before installing LiveSnap levels
 
 Workspace js/nethack/map-descriptions.js builds one lookup from the

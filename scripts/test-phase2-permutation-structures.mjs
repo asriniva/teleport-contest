@@ -68,6 +68,7 @@ for (const [kind,reason] of [['boulder','split_trap'],['pits','split_pit'],['wor
     const before = exportLivesnap(program,config);
     const frames = program.terminal.frames.length;
     if (kind === 'boulder') {
+        assert.throws(()=>permuteRectangles(env,[rect(19,3),rect(36,3)],[,1]),/Invalid rectangle permutation/);
         for (const malformed of [{'height width':1,x:19,y:5}, {height:1,'width x':1,y:5}])
             assert.throws(()=>permuteRectangles(env,[malformed],[1]),TypeError);
         for (const options of [false,1,[],{animationWeights:null},{animationWeights:0},{animationWeights:Array(1)},
