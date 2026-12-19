@@ -1,5 +1,34 @@
 ## Active Phase II profile and validation
 
+### Synchronize combat item consumption across native and portable hits
+
+In js/nethack/native/uhitm.js the workspace now uses the portable
+hmon_hitmon_misc_obj consume helper for three egg outcomes, cream pie
+or blinding venom, and acid venom. This closes a source mismatch with
+js/ported/uhitm.js while preserving the thrown free, wielded stack or
+single use and consumed weapon marker for integer quantities. Only
+that function was refreshed. There is no intended change to gameplay,
+C sources, dependencies, build, defaults, serialization or history.
+
+The native source check failed on uhitm before this edit and passes
+all 14 modules now, including 102 uhitm functions. A temporary harness
+matched 224 synthetic item cases against 85615860 for events, fields
+and consumption. Command retry, Undo, LiveSnap, monster and item hooks,
+shapeshifter explosions and all four example segments passed. Six
+inherited contest-patched Darwin C traces (separate from pristine
+16ff59115) matched 1,606 observations with 74 fresh imports. Those
+traces do not cover every combat path.
+
+Base and Quendor navigation with 40 rewinds each matched bbab9a3c
+on main route observations and sampled saves. Detour frames were
+excluded from the digest. One local 250-move history benchmark gave
+capture and undo-key p95 of 2.26 and 0.75 ms versus 2.31 and 0.81 ms
+on bbab9a3c. This does not establish judge performance. Public
+1f595521 scored 84.63 versus 92.23 on bbab9a3c. Undo fell to 33/64
+from 43/64 and from 34/64 on 8a976ec0. LiveSnap remained at 140/161
+and extensions recovered to 58/62 from 57/62 on 8a976ec0. Hidden
+failures remain unresolved. This edit saves 153 weighted bytes.
+
 ### Remember separate message dismissals during Undo replay
 
 Workspace phase2-adapter.mjs now groups queued ordinary tty message
