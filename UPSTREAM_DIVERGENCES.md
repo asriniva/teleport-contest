@@ -1,5 +1,52 @@
 ## Active Phase II profile and validation
 
+### Resolve native record arrays once for Undo and LiveSnap
+
+Workspace js/nethack/native/record-views.js selects the record reader
+when constructing an array whose elements are records. Indexing still
+resolves each address through the game-local record cache and checks
+for later field providers. This avoids parsing the type again on every
+map cell access. Nested arrays still use value and pointer elements
+still read the live address. Field setup uses the Phase I scalar type
+calculation. The descriptor receives the original declaration for its
+pointer spelling test because the trailing C field name cannot contain
+an asterisk. No changes to C, build, dependency, serialization, terminal
+or history policy. This does not prevent fresh Lua work from invalidating
+a checkpoint. A separate pointer cache removal trial slowed repeated
+monster pointer reads and was dropped.
+
+All 46,087 native record checks across 396 measured types passed.
+A separate two-element array for each type matched direct record
+identity and iteration. Native bridge, links, values, descriptor and
+typed state tests passed. A local repeated map column scan took
+129 and 157 ms versus 158 and 185 ms at 1f318c4c under concurrent
+load. These are isolated reads, not end-to-end timing guarantees.
+
+Six Darwin recordings made with the inherited contest patches on
+f08b2abe3, distinct from pristine 16ff591, matched 1,606 observations
+including ordered RNG, screens and animation through 74 fresh imports
+with counted navigation at eligible boundaries. All four unscored
+example segments passed.
+
+A network-disabled Linux VM ran Quendor on 1f318c4c, this revision
+twice, then 1f318c4c again, with 1 GiB per worker. All four 120-command
+runs matched the main route observations and exports with 40 rewinds
+and separate conduct checks. All four redraw tests matched five
+90-move endpoints and counted Undo and Redo observations. Forward
+p95 was 19.68, 15.22, 16.61 and 15.90 ms respectively. Peak RSS on
+the long route was higher in both candidate runs at 999220 and
+1009768 KiB versus 960936 and 972148 KiB. Concurrent testing affected
+timing and the long runs exceeded 60 seconds. No proven end-to-end
+speedup, memory improvement or private grade change.
+
+Public 8a976ec0 predates this work. Correctness at 84.60 was down
+from 92.23 at bbab9a3c, with Undo at 34/64 versus 43/64. LiveSnap
+was 140/161 and extensions fell from 58/62 at 0e8fef48 to 57/62.
+Individual failures are unknown. The local size reduction is 13
+weighted bytes against 1f318c4c, still above full credit.
+
+Undo, LiveSnap, command retry and extension relaunch suites passed.
+
 ### Share LiveSnap field checks with extension loading and map edits
 
 Workspace js/nethack/extension-loader.js now owns the closed object
