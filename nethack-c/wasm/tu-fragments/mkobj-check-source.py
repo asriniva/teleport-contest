@@ -1,7 +1,7 @@
 """MKOBJ configured-source/profile/ABI/data guard, not native equivalence proof."""
 from pathlib import Path
 import json,re,hashlib,subprocess,ast
-r=Path(__file__).resolve().parents[3];w=r/'.cache/mkobj-first-pass';j=json.load(open(r/'nethack-c/wasm/tu-fragments/mkobj-schema.json'));inv=json.load(open(r/'nethack-c/wasm/tu-fragments/mkobj-provenance.json'));profile=inv['productionProfile'];command=[arg.replace(inv['recordedRoot'],str(r))for arg in profile['command']];cwd=profile['cwd'].replace(inv['recordedRoot'],str(r));source=(r/'.cache/wasm64-build/tree/src/mkobj.c').read_text();js=(r/'js/ported/mkobj.js').read_text()
+r=Path(__file__).resolve().parents[3];w=r/'.cache/mkobj-first-pass';j=json.load(open(r/'nethack-c/wasm/tu-fragments/mkobj-schema.json'));inv=json.load(open(r/'nethack-c/wasm/tu-fragments/mkobj-provenance.json'));profile=inv['productionProfile'];command=[arg.replace(inv['recordedRoot'],str(r))for arg in profile['command']];cwd=profile['cwd'].replace(inv['recordedRoot'],str(r));source=(r/'.cache/wasm64-build/tree/src/mkobj.c').read_text();js=(r/'src/ported/mkobj.js').read_text()
 assert hashlib.sha256(source.encode()).hexdigest()==inv['sourceSHA256']
 assert (r/'nethack-c/upstream/src/mkobj.c').read_text()==source
 assert command[-1]=='mkobj.c'and Path(cwd)==r/'.cache/wasm64-build/tree/src'

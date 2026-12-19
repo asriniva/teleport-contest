@@ -9,7 +9,7 @@ import {readFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {withCEnvironment,C} from '../js/c-runtime/context.js';
-import * as core from '../js/ported/detect.js';
+import core from '../js/ported/detect.js';
 import {createDetectEnvironment} from '../js/nethack/bindings/detect.js';
 const dir=resolve(process.env.DETECT_PROBE_DIR??'.cache/tu-probes'),schema=JSON.parse(await readFile(new URL('../nethack-c/wasm/tu-fragments/detect-schema.json',import.meta.url),'utf8'));
 const factory=async mode=>(await loadFixture("detect",pathToFileURL(resolve(dir,'detect-'+mode+'.mjs')).href)).default;

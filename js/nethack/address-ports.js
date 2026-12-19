@@ -27,15 +27,15 @@ import display from '../ported/display.js';
 import {callDisplay,initializeDisplay} from './bindings/display.js';
 import dungeon from '../ported/dungeon.js';
 import {callDungeon} from './bindings/dungeon.js';
-import * as mkobj from '../ported/mkobj.js';
+import mkobj from '../ported/mkobj.js';
 import {createMkobjEnvironment} from './bindings/mkobj.js';
 import * as muse from '../ported/muse.js';
 import {createMuseEnvironment} from './bindings/muse.js';
 import * as pray from '../ported/pray.js';
 import {createPrayEnvironment} from './bindings/pray.js';
-import * as detect from '../ported/detect.js';
+import detect from '../ported/detect.js';
 import {createDetectEnvironment} from './bindings/detect.js';
-import * as spLev from '../ported/sp_lev.js';
+import spLev from '../ported/sp_lev.js';
 import {callSpLev} from './bindings/sp_lev.js';
 import {C, withCEnvironment} from '../c-runtime/context.js';
 const ports={mklev:[mklev,callMklev],mkmaze:[mkmaze,callMkmaze],pickup:[pickup,callPickup],shk:[shk,callShk],invent:[invent,callInvent],dothrow:[dothrow,callDothrow],display:[display,callDisplay],dungeon:[dungeon,callDungeon],

@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import {createMkobjEnvironment} from '../../js/nethack/bindings/mkobj.js';
-import * as mkobjCore from '../../js/ported/mkobj.js';
+import mkobjCore from '../../js/ported/mkobj.js';
 import {createCmdEnvironment} from '../../js/nethack/bindings/cmd.js';
 import * as cmdCore from '../../js/ported/cmd.js';
 import {channel} from './reference-channel.mjs';

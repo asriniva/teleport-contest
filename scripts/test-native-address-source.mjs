@@ -26,6 +26,13 @@ for(const[name,{schema}]of Object.entries(ports)){
    if(typeof value==='function'){
     assert.equal(typeof runtime[key],'function');
     assert.equal(runtime[key].length,value.length,name+'.'+key);
+   }else if(key==='initializers'){
+    assert.deepEqual(Object.keys(runtime[key]),Object.keys(value),name+' initializer names');
+    for(const [field,fn] of Object.entries(value)){
+     assert.equal(typeof fn,'function');
+     assert.equal(fn,original[field]);
+     assert.equal(runtime[key][field],runtime[field],name+' initializer '+field);
+    }
    }else assert.deepEqual(runtime[key],value);
   }
  }
