@@ -42,6 +42,15 @@ for(const name of ['cmd.reset_commands.back_dir_cmd','cmd.update_rest_on_space.u
     assert.ok(old());
     undoKeyBindings(env,saved);
 }
+// A stale address before extcmdlist must not alias a special binding.
+for (const [pointer, distance] of [[0, 2], [env.requireGlobal('cmd.update_rest_on_space.restonspace'), 1]]) {
+    const slot = env.requireGlobal('cmd.reset_commands.back_dir_cmd');
+    env.transport.storePointer(slot, pointer);
+    const saved = undoKeyBindings(env);
+    env.transport.storePointer(slot, saved.base - distance * env.ctypes.size('struct ext_func_tab'));
+    assert.throws(() => undoKeyBindings(env, saved), /changed command binding/);
+    assert.ok(old());
+}
 // An occupied slot can change commands or parameters without moving in the list.
 for(const command of ['search','toggle(showexp)']){
     bind(126,'toggle(time)');
