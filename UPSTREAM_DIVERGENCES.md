@@ -1,5 +1,11 @@
 ## Active Phase II profile and validation
 
+### Retain explicit commands when one binding remains
+
+In this workspace js/nethack/livesnap-options.js now saves stock and moved metadata even for a single binding. Previously, leaving only Search explicitly bound to s lost its userbind flag on reload. The private Undo comparison rejected that checkpoint and fell back to replay. Export collects visible commands by byte in native order before recording parameter spellings. Import uses the same node lookup for order, stock flags and move history. js/nethack/livesnap-validation.js accepts one key when stock or moved metadata requires it and retains the existing compact missing-parameter form. Bare one-key order lists remain invalid. No changes to C sources, builds, dependencies or defaults.
+
+scripts/test-phase2-livesnap-command-bindings.mjs checks the lone Search assignment through the native Undo comparison. The previous revision failed the comparison and the revised code passed. A separate public import and export retained the metadata. The command binding, menu option and Undo suites passed. Local probes checked all 255 nonzero key bytes, compared native bindings for 1,200 mixed edit and layout sequences and checked re-export stability for 2,400 sequences. These are JavaScript checks, with no new reference build from pristine 16ff591 or the inherited contest-patched f08b2abe3. Hidden case coverage and leaderboard effects are unknown.
+
 ### Preserve object knowledge during interrupted name formatting
 
 In js/nethack/native/objnam.js, simple_typename and safe_typename restore the custom name and discovery flag in finally blocks. A diagnostic that throws during formatting could otherwise change the item knowledge seen by later commands and snapshots. The bounds check still includes registered module types. Shared box and container checks in doname_base, not_fully_identified and readobjnam keep lock and trap handling separate from the ability to hold contents (phase2/extensions/API.md). No C source, build settings or dependencies changed.

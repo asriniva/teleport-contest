@@ -96,6 +96,17 @@ const order={};
 readOptions(env,order);
 assert.deepEqual(order['org.nethack.binding-order']?.keys.slice(0,2),[32,76]);
 assert.ok(old());
+// A lone stock command still needs its userbind flag for an Undo checkpoint.
+{
+    for(let key=1;key<256;key++)if(key!==115)bind(key,'nothing');
+    bind(115,'search');
+    const extensions={}, snapshot=readOptions(env,extensions), saved=undoKeyBindings(env);
+    assert.deepEqual(extensions['org.nethack.binding-order'],{keys:[115],stock:[115]});
+    assert.ok(old());
+    writeOptions(env,snapshot,extensions);
+    undoKeyBindings(env,saved);
+    assert.ok(old());
+}
 // Even the only remaining binding can have a missing parameter.
 for(let key=1;key<256;key++)if(key!==126)bind(key,'nothing');
 bind(126,'toggle()');

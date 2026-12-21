@@ -504,7 +504,7 @@ export function validateReferences(manifest,parts) {
             const compact=missing && Object.keys(state).length===1;
             if(!Array.isArray(keys) || !compact && !closed(state,['keys'],['stock','moved','missing'])
                 || [stock,moved,missing].some(list=>list!==undefined && (!nonempty(list) || !distinct(list) || list.some(key=>!keys.includes(key))))
-                || keys.length<(compact?1:2) || keys.length>255 || !distinct(keys)
+                || keys.length<(compact||stock||moved?1:2) || keys.length>255 || !distinct(keys)
                 || keys.some(key=>!range(key,1,255)))
                 invalid('binding order');
         } else if (key===snap.covered) {
