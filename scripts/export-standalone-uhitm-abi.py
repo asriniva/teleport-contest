@@ -27,7 +27,7 @@ records=value('records');bits={}
 for typ,fields in records.items():
  for name,f in fields.items():
   if f.get('bit'):bits[f['bitIndex']]={'type':typ,'field':name}
-source=(root/'js/ported/uhitm.js').read_text();names=re.findall(r'^export function (\w+)\(',source,re.M)
-paths=['scripts/export-standalone-uhitm-abi.py','js/nethack/uhitm.js','js/ported/uhitm.js','js/nethack/bindings/uhitm.js','nethack-c/wasm/tu-libraries/uhitm.js','nethack-c/wasm/tu-fragments/uhitm-support.inc','nethack-c/wasm/tu-fragments/uhitm-hashes.json','js/nethack/public-functions.json','js/nethack/records.json','js/wasm/tu-layouts.json']
+source=(root/'src/ported/uhitm.js').read_text();names=re.findall(r'^export function (\w+)\(',source,re.M)
+paths=['scripts/export-standalone-uhitm-abi.py','js/nethack/uhitm.js','src/ported/uhitm.js','js/nethack/bindings/uhitm.js','nethack-c/wasm/tu-libraries/uhitm.js','nethack-c/wasm/tu-fragments/uhitm-support.inc','nethack-c/wasm/tu-fragments/uhitm-hashes.json','js/nethack/public-functions.json','js/nethack/records.json','js/wasm/tu-layouts.json']
 data={'layout':json.loads((root/'js/wasm/tu-layouts.json').read_text())['uhitm'],'globals':value('globals'),'params':value('params'),'records':records,'bits':bits,'calls':calls,'variadic':variadic,'dispatch':dispatch,'public':{n:public[n]for n in names if n in public},'callbacks':value('CALLBACK_NAMES'),'literalCorpus':dec.raw_decode(lib.split('sourceLiterals=new Set(',1)[1])[0],'persistentOffsets':[0,1,257],'persistentBytes':267,'sourceSha256':{p:hashlib.sha256((root/p).read_bytes()).hexdigest()for p in paths}}
 (root/'js/nethack/uhitm-abi.json').write_text(json.dumps(data,indent=2)+'\n');print('Bound original UHITM factory records, callbacks, globals, persistence and typed format corpus.')

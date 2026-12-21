@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import * as data from '../js/ported/botl-data.js';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
-const source=read('nethack-c/upstream/src/botl.c'),js=read('js/ported/botl.js');
+const source=read('nethack-c/upstream/src/botl.c'),js=read('src/ported/botl.js');
 // Strings must be lexed before comments: the original strength string "18/**"
 // contains a comment opener which is not a C comment.
 const lex=/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g;

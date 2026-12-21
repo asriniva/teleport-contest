@@ -10,7 +10,7 @@ import {readFileSync,writeFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {callUhitm,createUhitmEnvironment} from '../js/nethack/bindings/uhitm.js';
-import * as core from '../js/ported/uhitm.js';
+import core from '../js/ported/uhitm.js';
 // Original C reference is available through the isolated reference process.
 const W=resolve(process.env.TELEPORT_UHITM_PROBE_DIR??'.cache/uhitm-author'), url=name=>pathToFileURL(resolve(W,name)).href;
 const factories=await Promise.all(['reference','hybrid'].map(async n=>(await loadFixture("uhitm",n==='reference'?pathToFileURL(resolve('.cache/tu-probes/uhitm/reference.mjs')):url(n+'.mjs'))).default));

@@ -812,12 +812,12 @@
     },
     {
       "file": "js/nethack/bindings/glyphs.js",
-      "line": 4,
+      "line": 6,
       "name": "fields"
     },
     {
       "file": "js/nethack/bindings/glyphs.js",
-      "line": 6,
+      "line": 8,
       "name": "globals"
     },
     {
@@ -1187,7 +1187,7 @@
     },
     {
       "file": "js/nethack/hero-startup.js",
-      "line": 131,
+      "line": 132,
       "name": "aliases"
     },
     {
@@ -1348,7 +1348,7 @@
     },
     {
       "file": "js/nethack/bindings/botl.js",
-      "sha256": "5047abb978734d0b060e604118a4ccbb157f758cfdc408a2beb356d2ff66f877"
+      "sha256": "0d24c0b03e39e7236d605a9b485fd19750da06c1676d5c4c45646ebfce3b0075"
     },
     {
       "file": "js/nethack/bindings/cfgfiles.js",
@@ -1472,7 +1472,7 @@
     },
     {
       "file": "js/nethack/bindings/glyphs.js",
-      "sha256": "01f456e710097eda9f906c6bd62a2377d9f13b9c9062719308c8078e946d6111"
+      "sha256": "7e65fbf1429f4308a5aa5bc82d67c3d66009f4aaa9514444828ef4926fb12f0b"
     },
     {
       "file": "js/nethack/bindings/hack.js",
@@ -1768,7 +1768,7 @@
     },
     {
       "file": "js/nethack/bindings/uhitm.js",
-      "sha256": "bcdd456d3314ed662f1a49b05825619c63bea090aa91a18b641b5ddc6a8395bd"
+      "sha256": "77b72abaf8fcabfb6daae6ece9f066699c5ff2278ceb59020dee39fa04eee721"
     },
     {
       "file": "js/nethack/bindings/unixmain.js",

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {parse} from 'acorn';
 function clean(v){if(Array.isArray(v))return v.map(clean);if(!v||typeof v!=='object')return v;return Object.fromEntries(Object.entries(v).filter(([k])=>!['start','end','raw'].includes(k)).map(([k,x])=>[k,clean(x)]));}
 for(const [name,factory]of [['mondata','createNativeMondata'],['stairs','createNativeStairs'],['artifact','createNativeArtifact'],['uhitm','createNativeUhitm'],['makemon','createNativeMakemon'],['hacklib','createNativeHacklib'],['wintty','createNativeWintty'],['getpos','createNativeGetpos'],['pline','createNativePline'],['do','createNativeDo'],['weapon','createNativeWeapon'],['do_wear','createNativeDoWear'],['objnam','createNativeObjnam'],['do_name','createNativeDoName']]){
- const before=parse(fs.readFileSync('js/ported/'+name+'.js','utf8'),{ecmaVersion:'latest',sourceType:'module'}),after=parse(fs.readFileSync('js/nethack/native/'+name+'.js','utf8'),{ecmaVersion:'latest',sourceType:'module'});
+ const before=parse(fs.readFileSync((name==='uhitm'?'src':'js')+'/ported/'+name+'.js','utf8'),{ecmaVersion:'latest',sourceType:'module'}),after=parse(fs.readFileSync('js/nethack/native/'+name+'.js','utf8'),{ecmaVersion:'latest',sourceType:'module'});
  const fn=after.body.find(node=>node.type==='ExportNamedDeclaration').declaration;assert.equal(fn.id.name,factory);assert.deepEqual(fn.params.map(x=>x.name),['C']);
  const sharedCount={wintty:72,getpos:22,do:44,objnam:88}[name];
  if(sharedCount){

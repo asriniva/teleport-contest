@@ -5,11 +5,10 @@ const {parse}=await import(pathToFileURL(process.argv[2]??'.cache/emsdk/upstream
 let functions=0,locals=0;
 function clean(node){
  if(Array.isArray(node))return node.map(clean);if(!node||typeof node!=='object')return node;
- if(node.type==='CallExpression'&&node.callee.type==='MemberExpression'&&node.callee.object.name==='C'&&node.callee.property.name==='callLocal'){locals++;node={...node,callee:node.arguments[0],arguments:node.arguments.slice(1)};}
  return Object.fromEntries(Object.entries(node).filter(([key])=>!['start','end','raw'].includes(key)).map(([key,value])=>[key,clean(value)]));
 }
 for(const name of ['glyphs']){
- const old=parse(fs.readFileSync('js/ported/'+name+'.js','utf8'),{ecmaVersion:'latest',sourceType:'module'});
+ const old=parse(fs.readFileSync('src/ported/'+name+'.js','utf8'),{ecmaVersion:'latest',sourceType:'module'});
  const next=parse(fs.readFileSync('js/nethack/native/'+name+'.js','utf8'),{ecmaVersion:'latest',sourceType:'module'});
  const expected=old.body.filter(n=>n.type!=='ImportDeclaration').map(n=>n.type==='ExportNamedDeclaration'?n.declaration:n);
  const body=next.body[0].declaration.body.body;assert.equal(body.at(-1).type,'ReturnStatement');
