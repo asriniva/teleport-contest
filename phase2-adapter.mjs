@@ -5,7 +5,7 @@ import { captureCommand } from './js/nethack/command-checkpoint.js';
 import { CExit } from './js/nethack/functions.js';
 import { canonicalRng, decodeFrame } from './js/phase2-observation.js';
 import { enableLevelCapture, serializeLivesnap } from './js/nethack/livesnap-export.js';
-import { undoLightState } from './js/nethack/livesnap-queues.js';
+import { undoVisualState } from './js/nethack/livesnap-queues.js';
 import { boundCommand, undoKeyBindings } from './js/nethack/livesnap-options.js';
 import { snap } from './js/nethack/livesnap-state.js';
 
@@ -374,10 +374,10 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             const disk = tip.files ?? snapshotFiles();
             // The public copy was parsed from this private, immutable boundary.
             const snapshot = exporting ?? exportedPoints.get(tip) ?? capturePoint(tip);
-            const keyBindings = undoKeyBindings(env), lightState = undoLightState(env);
+            const keyBindings = undoKeyBindings(env), visualState = undoVisualState(env);
             // Each tracked binding retains a key, two command addresses, its layout and JS entry storage.
             const bindingSize = keyBindings.bindings.length + 16 + 96 * keyBindings.changes.length;
-            const booleanOptions = env.booleanOptionValues(), size = snapshot.size + disk.length + (optionsFile?.byteLength ?? 0) + bindingSize + lightState.byteLength + booleanOptions.length;
+            const booleanOptions = env.booleanOptionValues(), size = snapshot.size + disk.length + (optionsFile?.byteLength ?? 0) + bindingSize + visualState.byteLength + booleanOptions.length;
             if (size > exportBudget) return;
             if (snapshot.text.includes('\uFFFD')) {
                 // Only inactive levels and config are shared. Strip the byte-preserving
@@ -391,11 +391,9 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             }
             // Public saves canonicalize this host marker even if the module changed it.
             const markers = (knownSelection?.selected ?? []).map(({id}) => [id, structuredClone(store.readState(id, '__host_enabled'))]);
-            const {opt_need_redraw, opt_need_glyph_reset} = env.globals.go;
             const point = {...snapshot, size, disk, optionsFile, tip,
-                pendingVisuals:{opt_need_redraw, opt_need_glyph_reset},
                 markers,
-                keyBindings, lightState, booleanOptions,
+                keyBindings, visualState, booleanOptions,
                 reflections:env.captureReflections?.(), extensionIndex, last:lastCall()};
             // A verified fork may still cancel or Redo. Keep both sides until the branch commits.
             const retained = [point, ...replayPoints.filter(p => p.tip.end !== nextKey)]
@@ -872,8 +870,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 // Startup reads the launch configuration before the saved options file is reinstated.
                 if (optionsFile) env.filesystem.writeFile(optionsPath, optionsFile);
                 undoKeyBindings(env, savedPoint.keyBindings);
-                undoLightState(env, savedPoint.lightState);
-                Object.assign(env.globals.go, savedPoint.pendingVisuals);
+                undoVisualState(env, savedPoint.visualState);
                 files = disk;
                 env.state('rnd').rng_call_count = tip.rng;
                 for (const [id, value] of markers)

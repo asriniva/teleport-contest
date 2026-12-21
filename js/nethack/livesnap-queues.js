@@ -126,7 +126,9 @@ export function validateQueues(parts, levels, currentLevel) {
 
 // Private Undo only. A cloud outside sight can change the blockers without
 // updating the current view. Copy its active rows and bounds, never pointers.
-export function undoLightState(env, saved) {
+// A silent options menu also clears pending visual requests, even when no
+// bound toggle needs them in the public save. Keep those bits for exact Undo.
+export function undoVisualState(env, saved) {
     const fields = [];
     const G=env.globals, v=G.gv, {view,buffer}=env.memory;
     const first=view.getBigUint64(Number(v.viz_array),true);
@@ -138,11 +140,15 @@ export function undoLightState(env, saved) {
         else fields.push(...part);
         i+=n;
     }
-    if(saved)v.vision_full_recalc=saved[i++];
-    else fields.push(v.vision_full_recalc);
+    function field(node,key){
+        if(saved)node[key]=saved[i++];
+        else fields.push(node[key]);
+    }
+    field(v,'vision_full_recalc');
+    field(G.go,'opt_need_redraw');
+    field(G.go,'opt_need_glyph_reset');
     for(let p=G.gl.light_base;p;p=p.next){
-        if(saved){p.x=saved[i++];p.y=saved[i++];p.flags=saved[i++];}
-        else fields.push(p.x,p.y,p.flags);
+        field(p,'x');field(p,'y');field(p,'flags');
     }
     if(!saved)return Int16Array.from(fields);
     if(i!==saved.length)throw Error('Undo checkpoint light count changed');

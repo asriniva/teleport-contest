@@ -569,17 +569,21 @@ for(const enabled of [true,false]){
         } finally { await resumed.session.close(); }
     } finally { await session.close(); await copy?.close(); }
 }
-// Private replay, public reload and uninterrupted play must agree after the wizard confirmations leave the ring.
-{
-    const config={...base.config,nethackrc:base.config.nethackrc+'\nOPTIONS=msghistory:20\n'};
+// Compare private replay, public reload and uninterrupted play after a
+// silent menu cancellation or after wizard confirmations leave the ring.
+for (const [binding,setup,branchKeys] of [
+    ['', ' O\x1bs', 'O\x1bs\x12'],
+    ['BIND=~:toggle(time)', ' O\x1bs', '~ s\x12'],
+    ['OPTIONS=msghistory:20', ' #optionsfull\n>qr\n'+'z\x1f'.repeat(14), '.s\x12']
+]){
+    const config={...base.config,nethackrc:base.config.nethackrc+'\n'+binding+'\n'};
     const {session}=await createSession(config);
     const {session:direct}=await createSession(config);
     let copy;
     try {
-        for(const key of ' #optionsfull\n>qr\n'+'z\x1f'.repeat(14))
-            assert.deepEqual(await session.step(key),await direct.step(key));
+        for(const key of setup)assert.deepEqual(await session.step(key),await direct.step(key));
         const saved=await session.exportLivesnap();
-        assert.deepEqual(saved.game.parts.global.extensions['org.nethack.wizard-options'],
+        if(binding.startsWith('OPTIONS'))assert.deepEqual(saved.game.parts.global.extensions['org.nethack.wizard-options'],
             {debug_hunger:true,debug_mongen:true});
         copy=await importLivesnap(saved);
         for(const depth of [2,3,4]){
@@ -592,7 +596,7 @@ for(const enabled of [true,false]){
         let restored;
         for(const key of '45\x1a')restored=await session.step(key);
         assert.deepEqual(restored,copy.observation);
-        for(const key of '.s\x12'){
+        for(const key of branchKeys){
             const expected=await direct.step(key);
             assert.deepEqual(await session.step(key),expected);
             assert.deepEqual(await copy.session.step(key),expected);
