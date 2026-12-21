@@ -7,8 +7,25 @@ import {restoreLivesnap, validateLivesnap} from '../js/nethack/livesnap-import.j
 import {prepareRecorderLaunch} from '../js/standalone-recorder-adapter.js';
 import {phase2RecordingProfile} from '../js/recording-profile.js';
 import {DEFAULT_RECORDING_EPOCH} from '../js/wasm-replay-support.js';
+import {createNativeObjnam} from '../js/nethack/native/objnam.js';
 import {captureCommand} from '../js/nethack/command-checkpoint.js';
 const saved=JSON.parse(fs.readFileSync('phase2/example/quendor.livesnap.json'));
+// A failed diagnostic during replay must not identify a type or erase its custom name.
+{
+    const type = {oc_name_idx:0, oc_name_known:0, oc_uname:123};
+    const naming = createNativeObjnam({
+        STRANGE_OBJECT:0, NUM_OBJECTS:1, objects:[type], obj_descr:[{oc_name:1}],
+        argument:value=>value, ptrAdd:(table,index)=>table[index], deref:value=>value,
+        callLocal() {
+            assert.equal(type.oc_name_known,1);
+            assert.equal(type.oc_uname,0);
+            throw Error('interrupted naming');
+        }
+    });
+    assert.throws(()=>naming.safe_typename(0),/interrupted naming/);
+    assert.equal(type.oc_name_known,0);
+    assert.equal(type.oc_uname,123);
+}
 // The final artifact ID fits in a signed byte. Only artilist needs a trailing sentinel.
 for (const count of [94, 95]) {
     const env = createStandaloneEnvironment({extensionTypeCounts: {artifact: count}});

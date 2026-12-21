@@ -1,5 +1,11 @@
 ## Active Phase II profile and validation
 
+### Preserve object knowledge during interrupted name formatting
+
+In js/nethack/native/objnam.js, simple_typename and safe_typename restore the custom name and discovery flag in finally blocks. A diagnostic that throws during formatting could otherwise change the item knowledge seen by later commands and snapshots. The bounds check still includes registered module types. Shared box and container checks in doname_base, not_fully_identified and readobjnam keep lock and trap handling separate from the ability to hold contents (phase2/extensions/API.md). No C source, build settings or dependencies changed.
+
+scripts/test-phase2-extension-objects.mjs injects an interrupted lookup and verifies both fields. The extension object, item hook, level object gender, object naming source and runtime metadata checks and all four worked example segments passed. Seven recordings from the inherited contest-patched Darwin recorder at f08b2abe3, distinct from pristine 16ff591, matched 1,472 observations including animation and PRNG calls with repeated Undo and Redo and 37 fresh LiveSnap imports. These checks do not establish hidden case coverage. The separate test-tu-objnam.mjs fixture stopped at corpse_xname after 2,649 exact comparisons on both bbe9a634 and this change because its formatter rejects the ppp argument signature.
+
 ### Restore Lua read prefixes directly and defer consecutive command rewinds
 
 In this workspace js/lua/abi.js links each supported lookup and bounded tip or serializer snapshot to its preceding read within the existing 1,024-entry limit. js/nethack/command-checkpoint.js walks back from the saved tip to a shared read, checks any recreated identities before mutating the stack and replays missing reads in forward order. A saved read can retain its prefix until the checkpoint expires. Unsupported operations still invalidate checkpoints. phase2-adapter.mjs no longer scans every future command to prepare Redo. scripts/test-phase2-command-retry.mjs now requires a delayed checkpoint to work without prior preparation and still rejects a differing branch. scripts/test-phase2-monster-message-cooldowns.mjs exercises both directions without the retired private keepForRedo call.
