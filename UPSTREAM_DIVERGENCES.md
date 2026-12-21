@@ -1,5 +1,15 @@
 ## Active Phase II profile and validation
 
+### Preserve spells after empty slots and validate portable control keys
+
+This workspace changes LiveSnap transfer in js/nethack/livesnap-hero.js. Both the active and suspended hero now skip empty native spell slots throughout the book as specified in FIELDS.md. Previously the first empty slot ended export. Import packs learned spells in order and clears the remaining capacity. The wire format has no gap indices. scripts/test-phase2-livesnap.mjs exercises a synthetic internal gap and the cleared tail. No ordinary play trace here establishes how often that gap occurs.
+
+In js/nethack/livesnap-state.js, livesnap-hero.js and livesnap-world.js a shared array transfer handles room and shop memberships, achievements, artifact discoveries and oracle file offsets. The first two require space for a zero terminator. Full discovery tables and counted oracle arrays use all slots. Oracle positions use the existing unsigned long array view. The test above also checks a reordered oracle list through import, Undo, Redo and branching and rejects an unknown key. It does not simulate an actual consultation.
+
+In js/nethack/livesnap-options.js the portable spelling check precedes txt2key. A control prefix followed by a space, including its Meta variant, previously became a literal caret binding after trimming. The importer rejects these ambiguous forms while accepting Space and Meta-Space. scripts/test-phase2-livesnap-command-bindings.mjs covers the rejected forms. This leaves ordinary rc parsing unchanged.
+
+On the slot changes seven recordings matched 1,472 screens with PRNG calls and animation frames and 37 fresh imports, including 31-move navigation probes. These recordings use the inherited contest-patched Darwin recorder at f08b2abe3, distinct from pristine 16ff591. After the key fix the four worked segments, runtime metadata inventory, Quendor with 41 exports and 13 navigations, and a separate 250-move rewind with partial Redo and branch comparison passed. No changes to C, build, dependencies, startup defaults or terminal transport. The public score still covers 300a7dca. These local cases do not establish hidden-session equivalence.
+
 ### Omit empty level directories and defer extension views during replay
 
 In this workspace js/nethack/livesnap-level.js omits the level body's empty doors array and empty rooms and roomOrder pair, matching the schema defaults and the supplied Quendor level 72. The manifest retains its room directory. Import still accepts explicit defaults. scripts/test-phase2-livesnap.mjs now checks complete record equality after importing and exporting both supplied examples. This removes three differences on Quendor. Semantic comparison can already normalize these defaults.

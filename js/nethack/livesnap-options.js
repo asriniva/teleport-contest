@@ -597,12 +597,13 @@ export function writeOptions(env,saved,extensions) {
         for(let index=bindings.length-1;index>=0;index--){
             const {key,command}=bindings[index], original=spellings?.get(index);
             const bytesToBind=original??encodeNativeText(command);
-            const byte=key===' '?32:key==='M- '?160:call('txt2key',env.services.literal(key));
+            // txt2key trims trailing spaces, turning an incomplete control key into a literal caret.
+            const byte=/^(?:[ -~]|(?:M-)?\^[!-~]|M-[ -~]|<(?:space|enter|esc|del)>)$/.test(key)
+                && (key===' '?32:key==='M- '?160:call('txt2key',env.services.literal(key)));
             const match=/^([^()]+)(?:\(([\s\S]+)\))?$/.exec(command);
             const flags=lookup(match?.[1])?.flags;
             const param=match?.[2] && bytesToBind.slice(match[1].length+1,-1);
-            if(!/^(?:[ -~]|(?:M-)?\^[ -~]|M-[ -~]|<(?:space|enter|esc|del)>)$/.test(key)
-                || !byte || bytes.has(byte) || (command!=='nothing' && (flags===undefined
+            if(!byte || bytes.has(byte) || (command!=='nothing' && (flags===undefined
                     || Boolean(flags&16384)!==Boolean(param) || param?.includes('\0')
                     || (param?.length>30 && (original!==undefined || decodeNativeText(param.slice(0,30))!==match[2]))))
                 || !call('bind_key',byte,env.services.literal(bytesToBind),1))throw Error('Invalid command binding '+key);

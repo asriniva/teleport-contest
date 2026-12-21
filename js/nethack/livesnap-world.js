@@ -1,7 +1,7 @@
 // World tables which remain mutable after NetHack initializes its ruleset.
 import { typeIndex, typeKey } from './livesnap-entities.js';
 import { readCemetery, writeCemetery } from './livesnap-level.js';
-import { entityNumber, roomIndex, writeList, writeCString, snap, defs, distinct, nativeSpelling, portableText, scalars, scalarFields, invalid, invalidState, enums, objectTypes, enumKey, enumIndex, decodeNativeText, encodeNativeText, nativeLevel } from './livesnap-state.js';
+import { transferSlots, entityNumber, roomIndex, writeList, writeCString, snap, defs, distinct, nativeSpelling, portableText, scalars, scalarFields, invalid, invalidState, enums, objectTypes, enumKey, enumIndex, decodeNativeText, encodeNativeText, nativeLevel } from './livesnap-state.js';
 
 const objectSlots = [...enums.object, ...enums.objectAppearance].sort((a,b) => a.cIndex-b.cIndex);
 // o_init skips one generic slot per class plus slot zero. The stock
@@ -182,12 +182,9 @@ export function transferWorld(environment, saved, extensions) {
         scalars(info,wire,artifactFlags,writing);
     }
     const discovery=views.array('short',requireGlobal('artidisco'),artifacts.length);
-    if(writing){
-        const order=progress.artifactDiscoveryOrder??[];
-        if(!distinct(order) || order.length>discovery.length)invalidState('artifact discovery order');
-        for(let i=0;i<discovery.length;i++)discovery[i]=i<order.length?typeIndex(environment,'artifact',order[i]):0;
-    }else for(let i=0;i<discovery.length && discovery[i];i++)
-        (progress.artifactDiscoveryOrder??=[]).push(typeKey(environment,'artifact',discovery[i]));
+    if(writing && !distinct(progress.artifactDiscoveryOrder??[])) invalidState('artifact discovery order');
+    transferSlots(writing,discovery,progress,'artifactDiscoveryOrder',
+        key=>typeIndex(environment,'artifact',key), id=>typeKey(environment,'artifact',id));
     const killer=global.svk.killer, formats=defs.delayedKiller.properties.format.enum;
     function transferKiller(raw, entry, key) {
         if (writing) {
@@ -209,26 +206,17 @@ export function transferWorld(environment, saved, extensions) {
     const oracleCount=writing?(progress.remainingOracles?.length??0):Number(oracles.oracle_cnt);
     if (oracleCount && (writing || oracleState.oracle_flg>=0)) {
         const lines=new TextDecoder().decode(environment.filesystem.readFile('/nethack/oracles')).split('\n');
-        const entries=lines.slice(2,2+Number(lines[1])).map((line,i)=>({
-            key:i?'oracle '+i:'scornful oracle',offset:BigInt(parseInt(line,16))
-        }));
+        const offsets=lines.slice(2,2+Number(lines[1])).map(line=>BigInt(parseInt(line,16)));
+        const keys=offsets.map((_,i)=>i?'oracle '+i:'scornful oracle');
         if (writing) {
             oracles.oracle_loc=memory.calloc(oracleCount,8);
             oracles.oracle_cnt=oracleCount;
             oracleState.oracle_flg=1;
         }
-        for (let i=0;i<oracleCount;i++) {
-            const at=Number(oracles.oracle_loc)+8*i;
-            if (writing) {
-                const entry=entries.find(item=>item.key===progress.remainingOracles[i]);
-                if (!entry) throw Error('Unknown Livesnap oracle');
-                memory.view.setBigUint64(at,entry.offset,true);
-            } else {
-                const entry=entries.find(item=>item.offset===memory.view.getBigUint64(at,true));
-                if (!entry) throw Error('Unknown NetHack oracle offset');
-                (progress.remainingOracles??=[]).push(entry.key);
-            }
-        }
+        const slots=views.array('unsigned long',Number(oracles.oracle_loc),oracleCount);
+        transferSlots(writing,slots,progress,'remainingOracles',
+            key=>offsets[keys.indexOf(key)]??invalidState('oracle'),
+            offset=>keys[offsets.indexOf(offset)]??invalidState('oracle offset'));
     } else if (writing) {
         oracles.oracle_loc=oracles.oracle_cnt=oracleState.oracle_flg=0;
     }

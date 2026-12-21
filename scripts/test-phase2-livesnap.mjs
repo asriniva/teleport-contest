@@ -3,6 +3,7 @@ import { validateLivesnap } from '../js/nethack/livesnap-import.js';
 // Compare a freshly imported game against a running game across a real level change.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { transferSpells } from '../js/nethack/livesnap-hero.js';
 import { scalars } from '../js/nethack/livesnap-state.js';
 import { glyphRecord, glyphNumber } from '../js/nethack/livesnap-glyph.js';
 import layouts from '../js/wasm/tu-layouts.json' with { type: 'json' };
@@ -977,6 +978,15 @@ for (const kind of ['free','deleted']) {
 }
 {
     const spell = {spell: 'spellbook of force bolt', level: 1, knowledge: 20000};
+    // Empty native slots are skipped, including a gap before a learned entry.
+    const book=Array.from({length:4},()=>({sp_id:0,sp_lev:0,sp_know:0})), hero={};
+    const learned=[spell,{spell:'spellbook of dig',level:5,knowledge:1234}];
+    transferSpells(book,{spells:learned},true);
+    [book[1],book[2]]=[book[2],book[1]];
+    transferSpells(book,hero,false);
+    assert.deepEqual(hero.spells,learned);
+    transferSpells(book,hero,true);
+    assert.deepEqual(book[2],{sp_id:0,sp_lev:0,sp_know:0});
     for (const [spells, error] of [
         [[{...spell, knowledge: 4294967297}], /spell knowledge outside native range/],
         [[{...spell, level: 65537}], /spell level outside native range/],
@@ -3168,6 +3178,20 @@ for (const source of [base, quendor]) {
     const {session} = await importLivesnap(source);
     try { assert.deepEqual(await session.exportLivesnap(),source); }
     finally { await session.close(); }
+}
+// Consultation fills a used slot with the last oracle. Keep that order across a branch.
+{
+    const record=structuredClone(base);
+    const order=record.game.parts.global.progress.remainingOracles=['scornful oracle','oracle 20','oracle 2'];
+    const {session}=await importLivesnap(record);
+    try {
+        for(const keys of ['', 's', '\x1a', '#redo\n','\x1as']) {
+            for(const key of keys)await session.step(key);
+            assert.deepEqual((await session.exportLivesnap()).game.parts.global.progress.remainingOracles,order);
+        }
+    } finally { await session.close(); }
+    order[1]='oracle 21';
+    await assert.rejects(importLivesnap(record),/oracle/);
 }
 // A full discovery table has no trailing zero, including the added egg artifact.
 for (const source of [base, quendor]) {

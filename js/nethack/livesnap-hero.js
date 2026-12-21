@@ -1,6 +1,6 @@
 import { transferAppearance, index, label, typeIndex, typeKey } from './livesnap-entities.js';
 import { glyphRecord, glyphNumber } from './livesnap-glyph.js';
-import { refId, entityLink, lookup, roomIndex, defs, distinct, coord, transferBits, scalars, writeNumber, invalidState, enums, enumKey, enumIndex, transferLevel } from './livesnap-state.js';
+import { transferSlots, refId, entityLink, lookup, roomIndex, defs, distinct, coord, transferBits, scalars, writeNumber, invalidState, enums, enumKey, enumIndex, transferLevel } from './livesnap-state.js';
 
 // The pinned v1 schema lists these in native A_STR through A_CHA order.
 const attributes = defs.attributes.required;
@@ -106,33 +106,12 @@ export function transferHero(environment, saved, entities, suspended) {
     hero.rooms ??= {};
     for(const [key,field] of Object.entries({currentRooms:'urooms',previousRooms:'urooms0',enteredRooms:'uentered',currentShops:'ushops',previousShops:'ushops0',enteredShops:'ushops_entered',leftShops:'ushops_left'})){
         const slots=u[field];
-        if(writing){
-            const rooms=hero.rooms[key]??[];
-            if(rooms.length>=slots.length) throw Error('Unterminated Livesnap room membership '+key);
-            // Signed byte membership with ROOMOFFSET 3.
-            for(let i=0;i<slots.length;i++)
-                slots[i]=i<rooms.length ? roomIndex(rooms[i],125,'room membership '+key)+3 : 0;
-        }else {
-            const rooms=[];for(let i=0;i<slots.length&&slots[i];i++)rooms.push('room:'+(slots[i]-3));
-            if(rooms.length)hero.rooms[key]=rooms;
-        }
+        // Signed byte membership with ROOMOFFSET 3.
+        const label='room membership '+key;
+        transferSlots(writing,slots,hero.rooms,key,
+            id=>roomIndex(id,125,label)+3, n=>'room:'+(n-3), label);
     }
-    const spellbook = suspended?.gmst_spl_book ?? global.svs.spl_book;
-    if(writing){
-        if (hero.spells.length >= spellbook.length) invalidState('spell list length');
-        const firstSpell = enumIndex('object', 'spellbook of dig'), blankPaper = enumIndex('object', 'spellbook of blank paper');
-        for(let i=0;i<spellbook.length;i++){
-            const spell=hero.spells[i], slot=spellbook[i];
-            slot.sp_id=spell ? enumIndex('object',spell.spell) : 0;
-            if (spell && !slot.sp_id) invalidState('empty learned spell');
-            if (spell && (slot.sp_id < firstSpell || slot.sp_id >= blankPaper)) invalidState('learned spell type');
-            writeNumber(slot, 'sp_lev', spell?.level ?? 0, 'spell level');
-            writeNumber(slot, 'sp_know', spell?.knowledge ?? 0, 'spell knowledge');
-        }
-    }else{
-        hero.spells=[];
-        for(const spell of spellbook){if(!spell.sp_id)break;hero.spells.push({spell:enumKey('object',spell.sp_id),level:spell.sp_lev,knowledge:spell.sp_know});}
-    }
+    transferSpells(suspended?.gmst_spl_book ?? global.svs.spl_book,hero,writing);
     const monster=global.gy.youmonst;
     if(suspended) {
         if(!writing) pol.appearance={kind:'self',value:null};
@@ -148,24 +127,15 @@ export function transferHero(environment, saved, entities, suspended) {
     const ailments=['food poisoning','illness'];
     if(writing)u.usick_type=(hero.sicknessKinds??[]).reduce((mask,key)=>mask|1<<ailments.indexOf(key),0);
     else if(u.usick_type)hero.sicknessKinds=ailments.filter((_,i)=>u.usick_type&(1<<i));
-    if(writing) {
-        const entries=hero.achievements??[];
-        if(entries.length>=u.uachieved.length || !distinct(entries.map(row=>row.achievement)))
-            invalidState('achievement list');
-        for(let i=0;i<u.uachieved.length;i++){
-            const row=entries[i];
-            if(row && (row.achievement.startsWith('attained rank ') ? !['male','female'].includes(row.gender) : row.gender!=null))
-                invalidState('achievement gender');
-            u.uachieved[i]=row?enumIndex('achievement',row.achievement)*(row.gender==='female'?-1:1):0;
-        }
-    } else {
-        for(const signed of u.uachieved){
-            if(!signed)break;
-            const achievement=enumKey('achievement',Math.abs(signed)),row={achievement};
-            if(achievement.startsWith('attained rank '))row.gender=signed<0?'female':'male';
-            (hero.achievements??=[]).push(row);
-        }
-    }
+    if(writing && !distinct((hero.achievements??[]).map(row=>row.achievement))) invalidState('achievement list');
+    transferSlots(writing,u.uachieved,hero,'achievements',({achievement,gender})=>{
+        if(achievement.startsWith('attained rank ') ? !['male','female'].includes(gender) : gender!=null)
+            invalidState('achievement gender');
+        return enumIndex('achievement',achievement)*(gender==='female'?-1:1);
+    },signed=>{
+        const achievement=enumKey('achievement',Math.abs(signed));
+        return achievement.startsWith('attained rank ') ? {achievement,gender:signed<0?'female':'male'} : {achievement};
+    },'achievement list');
     const l=global.svl.level;
     function entityRef(target,key,node,pool) {
         if(writing)return target[key] ? lookup(entities[pool],refId(target[key])) : 0;
@@ -206,4 +176,23 @@ export function transferHero(environment, saved, entities, suspended) {
         u.bc_order=order.length===0?0:order[1]==='chain'?1:2;
     } else if(order.length) punishment.displayOrder=order;
     return hero;
+}
+
+export function transferSpells(book,hero,writing) {
+    if (!writing) hero.spells=[];
+    else if (hero.spells.length>=book.length) invalidState('spell list length');
+    for (let i=0;i<book.length;i++) {
+        const slot=book[i];
+        if (writing) {
+            const spell=hero.spells[i];
+            slot.sp_id=spell ? enumIndex('object',spell.spell) : 0;
+            if (spell && !slot.sp_id) invalidState('empty learned spell');
+            if (spell && (slot.sp_id<enumIndex('object','spellbook of dig') ||
+                slot.sp_id>=enumIndex('object','spellbook of blank paper'))) invalidState('learned spell type');
+            writeNumber(slot,'sp_lev',spell?.level??0,'spell level');
+            writeNumber(slot,'sp_know',spell?.knowledge??0,'spell knowledge');
+        } else if (slot.sp_id) {
+            hero.spells.push({spell:enumKey('object',slot.sp_id),level:slot.sp_lev,knowledge:slot.sp_know});
+        }
+    }
 }

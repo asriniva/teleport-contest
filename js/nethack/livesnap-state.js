@@ -268,6 +268,19 @@ export function writeNumber(c, field, value, key, reject = invalidState) {
         reject(key + ' outside native range');
 }
 
+// Native lists with zero padding. Room memberships and achievements need
+// a terminator. Counted arrays and full discovery tables can use every slot.
+export function transferSlots(writing, slots, row, key, encode, decode, terminated) {
+    if (writing) {
+        const entries = row[key] ?? [];
+        if (entries.length > slots.length || (terminated && entries.length === slots.length)) invalidState(terminated || key+' length');
+        for (let i=0; i<slots.length; i++) slots[i] = i<entries.length ? encode(entries[i]) : 0;
+    } else for (const value of slots) {
+        if (!value) break;
+        (row[key] ??= []).push(decode(value));
+    }
+}
+
 // Wire order starts at the head. Allocate tail first to preserve native list order.
 export function writeList(views, type, rows, fill, link='next') {
     let head=0;

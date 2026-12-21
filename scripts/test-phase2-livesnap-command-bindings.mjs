@@ -116,6 +116,8 @@ assert.deepEqual(options().commandBindings,[alternate]);
 assert.ok(rebound());
 assert.deepEqual(options().commandBindings,[binding('M-O','inventory')]);
 for(const [list,rows] of [
+    ['commandBindings',[binding('^ ','inventory')]],
+    ['commandBindings',[binding('M-^ ','inventory')]],
     ['commandBindings',[binding('999','inventory')]],
     ['commandBindings',[binding('v','inventoree')]],
     ['commandBindings',[binding('v','clicklook')]],
