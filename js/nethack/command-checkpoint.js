@@ -132,12 +132,11 @@ export function captureCommand(program) {
         ({ fd, stream, position: stream.position,
             rngBytes: stream.node.name === 'rng.log' && stream.node.bytes.length ? stream.node.bytes.slice() : null }));
     const cwd = filesystem.currentPath;
-    const rc = env.undoOptionsFile, changedOptionsFile = env.changedOptionsFile;
-    if (rc && !rc.bytes) rc.bytes = rc.node.bytes.slice();
+    const rc = env.undoOptionsFile;
 
     const restore = (discardReadFile = false) => {
         if (arena.overflow !== overflow || filesystem.currentPath !== cwd
-            || (rc && rc.node !== env.undoOptionsFile?.node)
+            || (rc && rc !== env.undoOptionsFile)
             || descriptors.some(({fd, stream}) => filesystem.descriptors.get(fd) !== stream)) return false;
         let readFd;
         if (descriptors.length !== filesystem.descriptors.size) {
@@ -157,11 +156,6 @@ export function captureCommand(program) {
             }
         }
         if (!restoreStack()) return false;
-        if (rc && rc !== env.undoOptionsFile) {
-            filesystem.restoreFileBytes(rc.node, rc.bytes);
-            env.undoOptionsFile = rc;
-            env.changedOptionsFile = changedOptionsFile;
-        }
         if (compareReads) for (let i = 0; i < overlap; i++) luaReads[i] = retainedReads[i];
         if (readFd !== undefined) filesystem.close(readFd);
         while (luaReads.length > readCount) luaReads.pop().restore();

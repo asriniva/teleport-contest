@@ -1107,7 +1107,8 @@ for (const path of ['/home/rodney/.nethackrc','/nethack/options.2200']) {
     record.config.configfile_path = path;
     const {session} = await importLivesnap(record);
     try {
-        await navigate(session, '#saveoptions\n   yes\n');
+        const written = await navigate(session, '#saveoptions\n   yes\n');
+        restored(await navigate(session, ctrlZ + '#redo\n'), written);
         for (const destination of ['2','Oracle'])
             await navigate(session, '\x16' + destination + '\n' + '\x12'.repeat(13));
         await navigate(session, '16' + ctrlZ);
@@ -1116,6 +1117,12 @@ for (const path of ['/home/rodney/.nethackrc','/nethack/options.2200']) {
         const view = await navigate(session, '#wizloadlua\n' + path + '\n');
         assert.match(view.screen.cells[1].map(c => c.ch).join(''), /unexpected symbol near '#'/);
     } finally { await session.close(); }
+    const {session:branch} = await importLivesnap(record);
+    try {
+        await navigate(branch, '#saveoptions\n   yes\n' + ctrlZ + '#redo\n' + ctrlZ);
+        const original = await navigate(branch, '#wizloadlua\n' + path + '\n');
+        assert.match(original.screen.cells[1].map(c => c.ch).join(''), /function arguments expected near ','/);
+    } finally { await branch.close(); }
 }
 {
     const files = new Map(), storage = {getItem:key => files.get(key) ?? null, setItem:(key,value) => files.set(key,value)};

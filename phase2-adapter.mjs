@@ -802,9 +802,11 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         const maxUndoOptionsBytes = 64 * 1024;
         // Directory changes invalidate checkpoints, but sibling writes leave the options inode usable.
         if (optionsEntry.object?.type === 'file' && (optionsPath.startsWith('/home/') || optionsPath.startsWith('/nethack/')) && optionsEntry.object.bytes.length <= maxUndoOptionsBytes)
-            env.undoOptionsFile = {node:optionsEntry.object};
+            env.undoOptionsFile = optionsEntry.object;
         env.captureLevels = () => {
-            const files = [];
+            const files = [], rc = env.undoOptionsFile, changed = env.changedOptionsFile;
+            // Level rewrites truncate first. The options file can be overwritten in place.
+            if (rc) files.push([rc,rc.bytes.slice(),rc.mtime,rc.ctime]);
             for (const node of env.filesystem.root.children.get('nethack').children.values()) {
                 const path = '/nethack/' + node.name;
                 if (node.type === 'file' && path !== optionsPath && !shouldPersistGameFile(path))
@@ -813,6 +815,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             const maps = ['livesnapLevels','livesnapQueues','departedStashes'].map(key => [key,env[key] && new Map(env[key])]);
             return function restore() {
                 if (env.restoreLevels === restore) return;
+                env.changedOptionsFile = changed;
                 for (const [node,bytes,mtime,ctime] of files) if (node.bytes !== bytes) {
                     env.filesystem.restoreFileBytes(node,bytes);
                     Object.assign(node,{mtime,ctime});
@@ -828,12 +831,11 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             env.restoreLevels = undefined;
             if (path !== optionsPath && !shouldPersistGameFile(path)) return;
             const rc = env.undoOptionsFile;
-            if (path === optionsPath && rc && rc.node.bytes.length <= maxUndoOptionsBytes && env.filesystem.FS.analyzePath(path).object === rc.node) {
+            if (path === optionsPath && rc && rc.bytes.length <= maxUndoOptionsBytes && env.filesystem.FS.analyzePath(path).object === rc)
                 retry = undefined;
-                if (rc.bytes) env.undoOptionsFile = {node:rc.node};
-            } else {
+            else {
                 invalidateRetry();
-                if (path === optionsPath || (rc && path === optionsEntry.parentPath && env.filesystem.FS.analyzePath(optionsPath).object !== rc.node))
+                if (path === optionsPath || (rc && path === optionsEntry.parentPath && env.filesystem.FS.analyzePath(optionsPath).object !== rc))
                     env.undoOptionsFile = undefined;
             }
             if (path === optionsPath && (!path.startsWith('/nethack/') || !shouldPersistGameFile(path)))
