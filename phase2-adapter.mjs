@@ -6,7 +6,7 @@ import { CExit } from './js/nethack/functions.js';
 import { canonicalRng, decodeFrame } from './js/phase2-observation.js';
 import { enableLevelCapture, serializeLivesnap } from './js/nethack/livesnap-export.js';
 import { undoLightState } from './js/nethack/livesnap-queues.js';
-import { boundCommand, undoKeyBindings, readWizardOptions } from './js/nethack/livesnap-options.js';
+import { boundCommand, undoKeyBindings } from './js/nethack/livesnap-options.js';
 import { snap } from './js/nethack/livesnap-state.js';
 
 import { createCallbackHistory, canReplayEffect } from './js/nethack/extension-callback-history.js';
@@ -389,12 +389,10 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 delete presentation?.messageWindow?.stagedMessages;
                 if (JSON.stringify(game).includes('\uFFFD')) return;
             }
-            // Keep private saves serialized until a rewind actually uses them.
-            const extras = {implicitThreeLineClip:!!env.implicitThreeLineClip, wizardFlags:readWizardOptions(env)};
             // Public saves canonicalize this host marker even if the module changed it.
             const markers = (knownSelection?.selected ?? []).map(({id}) => [id, structuredClone(store.readState(id, '__host_enabled'))]);
             const {opt_need_redraw, opt_need_glyph_reset} = env.globals.go;
-            const point = {...snapshot, extras, size, disk, optionsFile, tip,
+            const point = {...snapshot, size, disk, optionsFile, tip,
                 pendingVisuals:{opt_need_redraw, opt_need_glyph_reset},
                 markers,
                 keyBindings, lightState, booleanOptions,
@@ -862,7 +860,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 restoringReplayPoint = true;
                 const record = readPoint(savedPoint, true);
                 const parts = validateLivesnap(record, config, {ownedLevels:true, privateLevelSchemas});
-                const frame = restoreLivesnap(opened.program, Object.assign(parts, savedPoint.extras), record);
+                const frame = restoreLivesnap(opened.program, parts, record);
                 restoringReplayPoint = false;
                 if (env.booleanOptionValues() !== savedPoint.booleanOptions || !sameFrame(frame, tip.frame))
                     throw Error('Replay checkpoint changed options or display');

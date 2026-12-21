@@ -569,6 +569,41 @@ for(const enabled of [true,false]){
         } finally { await resumed.session.close(); }
     } finally { await session.close(); await copy?.close(); }
 }
+// Private replay, public reload and uninterrupted play must agree after the wizard confirmations leave the ring.
+{
+    const config={...base.config,nethackrc:base.config.nethackrc+'\nOPTIONS=msghistory:20\n'};
+    const {session}=await createSession(config);
+    const {session:direct}=await createSession(config);
+    let copy;
+    try {
+        for(const key of ' #optionsfull\n>qr\n'+'z\x1f'.repeat(14))
+            assert.deepEqual(await session.step(key),await direct.step(key));
+        const saved=await session.exportLivesnap();
+        assert.deepEqual(saved.game.parts.global.extensions['org.nethack.wizard-options'],
+            {debug_hunger:true,debug_mongen:true});
+        copy=await importLivesnap(saved);
+        for(const depth of [2,3,4]){
+            let view;
+            for(const key of '\x16'+depth+'\n')view=await session.step(key);
+            for(let n=0;n<20 && view.phase==='prompt';n++)view=await session.step(' ');
+            assert.equal(view.phase,'command');
+            for(let i=0;i<14;i++)assert.equal((await session.step('\x12')).phase,'command');
+        }
+        let restored;
+        for(const key of '45\x1a')restored=await session.step(key);
+        assert.deepEqual(restored,copy.observation);
+        for(const key of '.s\x12'){
+            const expected=await direct.step(key);
+            assert.deepEqual(await session.step(key),expected);
+            assert.deepEqual(await copy.session.step(key),expected);
+        }
+        const branch=await session.exportLivesnap();
+        assert.equal(branch.game.parts.global.hero.conduct.reserved1,1);
+        branch.game.parts.global.hero.conduct.reserved1=0;
+        assert.deepEqual(branch,await copy.session.exportLivesnap());
+        assert.deepEqual(branch,await direct.exportLivesnap());
+    } finally { await direct.close(); await copy?.session.close(); await session.close(); }
+}
 for (const enabled of [true,false]) {
     const {session} = await createSession({...base.config,
         nethackrc:base.config.nethackrc+'\nOPTIONS='+(enabled?'wizweight':'!wizweight')+'\n'});

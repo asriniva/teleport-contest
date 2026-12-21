@@ -1,5 +1,13 @@
 ## Active Phase II profile and validation
 
+### Share wizard options and clipping rules across replay and import
+
+In this workspace phase2-adapter.mjs no longer reads ten wizard flags into a second private object or retains the implicit clipping marker in each portable Undo checkpoint. js/nethack/livesnap-import.js derives clipping from the status layout, saved viewport and overlapping row on both paths. It applies wizard options once before the presentation redraw, using explicit overrides first and retained confirmations second. The checkpoint still verifies the restored booleans and screen. A stock save with neither the original viewport nor evidence of prior scroll still uses the initial three-line origin. Missing option values without confirmation or overrides remain limited to the launch configuration. No change to the public format, C source, compiler, dependencies or game defaults.
+
+The new test in scripts/test-phase2-livesnap-menu-options.mjs switches hunger and monster generation together, evicts the confirmation, changes levels three times and rewinds 45 commands. Its branch matched uninterrupted play and a fresh import through the next three keys and save, with conduct checked separately. This case passed in isolation. The full Undo and LiveSnap suites, existing menu options suite, command retry suite, clipped Enhanced1 rewind and four worked segments passed. Separate instrumented runs resumed portable checkpoints for all ten wizard settings, alternating immediate and evicted confirmations. The first binding probe had left those flags unchanged, so the actual comparisons used the full options menu.
+
+Ten Darwin recordings from the inherited contest-patched f08b2abe3 build, distinct from pristine 16ff591, matched 916 observations including RNG and animations, 100 imports, 80 alternate branches and 110 normalized save comparisons. Weighted additions against 87baf07 fall from 723,824 to 723,484. The published scores of 92.9062 correctness and 38.6989 delta belong to 300a7dca. Hidden grader effects are unverified.
+
 ### Restore Undo presentation from the same LiveSnap fields as public imports
 
 In this workspace phase2-adapter.mjs stops copying the physical message write slot, viewport and full 7,680-byte UTF-8 shadow into private replay checkpoints. js/nethack/livesnap-import.js and livesnap-presentation.js use the saved map viewport, chronological messages, replacement flag and combination recall extension on both paths. Partial rings use their size and replacement flag. The full ring still needs the wrap distance when the next write is outside the default slot. The stock three-line clipping fallback remains in place.

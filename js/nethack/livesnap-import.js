@@ -288,10 +288,9 @@ function initializeRuntime(env, saved) {
         // cliparound(hero) fixes the origin at either edge. Between them, a
         // stock record cannot distinguish prior scrolling from the initial origin.
         env.implicitOverlapRow=!extensions?.[snap.overlapRow];
-        env.implicitThreeLineClip=saved.implicitThreeLineClip ??
-            (statusLines===3 && flags.wc2_statuslines!==3 && env.implicitOverlapRow && !extensions?.[snap.ttyMap]);
-        if (env.implicitThreeLineClip && statusLines===3)
-            saved.mapClip??=initialThreeLineClip(saved.global.hero.position[1]);
+        env.implicitThreeLineClip=statusLines===3 && flags.wc2_statuslines!==3
+            && env.implicitOverlapRow && !extensions?.[snap.ttyMap];
+        if (env.implicitThreeLineClip) saved.mapClip=initialThreeLineClip(saved.global.hero.position[1]);
         flags.wc2_statuslines=statusLines;
         flags.wc_color=Number(displayOptions?.useColor??true);
         env.invoke('tty_init_nhwindows', argc,argv);
@@ -524,7 +523,6 @@ export function installLivesnapCore(program, saved, resumeModuleLoad = false) {
     monster.mnum=hero.umonnum;
     monster.data=env.speciesAddress(hero.umonnum);
     monster.cham=hero.mcham;
-    applyOptions(G.iflags,wizardOptionFields,saved.wizardFlags ?? ext[snap.wizardOptions]);
     env.invoke('reset_glyphmap', 2);
     env.invoke('max_rank_sz');
     // Rebuild the last view, then install later blockers without redrawing it.
@@ -571,7 +569,7 @@ export function restoreLivesnap(program,saved,record,resumeModuleLoad=false) {
         applyOptions(flags,mapOptionFields,map,display);
     }
     if(toggles?.sounds!=null && !ext[snap.soundOption])flags.sounds=Number(toggles.sounds);
-    if(toggles && gameplayFlags.debugMode && !saved.wizardFlags)
+    if(gameplayFlags.debugMode)
         applyOptions(flags,wizardOptionFields,ext[snap.wizardOptions],toggles);
     if(ext[snap.crashOptions])writeCrashOptions(env,ext[snap.crashOptions]);
     const padding=ext[snap.ttyOptions]?.nullPadding ?? toggles?.null;
