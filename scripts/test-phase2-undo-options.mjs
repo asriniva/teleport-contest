@@ -34,6 +34,11 @@ try {
         assert.deepEqual(snapshot(), original);
         await play('#redo\n');
         assert.deepEqual(snapshot(), written);
+        // A single command-boundary Undo must also restore the file immediately.
+        await play('\x1a');
+        assert.deepEqual(snapshot(), original);
+        await play('#redo\n');
+        assert.deepEqual(snapshot(), written);
         // Force a fresh runtime to use the portable checkpoint across level travel.
         await session.exportLivesnap();
         const prior = node;

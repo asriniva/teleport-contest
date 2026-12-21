@@ -446,10 +446,22 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         return {command:true, frame, rng, offset:end, prior, checkpoint, optional:!prior, park:!prior || prior.end < end};
     }
 
-    function restore(delta = 0) {
-        const origin = current();
+    // The saved boundary answers navigation and close directly. Consecutive
+    // rewinds need only one native restore before play or an uncached export.
+    let pendingOrigin;
+    function restore(delta) {
+        pendingOrigin ??= current();
         position = Math.max(0, Math.min(history.length - 1, position + delta));
-        const point = current();
+        // Finish editor navigation and roll back an options write immediately.
+        if (phase !== 'command' || activeEnv()?.changedOptionsFile) restoreRuntime();
+        phase = 'command';
+        return restoredObservation(current());
+    }
+
+    function restoreRuntime() {
+        if (!pendingOrigin) return;
+        const origin = pendingOrigin, point = current();
+        pendingOrigin = undefined;
         if (redoCalls) {
             if (moduleScope !== redoScope) {
                 // A provisional command rebuilt its own callbacks. Recover the
@@ -500,10 +512,6 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             rebuildSave = false;
             lastRead = undefined;
         }
-        // Future commands share one copy of this runtime's Lua reads for Redo.
-        const redo = {};
-        for (const [future, command] of checkpoints)
-            if (future.end > point.end) command.restore.keepForRedo(redo);
         for (let prior = point; opened && prior; prior = nearest(prior.end - 1)) {
             const checkpoint = checkpoints.get(prior);
             if (!checkpoint?.restore()) continue;
@@ -528,8 +536,6 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             discardRuntime();
         }
         editorFrames = [];
-        phase = 'command';
-        return restoredObservation(point);
     }
 
     const navigation = {};
@@ -1155,6 +1161,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                     if (phase === 'prompt' && !parked) rememberEditor(keys.slice(tip.end) + key, -undo);
                     return restore(-undo);
                 }
+                restoreRuntime();
                 // Defer periodic saves while a count can still become Undo.
                 if (phase === 'command' && !(tip.options.enabled && startsCount(tip, key))) rememberReplayPoint({key});
                 if (phase === 'command' && !atTip()) {
@@ -1188,6 +1195,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 const point = current();
                 const previous = exportedPoints.get(point) ?? replayPoints.find(saved => saved.tip === point);
                 if (previous) return readPoint(previous);
+                restoreRuntime();
                 if (parked) {
                     parked = false;
                     if (!checkedRead) discardRuntime();

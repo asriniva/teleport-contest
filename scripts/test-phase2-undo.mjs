@@ -560,6 +560,33 @@ try {
 }
 console.log('Verified history limits, counted navigation, prompted moves, cancellation, branching, conduct and keypad modes.');
 
+// Consecutive rewinds can cross an export without resuming the game.
+// Check the selected command against both a fresh export and direct play.
+{
+    const {session,first}=await start();
+    const ref=await start();
+    try {
+        const wait=session.step('.');
+        ref.session.step('.');
+        const save=await session.exportLivesnap();
+        const search=session.step('s');
+        const tip=session.step('\x12');
+        restored(session.step(ctrlZ),search);
+        restored(session.step(ctrlZ),wait);
+        assert.deepEqual(await session.exportLivesnap(),save);
+        restored(session.step(ctrlZ),first);
+        restored(play(session,'#redo 3\n'),tip);
+        restored(play(session,'#undo 1\n'),search);
+        restored(session.step(ctrlZ),wait);
+        const branch=session.step('.');
+        assert.deepEqual(branch,ref.session.step('.'));
+        restored(play(session,'#redo\n'),branch);
+        const expected=await ref.session.exportLivesnap();
+        expected.game.parts.global.hero.conduct.reserved1=1;
+        assert.deepEqual(await session.exportLivesnap(),expected);
+    } finally { session.close(); ref.session.close(); }
+}
+
 for (const [redo, pending] of [[false, ''], [true, ''], [false, '#red'], [true, '12']]) {
     let writes = 0, saved;
     const storage = { getItem: () => null, setItem(k, v) { writes++; saved = JSON.parse(v); } };

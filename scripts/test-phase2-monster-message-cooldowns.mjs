@@ -55,7 +55,6 @@ for(const [kind,field,delay] of [
     assert.match(first.message,kind==='weapon'?/aklys returns to the kitten's paw!$/:/You feel besieged\.$/);
     if(kind==='siege')assert.deepEqual(first.draws,[]);
     const redo=captureCommand(original);
-    assert.ok(redo.keepForRedo());
     assert.equal(invalidations,0);
     assert.ok(undo());
     assert.equal(readHistory(original.environment)[field],undefined);

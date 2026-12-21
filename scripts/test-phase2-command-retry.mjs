@@ -391,7 +391,6 @@ const initial = size(), core = env.services.literal('nhcore'), key = env.service
     assert.equal(invalidations,0);
     const after = size(), end = captureCommand(program);
     assert.notDeepEqual(after,initial);
-    end.keepForRedo();
     for (let i=0;i<3;i++) {
         assert.ok(start());
         assert.deepEqual(size(),initial);
@@ -410,7 +409,6 @@ for (const [name,field,type] of [['math','pi',3],['math','maxinteger',3],['_VERS
     assert.equal(lua('type',-1),type);
     assert.equal(invalidations,0,field ?? name);
     const end = captureCommand(program), after = size();
-    assert.ok(end.keepForRedo());
     assert.ok(start());
     assert.deepEqual(size(),initial);
     assert.ok(end());
@@ -439,23 +437,19 @@ lua('getglobal',core);
 const middle = captureCommand(program);
 lua('getfield',-1,key);
 const futureSize = size(), future = captureCommand(program);
-const rewind = {};
-assert.ok(middle.keepForRedo(rewind));
-assert.ok(future.keepForRedo(rewind));
 assert.ok(before());
 assert.ok(middle());
 assert.equal(lua('type',-1),5);
 assert.ok(future());
 assert.deepEqual(size(),futureSize);
-// A checkpoint prepared after a rewind can still acquire its Lua history later.
+// Any checkpoint can now reconstruct its prefix without advance preparation.
 const delayed = captureCommand(program);
 assert.ok(before());
-assert.ok(delayed.keepForRedo());
-assert.equal(delayed(), false);
-assert.ok(future());
-assert.ok(delayed.keepForRedo());
+assert.ok(delayed());
+assert.deepEqual(size(),futureSize);
 assert.ok(before());
-assert.ok(delayed.keepForRedo());
+assert.ok(future());
+assert.ok(before());
 assert.ok(delayed());
 assert.deepEqual(size(),futureSize);
 for (let i=0;i<2;i++) {
@@ -500,15 +494,12 @@ assert.equal(io.fgetc(io.stdin), 65);
 assert.equal(io.ungetc(66, io.stdin), 66);
 append('B');
 const second=contents(), restoreSecond=captureCommand(program);
-// Delay retention until another branch has written the same byte count.
+// Restore this checkpoint after a branch has written the same byte count.
 const delayedOutput = captureCommand(program);
-restoreSecond.keepForRedo();
 assert.ok(restoreFirst());
 assert.equal(io.fgetc(io.stdin), 65);
 assert.deepEqual(contents(),first);
-assert.ok(restoreSecond.keepForRedo());
 append('X');
-assert.ok(delayedOutput.keepForRedo());
 assert.ok(delayedOutput());
 assert.deepEqual(contents(),second);
 append('X');
