@@ -143,6 +143,14 @@ function validArrayItems(values, check) {
     }
     return true;
 }
+// Native turn counters are signed longs. Other int64 fields can hold
+// unsigned identities or masks. Summary metadata never enters the engine.
+const turnLabels={
+    move:'turn counter',moves:'turn counter',heroSequence:'turn counter',lastActiveMove:'turn counter',
+    deadline:'timer deadline',stasisUntilMove:'level stasis deadline',nextGrowthMove:'worm growth deadline',
+    completionMove:'engraving completion move',createdMove:'shop damage',repairCost:'shop damage',
+    statusTimeShown:'statusTimeShown'
+};
 function compile(additions = {}) {
     const cache=new WeakMap(), tags=new WeakMap();
     // In v1 each complete ruleset table has a distinct entry schema, even
@@ -155,6 +163,17 @@ function compile(additions = {}) {
         const node=defs['enum_'+group], keys=new Set(node.enum);
         for(const {key} of additions[group]??[])keys.add(key);
         tags.set(node,keys);
+    }
+    function property(node,key,field) {
+        const test=validator(field);
+        // A stale alignment cache is ignored on restore.
+        const context=node===defs.commandContextState || node===defs.historyState;
+        const count=context && key.endsWith('Count');
+        const label=count || (context && key.endsWith('Move') && key!=='monsterAlignmentCacheMove') ? key : turnLabels[key];
+        if(!label || node===defs.manifestSummary || node===defs.levelSummary)return test;
+        const fits=count ? (key==='wizardCount' ? n=>n>>>0===n : n=>(n|0)===n)
+            : v=>v==null || v.length<19 || signed64(v);
+        return value=>test(value) && (fits(value) || invalid(label+' outside native range'));
     }
     function validator(node) {
         if(node.$ref){
@@ -218,7 +237,7 @@ function compile(additions = {}) {
         if(maxLength)tests.push(v=>fitsText(v,maxLength));
         const extra=node.additionalProperties;
         if(node.properties||extra!==undefined||node.required){
-            const props=new Map(Object.entries(node.properties??{}).map(([k,s])=>[k,validator(s)]));
+            const props=new Map(Object.entries(node.properties??{}).map(([k,s])=>[k,property(node,k,s)]));
             const fallback=typeof extra==='object'?validator(extra):()=>extra!==false;
             // Egg knowledge is the only boolean-valued map. False entries may be omitted.
             const sparse=extra?.type==='boolean', group=sparse?'monster':registry[refId(extra)];
@@ -547,8 +566,6 @@ export function validateReferences(manifest,parts) {
             validateCemetery(doc.entities.cemetery);
             for(const damage of doc.entities.shopDamage??[]){
                 if(!onMap(damage.position))invalid('shop damage position in '+part);
-                if(!signed64(damage.createdMove) || !signed64(damage.repairCost))
-                    throw TypeError('Livesnap shop damage outside native range in '+part);
             }
             let lastPile = -1;
             for (const {at} of doc.ordering.piles ?? []) {
@@ -562,10 +579,7 @@ export function validateReferences(manifest,parts) {
                     const row=rows[id];
                     if(!unlinked.delete(id) || row.id!==id || !onMap(row.position) || id!==prefix+':'+row.position.join(':'))
                         invalid(kind+' entry '+id+' in '+part);
-                    if(kind==='engravings') {
-                        if(!signed64(row.completionMove)) invalid('engraving completion move outside native range in '+part);
-                        engravingLines(row);
-                    }
+                    if(kind==='engravings')engravingLines(row);
                     if(kind==='traps' && ((row.destinationLevel!=null && !['hole','trap door','level teleporter','magic portal'].includes(row.type))
                         || (row.destinationPosition && !onMap(row.destinationPosition))
                         || (row.type==='rolling boulder trap' && (!onMap(row.launchPosition) || !onMap(row.secondaryLaunchPosition)))))
@@ -643,7 +657,6 @@ export function validateReferences(manifest,parts) {
             previous=slot;
             const owner=doc.entities.monsters?.[refId(worm?.monster)];
             if(worm?.id!==id || owner?.wormState.wormId!==id)invalid('worm owner '+id);
-            if(!signed64(worm.nextGrowthMove))invalid('worm growth deadline '+id);
             if(owner.placement==='floor'){
                 const head = worm.segments.at(-1);
                 if(!onMap(head) || !sameJson(head,owner.position))

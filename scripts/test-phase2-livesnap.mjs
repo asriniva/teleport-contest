@@ -24,6 +24,21 @@ const base = await load('base.livesnap.json');
     global.commandContext.jingle += 'a';
     assert.equal(globalDocument(global), false);
 }
+// Message turns are nullable signed longs. The timer sequence is unsigned.
+{
+    const record = structuredClone(base);
+    const {identity,history} = record.game.parts.global;
+    identity.nextTimer = '18446744073709551615';
+    const message = history.messages[0];
+    for (const move of [null, '-9223372036854775808', '9223372036854775807']) {
+        message.move = move;
+        validateLivesnap(record);
+    }
+    for (const move of ['9223372036854775808', '-9223372036854775809']) {
+        message.move = move;
+        assert.throws(() => validateLivesnap(record), /turn counter outside native range/);
+    }
+}
 // Native snake_case, explicit exceptions and both flag defaults share one mapping.
 {
     const fields = 'pileLimit ?hasShop !menuOverlay autoDig:?autodig';

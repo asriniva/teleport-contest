@@ -1202,12 +1202,12 @@
     },
     {
       "file": "js/nethack/livesnap-queues.js",
-      "line": 130,
+      "line": 129,
       "name": "fields"
     },
     {
       "file": "js/nethack/livesnap-validation.js",
-      "line": 251,
+      "line": 270,
       "name": "types"
     },
     {

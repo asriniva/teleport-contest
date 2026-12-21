@@ -1,5 +1,15 @@
 ## Active Phase II profile and validation
 
+### Validate native turn counters during LiveSnap schema checks
+
+In this workspace js/nethack/livesnap-validation.js compiles native bounds alongside the existing field tests. Move stamps, status time, timer and worm deadlines, engraving completion, shop damage and stasis values use signed 64-bit bounds. A canonical decimal string shorter than 19 characters already fits. Command and history counts use signed 32-bit bounds except for the unsigned wizard count. Stale alignment cache stamps and optional summaries remain outside these native checks. js/nethack/livesnap-import.js, livesnap-queues.js and livesnap-presentation.js drop the repeated checks, including a traversal over every history entry. Rejection can occur earlier and some errors omit the part or entity ID. The public adapter validates before restoring. Internal restore functions expect validated documents.
+
+scripts/test-phase2-livesnap.mjs checks nullable message turns, signed endpoints and overflow alongside the maximum unsigned timer sequence. Regenerating docs/runtime-environment/runtime-metadata-inventory.json updated two line numbers only. No changes to C, dependencies, build settings, transport or default gameplay. Four worked segments, metadata, engraving and Base and Quendor expanded defaults passed. Fourteen recordings from the inherited contest-patched Darwin build at f08b2abe3, distinct from pristine 16ff591, matched 476 screens, RNG traces and animation observations with 102 fresh JS imports.
+
+Local comparisons with a917d334 agreed on 98 boundary checks. Nine timed validations after three warmups on a synthetic 135,000-entry game log had medians of 49 ms before and 37 ms after. This measures validation with owned levels, excluding runtime startup. The local redraw benchmark measured counted Undo p95 of 2.24 ms at history limit 100 and 2.41 ms at 250, with five restores per limit. These tests do not predict the private timings or identify the failing hidden cases.
+
+Full LiveSnap and Undo suites passed. Weighted delta against 87baf07 fell from 719,462 to 719,112 bytes, worth 38.8513 points. The latest observed leaderboard row remains 300a7dca at 92.9062 correctness and 38.6989 delta.
+
 ### Share LiveSnap display and menu option mappings
 
 In this workspace js/nethack/livesnap-presentation.js uses the existing choice transfer for menu symbols, heading color and attribute, and status condition sorting. It maps the schema names to native codes once, sharing the attribute codes with pet highlighting. Default warning bytes now come from the schema. js/nethack/livesnap-menu-options.js still derives the two symbol flags and transfers the color rules. The display transfer refreshes the inventory prompt style when the heading changes. This removes duplicated defaults and conversion logic while preserving the intended display on reload. scripts/test-phase2-livesnap.mjs now exercises every value of the four added choices.

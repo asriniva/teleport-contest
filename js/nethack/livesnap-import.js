@@ -8,7 +8,7 @@ import { transferPendingRegions, writeRegions } from './livesnap-regions.js';
 import { transferCallbacks } from './livesnap-callbacks.js';
 import { installNativeTypes } from './extension-types.js';
 import { installMapDescriptions } from './map-descriptions.js';
-import { tty, defs, signed64, snap, onMap, distinct, ruleset, invalid, sameJson, enumIndex, writeRng, reservedLuaStream, nativeLevel, invalidState } from './livesnap-state.js';
+import { tty, defs, snap, onMap, distinct, ruleset, invalid, sameJson, enumIndex, writeRng, reservedLuaStream, nativeLevel, invalidState } from './livesnap-state.js';
 import { rect, writeLevelFeatures, transferMap } from './livesnap-level.js';
 import { transferHero } from './livesnap-hero.js';
 import { blankCell, initialThreeLineClip, transferDisplayFlags, writePresentation } from './livesnap-presentation.js';
@@ -74,7 +74,7 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
         return value;
     }
     const global = part(manifest.global, 'global', schema.globalDocument);
-    const {identity, time, dungeon, history, commandContext} = global;
+    const {identity, time, dungeon, commandContext} = global;
     const {currentLevel} = manifest;
     check(identity.gameId === manifest.gameId && time.moves === manifest.checkpoint.moves &&
         global.hero?.level === currentLevel, 'inconsistent game identity, move or current level');
@@ -143,22 +143,6 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
     check(immediateKiller?.name !== '', 'empty immediate killer');
     check(global.player.gameSeed === String(saved.seed), 'player game seed');
     check(sameJson(global.rng.lua,reservedLuaStream(saved.seed)), 'reserved Lua RNG stream');
-    function checkTurn(value, label = 'turn counter') {
-        if (value != null && !signed64(value)) invalid(label+' outside native range');
-    }
-    // A stale alignment cache is ignored, never installed as a native counter.
-    for (const row of [commandContext, history])
-        for (const [key,value] of Object.entries(row)) {
-            if (key.endsWith('Move') && key !== 'monsterAlignmentCacheMove') checkTurn(value, key);
-            if (key.endsWith('Count') && !(key === 'wizardCount' ? range(value,0,0xffffffff) : int32(value)))
-                invalid(key+' outside native range');
-        }
-    checkTurn(time.moves);
-    checkTurn(global.tutorial?.suspension?.moves);
-    checkTurn(identity.heroSequence);
-    checkTurn(history.pendingMessage?.move);
-    for (const rows of [history.messages,history.gameLog])
-        for (const entry of rows ?? []) checkTurn(entry.move);
     check(parts[currentLevel].lastActiveMove === time.moves, 'current level last active move');
     const birth = time.birthDatetime, original = global.extensions?.[snap.originalBirth];
     const canonical = value => typeof value==='string' && value.length===20 &&
@@ -174,7 +158,6 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
     const invocation = dungeon.invocationPosition;
     if (invocation) check(onMap(invocation), 'invocation position outside the map');
     for (const level of levels) {
-        checkTurn(level.lastActiveMove);
         check(BigInt(level.lastActiveMove) <= BigInt(time.moves), 'level last active move is in the future');
         check(level.levelId === currentLevel || level.waterLevel?.heroSteeringBubble == null,
             'steering bubble on an inactive level');
@@ -204,7 +187,6 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
         const {fountainCount, sinkCount, temperature} = level.flags;
         check(fountainCount <= 255 && sinkCount <= 255 && range(temperature,-128,127),
             'level flags outside native byte range');
-        checkTurn(level.flags.stasisUntilMove, 'level stasis deadline');
         const memory = level.map.memory;
         check(!memory.objectColor?.some((color, i) => color !== null && memory.object?.[i] == null),
             'remembered object color without an object');

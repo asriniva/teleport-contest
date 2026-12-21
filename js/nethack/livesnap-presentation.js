@@ -482,7 +482,6 @@ export function writePresentation(env, presentation, global, turn) {
     for (const {row,col,ch,fg,attr,decgfx} of extra[snap.ttyMap]?.cells??[])
         m.HEAPU8.set([ch,fg,attr,decgfx],shadow+4*(row*80+col));
     if(statusTimeShown!=null){
-        if (!signed64(statusTimeShown)) invalidState('statusTimeShown outside native range');
         const svm=G.svm,gu=G.gu,moves=svm.moves,update=gu.update_all;
         try {
             gu.update_all=1;svm.moves=BigInt(statusTimeShown);
