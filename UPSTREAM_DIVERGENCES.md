@@ -1,5 +1,13 @@
 ## Active Phase II profile and validation
 
+### Resolve extension table bounds by native record identity
+
+In this workspace js/nethack/environment.js uses the measured record names for catalog reservations and lazily exposed global records. The allocator reads the configured count once. The shared hero still resolves on each access so later field providers apply to its existing object. js/nethack/native/record-views.js now compares the resolved record name when looking up a catalog's reserved length. A permonst table previously stopped at row count 384 where struct permonst saw all 388 rows. Inline arrays keep their declared iteration length and can address the matching catalog's extra rows. Other element types keep their own bounds. No change to wire format, C, builds, dependencies or defaults.
+
+scripts/test-native-record-views.mjs reproduced the short table before the fix. It checks bare, qualified and const names, a short array on the same address, the upper bound and late hero schema registration. The full 396-type run passed 46,087 counted checks plus the new assertions. All 46 instance globals matched their measured sizes. The alternative scalar readers and terminal shortcut tried during profiling showed no consistent redraw improvement and were discarded.
+
+Command retry, extension objects, extension loading and hooks, runtime metadata and all four worked segments passed. Seven recordings from the inherited contest-patched Darwin recorder at f08b2abe3, distinct from pristine 16ff591, matched all 1,472 observations including animation and ordered PRNG checks with 37 fresh LiveSnap imports. Four 250-command inventory and redraw rounds after 1,000 warmup redraws with storage, counted Undo and alternating Redo matched the previous revision on Base and Quendor. No public score gain is established. The observed drop from 92.91/100 at 300a7dca to 84.37 at 051013f2 remains unexplained.
+
 ### Restore the allocation prefix with Undo heap pages
 
 In this workspace js/nethack/command-checkpoint.js stores the shared prefix of the live allocation table beside the saved heap pages. Restoring either branch now supplies that branch's prefix for the next capture. A large future could previously replace the shared prefix and leave it referenced across Undo, forcing a fresh prefix copy on a fork. js/c-runtime/native-stack.js snapshots each chunk with a shallow copy and restores the original objects for delayed reservations. The unique last stack mark identifies the active mark prefix because only suffixes can be popped. Cursor, offset and reservation count checks remain. These are private command checkpoints. No changes to portable state, C, dependencies, builds or defaults.

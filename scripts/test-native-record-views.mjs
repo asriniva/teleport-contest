@@ -91,6 +91,29 @@ signedA.intrinsic=-1n;signedB.intrinsic=2n**63n;assert.equal(signedA.intrinsic,-
 const wideUnalignedAt=memory.calloc(1,ctypes.size('struct prop')+1)+1,wideUnaligned=native.record('struct prop',wideUnalignedAt);wideUnaligned.intrinsic=-123n;assert.equal(wideUnaligned.intrinsic,-123n);assert.equal(memory.view.getBigInt64(ctypes.fieldAddress('struct prop',wideUnalignedAt,'intrinsic'),true),-123n);
 const second=createStandaloneEnvironment({resizable:false}),other=createNativeRecordViews(second),otherAt=second.memory.calloc(1,second.ctypes.size('struct monst'));
 assert.notEqual(other.record('struct monst',otherAt),monster);
+// A catalog's extension rows must be reachable through every spelling of
+// its record type. A different view at the same address keeps its own bound.
+{
+    const game=createStandaloneEnvironment({extensionTypeCounts:{monster:4}});
+    const views=createNativeRecordViews(game), stride=game.ctypes.size('struct permonst');
+    const at=game.allocateGlobal('u',game.ctypes.size('you'));
+    const hero=game.globals.u, seen=[];
+    nativeStateFor(game).registerSchemas(new Map([['struct you',p=>seen.push(p)]]));
+    assert.equal(game.globals.u,hero);
+    assert.deepEqual(seen,[at]);
+    assert.equal(views.record('struct you',at),hero);
+    const base=game.allocateGlobal('monst.0',384*stride);
+    const last=views.record('struct permonst',base+387*stride);
+    for(const type of ['struct permonst','permonst','const struct permonst']){
+        const table=views.table(type,base,stride,384), rows=views.array(type,base,384);
+        assert.equal(table.length,388);
+        assert.equal(table[387],last);
+        assert.equal(rows.length,384);
+        assert.equal(rows[387],last);
+        assert.throws(()=>rows[389],RangeError);
+    }
+    assert.throws(()=>views.array('short',base,2)[2],RangeError);
+}
 // Fixed native tables and on-demand object projections refer to the same live rows.
 for (const [type,field] of [['struct objclass','oc_name_idx'],['struct objdescr','oc_name']]) {
     const stride=ctypes.size(type), base=memory.calloc(3,stride);
