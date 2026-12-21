@@ -1961,7 +1961,7 @@ for (const record of [baseRecord, quendor]) {
 }
 
 // Partial Redo can return to different commands on either side of a level change.
-for (const record of [baseRecord, quendor]) {
+for (const record of [baseRecord, quendor]) for (const exporting of [false, true]) {
     const {session} = await importLivesnap(record, {...record.config, historyLimit:16});
     try {
         const before = await navigate(session,'\x12'.repeat(7));
@@ -1970,11 +1970,20 @@ for (const record of [baseRecord, quendor]) {
         assert.equal(arrival.phase,'command');
         const early = await session.step('s');
         const middle = await navigate(session,'\x12\x12s');
-        await navigate(session,'\x12'.repeat(9));
+        const expected = exporting && await session.exportLivesnap();
+        // Keep navigating after a burst of exports. Caller mutations must
+        // never affect a nearby checkpoint chosen for a later replay.
+        for (let i=0; i<9; i++) {
+            await session.step('\x12');
+            if (!exporting) continue;
+            const copy = await session.exportLivesnap();
+            copy.game.parts.global.hero.health.current = -1;
+        }
         restored(await navigate(session,'14'+ctrlZ),before);
         for (const [count,point] of [[2,early],[5,middle],[1,arrival]]) {
             restored(await navigate(session,'#redo '+count+'\n'),point);
             restored(await navigate(session,'#\x1b'),point);
+            if (exporting && point === middle) assert.deepEqual(await session.exportLivesnap(), expected);
             restored(await navigate(session,count+ctrlZ),before);
         }
         restored(await navigate(session,'#redo 2\n'),early);

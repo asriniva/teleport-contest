@@ -399,7 +399,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             const retained = [point, ...replayPoints.filter(p => p.tip.end !== nextKey)]
                 .sort((a, b) => b.tip.end - a.tip.end);
             // Space captures across history, including exports at the tip. Favor a requested rewind.
-            while (retained.length > 7 || retainedSize(retained) > exportBudget) {
+            while (retainedSize(retained) > exportBudget) {
                 let drop = retained.length - 1;
                 if ((!exporting || atTip()) && drop > 1 && retained[drop - 1].tip.end > history[0].end) {
                     const gaps = retained.slice(2).map((p,i) => retained[i].tip.end - p.tip.end);

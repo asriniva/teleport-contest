@@ -1,5 +1,15 @@
 ## Active Phase II profile and validation
 
+### Retain Undo replay points up to the existing size budget
+
+In this workspace phase2-adapter.mjs removes the separate seven-point eviction threshold. The private replay cache still charges each distinct shared level and configuration once against its existing 12 × 1,024 × 1,024 allowance. This measures serialized code units and selected auxiliary data, not process memory. Eviction order under size pressure, public history limits, command checkpoints, save format and startup defaults are unchanged. More checkpoints can remain reachable, including parsed levels and host state. scripts/test-phase2-undo.mjs covers Base and Quendor partial Redo across a level change both with no exports and with ten exports, including mutations of returned records.
+
+On the 502-key ten-level route, a full-window rewind to input 167 could restart at input 133 instead of 88. This skipped 45 replayed inputs. Traced first export time fell from 798 to 626 ms versus a54ab7a3. Without intermediate exports, a separate 768 MiB heap run took 2 ms for 250-move Undo on both versions and 1,249 versus 1,001 ms for partial Redo. The route matched 503 screens, RNG and animation observations from the inherited contest-patched Darwin recorder at f08b2abe3, distinct from pristine 16ff591, and five fresh JS imports. No C, dependency, build or transport changes.
+
+With 41 exports in 120 commands and 13 later navigations in each game, all screens and saves at requested positions matched direct play. At the 768 MiB heap limit, summed navigation plus export time fell from 5,839 to 4,535 ms in Base and 4,775 to 4,444 ms in Quendor. Cache hits can defer runtime reconstruction to the next command. Navigation alone rose from 1,294 to 3,395 ms and 1,023 to 2,978 ms respectively in these export-heavy runs. Maximum sampled RSS after navigation rose from 682 to 692 MiB and 785 to 798 MiB. These are local single runs with other tests active. They do not establish private timing or memory scores.
+
+The full Undo and LiveSnap runs, command retry, all four worked segments and the separately rerun expanded partial Redo test passed. Weighted delta against 87baf07 fell from 718,930 to 718,907 bytes, worth 38.8541 points. The observed public row remains 300a7dca at 92.9062 correctness and 38.6989 delta. The hidden cases remain unverified.
+
 ### Share checked rectangle transfer across LiveSnap regions and levels
 
 In this workspace js/nethack/livesnap-regions.js now owns the rectangle transfer previously in livesnap-level.js. Both level features and arrival areas in livesnap-import.js use it. Gas cloud import checks each assigned native coordinate with writeNumber while filling the native rectangle array, removing the separate bounds scan. Export uses the same four coordinate names and retains array order. Allocation of the temporary native rectangle array now precedes detection of a coordinate overflow. scripts/test-phase2-livesnap.mjs checks a disjoint second cloud rectangle with signed 16-bit extremes before redraw and after Undo. No changes to C, dependencies, build flags, terminal transport or game defaults.
