@@ -389,6 +389,13 @@ assert.equal(stayed.game.parts.global.time.moves, initial.game.parts.global.time
 assert.equal(traveled.game.manifest.currentLevel, 'level:1');
 assert.equal(BigInt(traveled.game.parts.global.time.moves), BigInt(initial.game.parts.global.time.moves) + 1n);
 
+// A target outside the map can alias another square when flattened to y*80+x.
+for (const tuple of [[31,9,111,8],[0,9,31,9],[31,9,31,9,1]]) {
+    const bad = structuredClone(initial);
+    bad.game.parts.global.extensions[moduleState].moduleState.quendor.mirror_targets = [tuple];
+    await assert.rejects(importLivesnap(bad), /Invalid reflection/);
+}
+
 // Hold one reflection across a handoff; the regular Mirror Box listener
 // otherwise clears and registers its targets at the next end_turn.
 const mirrorSave=structuredClone(initial), mirrorModule=mirrorSave.config.jsModules[0];

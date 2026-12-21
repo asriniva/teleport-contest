@@ -1,5 +1,13 @@
 ## Active Phase II profile and validation
 
+### Check mirror coordinates before indexing a restored level
+
+In this workspace js/nethack/extension-game.js shares the active branch floor lookup with the floating support check in js/nethack/extension-map.js. The host reads live module state on each query. Reflection declarations and optional backing glyphs now check array shape and use the same coordinate checks as live reflection registration before computing a target index or accessing the map. A saved target at (111,8) previously collided with (31,9). Occupied sources use the saved map or defer to a later redraw without first fetching the visible overlay. Private Undo continues to distinguish an empty overlay from a public import. This checks the active level when rebuilding mirrors. It does not inspect unused levels' module data. No C, dependency, build or default changes.
+
+scripts/test-phase2-extension-map.mjs exercises the off-map alias, an invalid source, a fifth coordinate, valid mirror handoffs, hallucination, backing glyphs and floating support. That suite, Undo, permutation structures, command retry, runtime metadata and all four worked example segments passed. Seven recordings from the inherited contest-patched Darwin build at f08b2abe3, distinct from pristine 16ff591, matched all 1,472 observations including screen, animation and ordered PRNG checks with 37 fresh LiveSnap imports.
+
+After 1,000 warmup redraws, eight 32-command Quendor branches matched the previous revision with counted rewinds and alternating Redo checks. The latest public result examined was 84.37/100 at 051013f2, down from 92.91 at 300a7dca. Both scored revisions also matched the local Base and Quendor branches. The cause of the public regression remains unverified.
+
 ### Retain explicit commands when one binding remains
 
 In this workspace js/nethack/livesnap-options.js now saves stock and moved metadata even for a single binding. Previously, leaving only Search explicitly bound to s lost its userbind flag on reload. The private Undo comparison rejected that checkpoint and fell back to replay. Export collects visible commands by byte in native order before recording parameter spellings. Import uses the same node lookup for order, stock flags and move history. js/nethack/livesnap-validation.js accepts one key when stock or moved metadata requires it and retains the existing compact missing-parameter form. Bare one-key order lists remain invalid. No changes to C sources, builds, dependencies or defaults.
