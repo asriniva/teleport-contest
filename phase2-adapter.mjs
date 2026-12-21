@@ -370,14 +370,14 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         try {
             // Portable saves omit host files. Keep the persistent game files alongside the record.
             if (env.changedExternalFile) return;
-            const optionsFile = env.changedOptionsFile ? env.filesystem.snapshotFile(env.changedOptionsFile) : undefined;
+            const optionsFile = env.changedOptionsFile && env.filesystem.checkpointFile(env.changedOptionsFile);
             const disk = tip.files ?? snapshotFiles();
             // The public copy was parsed from this private, immutable boundary.
             const snapshot = exporting ?? exportedPoints.get(tip) ?? capturePoint(tip);
             const keyBindings = undoKeyBindings(env), visualState = undoVisualState(env);
             // Each tracked binding retains a key, two command addresses, its layout and JS entry storage.
             const bindingSize = keyBindings.bindings.length + 16 + 96 * keyBindings.changes.length;
-            const booleanOptions = env.booleanOptionValues(), size = snapshot.size + disk.length + (optionsFile?.byteLength ?? 0) + bindingSize + visualState.byteLength + booleanOptions.length;
+            const booleanOptions = env.booleanOptionValues(), size = snapshot.size + disk.length + (optionsFile?.bytes.length ?? 0) + bindingSize + visualState.byteLength + booleanOptions.length;
             if (size > exportBudget) return;
             if (snapshot.text.includes('\uFFFD')) {
                 // Only inactive levels and config are shared. Strip the byte-preserving
@@ -798,48 +798,45 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         env.onHistoryCommand = onHistoryCommand;
         files = undefined;
         env.memory.invalidateCommandRetry = env.invalidateCommandRetry = invalidateRetry;
-        const optionsEntry = env.filesystem.FS.analyzePath(profile.configPath), optionsPath = optionsEntry.path;
+        const fs = env.filesystem, optionsEntry = fs.FS.analyzePath(profile.configPath), optionsPath = optionsEntry.path;
         const maxUndoOptionsBytes = 64 * 1024;
         // Directory changes invalidate checkpoints, but sibling writes leave the options inode usable.
-        if (optionsEntry.object?.type === 'file' && (optionsPath.startsWith('/home/') || optionsPath.startsWith('/nethack/')) && optionsEntry.object.bytes.length <= maxUndoOptionsBytes)
-            env.undoOptionsFile = optionsEntry.object;
+        const initial = optionsEntry.object;
+        if (initial?.type === 'file' && /^\/(home|nethack)\//.test(optionsPath) && initial.bytes.length <= maxUndoOptionsBytes)
+            env.undoOptionsFile = initial;
         env.captureLevels = () => {
-            const files = [], rc = env.undoOptionsFile, changed = env.changedOptionsFile;
-            // Level rewrites truncate first. The options file can be overwritten in place.
-            if (rc) files.push([rc,rc.bytes.slice(),rc.mtime,rc.ctime]);
-            for (const node of env.filesystem.root.children.get('nethack').children.values()) {
+            const files = [], changed = env.changedOptionsFile;
+            const keep = node => files.push([node,fs.checkpointFile(node)]);
+            if (env.undoOptionsFile) keep(env.undoOptionsFile);
+            for (const node of fs.root.children.get('nethack').children.values()) {
                 const path = '/nethack/' + node.name;
-                if (node.type === 'file' && path !== optionsPath && !shouldPersistGameFile(path))
-                    files.push([node,node.bytes,node.mtime,node.ctime]);
+                if (node.type === 'file' && path !== optionsPath && !shouldPersistGameFile(path)) keep(node);
             }
             const maps = ['livesnapLevels','livesnapQueues','departedStashes'].map(key => [key,env[key] && new Map(env[key])]);
             return function restore() {
                 if (env.restoreLevels === restore) return;
                 env.changedOptionsFile = changed;
-                for (const [node,bytes,mtime,ctime] of files) if (node.bytes !== bytes) {
-                    env.filesystem.restoreFileBytes(node,bytes);
-                    Object.assign(node,{mtime,ctime});
-                }
+                for (const [node,state] of files) fs.checkpointFile(node,state);
                 for (const [key,map] of maps) env[key] = map && new Map(map);
                 env.restoreLevels = restore;
             };
         };
-        env.filesystem.onChange = path => {
+        fs.onChange = (path,node) => {
             if (path === '/rng.log') return;
             // Existing level and lock files are truncated on rewrite. Directory
             // changes and other files still invalidate native checkpoints.
             env.restoreLevels = undefined;
             if (path !== optionsPath && !shouldPersistGameFile(path)) return;
             const rc = env.undoOptionsFile;
-            if (path === optionsPath && rc && rc.bytes.length <= maxUndoOptionsBytes && env.filesystem.FS.analyzePath(path).object === rc)
+            if (path === optionsPath && rc && rc.bytes.length <= maxUndoOptionsBytes && node === rc)
                 retry = undefined;
             else {
                 invalidateRetry();
-                if (path === optionsPath || (rc && path === optionsEntry.parentPath && env.filesystem.FS.analyzePath(optionsPath).object !== rc))
+                if (path === optionsPath || (rc && path === optionsEntry.parentPath && fs.FS.analyzePath(optionsPath).object !== rc))
                     env.undoOptionsFile = undefined;
             }
             if (path === optionsPath && (!path.startsWith('/nethack/') || !shouldPersistGameFile(path)))
-                env.changedOptionsFile = path;
+                env.changedOptionsFile = node;
             else if (path !== '/' && path !== '/nethack' && !path.startsWith('/nethack/'))
                 env.changedExternalFile = true;
             // New binary saves can contain allocation addresses. Decompression restores existing bytes.
@@ -870,7 +867,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                         throw new Error('Replay checkpoint changed persistent files');
                 }
                 // Startup reads the launch configuration before the saved options file is reinstated.
-                if (optionsFile) env.filesystem.writeFile(optionsPath, optionsFile);
+                if (optionsFile) env.changedOptionsFile = fs.checkpointFile(initial,optionsFile);
                 undoKeyBindings(env, savedPoint.keyBindings);
                 undoVisualState(env, savedPoint.visualState);
                 files = disk;

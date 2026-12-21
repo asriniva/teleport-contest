@@ -1,5 +1,15 @@
 ## Active Phase II profile and validation
 
+### Preserve file timestamps and bytes across portable Undo
+
+In this workspace phase2-adapter.mjs now saves a changed options file with its modification and status-change times at private portable replay points. After startup reads the original configuration, restoring this state avoids a fresh write and its new timestamps. Native level and options checkpoints and the RNG log in js/nethack/command-checkpoint.js use the same mechanism. js/c-runtime/vfs.js passes the changed node to the observer and detaches private write capacity on capture and restore, so the next VFS write copies shared bytes. This replaces the private snapshotFile and restoreFileBytes helpers. Public LiveSnap and persistent storage formats are unchanged. The checkpoints do not preserve access time, permissions or arbitrary directory edits.
+
+scripts/test-phase2-undo-options.mjs reproduced changed timestamps at 051013f2 after saving options, exporting, changing levels, undoing and cancelling the next extended command. The test now passes in a fresh runtime. scripts/test-phase2-command-retry.mjs uses ordinary reads and verifies in-place writes after both capture and restore. A separate 10,000-operation run including 891 restores preserved all 908 saved byte arrays. The VFS suite passed 501 native and 523 configured MEMFS comparisons using the existing host compiler and Emscripten SDK in a temporary harness.
+
+Five pet recordings from the inherited contest-patched Darwin recorder at f08b2abe3, distinct from pristine 16ff591, matched 155 observations and 20 fresh imports. A 245-move Quendor run produced the same final save as 051013f2 and four alternate branches matched direct play. These Quendor checks compare JS sessions and do not verify hidden reference exports.
+
+The Undo, Undo options, command retry and LiveSnap suites, metadata inventory and four worked segments passed. Four paired Quendor runs showed 320 searches taking 582–589 ms before and 590–597 ms after. Six additional runs showed the same median of 579 ms, with 20 navigation cycles taking 243–247 ms before and 244–253 ms after. Retaining empty-file capacity gave no consistent benefit and was omitted. Weighted delta against 87baf07 fell from 720,664 to 720,296 bytes. The latest observed public row for 300a7dca still scores 92.9062 correctness and 38.6989 delta. The effect on private cases is unknown.
+
 ### Share room placement and record native map views directly
 
 In this workspace js/nethack/extension-build.js now derives runtime placement methods from the builder list, keeping separate trap and map description actions. Both paths validate module IDs, extract contents or inventory callbacks and pass selection information to the native placement operation. Generation retains its close stack. During play a deferred close becomes a finishEntity or finishRegion action, so cleanup after a prompt can register doors by room index even after the temporary coder expires.

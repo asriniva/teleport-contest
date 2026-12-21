@@ -34,6 +34,12 @@ try {
         assert.deepEqual(snapshot(), original);
         await play('#redo\n');
         assert.deepEqual(snapshot(), written);
+        // Force a fresh runtime to use the portable checkpoint across level travel.
+        await session.exportLivesnap();
+        const prior = node;
+        await play('\x162\n\x1a#\x1b');
+        assert.ok(node !== prior);
+        assert.deepEqual(snapshot(), written);
     } finally {
         await session.close();
     }

@@ -47,8 +47,8 @@ const record = JSON.parse(await readFile(new URL('../phase2/example/base.livesna
     const fd = fs.open(path,'r+');
     fs.write(fd,Uint8Array.of(original[0]^1));
     fs.close(fd);
-    assert.notDeepEqual(fs.snapshotFile(path),original);
-    assert.deepEqual(b.program.environment.filesystem.snapshotFile(path),original);
+    assert.notDeepEqual(fs.readFile(path),original);
+    assert.deepEqual(b.program.environment.filesystem.readFile(path),original);
     assert.deepEqual(Object.keys(env.captureFiles(a.baseline).files),[path]);
     const next = first(()=>32);
     assert.equal(next.baseline,a.baseline);
@@ -56,12 +56,23 @@ const record = JSON.parse(await readFile(new URL('../phase2/example/base.livesna
     const append = other.open(path,'a');
     other.write(append,Uint8Array.of(42));
     other.close(append);
-    const appended = other.snapshotFile(path);
+    const appended = other.readFile(path);
+    const node = other.FS.analyzePath(path).object;
+    const saved = other.checkpointFile(node);
+    for (const byte of [3, 4]) {
+        const writer = other.open(path,'r+');
+        other.write(writer,Uint8Array.of(byte),0,1,appended.length-1);
+        other.close(writer);
+        assert.equal(other.readFile(path).at(-1),byte);
+        assert.deepEqual(saved.bytes,appended);
+        other.checkpointFile(node,saved);
+        assert.deepEqual(other.readFile(path),appended);
+    }
     assert.equal(appended.at(-1),42);
     assert.deepEqual(appended.subarray(0,-1),original);
     other.writeFile(path,Uint8Array.of(7));
-    assert.deepEqual(other.snapshotFile(path),Uint8Array.of(7));
-    assert.deepEqual(b.program.environment.filesystem.snapshotFile(path),original);
+    assert.deepEqual(other.readFile(path),Uint8Array.of(7));
+    assert.deepEqual(b.program.environment.filesystem.readFile(path),original);
 }
 const launch = await prepareRecorderLaunch(record.config,phase2RecordingProfile(record.config),DEFAULT_RECORDING_EPOCH);
 const {program} = launch(()=>32);

@@ -131,7 +131,7 @@ export function captureCommand(program) {
     // A later branch can replace the log with different bytes of the same length.
     const descriptors = [...filesystem.descriptors].map(([fd, stream]) =>
         ({ fd, stream, position: stream.position,
-            rngBytes: stream.node.name === 'rng.log' && stream.node.bytes.length ? stream.node.bytes.slice() : null }));
+            log: stream.node.name === 'rng.log' && filesystem.checkpointFile(stream.node) }));
     const cwd = filesystem.currentPath;
     const rc = env.undoOptionsFile;
 
@@ -200,10 +200,9 @@ export function captureCommand(program) {
                 else delete array[j];
             }
         });
-        for (const { stream, position, rngBytes } of descriptors) {
+        for (const { stream, position, log } of descriptors) {
             stream.position = position;
-            if (rngBytes) filesystem.restoreFileBytes(stream.node, rngBytes);
-            else if (stream.node.name === 'rng.log') stream.node.bytes = stream.node.bytes.subarray(0, 0);
+            if (log) filesystem.checkpointFile(stream.node, log);
         }
         // A pending editor belongs to the abandoned command.
         env.resumeMoreInput = env.resumeCountInput = env.resumeLineInput = env.resumePositionInput = undefined;
