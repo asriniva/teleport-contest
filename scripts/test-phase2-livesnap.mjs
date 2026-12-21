@@ -1946,6 +1946,41 @@ for (const [configured, portable] of [['Hero🌙', 'Hero🌙'], ['N'.repeat(30)+
         } finally { await fresh.session.close(); }
     } finally { await session.close(); }
 }
+// A name sanitized at launch can already be recovered from the player's pet options.
+{
+    const config = {...base.config, seed:5101, datetime:'20260502120000',
+        nethackrc:'OPTIONS=name:wizard,role:Wizard,race:human,gender:male,align:neutral\nOPTIONS=!autopickup,!legacy,!tutorial,symset:DECgraphics\nOPTIONS=eight_bit_tty\nOPTIONS=pettype:cat,catname:Snow☃\n'};
+    const key='org.nethack.monster-name-bytes';
+    const {session}=await createSession(config);
+    try {
+        await session.step(' ');
+        const save=await session.exportLivesnap();
+        const pet=record=>record.game.parts['level:1'].entities.monsters[record.game.parts.global.commandContext.startingPet];
+        assert.equal(pet(save).extra.givenName,'Snow\uFFFD..');
+        assert.equal(pet(save).extensions?.[key],undefined);
+        assert.ok(!save.game.manifest.requirements?.includes(key));
+        const legacy=structuredClone(save);
+        (pet(legacy).extensions??={})[key]={bytes:[83,110,111,119,226,46,46]};
+        (legacy.game.manifest.requirements??=[]).push(key);
+        const chat=await advance(session,'#chat\nj');
+        for(const record of [save,legacy]){
+            const {session:copy}=await importLivesnap(record);
+            try {
+                assert.deepEqual(await copy.exportLivesnap(),save);
+                assert.deepEqual(await advance(copy,'#chat\nj'),chat);
+            } finally { await copy.close(); }
+        }
+        // Same decoded text after renaming, different bytes from the launch option.
+        await advance(session,'#name\nm  j.Snow\xef\xbf\xbd..\n');
+        const renamed=await session.exportLivesnap();
+        assert.deepEqual(pet(renamed).extensions[key].bytes,[83,110,111,119,239,191,189,46,46]);
+        const {session:copy}=await importLivesnap(renamed);
+        try {
+            assert.deepEqual(await copy.exportLivesnap(),renamed);
+            assert.deepEqual(await advance(copy,'#chat\nj'),await advance(session,'#chat\nj'));
+        } finally { await copy.close(); }
+    } finally { await session.close(); }
+}
 for (const fruit of ['pâté', 'x'.repeat(30) + 'é']) {
     const bytes = Buffer.from(fruit).subarray(0, 31);
     const config = {...base.config, nethackrc: 'OPTIONS=eight_bit_tty\nOPTIONS=fruit:' + fruit + '\n' + base.config.nethackrc};

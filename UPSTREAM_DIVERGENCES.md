@@ -1,5 +1,15 @@
 ## Active Phase II profile and validation
 
+### Recover configured starting pet names without redundant LiveSnap requirements
+
+In this workspace js/nethack/livesnap-world.js restores the initial pet ID and original species alongside the configured player and pet names, before reconstructing inactive and active levels. That assignment moved from livesnap-context.js. In livesnap-entities.js both directions now use the same identity and original species to find the configured name. If a sanitized or truncated name decodes with U+FFFD, the writer only emits org.nethack.monster-name-bytes when the configured spelling cannot reproduce the individual name. This removes an unnecessary requirement and preserves a rename to different bytes that decode to the same text. Older explicit spellings still load. A record lacking individual bytes can only recover the matching configured spelling in that ambiguous case.
+
+The shared object and monster name reader uses memory.cstring to allocate the native byte string directly, avoiding a literal pointer and dupstr call. The object name source is derived once after transferring ghost and artifact flags for both directions. No change to the pinned reference, recorder patches, tty rendering or transport.
+
+The scripts/test-phase2-livesnap.mjs regression failed at 85fc3dc8 with a redundant byte extension. The new code passed fresh and legacy imports, re-export and chat after renaming. Five pet and 21 inventory and prompt recordings from the inherited contest-patched Darwin recorder at f08b2abe3, distinct from pristine 16ff591, matched 1,474 observations and 144 fresh imports. The five pet cases also passed 20 alternate Undo branches and 30 normalized save comparisons. All 90 navigation checks across the six keyboard layouts, four worked segments and the metadata inventory passed. These comparisons cover screens, RNG, animations and JS save consistency. The recorder does not supply hidden reference exports.
+
+The Phase II LiveSnap, Undo, command retry, extension object, endgame stash, monster hook and item hook suites passed. Weighted delta against 87baf07 dropped from 721,732 to 721,470 bytes. The latest observed public row for 300a7dca reports 92.9062 correctness and 38.6989 delta. The effect on private scores is unverified.
+
 ### Preserve sparse message history through repeated Undo and Redo
 
 In js/nethack/command-checkpoint.js the private checkpoint now compares slot presence as well as values when sharing the message and worm arrays. Restoration deletes absent slots while preserving explicit undefined entries. Previously a later message following two gaps caused both gaps to acquire own properties after restore. The new scripts/test-phase2-command-retry.mjs regression reproduced that failure at ee63c5c8 and passes with this change. LiveSnap still omits missing message moves on the wire. The regression checks the internal distinction, which may have no effect on visible messages.
