@@ -1,5 +1,17 @@
 ## Active Phase II profile and validation
 
+### Share room placement and record native map views directly
+
+In this workspace js/nethack/extension-build.js now derives runtime placement methods from the builder list, keeping separate trap and map description actions. Both paths validate module IDs, extract contents or inventory callbacks and pass selection information to the native placement operation. Generation retains its close stack. During play a deferred close becomes a finishEntity or finishRegion action, so cleanup after a prompt can register doors by room index even after the temporary coder expires.
+
+In js/nethack/extension-callback-history.js the recorder uses the state JSON key helper for native getmap results with flags. This relies on the map adapter producing plain JSON fields. Playback still copies flag records. General host results abort optimized recording at the first unsupported field and fall back to ordinary replay. scripts/test-phase2-extensions.mjs checks five such values after a valid tile read. Neither edit changes the public save format.
+
+A 245-move Quendor run with repeated navigation and branching produced a byte-identical final save to 8cfe49ae. Four alternate branches agreed with direct play including normalized reimports. These are JS comparisons. Five pet recordings from the inherited contest-patched Darwin recorder at f08b2abe3, distinct from pristine 16ff591, matched 155 observations with 20 fresh imports. They do not establish reference equivalence for Quendor or hidden exports.
+
+All eight Phase II suites run here passed (Undo, LiveSnap, builder, extensions, extension map, extension relaunch, monster creation and extension objects), along with four worked segments and metadata inventory. Across four local runs per revision, recording 135 full map scans fell from 240–252 to 78–80 ms. Isolated replay p95 rose from 0.122–0.204 to 0.203–0.280 ms. In Quendor, 320 searches took 573–585 vs 577–584 ms and 20 navigation cycles took 245–249 vs 247–251 ms. No clear overall improvement. In a separate stress run the first 232-move rewind took 4 ms, then the next command prompt and cancellation took about a second under concurrent test load.
+
+Weighted delta against 87baf07 fell from 721,470 to 720,664 bytes. The observed public row for 300a7dca remains at 92.9062 correctness and 38.6989 delta, with 52/64 Undo and 144/161 LiveSnap. Private case outcomes and any score change for this submission are unknown.
+
 ### Recover configured starting pet names without redundant LiveSnap requirements
 
 In this workspace js/nethack/livesnap-world.js restores the initial pet ID and original species alongside the configured player and pet names, before reconstructing inactive and active levels. That assignment moved from livesnap-context.js. In livesnap-entities.js both directions now use the same identity and original species to find the configured name. If a sanitized or truncated name decodes with U+FFFD, the writer only emits org.nethack.monster-name-bytes when the configured spelling cannot reproduce the individual name. This removes an unnecessary requirement and preserves a rename to different bytes that decode to the same text. Older explicit spellings still load. A record lacking individual bytes can only recover the matching configured spelling in that ambiguous case.

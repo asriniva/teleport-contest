@@ -211,6 +211,16 @@ import { argumentCheck, callbackArguments, callbackPlayback, createCallbackHisto
     }
 }
 
+// A lossy answer must force native replay even after a valid tile in the same scan.
+for (const quantity of [undefined, -0, NaN, Infinity, -Infinity]) {
+    const history = createCallbackHistory(), entry = {};
+    history.begin(entry, {});
+    history.host('fixture', 'map.getmap', [1,2], {typ:24, flags:{}});
+    history.host('fixture', 'objects_at', [1,2], [{quantity}]);
+    history.end(entry);
+    assert.equal(entry.callback, undefined);
+}
+
 {
     // Changing map scans can share tile values, never the module's mutable results.
     const history = createCallbackHistory(), replay = callbackPlayback(), entries = [];
