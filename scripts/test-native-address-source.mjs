@@ -48,9 +48,14 @@ for(const[name,{schema}]of Object.entries(ports)){
   assert.deepEqual(clean(binding.specifiers),clean(helper.specifiers));
  }
  if(name==='cmd'){
-  assert.equal(imports.length,1);
-  assert.equal(imports[0].source.value,'../../../ported/cmd.js');
-  assert.deepEqual(imports[0].specifiers.map(s=>[s.imported.name,s.local.name]),[['extcmdlist','extcmdlist'],['extcmdlist_length','extcmdlist_length']]);
+  assert.equal(imports.length,0);
+  const table=['extcmdlist','extcmdlist_length'];
+  assert.deepEqual(factory.params[1].properties.map(p=>[p.key.name,p.value.name]),table.map(k=>[k,k]));
+  const wrapper=parse(fs.readFileSync('js/ported/cmd.js','utf8'),{ecmaVersion:'latest',sourceType:'module'});
+  for(const key of table){
+   const find=ast=>ast.body.find(n=>n.declaration?.declarations?.[0].id.name===key);
+   assert.deepEqual(clean(find(wrapper)),clean(find(old)),key);
+  }
   assert.equal(schema.data.extcmdlist.initializerExport,'extcmdlist');
  }else assert.equal(imports.length,0);
  const windowBindings=new Map();

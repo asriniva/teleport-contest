@@ -76,7 +76,7 @@
     {
       "file": "js/nethack/command-abi.json",
       "group": "component_abis",
-      "sha256": "504c009f47f790f559b435d1538618366b6f45cf6668f28340504e9743e4e60f"
+      "sha256": "4614a12b3a0a1e1494af357f49203417a937ff8e81b6a39e801383d6abc93604"
     },
     {
       "file": "js/nethack/configuration-abi.json",
@@ -1142,17 +1142,17 @@
     },
     {
       "file": "js/nethack/environment.js",
-      "line": 316,
+      "line": 315,
       "name": "sizes"
     },
     {
       "file": "js/nethack/environment.js",
-      "line": 348,
+      "line": 347,
       "name": "sizes"
     },
     {
       "file": "js/nethack/environment.js",
-      "line": 377,
+      "line": 376,
       "name": "sizes"
     },
     {
@@ -1356,7 +1356,7 @@
     },
     {
       "file": "js/nethack/bindings/cmd.js",
-      "sha256": "1df8bfb99dc02ed1b9854cfd65f4b9433e2e2e926148e96312c6c21375c4c0e8"
+      "sha256": "71dfe35d405b81c4938baff36176f6dfc8c144136627b177c959662187eff389"
     },
     {
       "file": "js/nethack/bindings/coloratt.js",

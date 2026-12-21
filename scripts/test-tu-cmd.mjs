@@ -18,7 +18,7 @@ import {DataView as FixtureDataView} from './native-test-backend.mjs';
 import assert from './native-test-assert.mjs';
 import {DataView,referenceBackend} from './native-test-backend.mjs';
 import {readFile} from 'node:fs/promises';import{resolve}from'node:path';import{pathToFileURL}from'node:url';
-import{withCEnvironment,C}from'../js/c-runtime/context.js';const core=await loadFixture("cmd",pathToFileURL(resolve(process.env.CMD_CORE??'js/ported/cmd.js')).href);import{createCmdEnvironment,initializeCmd,callCmd}from'../js/nethack/bindings/cmd.js';
+import{withCEnvironment,C}from'../js/c-runtime/context.js';const commandModule=await loadFixture("cmd",pathToFileURL(resolve(process.env.CMD_CORE??'js/ported/cmd.js')).href);const core=commandModule.default??commandModule;import{createCmdEnvironment,initializeCmd,callCmd}from'../js/nethack/bindings/cmd.js';
 const dir=resolve(process.env.CMD_PROBE_DIR??'.cache/tu-probes'),schema=JSON.parse(await readFile(new URL('../nethack-c/wasm/tu-fragments/cmd-schema.json',import.meta.url),'utf8'));
 const factory=async mode=>(await loadFixture("cmd",pathToFileURL(resolve(dir,'cmd-'+mode+'.mjs')).href)).default;
 const reference=await referenceBackend('cmd',await factory('reference'))();

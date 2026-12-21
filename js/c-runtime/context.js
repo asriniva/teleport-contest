@@ -53,6 +53,7 @@ export function bindAddress(factory) {
     return bindPortable(context => factory(new Proxy({}, {
         getOwnPropertyDescriptor: (_, key) => Object.getOwnPropertyDescriptor(context, key),
         get(target, key) {
+            if (key === 'nativeWindowCall') return (...binding) => (...args) => C.nativeWindowCall(...binding)(...args);
             if (key === 'nativeFields') return fields;
             if (key === 'nativeAddressNamespaceReady') return namespace => namespace;
             if (/^(read|write)\w+At$/.test(key)) return (...args) => C[key](...args);

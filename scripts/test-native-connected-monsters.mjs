@@ -1,7 +1,7 @@
 import {enableDoName} from '../js/nethack/do-name.js';
 import armorAbi from '../js/nethack/armor-abi.json' with {type:'json'};
 import {callDoWear} from '../js/nethack/bindings/do_wear.js';
-import * as commandSource from '../js/ported/cmd.js';
+import commandSource from '../js/ported/cmd.js';
 import commandAbi from '../js/nethack/command-abi.json' with {type:'json'};
 import {initializeCmd} from '../js/nethack/bindings/cmd.js';
 import {callDo} from '../js/nethack/bindings/do.js';

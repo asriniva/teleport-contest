@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {createMkobjEnvironment} from '../../js/nethack/bindings/mkobj.js';
 import mkobjCore from '../../js/ported/mkobj.js';
 import {createCmdEnvironment} from '../../js/nethack/bindings/cmd.js';
-import * as cmdCore from '../../js/ported/cmd.js';
+import cmdCore from '../../js/ported/cmd.js';
 import {channel} from './reference-channel.mjs';
 import {createPortedRuntime} from '../../js/backends/emscripten/runtime.js';
 const [directory,url]=process.argv.slice(2),rpc=channel(fs.openSync(directory+'/requests','r+'),fs.openSync(directory+'/responses','r+'));
