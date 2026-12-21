@@ -68,7 +68,8 @@ const base = await load('base.livesnap.json');
             'menuInvertBehavior','previousMessageDisplay','pickupBurden','selectedPantheon','menuStyle','runDisplayMode']],
         ['global','commandContext',['lastReportedBurden','runMode']],
         ['global','history',['lastMessageKind','nextCleaverSweepDirection','pendingDelayedShapeChange']],
-        ['presentation','displayOptions',['persistentInventoryMode','statusLines']],
+        ['presentation','displayOptions',['persistentInventoryMode','statusLines',
+            'menuHeadingColor','menuHeadingAttribute','menuObjectSymbols','statusConditionSort']],
         ['presentation','mapWindow',['coordinateDisplay','locationFilter','petHighlightAttribute']]
     ];
     const choices = groups.flatMap(([part,group,keys]) => keys.map(key => {

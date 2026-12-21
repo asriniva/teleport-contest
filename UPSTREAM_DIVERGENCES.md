@@ -1,5 +1,13 @@
 ## Active Phase II profile and validation
 
+### Share LiveSnap display and menu option mappings
+
+In this workspace js/nethack/livesnap-presentation.js uses the existing choice transfer for menu symbols, heading color and attribute, and status condition sorting. It maps the schema names to native codes once, sharing the attribute codes with pet highlighting. Default warning bytes now come from the schema. js/nethack/livesnap-menu-options.js still derives the two symbol flags and transfers the color rules. The display transfer refreshes the inventory prompt style when the heading changes. This removes duplicated defaults and conversion logic while preserving the intended display on reload. scripts/test-phase2-livesnap.mjs now exercises every value of the four added choices.
+
+Temporary comparisons used the inherited contest-patched Darwin C recorder, built from f08b2abe3 with the reference patches applied, distinct from pristine 16ff591. No changes to C, build settings, dependencies or transport. Across seeds 2500–2507 and 2510–2515, 476 screen, RNG and animation observations matched, with 102 JS reimports and repeated counted Undo and Redo checks. Seventy different-decision branches matched fresh JS play and discarded the old Redo path. Sixteen color and attribute combinations with warning bytes spanning 0–255 survived a search and Undo. Base and Quendor expanded defaults, four worked segments and runtime metadata passed.
+
+The complete LiveSnap, menu options and Undo suites passed. Weighted delta against 87baf07 fell from 719,863 to 719,462 bytes, or 38.8466 points. Full credit requires at most 262,144 bytes. The observed public row for 300a7dca scored 92.9062 correctness and 38.6989 delta. These local checks do not establish improved hidden correctness or performance.
+
 ### Check complete hero tables when loading LiveSnap
 
 In this workspace js/nethack/livesnap-validation.js associates each ruleset table with its entry schema, replacing separate paths for the active game and the character suspended during a tutorial. Missing, extra and substituted hero property keys and missing skill keys were accepted at 5b7dd988. They now fail before the game starts. The reader treats all 68 properties and 38 skill entries as required, including zero-valued rows. In the pinned version 1 schema the only boolean-valued maps are the two egg knowledge tables, which still permit omitted false entries. Module additions extend the object, monster and artifact sets. A new schema with additional boolean maps or new propertyNames constraints would need a fresh review.
