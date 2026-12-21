@@ -1,5 +1,7 @@
 // Production TRAP owner plus byte-boundary component checks; no coverage claim for all gameplay branches.
 import fs from 'node:fs';
+import {enumIndex} from '../js/nethack/livesnap-state.js';
+import {objectId, resumeInventory, isDamageContainer, isWaterproofContainer, isBoxType} from '../js/ported/object-chain.js';
 import assert from 'node:assert/strict';
 import {runStandaloneProgram} from './run-standalone-program.mjs';
 import {enableTrap} from '../js/nethack/trap.js';
@@ -13,6 +15,24 @@ eq(result.status.kind,'input-exhausted','genuine MAIN startup');
 const env=runtime.environment,owner=nativeStateFor(env),graph=enableTrap(env,layouts),C=graph.context,{memory,transport}=env;
 eq(enableTrap(env,layouts),graph,'one production owner');
 const old=createTrapEnvironment({heap:()=>memory.HEAPU8,literal:env.services.literal,stackAlloc:transport.stackAlloc,global:i=>env.requireGlobal(Object.keys(schema.foreignGlobals)[i]),functionPointer:C.functionPointer},{initialized:true});
+// Both the byte transport and the native record owner must follow the live
+// inventory chain after an item burns, even if the old address still exists.
+const first=env.globals.gi.invent, second=first.nobj;
+assert.ok(second);
+for(const binding of [old,C]){
+    const next=binding===old?second.address:second;
+    const id=objectId(binding,next);
+    eq(id,second.o_id,'inventory ID');
+    assert.equal(resumeInventory(binding,next,id),next);
+    try {
+        first.nobj=second.nobj;
+        eq(env.address(resumeInventory(binding,next,id)),first.address,'restart at surviving head');
+    } finally { first.nobj=second; }
+    for(const [type,expected] of [
+        ['chest',[true,true,true]],['sack',[true,false,false]],
+        ['ice box',[true,true,false]],['statue',[false,false,false]]
+    ]) eq([isDamageContainer,isWaterproofContainer,isBoxType].map(test=>test(binding,enumIndex('object',type))),expected,type);
+}
 const observe=fn=>{try{return {value:fn()};}catch(e){return {error:e.constructor.name};}};
 const values=[0,1,-1,127,128,255,256,65537,4294967297,-4294967297,1.75,NaN,Infinity,undefined,null,'17',true,2n**80n+7n,Symbol('invalid')];
 for(const type of ['i8','u8','i16','u16','i32','u32','i64','u64','f32','f64'])for(const value of values)eq(observe(()=>C.nativeCast(type)(value)),observe(()=>old.cast(type,value)),'cast '+type+' '+String(value));

@@ -1,5 +1,13 @@
 ## Active Phase II profile and validation
 
+### Share trap inventory and container handling
+
+In this workspace js/ported/trap.js and js/nethack/native/trap.js now call js/ported/object-chain.js for object identities, inventory continuation after lava damage, and the box, damage and waterproof classifications. Both transports use the existing TRAP constants and optional module box lookup. The saddle lookup still uses the saved object ID. The lava loop still restarts at the inventory head if the next ID disappeared. This removes duplicate policies without changing the intended gameplay, save format, terminal, defaults, C build or dependencies. The native body remains hand maintained. The old trap generator already rejected the object-chain import and was not used. docs/runtime-environment/runtime-metadata-inventory.json tracks the new line of the unchanged trap schema.
+
+scripts/test-native-trap-context.mjs checks the retained and unlinked next item on both pointer representations and four classifications. The first fixture used an unavailable SACK macro. It now uses the independent ruleset object catalogue and all 19,416 checks passed. Monster terrain including lava survival, LiveSnap locks, item hooks, command retry, metadata and the four worked segments passed. Six new Darwin recordings with the inherited contest-patched f08b2abe3 recorder, distinct from pristine 16ff591, cover water on a chest, large box, sack, oilskin sack, ice box and bag of holding followed by untrap attempts. They matched 621 observations including RNG and animations, 40 fresh imports, 33 alternate branches and 45 normalized saves. These recordings do not exercise mounted land mines or every fire and lava path.
+
+Weighted additions against 87baf07 fall from 723,302 to 723,090. The latest board checked still evaluated 300a7dca at 92.9062 correctness and 38.6989 delta with 52 of 64 Undo and 144 of 161 LiveSnap cases passing. Hidden case effects remain unverified.
+
 ### Validate room trees before restoring levels
 
 Workspace js/nethack/livesnap-import.js now checks the ordered room directory, filling mode, unique parentage and reachability in validateLivesnap before opening the game. The NetHack 5 room array has two groups of 40 with sentinel slots at 40 and 81. Tile references still have their narrower limit. In js/nethack/livesnap-level.js both directions share the room traversal and hero track mapping. Door, room, stair and track restoration now live with the other level features. This reduces duplicate mapping code and lets callers reject malformed trees without native allocation. No C, build, dependency, default, terminal or wire format changes.
