@@ -1673,12 +1673,15 @@ for (const [configured, saved, shown] of [
     }
     parent.subrooms = ['room:42','room:41','room:42'];
     record.game.manifest.levels.find(row=>row.levelId===level.levelId).roomOrder = [...level.roomOrder];
+    assert.throws(()=>validateLivesnap(record), /room subroom list/);
     await assert.rejects(importLivesnap(record), /room subroom list/);
     parent.subrooms.pop();
     level.rooms['room:1'].subrooms = ['room:41'];
+    assert.throws(()=>validateLivesnap(record), /room subroom list/);
     await assert.rejects(importLivesnap(record), /room subroom list/);
     delete level.rooms['room:1'].subrooms;
     level.rooms['room:41'].subrooms = [parent.subrooms.pop()];
+    assert.throws(()=>validateLivesnap(record), /room subroom detached/);
     await assert.rejects(importLivesnap(record), /room subroom detached/);
     delete level.rooms['room:41'].subrooms;
     parent.subrooms.push('room:41');

@@ -8,8 +8,8 @@ import { transferPendingRegions, writeRegions } from './livesnap-regions.js';
 import { transferCallbacks } from './livesnap-callbacks.js';
 import { installNativeTypes } from './extension-types.js';
 import { installMapDescriptions } from './map-descriptions.js';
-import { tty, refId, defs, signed64, writeList, snap, onMap, distinct, ruleset, scalars, invalid, sameJson, enumIndex, writeRng, reservedLuaStream, nativeLevel, invalidState } from './livesnap-state.js';
-import { transferDoors, rect, roomFields, stairFields, writeLevelFeatures, transferMap } from './livesnap-level.js';
+import { tty, defs, signed64, snap, onMap, distinct, ruleset, invalid, sameJson, enumIndex, writeRng, reservedLuaStream, nativeLevel, invalidState } from './livesnap-state.js';
+import { rect, writeLevelFeatures, transferMap } from './livesnap-level.js';
 import { transferHero } from './livesnap-hero.js';
 import { blankCell, initialThreeLineClip, transferDisplayFlags, writePresentation } from './livesnap-presentation.js';
 import { menuToggles, writeCrashOptions, wizardOptionFields, writeOptions, mapOptionFields } from './livesnap-options.js';
@@ -180,12 +180,27 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
             'steering bubble on an inactive level');
         check(!level.map.columns.room?.some(id => id !== null && !own(level.rooms ?? {}, id)),
             'unresolved tile room ID');
-        for (const room of Object.values(level.rooms ?? {})) {
+        const {rooms={},roomOrder=[]}=level;
+        check(roomOrder.length===Object.keys(rooms).length,'room directory');
+        const reached=new Set();
+        let index=0;
+        for(const id of roomOrder){
+            if(index<=40 && id==='room:41')index=41;
+            const room=rooms[id];
+            check(room?.id===id && index!==40 && index<81 && id==='room:'+index,'room directory '+id);
+            if(index++<41)reached.add(id);
+            check(!room.fillingMode || room.needsFilling,'room filling mode '+id);
             if (room.resident) check(room.resident.$ref.startsWith('#'), 'nonlocal room resident');
             check(room.roomNumberIndex <= 127 && room.doorCount <= 127 && room.firstDoorIndex <= 0x7fffffff,
                 'room field outside native range');
             check((room.subrooms?.length ?? 0) <= 24, 'room subroom list');
         }
+        // save_room recursively follows children starting from the main rooms.
+        for(const id of reached) for(const child of rooms[id].subrooms??[]){
+            check(own(rooms,child) && !reached.has(child),'room subroom list');
+            reached.add(child);
+        }
+        check(reached.size===roomOrder.length,'room subroom detached');
         const {fountainCount, sinkCount, temperature} = level.flags;
         check(fountainCount <= 255 && sinkCount <= 255 && range(temperature,-128,127),
             'level flags outside native byte range');
@@ -316,54 +331,15 @@ function installMap(env, state, map) {
 }
 
 function installLevel(env, wire, actors) {
-    const G = env.globals, V = env.views;
+    const G = env.globals;
     writeBubbles(env,wire);
     const deferred = writeRegions(env,wire);
     installMap(env,G.svl,wire.map);
-    writeLevelFeatures(env,wire);
+    writeLevelFeatures(env,wire,actors);
     for (const [target,source] of [[G.svu.updest,wire.arrival.upDestination],[G.svd.dndest,wire.arrival.downDestination]]) {
         rect(target,'',source?.area??{}); rect(target,'n',source?.exclusionArea??{});
         if (source == null) env.importedArrivalDefaults.set(wire.levelId,wire.arrival);
     }
-    transferDoors(env,wire.doors??[]);
-    const rooms=G.svr.rooms, order=wire.roomOrder ?? [];
-    let main=0, sub=0;
-    check(order.length===Object.keys(wire.rooms??{}).length,'room directory');
-    for (const id of order) {
-        const room=wire.rooms[id], i=Number(id.slice(5)), isMain=i<41;
-        check(room?.id===id && id==='room:'+(isMain?main:41+sub) &&
-            (isMain ? !sub && i<40 : i<rooms.length-1),'room directory '+id);
-        check(!room.fillingMode || room.needsFilling,'room filling mode '+id);
-        const c=rooms[i]; rect(c,'',room.bounds);
-        scalars(c,room,roomFields,true);
-        if (room.fillingMode==='level flags only') c.needfill=2;
-        if (room.resident) c.resident=actors.monsters.get(refId(room.resident));
-        c.nsubrooms=(room.subrooms ?? []).length;
-        (room.subrooms ?? []).forEach((child,n)=>{
-            const index=Number(child.slice(5));
-            check(index>=41 && Object.hasOwn(wire.rooms,child),'room subroom '+child);
-            c.sbrooms[n]=rooms[index];
-        });
-        if (isMain) main++; else sub++;
-    }
-    // save_room recursively follows children starting from the main rooms.
-    const reached = new Set(order.slice(0,main));
-    for (const id of reached) for (const child of wire.rooms[id].subrooms ?? []) {
-        check(!reached.has(child),'room subroom list');
-        reached.add(child);
-    }
-    check(reached.size === order.length,'room subroom detached');
-    G.svn.nroom=main; G.gn.nsubroom=sub;
-    rooms[main].hx=-1; rooms[41+sub].hx=-1;
-    G.gs.stairs=writeList(V,'struct stairway',wire.ordering.stairs,(p,id)=>{
-        const stair=wire.entities.stairs[id];
-        [p.sx,p.sy]=stair.position;
-        scalars(p,stair,stairFields,true);
-        [p.tolev.dnum,p.tolev.dlevel]=nativeLevel(env,stair.destinationLevel);
-    });
-    const track=env.state('track');
-    track.utcnt=wire.heroTrack.count; track.utpnt=wire.heroTrack.nextIndex;
-    wire.heroTrack.slots.forEach(([x,y],i)=>{track.utrack[i].x=x;track.utrack[i].y=y;});
     return deferred;
 }
 

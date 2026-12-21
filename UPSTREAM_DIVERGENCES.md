@@ -1,5 +1,13 @@
 ## Active Phase II profile and validation
 
+### Validate room trees before restoring levels
+
+Workspace js/nethack/livesnap-import.js now checks the ordered room directory, filling mode, unique parentage and reachability in validateLivesnap before opening the game. The NetHack 5 room array has two groups of 40 with sentinel slots at 40 and 81. Tile references still have their narrower limit. In js/nethack/livesnap-level.js both directions share the room traversal and hero track mapping. Door, room, stair and track restoration now live with the other level features. This reduces duplicate mapping code and lets callers reject malformed trees without native allocation. No C, build, dependency, default, terminal or wire format changes.
+
+The full Undo, LiveSnap, session, command retry and menu options suites passed. The new direct validator assertions in scripts/test-phase2-livesnap.mjs also passed in isolation. The four worked segments, metadata inventory and four Quendor branch checks passed. The initial track mapping changed JSON key order with equal values. After restoring key order, both 245-move stress tests reproduced the earlier saves byte for byte. Ten Darwin travel traces from the inherited contest-patched f08b2abe3 recorder, distinct from pristine 16ff591, matched 1,635 observations including animations and RNG, 70 imports, 60 alternate branches and 80 normalized saves.
+
+Against 87baf07 weighted additions decrease from 723,484 to 723,302. Full delta credit still requires 262,144 or fewer. The checked public result for 300a7dca was 92.9062 correctness and 38.6989 delta, with 52 of 64 Undo cases and 144 of 161 LiveSnap cases passing. No private case improvement has been verified for this change.
+
 ### Share wizard options and clipping rules across replay and import
 
 In this workspace phase2-adapter.mjs no longer reads ten wizard flags into a second private object or retains the implicit clipping marker in each portable Undo checkpoint. js/nethack/livesnap-import.js derives clipping from the status layout, saved viewport and overlapping row on both paths. It applies wizard options once before the presentation redraw, using explicit overrides first and retained confirmations second. The checkpoint still verifies the restored booleans and screen. A stock save with neither the original viewport nor evidence of prior scroll still uses the initial three-line origin. Missing option values without confirmation or overrides remain limited to the launch configuration. No change to the public format, C source, compiler, dependencies or game defaults.

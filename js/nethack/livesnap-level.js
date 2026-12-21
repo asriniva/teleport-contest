@@ -1,7 +1,7 @@
 import { readMapDescriptions } from './map-descriptions.js';
 import { readBubbles } from './livesnap-bubbles.js';
 import { readRegions } from './livesnap-regions.js';
-import { roomIndex, writeList, writeCString, snap, engravingTypes, defs, scalars, coord, writeNumber, invalid, portableText, textSpelling, encodeNativeText, enums, enumIndex, enumKey, nativeLevel } from './livesnap-state.js';
+import { roomIndex, refId, writeList, writeCString, snap, engravingTypes, defs, scalars, coord, writeNumber, invalid, portableText, textSpelling, encodeNativeText, enums, enumIndex, enumKey, nativeLevel } from './livesnap-state.js';
 import { glyphRecord, glyphNumber } from './livesnap-glyph.js';
 
 const visibleTextKeys = ['actualText','rememberedText','pristineText'];
@@ -171,11 +171,11 @@ const levelFields=`fountainCount:nfountains sinkCount:nsinks temperature stasisU
     ?fumaroles ?stormy`;
 const trapFields='type:ttyp:trap seen:?tseen triggeredOnce:?once madeByHero:?madeby_u';
 const engravingFields='completionMove:$engr_time guardsObjects:?guardobjects wipeproof:?nowipeout read:?eread revealed:?erevealed';
-export const stairFields='?up ladder:?isladder traversedByHero:?u_traversed';
-export const roomFields=`type:rtype:roomType originalType:orig_rtype:roomType roomNumberIndex:roomnoidx firstDoorIndex:fdoor doorCount:doorct
+const stairFields='?up ladder:?isladder traversedByHero:?u_traversed';
+const roomFields=`type:rtype:roomType originalType:orig_rtype:roomType roomNumberIndex:roomnoidx firstDoorIndex:fdoor doorCount:doorct
     lit:?rlit needsFilling:?needfill needsJoining:?needjoining ?irregular`;
 
-export function transferDoors(env,doors) {
+function transferDoors(env,doors) {
     const {svd,gd}=env.globals, size=env.ctypes.size('coord');
     if(doors){
         gd.doorindex=svd.doors_alloc=doors.length;
@@ -237,7 +237,46 @@ function transferTrapData(p,row,writing) {
     else if(type==='squeaky board')scalars(p.vl,row,'noteIndex:v_tnote',writing,true);
 }
 
-export function writeLevelFeatures(env,wire) {
+function transferTrack(env,wire){
+    const t=env.state('track'),capacity=t.utrack.length-1;
+    const row=wire??{capacity};
+    scalars(t,row,'count:utcnt nextIndex:utpnt',!!wire);
+    if(!wire)row.slots=[];
+    for(let i=0;i<capacity;i++)coord(!!wire,t.utrack[i],row.slots,i);
+    return row;
+}
+
+function transferRooms(env,wire,actors){
+    const {svr:{rooms:r},svn,gn}=env.globals;
+    const {rooms={},roomOrder=[]}=wire??{};
+    if(wire){
+        const first=roomOrder.indexOf('room:41');
+        svn.nroom=first<0?roomOrder.length:first;
+        gn.nsubroom=roomOrder.length-svn.nroom;
+        r[svn.nroom].hx=r[41+gn.nsubroom].hx=-1;
+    }
+    for(let i=0;i<svn.nroom+gn.nsubroom;i++){
+        const index=i<svn.nroom?i:41+i-svn.nroom,c=r[index],id='room:'+index;
+        const room=wire?rooms[id]:rooms[id]={id,bounds:rect(c)};
+        if(wire){
+            rect(c,'',room.bounds);
+            if(room.resident)c.resident=actors.monsters.get(refId(room.resident));
+            c.nsubrooms=room.subrooms?.length??0;
+            room.subrooms?.forEach((child,n)=>{c.sbrooms[n]=r[Number(child.slice(5))];});
+        }else{
+            roomOrder.push(id);
+            if(c.needfill===2)room.fillingMode='level flags only';
+            if(c.nsubrooms)room.subrooms=Array.from({length:c.nsubrooms},(_,n)=>
+                'room:'+((c.sbrooms[n].address-r.address)/env.ctypes.size('struct mkroom')));
+            if(c.resident)room.resident={$ref:'#/entities/monsters/monster:'+c.resident.m_id};
+        }
+        scalars(c,room,roomFields,!!wire);
+        if(wire&&room.fillingMode)c.needfill=2;
+    }
+    return {rooms,roomOrder};
+}
+
+export function writeLevelFeatures(env,wire,actors) {
     const G=env.globals,views=env.views,level=G.svl.level;
     scalars(level.flags,wire.flags,levelFields,true);
     level.damagelist=writeList(views,'struct damage',wire.entities.shopDamage,(damage,row)=>{
@@ -283,30 +322,23 @@ export function writeLevelFeatures(env,wire) {
         p.nxt_engr=head;head=p;
     }
     env.transport.storePointer(env.requireGlobal('head_engr'),env.address(head));
+    transferDoors(env,wire.doors??[]);
+    transferRooms(env,wire,actors);
+    transferTrack(env,wire.heroTrack);
+    G.gs.stairs=writeList(views,'struct stairway',wire.ordering.stairs,(p,id)=>{
+        const row=wire.entities.stairs[id];
+        [p.sx,p.sy]=row.position;
+        scalars(p,row,stairFields,true);
+        [p.tolev.dnum,p.tolev.dlevel]=nativeLevel(env,row.destinationLevel);
+    });
 }
 
 export function readCurrentLevel(env, ruleset, identity, inactive = false) {
     const G=env.globals, V=env.views;
     const locations=G.svl, level=locations.level, f=level.flags;
-    const gd=G.svd, r=G.svr.rooms;
-    const flags={};
+    const gd=G.svd, flags={};
     scalars(f,flags,levelFields,false);
     const doors=transferDoors(env);
-    const rooms={},roomOrder=[];
-    function addRoom(index){
-        const c=r[index],id='room:'+index;
-        const room={id,bounds:rect(c)};
-        scalars(c,room,roomFields,false);
-        if(c.needfill===2)room.fillingMode='level flags only';
-        if(c.nsubrooms)room.subrooms=Array.from({length:c.nsubrooms},(_,n)=>
-            'room:'+((c.sbrooms[n].address-r.address)/env.ctypes.size('struct mkroom')));
-        if(c.resident)room.resident={$ref:'#/entities/monsters/monster:'+c.resident.m_id};
-        rooms[id]=room;roomOrder.push(id);
-    }
-    for(let i=0;i<G.svn.nroom;i++)addRoom(i);
-    for(let i=0;i<G.gn.nsubroom;i++)addRoom(41+i);
-    const track=env.state('track');
-    const slots=track.utrack.slice(0,-1).map(c=>[c.x,c.y]);
     const entities={},ordering={},extensions=readMapDescriptions(env,identity.levelId)??{};
     readRegions(env,entities,ordering,inactive);
     if(level.bonesinfo)entities.cemetery=readCemetery(env,level.bonesinfo,extensions,identity.levelId);
@@ -364,6 +396,6 @@ export function readCurrentLevel(env, ruleset, identity, inactive = false) {
     return {...waterLevel&&{waterLevel},...exclusions.length&&{exclusions},format:'nethack-livesnap-level-1',schemaVersion:1,ruleset,identity,levelId:identity.levelId,partId:identity.levelId,
         lastActiveMove:String(G.svm.moves),regionAllocationCapacity:inactive?G.svn.n_regions:G.gm.max_regions,flags,
         arrival,
-        map:transferMap(level,locations.lastseentyp),doors,rooms,roomOrder,entities,ordering,...Object.keys(extensions).length&&{extensions},
-        heroTrack:{capacity:slots.length,count:track.utcnt,nextIndex:track.utpnt,slots},specialState:{kind:'none',data:{}}};
+        map:transferMap(level,locations.lastseentyp),doors,...transferRooms(env),entities,ordering,...Object.keys(extensions).length&&{extensions},
+        heroTrack:transferTrack(env),specialState:{kind:'none',data:{}}};
 }
