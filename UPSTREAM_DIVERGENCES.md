@@ -1,5 +1,15 @@
 ## Active Phase II profile and validation
 
+### Skip default terrain columns on LiveSnap export
+
+In this workspace, js/nethack/livesnap-level.js shares the wall, bridge and door tests with orientation handling and retains each required terrain field's descriptor. A zero native flag word now visits only required fields and skips the zero residue. This keeps explicit zero-valued choices such as wall mode and drawbridge direction. Map import writes boolean tile fields as 0 or 1 directly. The wire format, applicability checks, recording profile, C sources and inherited recorder patches are unchanged. The local delta falls by 17 weighted bytes against 87baf07. The latest public result checked was 92.91/100 and 38.70/50 for 300a7dca. This change has no known public result.
+
+Against 1fa328e8, a local comparison covered 37 terrain types times 32 flag words, including errors, and 129,564 single-field input variations. The stone-only synthetic export loop was faster locally. Mixed Base and Quendor example maps matched after import and export with no consistent timing improvement. The first rewind across a newly generated level can still require a restart.
+
+The four worked segments passed. Ten travel recordings from the inherited contest-patched Darwin build at f08b2abe3, distinct from pristine 16ff591, matched 1,635 observations including RNG and animations. Replay checks passed 70 fresh imports, 60 alternate branches and 80 normalized save comparisons with conduct checked separately. A local deterministic randomized run exercised 150 actions each in Base and Quendor with a seven-move window, checking navigation, cancellation, branch conduct and periodic reloads. These checks do not establish full recording equivalence.
+
+The Phase II LiveSnap, Undo, session and command retry suites passed.
+
 ### Choose the nearest live Quendor checkpoint before comparing portable saves
 
 In this workspace, restore in phase2-adapter.mjs no longer rejects a nearer alternate module checkpoint solely because a newer portable save exists. The module scope and callback prefix must still match. The existing preferReplayPoint check weighs replay distance and level travel after selecting live state. This avoids losing the opposite level's checkpoint map and restarting a game just to advance one command. Base selection, history limits, public API, LiveSnap format, terminal and shadow recording are unchanged. No C or inherited recorder patch changes.

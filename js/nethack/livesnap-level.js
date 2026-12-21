@@ -38,18 +38,20 @@ for(const {cIndex:typ} of enums.terrain){
     // A missing group denotes a bit. Null denotes a raw number.
     function add(key,mask,group,optional=false){
         terrainFields.add(key);
-        fields.set(key,{mask,group,optional});
+        const field={mask,group,optional};
+        fields.set(key,field);
         used|=mask;
-        if(group!==undefined&&!optional)required.push(key);
+        if(group!==undefined&&!optional)required.push([key,field]);
     }
-    const wall=typ>=1&&typ<=12;
+    const wall=typ>=1&&typ<=12, door=typ===23||typ===14;
     if(wall||typ===14)add('wallMode',7,null);
     if(typ===0||wall||typ===13||typ===22){add('wallNonDiggable',8);add('wallNonPassable',16);}
-    if(typ===23||typ===14){
+    if(door){
         add('doorState',typ===14?8:15,'doorMask',typ===14);
         add('doorTrapped',16);
     }
-    if(typ===19||typ===34){
+    const bridge=typ===19||typ===34;
+    if(bridge){
         add('drawbridgeDirection',3,'drawbridgeDirection');
         add('drawbridgeSubstrate',28,'drawbridgeSubstrate');
     }
@@ -61,24 +63,26 @@ for(const {cIndex:typ} of enums.terrain){
     if(typ===27)add('ladderDirection',3,'ladderDirection',true);
     if(typ===33)add('iceOrigin',24,'iceOrigin',true);
     if(typ===32){add('altarAlignment',7,'alignmentMask');add('altarShrine',8);add('altarSanctum',16);}
-    formats[typ]={fields,required,used};
+    formats[typ]={fields,required,used,
+        oriented:wall||bridge||door||typ===22};
 }
 
 function readTerrainFlags(typ,flags,column){
-    const {fields,used}=formats[typ];
-    for(const [key,{mask,group,optional}] of fields){
+    const {fields,required,used}=formats[typ];
+    // At zero only required fields can differ from the column defaults.
+    for(const [key,{mask,group,optional}] of flags?fields:required){
         const n=flags&mask;
         if(group===undefined)column(key,!!n,false);
         else if(n||!optional)column(key,group?enumKey(group,n):n,null);
     }
-    column('terrainTransitionResidue',flags&~used,0);
+    if(flags)column('terrainTransitionResidue',flags&~used,0);
 }
 
 function writeTerrainFlags(typ,val,keys){
     const {fields,required,used}=formats[typ];
     let flags=val('terrainTransitionResidue',0);
     if(flags&used)throw TypeError('Terrain transition residue overlaps named terrain flags');
-    for(const key of required)
+    for(const [key] of required)
         if(val(key)==null)throw TypeError('Missing Livesnap '+key);
     for(const key of keys){
         const value=val(key);
@@ -103,8 +107,6 @@ export function writeSavedTerrain(state){
     return [typ,writeTerrainFlags(typ,(key,zero)=>state[key]??zero,terrainFields)];
 }
 
-const orientedTerrain=typ=>(typ>=1&&typ<=12)||typ===14||typ===19||typ===22||typ===23||typ===34;
-
 const unexplored=glyphRecord(-1),unexploredNumber=glyphNumber(unexplored);
 
 // Supply a wire map to restore it. Without one, export the native cells.
@@ -122,7 +124,7 @@ export function transferMap(level,seen,map) {
         const tile=tiles[x][y],typ=map?enumIndex('terrain',val('terrain','stone')):tile.typ;
         const dig=typ===14?'arborealSecretDoor':'digDownAllowed';
         const special=typ===28?'fountainBlessed':typ===31?'graveDisturbed':null;
-        const oriented=orientedTerrain(typ);
+        const {oriented}=formats[typ];
         if(!map){
             column('terrain',enumKey('terrain',typ),'stone');
             if(special)column(special,!!tile.horizontal,false);
@@ -143,12 +145,12 @@ export function transferMap(level,seen,map) {
         const orientation=val('orientation'),blessed=val('fountainBlessed'),disturbed=val('graveDisturbed');
         if((!orientation&&oriented)||(orientation&&special)||(orientation==='vertical'&&!oriented)
             ||(blessed&&typ!==28)||(disturbed&&typ!==31))invalid('terrain orientation');
-        tile.horizontal=Number(!!(orientation==='horizontal'||blessed||disturbed));
+        tile.horizontal=orientation==='horizontal'||blessed||disturbed?1:0;
         tile.flags=writeTerrainFlags(typ,val,keys);
         if(val(typ===14?'digDownAllowed':'arborealSecretDoor'))invalid('terrain digging flag');
-        tile.candig=Number(val(dig,false));
-        tile.lit=Number(val('lit',false));tile.waslit=Number(val('wasLit',false));
-        tile.seenv=val('seenDirections',0);tile.edge=Number(val('roomEdge',false));
+        tile.candig=val(dig)?1:0;
+        tile.lit=val('lit')?1:0;tile.waslit=val('wasLit')?1:0;
+        tile.seenv=val('seenDirections',0);tile.edge=val('roomEdge')?1:0;
         const room=val('room'),search=val('roomMembershipSearch');
         if(room&&search)invalid('conflicting room membership');
         tile.roomno=room?roomIndex(room,61,'tile room ID')+3:search?enumIndex('roomMembershipSearch',search):0;
