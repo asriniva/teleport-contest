@@ -16,7 +16,7 @@ import {callBotl} from '../js/nethack/bindings/botl.js';
 import {eatContext} from '../js/nethack/bindings/eat.js';
 import {createHackEnvironment} from '../js/nethack/bindings/hack.js';
 import {callVision} from '../js/nethack/bindings/vision.js';
-import {C,withCEnvironment} from '../js/c-runtime/context.js';
+import {C,withCEnvironment,activeContext} from '../js/c-runtime/context.js';
 const reference='.cache/full-original-c-v1';
 const input=JSON.parse(fs.readFileSync(reference+'/scenarios/death.json'));
 const layouts=JSON.parse(fs.readFileSync('js/wasm/tu-layouts.json'));
@@ -60,6 +60,14 @@ try{messages.nativeNamespace.set_msg_xy=()=>{assert.equal(C,messageMarker);envir
 assert.equal(environment.memory.live.size,liveBeforeMessages,'message exceptions restore their temporary bytes');
 
 const actions=callDo(environment.start('do-lifecycle').environment,layouts.do,'environment');
+for (const hook of ['extensionClimb', 'extensionLevelEvent', 'retainEndgameStashes', 'finishExtensionTransfer', 'queueMonsterTerrain'])
+    assert.equal(typeof actions[hook], 'function', hook);
+withCEnvironment(actions, () => {
+    for (const key of ['any_obj_ok','allow_all','allow_category','do_reqmenu','reset_hostility','rn2','rn2_on_display_rng']) {
+        assert.ok(Object.hasOwn(actions[key], 'address'), key);
+        assert.equal(activeContext[key], actions[key], key);
+    }
+});
 assert.equal(actions.u,messages.u,'waiting and item/level actions share the message and movement hero');
 assert.equal(actions.view('monst',messages.gy.youmonst),messages.gy.youmonst,'action monster arguments retain identity');
 for(const name of ['donull','cmd_safety_prevention','dodown','revive_corpse'])assert.equal(environment.services[name].nativeEntry,owner.functions.get(name),name+' connects native action execution');

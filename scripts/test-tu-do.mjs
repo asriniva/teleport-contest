@@ -20,8 +20,15 @@ const L=own?measured:JSON.parse(readFileSync(new URL('../js/wasm/tu-layouts.json
 if(own)writeFileSync(new URL('../.cache/do-author/layout.json',import.meta.url),JSON.stringify(L,null,2));
 for(const match of readFileSync(new URL('./test-tu-do.mjs',import.meta.url),'utf8').matchAll(/\bL\.([A-Z]\w*)/g))assert.ok(Object.hasOwn(L,match[1]),'compiled fixture constant '+match[1]);
 const constant=n=>{assert.ok(Object.hasOwn(L,'lo_'+n),n);let v=BigInt(L['lo_'+n])+(BigInt(L['hi_'+n])<<32n);if(L['csigned_'+n])v=BigInt.asIntN(64,v);return L['csize_'+n]===8?v:Number(v);};
-const source=readFileSync(new URL('../js/ported/do.js',import.meta.url),'utf8').replace(/\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\])*"/g,'');
+const source=readFileSync(new URL('../js/nethack/native/do.js',import.meta.url),'utf8').replace(/\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\])*"/g,'');
 const externals=new Set([...source.matchAll(/\bC\.(\w+)/g)].map(m=>m[1]));const validated=new WeakSet();
+// Phase II host hooks are optional in a C-only fixture. Verify their call guards separately.
+for (const hook of ['extensionClimb', 'extensionLevelEvent', 'retainEndgameStashes', 'finishExtensionTransfer']) {
+    assert.ok(source.includes('C.' + hook + '?.('), hook);
+    assert.ok(externals.delete(hook));
+}
+// The game supplies this required service in do-lifecycle.js. Checked by test-native-connected-monsters.
+assert.ok(externals.delete('queueMonsterTerrain'));
 function validate(s){if(validated.has(s.moduleKey))return;const e=createDoEnvironment(s,L);for(const k of externals)assert.ok(k in e,'native/header binding '+k);validated.add(s.moduleKey);}
 const ported={callDo(s,n,...a){validate(s);return callDo(doServices(s),L,n,...a);}};
 let modules=[reference,await hyb({nethackPorted:ported})],stacks=modules.map(m=>m._probe_stack()),comparisons=0;

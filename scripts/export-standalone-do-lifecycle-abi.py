@@ -68,7 +68,7 @@ with tempfile.TemporaryDirectory(prefix='standalone-do-abi-') as scratch:
     deps = subprocess.check_output([str(clang), *flags, '-M', str(probe)], text=True)
     headers = sorted(set(Path(p).resolve() for p in shlex.split(deps.split(':', 1)[1].replace('\\\n', ''))))
 
-inputs = [Path(__file__).resolve(), runtime, root / 'js/ported/do.js', support, varargs,
+inputs = [Path(__file__).resolve(), runtime, root / 'js/ported/do.js', root / 'js/nethack/native/do.js', support, varargs,
           library, header, root / 'nethack-c/wasm/compile-defines.json',
           root / 'js/nethack/records.json', root / 'js/nethack/public-functions.json']
 sha = lambda p: hashlib.sha256(p.read_bytes()).hexdigest()

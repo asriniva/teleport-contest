@@ -627,7 +627,7 @@
   "inlineTables": [
     {
       "file": "js/c-runtime/context.js",
-      "line": 48,
+      "line": 49,
       "name": "fields"
     },
     {
@@ -1392,7 +1392,7 @@
     },
     {
       "file": "js/nethack/bindings/do.js",
-      "sha256": "6f0db2eee43096fefa663a24cd4a9a24edec61d87af2de34cfd52662399e355f"
+      "sha256": "cbb0297f5ef84753ab984b4fc1cfd851bd4fd8958828c658910d66b02b2d354c"
     },
     {
       "file": "js/nethack/bindings/do_name.js",
