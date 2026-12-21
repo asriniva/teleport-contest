@@ -11,7 +11,7 @@ import { installMapDescriptions } from './map-descriptions.js';
 import { tty, refId, defs, signed64, writeList, snap, onMap, distinct, ruleset, scalars, invalid, sameJson, enumIndex, writeRng, reservedLuaStream, nativeLevel, invalidState } from './livesnap-state.js';
 import { transferDoors, rect, roomFields, stairFields, writeLevelFeatures, transferMap } from './livesnap-level.js';
 import { transferHero } from './livesnap-hero.js';
-import { blankCell, initialThreeLineClip, restoreUtf8Shadow, transferDisplayFlags, writePresentation } from './livesnap-presentation.js';
+import { blankCell, initialThreeLineClip, transferDisplayFlags, writePresentation } from './livesnap-presentation.js';
 import { menuToggles, writeCrashOptions, wizardOptionFields, writeOptions, mapOptionFields } from './livesnap-options.js';
 import { writeContext } from './livesnap-context.js';
 import { transferPlayer, transferWorld } from './livesnap-world.js';
@@ -589,13 +589,10 @@ export function restoreLivesnap(program,saved,record,resumeModuleLoad=false) {
     }
     notices.mon_notices_blocked++;
     try {
-        const cells=presentation?.extensions?.[snap.ttyMap]?.cells;
-        if (saved.utf8Shadow || cells) env.restoreUtf8ShadowCell = restoreUtf8Shadow(env, saved.utf8Shadow, cells);
         if (hero) hero.uen = saved.displayedPower;
-        writePresentation(env,presentation,global,saved.messageWriteSlot,program.commandState.turn);
+        writePresentation(env,presentation,global,program.commandState.turn);
     } finally {
         delete env.restoringStatusGold;
-        env.restoreUtf8ShadowCell = undefined;
         if (hero) hero.uen = global.hero.energy.current;
         notices.mon_notices_blocked--;
     }

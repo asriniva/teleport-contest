@@ -5,7 +5,6 @@ import { captureCommand } from './js/nethack/command-checkpoint.js';
 import { CExit } from './js/nethack/functions.js';
 import { canonicalRng, decodeFrame } from './js/phase2-observation.js';
 import { enableLevelCapture, serializeLivesnap } from './js/nethack/livesnap-export.js';
-import { captureMapClip, captureUtf8Shadow, messageHistoryWriteSlot } from './js/nethack/livesnap-presentation.js';
 import { undoLightState } from './js/nethack/livesnap-queues.js';
 import { boundCommand, undoKeyBindings, readWizardOptions } from './js/nethack/livesnap-options.js';
 import { snap } from './js/nethack/livesnap-state.js';
@@ -375,11 +374,10 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             const disk = tip.files ?? snapshotFiles();
             // The public copy was parsed from this private, immutable boundary.
             const snapshot = exporting ?? exportedPoints.get(tip) ?? capturePoint(tip);
-            const utf8Shadow = captureUtf8Shadow(env);
             const keyBindings = undoKeyBindings(env), lightState = undoLightState(env);
             // Each tracked binding retains a key, two command addresses, its layout and JS entry storage.
             const bindingSize = keyBindings.bindings.length + 16 + 96 * keyBindings.changes.length;
-            const booleanOptions = env.booleanOptionValues(), size = snapshot.size + disk.length + (optionsFile?.byteLength ?? 0) + bindingSize + lightState.byteLength + (utf8Shadow?.byteLength ?? 0) + booleanOptions.length;
+            const booleanOptions = env.booleanOptionValues(), size = snapshot.size + disk.length + (optionsFile?.byteLength ?? 0) + bindingSize + lightState.byteLength + booleanOptions.length;
             if (size > exportBudget) return;
             if (snapshot.text.includes('\uFFFD')) {
                 // Only inactive levels and config are shared. Strip the byte-preserving
@@ -392,8 +390,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 if (JSON.stringify(game).includes('\uFFFD')) return;
             }
             // Keep private saves serialized until a rewind actually uses them.
-            const extras = {messageWriteSlot:messageHistoryWriteSlot(env), utf8Shadow, mapClip:captureMapClip(env),
-                implicitThreeLineClip:!!env.implicitThreeLineClip, wizardFlags:readWizardOptions(env)};
+            const extras = {implicitThreeLineClip:!!env.implicitThreeLineClip, wizardFlags:readWizardOptions(env)};
             // Public saves canonicalize this host marker even if the module changed it.
             const markers = (knownSelection?.selected ?? []).map(({id}) => [id, structuredClone(store.readState(id, '__host_enabled'))]);
             const {opt_need_redraw, opt_need_glyph_reset} = env.globals.go;

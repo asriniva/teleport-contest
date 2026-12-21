@@ -488,6 +488,15 @@ for (const [place,level] of [['Fort Ludios','level:20'],['Rogue','level:16']]) {
                 assert.deepEqual(await copy.session.exportLivesnap(),record);
             } finally { await copy.session.close(); }
             if (!keys) {
+                // Return past both retained level runtimes and branch on the clipped UTF-8 map.
+                for (const level of [2,3,4]) {
+                    let arrival=await advance(session,'\x16'+level+'\n');
+                    for(let n=0;n<20 && arrival.phase==='prompt';n++)arrival=await session.step(' ');
+                    assert.equal(arrival.phase,'command');
+                    assert.equal((await advance(session,'\x12'.repeat(19))).phase,'command');
+                }
+                assert.deepEqual(await advance(session,'60\x1a'),{...last,rng:[],animationFrames:[]});
+                assert.deepEqual(await session.exportLivesnap(),record);
                 const cell=tty.cells[0], p=record.game.parts.presentation;
                 assert.deepEqual(last.screen.cells[cell.row][cell.col],{ch:'H',color:5,attr:0});
                 p.messageWindow.currentMessages=[Array(cell.row+1).fill('X'.repeat(cell.col+1)).join('\n')];

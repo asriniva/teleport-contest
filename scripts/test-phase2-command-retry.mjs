@@ -10,7 +10,7 @@ import {colornames} from '../js/ported/coloratt.js';
 import {namedMapColor, captureMapDescriptions, forgetMapDescriptions, getMapDescription, setMapDescription} from '../js/nethack/map-descriptions.js';
 import {exportLivesnap} from '../js/nethack/livesnap-export.js';
 import {restoreLivesnap,validateLivesnap} from '../js/nethack/livesnap-import.js';
-import {captureUtf8Shadow,readHistory} from '../js/nethack/livesnap-presentation.js';
+import {readHistory} from '../js/nethack/livesnap-presentation.js';
 import {writeOptions} from '../js/nethack/livesnap-options.js';
 import {readContext} from '../js/nethack/livesnap-context.js';
 import {eatContext} from '../js/nethack/bindings/eat.js';
@@ -707,7 +707,6 @@ assert.deepEqual(matching(), [2, 0]);
 
 // Enhanced1 writes the room floor through UTF-8. The adjacent hero uses the recorder.
 {
-    assert.equal(captureUtf8Shadow(env), undefined);
     const enhanced = structuredClone(record);
     enhanced.game.parts.presentation.displayOptions.primarySymbolSet = 'Enhanced1';
     const saved = validateLivesnap(enhanced);
@@ -716,8 +715,11 @@ assert.deepEqual(matching(), [2, 0]);
     const cells = runtime => runtime.environment.memory.HEAPU8.subarray(runtime.terminal.global('nomux_buf'));
     const floor = (5*80+3)*4, hero = (6*80+3)*4;
     for (const offset of [floor,hero]) cells(original).set([72,5,0,0],offset);
-    saved.utf8Shadow = captureUtf8Shadow(original.environment);
-    restoreLivesnap(copy,saved,enhanced);
+    const snapshot=exportLivesnap(original,enhanced.config);
+    const overrides=snapshot.game.parts.presentation.extensions['org.nethack.tty-map'].cells;
+    assert.ok(overrides.some(c=>c.row===5 && c.col===3 && c.ch===72 && c.fg===5));
+    assert.ok(!overrides.some(c=>c.row===6 && c.col===3));
+    restoreLivesnap(copy,validateLivesnap(snapshot),snapshot);
     assert.deepEqual([...cells(copy).subarray(floor,floor+4)], [72,5,0,0]);
     assert.equal(cells(copy)[hero], '@'.charCodeAt(0));
 }
