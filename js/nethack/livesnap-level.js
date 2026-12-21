@@ -265,7 +265,7 @@ function transferRooms(env,wire,actors){
         scalars(c,room,roomFields,!!wire);
         if(wire&&room.fillingMode)c.needfill=2;
     }
-    return {rooms,roomOrder};
+    if(roomOrder.length)return {rooms,roomOrder};
 }
 
 export function writeLevelFeatures(env,wire,actors) {
@@ -330,7 +330,6 @@ export function readCurrentLevel(env, ruleset, identity, inactive = false) {
     const locations=G.svl, level=locations.level, f=level.flags;
     const gd=G.svd, flags={};
     scalars(f,flags,levelFields,false);
-    const doors=transferDoors(env);
     const entities={},ordering={},extensions=readMapDescriptions(env,identity.levelId)??{};
     readRegions(env,entities,ordering,inactive);
     if(level.bonesinfo)entities.cemetery=readCemetery(env,level.bonesinfo,extensions,identity.levelId);
@@ -388,6 +387,6 @@ export function readCurrentLevel(env, ruleset, identity, inactive = false) {
     return {...waterLevel&&{waterLevel},...exclusions.length&&{exclusions},format:'nethack-livesnap-level-1',schemaVersion:1,ruleset,identity,levelId:identity.levelId,partId:identity.levelId,
         lastActiveMove:String(G.svm.moves),regionAllocationCapacity:inactive?G.svn.n_regions:G.gm.max_regions,flags,
         arrival,
-        map:transferMap(level,locations.lastseentyp),doors,...transferRooms(env),entities,ordering,...Object.keys(extensions).length&&{extensions},
+        map:transferMap(level,locations.lastseentyp),...G.gd.doorindex&&{doors:transferDoors(env)},...transferRooms(env),entities,ordering,...Object.keys(extensions).length&&{extensions},
         heroTrack:transferTrack(env),specialState:{kind:'none',data:{}}};
 }

@@ -3163,6 +3163,12 @@ for (const damage of [
 // An imported landmark changes the native map display at its square while
 // preserving the underlying memory glyph. Exercise the normal public adapter.
 const quendor = await load('quendor.livesnap.json');
+// Match the supplied sparse level directories, including levels without rooms or doors.
+for (const source of [base, quendor]) {
+    const {session} = await importLivesnap(source);
+    try { assert.deepEqual(await session.exportLivesnap(),source); }
+    finally { await session.close(); }
+}
 // A full discovery table has no trailing zero, including the added egg artifact.
 for (const source of [base, quendor]) {
     const record = structuredClone(source), progress = record.game.parts.global.progress;

@@ -431,6 +431,8 @@ export function extensionGame(env, scope = {}) {
                 history?.resume(entry);
                 journal.effect.resolve(value);
             } else {
+                // Native views are needed only for the first invocation, never for journal replay.
+                if (typeof payload === 'function') payload = payload();
                 journal = {ops:[], boundary:Promise.withResolvers()};
                 if (entry) suspended.set(entry,journal);
                 journals.push(journal);
@@ -452,18 +454,14 @@ export function extensionGame(env, scope = {}) {
         return result;
     }
     const liveMonster = m => V.record('struct monst',env.address(m));
-    env.extensionPickup = (ptr,count) => {
-        if (installed()?.hasListeners('pickup'))
-            dispatch('pickup',{...object(V.record('struct obj',ptr)),quantity:Number(count)});
-    };
-    env.extensionChat = ptr => installed()?.hasListeners('chat') && dispatch('chat',monster(liveMonster(ptr)))===true;
-    env.extensionDoorMessage = (x,y,command,action,message) => installed()?.hasListeners('door_message')
-        && dispatch('door_message',{x,y,level:floorId(currentBranch()),command,action,message});
-    env.extensionPickLock = (tool,box,x,y) => {
-        if(!installed()?.hasListeners('pick_lock')) return;
-        const view=ptr=>object(V.record('struct obj',ptr));
-        return dispatch('pick_lock',{tool:tool?view(tool):null,target:box?'box':'door',x,y,...box&&{object:view(box)}});
-    };
+    const objectView = ptr => object(V.record('struct obj',ptr));
+    const monsterView = ptr => monster(liveMonster(ptr));
+    env.extensionPickup = (ptr,count) => dispatch('pickup',()=>({...objectView(ptr),quantity:Number(count)}));
+    env.extensionChat = ptr => dispatch('chat',()=>monsterView(ptr)) === true;
+    env.extensionDoorMessage = (x,y,command,action,message) => dispatch('door_message',
+        ()=>({x,y,level:floorId(currentBranch()),command,action,message}));
+    env.extensionPickLock = (tool,box,x,y) => dispatch('pick_lock',
+        ()=>({tool:tool?objectView(tool):null,target:box?'box':'door',x,y,...box&&{object:objectView(box)}}));
     const state = nativeStateFor(env);
     state.extensionMonsterTurn = (target,run,offMap) => {
         if (!installed()?.hasListeners('monster_action')) return run(target);
@@ -477,9 +475,10 @@ export function extensionGame(env, scope = {}) {
     };
     state.extensionAttackMonster = (target,kind,heroAttack=true) => {
         const m = liveMonster(target);
-        if (installed()?.hasListeners('attack_monster') && monsterKey(m)
-            && dispatch('attack_monster',{...monster(m),kind}) === false) return false;
-        if (heroAttack && installed()?.hasListeners('hero_attack_monster')) return dispatch('hero_attack_monster',{...monster(m),kind});
+        const view = () => ({...monster(m),kind});
+        if (monsterKey(m)
+            && dispatch('attack_monster',view) === false) return false;
+        if (heroAttack) return dispatch('hero_attack_monster',view);
     };
     env.extensionModuleAttack = (target,kind) => state.extensionAttackMonster(env.address(target),kind,false);
     state.extensionMonsterAttackHero = (target,slot) => {
@@ -489,12 +488,8 @@ export function extensionGame(env, scope = {}) {
         const allowed=dispatch('monster_attack_hero',{...monster(m),slot});
         return m.mhp<=0 ? 'dead' : allowed;
     };
-    state.extensionMonsterKilled = (target,how) => {
-        if (installed()?.hasListeners('monster_killed'))
-            dispatch('monster_killed',{...monster(liveMonster(target)),how});
-    };
-    state.extensionMonsterLifesave = target => installed()?.hasListeners('monster_lifesave')
-        && dispatch('monster_lifesave',monster(liveMonster(target)));
+    state.extensionMonsterKilled = (target,how) => dispatch('monster_killed',()=>({...monsterView(target),how}));
+    state.extensionMonsterLifesave = target => dispatch('monster_lifesave',()=>monsterView(target));
     function captureCommand() {
         const saved = env.captureReflections(), restore = installed()?.captureCommand();
         // Scheduling copies the landing square. Arrival clears the whole request.
@@ -512,14 +507,14 @@ export function extensionGame(env, scope = {}) {
     state.extensionObjectType = env.extensionObjectType = moduleObject;
     env.extensionBox = index => ['large box','chest'].includes(moduleObject(index)?.like);
     env.builderEntityView = (kind,ptr) => kind === 'object'
-        ? object(V.record('struct obj',ptr)) : monster(V.record('struct monst',ptr));
+        ? objectView(ptr) : monsterView(ptr);
     env.extensionInvokable = index => !!moduleObject(index)?.invokable;
     env.extensionUseObject = (ptr, how) => {
         if (!installed()?.hasListeners('object_used') && !env.extensionTypes?.groups.object.length) return;
         const obj = V.record('struct obj', ptr), spec = moduleObject(obj.otyp);
         if (how === 'loot' && (obj.where === 0 || obj.where === 9)) return; // OBJ_FREE / OBJ_DELETED
         if (how !== 'apply' && (!spec || (how === 'invoke' && !spec.invokable))) return;
-        const result = dispatch('object_used', {...object(obj), how});
+        const result = dispatch('object_used', ()=>({...object(obj), how}));
         if (result === true || result === 'used_up') return result;
         if (!spec) return;
         return how === 'apply' && ['large box','chest'].includes(spec.like) ? 'box' : false;

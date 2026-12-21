@@ -1,5 +1,13 @@
 ## Active Phase II profile and validation
 
+### Omit empty level directories and defer extension views during replay
+
+In this workspace js/nethack/livesnap-level.js omits the level body's empty doors array and empty rooms and roomOrder pair, matching the schema defaults and the supplied Quendor level 72. The manifest retains its room directory. Import still accepts explicit defaults. scripts/test-phase2-livesnap.mjs now checks complete record equality after importing and exporting both supplied examples. This removes three differences on Quendor. Semantic comparison can already normalize these defaults.
+
+In js/nethack/extension-game.js the dispatcher resolves lazy payloads only when starting a listener journal. Pickup, chat, door message, lock picking, attacks against monsters, death, lifesaving and object use skip constructing these views on journal replay. The builder and hooks share pointer conversions. Module ownership and native fallback rules remain in the call sites. This saves duplicate checks and avoids inspecting historical entities for events with recorded effects. No change to history limits, dependencies, build, C source or defaults.
+
+Local checks compared screens, PRNG and animation frames across 969 observations from six recordings from the inherited contest-patched Darwin recorder at f08b2abe3, distinct from pristine 16ff591. They included 24 fresh imports and 31-move Undo and Redo checks. A separate 502-input route passed 250-move Undo, partial and full Redo, cancellation, and branch comparison with direct JS play including the conduct increment. Both supplied records round-tripped exactly. The four worked segments and runtime metadata inventory passed. These checks do not establish equivalence for hidden sessions or measure leaderboard performance.
+
 ### Retain Undo replay points up to the existing size budget
 
 In this workspace phase2-adapter.mjs removes the separate seven-point eviction threshold. The private replay cache still charges each distinct shared level and configuration once against its existing 12 × 1,024 × 1,024 allowance. This measures serialized code units and selected auxiliary data, not process memory. Eviction order under size pressure, public history limits, command checkpoints, save format and startup defaults are unchanged. More checkpoints can remain reachable, including parsed levels and host state. scripts/test-phase2-undo.mjs covers Base and Quendor partial Redo across a level change both with no exports and with ten exports, including mutations of returned records.
