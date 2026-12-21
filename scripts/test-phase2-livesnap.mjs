@@ -36,6 +36,13 @@ const base = await load('base.livesnap.json');
         validateLivesnap(record);
     }
     for (const move of ['9223372036854775808', '-9223372036854775809']) {
+        for (const [owner,key] of [[record.game.parts.global.hero,'sleepStartMove'],
+            [record.game.parts.global.commandContext.digging,'lastDigMove']]) {
+            const old = owner[key];
+            owner[key] = move;
+            assert.throws(() => validateLivesnap(record), new RegExp(key+' outside native range'));
+            owner[key] = old;
+        }
         message.move = move;
         assert.throws(() => validateLivesnap(record), /turn counter outside native range/);
     }
@@ -2779,7 +2786,10 @@ levelFacts.cemetery = [
         const copy = await importLivesnap(save);
         try { assert.deepEqual(await copy.session.exportLivesnap(), save); }
         finally { await copy.session.close(); }
-        save.game.parts.global.knowledge.levelOverview['level:1'].finalRestingPlaces[0].known = true;
+        const first = save.game.parts.global.knowledge.levelOverview['level:1'].finalRestingPlaces[0];
+        first.known = false;
+        validateLivesnap(save);
+        first.known = true;
         await assert.rejects(importLivesnap(save), /overview cemetery fallback/);
     } finally { await session.close(); }
 }

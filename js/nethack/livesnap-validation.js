@@ -167,9 +167,9 @@ function compile(additions = {}) {
     function property(node,key,field) {
         const test=validator(field);
         // A stale alignment cache is ignored on restore.
-        const context=node===defs.commandContextState || node===defs.historyState;
-        const count=context && key.endsWith('Count');
-        const label=count || (context && key.endsWith('Move') && key!=='monsterAlignmentCacheMove') ? key : turnLabels[key];
+        const count=(node===defs.commandContextState || node===defs.historyState) && key.endsWith('Count');
+        const turn=key.endsWith('Move') && field.$ref==='#/$defs/int64' && key!=='monsterAlignmentCacheMove';
+        const label=turnLabels[key] ?? (count || turn ? key : null);
         if(!label || node===defs.manifestSummary || node===defs.levelSummary)return test;
         const fits=count ? (key==='wizardCount' ? n=>n>>>0===n : n=>(n|0)===n)
             : v=>v==null || v.length<19 || signed64(v);
@@ -468,10 +468,9 @@ export function validateReferences(manifest,parts) {
                 }
             } else for (const id of ids) {
                 const graves = parts[id]?.entities?.cemetery, places = overview[id]?.finalRestingPlaces;
-                check(typeof id === 'string' && Array.isArray(graves) && places?.length === graves.length &&
-                    graves.every((g,i) => g.who === places[i].who && g.deathReason === places[i].deathReason &&
-                        g.deathDatetime === places[i].deathDatetime && !!g.known === !!places[i].known &&
-                        g.position.every((n,j) => n === places[i].position[j])), 'overview cemetery fallback');
+                const grave = ({known=false,...rest}) => ({known,...rest});
+                check(typeof id === 'string' && Array.isArray(graves) &&
+                    sameJson(graves.map(grave), places?.map(grave)), 'overview cemetery fallback');
             }
             return;
         }
