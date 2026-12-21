@@ -696,6 +696,25 @@ for (const [address,block,size] of originalBlocks) {
     assert.equal(block.size,size);
 }
 
+// A large future replaces the shared prefix. A fork after Undo should reuse
+// the original prefix even while the other branch is available for Redo.
+{
+    const growth = heap.live.size + 1;
+    for (let i=0; i<growth; i++) assert.ok(heap.malloc(16));
+    const large = captureCommand(program), futurePrefix = heap.commandAllocationChanges.live[0];
+    assert.ok(futurePrefix !== originalSnapshot[0]);
+    assert.ok(original());
+    heap.malloc(16);
+    captureCommand(program);
+    assert.ok(heap.commandAllocationChanges.live[0] === originalSnapshot[0], 'Undo must restore the allocation prefix');
+    assert.ok(large());
+    assert.equal(heap.live.size, originalOrder.length + growth);
+    heap.malloc(16);
+    captureCommand(program);
+    assert.ok(heap.commandAllocationChanges.live[0] === futurePrefix, 'Redo must restore the allocation prefix');
+}
+assert.ok(original());
+
 heap.malloc(16);
 captureCommand(program);
 assert.ok(originalSnapshot[0].length && heap.commandAllocationChanges.live[0] === originalSnapshot[0]);

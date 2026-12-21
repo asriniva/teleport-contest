@@ -51,7 +51,7 @@ function trackAllocations(memory, live) {
     if (!live) {
         // Share only a matching prefix in Map order. Reused addresses can have new blocks.
         const tail = [];
-        let base = memory.commandAllocationBase ?? [], n = 0;
+        let base = memory.commandPages?.base ?? [], n = 0;
         memory.live.forEach((block, address) => {
             if (!tail.length && base[n] === address && base[n + 1] === block && base[n + 2] === block.size)
                 n += 3;
@@ -60,7 +60,6 @@ function trackAllocations(memory, live) {
         if (n < base.length) base = base.slice(0, n);
         // Start a new base when most records differ. Older checkpoints keep their arrays.
         live = n < tail.length ? [base.concat(tail)] : [base, tail];
-        memory.commandAllocationBase = live[0];
     }
     return memory.commandAllocationChanges = { live, added: new Set(), resized: new Map() };
 }
@@ -124,7 +123,7 @@ export function captureCommand(program) {
         }
         return prior;
     });
-    const pages = memory.commandPages = { before, after, copies };
+    const pages = memory.commandPages = { before, after, copies, base:live[0] };
     const restoreStack = env.transport.captureStackChunks();
     resets.push(program.stdio.commandCheckpoint());
     // A later branch can replace the log with different bytes of the same length.
