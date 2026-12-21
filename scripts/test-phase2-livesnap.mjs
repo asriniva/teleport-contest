@@ -100,6 +100,14 @@ for (const corrupt of [
     // Map cells are schema-checked before the entity reference walk.
     ({parts}) => parts['level:1'].map.memory.rememberedGlyph[0] = {kind:'unexplored',$ref:'#/entities/monsters/monster:14'},
     ({parts}) => parts['level:1'].map.memory.rememberedGlyph[0] = {kind:'unexplored',extensions:{}},
+    ({parts}) => delete parts.global.hero.properties['acid resistance'],
+    ({parts}) => parts.global.hero.properties.unknown = parts.global.hero.properties.adornment,
+    ({parts}) => {
+        const props = parts.global.hero.properties;
+        props.unknown = props.adornment;
+        delete props.adornment;
+    },
+    ({parts}) => delete parts.global.hero.skills.skills.axe,
     ({parts}) => delete parts.global.progress.monsterVitality[Object.keys(parts.global.progress.monsterVitality)[0]],
     ({parts}) => parts.global.knowledge.eggKnowledge['unknown species'] = true,
     ({manifest,parts}) => manifest.global.format = parts.global.format = 'other',
@@ -3766,6 +3774,11 @@ const tutorial = await createSession({seed:2026,datetime:'20260115120000',tzOffs
 await advance(tutorial.session,' y       ...');
 const tutorialRecord=await tutorial.session.exportLivesnap();
 assert.equal(tutorialRecord.game.parts.global.player.preferredPet,'pony');
+{
+    const record=structuredClone(tutorialRecord);
+    delete record.game.parts.global.tutorial.suspension.hero.properties.adornment;
+    assert.throws(()=>validateLivesnap(record), /Invalid Livesnap schema for global/);
+}
 // Cancelling a replayed # must unwind before the one-time warning can request input.
 const hungryRecord=structuredClone(tutorialRecord);
 hungryRecord.game.parts.global.hero.hunger={nutrition:146,category:'hungry'};

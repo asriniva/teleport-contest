@@ -60,9 +60,10 @@ export function transferHero(environment, saved, entities, suspended) {
     group('prayer',u,'blessing:ublessed blessingCooldown:ublesscnt godAnger:ugangr artifactGifts:ugifts demigodTurns:udg_cnt invulnerable:?uinvulnerable');
     const hs=group('hunger',u,'nutrition:uhunger');
     choice('uhs',hs,'category',hungerCategories);
-    const align=group('alignment',u.ualign,'record abuse');
-    for(const [key,c,field] of [['type',u.ualign,'type'],['baseCurrent',u.ualignbase,0],['baseOriginal',u.ualignbase,1]]) {
-        if(writing)c[field]=enumIndex('alignment',align[key]);else align[key]=enumKey('alignment',c[field]);
+    const align=group('alignment',u.ualign,'record abuse type:type:alignment');
+    for(const [i,key] of ['baseCurrent','baseOriginal'].entries()){
+        if(writing)u.ualignbase[i]=enumIndex('alignment',align[key]);
+        else align[key]=enumKey('alignment',u.ualignbase[i]);
     }
     choice('uhandedness',hero,'handedness',['right-handed','left-handed']);
     group('roleplay',u.uroleplay,'?blind ?nudist ?deaf ?pauper rerollEnabled:?reroll bonesFilesLoaded:numbones rerollsUsed:numrerolls');
@@ -86,16 +87,12 @@ export function transferHero(environment, saved, entities, suspended) {
             else row[name]=u[field].a[i];
         }
     }
-    const properties=hero.properties ??= {};
-    for(const {key,cIndex} of enums.property){
-        const prop=properties[key] ??= {};
-        scalars(u.uprops[cIndex],prop,'$intrinsic $extrinsic $blocked',writing);
-    }
     const skills=group('skills',u,'slots:weapon_slots advances:skills_advanced twoWeaponing:?twoweap');
-    skills.skills ??= {};
-    for(const {key,cIndex} of enums.skill){
-        scalars(u.weapon_skills[cIndex],skills.skills[key] ??= {},'current:skill maximum:max_skill advance',writing);
-    }
+    for(const [entries,table,native,fields] of [
+        [enums.property,hero.properties??={},u.uprops,'$intrinsic $extrinsic $blocked'],
+        [enums.skill,skills.skills??={},u.weapon_skills,'current:skill maximum:max_skill advance']
+    ])for(const {key,cIndex} of entries)
+        scalars(native[cIndex],table[key]??={},fields,writing);
     if (writing) {
         const history = skills.advancementHistory ?? [];
         if (history.length !== skills.advances || history.length > u.skill_record.length)

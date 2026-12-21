@@ -145,21 +145,16 @@ function validArrayItems(values, check) {
 }
 function compile(additions = {}) {
     const cache=new WeakMap(), tags=new WeakMap();
-    const registries=new Map();
-    for (const [group,fields] of Object.entries({
-        object:['staticOverlays.objectDefinitions','knowledgeState.objectTypeKnowledge'],
-        objectAppearance:['staticOverlays.appearanceDefinitions'],
-        artifact:['progressState.artifacts'],
-        monster:['progressState.monsterVitality','knowledgeState.eggKnowledge','tutorialSuspension.monsterVitality','tutorialSuspension.eggKnowledge']
-    })) {
-        const node=defs['enum_'+group];
-        const keys=new Set(node.enum);
+    // In v1 each complete ruleset table has a distinct entry schema, even
+    // when both the active and suspended hero use the same table.
+    const registry={
+        propertyState:'property',skillEntry:'skill',monsterVitality:'monster',artifactState:'artifact',
+        objectDefinitionOverlay:'object',objectTypeKnowledge:'object',appearanceDefinitionOverlay:'objectAppearance'
+    };
+    for(const group of new Set(Object.values(registry))){
+        const node=defs['enum_'+group], keys=new Set(node.enum);
         for(const {key} of additions[group]??[])keys.add(key);
         tags.set(node,keys);
-        for (const path of fields) {
-            const [owner,field]=path.split('.');
-            registries.set(defs[owner].properties[field],{keys,complete:field!=='eggKnowledge'});
-        }
     }
     function validator(node) {
         if(node.$ref){
@@ -221,20 +216,23 @@ function compile(additions = {}) {
         // All version 1 string minima are one, independent of UTF-16 width.
         if(minLength)tests.push(v=>!!v.length);
         if(maxLength)tests.push(v=>fitsText(v,maxLength));
-        if(node.properties||node.additionalProperties!==undefined||node.required||node.propertyNames){
+        const extra=node.additionalProperties;
+        if(node.properties||extra!==undefined||node.required){
             const props=new Map(Object.entries(node.properties??{}).map(([k,s])=>[k,validator(s)]));
-            const extra=typeof node.additionalProperties==='object'?validator(node.additionalProperties):()=>node.additionalProperties!==false;
-            const registry=registries.get(node), allowed=node.propertyNames && validator(node.propertyNames);
+            const fallback=typeof extra==='object'?validator(extra):()=>extra!==false;
+            // Egg knowledge is the only boolean-valued map. False entries may be omitted.
+            const sparse=extra?.type==='boolean', group=sparse?'monster':registry[refId(extra)];
+            const keys=group && tags.get(defs['enum_'+group]);
             const required=node.required??[];
             tests.push(v=>{
                 if(!type && !object(v))return true;
                 for(const key of required)if(!own(v,key))return false;
                 let count=0;
                 for(const key in v)if(own(v,key)){
-                    if(registry && !registry.keys.has(key) || allowed && !allowed(key) || !(props.get(key)??extra)(v[key]))return false;
+                    if(keys && !keys.has(key) || !(props.get(key)??fallback)(v[key]))return false;
                     count++;
                 }
-                return !registry?.complete || count===registry.keys.size;
+                return !keys || sparse || count===keys.size;
             });
         }
         check=tests.length===1 ? tests[0] : v=>{
