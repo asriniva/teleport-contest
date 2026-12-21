@@ -126,8 +126,6 @@ export function validateQueues(parts, levels, currentLevel) {
 
 // Private Undo only. A cloud outside sight can change the blockers without
 // updating the current view. Copy its active rows and bounds, never pointers.
-// A silent options menu also clears pending visual requests, even when no
-// bound toggle needs them in the public save. Keep those bits for exact Undo.
 export function undoVisualState(env, saved) {
     const fields = [];
     const G=env.globals, v=G.gv, {view,buffer}=env.memory;
@@ -145,8 +143,6 @@ export function undoVisualState(env, saved) {
         else fields.push(node[key]);
     }
     field(v,'vision_full_recalc');
-    field(G.go,'opt_need_redraw');
-    field(G.go,'opt_need_glyph_reset');
     for(let p=G.gl.light_base;p;p=p.next){
         field(p,'x');field(p,'y');field(p,'flags');
     }

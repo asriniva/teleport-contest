@@ -535,20 +535,19 @@ export function restoreLivesnap(program,saved,record,resumeModuleLoad=false) {
     const flags=G.iflags;
     env.memory.HEAPU8[env.requireGlobal('options.undo')]=Number(record.settings.historyEnabled);
     transferDisplayFlags(env,flags,presentation,true);
-    const {toggles,messages,parsed,display}=menuToggles(env,global), map=ext[snap.mapOptions];
+    const {toggles,messages,parsed,display}=menuToggles(env,global);
+    const visual=key=>presentation?.extensions?.[key] ?? ext[key];
+    const map=visual(snap.mapOptions);
+    applyOptions(flags,mapOptionFields,map,display);
     if (toggles || map) {
-        const options=G.go;
-        options.opt_need_redraw=Number(!!map?.pendingRedraw);
-        options.opt_need_glyph_reset=Number(!!map?.pendingGlyphReset);
-        const colors=map?.backgroundColors ?? toggles?.bgcolors;
-        if(colors!=null)flags.bgcolors=Number(colors);
-        applyOptions(flags,mapOptionFields,map,display);
+        G.go.opt_need_redraw=Number(!!map?.pendingRedraw);
+        G.go.opt_need_glyph_reset=Number(!!map?.pendingGlyphReset);
     }
     if(toggles?.sounds!=null && !ext[snap.soundOption])flags.sounds=Number(toggles.sounds);
     if(gameplayFlags.debugMode)
         applyOptions(flags,wizardOptionFields,ext[snap.wizardOptions],toggles);
     if(ext[snap.crashOptions])writeCrashOptions(env,ext[snap.crashOptions]);
-    const padding=ext[snap.ttyOptions]?.nullPadding ?? toggles?.null;
+    const padding=visual(snap.ttyOptions)?.nullPadding ?? toggles?.null;
     if(padding!=null)G.flags.null=Number(padding);
     writeContext(env,global,actors,presentation);
     delete env.levelAddresses;

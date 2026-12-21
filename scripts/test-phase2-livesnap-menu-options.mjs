@@ -151,6 +151,24 @@ for(const [option,editor,response,suffix,capability] of [
     } finally { await session.close(); }
 }
 // Force an unambiguous fallback once the TTY drops the confirmation.
+// Older exports put terminal options on the global document. Import them
+// once, reject conflicting owners and emit the same current presentation.
+async function checkLegacyDisplay(save,key) {
+    const legacy=structuredClone(save), {manifest,parts}=legacy.game;
+    assert.ok(!manifest.requirements?.includes(key));
+    assert.ok(!Object.hasOwn(parts.global.extensions,key));
+    (manifest.requirements??=[]).push(key);
+    manifest.requirements.sort();
+    parts.global.extensions[key]=structuredClone(parts.presentation.extensions[key]);
+    const field=key.endsWith('tty-options')?'nullPadding':'backgroundColors';
+    parts.presentation.extensions[key][field]=!parts.global.extensions[key][field];
+    await assert.rejects(importLivesnap(legacy),/duplicate display option/);
+    delete parts.presentation.extensions[key];
+    const {session}=await importLivesnap(legacy);
+    try { assert.deepEqual(await session.exportLivesnap(),save); }
+    finally { await session.close(); }
+}
+
 async function forgetToggle(session,key) {
     const save=await session.exportLivesnap();
     assert.equal(save.game.parts.global.extensions[key],undefined);
@@ -389,6 +407,34 @@ for(const [keys,expected] of [['~',/^OPTIONS=!bgcolors$/m],['Obb\x1bs',/^OPTIONS
     assert.match(Buffer.from(files[0],'base64').toString(),expected);
     assert.equal(files[1],files[0]);
 }
+// Both toggles leave the same map display, but #saveoptions records the
+// selected option. The choice must outlive the confirmation in the ring.
+{
+    const path='/nethack/options.rc';
+    const config={...base.config,configfile_path:path,
+        nethackrc:base.config.nethackrc+'\nBIND=~:toggle(ascii_map),@:toggle(tiled_map)\n'};
+    const maps=[];
+    for (const [key,line] of [['~','OPTIONS=!ascii_map'],['@','OPTIONS=tiled_map']]) {
+        const files=[];
+        const context=i=>({storage:{getItem:()=>null,setItem(_,v){files[i]=JSON.parse(v).files[path];}}});
+        const {session}=await createSession(config,context(0));
+        let copy;
+        try {
+            await session.step(' ');
+            let view=await session.step(key);
+            while(view.phase==='prompt')view=await session.step(' ');
+            for (const k of 'z\x1f'.repeat(12)) await session.step(k);
+            const save=await session.exportLivesnap();
+            maps.push(save.game.parts.presentation.extensions['org.nethack.map-options']);
+            ({session:copy}=await importLivesnap(save,config,context(1)));
+            for (const k of '#saveoptions\n   yes\n')
+                assert.deepEqual(await copy.step(k),await session.step(k));
+        } finally { await session.close(); await copy?.close(); }
+        assert.equal(files[1],files[0]);
+        assert.ok(Buffer.from(files[0],'base64').toString().split('\n').includes(line));
+    }
+    assert.deepEqual(maps[0],maps[1]);
+}
 for (const [first,next] of [['guicolor','guicolor'],['wraptext','wraptext'],['ascii_map','tiled_map'],['tiled_map','ascii_map']]) {
     const config={...base.config,nethackrc:base.config.nethackrc+'\nBIND=~:toggle('+first+'),@:toggle('+next+')\n'};
     const {session}=await createSession(config);
@@ -402,7 +448,7 @@ for (const [first,next] of [['guicolor','guicolor'],['wraptext','wraptext'],['as
             const saved=await session.exportLivesnap();
             if(forget) {
                 const malformed=structuredClone(saved);
-                malformed.game.parts.global.extensions['org.nethack.map-options'].guiColor=1;
+                malformed.game.parts.presentation.extensions['org.nethack.map-options'].guiColor=1;
                 await assert.rejects(importLivesnap(malformed),/Invalid Livesnap map options/);
             }
             const {session:copy}=await importLivesnap(saved);
@@ -460,11 +506,11 @@ for (const enabled of [true,false]) {
     const {session}=await createSession(config), key='org.nethack.tty-options';
     try {
         await session.step(' ');
-        assert.equal((await session.exportLivesnap()).game.parts.global.extensions[key],undefined);
+        assert.equal((await session.exportLivesnap()).game.parts.presentation.extensions?.[key],undefined);
         let toggle=await session.step('~');
         while (toggle.phase==='prompt') toggle=await session.step(' ');
         const legacy=await session.exportLivesnap();
-        assert.equal(legacy.game.parts.global.extensions[key],undefined);
+        assert.equal(legacy.game.parts.presentation.extensions?.[key],undefined);
         assert.equal(legacy.game.parts.global.extensions['org.nethack.config-options'],undefined);
         const recovered=await importLivesnap(legacy);
         try {
@@ -473,13 +519,14 @@ for (const enabled of [true,false]) {
         } finally { await recovered.session.close(); }
         await forgetToggle(session,key);
         const saved=await session.exportLivesnap(), copy=await importLivesnap(saved);
-        assert.deepEqual(saved.game.parts.global.extensions[key],{nullPadding:!enabled});
+        assert.deepEqual(saved.game.parts.presentation.extensions?.[key],{nullPadding:!enabled});
         try {
             for (const k of '#optionsfull\n>>>\x1b\x1a#redo\n~')
                 assert.deepEqual(await copy.session.step(k),await session.step(k));
-            assert.equal((await copy.session.exportLivesnap()).game.parts.global.extensions[key],undefined);
+            assert.equal((await copy.session.exportLivesnap()).game.parts.presentation.extensions?.[key],undefined);
         } finally { await copy.session.close(); }
-        saved.game.parts.global.extensions[key].nullPadding=1;
+        await checkLegacyDisplay(saved,key);
+        saved.game.parts.presentation.extensions[key].nullPadding=1;
         await assert.rejects(importLivesnap(saved),/Invalid Livesnap tty options/);
     } finally { await session.close(); }
 }
@@ -489,7 +536,8 @@ for (const binding of ['', 'BIND=~:toggle(undo)']) {
     try {
         for (const k of ' O\x1bs') await session.step(k);
         const saved=await session.exportLivesnap();
-        assert.equal(!!saved.game.parts.global.extensions['org.nethack.map-options'],!!binding);
+        assert.ok(saved.game.parts.presentation.extensions?.['org.nethack.map-options']);
+        assert.ok(!saved.game.manifest.requirements?.includes('org.nethack.map-options'));
         copy=(await importLivesnap(saved)).session;
         assert.deepEqual(await copy.exportLivesnap(),saved);
         for (const k of binding ? '~' : 'O\x1b\x1a#redo\n')
@@ -503,11 +551,11 @@ for(const enabled of [true,false]){
     try{
         let o=session.step(' ');
         while(o.phase==='prompt')o=session.step(' ');
-        assert.equal((await session.exportLivesnap()).game.parts.global.extensions[key],undefined);
+        assert.equal((await session.exportLivesnap()).game.parts.presentation.extensions?.[key],undefined);
         o=session.step('~');
         while(o.phase==='prompt')o=session.step(' ');
         const legacy=await session.exportLivesnap();
-        assert.equal(legacy.game.parts.global.extensions[key],undefined);
+        assert.equal(legacy.game.parts.presentation.extensions?.[key],undefined);
         const copy=await importLivesnap(legacy);
         try{
             assert.deepEqual(copy.session.step('.'),session.step('.'));
@@ -515,9 +563,12 @@ for(const enabled of [true,false]){
         } finally {await copy.session.close();}
         await forgetToggle(session,key);
         const later=await session.exportLivesnap();
-        assert.deepEqual(later.game.parts.global.extensions[key],{backgroundColors:!enabled,pendingRedraw:false,pendingGlyphReset:false});
+        assert.equal(later.game.parts.presentation.extensions[key].backgroundColors,!enabled);
+        assert.equal(later.game.parts.presentation.extensions[key].pendingRedraw,false);
+        assert.equal(later.game.parts.presentation.extensions[key].pendingGlyphReset,false);
+        await checkLegacyDisplay(later,key);
         const invalid=structuredClone(later);
-        delete invalid.game.parts.global.extensions[key].pendingRedraw;
+        delete invalid.game.parts.presentation.extensions[key].pendingRedraw;
         await assert.rejects(importLivesnap(invalid),/Invalid Livesnap map options/);
         const delayed=await importLivesnap(later);
         try{assert.deepEqual(delayed.session.step('~'),session.step('~'));}
