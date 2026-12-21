@@ -1255,7 +1255,11 @@ helpMod.files[helpMod.entry] = helpMod.files[helpMod.entry].replace('export func
         api.on('cmd_before', async name => {
             api.state.set('commandCount', ++seen);
             if (name === 'search') {
+                const prior = {answers:[answers]};
+                api.state.set('priorAnswers', prior);
+                prior.answers[0] = 'changed input';
                 answers += await api.yn('Search this square?');
+                api.state.get('priorAnswers').answers[0] = 'changed read';
                 api.state.set('searchAnswers', answers);
             }
             if (name === 'redraw') {
@@ -1299,9 +1303,11 @@ try {
     assert.equal((await moduleState()).searchAnswers, 'yn');
     await helpGame.session.step(ctrlZ);
     restored(await navigate(helpGame.session, '#redo\n'), declined);
+    assert.deepEqual((await moduleState()).priorAnswers, {answers:['y']});
     await helpGame.session.step(ctrlZ);
     await navigate(helpGame.session, 'sy');
     assert.equal((await moduleState()).searchAnswers, 'yy');
+    assert.deepEqual((await moduleState()).priorAnswers, {answers:['y']});
 } finally { await helpGame.session.close(); }
 console.log('Verified Quendor retained counts, redo and cancellation, restored game parts, branch conduct and empty imported history.');
 

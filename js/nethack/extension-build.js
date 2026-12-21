@@ -205,7 +205,8 @@ export function buildExtensionLevel(env, L, filename, installed, moduleId, level
                 } catch (error) { history?.discard(); throw error; }
             });
         } finally { history?.end(entry); }
-        return {ops,state:installed.exportState()};
+        // As with gameplay effects, retain private arguments for later replay.
+        return {ops:structuredClone(ops),state:installed.exportState()};
     }
     function replay(entry) {
         for (const op of entry.ops) apply(op);

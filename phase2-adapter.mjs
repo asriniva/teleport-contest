@@ -260,18 +260,14 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 suspend(Promise.resolve());
             }
             moduleScope.entries[index] = entry;
-            if (Object.hasOwn(entry, 'value')) {
-                // State writes install private JSON values. The module only receives copies on read.
-                const stateOnly = key.startsWith('event:') && entry.value.ops.every(op => op.name === 'stateWrite');
-                return replay(stateOnly ? entry.value : structuredClone(entry.value));
-            }
+            if (Object.hasOwn(entry, 'value')) return replay(entry.value);
             // Reserve the parent slot first. A native effect can call another
             // listener and suspend before this listener has completed.
             // A flat listener that completed in this native game already applied
             // these effects. A resumed prompt or nested listener requires replay.
             const canResume = allowed => () => first && activeEnv() === env
                 && extensionIndex === index + 1 && entry.value?.ops.every(op => !op.failed && allowed(op.name));
-            suspend(Promise.resolve(execute(entry, callbackHistory)).then(value => { entry.value = structuredClone(value); }),
+            suspend(Promise.resolve(execute(entry, callbackHistory)).then(value => { entry.value = value; }),
                 key === 'event:end_turn' && canResume(name => resumableEndTurnActions.has(name)),
                 key === 'event:level_travel' && canResume(name => name === 'stateWrite'), key);
         };
