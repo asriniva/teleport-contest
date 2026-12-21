@@ -1,5 +1,17 @@
 ## Active Phase II profile and validation
 
+### Choose the nearest live Quendor checkpoint before comparing portable saves
+
+In this workspace, restore in phase2-adapter.mjs no longer rejects a nearer alternate module checkpoint solely because a newer portable save exists. The module scope and callback prefix must still match. The existing preferReplayPoint check weighs replay distance and level travel after selecting live state. This avoids losing the opposite level's checkpoint map and restarting a game just to advance one command. Base selection, history limits, public API, LiveSnap format, terminal and shadow recording are unchanged. No C or inherited recorder patch changes.
+
+The public result checked for 300a7dca was 92.91/100 and 38.70/50, up from 84.87 and 38.42 at e41dbf49. Undo was 52/64 and LiveSnap 144/161, up from 34 and 140. This revision removes 60 more weighted bytes against 87baf07, leaving 730,450. Its judge results remain unknown.
+
+Two local parent and two candidate Quendor runs alternated 16 counted Undo and partial Redo trips with editor cancellation across a level change, after 14 redraws, travel and 230 more commands at historyLimit 250. Total navigation and cancellation took 3.42 and 3.55 seconds before and 0.95 and 0.90 seconds after. Final sampled RSS was 631 and 635 MiB before and 493 and 489 MiB after. Final branch saves matched byte for byte. First return still required a restart. Tests ran under concurrent load and are distinct from the judge's paired workload.
+
+Four fresh Quendor forks before and after the level change checked discarded Redo, conduct and subsequent saves against direct play, accounting for the one expected conduct mark. Five storage-backed runs used inputs from the inherited contest-patched Darwin recorder at f08b2abe3, distinct from pristine 16ff591, and passed 85 navigation and branch checks against direct play. The worked example passed. These checks do not establish full recording equivalence.
+
+The Phase II Undo, command retry, session, LiveSnap, extensions and extension relaunch suites passed. The standard local 250-move benchmark measured 3.83 ms p95 capture and 5.25 ms p95 counted Undo under concurrent load.
+
 ### Keep command checkpoints through partial Redo across levels
 
 Workspace phase2-adapter.mjs now hands the existing command checkpoint map to the retained runtime when switching games. Previously retainRuntime selected at most two commands through the departure offset. Earlier and later partial Redo targets could then require replaying the level change and intervening moves before a prompt or new branch. The newest retained command identifies the module callback prefix and bounds invalidation when a branch commits. Both maps now retire earlier entries when a checkpoint passes the history floor, retaining the last expired checkpoint for sparse replay. This still keeps at most one alternate runtime. It can retain more command snapshots until history expires. The public history limit and LiveSnap format are unchanged. No edits to terminal capabilities, transport, shadow recording, upstream code or inherited contest patches.

@@ -494,8 +494,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             && alternate.last === lastCall(alternate.extensionIndex);
         const candidate = alternate && nearest(point.end, alternate.commands);
         const nearer = candidate && (nearest(point.end)?.end ?? -1) < candidate.end;
-        const switchRuntime = knownSelection ? resumeModule && (candidate === point
-            || (nearer && candidate.end >= (replayPointForInput()?.tip.end ?? 0))) : nearer;
+        // preferReplayPoint weighs portable saves after choosing the nearest live command.
+        const switchRuntime = knownSelection ? resumeModule && (candidate === point || nearer) : nearer;
         if (switchRuntime) {
             alternateRuntime = retainRuntime();
             if (alternateRuntime && alternate.navigationOnly) alternateRuntime.navigationOnly = true;
