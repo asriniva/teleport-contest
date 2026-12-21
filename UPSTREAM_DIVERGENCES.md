@@ -1,5 +1,15 @@
 ## Active Phase II profile and validation
 
+### Preserve sparse message history through repeated Undo and Redo
+
+In js/nethack/command-checkpoint.js the private checkpoint now compares slot presence as well as values when sharing the message and worm arrays. Restoration deletes absent slots while preserving explicit undefined entries. Previously a later message following two gaps caused both gaps to acquire own properties after restore. The new scripts/test-phase2-command-retry.mjs regression reproduced that failure at ee63c5c8 and passes with this change. LiveSnap still omits missing message moves on the wire. The regression checks the internal distinction, which may have no effect on visible messages.
+
+The same file compares bytes directly when Node Buffer is unavailable. This removes temporary word views and includes partial trailing words. The Node path continues to use Buffer comparison. All 42 isolated range round trips passed with and without Buffer, including unaligned starts and odd lengths. Browser speed is unmeasured.
+
+These are workspace changes to the JavaScript runtime and tests. The five Darwin reference recordings use inherited contest patches at f08b2abe3, distinct from pristine 16ff591. The patch changes neither reference. Checks matched 1,395 recorded observations, 76 imports, 63 alternate branches and 86 normalized saves.
+
+Phase II command retry, Undo, LiveSnap and symbol option suites passed. Two isolated runs per version at history limit 250 measured capture p95 of 2.20–2.21 ms before and 2.19–2.25 ms after, counted Undo p95 of 1.73–1.78 ms before and 1.72–1.73 ms after, and 18 MiB growth throughout. These timings do not demonstrate a consistent speedup. Local weighted delta against 87baf07 falls from 721,810 to 721,732 bytes. The last observed public result still grades 300a7dca at 92.9062 correctness and 38.6989 delta. Hidden case impact is unknown.
+
 ### Share status, hero attacks and glyph policies across both bindings
 
 This workspace moves the three authored translations botl.js, uhitm.js and glyphs.js to src/ported as generator inputs with adjusted imports and the native layout. Runtime code loads only the generated js/nethack/native factories. js/ported now exposes their frozen portable interfaces by default instead of individual ES named exports. The in-tree imports in js/nethack/bindings, status.js, hero-startup.js, uhitm.js, glyphs.js and native/glyph-state.js follow that change. External callers using the old internal named exports must adapt. No changes to the contest adapter interface, score selection, runtime dependencies, snapshot format, terminal transport or recorder build.

@@ -595,6 +595,20 @@ env.resolve('see_wsegs')(worm);
         assert.deepEqual(history.moves,original);
     }
 }
+// A ring restored out of order can have unused slots before a later message.
+{
+    const {moves}=nativeStateFor(env).toplHistory, initial=captureCommand(program);
+    const slot=moves.length;
+    moves[slot+2]='999';
+    const sparse=moves.slice(), restoreSparse=captureCommand(program);
+    moves[slot]=undefined;
+    const filled=moves.slice(), restoreFilled=captureCommand(program);
+    for(const [restore,expected] of [[restoreSparse,sparse],[restoreFilled,filled],[restoreSparse,sparse]]){
+        assert.ok(restore());
+        assert.deepEqual(moves,expected);
+    }
+    assert.ok(initial());
+}
 // Equal lengths alone cannot identify a log after Undo and branching.
 {
     const log=nativeStateFor(env).chronicle, start=captureCommand(program);
