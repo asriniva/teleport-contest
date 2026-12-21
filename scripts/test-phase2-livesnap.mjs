@@ -2807,6 +2807,9 @@ remembered[0].known = true;
             rectangles:[{lowX:5+i,highX:5+i,lowY:6,highY:6}]};
     }
     const pending = level.entities.regions['region:2'];
+    // A second rectangle need not be adjacent to the first. Retain signed
+    // native coordinates even when the rectangle falls outside the map.
+    pending.rectangles.push({lowX:-32768,highX:-1,lowY:21,highY:32767});
     pending.extensions = {[key]:{pending:false}};
     await assert.rejects(importLivesnap(record), /pending cloud/);
     pending.extensions[key].pending = true;
@@ -2815,10 +2818,14 @@ remembered[0].known = true;
         .entities.regions['region:2'].extensions?.[key];
     try {
         assert.deepEqual(await marked(), {pending:true});
+        assert.deepEqual((await session.exportLivesnap()).game.parts['level:1']
+            .entities.regions['region:2'].rectangles,pending.rectangles);
         const redraw = await session.step('\x12');
         assert.equal(await marked(), undefined);
         await session.step('\x1a');
         assert.deepEqual(await marked(), {pending:true});
+        assert.deepEqual((await session.exportLivesnap()).game.parts['level:1']
+            .entities.regions['region:2'].rectangles,pending.rectangles);
         let redo;
         for (const k of '#redo\n') redo = await session.step(k);
         assert.deepEqual(redo.screen, redraw.screen);

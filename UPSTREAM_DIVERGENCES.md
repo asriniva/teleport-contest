@@ -1,5 +1,13 @@
 ## Active Phase II profile and validation
 
+### Share checked rectangle transfer across LiveSnap regions and levels
+
+In this workspace js/nethack/livesnap-regions.js now owns the rectangle transfer previously in livesnap-level.js. Both level features and arrival areas in livesnap-import.js use it. Gas cloud import checks each assigned native coordinate with writeNumber while filling the native rectangle array, removing the separate bounds scan. Export uses the same four coordinate names and retains array order. Allocation of the temporary native rectangle array now precedes detection of a coordinate overflow. scripts/test-phase2-livesnap.mjs checks a disjoint second cloud rectangle with signed 16-bit extremes before redraw and after Undo. No changes to C, dependencies, build flags, terminal transport or game defaults.
+
+Seven temporary runs from the inherited contest-patched Darwin recorder at f08b2abe3, distinct from pristine 16ff591, matched 1,472 observations including RNG and animation frames, with 29 fresh JS imports. Six 100-move forks and a 250-move fork matched direct JS play and re-export after accounting for the new Undo conduct mark. The 502-key route visited ten levels. After a 250-move rewind and partial Redo, cancelling the extended prompt retained the save. Full Redo reproduced the tip and another Undo reproduced the intermediate save. A local run took 2 ms for the counted 250-move Undo and 1,145 ms for its first export, which includes rebuilding state. These single samples do not establish private benchmark performance.
+
+The full LiveSnap and Undo suites, four worked segments and metadata inventory passed. Weighted delta against 87baf07 fell from 719,112 to 718,930 bytes, worth 38.8538 points. The last observed leaderboard result for 300a7dca remains 92.9062 correctness and 38.6989 delta. The private failures remain unidentified.
+
 ### Validate native turn counters during LiveSnap schema checks
 
 In this workspace js/nethack/livesnap-validation.js compiles native bounds alongside the existing field tests. Move stamps, status time, timer and worm deadlines, engraving completion, shop damage and stasis values use signed 64-bit bounds. A canonical decimal string shorter than 19 characters already fits. Command and history counts use signed 32-bit bounds except for the unsigned wizard count. Stale alignment cache stamps and optional summaries remain outside these native checks. js/nethack/livesnap-import.js, livesnap-queues.js and livesnap-presentation.js drop the repeated checks, including a traversal over every history entry. Rejection can occur earlier and some errors omit the part or entity ID. The public adapter validates before restoring. Internal restore functions expect validated documents.
