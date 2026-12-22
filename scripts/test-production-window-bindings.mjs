@@ -128,6 +128,29 @@ assert.equal(bindings,25);assert.equal(dispatches,100);assert.equal(rejections,5
     assert.equal(visited.size,79*21);
 }
 
+// Redraw must see changes to a later square even when a callback grows memory.
+{
+    const display=createDisplayEnvironment(env.start('display').environment);
+    const {memory,ctypes}=env;
+    const size=ctypes.size('struct rm');
+    assert.equal(ctypes.record('struct rm').fields.glyph.offset,0);
+    assert.equal(size%4,0);
+    const map=display.display_address_dlevel_t_locations(display.display_address_instance_globals_saved_l_level(display.svl));
+    const next=map+22*size; // x=1, y=1
+    const original=display.display_read_rm_glyph(next);
+    let seen;
+    try {
+        display.redrawMemory({},(x,y,glyph)=>{
+            if (x===1 && y===0) {
+                assert.ok(memory.grow(memory.buffer.byteLength+16));
+                memory.view.setInt32(next,-123,true);
+            }
+            if (x===1 && y===1) seen=glyph;
+        });
+        assert.equal(seen,-123);
+    } finally { memory.view.setInt32(next,original,true); }
+}
+
 // A native glyph callback may change the map window and frame color during a single row.
 {
     const {environment:game}=createStandaloneProgram({layouts,readKey(){throw Error('Unexpected input');}});

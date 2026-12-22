@@ -1,5 +1,17 @@
 ## Active Phase II profile and validation
 
+### Read the live map during full redraws
+
+In this workspace js/nethack/bindings/display.js reads the first signed 32-bit field of each aligned rm from the native arena during remembered-map redraws. The loop fetches the view on each iteration so callbacks can replace the buffer. It keeps the field accessor as fallback and uses the existing display copy operation for repeated cells. This supersedes individual accessor calls on the native path. Coordinate checks, reflection callbacks, cache eligibility, terminal transport, shadow recording, serialization and defaults are unchanged. No C source, build, inherited contest patches or dependencies changed.
+
+scripts/test-production-window-bindings.mjs verifies the field offset and stride and replaces a later glyph after growing memory during redraw. This test, direct display fields, native display values and all four worked segments passed. Mixed gameplay and navigation outputs matched the parent. The inherited contest-patched Darwin f08b2abe3 recorder (distinct from pristine 16ff591) matched 4,869 observations in 48 recordings with 212 JS handoffs, including 24 polymorph cases and 12 redraw scenarios with and without a duplicate startup option. Another 92 alternate branch probes passed. These are local checks, not a private score.
+
+The older test-native-display-glyphs.mjs reference receipt used obsolete absolute paths. A temporary copy resolved all 781 original source checksums using the existing cache and six historical Git files. Its raw stdout assertion failed identically on the parent and this change due to the 5.0.0 MacOS versus 5.0.1-0 Teleport Work-in-progress banner. A separate diagnostic normalizing only that banner passed all 38,496 glyph comparisons. The original test and cache are unchanged.
+
+In four paired Darwin runs the median blank-map scan fell from 34.94 to 9.52 microseconds. At history limit 250 the median capture p95 was effectively flat (2.295 to 2.300 ms) and counted Undo p95 went from 1.21 to 1.16 ms. Timing noise precludes a conclusion about judge performance. The local Phase I comparison is 711,567 weighted bytes, down ten and above the full-credit cutoff.
+
+Undo, Undo options, LiveSnap and command retry also passed on this revision.
+
 ### Preserve the selected status threshold across LiveSnap and Undo
 
 In this workspace js/nethack/livesnap-presentation.js now stores the zero-based position of the active rule in each field's ordered threshold list in the optional org.nethack.tty-status-highlights extension. A value of -1 records a pending selection. Both status banks use the selected rule and its color on restore. Previously two thresholds with equal behavior, comparison and color always resolved to the first entry. Old saves still use that fallback because they lack the position. Earlier engines may be unable to read new saves with this extension. Public field rules, timers, defaults, build inputs and the inherited contest patches are unchanged.
