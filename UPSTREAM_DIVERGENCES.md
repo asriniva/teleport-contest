@@ -1,5 +1,13 @@
 ## Active Phase II profile and validation
 
+### Export nested containers and restore detached stashes without exhausting the stack
+
+The December 22 result at 19:38 UTC grades 823efb48 at 92.51/100, including 44/64 Undo and 144/161 LiveSnap. That trails 29cacae6 at 92.91 with 50/64 Undo. The published totals do not identify the failing cases. This change addresses a separate reproducible crash. The local delta against 87baf07 is 709,220 weighted bytes, down 190 from 809c3541 and still 447,076 over full credit.
+
+In js/nethack/livesnap-entities.js the exporter walks each root and its contents with an explicit stack, preserving sibling order, parent IDs and separate root chains. Detached stash restoration also uses a stack to attach children in allocation order with native back pointers. Floor and monster lists share export defaults. In js/nethack/extension-objects.js nested searches share traversal across possessions and include transit for artifact checks. Accessible objects remain limited to inventory and floor. Entity tracking shares the species object list. In js/nethack/extension-stash.js active stash timer cleanup uses the same traversal. These paths assume valid acyclic container ownership. Other game routines may still recurse. No schema, build, recorder or upstream C changes.
+
+On Node 25.6 the parent imported free and carried chains of 7,500 and 14,000 sacks then overflowed on export. All 30 depth checks now passed across export, redraw, Undo, Redo and replacement. scripts/test-phase2-nested-objects.mjs covers the 7,500 case, links, stash and extension lookup. All 30 mixed tree observation and serialized save comparisons matched the parent. Twelve fresh nested inventory games from the inherited contest-patched Darwin recorder f08b2abe3 (pristine reference 16ff591) matched on 900 inputs each pass with 84 reloads or 322 history probes. Base and Quendor matched parent digests across 770 observations and 256 saves and passed 280-command history boundary checks. The C comparison covers Base only. The example and metadata inventory passed. These local checks cannot establish a public score gain.
+
 ### Keep status highlights and displayed values consistent across LiveSnap and Undo
 
 The December 22 public result generated at 19:38 UTC still grades 823efb48 at 92.51/100 with 44/64 Undo and 144/161 LiveSnap. The earlier 29cacae6 result was 92.91 with 50/64 Undo. The private failures cannot be attributed to this defect from the published totals. The local score against 87baf07 is 709,410 weighted bytes, down 155 from 7575dc62 and 447,266 above full credit (38.98348/50).
