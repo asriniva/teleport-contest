@@ -127,22 +127,6 @@ const objectFields=new Set([
     ...defs.monsterAppearance.oneOf.filter(c=>c.properties.kind.const==='object').map(c=>c.properties.value),
     defs.lockAttemptMethod.oneOf[0].properties.tool
 ]);
-// Version 1 only marks arrays of strings and flat override records unique.
-// Serialize records in schema field order so input key order does not matter.
-function uniqueItems(item) {
-    const fields=defs[refId(item)]?.properties;
-    if(!fields)return distinct;
-    const keys=Object.keys(fields);
-    return rows=>distinct(rows.map(row=>JSON.stringify(row,keys)));
-}
-function validArrayItems(values, check) {
-    let previous;
-    for (const value of values) {
-        if (value === undefined || (value !== previous && !check(value))) return false;
-        previous = value;
-    }
-    return true;
-}
 // Native turn counters are signed longs. Other int64 fields can hold
 // unsigned identities or masks. Summary metadata never enters the engine.
 const turnLabels={
@@ -207,9 +191,23 @@ function compile(replay, additions = {}) {
         else if(type==='array'){
             // Every v1 map column covers the complete 80 by 21 grid.
             if(own(node,'x-livesnap-columnDefault'))tests.push(v=>v?.length===1680 || invalid('level column length'));
-            const item=validator(node.items), unique=node.uniqueItems && uniqueItems(node.items);
-            tests.push(v=>Array.isArray(v) && v.length>=(node.minItems??0) && v.length<=(node.maxItems??Infinity) &&
-                Object.keys(v).length===v.length && validArrayItems(v,item) && (!unique || unique(v)));
+            const item=validator(node.items);
+            // Unique v1 arrays contain strings or flat records. Compare records in schema order.
+            const fields=node.uniqueItems && defs[refId(node.items)]?.properties;
+            const keys=fields && Object.keys(fields);
+            tests.push(v=>{
+                if(!Array.isArray(v) || v.length<(node.minItems??0) || v.length>(node.maxItems??Infinity)
+                    || Object.keys(v).length!==v.length)return false;
+                // Iterate holes too. A named property can hide one in the key count.
+                const unique=node.uniqueItems && new Set();
+                let previous;
+                for(const value of v){
+                    if(value===undefined || (value!==previous && !item(value)))return false;
+                    if(unique)unique.add(keys ? JSON.stringify(value,keys) : value);
+                    previous=value;
+                }
+                return !unique || unique.size===v.length;
+            });
         }else if(type)tests.push(primitives[type]);
         if(node.enum || own(node,'const')){
             const allowed=tags.get(node)??new Set(node.enum??[node.const]);
@@ -264,7 +262,8 @@ function compile(replay, additions = {}) {
             });
         }
         // Scope successful checks to this schema and to immutable private replay documents.
-        const seen=replay && [defs.levelDocument,defs.map,defs.staticOverlays].includes(node)
+        const seen=replay && [defs.levelDocument,defs.map,defs.staticOverlays,
+            defs.knowledgeState,defs.progressState,defs.dungeonState,defs.rngState].includes(node)
             ? new WeakSet() : null;
         validate=tests.length===1 ? tests[0] : v=>{
             if(seen?.has(v))return true;

@@ -67,12 +67,21 @@ for (const loss of ['used','sold','migrated']) {
 // Public callers can edit a previously validated object in place, even after a private restore.
 {
     const {global, 'level:1':level}=structuredClone(base.game.parts);
-    const checks=documentChecks(global);
-    for(const [doc,key,field,check] of [[global,'staticOverlays','objectDefinitions',checks.globalDocument],
-        [level,'map','columns',checks.levelDocument]]){
-        assert.ok(check(doc));
-        delete doc[key][field];
-        assert.equal(check(doc),false);
+    const checks=documentChecks(global), replay=documentChecks(global,true);
+    for(const [doc,key,field,kind] of [
+        [global,'staticOverlays','objectDefinitions','globalDocument'],
+        [global,'knowledge','eggKnowledge','globalDocument'],
+        [global,'progress','monsterVitality','globalDocument'],
+        [global,'dungeon','dungeons','globalDocument'],
+        [global,'rng','core','globalDocument'],
+        [level,'map','columns','levelDocument']
+    ]){
+        const copy=structuredClone(doc);
+        assert.ok(replay[kind](doc));
+        assert.ok(checks[kind](copy));
+        delete copy[key][field];
+        assert.equal(checks[kind](copy),false);
+        assert.equal(replay[kind]({...doc,[key]:copy[key]}),false);
     }
 }
 // Message turns are nullable signed longs. The timer sequence is unsigned.
@@ -3424,13 +3433,14 @@ for (const change of [{variantCount:1}, {key:'unknown'}, {key:'colossal-cave'}, 
     Object.assign(floors.find(row => row.key === 'white-house'), change);
     await assert.rejects(importLivesnap(record), /module level/);
 }
-// Successful private overlay checks must not carry over to a different module catalogue.
+// Successful private table checks must not carry over to a different module catalogue.
 for(const [source,target] of [[base,quendor],[quendor,base]]){
     const from=source.game.parts.global, to=target.game.parts.global;
     const first=documentChecks(from,true), second=documentChecks(to,true);
     assert.ok(first.globalDocument(from));
     assert.ok(second.globalDocument(to));
-    assert.equal(second.globalDocument({...to,staticOverlays:from.staticOverlays}),false);
+    for(const key of ['staticOverlays','knowledge','progress'])
+        assert.equal(second.globalDocument({...to,[key]:from[key]}),false);
     assert.ok(first.globalDocument(from));
 }
 
