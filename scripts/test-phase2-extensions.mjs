@@ -717,7 +717,7 @@ assert.deepEqual((await open(separated)).order,[1,5]);
 
 // A pending import runs the tree it received. A later load sees the edited file.
 const edited = {id:'editing',entry:'index.mjs',files:{'index.mjs':'export const original = 1;'}};
-const pending = buildExtensionImports([edited]);
+const pending = buildExtensionImports([tree, edited]);
 edited.files['index.mjs'] = 'export const changed = 2; const original = 3;';
 assert.deepEqual(Object.keys((await pending).get('editing')), ['original']);
 for (let i = 0; i < 2; i++) {
@@ -725,6 +725,11 @@ for (let i = 0; i < 2; i++) {
     assert.deepEqual(Object.keys(loaded), ['changed']);
     assert.equal(loaded.changed, 2);
 }
+
+// Overlapping restores can share compilation but must each run the declarations.
+const concurrent = {id:'parallel',entry:'index.mjs',files:{'index.mjs':'let n=0; export function next(){return ++n;}'}};
+const copies = await Promise.all(Array.from({length:4}, () => open(concurrent)));
+assert.deepEqual(copies.map(m => m.next()), [1,1,1,1]);
 
 // A destructuring write to an exported function must update live imports.
 const changing = {id:'scope',entry:'index.mjs',files:{
