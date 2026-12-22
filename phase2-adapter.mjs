@@ -363,7 +363,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         try {
             // Portable saves omit host files. Keep the persistent game files alongside the record.
             if (env.changedExternalFile) return;
-            const optionsFile = env.changedOptionsFile && env.filesystem.checkpointFile(env.changedOptionsFile);
+            const rc = env.rcWrite, optionsFile = rc && env.filesystem.checkpointFile(rc.node);
             // Keep one copy even when a relaunch recreated the same persistent files.
             const image = tip.files ?? snapshotFiles();
             const disk = replays.find(p => p.disk === image)?.disk ?? image;
@@ -445,7 +445,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
 
     // The saved boundary answers navigation and close directly. Consecutive
     // rewinds need only one native restore before play or an uncached export.
-    let pendingOrigin, optionsWritten;
+    let pendingOrigin;
     function restore(delta) {
         pendingOrigin ??= current();
         position = Math.max(0, Math.min(history.length - 1, position + delta));
@@ -454,7 +454,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         parked = point.editor;
         editorFrames = [];
         // A changed options file is observable even between navigation commands.
-        if (optionsWritten) restoreRuntime();
+        if (point.rc !== pendingOrigin.rc || point.rc !== activeEnv()?.rcWrite?.id) restoreRuntime();
         phase = 'command';
         return restoredObservation(point);
     }
@@ -808,7 +808,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         if (initial?.type === 'file' && /^\/(home|nethack)\//.test(optionsPath) && initial.bytes.length <= maxUndoOptionsBytes)
             env.undoOptionsFile = initial;
         env.captureLevels = () => {
-            const files = [], changed = env.changedOptionsFile;
+            const files = [], changed = env.rcWrite;
             const keep = node => files.push([node,fs.checkpointFile(node)]);
             if (env.undoOptionsFile) keep(env.undoOptionsFile);
             for (const node of fs.root.children.get('nethack').children.values()) {
@@ -818,7 +818,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             const maps = ['livesnapLevels','departedStashes'].map(key => [key,env[key] && new Map(env[key])]);
             return function restore() {
                 if (env.restoreLevels === restore) return;
-                env.changedOptionsFile = changed;
+                env.rcWrite = changed;
                 for (const [node,state] of files) fs.checkpointFile(node,state);
                 for (const [key,map] of maps) env[key] = map && new Map(map);
                 env.restoreLevels = restore;
@@ -839,10 +839,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                     env.undoOptionsFile = undefined;
             }
             // Persistent storage records bytes but not the options file timestamps.
-            if (options) {
-                optionsWritten = true;
-                env.changedOptionsFile = node;
-            }
+            // Only the identity goes into history. The node belongs to this runtime.
+            if (options) env.rcWrite = {node, id:{}};
             if (path === '/nethack' || path.startsWith('/nethack/')) {
                 if (persistent) files = undefined;
                 // New binary saves can contain allocation addresses. Decompression restores existing bytes.
@@ -872,7 +870,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                         throw new Error('Replay checkpoint changed persistent files');
                 }
                 // Startup reads the launch configuration before the saved options file is reinstated.
-                if (optionsFile) env.changedOptionsFile = fs.checkpointFile(initial,optionsFile);
+                if (optionsFile) env.rcWrite = {node:fs.checkpointFile(initial,optionsFile), id:tip.rc};
                 undoKeyBindings(env, savedPoint.keyBindings);
                 undoVisualState(env, savedPoint.visualState);
                 files = disk;
@@ -1042,7 +1040,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             }
             timeline = keys;
             if (storage) files ??= snapshotFiles();
-            const boundary = { end: keys.length, turn, frame, files, rng, options: env.undoOptions() };
+            const boundary = { end: keys.length, turn, frame, files, rng, rc:env.rcWrite?.id, options: env.undoOptions() };
             if (cancelled && position >= 0) {
                 // The cancelled prompt replaces this boundary. Capture its new screen on departure.
                 retry = undefined;
@@ -1064,7 +1062,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 position = history.length - 1;
             }
             // Immediate Undo can leave the freshly written file without a Redo checkpoint.
-            if (env.changedOptionsFile && !env.restoreLevels) rememberCommand(boundary);
+            if (boundary.rc && !env.restoreLevels) rememberCommand(boundary);
             // The alternate game cannot supply a retained command once its tip expires.
             const alternate = alternateRuntime;
             if (alternate && (alternate.navigationOnly || (alternate.scope && alternate.scope !== moduleScope)

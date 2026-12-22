@@ -35,6 +35,19 @@ async function checkRollback(record, undo) {
         assert.deepEqual(snapshot(), original);
         await play('#redo\n');
         assert.deepEqual(snapshot(), written);
+        // The same settings can be written twice in a single game tick.
+        await play('\x12#saveoptions\n   yes\n\x12');
+        const again = snapshot();
+        assert.notEqual(again[0], written[0]);
+        assert.deepEqual(again[2], written[2]);
+        await play('\x1a');
+        assert.deepEqual(snapshot(), again);
+        await play('\x1a');
+        assert.deepEqual(snapshot(), written);
+        await play('#redo 2\n');
+        assert.deepEqual(snapshot(), again);
+        await play('2\x1a');
+        assert.deepEqual(snapshot(), written);
         // Force a fresh runtime to use the portable checkpoint across level travel.
         await session.exportLivesnap();
         const prior = node;
