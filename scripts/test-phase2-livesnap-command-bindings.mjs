@@ -130,6 +130,22 @@ const lone={};
 readOptions(env,lone);
 assert.deepEqual(lone['org.nethack.binding-order'],{missing:[126]});
 assert.ok(old());
+// Missing and literal "(null)" parameters can coexist. Check both native slots
+// and the order of movement backups after a layout change.
+for (const [pad,mode] of [[0,0],[0,1],[1,0],[1,1],[1,2],[1,3]]) {
+    bind(126,'toggle()');
+    bind(33,'toggle((null))');
+    bind(121,'search');
+    bind(55,'nothing');
+    Object.assign(env.globals.iflags,{num_pad:pad,num_pad_mode:mode});
+    env.resolve('reset_commands')(0);
+    const extensions={}, saved=readOptions(env,extensions), state=undoKeyBindings(env);
+    assert.deepEqual(extensions['org.nethack.binding-order'].missing,[126]);
+    assert.ok(old());
+    writeOptions(env,saved,extensions);
+    undoKeyBindings(env,state);
+    assert.ok(old());
+}
 bind(254,'nothing');
 assert.deepEqual(options().commandBindings,[alternate]);
 bind(254,'inventory');

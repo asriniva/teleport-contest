@@ -1,5 +1,15 @@
 ## Active Phase II profile and validation
 
+### Use the active movement keys for LiveSnap binding changes
+
+In this workspace js/nethack/livesnap-options.js now reads the current direction bytes from the same reset_commands backup table checked by Undo. This replaces separate tests for inactive vi, swapped Y/Z, keypad and Meta-digit directions on export and import. Space and PC Meta-0 still have independent rules. An explicit alias and a released binding now use the same parameter formatter. Absent parameters stay distinct from the literal string "(null)" in the existing binding-order extension. The serializer records each assignment once and skips commands already emitted by the changed-key menu. No save format, defaults, C source, inherited contest patches, build flags or dependencies changed.
+
+scripts/test-phase2-livesnap-command-bindings.mjs now checks both parameter forms in the same snapshot with a vi assignment and keypad removal under all six layouts, including native list order and backup identities. The updated initial portion passed separately because the full suite was already running. In temporary checks, the parent and current build produced identical serialized results for 2,400 sequences of 26 operations, both with and without extensions. All 4,590 combinations of 255 nonzero key bytes, three commands and six layouts round-tripped. These checks include prompt-key restoration, which lives separately in command context.
+
+Twelve new recordings from the inherited contest-patched f08b2abe3 Darwin recorder (pristine reference 16ff591) matched 1,560 observations including cursor, ordered RNG and animation frames. The same scenarios passed 65 JS save handoffs and 52 alternate branch checks covering layout changes, binding edits, cancellation, Undo and Redo. All four worked segments passed. Mixed input and navigation outputs matched the parent. The official local delta estimate against 87baf07 is 711,188 weighted bytes, down 379. The full-credit cutoff is 262,144. The local results do not establish a private score change.
+
+The LiveSnap command bindings, Undo options, Undo, LiveSnap and command retry suites all passed.
+
 ### Read the live map during full redraws
 
 In this workspace js/nethack/bindings/display.js reads the first signed 32-bit field of each aligned rm from the native arena during remembered-map redraws. The loop fetches the view on each iteration so callbacks can replace the buffer. It keeps the field accessor as fallback and uses the existing display copy operation for repeated cells. This supersedes individual accessor calls on the native path. Coordinate checks, reflection callbacks, cache eligibility, terminal transport, shadow recording, serialization and defaults are unchanged. No C source, build, inherited contest patches or dependencies changed.
