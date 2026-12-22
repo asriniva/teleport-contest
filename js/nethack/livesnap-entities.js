@@ -494,8 +494,7 @@ function monsterState(env, c, row, writing, chainKind='floor') {
         const kind=detached?'detached segments':'level worm';
         if(writing){
             if(worm.kind!==kind)invalidState(kind);
-            writeNumber(c,'wormno',detached?worm.segmentCount:numericId(worm.wormId,'worm'),
-                detached?'detached worm length':'worm number');
+            c.wormno=worm.segmentCount??numericId(worm.wormId,'worm');
         }else row.wormState=detached?{kind,segmentCount:c.wormno}:{kind,wormId:'worm:'+c.wormno};
     }
     monsterExtra(env,c,row,writing);
@@ -600,6 +599,7 @@ export function readEntities(env, levelId, {stashFilter,levelOnly=!!stashFilter,
             [globals.gm.mydogs,'following','followersInTransit',globalEntities,globalOrdering]);
         if(globals.gm.migrating_objs)globalOrdering.migratingObjects=objects(globals.gm.migrating_objs,()=>({kind:'migrating'}),globalEntities);
     }
+    const wormSlots=[];
     for(const [head,placement,list,entities,ordering] of lists){
         for(const mon of chain(head,m=>m.nmon)){
             // Departure capture precedes savelev_core's dmonsfree. Keep parked guards.
@@ -618,13 +618,13 @@ export function readEntities(env, levelId, {stashFilter,levelOnly=!!stashFilter,
                     return {id,monster:entityLink('monsters',row.id),segments,nextGrowthMove:String(w.wgrowtime[slot])};
                 });
                 (entities.worms??={})[id]=worm;
+                wormSlots[slot]=id;
             }
             if(mon.minvent)row.inventory=objects(mon.minvent,{kind:'monster-inventory',monster:entityLink('monsters',row.id)},entities);
             if(mon.mw)row.wielded=equipmentRef(objId(mon.mw));
         }
     }
-    if(levelEntities.worms)
-        levelOrdering.worms=Object.keys(levelEntities.worms).sort((a,b)=>numericId(a,'worm')-numericId(b,'worm'));
+    if(wormSlots.length)levelOrdering.worms=wormSlots.filter(Boolean);
     const billed=new Map();
     for(const mon of Object.values(levelEntities.monsters??{}))
         for(const entry of mon.extra.shopkeeper?.bill??[])if(entry.usedUp)billed.set(entry.objectId,mon.id);

@@ -1166,6 +1166,14 @@ for (const [group, field, value] of [
             assert.equal(saved.entities.monsters[monster.id].placement,'detached');
         }
     } finally { await restored.session.close(); }
+    for (const slot of [31,32]) {
+        const test = structuredClone(record), part = test.game.parts['level:1'], key = 'worm:'+slot;
+        part.entities.monsters[monster.id].wormState.wormId = key;
+        part.entities.worms = {[key]:{...worm,id:key}};
+        part.ordering.worms = [key];
+        if (slot===31) validateLivesnap(test);
+        else assert.throws(()=>validateLivesnap(test), /worm slot/);
+    }
     const twoWorms=structuredClone(record), floor=twoWorms.game.parts['level:1'], other=floor.entities.monsters['monster:46'];
     other.species='long worm';
     other.wormState={kind:'level worm',wormId:'worm:10'};
@@ -1195,6 +1203,7 @@ for (const [group, field, value] of [
     global.ordering.followersInTransit = [monster.id];
     monster.placement = 'following';
     monster.wormState = {kind:'detached segments',segmentCount:33};
+    assert.throws(()=>validateLivesnap(record), /detached worm length/);
     await assert.rejects(importLivesnap(record), /detached worm length/);
 }
 // Empty extras can name entities on either side of the global part in document order.

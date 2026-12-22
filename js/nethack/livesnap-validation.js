@@ -1,3 +1,4 @@
+import { MAX_NUM_WORMS } from '../const.js';
 import { validateDescription } from './map-descriptions.js';
 import { snap, optionalTtyExtensions } from './livesnap-extensions.js';
 import { emptyExtra, punishmentOrder, refId, entityLink, signed64, entityNumber, onMap, distinct, fitsText, ruleset, defs, textLabel, textSpelling, invalid, sameJson } from './livesnap-state.js';
@@ -622,7 +623,7 @@ export function validateReferences(manifest,parts) {
     }
     for (const [key,state] of Object.entries(manifest.extensions??{})) checkExtension(key,state,manifest,manifest);
     for(const [part,doc] of Object.entries(parts)){
-        if(doc.format==='nethack-livesnap-level-1'){
+        if(doc.levelId){
             validateCemetery(doc.entities.cemetery);
             for(const damage of doc.entities.shopDamage??[]){
                 if(!onMap(damage.position))invalid('shop damage position in '+part);
@@ -670,17 +671,13 @@ export function validateReferences(manifest,parts) {
                 checkFruit(row.fruit ?? row.appearance?.fruit);
                 checkFruit(row.extra?.attachedMonster?.appearance?.fruit);
                 const worn = BigInt(row.wornMask), allowed = kind === 'objects' ? objectMask : monsterMask;
-                if (kind === 'objects' && (worn & equipmentMask)
-                    && !['hero-inventory','monster-inventory'].includes(row.placement.kind)
-                    && !(row.placement.kind==='free' && suspended?.inventory?.includes(id)))
-                    throw TypeError('Uncarried Livesnap equipment '+id);
-                if (kind === 'objects' && (worn & punishmentMask) && !attached.has(id))
-                    throw TypeError('Unattached Livesnap punishment object '+id);
                 if ((worn & ~allowed) !== 0n ||
                     (row.extra?.attachedMonster && (BigInt(row.extra.attachedMonster.wornMask) & ~monsterMask) !== 0n))
                     invalid('equipment mask for '+id);
                 if (kind === 'monsters') {
-                    if (row.wormState.kind==='level worm') tails++;
+                    const worm = row.wormState;
+                    if (worm.wormId) tails++;
+                    if (worm.segmentCount >= MAX_NUM_WORMS) invalid('detached worm length');
                     const wielded = refId(row.wielded), pack = row.inventory ?? [];
                     let armor = 0n;
                     for (const item of pack) {
@@ -695,23 +692,26 @@ export function validateReferences(manifest,parts) {
                     }
                     if ((wielded && !pack.includes(wielded)) || armor !== worn)
                         invalid('monster equipment for '+id);
-                }
-                if(kind==='monsters' && doc.format==='nethack-livesnap-level-1'){
-                    for(const entry of row.extra?.shopkeeper?.bill??[]){
+                    if (doc.levelId) for(const entry of row.extra?.shopkeeper?.bill??[]){
                         if(!entry.usedUp)continue;
                         const creditor=global.entities.objects?.[entry.objectId]?.placement.shopkeeper?.$ref;
                         if(!row.statuses?.shopkeeper || creditor!==part+'#/entities/monsters/'+id || billed.get(entry.objectId)!==null)
                             invalid('shop bill for '+entry.objectId);
                         billed.set(entry.objectId,doc);
                     }
-                }
-                if(kind==='objects'){
+                    if(row.placement==='floor' && (row.position || !row.statuses.vaultGuard))
+                        occupy(row.position,id,hero.riding?.steed?.$ref === part+'#/entities/monsters/'+id);
+                }else{
+                    if ((worn & equipmentMask)
+                        && !['hero-inventory','monster-inventory'].includes(row.placement.kind)
+                        && !(row.placement.kind==='free' && suspended?.inventory?.includes(id)))
+                        throw TypeError('Uncarried Livesnap equipment '+id);
+                    if ((worn & punishmentMask) && !attached.has(id))
+                        throw TypeError('Unattached Livesnap punishment object '+id);
                     if(row.placement.kind==='shop-bill' && !billed.has(id))invalid('unlisted shop bill '+id);
                     const onLevel=row.placement.kind==='floor' || row.placement.kind==='buried';
                     if(onLevel ? row.placement.level!==part || !onMap(row.position) : row.position!=null)
                         invalid('object placement for '+id);
-                }else if(row.placement==='floor' && (row.position || !row.statuses.vaultGuard)){
-                    occupy(row.position,id,hero.riding?.steed?.$ref === part+'#/entities/monsters/'+id);
                 }
                 if(entitiesById.has(id))throw TypeError('Livesnap identity appears in multiple parts: '+id);
                 entitiesById.set(id,row);
@@ -723,7 +723,7 @@ export function validateReferences(manifest,parts) {
         let previous=0;
         for(const id of order){
             const slot=entityNumber(id,'worm'), worm=worms[id];
-            if(slot<=previous)invalid('worm slot order');
+            if(slot<=previous || slot>=MAX_NUM_WORMS)invalid('worm slot order or range');
             previous=slot;
             const owner=doc.entities.monsters?.[refId(worm?.monster)];
             if(worm?.id!==id || owner?.wormState.wormId!==id)invalid('worm owner '+id);
