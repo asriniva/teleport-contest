@@ -2037,6 +2037,30 @@ for (const record of [baseRecord,quendor]) {
     } finally { await session.close(); }
 }
 
+// Repeated exports should leave the history floor usable as older saves expire.
+for (const record of [baseRecord, quendor]) {
+    const {session} = await importLivesnap(record, {...record.config, historyLimit:3});
+    try {
+        for (const level of [2, 1, 3, 2]) {
+            const floor = await session.step('s');
+            const saved = await session.exportLivesnap();
+            let middle = await navigate(session, '\x16' + level + '\n');
+            if (middle.phase === 'prompt') middle = await session.step(' '); // Materialization --More--
+            assert.equal(middle.phase, 'command');
+            await session.exportLivesnap();
+            const tip = await navigate(session, '\x12s');
+            await session.exportLivesnap();
+            restored(await navigate(session, '99' + ctrlZ), floor);
+            assert.deepEqual(await session.exportLivesnap(), saved);
+            restored(await navigate(session, '#redo\n'), middle);
+            restored(await navigate(session, '#redo 2\n'), tip);
+            restored(await navigate(session, '3' + ctrlZ), floor);
+            const branch = await session.step('.');
+            restored(await navigate(session, '#redo\n'), branch);
+        }
+    } finally { await session.close(); }
+}
+
 // The oldest retained move can precede both departures and land between portable checkpoints.
 {
     const {session} = await importLivesnap(baseRecord, {...baseRecord.config, historyLimit:17});

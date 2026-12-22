@@ -1,5 +1,17 @@
 ## Active Phase II profile and validation
 
+### Release superseded Undo replay points when history advances
+
+In this workspace phase2-adapter.mjs now drops older portable replay points when a command expires, retaining the newest point at or before the oldest available move and every later point still in the cache. The existing size budget and full input replay fallback remain. Previously even a six-move history could hold dozens of snapshots from expired moves. If the retained snapshot cannot be restored, replay may need to start farther back. This changes neither the public history limit nor the LiveSnap format.
+
+The adapter also uses the imported module namespace map to identify the callback journal. A replay of the same startup input reuses that map, avoiding another copy of each module file table and a comparison of joined IDs. A new import gets a fresh scope. js/nethack/extensions.js no longer copies the redundant selection string when reconstructing callbacks. This relies on the existing fixed module selection after startup. No change to dependencies, build flags, C source, terminal capabilities, transport or shadow recording.
+
+In a six-move local history with repeated travel, full rewinds, partial Redo and branching, all 770 observations and 256 exports matched aa9ab7db byte for byte. At the 128 export calls per game, peak retained replay counts fell from 64 to 7 in Base and 52 to 8 in Quendor. Peak cache charges fell from 12,568,252 to 2,320,235 and 12,581,285 to 3,246,550 respectively. The charges count serialized code units plus selected auxiliary data. They do not measure process memory or weighted source delta.
+
+The new block in scripts/test-phase2-undo.mjs passed separately after the full suite launched. It reaches the floor of a three-move history repeatedly in Base and Quendor, then checks partial and full Redo and a replacement branch after each trip. The worked example, extensions, extension relaunch, session, options rollback and command retry tests passed.
+
+With six moves of history, the patch matched 9,999 screen, cursor, animation and random-call observations in 24 episodes from the inherited contest-patched Darwin recorder f08b2abe3, distinct from pristine 16ff591. These probes used the Darwin random device spelling in version output and included 48 fresh imports. A separate 40-move test matched uninterrupted play after 15 rounds of deeper travel and discarded options writes per game, accounting for Undo conduct in the exports. No private performance or correctness gain has been verified.
+
 ### Refuse silent rerolls of LiveSnap starting choices
 
 In workspace js/nethack/livesnap-world.js, transferPlayer calls the existing validrace, validgend and validalign routines on the starting selections before role_init. A save for the sample Valkyrie with an elf race, chaotic alignment or male initial gender previously imported and re-exported as human, neutral or female respectively. The adapter now rejects each incompatible start before role_init can consume randomness or replace a selection. Current gender is independent because it can change during play. scripts/test-phase2-livesnap.mjs covers these cases and three object loss labels without native equivalents.
