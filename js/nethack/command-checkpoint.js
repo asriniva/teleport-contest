@@ -5,8 +5,8 @@ import { captureWishHistory } from './zap.js';
 import { captureMapDescriptions } from './map-descriptions.js';
 
 // Keep untouched spans together. Bisect changed spans at 1 KiB boundaries.
-function captureHeapRange(memory, start, end, previous) {
-    const heap = memory.HEAPU8, pages = [];
+function captureHeapRange(heap, start, end, previous) {
+    const pages = [];
     function same(page) {
         if (typeof Buffer !== 'undefined')
             return !Buffer.prototype.compare.call(heap, page, 0, page.length, start, start + page.length);
@@ -31,8 +31,7 @@ function captureHeapRange(memory, start, end, previous) {
     return pages;
 }
 
-function restoreHeapRange(memory, start, pages) {
-    const heap = memory.HEAPU8;
+function restoreHeapRange(heap, start, pages) {
     for (const page of pages) {
         heap.set(page, start);
         start += page.length;
@@ -64,6 +63,17 @@ function trackAllocations(memory, live) {
     return memory.commandAllocationChanges = { live, added: new Set(), resized: new Map() };
 }
 
+// Mutable containers need a fresh copy on every restore. Other fields retain identity.
+function field(object, key, copy) {
+    const saved = copy(object[key]);
+    return () => { object[key] = copy(saved); };
+}
+function save(object, ...keys) {
+    const saved = keys.length ? {} : {...object};
+    for (const key of keys) saved[key] = object[key];
+    return Object.assign.bind(null, object, saved);
+}
+
 export function captureCommand(program) {
     const env = program.environment, { memory, filesystem } = env;
     // The first monster move can initialize the trap-note buffer after a portable import.
@@ -75,37 +85,29 @@ export function captureCommand(program) {
     const readCount = luaReads.length, lastRead = luaReads.at(-1);
     const restoreExtension = env.extensions?.captureCommand?.();
     const owner = nativeStateFor(env);
-    function field(object, key, copy = value => value) {
-        const saved = copy(object[key]);
-        return () => { object[key] = copy(saved); };
-    }
     const { movement, turn, worms } = program.commandState;
     // Movement owns a mutable coordinate pair. Save its fields as well as the reference.
-    const states = [env.capitalizedMonsterNames, owner.plineState, movement, movement.spotloc, turn];
-    const resets = states.filter(Boolean).map(state => {
-        const saved = { ...state };
-        return () => Object.assign(state, saved);
-    });
+    const resets = [env.capitalizedMonsterNames, owner.plineState, movement, movement.spotloc, turn]
+        .map(state => state && save(state));
     resets.push(
         field(owner.repeatCommands, 'entries', entries => entries?.slice() ?? null),
-        field(owner.toplHistory, 'pending'),
+        save(owner.toplHistory, 'pending'),
         field(env, 'commandBindingChanges', changes => changes?.size ? new Map(changes) : undefined),
         captureWishHistory(env),
         env.restoreLevels ??= env.captureLevels?.(),
-        field(env.enableMthrowu().context, 'do_not_annoy'),
-        field(env.enableMonsterLifecycle().siegeMessageMove, 'value'),
-        field(env.lastCannibalismCheckMove, 'value'),
-        field(env.libc, 'errno'),
-        field(env, 'engravingStylusAllocation'),
-        field(env, 'viewClouds'),
-        field(env, 'savedMealHunger'),
+        save(env.enableMthrowu().context, 'do_not_annoy'),
+        save(env.enableMonsterLifecycle().siegeMessageMove, 'value'),
+        save(env.lastCannibalismCheckMove, 'value'),
+        save(env.libc, 'errno'),
+        save(env, 'engravingStylusAllocation', 'viewClouds', 'savedMealHunger', 'customGlyphPreferences'),
         env.captureRegexHandles(), env.captureGetpos(), env.captureHiliteMenu(),
-        field(env, 'customGlyphPreferences'), restoreExtension && captureMapDescriptions(env), restoreExtension
+        restoreExtension && captureMapDescriptions(env), restoreExtension
     );
     const arena = env.transport.commandLiteralArena();
-    const overflow = arena.overflow, end = memory.end;
-    const before = captureHeapRange(memory, 0, arena.base, memory.commandPages?.before);
-    const after = captureHeapRange(memory, arena.base + arena.capacity, end, memory.commandPages?.after);
+    const overflow = arena.overflow, end = memory.end, tail = arena.base + arena.capacity;
+    const last = memory.commandPages, heap = memory.HEAPU8;
+    const before = captureHeapRange(heap, 0, arena.base, last?.before);
+    const after = captureHeapRange(heap, tail, end, last?.after);
     const previous = memory.commandAllocationChanges;
     const { live } = previous && !previous.added.size && !previous.resized.size
         ? previous : trackAllocations(memory);
@@ -115,7 +117,7 @@ export function captureCommand(program) {
     // prefix, even after branching. Worm slots can change independently.
     const arrays = [owner.chronicle, worms.wheads, worms.wtails, worms.growtimeValues, owner.toplHistory.moves];
     const copies = arrays.map((array, i) => {
-        const prior = memory.commandPages?.copies[i];
+        const prior = last?.copies[i];
         if (prior?.length !== array.length || (!i && array.at(-1) !== prior.at(-1))) return array.slice();
         // Message slots may be sparse and can change anywhere in the ring.
         if (i) for (let j = 0; j < array.length; j++) {
@@ -160,14 +162,15 @@ export function captureCommand(program) {
             if (first === luaReads.length) read.redo();
             luaReads[first++] = read;
         }
-        restoreHeapRange(memory, 0, before);
-        restoreHeapRange(memory, arena.base + arena.capacity, after);
+        const heap = memory.HEAPU8;
+        restoreHeapRange(heap, 0, before);
+        restoreHeapRange(heap, tail, after);
         memory.commandPages = pages;
-        memory.HEAPU8.fill(0, end, memory.end);
+        heap.fill(0, end, memory.end);
         memory.end = end;
         for (let i = staticCount; i < statics.length; i++) {
             const [at, bytes] = statics[i];
-            memory.HEAPU8.set(bytes, at);
+            heap.set(bytes, at);
         }
         for (const reset of resets) reset?.();
         const changes = memory.commandAllocationChanges;

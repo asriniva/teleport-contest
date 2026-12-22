@@ -623,6 +623,27 @@ assert.equal(env.resolve('count_wsegs')(worm),segments);
 assert.equal(program.commandState.worms.growtimeValues[freeSlot],growth);
 env.resolve('see_wsegs')(worm);
 
+// Repeated restores must not share mutable queues or key maps with the saved point.
+{
+    const initial = captureCommand(program), repeat = nativeStateFor(env).repeatCommands;
+    repeat.entries = [42];
+    env.commandBindingChanges = new Map([[65,{command:1}]]);
+    const prefs = env.customGlyphPreferences, hunger = env.savedMealHunger;
+    const restore = captureCommand(program);
+    for (let i = 0; i < 2; i++) {
+        repeat.entries.push(43);
+        env.commandBindingChanges.clear();
+        env.customGlyphPreferences = [];
+        env.savedMealHunger = 99;
+        assert.ok(restore());
+        assert.deepEqual(repeat.entries, [42]);
+        assert.deepEqual([...env.commandBindingChanges], [[65,{command:1}]]);
+        assert.equal(env.customGlyphPreferences, prefs);
+        assert.equal(env.savedMealHunger, hunger);
+    }
+    assert.ok(initial());
+}
+
 // A message ring can change in the middle without changing its length or last entry.
 {
     const history=nativeStateFor(env).toplHistory, initial=captureCommand(program);
