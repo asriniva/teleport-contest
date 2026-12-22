@@ -916,16 +916,12 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             // A newer portable checkpoint can skip a long replay from the retained native command.
             else if (!resumingHook && previousPhase === 'command' && preferReplayPoint()) status = restart();
             else if (resumingHook || (previousPhase === 'command' && opened)) {
-                const point = current();
-                // Counts and extended commands can navigate without making a move.
-                const key = keys[nextKey], env = activeEnv();
-                if (!resumingHook && (!retry || usesExtensions() || nextKey - retryOffset >= 4
-                    || (point?.options.enabled && nextKey === point.end && keys.length === nextKey + 1
-                        && (startsCount(point, key)
-                            || (env.commandBindingChanges?.size ? boundCommand(env, recorderKey(key.charCodeAt(0))) : key) === '#')))) {
+                // Keep each command start for prompts and alternate moves. A hook
+                // continuing this command still needs the original checkpoint.
+                if (!resumingHook) {
                     // Replay can start at an earlier checkpoint than the requested boundary.
                     const {prior, checkpoint} = checkedRead ?? {};
-                    rememberCommand(point, checkpoint && prior.end === nextKey && checkpoints.get(prior) === checkpoint
+                    rememberCommand(current(), checkpoint && prior.end === nextKey && checkpoints.get(prior) === checkpoint
                         ? checkpoint.restore : undefined);
                 }
                 status = resumeCommand();
@@ -1061,7 +1057,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 if (history.length > limit + 1) {
                     const expired = history.shift();
                     forgetPoint(expired);
-                    // Base can skip captures. Keep the last expired checkpoint to replay to the floor.
+                    // Replay can skip captures. Keep the last expired checkpoint to reach the floor.
                     for (const commands of [checkpoints, alternateRuntime?.commands])
                         if (commands?.has(expired)) for (const prior of commands.keys())
                             if (prior.end < expired.end) commands.delete(prior);

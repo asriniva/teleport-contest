@@ -703,6 +703,30 @@ async function navigate(session, keys) {
     for (const key of keys) result = await session.step(key);
     return result;
 }
+// A short history expires partway through a mix of free commands, prompts and turns.
+// Only the independent control exports during forward play.
+{
+    const historyLimit = 7;
+    const {session} = await importLivesnap(baseRecord, {...baseRecord.config, historyLimit});
+    const control = await importLivesnap(baseRecord);
+    try {
+        const points = [];
+        for (const keys of ['s', '\x12', '.', 'O\x1b', 'i ', 's', '?\x1b', '\x12', '.', 'i ', 's']) {
+            const view = play(control.session, keys);
+            assert.equal(view.phase, 'command', JSON.stringify(keys));
+            assert.deepEqual(play(session, keys), view);
+            points.push([view, await control.session.exportLivesnap()]);
+        }
+        for (let depth = 1; depth <= historyLimit + 1; depth++) {
+            const [view, save] = points.at(-1 - Math.min(depth, historyLimit));
+            restored(play(session, depth + ctrlZ), view);
+            assert.deepEqual(await session.exportLivesnap(), save);
+            restored(play(session, '#redo 99\n'), points.at(-1)[0]);
+            assert.deepEqual(await session.exportLivesnap(), points.at(-1)[1]);
+        }
+        assert.deepEqual(play(session, 'O\x1b'), play(control.session, 'O\x1b'));
+    } finally { session.close(); control.session.close(); }
+}
 // A long binding edit and two short menus span multiple retry checkpoints.
 {
     const {session, observation} = await importLivesnap(baseRecord);

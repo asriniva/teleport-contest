@@ -1,5 +1,13 @@
 ## Active Phase II profile and validation
 
+### Retain Base command starts for Undo and prompt retries
+
+In this workspace phase2-adapter.mjs saves each live Base command start using the same path as Quendor. Previously Base could reuse a checkpoint up to three inputs earlier, replaying intervening commands to reconstruct a prompt or branch. A restored checkpoint at the requested boundary is reused. An extension hook resuming the same command keeps the original checkpoint. Replay can still skip boundaries. History limits, portable save budgets, command bindings, recording, dependencies, build and defaults are unchanged.
+
+scripts/test-phase2-undo.mjs compares mixed commands after history expiry against an independently exported session at all seven retained depths and one beyond, including full redo and menu continuation. The new block passed separately. Additional local checks covered 960 navigation probes at four limits, ten level routes and a comparison with 2ce16cbf over 1,474 inputs and 18 saves in Base and Quendor. Twenty-three recordings from the inherited contest-patched Darwin build f08b2abe3, distinct from pristine 16ff591, matched across 3,419 observations with 84 fresh imports. Another pass exercised 230 alternate branches before returning to those recordings.
+
+Undo, Undo options, command retry, session, LiveSnap, command bindings, menu options, metadata inventory and all four example segments passed. In paired Base runs on Darwin with Node 25.6 and 250 moves retained, menu-heavy p95 forward latency fell from 27.66 to 23.60–23.64 ms. Mixed branch batches fell from 60–63 to 50 ms at p95. Redraw-heavy forward p95 rose from 3.09–3.13 to 3.45–3.47 ms, counted Undo stayed near 0.55 ms and redo fell from about 14.4 to 2.5 ms. Observations and final saves matched in each workload. A separate search run retained 6 MiB more heap and array buffers after collection. These local probes cannot establish private benchmark credit.
+
 ### Validate punishment order against the saved floor pile
 
 In this workspace js/nethack/livesnap-state.js derives the hero's bottom-first ball and chain display order from the top-first floor pile. js/nethack/livesnap-validation.js now rejects inconsistent order before native allocation. On a9211968 a reversed pair passed validateLivesnap and failed only during native restoration. The added preflight assertion in scripts/test-phase2-ball-regions.mjs covers that distinction. The new check concerns the active hero. A carried, separated or temporarily loose pair has no stacked order.
