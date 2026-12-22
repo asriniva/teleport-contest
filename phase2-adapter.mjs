@@ -443,8 +443,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         return end - start >= 128 || calls?.findLast(levelTravel)?.offset > start;
     }
 
-    function commandCheck({frame, rng, end}, prior) {
-        return {command:true, frame, rng, offset:end, prior, optional:!prior, park:!prior || prior.end < end};
+    function commandCheck(point, prior) {
+        return {...point, prior, optional:!prior, park:prior !== point};
     }
 
     // The saved boundary answers navigation and close directly. Consecutive
@@ -590,14 +590,14 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         return match ? Number(match[1]) : 0;
     }
 
-    function sameFrame(a, b) {
-        return a.screen === b.screen && a.cursor.every((v, i) => v === b.cursor[i]);
+    function sameFrame({frame:a, turn}, b, moves) {
+        return turn === Number(moves) && a.screen === b.screen && a.cursor.every((v, i) => v === b.cursor[i]);
     }
 
     // History points are always commands. Prompt reads have an explicit false flag.
     function matchesBoundary(target, read) {
         return read?.frame && (target.command ?? true) === read.command
-            && target.rng === read.rng && sameFrame(read.frame, target.frame);
+            && target.rng === read.rng && sameFrame(target, read.frame, read.turn);
     }
 
     function runHistoricalCommands(run) {
@@ -654,12 +654,12 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         }
     }
 
-    const atCheckedRead = () => checkedRead && nextKey === (checkedRead.offset ?? keys.length - 1);
+    const atCheckedRead = () => nextKey === checkedRead?.end;
     function readKey(isCommand) {
         const { environment: env, terminal } = opened.program;
         // Keep a starting point when replaying to export or resume a restored command.
         const replaying = !retry && nextKey >= history[0]?.end
-            && (phase === 'command' || (checkedRead?.park && nextKey < checkedRead.offset));
+            && (phase === 'command' || (checkedRead?.park && nextKey < checkedRead.end));
         if ((rebuildingScope || replaying) && isCommand && nextKey < keys.length && env.lastScopeCheckpoint !== nextKey) {
             env.lastScopeCheckpoint = nextKey;
             throw historicalCommand;
@@ -667,15 +667,16 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         const atEnd = nextKey === keys.length, checking = atCheckedRead();
         if (atEnd) rebuildingScope = false;
         env.resumingInputRead = false;
-        const boundary = (atEnd || checking) && {inputEnd:nextKey, command:isCommand,
+        const boundary = (atEnd || checking) && {end:nextKey, command:isCommand, turn:Number(env.globals.svm.moves),
             frame:terminal.frames.at(-1), rng:env.state('rnd').rng_call_count};
         if (checking) {
             const matches = matchesBoundary(checkedRead, boundary);
             const { park, optional } = checkedRead;
             checkedRead = undefined;
-            if (!matches) alternateRuntime = undefined;
-            if (!matches && !optional) throw retryFromLaunch;
-            if (matches && park) {
+            if (!matches) {
+                alternateRuntime = undefined;
+                if (!optional) throw retryFromLaunch;
+            } else if (park) {
                 drainRngLog(env.filesystem);
                 throw reachedRestoredCommand;
             }
@@ -718,7 +719,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     function preferReplayPoint() {
         if (rebuildSave || !checkedRead?.park) return false;
         const point = replayPointForInput();
-        if (!point || point.tip.end > checkedRead.offset) return false;
+        if (!point || point.tip.end > checkedRead.end) return false;
         const skipped = point.tip.end - nextKey;
         // Base checkpoints are spaced by input count. Skip a full interval even
         // when the target lies between two checkpoints.
@@ -736,8 +737,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         if (rebuildSave) replayPoints = [];
         // Check the prompt immediately preceding this key, including ordinary
         // menus and questions whose native checkpoint was invalidated.
-        const restoredPrompt = !knownSelection && replayPoints.length && opened
-            && lastRead && !lastRead.command && lastRead.inputEnd === keys.length - 1;
+        const promptRead = discardedPrompt ?? (!knownSelection && replayPoints.length && opened
+            && lastRead?.end === keys.length - 1 && !lastRead.command && lastRead);
         // A provisional branch can need its own redo runtime. Drop the extra module tip before launching another game.
         if (alternateRuntime?.navigationOnly || (alternateRuntime?.scope && redoRuntime?.opened && alternateRuntime.opened !== redoRuntime.opened))
             alternateRuntime = undefined;
@@ -768,7 +769,6 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 return enterCheckpoint(true);
             }
         }
-        const promptRead = discardedPrompt ?? (restoredPrompt ? lastRead : undefined);
         discardedPrompt = undefined;
         const savedPoint = replayPointForInput(!!promptRead);
         if (savedPoint && promptRead) checkedRead = promptRead;
@@ -870,8 +870,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 const parts = validateLivesnap(record, config, {ownedLevels:true, privateLevelSchemas});
                 const frame = restoreLivesnap(opened.program, parts, record);
                 restoringReplayPoint = false;
-                if (env.booleanOptionValues() !== savedPoint.booleanOptions || !sameFrame(frame, tip.frame))
-                    throw Error('Replay checkpoint changed options or display');
+                if (env.booleanOptionValues() !== savedPoint.booleanOptions || !sameFrame(tip, frame, env.globals.svm.moves))
+                    throw Error('Replay checkpoint changed options, turn or display');
                 if (snapshotFiles() !== disk) {
                     env.restoreFiles(disk);
                     if (snapshotFiles() !== disk)
@@ -1106,6 +1106,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                     if (stays || wait.rejects?.(code, choices)) {
                         if (!stays) wait.ring();
                         keys = keys.slice(0,offset) + key + keys.slice(offset);
+                        // The read beyond the queued pages shifts with them.
+                        if (lastRead?.end === nextKey) lastRead.end++;
                         nextKey++;
                         return observe({phase, turn, frame});
                     }
@@ -1133,7 +1135,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                     if (response === predicted || closedPage || acknowledged) {
                         if (key !== predicted) keys = keys.slice(0,offset) + key + keys.slice(offset+1);
                         pendingSpaces.shift();
-                        if (pendingSpaces.length) return observe(pendingSpaces[0]);
+                        if (next) return observe(next);
                         if (pendingPhase instanceof DeferredCallback) {
                             const paused = pendingPhase;
                             pendingPhase = undefined;
@@ -1155,6 +1157,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                         phase = pendingPhase;
                         return observationAtBoundary();
                     }
+                    // Rejected keys shift the remaining predicted reads along the input tape.
+                    read.end = offset;
                     if ((page || group || wait === decline) && retry?.offset <= offset && rewindCommand(retry, true)) {
                         keys = keys.slice(0,offset) + key;
                         pendingSpaces.length = 0;
@@ -1165,7 +1169,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                     }
                     if (replayPoints.length && atTip()
                         && (!knownSelection || wait === disclosureAnswer || wait.message || endgameMenu))
-                        discardedPrompt = { ...read, offset };
+                        discardedPrompt = read;
                     discardPending();
                     phase = 'prompt';
                 }
@@ -1204,7 +1208,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 if (parked) {
                     parked = false;
                     // Replay from the retained checkpoint through the verified editor boundary.
-                    if (opened && checkedRead?.offset === tip.end) phase = 'command';
+                    if (opened && checkedRead?.end === tip.end) phase = 'command';
                     else discardRuntime();
                 }
                 return advance();
