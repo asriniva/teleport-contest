@@ -1,5 +1,13 @@
 ## Active Phase II profile and validation
 
+### Share LiveSnap cemetery transfers with other ordered level lists
+
+In this workspace js/nethack/livesnap-level.js now uses one transferList for shop damage, exclusions and cemetery entries. Export walks the native next pointers. Import still uses writeList in reverse allocation order. transferCemetery maps the same fields in both directions using the saved index for each name and cause-of-death byte spelling. Position and known use the existing coordinate and boolean converters. js/nethack/livesnap-world.js uses that transfer for the overview unless it must preserve a missing native list for level fallback. The order of JSON object keys within a grave changes. Array order, the raw fourteen-digit timestamp and omission of default false are preserved. No changes to the C build, dependencies, recording, history policy or save schema.
+
+scripts/test-phase2-livesnap.mjs now exercises two rows with identical displayed replacement characters and different byte spellings for each field, row and document through export, Undo and a fresh import. A separate parent comparison exercised 0, 1, 2, 5 and 17 entries per list, with independent and fallback overviews. The 55 observations and ten saves matched 3dec8cbb with object keys sorted. The shorter Base and Quendor routes matched 770 observations and 256 exports. Twelve item-heavy sessions each ran 106 iterations including Undo branches, comparing play to a session restored from exported state. These are local equivalence checks, not judge results.
+
+The worked example and the Undo, LiveSnap, Undo options, session, command retry and extension relaunch suites passed. With local startup settings the inherited contest-patched Darwin recorder f08b2abe3, distinct from pristine 16ff591, matched screens, animation and random draws for 9,999 observations across 24 Base traces with 48 fresh imports. These traces do not establish reference parity for every possible cemetery.
+
 ### Read the live map frame directly during screen flushes
 
 In this workspace js/nethack/bindings/display.js replaces the mapFrameColor getter with the game's arena and the measured word index of map_frame_color. In src/ported/display.js and its generated js/nethack/native/address/display.js, flush_screen looks up that pair once per flush and reads the current Uint32 view and word for each native square. This avoids a getter per square during redraws with history enabled. The native callback may still change color or grow memory. Nondefault colors still use backgroundFrameColor. The foreign path still builds its background glyph. The generator's --check accepted the original formatting with the two localized runtime edits.

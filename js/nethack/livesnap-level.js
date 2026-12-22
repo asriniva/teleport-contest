@@ -192,27 +192,29 @@ const dest=c=>({area:rect(c),exclusionArea:rect(c,'n')});
 
 const exclusionTypes=defs.exclusionZone.properties.type.enum;
 
-export function readCemetery(env,head,extensions,id){
-    const entries=[];
-    for(let p=head;p;p=p.next){
-        const row={deathDatetime:env.memory.readString(p.when.address),position:[p.frpx,p.frpy],...(p.bonesknown&&{known:true})};
-        for(const [key,field] of [['who',p.who],['deathReason',p.how]]){
-            const raw=env.memory.readString(field.address);
-            row[key]=portableText(raw, bytes => (extensions[snap.cemeteryBytes]??={})[id+':'+entries.length+':'+key]=bytes);
-        }
+// Native lists and wire arrays both start at the head. Use the wire index
+// even on reverse allocation so byte overrides stay attached to their row.
+function transferList(env,writing,owner,field,type,rows,key,transfer){
+    if(writing)owner[field]=writeList(env.views,type,rows[key],transfer);
+    else for(let p=owner[field];p;p=p.next){
+        const entries=rows[key]??=[], row={};
+        transfer(p,row,entries.length);
         entries.push(row);
     }
-    return entries;
 }
 
-export function writeCemetery(env,entries,extensions,id){
-    return writeList(env.views,'struct cemetery',entries,(p,row,i)=>{
-        for(const [field,key] of [[p.who,'who'],[p.how,'deathReason'],[p.when,'deathDatetime']]){
-            const raw=extensions?.[snap.cemeteryBytes]?.[id+':'+i+':'+key];
-            writeCString(env.memory,field,encodeNativeText(row[key],raw),'cemetery text');
+export function transferCemetery(env,writing,owner,field,rows,key,extensions,id){
+    transferList(env,writing,owner,field,'struct cemetery',rows,key,(p,row,i)=>{
+        const prefix=id+':'+i+':';
+        for(const [buf,name] of [[p.who,'who'],[p.how,'deathReason'],[p.when,'deathDatetime']]){
+            if(writing){
+                const raw=extensions?.[snap.cemeteryBytes]?.[prefix+name];
+                writeCString(env.memory,buf,encodeNativeText(row[name],raw),'cemetery text');
+            }else row[name]=portableText(env.memory.readString(buf.address),
+                bytes => (extensions[snap.cemeteryBytes]??={})[prefix+name]=bytes);
         }
-        [p.frpx,p.frpy]=row.position;
-        p.bonesknown=Number(!!row.known);
+        coord(writing,p,row,'position','frpx','frpy');
+        scalars(p,row,'known:?bonesknown',writing);
     });
 }
 
@@ -275,23 +277,14 @@ export function transferFeatures(env,wire,actors){
     const {levelId,entities,ordering,extensions,flags}=wire,writing=!!actors;
     const {globals:G,views,memory}=env,level=G.svl.level;
     scalars(level.flags,flags,levelFields,writing);
-    function list(owner,field,type,rows,key,transfer){
-        if(writing)owner[field]=writeList(views,type,rows[key],transfer);
-        else for(let p=owner[field];p;p=p.next){
-            const row={};
-            transfer(p,row);
-            (rows[key]??=[]).push(row);
-        }
-    }
-    list(level,'damagelist','struct damage',entities,'shopDamage',(p,row)=>{
+    transferList(env,writing,level,'damagelist','struct damage',entities,'shopDamage',(p,row)=>{
         scalars(p,row,'createdMove:$when repairCost:$cost',writing);
         coord(writing,p.place,row,'position');
         if(writing)[p.typ,p.flags]=writeSavedTerrain(row.originalTerrain);
         else row.originalTerrain=readSavedTerrain(p.typ,p.flags);
     });
-    if(writing)level.bonesinfo=writeCemetery(env,entities.cemetery,extensions,levelId);
-    else if(level.bonesinfo)entities.cemetery=readCemetery(env,level.bonesinfo,extensions,levelId);
-    list(G.sve,'exclusion_zones','struct exclusion_zone',wire,'exclusions',(p,row)=>{
+    transferCemetery(env,writing,level,'bonesinfo',entities,'cemetery',extensions,levelId);
+    transferList(env,writing,G.sve,'exclusion_zones','struct exclusion_zone',wire,'exclusions',(p,row)=>{
         if(writing){
             p.zonetype=exclusionTypes.indexOf(row.type);
             rect(p,'',row.rectangle);

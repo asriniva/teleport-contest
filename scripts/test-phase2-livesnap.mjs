@@ -2978,6 +2978,37 @@ levelFacts.cemetery = [
     {who:'Other-Mon-Hum-Fem-Law',deathReason:'killed by a gnome',deathDatetime:'20260101000000',position:[3,11],known:true},
 ];
 {
+    // Same decoded text, distinct bytes per list, row and field.
+    const record = structuredClone(base);
+    const bytes = 'org.nethack.cemetery-text-bytes';
+    const level = record.game.parts['level:1'], world = record.game.parts.global;
+    const graves = [0,1].map(i => ({
+        who:'\uFFFD', deathReason:'\uFFFD', deathDatetime:'20260201000001',
+        position:[7+i,5], ...(i && {known:true})
+    }));
+    level.entities.cemetery = graves;
+    world.knowledge.levelOverview['level:1'].finalRestingPlaces = structuredClone(graves);
+    record.game.manifest.requirements = [bytes];
+    for (const [i,part] of [level,world].entries()) {
+        (part.extensions ??= {})[bytes] = {
+            'level:1:0:who':[128+i], 'level:1:0:deathReason':[130+i],
+            'level:1:1:who':[132+i], 'level:1:1:deathReason':[134+i]
+        };
+    }
+    const {session} = await importLivesnap(record);
+    try {
+        const first = await session.exportLivesnap();
+        for (const id of ['global','level:1'])
+            assert.deepEqual(first.game.parts[id].extensions[bytes],record.game.parts[id].extensions[bytes]);
+        await session.step('s');
+        await session.step('\x1a');
+        assert.deepEqual(await session.exportLivesnap(),first);
+        const copy = await importLivesnap(first);
+        try { assert.deepEqual(await copy.session.exportLivesnap(),first); }
+        finally { await copy.session.close(); }
+    } finally { await session.close(); }
+}
+{
     const arrival = structuredClone(base), key = 'org.nethack.overview-cemetery-fallback';
     for (const field of [{position:[65543,5]}, {who:'Ada\0other'}, {deathReason:'fox\0other'}, {deathDatetime:'2026'}]) {
         arrival.game.parts['level:1'].entities.cemetery = [{...levelFacts.cemetery[0], ...field}];
