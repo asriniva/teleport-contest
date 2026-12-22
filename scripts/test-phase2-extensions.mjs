@@ -450,6 +450,32 @@ for (const repeated of [false, true]) {
     }
 }
 
+// One changing query in each group of eleven leaves short aligned runs.
+// Check both sides of the journal's sample limit and replay older entries.
+{
+    const history = createCallbackHistory(), replay = callbackPlayback(), entries = [];
+    function scan(turn, visit) {
+        let seed = turn;
+        for (let i = 0; i < 1659; i++) {
+            if (i % 11 === 0) seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+            visit(String(i), turn > 0 && i % 11 === Math.floor(11 * seed / 2 ** 32));
+        }
+    }
+    for (let turn = 0; turn < 1100; turn++) {
+        const entry = {key:'event:end_turn'};
+        history.begin(entry, {turn});
+        scan(turn, (key, lit) => history.note('fixture', 'map.isLit', key, lit));
+        history.end(entry);
+        assert.ok(entry.callback, 'lost lighting scan at turn ' + turn);
+        entries.push(entry);
+    }
+    for (const turn of [0, 1, 252, 1099]) {
+        replay.start(entries[turn]);
+        scan(turn, (key, lit) => assert.equal(replay.consume('fixture', 'map.isLit', key), lit));
+        replay.finish();
+    }
+}
+
 // Evicting a lookup candidate must not change old branches or their payloads.
 {
     const history = createCallbackHistory(), entries = [];
