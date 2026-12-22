@@ -425,6 +425,49 @@ for (const repeated of [false, true]) {
     replay(scan(3301), 3301);
 }
 
+// One changing square per row cycles through all 79 playable columns.
+// The 4 MiB history used to run out before the last turn.
+{
+    const history = createCallbackHistory(), entries = [];
+    function scan(turn) {
+        const entry = {key:'event:end_turn'};
+        history.begin(entry, {turn});
+        for (let i = 0; i < 1659; i++)
+            history.note('fixture', 'objects_at', String(i), (i + turn) % 79 ? [] : [1]);
+        history.end(entry);
+        assert.ok(entry.callback, 'lost rotating scan at turn ' + turn);
+        return entry;
+    }
+    for (let turn = 0; turn < 4000; turn++) entries.push(scan(turn));
+    assert.equal(entries[1].callback.calls, entries[80].callback.calls);
+    assert.notEqual(entries[1].callback.calls, entries[2].callback.calls);
+    for (const turn of [0, 1, 2, 79, 80, 3999]) {
+        const replay = callbackPlayback();
+        replay.start(entries[turn]);
+        for (let i = 0; i < 1659; i++)
+            assert.deepEqual(replay.consume('fixture', 'objects_at', String(i)), (i + turn) % 79 ? [] : [1]);
+        replay.finish();
+    }
+}
+
+// Evicting a lookup candidate must not change old branches or their payloads.
+{
+    const history = createCallbackHistory(), entries = [];
+    for (let turn = 0; turn < 160; turn++) {
+        const entry = {key:'event:end_turn'};
+        history.begin(entry, {turn});
+        for (let i = 0; i < 40; i++) history.note('fixture', 'get', String(i), i === 20 ? turn : i);
+        history.end(entry);
+        entries.push(entry);
+    }
+    for (const turn of [1, 159, 2, 129]) {
+        const replay = callbackPlayback();
+        replay.start(entries[turn]);
+        for (let i = 0; i < 40; i++) replay.consume('fixture', 'get', String(i), i === 20 ? turn : i);
+        replay.finish();
+    }
+}
+
 const source = new URL('../phase2/extensions/quendor/', import.meta.url);
 const files = Object.fromEntries(readdirSync(source, { recursive: true })
     .filter(name => name === 'module.json' || name.endsWith('.mjs'))

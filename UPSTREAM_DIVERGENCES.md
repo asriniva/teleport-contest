@@ -1,5 +1,15 @@
 ## Active Phase II profile and validation
 
+### Reuse recurring extension map scans during Undo
+
+In this workspace js/nethack/extension-callback-history.js keeps up to 128 recent change lists per retained scan, scoped to its event and sample. An exact sequence of interned calls reuses the sample directly. Otherwise the recorder indexes that sample backward, verifies each candidate by identity and shares a previous list only when all offsets, run ends and changed calls agree. This replaces the midpoint preference and the eighth-miss indexing rule. Lists using at most one quarter of the original slots qualify, up from one fifth. The existing 4 MiB estimate now charges for the sample holder and each new variant reference. Evicting a lookup candidate leaves old callbacks intact. No change to the wire format, dependencies, build, recording, terminal or launch defaults.
+
+scripts/test-phase2-extensions.mjs rotates the changed column across 4,000 full scans and replays retained callbacks after eviction. On 7fa6d59c recording stopped after 3,257 turns in the rotating case. The revised run retained all 4,000 for 1,179,842 accounted bytes. An additional mixed-length probe replayed 1,692,424 queries from 2,000 callbacks in reverse turn order. These charges estimate private history size and do not measure resident memory. Unique sequences still incur lookup costs and can fall back to native replay sooner.
+
+Local stress runs added an end_turn listener to an in-memory Quendor fixture and compared 96 redraws, counted rewind, partial and full redo and a new branch against 7fa6d59c. With 15 scans per callback and a 32-turn rotation, 25 callbacks previously lacked retained history. All 227 were recorded with the change, and peak charge fell from 4,165,150 to 2,579,736 bytes. With three scans and a 16-turn rotation, the peak rose by 1,280 bytes. Observations and exported state matched in both cases. These synthetic workloads cannot establish private judge timing or score.
+
+Undo, Undo options, command retry, extensions, extension relaunch, extension objects, extension map and the worked example passed. Base and Quendor mixed play matched 7fa6d59c across 1,474 inputs and 18 saves. Another 960 navigation checks and ten level routes passed. The inherited contest-patched Darwin recorder build f08b2abe3, distinct from pristine 16ff591, supplied 23 traces matching 3,419 observations with 84 fresh imports and a separate 230 alternate branches.
+
 ### Check LiveSnap ownership before allocating native lists
 
 In this workspace js/nethack/livesnap-validation.js walks each part's monster and object lists from their roots. It checks placement, unique membership, container and carrier identity, and coverage before staging any levels. Only global free and deferred-deletion objects may lack an ordered root. Suspended tutorial inventory is checked as a list of free objects. Reachable children inherit their parent's shopkeeper level after all parts have been inspected. js/nethack/livesnap-queues.js batches only the ordered bill roots and uses that same ownership map for their contents.
