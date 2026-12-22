@@ -58,7 +58,35 @@ async function checkRollback(record, undo) {
         await session.close();
     }
 }
+// A fresh launch replaces the options inode. Rejected More keys must
+// move the following prompt forward too, even with a learned Escape.
+async function checkPromptRetry() {
+    const record = JSON.parse(readFileSync(new URL('../phase2/example/base.livesnap.json', import.meta.url)));
+    record.config.configfile_path = '/nethack/.nethackrc';
+    const {session} = await importLivesnap(record);
+    function play(keys) {
+        let observation;
+        for (const key of keys) observation = session.step(key);
+        return observation;
+    }
+    try {
+        const before = play('db'), original = node;
+        assert.ok(original);
+        for (const ignored of ['u', 'uu', 'uhj']) {
+            const more = play('tb');
+            for (const key of ignored) assert.deepEqual(play(key).screen, more.screen);
+            const prompt = play('\x1b');
+            assert.match(prompt.screen.cells[0].map(cell=>cell.ch).join(''), /What do you want to throw/);
+            const done = play(' ');
+            assert.equal(done.phase, 'command');
+            assert.ok(node === original, 'prompt retry relaunched the game');
+        }
+        assert.deepEqual(play('3\x1a').screen, before.screen);
+        assert.equal(play('#redo 3\n').phase, 'command');
+    } finally { await session.close(); }
+}
 try {
+    await checkPromptRetry();
     for (const game of ['base', 'quendor']) {
         const record = JSON.parse(readFileSync(new URL(`../phase2/example/${game}.livesnap.json`, import.meta.url)));
         for (const path of ['/home/rodney/.nethackrc', '/nethack/.nethackrc', '.nethackrc']) {

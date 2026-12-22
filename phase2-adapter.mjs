@@ -1084,12 +1084,14 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 if (phase === 'command') cancelled = false;
                 const tip = current();
                 if (pendingSpaces.length) {
-                    const {wait, choices, group, predicted, read, observation, endgameMenu} = pendingSpaces[0];
+                    const [{wait, choices, group, predicted, read, observation, endgameMenu}, next] = pendingSpaces;
                     const offset = keys.length - pendingSpaces.length, code = recorderKey(key.charCodeAt(0));
                     const stays = (key === '>' && wait.nextPageStays) || (key === '.' && wait.selectAllStays);
                     if (stays || wait.rejects?.(code, choices)) {
                         if (!stays) wait.ring();
                         keys = keys.slice(0,offset) + key + keys.slice(offset);
+                        // The rejected key also precedes the read after the predicted dismissals.
+                        if (lastRead?.end === nextKey) lastRead.end++;
                         nextKey++;
                         return {...observation,rng:[],animationFrames:[]};
                     }
@@ -1101,23 +1103,23 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                     const defaultPrediction = predicted === wait.previewKey;
                     // The unobserved cancellation flag belonged to a now-destroyed
                     // read-only window. Preserve the actual tty response and input tape.
-                    const closedPage = defaultPrediction && pendingSpaces.length === 1 && pendingPhase === 'command'
+                    const closedPage = defaultPrediction && !next && pendingPhase === 'command'
                         && wait.page?.destroyed && (code === 10 || code === 27) && wait.acknowledge(code);
                     // The file reader only tests for Escape between pages. The next
                     // wait in that window resets morc before reading another key.
                     const page = wait.page;
                     const pageReturn = defaultPrediction && code === 10 && page?.file && page.destroyed === undefined
-                        && pendingSpaces[1]?.wait.page?.window === page.window;
+                        && next?.wait.page?.window === page.window;
                     // The next message or endgame text page resets morc. At a map cursor, retain the actual menu key.
-                    const cursorAfterMenu = pendingSpaces.length === 1 && pendingPhase === 'prompt' && !!waiting.travelCursor;
-                    const menuSpace = defaultPrediction && code === 32 && (pendingSpaces[1]?.wait.message || cursorAfterMenu
-                        || (endgameMenu && pendingSpaces[1]?.wait.page?.file === false))
+                    const cursorAfterMenu = !next && pendingPhase === 'prompt' && !!waiting.travelCursor;
+                    const menuSpace = defaultPrediction && code === 32 && (next?.wait.message || cursorAfterMenu
+                        || (endgameMenu && next?.wait.page?.file === false))
                         && wait.acceptMenuSpace?.(cursorAfterMenu);
                     const acknowledged = menuSpace || pageReturn || (defaultPrediction && wait.acceptMessageReturn?.(code));
                     if (response === predicted || closedPage || acknowledged) {
                         if (key !== predicted) keys = keys.slice(0,offset) + key + keys.slice(offset+1);
                         pendingSpaces.shift();
-                        if (pendingSpaces.length) return pendingSpaces[0].observation;
+                        if (next) return next.observation;
                         if (pendingPhase instanceof DeferredCallback) {
                             const paused = pendingPhase;
                             pendingPhase = undefined;
