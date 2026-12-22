@@ -772,6 +772,27 @@ for(const request of ['node:fs','../escape.mjs','./absent.mjs']){
     await assert.rejects(buildExtensionImports([invalid]),/relative|leaves module tree|missing import/);
 }
 
+// The saved state and the callback replay must both use JSON property names.
+{
+    const history = createCallbackHistory(), replay = callbackPlayback(), entry = {};
+    const id = 'numeric', namespaces = new Map([[id,{install(){}}]]);
+    const open = observer => installExtensions([{id}], namespaces, undefined, undefined, observer)
+        .apis.get(id).state;
+    const state = open(history.note.bind(history));
+    history.begin(entry,{});
+    state.set(17, [1]);
+    assert.deepEqual(state.get(17), [1]);
+    assert.equal(state.get(18), undefined);
+    history.end(entry);
+    assert.ok(entry.callback);
+    const restored = open(replay.consume.bind(replay));
+    replay.start(entry);
+    restored.set('17', [1]);
+    assert.deepEqual(restored.get('17'), [1]);
+    assert.equal(restored.get('18'), undefined);
+    replay.finish();
+}
+
 // A listener registered during play still belongs to its module's dispatch slot.
 {
     const calls = [], choices = [{id:'first'}, {id:'second'}];
