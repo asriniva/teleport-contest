@@ -647,6 +647,27 @@ assert.throws(()=>createExtensionCatalogue([{...simple,invalid:true}]),/expected
         assert.equal(catalog.installed.apis.get(simple.id).state.get('answer'),42);
     }
 }
+// A shared dependency runs once per game. Named and side-effect imports
+// must run in source order on the first native load and on every replay.
+{
+    const record = {id:'ordered',entry:'entry.mjs',files:{
+        'log.mjs': "export const events = ['log'];",
+        'first.mjs': "import {events} from './log.mjs'; events.push('first');",
+        'second.mjs': "import {events} from './log.mjs'; events.push('second'); export const list = events;",
+        'last.mjs': "import {events} from './log.mjs'; events.push('last');",
+        'entry.mjs': `import './first.mjs';
+            import {list as items} from './second.mjs';
+            import {} from './last.mjs';
+            import './first.mjs';
+            items.push('entry');
+            export const order = items;`
+    }};
+    for (let i=0;i<4;i++) {
+        const {order} = (await buildExtensionImports([record])).get(record.id);
+        assert.deepEqual(order,['log','first','second','last','entry']);
+        order.push('previous game');
+    }
+}
 // Only literal module requests are rewritten, even with comments or attributes.
 {
     const tree = source => ({id:'test',entry:'index.mjs',files:{

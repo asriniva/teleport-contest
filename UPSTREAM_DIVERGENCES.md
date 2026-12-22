@@ -1,5 +1,15 @@
 ## Active Phase II profile and validation
 
+### Reuse static side-effect imports during extension replay
+
+In workspace js/nethack/extension-loader.js, entryURL visits import requests from left to right and appends rewritten source spans. The resulting dependency-first file order lets compileTree evaluate each static factory once per game in a single pass. Named bindings use their dependency's index. Bare side-effect imports and empty named imports now use this same path on repeat loads. Previously either form forced a fresh native module graph on every load, which the JavaScript engine could retain after closing the game. The first load still uses native ESM. Each subsequent load creates new state. Unsupported syntax including dynamic imports, import attributes and mutable exports still falls back to the native graph. Cyclic imports remain unsupported. No dependency, C, terminal, recording, game asset or LiveSnap format change.
+
+scripts/test-phase2-extensions.mjs exercises a shared log, repeated imports, a named alias and both forms of side-effect import over four loads. The extension selection and relaunch suites passed. A separate 80-graph probe compared 240 concurrent repeat loads with 80 native first loads. Quendor with added side-effect imports matched uninterrupted play over 104 steps across eight fresh imports with Undo, Redo and branching. The worked example passed. Against b4f24c39, 770 observations and 256 exports matched byte for byte on the short-history Base and Quendor route.
+
+In a local Darwin Node 25.6 probe with one extra bare import in Quendor, heap used after explicit collection at the seventh load was 99,117 KiB before and 21,150 KiB after. This measures the loader alone, not process RSS or private judge performance. The first import still embeds dependency URLs in parent sources, so large trees can still be expensive.
+
+The extension object tests passed. With a six-move history, 24 inherited contest-patched Darwin recorder episodes from f08b2abe3, distinct from pristine 16ff591, matched across 9,999 observations with 48 fresh imports. The comparison checked screens, cursors, animations and random calls using the Darwin random device spelling in version output. These recorder cases cover Base gameplay. Extension behavior was tested separately as described above.
+
 ### Release superseded Undo replay points when history advances
 
 In this workspace phase2-adapter.mjs now drops older portable replay points when a command expires, retaining the newest point at or before the oldest available move and every later point still in the cache. The existing size budget and full input replay fallback remain. Previously even a six-move history could hold dozens of snapshots from expired moves. If the retained snapshot cannot be restored, replay may need to start farther back. This changes neither the public history limit nor the LiveSnap format.
