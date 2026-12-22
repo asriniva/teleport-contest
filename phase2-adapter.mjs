@@ -922,16 +922,11 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             // A newer portable checkpoint can skip a long replay from the retained native command.
             else if (!resumingHook && previousPhase === 'command' && preferReplayPoint()) status = restart();
             else if (resumingHook || (previousPhase === 'command' && opened)) {
-                const point = current();
-                // Counts and extended commands can navigate without making a move.
-                const key = keys[nextKey], env = activeEnv();
-                if (!resumingHook && (!retry || usesExtensions() || nextKey - retry.offset >= 4
-                    || (point?.undoKey && nextKey === point.end && keys.length === nextKey + 1
-                        && (startsCount(point, key)
-                            || (env.commandBindingChanges?.size ? boundCommand(env, recorderKey(key.charCodeAt(0))) : key) === '#')))) {
-                    // Replay can start at an earlier checkpoint than the requested boundary.
+                if (!resumingHook) {
+                    // A prompt retry should replay only its own command. A rewind
+                    // may already have restored this or an earlier command start.
                     const prior = checkedRead?.prior;
-                    rememberCommand(point, prior?.end === nextKey ? checkpoints.get(prior) : undefined);
+                    rememberCommand(current(), prior?.end === nextKey ? checkpoints.get(prior) : undefined);
                 }
                 status = resumeCommand();
             } else {

@@ -1,5 +1,15 @@
 ## Active Phase II profile and validation
 
+### Save the start of each ordinary Base command for prompt retries and Undo
+
+The December 22 leaderboard generated at 19:38 UTC still grades 823efb48 at 92.51 with 44/64 Undo and 144/161 LiveSnap. The earlier 29cacae6 scored 92.91 with 50/64 Undo. The public counts do not identify failed inputs or isolate timing losses. Against 87baf07 this workspace measures 708,537 weighted bytes, down 338 from bda67bd6 and 446,393 above full credit.
+
+In phase2-adapter.mjs, advance now uses the existing module checkpoint policy for ordinary Base commands too. Previously Base could reuse a retry point up to three inputs back unless a count or extended command needed its own. Capturing each command start avoids replaying earlier moves when answering a prompt or branching from a retained command. A restored checkpoint can still be reused, and a resumed hook does not start a new command. Lua and file invalidations can still force a fresh game and replay. This changes private capture frequency and memory use only. No change to the history limit, recording, terminal behavior, snapshot format, dependencies or build.
+
+On Darwin Node 25.6 with 768 MiB old space, two runs per revision with a 250-move Base history matched observation and export digests after a full rewind, Redo and replay. The initial test stopped on the inventory prompt on both revisions. The corrected test dismissed prompts before counting moves. RSS growth at the end of forward play rose from 25–26 to 28–29 MiB. In paired redraw benchmarks the first move after Undo took 1.90–1.91 ms versus 7.91–8.52 ms on bda67bd6. In a separate mixed test with 18 branches, median forward capture rose from 3.22–3.33 to 3.48 ms and median time for the first move on a branch fell from 9.59–10.54 to 3.53–3.55 ms. These local timings vary under concurrent load. The 40-transition Base experiment still reached 953 MiB sampled RSS. No judge gain or memory headroom is assured.
+
+Base and Quendor matched parent storage, 1,542 inputs and 60 exports. Eight Base pet traces from the inherited contest-patched Darwin recorder f08b2abe3 (pristine reference 16ff591) matched all 592 observations on each pass with 56 reloads or 240 discarded-move probes. Twelve nested-container traces from the same recorder matched all 900 observations on each pass with 84 reloads or 322 branch checks. The 80 cancellation and navigation combinations preserved Redo. Undo, Undo options, LiveSnap, command retry, extension relaunch, all four worked segments and metadata checks passed.
+
 ### Check LiveSnap entity ownership without rescanning every object for each embedded monster
 
 The December 22 public grade generated at 19:38 UTC still covers 823efb48 at 92.51 with 44/64 Undo and 144/161 LiveSnap. This trails 29cacae6 at 92.91 and 50/64 Undo. The private failures cannot be inferred from the public totals. The local delta against 87baf07 is 708,875 weighted bytes, down 175 from 758e9d62 and 446,731 above full credit.
