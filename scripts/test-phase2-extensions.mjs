@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { buildExtensionImports, createExtensionCatalogue } from '../js/nethack/extensions.js';
 import { installExtensions } from '../js/nethack/extension-state.js';
-import { argumentCheck, canReplayEffect, callbackArguments, callbackPlayback, createCallbackHistory } from '../js/nethack/extension-callback-history.js';
+import { argumentDepth, canReplayEffect, callbackArguments, callbackPlayback, createCallbackHistory } from '../js/nethack/extension-callback-history.js';
 
 {
-    const key = (name, args) => callbackArguments(args, argumentCheck(name));
+    const key = (name, args) => callbackArguments(args, argumentDepth(name));
     assert.equal(key('objects_at', [0,4]), '[0,4]');
     assert.equal(key('unknown', [0,4]), undefined);
     assert.equal(key('objects_at', [-0,4]), undefined);
@@ -13,12 +13,19 @@ import { argumentCheck, canReplayEffect, callbackArguments, callbackPlayback, cr
     assert.equal(key('monster.create', [{id:'cat', peaceful:true}]), '[{"id":"cat","peaceful":true}]');
     assert.equal(key('monster.create', [{id:'cat', x:-0}]), undefined);
     // Optional positional arguments can be passed explicitly. Preserve their
-    // count and position without admitting undefined fields inside a spec.
+    // count and position, including optional fields inside a creation spec.
     const variants = [[], [null], [undefined], ['undefined'], [undefined,null], [null,undefined]];
     assert.equal(new Set(variants.map(args => key('hero',args))).size, variants.length);
-    assert.equal(key('createObject',[{id:'rock',spe:undefined}]), undefined);
+    const specs = [{id:'rock'}, ...[undefined,null,'undefined',0].map(spe=>({id:'rock',spe}))];
+    for (const method of ['createObject','monster.create']) {
+        const keys = specs.map(spec => key(method, [method === 'createObject' ? spec : {id:'cat',inventory:[spec]}]));
+        assert.ok(keys.every(k=>typeof k === 'string'));
+        assert.equal(new Set(keys).size, specs.length);
+    }
+    for (const bad of [{get spe(){throw Error('getter');}}, {set spe(v){}}, {spe:Symbol()}, {items:[,]}])
+        assert.equal(key('createObject',[bad]),undefined);
     const optional = createCallbackHistory(), event = {}, replay = callbackPlayback();
-    const spec = {id:'rock'};
+    const spec = {id:'rock',spe:undefined};
     optional.begin(event,{});
     optional.host('one','hero',[undefined],{x:4,inventory:[]});
     optional.host('one','createObject',[spec,undefined,undefined],null);
@@ -37,7 +44,8 @@ import { argumentCheck, canReplayEffect, callbackArguments, callbackPlayback, cr
     assert.ok(canReplayEffect({name:'map_description'}));
     assert.equal(canReplayEffect({name:'map_description', failed:true}), false);
     assert.equal(canReplayEffect({name:'runtimeDes'}), false);
-    for (const bad of [undefined, -0, NaN, 2n, new Date(0), [,], {get text(){ throw Error('unexpected read'); }}])
+    assert.notEqual(key(method,[{...plaque,glyph:undefined}]),key(method,[{...plaque,glyph:null}]));
+    for (const bad of [-0, NaN, 2n, new Date(0), [,], {get text(){ throw Error('unexpected read'); }}])
         assert.equal(key(method, [{...plaque, text:bad}]), undefined);
     const markers = createCallbackHistory(), mark = {}, player = callbackPlayback();
     markers.begin(mark, {});

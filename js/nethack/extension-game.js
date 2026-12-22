@@ -1,5 +1,5 @@
 import { replacementBranch } from './extension-dungeon.js';
-import { copyHero, monsterEffects, recordedAsyncActions } from './extension-callback-history.js';
+import { copyHero, monsterEffects } from './extension-callback-history.js';
 import { glyphNumber, glyphRecord } from './livesnap-glyph.js';
 import layouts from '../wasm/tu-layouts.json' with {type:'json'};
 import { extensionObjectActions } from './extension-objects.js';
@@ -526,11 +526,10 @@ export function extensionGame(env, scope = {}) {
         if (!spec) return;
         return how === 'apply' && ['large box','chest'].includes(spec.like) ? 'box' : false;
     };
-    // Bind each action once, then expose its asynchronous interface with optional recording.
     function apiFor(owner, namespace=owner) {
         // The string "null" is a valid namespace. An absent one owns no types.
         namespace ??= '';
-        const actions = {...api, map:{...api.map}, des:{...api.des},
+        const actions = {...api,
             monster:{
                 transfer:effect('monsterTransfer').bind(null,owner,namespace),
                 create:async (...args)=>effect('createMonster')(prepareMonster(namespace,...args)),
@@ -547,28 +546,6 @@ export function extensionGame(env, scope = {}) {
         };
         for (const [name, op] of Object.entries(monsterEffects))
             actions.monster[name] = effect(op).bind(null,namespace);
-        for (const method of recordedAsyncActions) {
-            const [group, member] = method.split('.');
-            const target = member ? actions[group] : actions, name = member ?? group;
-            const creates = method === 'monster.create' || method === 'createObject';
-            const waits = creates || ['yn','pline','passage','hurtle'].includes(name);
-            const run = target[name];
-            if (!history && method === 'monster.create') continue; // Already async.
-            target[name] = async (...args) => {
-                if (!history) return run(...args);
-                const callback = history.recording;
-                let result = run(...args);
-                if (waits && result instanceof Promise) {
-                    if (callback && creates) args = structuredClone(args);
-                    result = await result;
-                    if (!callback || history.recording !== callback) return result;
-                }
-                if (creates || typeof result === 'boolean' || result === undefined || name === 'yn' && typeof result === 'string')
-                    history.host(owner, method, args, result);
-                else history.discard();
-                return result;
-            };
-        }
         return actions;
     }
     function recordStateWrite(id, key, value) {

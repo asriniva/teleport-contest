@@ -29,44 +29,48 @@ const integer = n => Number.isSafeInteger(n) && !Object.is(n, -0);
 
 const scalar = v => v === null || typeof v === 'string' || typeof v === 'boolean' || integer(v);
 
-// Only check whether the arguments round-trip. The host validates the action itself.
-function plainArguments(value, depth) {
-    if (!value || typeof value !== 'object') return scalar(value);
-    if (!depth) return false;
+// Encode only plain data. Bare undefined cannot collide with a quoted
+// string or with a missing field. Never invoke accessors to form a key.
+function encode(value, depth) {
+    if (value === undefined) return 'undefined';
+    if (scalar(value)) return JSON.stringify(value);
+    if (!depth || typeof value !== 'object') return;
     const array = Array.isArray(value);
-    if (Object.getPrototypeOf(value) !== (array ? Array.prototype : Object.prototype)) return false;
-    const keys = Reflect.ownKeys(value);
-    if (array && keys.length !== value.length + 1) return false;
-    return keys.every((key, i) => {
-        if (array && key === 'length') return true;
+    if (Object.getPrototypeOf(value) !== (array ? Array.prototype : Object.prototype)) return;
+    const keys = Reflect.ownKeys(value), parts = [];
+    if (array && keys.length !== value.length + 1) return;
+    for (const key of keys) {
+        if (array && key === 'length') continue;
+        if (typeof key !== 'string' || array && key !== String(parts.length)) return;
         const field = Object.getOwnPropertyDescriptor(value, key);
-        return typeof key === 'string' && (!array || key === String(i)) && field.enumerable
-            && plainArguments(field.value, depth - 1);
-    });
+        if (!field.enumerable || !('value' in field)) return;
+        const text = encode(field.value, depth - 1);
+        if (text === undefined) return;
+        parts.push(array ? text : JSON.stringify(key) + ':' + text);
+    }
+    return array ? '[' + parts + ']' : '{' + parts + '}';
 }
 
-export function argumentCheck(method) {
-    const check = ['map.permuteRectangles', 'createObject', 'transfer', 'monster.create', 'des.trap', 'des.map_description'].includes(method)
-        ? value => plainArguments(value, method === 'monster.create' ? 3 : 2)
-        : queries.has(method) && scalar;
-    // The rest array belongs to the wrapper. Only top-level arguments may be undefined.
-    return check ? args => args.every(v => v === undefined || check(v)) : null;
+export function argumentDepth(method) {
+    if (method === 'monster.create') return 3;
+    if (['map.permuteRectangles','createObject','transfer','des.trap','des.map_description'].includes(method)) return 2;
+    return queries.has(method) ? 0 : null;
 }
 
 const squareArguments = [];
-export function callbackArguments(args, accepts) {
-    // Only recorded methods have a validator. A missing key forces native replay.
-    if (accepts === null) return;
-    // A pair of map coordinates already satisfies both argument rules.
+export function callbackArguments(args, depth) {
+    if (depth === null) return;
+    if (!args.length) return '';
     if (args.length === 2 && !('toJSON' in args)) {
         const x = args[0], y = args[1];
         if (integer(x) && x >= 0 && x < 80 && integer(y) && y >= 0 && y < 21)
             return squareArguments[y * 80 + x] ??= JSON.stringify(args);
     }
-    if (accepts && !accepts(args)) return;
-    // Bare undefined is distinct from null, a missing argument and the string "undefined".
-    if (args.includes(undefined)) return '[' + args.map(v => JSON.stringify(v) ?? 'undefined').join(',') + ']';
-    return args.length ? JSON.stringify(args) : '';
+    // Builders have already validated and normalized their operations.
+    if (depth === undefined) return JSON.stringify(args);
+    if (!depth && args.every(scalar)) return JSON.stringify(args);
+    const parts = args.map(v => encode(v, depth));
+    if (!parts.includes(undefined)) return '[' + parts + ']';
 }
 
 const copyTile = view => ({...view, flags:{...view.flags}});
@@ -168,7 +172,10 @@ export function createCallbackHistory() {
         host(id, method, args, value, promised) {
             if (!active || paused) return;
             if (typeof value?.then === 'function') return discard();
-            try { this.note(id, method, callbackArguments(args), value, promised); }
+            try {
+                const key = Array.isArray(args) ? callbackArguments(args, method === 'build' ? undefined : argumentDepth(method)) : args;
+                this.note(id, method, key, value, promised);
+            }
             catch { discard(); }
         },
         note(id, method, key, value, promised) {
