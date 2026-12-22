@@ -8,6 +8,8 @@ const ctrlZ = '\x1a';
 
 async function start(overrides) {
     const game = await createSession({ ...config, ...overrides });
+    // Advancing through the opening More page may reuse the RNG log buffer.
+    if (!overrides) assert.equal(game.observation.rng[0], 'rn2(2)=1');
     const first = game.session.step(' ');
     assert.equal(first.phase, 'command');
     return { session: game.session, first };

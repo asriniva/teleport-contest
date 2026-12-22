@@ -431,8 +431,11 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             hosts:moduleScope.hosts, recordStateWrite:moduleScope.recordStateWrite, last:lastCall(extensionIndex)}};
     }
 
-    function restoredObservation({turn, frame}, promptFrame) {
-        return { phase: promptFrame ? 'prompt' : 'command', turn, screen: decodeFrame(promptFrame ?? frame), rng: [], animationFrames: [] };
+    // Stored history and pending pages own only raw frames. Never retain caller-visible rows.
+    function observe({turn, frame, phase = 'command', calls = [], animations}) {
+        return {phase, turn, screen:decodeFrame(frame),
+            rng:calls,
+            animationFrames:animations?.map(decodeFrame) ?? []};
     }
 
     const levelTravel = call => call.key === 'event:level_travel';
@@ -457,7 +460,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         // A changed options file is observable even between navigation commands.
         if (point.rc !== pendingOrigin.rc || point.rc !== activeEnv()?.rcWrite?.id) restoreRuntime();
         phase = 'command';
-        return restoredObservation(point);
+        return observe(point);
     }
 
     function restoreRuntime() {
@@ -637,14 +640,14 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             && (base || startupMore || (position >= 0 && branchStart === null
                 && (inventory || wait.message || (previous && wait.page?.file === false))
                 && extensionCalls.every(entry => Object.hasOwn(entry,'value'))))) {
-            phase = 'prompt';
+            editorFrames = undefined;
             if (storage) files ??= snapshotFiles();
             if (wait.page) env.pendingTextPage = wait.page;
             // The same command can prompt several times, with different dismissal keys.
             const group = inventory ? 'inventory' : wait.message ? (keys[current()?.end] ?? '') + pendingSpaces.length
                 : base && wait !== disclosureAnswer && wait.previewKey === '\n' ? 'menu' : null;
             const predicted = dismissals[group] ?? wait.previewKey;
-            pendingSpaces.push({ observation: observationAtBoundary(true), files, wait, choices, read:boundary, group, predicted,
+            pendingSpaces.push({ ...readView('prompt'), files, wait, choices, read:boundary, group, predicted,
                 endgameMenu: group === 'menu' && !!env.globals.program_state.gameover });
             phase = 'terminal';
             keys += predicted;
@@ -949,12 +952,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             }
             if (status) throw Error('NetHack exited with status ' + status);
         } catch (error) {
-            if (error instanceof DeferredCallback) {
-                // Keep the preceding prompt frames. Run the callback only after the player accepts them.
-                pendingPhase = error;
-                phase = 'prompt';
-                return pendingSpaces[0].observation;
-            }
+            if (error instanceof DeferredCallback) return showPending(error);
             if (error === reachedRestoredCommand) {
                 // The restored boundary now has an unwound command stack.
                 // Capture it before the next key can enter a prompt or hook.
@@ -994,27 +992,34 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         return observationAtBoundary();
     }
 
-    function observationAtBoundary(preview = false) {
+    function readView(phase) {
+        const {environment:env, terminal:{frames}} = opened.program;
+        // The next write can reuse the backing bytes of the drained log.
+        const bytes = drainRngLog(env.filesystem);
+        return {phase, turn:Number(env.globals.svm.moves),
+            calls:bytes?.length ? canonicalRng(new TextDecoder().decode(bytes)) : undefined,
+            frame:frames.findLast(f => !f.animation), animations:frames.filter(f => f.animation)};
+    }
+
+    // Reveal the remaining prompt pages before resuming a callback or command.
+    function showPending(resume) {
+        pendingPhase = resume;
+        phase = 'prompt';
+        return observe(pendingSpaces[0]);
+    }
+
+    function observationAtBoundary() {
         if (rebuildSave) {
             replayPoints = [];
             discardPending();
             return advance();
         }
-        if (!preview && pendingSpaces.length) {
-            pendingPhase = phase;
-            phase = 'prompt';
-            return pendingSpaces[0].observation;
-        }
-        const { environment: env, terminal } = opened.program;
-        const bytes = drainRngLog(env.filesystem);
-        const frames = terminal.frames;
-        const frame = frames.findLast(frame => !frame.animation);
-        const screen = decodeFrame(frame);
-        const turn = Number(env.globals.svm.moves);
-        const animationFrames = frames.filter(entry => entry.animation).map(decodeFrame);
+        if (pendingSpaces.length) return showPending(phase);
+        const env = activeEnv(), view = readView(phase);
+        const {turn, frame, calls, animations} = view;
         const point = current(), rng = env.state('rnd').rng_call_count;
-        const unchanged = !preview && phase === 'prompt' && turn === point?.turn
-            && !bytes?.length && !animationFrames.length && rng === point.rng;
+        const unchanged = phase === 'prompt' && turn === point?.turn
+            && !calls && !animations.length && rng === point.rng;
         // A first counted Undo can be repeated after Redo, just like an editor opened after navigation.
         if (unchanged && !editorFrames && point.undoKey && env.resumeCountInput
             && keys.length === point.end + 1 && startsCount(point, keys[point.end])) editorFrames = [];
@@ -1079,8 +1084,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 || !history.includes(alternate.point))) alternateRuntime = undefined;
             if (runtimes.size > 1) discardRuntime(opened);
         }
-        return { phase, turn, screen, rng: bytes?.length ? canonicalRng(new TextDecoder().decode(bytes)) : [],
-            animationFrames };
+        return observe(view);
     }
 
     // A rejected launch has no session to close and must not publish files.
@@ -1101,14 +1105,14 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 if (phase === 'command') cancelled = false;
                 const tip = current();
                 if (pendingSpaces.length) {
-                    const [{wait, choices, group, predicted, read, observation, endgameMenu}, next] = pendingSpaces;
+                    const [{wait, choices, group, predicted, read, turn, frame, endgameMenu}, next] = pendingSpaces;
                     const offset = keys.length - pendingSpaces.length, code = recorderKey(key.charCodeAt(0));
                     const stays = (key === '>' && wait.nextPageStays) || (key === '.' && wait.selectAllStays);
                     if (stays || wait.rejects?.(code, choices)) {
                         if (!stays) wait.ring();
                         keys = keys.slice(0,offset) + key + keys.slice(offset);
                         nextKey++;
-                        return {...observation,rng:[],animationFrames:[]};
+                        return observe({phase, turn, frame});
                     }
                     const response = String.fromCharCode(code);
                     if (wait === disclosureAnswer && 'ynYN \n'.includes(response))
@@ -1134,7 +1138,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                     if (response === predicted || closedPage || acknowledged) {
                         if (key !== predicted) keys = keys.slice(0,offset) + key + keys.slice(offset+1);
                         pendingSpaces.shift();
-                        if (pendingSpaces.length) return pendingSpaces[0].observation;
+                        if (pendingSpaces.length) return observe(pendingSpaces[0]);
                         if (pendingPhase instanceof DeferredCallback) {
                             const paused = pendingPhase;
                             pendingPhase = undefined;
@@ -1173,7 +1177,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 allowPreview = true;
                 const undo = controlUndo(key);
                 if (undo) {
-                    if (!position && phase === 'command') return restoredObservation(tip);
+                    if (!position && phase === 'command') return observe(tip);
                     if (phase === 'prompt' && !parked) rememberEditor(keys.slice(tip.end) + key, -undo);
                     return restore(-undo);
                 }
@@ -1187,7 +1191,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                         keys += key;
                         const frame = match.frames[text.length - 1];
                         editorFrames.push(frame);
-                        return restoredObservation(tip, frame);
+                        return observe({phase, turn:tip.turn, frame});
                     }
                 }
                 restoreRuntime();

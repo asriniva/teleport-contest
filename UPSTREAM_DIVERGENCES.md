@@ -1,5 +1,15 @@
 ## Active Phase II profile and validation
 
+### Isolate pending prompt observations from caller edits
+
+The public December 22 19:38 UTC grade for 823efb48 is 92.51 with 44/64 Undo and 144/161 LiveSnap, down from 92.91 and 50/64 Undo at 29cacae6. No individual failed cases are published. Against 87baf07, the local scorer measures 709,050 weighted bytes, down 100 from 1e6586e0 and still 446,906 above full credit.
+
+In this workspace phase2-adapter.mjs retains raw terminal frames for predicted prompt pages and decodes the page at delivery. Undo, prompt retries and ordinary observations share the decoder. The earlier adapter reused a public observation on rejected input. Editing its phase, turn, rows or cursor leaked into the next response. The retry now builds an independent screen with no new RNG calls or animation frames. Each rejection costs a fresh decode. An unsubmitted trial deferred RNG parsing too, which let later virtual file writes overwrite earlier draws and failed the example and RNG assertions in both Undo and LiveSnap. The revised adapter reads the log immediately, before accepting another key. No changes to input handling in the C reference, terminal capabilities, shadow recording, save format, defaults or dependencies.
+
+scripts/test-phase2-undo-options.mjs edits the public observation between rejected keys. scripts/test-phase2-undo.mjs checks the opening prompt's first draw. A separate storage-enabled probe reproduced three leaks on the parent and none after the change. On Darwin Node 25.6 the corrected code passed Undo, Undo options, LiveSnap, command retry, all four example segments and metadata checks. Base and Quendor matched parent storage, 1,542 observations and 60 saves, including cancelled commands, options writes, level changes and branches. The same inputs without storage matched 29cacae6 semantically on the parent. The 250-move Undo benchmarks matched the parent output digests.
+
+Twelve new menu traces from the inherited contest-patched Darwin recorder f08b2abe3 (pristine reference 16ff591) matched 938 of 942 observations on both parent and candidate. The same four version screens differed after 84 reloads. The Linux profile shows /dev/urandom where Darwin shows /dev/random. An exploratory script inserting discarded moves also changed conduct and incorrectly expected cancellation after #? to clear Redo. A separate check verified the saved future after all 18 cancellations on each revision. No private score gain is established.
+
 ### Reuse unchanged terrain when Undo captures a portable game
 
 The December 22 19:38 UTC public grade still covers 823efb48 at 92.51 with 44/64 Undo and 144/161 LiveSnap. The earlier 29cacae6 scored 92.91 with 50/64 Undo. The public breakdown cannot identify the individual failures. The local scorer against 87baf07 measured 709,150 weighted bytes, 70 fewer than 04bbb68f, still 447,006 above full credit.

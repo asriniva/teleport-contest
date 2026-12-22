@@ -73,8 +73,17 @@ async function checkPromptRetry() {
         const before = play('db'), original = node;
         assert.ok(original);
         for (const ignored of ['u', 'uu', 'uhj']) {
-            const more = play('tb');
-            for (const key of ignored) assert.deepEqual(play(key).screen, more.screen);
+            let more = play('tb');
+            const expected = structuredClone({...more,rng:[],animationFrames:[]});
+            for (const key of ignored) {
+                // The caller can edit its observation before a rejected key repeats the page.
+                more.screen.cells[0] = [];
+                more.screen.cursor.col = -1;
+                more.turn = -1;
+                more.phase = 'terminal';
+                more = play(key);
+                assert.deepEqual(more, expected);
+            }
             const prompt = play('\x1b');
             assert.match(prompt.screen.cells[0].map(cell=>cell.ch).join(''), /What do you want to throw/);
             const done = play(' ');
