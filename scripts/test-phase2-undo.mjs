@@ -2062,6 +2062,7 @@ for (const record of [baseRecord, quendor]) {
         save.game.parts.global.hero.conduct.reserved1++;
         save.config.nethackrc = '';
         save.game.parts[save.game.manifest.currentLevel].map.columns = {};
+        save.game.parts.global.staticOverlays.objectDefinitions = {};
         let tip = await navigate(session,'\x162\n');
         for (let i=0; tip.phase==='prompt' && i<8; i++) tip = await session.step(' ');
         assert.equal(tip.phase,'command');

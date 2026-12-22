@@ -72,11 +72,11 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     const history = [];
     // Split the 24 Mi code-unit allowance evenly between serialized exports
     // and portable replay points so either can hold a long multilevel game.
-    const exportedPoints = new Map();
+    const exportsByTip = new Map();
     const exportBudget = 12 * 1024 * 1024;
     function forgetPoint(point) {
         point.editor = undefined;
-        exportedPoints.delete(point);
+        exportsByTip.delete(point);
     }
     const conductMarks = new Set();
     let position = -1, timeline = '', branchStart = null;
@@ -275,8 +275,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     // A repeated history command has the same editor frames at the same history
     // point. Keep the current runtime parked until the input follows or leaves it.
     let editorFrames, parked = false;
-    let replayPoints = [], nextDeparture = 0, nextPeriodic;
-    // Charge a shared config or level document once, including after a checkpoint is evicted.
+    let replays = [], nextDeparture = 0, nextPeriodic;
+    // Charge each shared document once, including after a checkpoint is evicted.
     const privateLevelSchemas = new WeakMap();
     function retainedSize(points) {
         let size = 0;
@@ -293,50 +293,53 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     // Module selection is final by the first command. Departures replace inactive levels.
     const documents = new WeakMap();
     function capturePoint(point) {
-        const previous = [replayPoints[0], [...exportedPoints.values()].at(-1)];
+        const previous = [replays[0], [...exportsByTip.values()].at(-1)];
         const shared = new Map();
         let size = 0;
-        function share(id, source) {
+        function share(id, source, field) {
+            // Only the fresh active map and overlays are split out of their parent documents.
             const key = id === 'config' ? config : source;
             let doc = documents.get(key);
             if (!doc) {
-                const json = JSON.stringify(source);
+                const json = JSON.stringify(field ? source[field] : source);
                 // A relaunched game can have equivalent levels with new identities.
-                doc = previous.map(p => p?.shared.get(id)).find(d => d?.json === json) ?? {json};
+                doc = previous.map(p => p?.shared.get(id)).find(d => d?.json === json) ?? {json,field};
                 documents.set(key,doc);
             }
             shared.set(id,doc);
             size += doc.json.length - 4; // null placeholder
-            return null;
+            if (!field) return null;
+            source[field] = null;
+            return source;
         }
         const text = serializeLivesnap(opened.program, config, {share, screen:decodeFrame(point.frame),
             inputSequence:BigInt(checkpoint?.game.manifest.checkpoint.inputSequence ?? 0) + BigInt(point.end)});
         return {text,shared,size:size+text.length};
     }
     function readPoint({text, shared}, portable) {
-        const save = JSON.parse(text);
+        const save = JSON.parse(text), parts = save.game.parts;
         for (const [id,doc] of shared) {
-            if (portable && id !== 'config' && doc.json.includes('\uFFFD')) throw Error('Ambiguous native level text');
-            const value = portable ? doc.value ??= JSON.parse(doc.json) : JSON.parse(doc.json);
-            if (id === 'config') save.config = value;
-            else save.game.parts[id] = value;
+            const {field,json} = doc;
+            if (portable && id !== 'config' && json.includes('\uFFFD')) throw Error('Ambiguous native level text');
+            if (field) parts[id][field] = JSON.parse(json);
+            else (id === 'config' ? save : parts)[id] = portable ? doc.value ??= JSON.parse(json) : JSON.parse(json);
         }
         return save;
     }
-    function rememberReplayPoint({leaving, key, exporting} = {}) {
+    function cacheReplay({leaving, key, exporting} = {}) {
         const tip = current();
         const interval = 128, store = moduleScope.installed;
         // Both a rewound leave hook and a verified replay can stop at the fork.
         const fork = branchStart === nextKey;
         // Only a periodic check at the command prompt supplies the next key.
         if (exporting) {
-            if (!atTip() && nextKey >= replayPoints.at(-1)?.tip.end && !(knownSelection && !position)) return;
-            if ((!nextKey && !replayPoints.length) || !matchesBoundary(tip, lastRead)) return;
+            if (!atTip() && nextKey >= replays.at(-1)?.tip.end && !(knownSelection && !position)) return;
+            if ((!nextKey && !replays.length) || !matchesBoundary(tip, lastRead)) return;
         } else {
             if (!nextKey || (!fork && !atTip())) return;
             if (fork && !leaving) {
                 // Repeated trips from here would otherwise replay the same long prefix.
-                if (nextKey - (replayPointForInput()?.tip.end ?? 0) < 64) return;
+                if (nextKey - (findReplay()?.tip.end ?? 0) < 64) return;
             } else if (leaving ? nextKey < nextDeparture : phase !== 'command' || nextKey !== keys.length) return;
         }
         if (!opened || rebuildingScope || rebuildSave
@@ -347,12 +350,12 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         } else {
             if (!tip.options.enabled) return;
             const levels = env.livesnapLevels.size;
-            // One shared config plus one document per inactive level.
-            const prior = replayPoints[0]?.shared.size;
+            // Count level documents, including the active map. Exclude config and global overlays.
+            const prior = replays.length && replays[0].shared.size - 2;
             const gap = nextKey + interval - (nextPeriodic ?? (levels >= 8 ? 0 : interval));
             // Shorten the interval after rapid level changes.
             if (key && gap < (prior && levels >= prior + 3 ? 24 : interval)) {
-                if (gap < (levels ? 24 : interval / 2) && levels <= (prior ?? 0) + 1) return;
+                if (gap < (levels ? 24 : interval / 2) && levels <= prior + 1) return;
                 const name = boundCommand(env, recorderKey(key.charCodeAt(0)));
                 if (!['up','down','wizlevelport'].includes(name) && !(name === '#' && !levels && nextPeriodic)) return;
             }
@@ -362,7 +365,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             nextDeparture = nextKey + (conductMarks.size ? Math.min(32, limit) : 32);
             nextPeriodic = nextKey + interval;
             // A public export can already have retained this pre-departure boundary.
-            if (replayPoints.some(point => point.tip === tip
+            if (replays.some(point => point.tip === tip
                 && point.extensionIndex === extensionIndex && point.last === lastCall())) return;
         }
         // Level-file writes invalidate heap checkpoints. Keep recent portable
@@ -373,15 +376,14 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             const optionsFile = env.changedOptionsFile && env.filesystem.checkpointFile(env.changedOptionsFile);
             const disk = tip.files ?? snapshotFiles();
             // The public copy was parsed from this private, immutable boundary.
-            const snapshot = exporting ?? exportedPoints.get(tip) ?? capturePoint(tip);
+            const snapshot = exporting ?? exportsByTip.get(tip) ?? capturePoint(tip);
             const keyBindings = undoKeyBindings(env), visualState = undoVisualState(env);
             // Each tracked binding retains a key, two command addresses, its layout and JS entry storage.
             const bindingSize = keyBindings.bindings.length + 16 + 96 * keyBindings.changes.length;
             const booleanOptions = env.booleanOptionValues(), size = snapshot.size + disk.length + (optionsFile?.bytes.length ?? 0) + bindingSize + visualState.byteLength + booleanOptions.length;
             if (size > exportBudget) return;
             if (snapshot.text.includes('\uFFFD')) {
-                // Only inactive levels and config are shared. Strip the byte-preserving
-                // history, its staged copy and module-owned text from this temporary parse.
+                // Strip byte-preserving history, staged messages and module text from this temporary parse.
                 const {game} = readPoint(snapshot, true);
                 const {global, presentation} = game.parts;
                 delete global.history;
@@ -396,7 +398,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 keyBindings, visualState, booleanOptions,
                 reflections:env.captureReflections?.(), extensionIndex, last:lastCall()};
             // A verified fork may still cancel or Redo. Keep both sides until the branch commits.
-            const retained = [point, ...replayPoints.filter(p => p.tip.end !== nextKey)]
+            const retained = [point, ...replays.filter(p => p.tip.end !== nextKey)]
                 .sort((a, b) => b.tip.end - a.tip.end);
             // Space captures across history, including exports at the tip. Favor a requested rewind.
             while (retainedSize(retained) > exportBudget) {
@@ -407,9 +409,9 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 }
                 retained.splice(drop, 1);
             }
-            replayPoints = retained;
+            replays = retained;
             if (retained.includes(point)) {
-                exportedPoints.delete(tip);
+                exportsByTip.delete(tip);
                 return true;
             }
         } catch {
@@ -628,7 +630,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         // still restart from a portable save and verify the question.
         const wait = env.waitingForSpace || (base && choices
             && (choices !== 'yn' ? disclosureAnswer
-                : (previous || (!retry && replayPoints.length) || env.globals.program_state.gameover) && decline));
+                : (previous || (!retry && replays.length) || env.globals.program_state.gameover) && decline));
         if (!wait) return;
         const startupMore = position < 0 && env.extensions.installed && !extensionCalls.length
             && (wait.page || (env.savedExtensionState && wait.message));
@@ -707,19 +709,19 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         return resumeCommand();
     }
 
-    function replayPointForInput(verifyPrompt = false) {
+    function findReplay(verifyPrompt = false) {
         // A full Redo can leave the runtime parked far behind the latest move.
         if (rebuildingScope || !(knownSelection ? moduleScope.installed : verifyPrompt || editorFrames || !atTip())) return;
         // A provisional branch shares input only through its fork. Committing
         // the branch removes later replay points before replacing the timeline.
         const end = branchStart ?? keys.length;
-        return replayPoints.find(point => point.tip.end <= end
+        return replays.find(point => point.tip.end <= end
             && lastCall(point.extensionIndex) === point.last);
     }
 
     function preferReplayPoint() {
         if (rebuildSave || !checkedRead?.park) return false;
-        const point = replayPointForInput();
+        const point = findReplay();
         if (!point || point.tip.end > checkedRead.offset) return false;
         const skipped = point.tip.end - nextKey;
         // Base checkpoints are spaced by input count. Skip a full interval even
@@ -735,10 +737,10 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     function restartNative(tryEarlierPoint = true) {
         // Rebuild native saves from the original storage image and allocation order.
         const reuseNames = !rebuildSave;
-        if (rebuildSave) replayPoints = [];
+        if (rebuildSave) replays = [];
         // Check the prompt immediately preceding this key, including ordinary
         // menus and questions whose native checkpoint was invalidated.
-        const restoredPrompt = !knownSelection && replayPoints.length && opened
+        const restoredPrompt = !knownSelection && replays.length && opened
             && lastRead && !lastRead.command && lastRead.inputEnd === keys.length - 1;
         // A provisional branch can need its own redo runtime. Drop the extra module tip before launching another game.
         if (alternateRuntime?.navigationOnly || (alternateRuntime?.scope && redoRuntime?.opened && alternateRuntime.opened !== redoRuntime.opened))
@@ -773,7 +775,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         }
         const promptRead = discardedPrompt ?? (restoredPrompt ? lastRead : undefined);
         discardedPrompt = undefined;
-        const savedPoint = replayPointForInput(!!promptRead);
+        const savedPoint = findReplay(!!promptRead);
         if (savedPoint && promptRead) checkedRead = promptRead;
         // A checkpoint may already have consumed a bones file present at launch.
         const disk = savedPoint?.disk ?? initialFiles;
@@ -882,8 +884,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 env.restoreReflections?.(savedPoint.reflections);
             } catch (error) {
                 // A temporary display mismatch can be confined to one checkpoint.
-                replayPoints = tryEarlierPoint && !(error instanceof ExtensionWait)
-                    ? replayPoints.filter(point => point !== savedPoint) : [];
+                replays = tryEarlierPoint && !(error instanceof ExtensionWait)
+                    ? replays.filter(point => point !== savedPoint) : [];
                 if (error instanceof ExtensionWait) throw error;
                 return restartNative(false);
             }
@@ -953,12 +955,12 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 // The restored boundary now has an unwound command stack.
                 // Capture it before the next key can enter a prompt or hook.
                 retry = undefined;
-                if (nextKey === branchStart) rememberReplayPoint();
+                if (nextKey === branchStart) cacheReplay();
                 phase = 'command';
                 return advance();
             }
             if (error === retryFromLaunch) {
-                replayPoints = [];
+                replays = [];
                 discardPending();
                 return advance();
             }
@@ -966,7 +968,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 if (error.finishTurn && error.canFinishTurn())
                     return advance(false, error.finishTurn);
                 if (rewindCommand()) {
-                    if (error.boundary === 'event:level_leave') rememberReplayPoint({leaving:true});
+                    if (error.boundary === 'event:level_leave') cacheReplay({leaving:true});
                     return advance(true);
                 }
                 opened = phase = undefined;
@@ -990,7 +992,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
 
     function observationAtBoundary(preview = false) {
         if (rebuildSave) {
-            replayPoints = [];
+            replays = [];
             discardPending();
             return advance();
         }
@@ -1023,15 +1025,15 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         if (phase === 'command') {
             editorFrames = undefined;
             if (branchStart !== null) {
-                if (replayPoints[0]?.tip.end > branchStart) {
-                    replayPoints = replayPoints.filter(point => point.tip.end <= branchStart);
+                if (replays[0]?.tip.end > branchStart) {
+                    replays = replays.filter(point => point.tip.end <= branchStart);
                     // Base can replace the discarded checkpoint once play passes the old tip.
-                    const replace = knownSelection && !replayPoints.length
+                    const replace = knownSelection && !replays.length
                         && (!position || longReplay(branchStart, timeline.length, redoCalls));
                     nextPeriodic = replace ? branchStart : Math.min(branchStart + 128, knownSelection ? Infinity : timeline.length);
                 }
                 // Keep the departure delay when we just captured this exact fork.
-                if (replayPoints[0]?.tip !== point) nextDeparture = branchStart;
+                if (replays[0]?.tip !== point) nextDeparture = branchStart;
                 for (const offset of conductMarks) if (offset >= branchStart) conductMarks.delete(offset);
                 conductMarks.add(branchStart);
                 for (const prior of checkpoints.keys())
@@ -1143,7 +1145,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                         files = undefined;
                         return advance(true);
                     }
-                    if (replayPoints.length && atTip()
+                    if (replays.length && atTip()
                         && (!knownSelection || wait === disclosureAnswer || wait.message || endgameMenu))
                         discardedPrompt = { ...read, offset };
                     discardPending();
@@ -1171,7 +1173,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 }
                 restoreRuntime();
                 // Defer periodic saves while a count can still become Undo.
-                if (phase === 'command' && !(tip.options.enabled && startsCount(tip, key))) rememberReplayPoint({key});
+                if (phase === 'command' && !(tip.options.enabled && startsCount(tip, key))) cacheReplay({key});
                 if ((parked || phase === 'command') && !atTip()) {
                     branchStart = tip.end;
                     if (extensionCalls.length) {
@@ -1192,7 +1194,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             async exportLivesnap() {
                 if (phase !== 'command') throw Error('Livesnap requires a command boundary');
                 const point = current();
-                const previous = exportedPoints.get(point) ?? replayPoints.find(saved => saved.tip === point);
+                const previous = exportsByTip.get(point) ?? replays.find(saved => saved.tip === point);
                 if (previous) return readPoint(previous);
                 restoreRuntime();
                 if (parked) {
@@ -1229,11 +1231,11 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                     run = !opened && restart;
                 }
                 const snapshot = capturePoint(point);
-                if (snapshot.size <= exportBudget && !rememberReplayPoint({exporting:snapshot})) {
-                    exportedPoints.set(point,snapshot);
-                    for (const prior of exportedPoints.keys()) {
-                        if (retainedSize(exportedPoints.values()) <= exportBudget) break;
-                        exportedPoints.delete(prior);
+                if (snapshot.size <= exportBudget && !cacheReplay({exporting:snapshot})) {
+                    exportsByTip.set(point,snapshot);
+                    for (const prior of exportsByTip.keys()) {
+                        if (retainedSize(exportsByTip.values()) <= exportBudget) break;
+                        exportsByTip.delete(prior);
                     }
                 }
                 return readPoint(snapshot);

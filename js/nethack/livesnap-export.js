@@ -16,7 +16,7 @@ import { menuToggles, readCrashOptions, readMapOptionState, readOptions, readWiz
 import { readHistory,readPresentation } from './livesnap-presentation.js';
 
 const defaultRuleset={name:'NetHack',variant:'upstream',version:'5.0.0'};
-const partRef=(id,format)=>({partId:id,format:'nethack-livesnap-'+format+'-1'});
+const partRef=(id,format=id)=>({partId:id,format:'nethack-livesnap-'+format+'-1'});
 
 function collectLevel(env, levelOnly, emptyEntityExtras = []) {
     const {dnum,dlevel}=env.globals.u.uz;
@@ -89,7 +89,7 @@ export function serializeLivesnap(program,config,{inputSequence=0,screen,share}=
     const presentation=readPresentation(env,history,screen);
     const commandContext=readContext(env,extensions,history,world.dungeon,data.globalEntities,presentation);
     const {toggles,messages,parsed,ambiguous,display}=menuToggles(env,{commandContext,history});
-    const global={...partRef('global','global'),schemaVersion:1,ruleset,...world,hero,entities:data.globalEntities,ordering:data.globalOrdering,
+    const global={...partRef('global'),schemaVersion:1,ruleset,...world,hero,entities:data.globalEntities,ordering:data.globalOrdering,
         player,rng:readRng(env,config.seed),history,gameplayFlags:readOptions(env,extensions,toggles),commandContext,scheduler:{},
         scriptState:{kind:'upstream-5.0.0',data:{...transferCallbacks(env),...questTextLoaded(env,layouts.questpgr)&&{questTextLoaded:true}}},
         extensions,time:{moves,turnSequence:moves,elapsedSimulationSeconds:'0',realTimeSeconds:String(clock.realtime),
@@ -144,7 +144,7 @@ export function serializeLivesnap(program,config,{inputSequence=0,screen,share}=
     if (data.engravingStylus) commandContext.engraving.stylus = data.engravingStylus;
     const manifest={format:'nethack-livesnap-manifest-1',schemaVersion:1,profile:'continuous',ruleset,gameId,
         generation:String(BigInt(inputSequence)+1n),checkpoint:{kind:'top-level-command-boundary',moves,turnSequence:moves,inputSequence:String(inputSequence)},
-        currentLevel:levelId,global:partRef('global','global'),presentation:partRef('presentation','presentation'),
+        currentLevel:levelId,global:partRef('global'),presentation:partRef('presentation'),
         levels:levels.map(({levelId,roomOrder=[]})=>({levelId,part:partRef(levelId,'level'),roomOrder}))};
     include(snap.modules,env.extensions?.exportState());
     include(snap.transfer,env.pendingExtensionTransfer && readPendingTransfer(env));
@@ -195,7 +195,8 @@ export function serializeLivesnap(program,config,{inputSequence=0,screen,share}=
             }
         }
         const doc=entities?{...part,entities}:part;
-        documents[part.partId]=share && part!==global && part!==level ? share(part.partId,doc) : doc;
+        const field=part===global?'staticOverlays':part===level?'map':null;
+        documents[part.partId]=share ? share(part.partId,doc,field) : doc;
     }
     if(requirements.size)manifest.requirements=[...requirements].sort();
     const {seed,datetime,nethackrc,tzOffset,unix_username,configfile_path}=config;
