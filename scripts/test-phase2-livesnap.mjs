@@ -970,6 +970,8 @@ for (const kind of ['free','deleted']) {
         const save = await session.exportLivesnap();
         assert.deepEqual(save.game.parts.global.entities.objects[leash.id].leashedMonster,leash.leashedMonster);
     } finally { await session.close(); }
+    leash.unmodeledState = {corpsenm:0};
+    await assert.rejects(importLivesnap(record), /object residue corpsenm/);
 }
 {
     const record = structuredClone(base), limit = '18446744073709551615';
@@ -1387,25 +1389,38 @@ for (const field of ['weight', 'nutritionRemaining']) {
         assert.deepEqual(restored.transitState, monster.transitState);
     } finally { await session.close(); }
 }
-// A bounded spe field and its raw wish value must describe the same item.
-for (const [type,fields,spe] of [
+// Named item fields and raw values must describe the same item.
+for (const [type,fields,value,key="spe"] of [
     ['towel',{wetness:2},4], ['towel',{wetness:2},9],
     ['magic lamp',{djinniPresent:true},0], ['oil lamp',{},6],
     ['egg',{laidByHero:true},2], ['rock',{stackVariant:4},3],
     ['candy bar',{wrapper:'Moon Crunchy'},0], ['tin',{tinContents:'empty'},1],
-    ['tin',{tinContents:'monster',species:'kitten'},-1]
+    ['tin',{tinContents:'monster',species:'kitten'},-1],
+    ['potion of healing',{fromSink:true},-1,'corpsenm'],
+    ['potion of healing',{},1,'corpsenm'],
+    ['egg',{},0,'corpsenm'],
+    ['egg',{species:'kitten'},-1,'corpsenm'],
+    ['corpse',{species:'kitten'},0,'corpsenm'],
+    ['tin',{tinContents:'empty'},1,'corpsenm'],
+    ['tin',{tinContents:'monster',species:'kitten'},1,'corpsenm'],
+    ['statue',{species:'kitten'},-1,'corpsenm'],
+    ['figurine',{species:'kitten'},0,'corpsenm']
 ]) {
     const record=structuredClone(base);
-    Object.assign(record.game.parts.global.entities.objects['object:51'],{type,...fields,unmodeledState:{spe}});
-    await assert.rejects(importLivesnap(record), /object residue spe/);
+    Object.assign(record.game.parts.global.entities.objects['object:51'],{type,...fields,unmodeledState:{[key]:value}});
+    await assert.rejects(importLivesnap(record), new RegExp('object residue '+key));
 }
-for (const [type,fields,spe] of [
+for (const [type,fields,value,key="spe"] of [
     ['towel',{},9], ['oil lamp',{transformedFromSpecialLight:true},6],
     ['candy bar',{wrapper:'Apollo'},0], ['tin',{tinContents:'empty'},-1],
-    ['tin',{tinContents:'monster',species:'kitten'},-128]
+    ['tin',{tinContents:'monster',species:'kitten'},-128],
+    ['potion of healing',{},-1,'corpsenm'],
+    ['potion of healing',{},2147483647,'corpsenm'],
+    ['egg',{},-2,'corpsenm'],
+    ['tin',{tinContents:'empty'},-2,'corpsenm']
 ]) {
     const record=structuredClone(base), item=record.game.parts.global.entities.objects['object:51'];
-    Object.assign(item,{type,...fields,unmodeledState:{spe}});
+    Object.assign(item,{type,...fields,unmodeledState:{[key]:value}});
     const {session}=await importLivesnap(record);
     try {
         for(const keys of ['', '\x12', '\x1a', '#redo\n']){
