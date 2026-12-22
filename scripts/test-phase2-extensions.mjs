@@ -467,6 +467,34 @@ for (const repeated of [false, true]) {
     }
 }
 
+// Four listeners query the same squares. Preserve the owner and async result.
+{
+    const history = createCallbackHistory(), replay = callbackPlayback();
+    const entry = {key:'event:end_turn'};
+    function visit(check) {
+        for (const id of ['a','b','c','d'])
+            for (let x = 1; x < 80; x++) for (let y = 0; y < 21; y++) {
+                const key = JSON.stringify([x,y]);
+                check(id, 'map.isLit', key, x > y);
+                check(id, 'map.canSee', key, y === x, true);
+                check(id, 'monsterAt', key, null);
+            }
+    }
+    history.begin(entry, {});
+    visit(history.note.bind(history));
+    history.end(entry);
+    assert.ok(entry.callback);
+    replay.start(entry);
+    const pending = [];
+    visit((id, method, key, expected, asyncResult) => {
+        const result = replay.consume(id, method, key);
+        if (asyncResult) pending.push(result.then(value => assert.equal(value, expected)));
+        else assert.equal(result, expected);
+    });
+    await Promise.all(pending);
+    replay.finish();
+}
+
 // One changing query in each group of eleven leaves short aligned runs.
 // Check both sides of the journal's sample limit and replay older entries.
 {

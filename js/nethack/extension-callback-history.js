@@ -21,8 +21,9 @@ function jsonKey(value) {
     return typeof value === 'string' ? ':' + value : value && typeof value === 'object' ? JSON.stringify(value) : value;
 }
 
-const queries = new Set(['hero', 'moves', 'objects_at', 'monsters', 'monsterAt', 'monster.current',
-    'monster.inventory', 'map.getmap', 'map.isLit', 'rn2', 'displayRn2', 'markPrize', ...recordedAsyncActions]);
+const squareQueries = ['objects_at', 'monsterAt', 'map.isLit', 'map.canSee'];
+const queries = new Set([...squareQueries, 'hero', 'moves', 'monsters', 'monster.current',
+    'monster.inventory', 'map.getmap', 'rn2', 'displayRn2', 'markPrize', ...recordedAsyncActions]);
 
 const integer = n => Number.isSafeInteger(n) && !Object.is(n, -0);
 
@@ -171,16 +172,15 @@ export function createCallbackHistory() {
             if (typeof key !== 'string') return discard();
             // Native map views have scalar fields and one flat flag record.
             const tile = method === 'map.getmap' && value?.flags;
-            const scan = tile || method === 'objects_at';
+            const scan = tile || squareQueries.includes(method);
             let text, inventory;
             if (tile || method === 'get' || method === 'set') text = jsonKey(value);
-            else if (scan && Array.isArray(value) && !value.length && !('toJSON' in value)) text = '[]';
             else if (method === 'hero') {
                 inventory = JSON.stringify(value.inventory);
                 text = JSON.stringify({...value, inventory:null});
             } else if (value !== undefined) {
                 // For other host results, abort recording if JSON would change a field.
-                text = JSON.stringify(value, (name, field) => {
+                text = JSON.stringify(value, scalar(value) ? null : (name, field) => {
                     if (field === undefined || typeof field === 'number'
                         && (!Number.isFinite(field) || Object.is(field, -0))) throw new TypeError();
                     return field;
@@ -237,7 +237,7 @@ export function callbackPlayback() {
                 if (jsonKey(value) !== text) unsupported();
                 return;
             }
-            const result = text === '[]' ? [] : text && JSON.parse(text);
+            const result = text && JSON.parse(text);
             return call.promised ? Promise.resolve(result) : result;
         },
         finish() { if (invalid || cursor !== calls.length) unsupported(); }
