@@ -289,7 +289,9 @@ export function validateReferences(manifest,parts) {
     const requirements=new Set(),ids=new Set();
     const {global} = parts, {hero, commandContext:context, tutorial} = global;
     const suspension = tutorial?.suspension, suspended = suspension?.hero;
-    const billed=new Set(global.ordering.billObjects??[]);
+    // Retain the wire order when resolving creditors, independent of level iteration order.
+    const bills=global.ordering.billObjects??[], billed=new Map(bills.map(id=>[id,null]));
+    if(billed.size!==bills.length)invalid('repeated shop bill object');
     function validateCemetery(entries) {
         for (const grave of entries ?? []) {
             if (!onMap(grave.position) || !/^\d{14}$/.test(grave.deathDatetime)
@@ -632,11 +634,13 @@ export function validateReferences(manifest,parts) {
                     for(const entry of row.extra?.shopkeeper?.bill??[]){
                         if(!entry.usedUp)continue;
                         const creditor=global.entities.objects?.[entry.objectId]?.placement.shopkeeper?.$ref;
-                        if(!row.statuses?.shopkeeper || creditor!==part+'#/entities/monsters/'+id || !billed.delete(entry.objectId))
+                        if(!row.statuses?.shopkeeper || creditor!==part+'#/entities/monsters/'+id || billed.get(entry.objectId)!==null)
                             invalid('shop bill for '+entry.objectId);
+                        billed.set(entry.objectId,doc);
                     }
                 }
                 if(kind==='objects'){
+                    if(row.placement.kind==='shop-bill' && !billed.has(id))invalid('unlisted shop bill '+id);
                     const onLevel=row.placement.kind==='floor' || row.placement.kind==='buried';
                     if(onLevel ? row.placement.level!==part || !onMap(row.position) : row.position!=null)
                         invalid('object placement for '+id);
@@ -665,7 +669,7 @@ export function validateReferences(manifest,parts) {
         }
         visit(part,'',doc);
     }
-    if(billed.size)throw TypeError('Missing Livesnap shop bill for '+billed.values().next().value);
     if(!sameJson([...requirements].sort(),manifest.requirements??[]))
         throw TypeError('Livesnap extension requirements do not match parts');
+    return billed;
 }

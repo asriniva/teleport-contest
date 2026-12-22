@@ -254,9 +254,9 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
         if (entry.kind === 'integer') check(int32(entry.value), 'repeat command integer');
         if (entry.kind === 'direction') check(Object.values(entry.direction).every(n => range(n,-128,127)), 'repeat command direction');
     }
-    validateReferences(manifest,parts);
+    const billed=validateReferences(manifest,parts);
     const emptyEntityExtras=global.extensions?.[snap.emptyExtras]?.entities;
-    const queues=validateQueues(parts,levels,currentLevel);
+    const queues=validateQueues(parts,levels,currentLevel,billed);
     return { config, queues, enabledModules:[...enabledIds], emptyEntityExtras, global, levels, currentLevel: parts[currentLevel], presentation, mapClip:mapTty?.viewport, displayedPower:power?.current };
 }
 

@@ -1601,9 +1601,35 @@ for (const [configured, saved, shown] of [
         secondGlobal.entities.objects[secondId].id=secondId;
         const batch=secondGlobal.ordering.billObjects;
         batch.push(secondId);
+        // A bill object without its directory entry and matching bill used to
+        // survive validation until the engine tried to link the level.
+        const unlisted=structuredClone(twoLevels);
+        unlisted.game.parts.global.ordering.billObjects.pop();
+        delete unlisted.game.parts['level:2'].entities.monsters[other.id].extra.shopkeeper.bill;
+        assert.throws(()=>validateLivesnap(unlisted),/shop bill/);
+        const orphan=structuredClone(twoLevels);
+        delete orphan.game.parts['level:2'].entities.monsters[other.id].statuses.shopkeeper;
+        assert.throws(()=>validateLivesnap(orphan),/shop bill/);
+        // The billed container and its contents travel with the inactive shopkeeper.
+        const item='object:'+secondGlobal.identity.nextEntity, objects=secondGlobal.entities.objects;
+        secondGlobal.identity.nextLightSource=secondGlobal.identity.nextEntity=String(Number(secondGlobal.identity.nextEntity)+1);
+        const template=base.game.parts.global.entities.objects['object:51'];
+        objects[secondId]={...template,id:secondId,type:'sack',inventoryLetter:'',
+            placement:objects[secondId].placement,contents:[item]};
+        objects[item]={...template,id:item,inventoryLetter:'',
+            placement:{kind:'contained',container:{$ref:'#/entities/objects/'+secondId}}};
+        const groups=validateLivesnap(twoLevels).queues;
+        assert.deepEqual(groups.get('level:2').billRecords[item],objects[item]);
+        assert.ok(!groups.get(level).billRecords[item]);
         const ordered=await importLivesnap(twoLevels);
-        try{assert.deepEqual((await ordered.session.exportLivesnap()).game.parts.global.ordering.billObjects,batch);}
-        finally{await ordered.session.close();}
+        try{
+            for(const keys of ['', '\x12', '\x1a', '#redo\n']){
+                for(const key of keys)await ordered.session.step(key);
+                const saved=(await ordered.session.exportLivesnap()).game.parts.global;
+                assert.deepEqual(saved.ordering.billObjects,batch);
+                for(const key of [...batch,item])assert.deepEqual(saved.entities.objects[key],objects[key]);
+            }
+        }finally{await ordered.session.close();}
         for (const index of [0,1]) {
             batch.splice(index,0,batch[index]);
             await assert.rejects(importLivesnap(twoLevels),/repeated shop bill object/);
