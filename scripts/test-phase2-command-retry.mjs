@@ -1,3 +1,4 @@
+import {transferMap} from '../js/nethack/livesnap-level.js';
 // Verify the Lua and file state restored alongside a private command checkpoint.
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
@@ -99,6 +100,42 @@ assert.equal(env.globals.iflags.in_lua,1,'opening pager follows the first themed
     assert.ok(restore());
     assert.ok(memory.available.every(r=>r.address+r.capacity<=base || r.address>=base+capacity),
         'Undo must keep the command literal arena allocated');
+}
+// Checkpoint spans may start at zero or use subarrays of older pages.
+{
+    const {memory}=env, buffer=globalThis.Buffer;
+    const at=memory.HEAPU8.length-1024;
+    try {
+        for (const api of [buffer,undefined]) {
+            globalThis.Buffer=api;
+            for (const start of [0,at]) {
+                const page=new Uint8Array(1026).subarray(1,1025);
+                page.set(memory.HEAPU8.subarray(start,start+page.length));
+                assert.ok(memory.matches(start,page));
+                for (const i of [0,page.length-1]) {
+                    page[i]^=1;
+                    assert.equal(memory.matches(start,page),false);
+                    page[i]^=1;
+                }
+            }
+        }
+    } finally { globalThis.Buffer=buffer; }
+}
+// Both arrays participate in a map cache hit, including their last cells.
+{
+    const restore=captureCommand(program), {level,lastseentyp}=env.globals.svl;
+    const initial=transferMap(env), tile=level.locations[79][20];
+    assert.equal(transferMap(env),initial);
+    tile.seenv^=1;
+    const terrain=transferMap(env);
+    assert.notEqual(terrain,initial);
+    assert.equal(terrain.columns.seenDirections.at(-1),tile.seenv);
+    lastseentyp[79][20]=lastseentyp[79][20]===1?0:1;
+    const changed=transferMap(env);
+    assert.notEqual(changed,terrain);
+    assert.notEqual(changed.memory.lastSeenTerrain?.at(-1),terrain.memory.lastSeenTerrain?.at(-1));
+    assert.ok(restore());
+    assert.deepEqual(transferMap(env),initial);
 }
 // A failed private replay must not partially restore the view or its light list.
 {

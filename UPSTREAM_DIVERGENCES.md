@@ -1,5 +1,13 @@
 ## Active Phase II profile and validation
 
+### Reuse unchanged terrain when Undo captures a portable game
+
+The December 22 19:38 UTC public grade still covers 823efb48 at 92.51 with 44/64 Undo and 144/161 LiveSnap. The earlier 29cacae6 scored 92.91 with 50/64 Undo. The public breakdown cannot identify the individual failures. The local scorer against 87baf07 measured 709,150 weighted bytes, 70 fewer than 04bbb68f, still 447,006 above full credit.
+
+This workspace adapts the cache from 36ae9571 to the current map converter. js/nethack/livesnap-level.js owns transferMap and its weak cache. All three import sites in js/nethack/livesnap-import.js use this shared routine. Private immutable input maps still restore both native arrays on a hit. Each live environment retains one additional converted map with copies of its terrain and last-seen bytes. An export can reuse it only if both arrays match at their current addresses. This relies on scalar map fields and session-private documents. Public callers receive separately parsed objects. js/c-runtime/heap.js supplies CMemory.matches for valid saved ranges, using the existing Node Buffer comparison with a byte loop fallback. js/nethack/command-checkpoint.js uses it for heap spans. No save schema, game option, recorder, C source, dependency or build changes.
+
+scripts/test-phase2-command-retry.mjs checks both ends of offset spans with and without Buffer, changes in the last cell of each native array and Undo restoration. This suite, Undo options, the metadata inventory and all four example segments passed. Local Node 25.6 tests matched 04bbb68f on 360 map reads across 90 edit and restore sequences, 770 travel observations and 256 saves. Base and Quendor also passed 280-command history checks. Two runs per revision with 60 redraws and exports per game matched full output digests despite deliberate edits to public maps. Median export CPU time went from 11.9–14.2 to 9.5–9.9 ms on Base and from 14.7–15.1 to 12.4–13.0 ms on Quendor under concurrent load. These are local measurements only. Twelve Base traces from the inherited contest-patched Darwin recorder f08b2abe3 (pristine reference 16ff591) matched all 900 inputs on each pass with 84 reloads or 322 history probes.
+
 ### Export nested containers and restore detached stashes without exhausting the stack
 
 The December 22 result at 19:38 UTC grades 823efb48 at 92.51/100, including 44/64 Undo and 144/161 LiveSnap. That trails 29cacae6 at 92.91 with 50/64 Undo. The published totals do not identify the failing cases. This change addresses a separate reproducible crash. The local delta against 87baf07 is 709,220 weighted bytes, down 190 from 809c3541 and still 447,076 over full credit.

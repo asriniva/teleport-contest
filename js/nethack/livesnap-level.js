@@ -109,12 +109,24 @@ export function writeSavedTerrain(state){
 
 const unexplored=glyphRecord(-1),unexploredNumber=glyphNumber(unexplored);
 
-// Supply a wire map to restore it. Without one, export the native cells.
-export function transferMap(level,seen,map) {
+// Immutable session inputs share packed arrays. Each game keeps only its last export.
+const packedMaps=new WeakMap();
+export function transferMap(env,map) {
     const width=80,height=21,count=width*height;
-    const {columns,memory}=map??{columns:{},memory:{}};
+    const {level:{locations:tiles},lastseentyp:seen}=env.globals.svl;
+    const heap=env.memory, a=tiles.address, b=seen.address;
+    const packed=packedMaps.get(map??env);
+    if(packed){
+        if(map){
+            heap.HEAPU8.set(packed.tiles,a);
+            heap.HEAPU8.set(packed.seen,b);
+            return;
+        }
+        if(heap.matches(a,packed.tiles)&&heap.matches(b,packed.seen))return packed.wire;
+    }
+    const wire=map??{width,height,cellOrder:'row-major-yx',columns:{},memory:{}};
+    const {columns,memory}=wire;
     const keys=map&&Object.keys(columns).filter(key=>terrainFields.has(key));
-    const tiles=level.locations;
     let i=0;
     const val=(key,zero)=>columns[key]?.[i]??zero;
     function column(key,value,zero,group=columns){
@@ -158,7 +170,9 @@ export function transferMap(level,seen,map) {
         const glyph=memory.rememberedGlyph?.[i];
         tile.glyph=glyph==null?unexploredNumber:glyphNumber(glyph);
     }
-    if(!map)return {width,height,cellOrder:'row-major-yx',columns,memory};
+    const copy=(at,size=1)=>heap.HEAPU8.slice(at,at+count*size);
+    packedMaps.set(map??env,{wire,tiles:copy(a,env.ctypes.size('struct rm')),seen:copy(b)});
+    return wire;
 }
 
 const levelFields=`fountainCount:nfountains sinkCount:nsinks temperature stasisUntilMove:$stasis_until
@@ -375,7 +389,7 @@ export function transferFeatures(env,wire,actors){
 }
 
 export function readCurrentLevel(env, ruleset, identity, inactive = false) {
-    const G=env.globals, locations=G.svl;
+    const G=env.globals;
     const {levelId}=identity,extensions=readMapDescriptions(env,levelId)??{};
     const wire={levelId,flags:{},entities:{},ordering:{},extensions};
     readRegions(env,wire.entities,wire.ordering,inactive);
@@ -391,5 +405,5 @@ export function readCurrentLevel(env, ruleset, identity, inactive = false) {
     }
     return {...wire,...waterLevel&&{waterLevel},format:'nethack-livesnap-level-1',schemaVersion:1,ruleset,identity,partId:levelId,
         lastActiveMove:String(G.svm.moves),regionAllocationCapacity:inactive?G.svn.n_regions:G.gm.max_regions,
-        arrival,map:transferMap(locations.level,locations.lastseentyp),specialState:{kind:'none',data:{}}};
+        arrival,map:transferMap(env),specialState:{kind:'none',data:{}}};
 }

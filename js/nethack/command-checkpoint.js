@@ -5,17 +5,11 @@ import { captureWishHistory } from './zap.js';
 import { captureMapDescriptions } from './map-descriptions.js';
 
 // Keep untouched spans together. Bisect changed spans at 1 KiB boundaries.
-function captureHeapRange(heap, start, end, previous) {
+function captureHeapRange(memory, start, end, previous) {
     const pages = [];
-    function same(page) {
-        if (typeof Buffer !== 'undefined')
-            return !Buffer.prototype.compare.call(heap, page, 0, page.length, start, start + page.length);
-        for (let i = 0; i < page.length; i++) if (heap[start + i] !== page[i]) return false;
-        return true;
-    }
     function capture(page) {
-        if (same(page)) pages.push(page);
-        else if (page.length <= 1024) pages.push(heap.slice(start, start + page.length));
+        if (memory.matches(start,page)) pages.push(page);
+        else if (page.length <= 1024) pages.push(memory.HEAPU8.slice(start, start + page.length));
         else {
             const mid = Math.ceil(page.length / 2048) * 1024;
             capture(page.subarray(0, mid));
@@ -27,7 +21,7 @@ function captureHeapRange(heap, start, end, previous) {
     // The arena stays fixed. Only a restore can shrink memory.end, and it
     // reinstates the corresponding pages at the same time.
     previous?.forEach(capture);
-    if (start < end) pages.push(heap.slice(start, end));
+    if (start < end) pages.push(memory.HEAPU8.slice(start, end));
     return pages;
 }
 
@@ -105,9 +99,9 @@ export function captureCommand(program) {
     );
     const arena = env.transport.commandLiteralArena();
     const overflow = arena.overflow, end = memory.end, tail = arena.base + arena.capacity;
-    const last = memory.commandPages, heap = memory.HEAPU8;
-    const before = captureHeapRange(heap, 0, arena.base, last?.before);
-    const after = captureHeapRange(heap, tail, end, last?.after);
+    const last = memory.commandPages;
+    const before = captureHeapRange(memory, 0, arena.base, last?.before);
+    const after = captureHeapRange(memory, tail, end, last?.after);
     const previous = memory.commandAllocationChanges;
     const { live } = previous && !previous.added.size && !previous.resized.size
         ? previous : trackAllocations(memory);
