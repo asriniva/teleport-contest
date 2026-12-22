@@ -1,7 +1,7 @@
 import { readMapDescriptions } from './map-descriptions.js';
 import { readBubbles } from './livesnap-bubbles.js';
 import { rect, readRegions } from './livesnap-regions.js';
-import { roomIndex, refId, writeList, writeCString, snap, engravingTypes, defs, scalars, coord, invalid, portableText, textSpelling, encodeNativeText, enums, enumIndex, enumKey, transferLevel, nativeLevel } from './livesnap-state.js';
+import { roomIndex, refId, transferList, writeCString, snap, engravingTypes, defs, scalars, coord, invalid, portableText, textSpelling, encodeNativeText, enums, enumIndex, enumKey, transferLevel, nativeLevel } from './livesnap-state.js';
 import { glyphRecord, glyphNumber } from './livesnap-glyph.js';
 
 const visibleTextKeys = ['actualText','rememberedText','pristineText'];
@@ -211,17 +211,6 @@ function transferDoors(env,doors) {
 const dest=c=>({area:rect(c),exclusionArea:rect(c,'n')});
 
 const exclusionTypes=defs.exclusionZone.properties.type.enum;
-
-// Native lists and wire arrays both start at the head. Use the wire index
-// even on reverse allocation so byte overrides stay attached to their row.
-function transferList(env,writing,owner,field,type,rows,key,transfer){
-    if(writing)owner[field]=writeList(env.views,type,rows[key],transfer);
-    else for(let p=owner[field];p;p=p.next){
-        const entries=rows[key]??=[], row={};
-        transfer(p,row,entries.length);
-        entries.push(row);
-    }
-}
 
 export function transferCemetery(env,writing,owner,field,rows,key,extensions,id){
     transferList(env,writing,owner,field,'struct cemetery',rows,key,(p,row,i)=>{

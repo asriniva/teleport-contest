@@ -321,3 +321,14 @@ export function writeList(views, type, rows, fill, link='next') {
     }
     return head;
 }
+
+// Native lists and wire arrays both start at the head. Use the wire index
+// even on reverse allocation so byte overrides stay attached to their row.
+export function transferList(env,writing,owner,field,type,rows,key,transfer,link='next'){
+    if(writing)owner[field]=writeList(env.views,type,rows[key],transfer,link);
+    else for(let p=owner[field];p;p=p[link]){
+        const entries=rows[key]??=[], row={};
+        transfer(p,row,entries.length);
+        entries.push(row);
+    }
+}
