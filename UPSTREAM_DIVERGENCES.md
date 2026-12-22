@@ -1,5 +1,17 @@
 ## Active Phase II profile and validation
 
+### Release retired Undo checkpoints and clean up failed launches
+
+The results generated 2026-12-22 at 14:11 UTC still grade 09526dd1 at 81.62 correctness and 39.00 delta. Since b4f24c39 at 91.30, Undo dropped from 42 to 31 of 64 and LiveSnap from 144 to 140 of 161. These totals do not identify the failed sessions or show the effect of this change.
+
+Workspace phase2-adapter.mjs now tracks games that own resizable heaps. At disposal it shrinks the buffer and drops the page cache, allocation changes and live block index even if the game has already been replaced. A command boundary now releases unrelated games even with an alternate game parked. Active play can still retain the selected runtime, alternate, provisional Redo and pending module restore. Tracking owners can keep more JS state alive until the next disposal pass. Fixed buffers still rely on garbage collection. Normal close publishes storage before releasing all tracked heaps. An error from the first advance now releases tracked heaps without writing storage and rethrows the launch error. This does not cover a failure inside launch before a game is returned. No changes to C, dependencies, build, defaults, history limits, terminal behavior, recording or public save format.
+
+In local instrumentation across five travel branches per game, 13 retired runtimes in bbb32cb1 still referenced 20,469,648 bytes of command pages and 125,455 live allocation entries in total at disposal. With the new cleanup, the counts were zero. All ten exported saves matched and 31 checks found protected heaps intact. These are sums at disposal, not peak memory. The extension relaunch probe accounted for 49 of 53 runtimes before handling failed launches, then 53 of 53 with zero command pages or live blocks remaining. scripts/test-phase2-extension-relaunch.mjs now rejects any storage write when the module required by a native save is missing or changed, then reopens that save with the correct module.
+
+In alternating local Darwin Node 25.6 trials with a 768 MiB V8 old-space limit, the travel benchmark completed all 24 branches on each run. Peak RSS for Base went from 992 and 1,009 MiB to 982 and 987 MiB. Quendor went from 1,028 and 1,016 MiB to 1,008 and 1,006 MiB. These comparisons used the disposal change before the launch error handling and final close adjustment. No guarantee of Linux judge memory headroom or private score improvement.
+
+The full Undo, LiveSnap and terrain suites passed on the disposal change, as did 28 fresh loads, 65 repeat branches and two 250-move history probes. After adding launch rejection handling, the relaunch, command retry, Undo options and worked example tests passed. Both final travel runs passed with peak RSS of 1,002 MiB for Base and 1,008 MiB for Quendor under concurrent load. Against prior JS controls, 770 observations and 256 exports matched. All 9,999 observations from 24 recordings with 48 JS imports matched on screen, cursor, ordered RNG and animation. These use the inherited contest-patched Darwin recorder f08b2abe3, distinct from pristine 16ff591, and exclude the previously reported Darwin versus Linux version-screen difference.
+
 ### Precompute terrain field lists and exercise Undo through level travel
 
 The public results generated 2026-12-22 at 14:11 UTC still grade 09526dd1 at 81.62 correctness and 39.00 delta. Compared with b4f24c39 at 91.30, Undo dropped from 42 to 31 of 64 and LiveSnap from 144 to 140 of 161. Private failures and the effect of this revision remain unknown.
