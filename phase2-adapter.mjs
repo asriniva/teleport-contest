@@ -267,10 +267,10 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     function retainedSize(points) {
         let size = 0;
         const seen = new Set();
-        for (const point of points) {
-            size += point.size;
-            for (const part of point.shared.values()) {
-                if (seen.has(part)) size -= part.json.length;
+        for (const {size:cost, shared, disk} of points) {
+            size += cost;
+            for (const part of [disk, ...shared.values()]) {
+                if (part && seen.has(part)) size -= (part.json ?? part).length;
                 else seen.add(part);
             }
         }
@@ -361,13 +361,17 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             // Portable saves omit host files. Keep the persistent game files alongside the record.
             if (env.changedExternalFile) return;
             const optionsFile = env.changedOptionsFile && env.filesystem.checkpointFile(env.changedOptionsFile);
-            const disk = tip.files ?? snapshotFiles();
+            // Keep one copy even when a relaunch recreated the same persistent files.
+            const image = tip.files ?? snapshotFiles();
+            const disk = replays.find(p => p.disk === image)?.disk ?? image;
             // The public copy was parsed from this private, immutable boundary.
             const snapshot = exporting ?? exportsByTip.get(tip) ?? capturePoint(tip);
             const keyBindings = undoKeyBindings(env), visualState = undoVisualState(env);
             // Each tracked binding retains a key, two command addresses, its layout and JS entry storage.
-            const bindingSize = keyBindings.bindings.length + 16 + 96 * keyBindings.changes.length;
-            const booleanOptions = env.booleanOptionValues(), size = snapshot.size + disk.length + (optionsFile?.bytes.length ?? 0) + bindingSize + visualState.byteLength + booleanOptions.length;
+            const booleanOptions = env.booleanOptionValues();
+            const size = snapshot.size + disk.length + (optionsFile?.bytes.length ?? 0)
+                + keyBindings.bindings.length + 16 + 96 * keyBindings.changes.length
+                + visualState.byteLength + booleanOptions.length;
             if (size > exportBudget) return;
             if (snapshot.text.includes('\uFFFD')) {
                 // Strip byte-preserving history, staged messages and module text from this temporary parse.
