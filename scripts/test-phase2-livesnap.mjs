@@ -105,6 +105,29 @@ for (const loss of ['used','sold','migrated']) {
         assert.equal(replay[kind]({...doc,[key]:copy[key]}),false);
     }
 }
+// The hero uses int deltas, but queued directions use signed bytes.
+{
+    const record=structuredClone(base), {global}=record.game.parts;
+    const entries=global.commandContext.repeatCommand=[
+        {kind:'key',character:'ÿ'}, {kind:'integer',value:-2147483648},
+        {kind:'direction',direction:{dx:-128,dy:127,dz:0}}, {kind:'user input'},
+        {kind:'integer',value:2147483647}, {kind:'command',command:'name'}
+    ];
+    const {session}=await importLivesnap(record);
+    try {
+        assert.deepEqual((await session.exportLivesnap()).game.parts.global.commandContext.repeatCommand,entries);
+    } finally { await session.close(); }
+    global.hero.direction.dx=128;
+    validateLivesnap(record);
+    for (const [target,key,bad] of [[entries[0],'character','😀'],[entries[1],'value',-2147483649],
+        [entries[2].direction,'dy',128],[entries[2].direction,'dz',-129],[global.hero.direction,'dx',2147483648]]) {
+        const old=target[key];
+        target[key]=bad;
+        assert.equal(documentChecks(global).globalDocument(global),false,key);
+        assert.throws(()=>validateLivesnap(record));
+        target[key]=old;
+    }
+}
 // Message turns are nullable signed longs. The timer sequence is unsigned.
 {
     const record = structuredClone(base);

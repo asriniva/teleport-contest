@@ -15,13 +15,12 @@ import { ttyValue, blankCell, initialThreeLineClip, transferDisplayFlags, writeP
 import { menuToggles, writeCrashOptions, wizardOptionFields, writeOptions, mapOptionFields } from './livesnap-options.js';
 import { writeContext } from './livesnap-context.js';
 import { transferPlayer, transferWorld } from './livesnap-world.js';
-import { check, range, documentChecks, validateReferences } from './livesnap-validation.js';
+import { check, range, int32, documentChecks, validateReferences } from './livesnap-validation.js';
 import { installQueues, validateQueues } from './livesnap-queues.js';
 import { writeEntities } from './livesnap-entities.js';
 
 // Validate the portable envelope before allocating a game or opening a file.
 const own = Object.hasOwn;
-const int32 = n => range(n,-2147483648,2147483647);
 export function validateLivesnap(record, config = record?.config, {ownedLevels = false, replay = false} = {}) {
     check(closed(record, ['format', 'config', 'settings', 'game']) &&
         record.format === 'mazes-phase2-session-3', 'session envelope');
@@ -234,11 +233,6 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
     const {startingPet, startingPetSpecies, tipsShown} = commandContext;
     check((startingPet == null) === (startingPetSpecies == null), 'incomplete starting pet');
     check((BigInt(tipsShown) & ~BigInt(ruleset.bitsets.tipsShown.allowedMask)) === 0n, 'unknown tutorial tip bits');
-    for (const entry of commandContext.repeatCommand ?? []) {
-        if (entry.kind === 'key') check(entry.character.codePointAt(0) <= 255, 'repeat command key');
-        if (entry.kind === 'integer') check(int32(entry.value), 'repeat command integer');
-        if (entry.kind === 'direction') check(Object.values(entry.direction).every(n => range(n,-128,127)), 'repeat command direction');
-    }
     const billed=validateReferences(manifest,parts);
     const emptyEntityExtras=global.extensions?.[snap.emptyExtras]?.entities;
     const queues=validateQueues(parts,levels,currentLevel,billed);

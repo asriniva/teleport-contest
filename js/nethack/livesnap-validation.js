@@ -11,6 +11,7 @@ import { closed, isObject as object } from './extension-loader.js';
 
 const own = Object.hasOwn;
 export const range = (n,min,max) => Number.isInteger(n) && n >= min && n <= max;
+export const int32 = n => range(n,-2147483648,2147483647);
 const coordxy = n => range(n,-32768,32767);
 export function check(test, message) {
     if (!test) throw new TypeError('Invalid Livesnap: ' + message);
@@ -159,12 +160,19 @@ function compile(replay, additions = {}) {
     }
     function property(node,key,field) {
         const test=validator(field);
+        // Hero deltas are ints. CMDQ stores signed bytes for directions and keys.
+        if(node===defs.direction3)return int32;
+        if(defs.repeatCommandEntry.oneOf.includes(node)){
+            if(key==='character')return v=>test(v) && v.codePointAt(0)<=255;
+            if(key==='value')return int32;
+            if(key==='direction')return v=>test(v) && Object.values(v).every(n=>range(n,-128,127));
+        }
         // In v1 the three gameplay int64 strings are unsigned flag words.
         // The tty clamps history capacity when it creates the message window.
         if(node===defs.gameplayFlags){
             if(field.$ref==='#/$defs/int64')return v=>test(v) && range(Number(v),0,0xffffffff);
             if(key==='messageHistoryLimit')return v=>range(v,20,128);
-            if(field.type==='integer')return v=>test(v) && (v|0)===v;
+            if(field.type==='integer')return int32;
         }
         // All v1 coordinate arrays (tracks, doors and worm segments) use
         // signed coordxy, including the off-map points of detached worms.
@@ -176,7 +184,7 @@ function compile(replay, additions = {}) {
         const turn=key.endsWith('Move') && field.$ref==='#/$defs/int64' && key!=='monsterAlignmentCacheMove';
         const label=turnLabels[key] ?? (count || turn ? key : null);
         if(!label || node===defs.manifestSummary || node===defs.levelSummary)return test;
-        const fits=count ? (key==='wizardCount' ? n=>n>>>0===n : n=>(n|0)===n)
+        const fits=count ? (key==='wizardCount' ? n=>n>>>0===n : int32)
             : v=>v==null || v.length<19 || signed64(v);
         return value=>test(value) && (fits(value) || invalid(label+' outside native range'));
     }

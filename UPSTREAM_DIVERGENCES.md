@@ -1,5 +1,15 @@
 ## Active Phase II profile and validation
 
+### Validate repeat entries with the LiveSnap document
+
+The public results generated 2026-12-22 at 14:11 UTC still grade 09526dd1 at 81.62 correctness and 39.00 delta. Compared with b4f24c39 at 91.30, Undo fell from 42 to 31 of 64 and LiveSnap from 144 to 140 of 161. No public result for this revision was available during verification.
+
+In this workspace js/nethack/livesnap-validation.js compiles the native limits for repeat entries alongside the v1 schema. The hero direction uses signed int components from include/you.h. The queued direction uses signed bytes from include/hack.h. A queued key holds one byte and a queued integer uses the signed int range. The existing int32 check moved here from js/nethack/livesnap-import.js and now also checks gameplay integer options and signed counts. The import path no longer walks the queue a second time. Out-of-range entries now fail document validation with a schema error. Hero direction overflow previously passed preflight until the native field write. Named command resolution still requires the live command table. No change to wire representation, runtime defaults, recording, terminal transport, C sources, build or dependencies.
+
+scripts/test-phase2-livesnap.mjs round-trips all five entry types and checks out-of-range data before launch. In a separate 116-case Base and Quendor probe, 9c9439c1 accepted 32 out-of-range examples at the document layer, including 12 hero direction examples that also passed preflight. This revision matched the native limits in all cases in both public and replay validators. The inherited contest-patched Darwin C recorder f08b2abe3, distinct from pristine 16ff591, supplied 12 new Ctrl-A traces and 41 prior recordings. All 18,136 screen, cursor, RNG and animation comparisons matched through 106 JS imports. A separate pass checked 65 repeat branches against those new traces, including Undo, Redo, conduct and discarded moves.
+
+The Undo, options rollback and LiveSnap suites and all four worked segments passed. Base and Quendor matched 9c9439c1 across 770 observations and 256 exports. All 28 fresh reloads matched screens and exports. With 250 retained moves, both games restored the expected boundary after 300 moves, counted Undo and Redo, and a new branch.
+
 ### Reuse the command checkpoint when dismissing the map tip
 
 The public results generated 2026-12-22 at 14:11 UTC grade 09526dd1 at 81.62 correctness and 39.00 delta. Compared with b4f24c39 at 91.30, Undo dropped from 42 to 31 of 64 and LiveSnap from 144 to 140 of 161. The totals do not identify the affected inputs or establish a score for this revision.
