@@ -109,12 +109,26 @@ export function writeSavedTerrain(state){
 
 const unexplored=glyphRecord(-1),unexploredNumber=glyphNumber(unexplored);
 
-// Supply a wire map to restore it. Without one, export the native cells.
-export function transferMap(level,seen,map) {
+// Session-owned maps are immutable. The two scalar arrays determine all wire columns.
+// Cache imports by private document and just the latest export by environment.
+const packedMaps=new WeakMap();
+export function transferMap(env,map) {
     const width=80,height=21,count=width*height;
-    const {columns,memory}=map??{columns:{},memory:{}};
+    const {level:{locations:tiles},lastseentyp:seen}=env.globals.svl;
+    const bytes=({address},size=1)=>env.memory.HEAPU8.subarray(address,address+count*size);
+    const cells=bytes(tiles,env.ctypes.size('struct rm')), trail=bytes(seen);
+    const packed=packedMaps.get(map??env);
+    if(packed){
+        if(map){
+            cells.set(packed.cells);
+            trail.set(packed.trail);
+            return;
+        }
+        if(equal(cells,packed.cells) && equal(trail,packed.trail))return packed.map;
+    }
+    const wire=map??{width,height,cellOrder:'row-major-yx',columns:{},memory:{}};
+    const {columns,memory}=wire;
     const keys=map&&Object.keys(columns).filter(key=>terrainFields.has(key));
-    const tiles=level.locations;
     let i=0;
     const val=(key,zero)=>columns[key]?.[i]??zero;
     function column(key,value,zero,group=columns){
@@ -143,7 +157,8 @@ export function transferMap(level,seen,map) {
         }
         tile.typ=typ;
         const orientation=val('orientation'),blessed=val('fountainBlessed'),disturbed=val('graveDisturbed');
-        if((!orientation&&oriented)||(orientation&&special)||(orientation==='vertical'&&!oriented)
+        // Horizontal can also be a retained hint on non-oriented terrain.
+        if((orientation==='horizontal' ? special : !!orientation!==oriented)
             ||(blessed&&typ!==28)||(disturbed&&typ!==31))invalid('terrain orientation');
         tile.horizontal=orientation==='horizontal'||blessed||disturbed?1:0;
         tile.flags=writeTerrainFlags(typ,val,keys);
@@ -158,7 +173,12 @@ export function transferMap(level,seen,map) {
         const glyph=memory.rememberedGlyph?.[i];
         tile.glyph=glyph==null?unexploredNumber:glyphNumber(glyph);
     }
-    if(!map)return {width,height,cellOrder:'row-major-yx',columns,memory};
+    packedMaps.set(map??env,{map:wire,cells:cells.slice(),trail:trail.slice()});
+    return wire;
+}
+function equal(a,b){
+    for(let i=0;i<a.length;i++)if(a[i]!==b[i])return false;
+    return true;
 }
 
 const levelFields=`fountainCount:nfountains sinkCount:nsinks temperature stasisUntilMove:$stasis_until
@@ -376,7 +396,7 @@ export function transferFeatures(env,wire,actors){
 }
 
 export function readCurrentLevel(env, ruleset, identity, inactive = false) {
-    const G=env.globals, locations=G.svl;
+    const G=env.globals;
     const {levelId}=identity,extensions=readMapDescriptions(env,levelId)??{};
     const wire={levelId,flags:{},entities:{},ordering:{},extensions};
     readRegions(env,wire.entities,wire.ordering,inactive);
@@ -392,5 +412,5 @@ export function readCurrentLevel(env, ruleset, identity, inactive = false) {
     }
     return {...wire,...waterLevel&&{waterLevel},format:'nethack-livesnap-level-1',schemaVersion:1,ruleset,identity,partId:levelId,
         lastActiveMove:String(G.svm.moves),regionAllocationCapacity:inactive?G.svn.n_regions:G.gm.max_regions,
-        arrival,map:transferMap(locations.level,locations.lastseentyp),specialState:{kind:'none',data:{}}};
+        arrival,map:transferMap(env),specialState:{kind:'none',data:{}}};
 }

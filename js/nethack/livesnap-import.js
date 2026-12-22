@@ -279,26 +279,11 @@ function initializeRuntime(env, saved) {
     env.invoke('init_sound_disp_gamewindows');
 }
 
-// Session-owned map documents are immutable. Both native arrays contain only scalar fields.
-const packedMaps = new WeakMap();
-function installMap(env, state, map) {
-    const tiles = state.level.locations.address, seen = state.lastseentyp.address;
-    const heap = env.memory.HEAPU8, packed = packedMaps.get(map);
-    if (packed) {
-        heap.set(packed.tiles,tiles);
-        heap.set(packed.seen,seen);
-        return;
-    }
-    transferMap(state.level,state.lastseentyp,map);
-    const count = map.width * map.height;
-    packedMaps.set(map,{tiles:heap.slice(tiles,tiles + count * env.ctypes.size('struct rm')),seen:heap.slice(seen,seen + count)});
-}
-
 function installLevel(env, wire, actors) {
     const G = env.globals;
     writeBubbles(env,wire);
     const deferred = writeRegions(env,wire);
-    installMap(env,G.svl,wire.map);
+    transferMap(env,wire.map);
     transferFeatures(env,wire,actors);
     for (const [target,source] of [[G.svu.updest,wire.arrival.upDestination],[G.svd.dndest,wire.arrival.downDestination]]) {
         rect(target,'',source?.area??{}); rect(target,'n',source?.exclusionArea??{});
@@ -478,7 +463,7 @@ export function installLivesnapCore(program, saved, resumeModuleLoad = false) {
                 for (let y=Math.max(0,r.ly); y<=Math.min(20,r.hy); y++)
                     env.invoke('block_point', x,y);
     }
-    installMap(env,G.svl,currentLevel.map);
+    transferMap(env,currentLevel.map);
     state.something_worth_saving=1;
     state.beyond_savefile_load=1;
     state.in_moveloop=1;
@@ -533,7 +518,7 @@ export function restoreLivesnap(program,saved,record,resumeModuleLoad=false) {
     }
     if (presentation?.drawnGlyphs == null) {
         // A full redraw can remember hallucinated objects and advance display RNG.
-        installMap(env,G.svl,saved.currentLevel.map);
+        transferMap(env,saved.currentLevel.map);
         writeRng(env,global.rng);
     }
     const configured=ext[snap.configOptions];

@@ -8,6 +8,7 @@ import {isaac64_reseed} from '../js/isaac64.js';
 import {captureCommand} from '../js/nethack/command-checkpoint.js';
 import {colornames} from '../js/ported/coloratt.js';
 import {namedMapColor, captureMapDescriptions, forgetMapDescriptions, getMapDescription, setMapDescription} from '../js/nethack/map-descriptions.js';
+import {transferMap} from '../js/nethack/livesnap-level.js';
 import {exportLivesnap} from '../js/nethack/livesnap-export.js';
 import {restoreLivesnap,validateLivesnap} from '../js/nethack/livesnap-import.js';
 import {readHistory} from '../js/nethack/livesnap-presentation.js';
@@ -80,6 +81,22 @@ restoreLivesnap(program,validateLivesnap(record),record);
 const env = program.environment, L = Number(env.globals.gl.luacore);
 assert.ok(env.globals.gl.luathemes[0]);
 assert.equal(env.globals.iflags.in_lua,1,'opening pager follows the first themed level');
+// Both arrays participate in a map cache hit, including their last cells.
+{
+    const restore=captureCommand(program), {level,lastseentyp}=env.globals.svl;
+    const initial=transferMap(env), tile=level.locations[79][20];
+    assert.equal(transferMap(env),initial);
+    tile.seenv^=1;
+    const terrain=transferMap(env);
+    assert.notEqual(terrain,initial);
+    assert.equal(terrain.columns.seenDirections.at(-1),tile.seenv);
+    lastseentyp[79][20]=lastseentyp[79][20]===1?0:1;
+    const changed=transferMap(env);
+    assert.notEqual(changed,terrain);
+    assert.notEqual(changed.memory.lastSeenTerrain?.at(-1),terrain.memory.lastSeenTerrain?.at(-1));
+    assert.ok(restore());
+    assert.deepEqual(transferMap(env),initial);
+}
 {
     const noPager=structuredClone(record);
     delete noPager.game.parts.global.scriptState.data.questTextLoaded;
