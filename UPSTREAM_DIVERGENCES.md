@@ -1,5 +1,15 @@
 ## Active Phase II profile and validation
 
+### Resolve flat native record arrays on demand during LiveSnap restores
+
+In this workspace js/nethack/native/record-views.js now uses the existing indexed proxy for short flat arrays of records as well as large ones. Only nested arrays of up to 80 entries retain fixed accessors and cached subarrays. Direct indexing, iteration, assignment, bounds, extension capacity and late field providers still use the native views. Short flat arrays no longer expose numeric own properties to reflection. scripts/test-native-record-views.mjs checks this before and after access alongside row identity and updates. The complete run passed 46,087 counted checks across 396 types.
+
+Local counters for import, two searches, redraw, Undo, Redo and export showed indexed accessor pairs falling from 2,514 to 346 for Base and from 2,558 to 346 for Quendor. A sampled Quendor restore attributed 757 KiB to array view setup, previously 1,196 KiB. Paired 600-redraw tests showed no consistent peak RSS reduction. Four 250-move rounds after 1,000 redraws matched 53366129 observation hash prefixes on both games. Timed counted restores here took 2 to 5 ms. These measurements do not establish private performance credit.
+
+The historical native glyph test required a temporary relocated original-C receipt with 781 source and five artifact hashes verified. Its unchanged stdout assertion fails on the legacy MacOS banner versus Teleport Work-in-progress. With stdout compared separately, the parent and updated JS produced identical bytes and each matched all 38,496 reference glyph cases. Eight traces from the separate inherited contest-patched Darwin recorder at f08b2abe3, distinct from pristine 16ff591, matched 1,627 observations with 40 fresh imports and repeated 31-command Undo and Redo. Another save and restore matched 99 observations, 3,964 RNG calls and 15 animation frames. Full recording equivalence remains unverified.
+
+The full Undo and LiveSnap suites, command retry, extension objects and map, native descriptor and display values, four worked segments and metadata inventory passed. Against 87baf07 the local weighted delta fell from 715,741 to 715,736 bytes. The public result last examined was 84.3672 on 051013f2, down from 92.9062 on 300a7dca. The regression remains unresolved.
+
 ### Validate detached worm coordinates and share LiveSnap entity lookups
 
 In this workspace js/nethack/livesnap-validation.js checks signed coordxy range for the v1 coordinate arrays of worm segments, monster tracks, hero tracks and doors. js/nethack/livesnap-import.js drops the separate door and hero track pass. Off-map tails still retain the cleared x and saved y from remove_worm. The old import silently changed [0,65543] and [-65536,7] to [0,7]. Both fail before native writes now. This check addresses native width, leaving on-map head and occupancy checks separate.
