@@ -4252,6 +4252,16 @@ try {
     assert.equal((await game.exportLivesnap()).game.parts.global.hero.conduct.reserved1,0);
 } finally { await cancelledTutorial.session.close(); }
 const suspended=tutorialRecord.game.parts.global.tutorial.suspension;
+for (const change of [
+    h=>h.polymorph.appearance.descriptionKnown=true,
+    h=>h.equipment.showBashingReminder=true,
+    h=>h.punishment.ball=h.equipment.primaryWeapon,
+    h=>h.punishment.displayOrder=['chain','ball'],
+]) {
+    const record=structuredClone(tutorialRecord);
+    change(record.game.parts.global.tutorial.suspension.hero);
+    assert.throws(()=>validateLivesnap(record), /suspended hero context/);
+}
 for (const changes of [{position:[0,3]}, {position:[80,3]}, {level:tutorialRecord.game.manifest.currentLevel}, {level:'level:2'}]) {
     const record=structuredClone(tutorialRecord);
     Object.assign(record.game.parts.global.tutorial.suspension.hero,changes);

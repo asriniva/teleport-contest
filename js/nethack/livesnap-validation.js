@@ -67,7 +67,15 @@ const weaponBit = maskFor(['primary weapon']), monsterMask = maskFor(monsterAggr
 const equipmentMask = heroMask | monsterMask;
 
 function validateHero(hero, parts, travel) {
-    const {objects} = parts.global.entities;
+    const {global}=parts, suspended=hero!==global.hero;
+    if (suspended) {
+        const level=parts[hero.level], {appearance}=hero.polymorph, {ball,chain,displayOrder}=hero.punishment;
+        if (!level || level.identity.dungeon===global.dungeon.tutorialDungeon || !onMap(hero.position))
+            invalid('suspended hero location');
+        // The backup has no active disguise, bashing reminder or ball and chain slots.
+        if (hero.equipment.showBashingReminder || appearance.kind!=='self' || appearance.descriptionKnown
+            || ball || chain || displayOrder?.length) invalid('suspended hero context');
+    } else if (!onMap(hero.position)) invalid('hero position');
     const {active, stuckTo} = hero.swallowing, steed = hero.riding.steed;
     if ((hero.trap.remainingTurns === 0) !== (hero.trap.kind === 'none')) invalid('hero trap duration');
     if (active && !stuckTo) invalid('missing swallower');
@@ -77,8 +85,8 @@ function validateHero(hero, parts, travel) {
     if (sharedSquare) {
         const [level,id] = sharedSquare.$ref.split('#/entities/monsters/');
         const monster = parts[level]?.entities.monsters?.[id];
-        const travelingSteed = steed && hero !== parts.global.hero;
-        if (level !== (travelingSteed ? parts.global.hero.level : hero.level) || monster?.placement !== 'floor'
+        const travelingSteed = steed && suspended;
+        if (level !== (travelingSteed ? global.hero.level : hero.level) || monster?.placement !== 'floor'
             || (!travelingSteed && !sameJson(monster.position,hero.position)))
             invalid(active ? 'swallower placement' : 'steed placement');
     }
@@ -90,7 +98,7 @@ function validateHero(hero, parts, travel) {
     if (Boolean(pending) !== (hero.destinationLevel != null)) invalid('hero transition destination');
     if (travel ? !onMap(hero.travelTarget) : hero.travelTarget != null) invalid('hero travel target');
     if (Math.abs(hero.corridorTurnBias) > 2) invalid('corridor turn bias');
-    const expected = equipmentFor(hero.inventory,objects);
+    const expected = equipmentFor(hero.inventory,global.entities.objects);
     for (const slot of heroSlots.values())
         if (hero.equipment[slot]?.$ref !== expected[slot]?.$ref) invalid('hero equipment for '+slot);
 }
@@ -349,6 +357,8 @@ export function validateReferences(manifest,parts) {
     const requirements=new Set(),entitiesById=new Map();
     const {global} = parts, {hero, commandContext:context, tutorial} = global;
     const suspension = tutorial?.suspension, suspended = suspension?.hero;
+    const current=parts[manifest.currentLevel];
+    check(!!suspension===(current.identity.dungeon===global.dungeon.tutorialDungeon),'tutorial suspension and current dungeon');
     // Retain the wire order when resolving creditors, independent of level iteration order.
     const bills=global.ordering.billObjects??[], billed=new Map(bills.map(id=>[id,null]));
     if(billed.size!==bills.length)invalid('repeated shop bill object');
@@ -375,15 +385,11 @@ export function validateReferences(manifest,parts) {
     checkFruit(context.currentFruit);
     checkFruit(hero.polymorph.appearance?.fruit);
     checkFruit(suspended?.polymorph.appearance?.fruit);
-    for (const memory of Object.values(global.knowledge.levelOverview ?? {})) validateCemetery(memory.finalRestingPlaces);
+    const overview=global.knowledge.levelOverview ?? {};
+    for (const memory of Object.values(overview)) validateCemetery(memory.finalRestingPlaces);
     validateBoundaryStreams(global.rng.boundaryReseeding);
     validateHero(hero, parts, context.travel);
-    if (suspended) {
-        const level = parts[suspended.level];
-        if (!level || level.identity.dungeon === global.dungeon.tutorialDungeon || !onMap(suspended.position))
-            invalid('suspended hero location');
-        validateHero(suspended, parts, false);
-    }
+    if (suspended) validateHero(suspended, parts, false);
     const punishment = hero.punishment, attached = new Set();
     if (Boolean(punishment.ball) !== Boolean(punishment.chain)) invalid('punishment','Incomplete');
     for (const [slot,type,bit] of [['ball','heavy iron ball',ballBit],['chain','iron chain',chainBit]]) {
@@ -392,17 +398,15 @@ export function validateReferences(manifest,parts) {
         const part = scope || 'global', piece = parts[part]?.entities?.objects?.[id];
         const placement = piece?.placement.kind;
         const validOwner = part === 'global' ? placement === 'free' || (slot === 'ball' && placement === 'hero-inventory')
-            : part === manifest.currentLevel && placement === 'floor' && piece.placement.level === part;
+            : part === current.levelId && placement === 'floor';
         if (!validOwner || piece.type !== type || (BigInt(piece.wornMask) & punishmentMask) !== bit)
             invalid('punishment '+slot);
         attached.add(id);
     }
-    if(!sameJson(punishment.displayOrder??[],punishmentOrder(punishment,parts[manifest.currentLevel].ordering.piles)??[]))
+    if(!sameJson(punishment.displayOrder??[],punishmentOrder(punishment,current.ordering.piles)??[]))
         invalid('punishment display order');
     const target=context.rememberedTravelTarget;
     if(target && !onMap(target))invalid('remembered travel target');
-    if(!onMap(hero.position))invalid('hero position');
-    const overview=global.knowledge.levelOverview ?? {};
     function checkText(key,raw,part) {
         const label=textLabel(key);
         check(object(raw) && Object.keys(raw).length, label);
@@ -466,7 +470,7 @@ export function validateReferences(manifest,parts) {
         const entities=part.entities;
         switch (key) {
         case snap.pendingCloud:
-            return check(part === parts[manifest.currentLevel] && entities?.regions?.[owner.id] === owner
+            return check(part === current && entities?.regions?.[owner.id] === owner
                 && owner.visible && closed(state,['pending']) && state.pending === true, 'pending cloud');
         case snap.absentMonster: {
             const id=state?.monster;
@@ -492,7 +496,7 @@ export function validateReferences(manifest,parts) {
                 invalid('monster name bytes owner');
             return;
         case snap.reflection:
-            if (owner!==parts[manifest.currentLevel] || !global.extensions?.[snap.modules])
+            if (owner!==current || !global.extensions?.[snap.modules])
                 invalid('reflection backing owner');
             return;
         case snap.descriptions:
@@ -558,7 +562,7 @@ export function validateReferences(manifest,parts) {
                 invalid('extended command prompt key');
         } else if (key===snap.trapSetting) {
             const id=state?.object;
-            const tool=global.entities.objects?.[id] ?? parts[manifest.currentLevel].entities.objects?.[id];
+            const tool=global.entities.objects?.[id] ?? current.entities.objects?.[id];
             if (typeof id!=='string' || (tool?.type!=='beartrap' && tool?.type!=='land mine')
                 || !onMap(state.position) || !range(state.remainingTurns,0,14) || typeof state.forceBungle!=='boolean'
                 || Object.keys(state).length!==4)

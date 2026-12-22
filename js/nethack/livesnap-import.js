@@ -385,7 +385,6 @@ export function installLivesnapCore(program, saved, resumeModuleLoad = false) {
     const ext=global.extensions??{},moduleState=ext[snap.modules];
     const ids=saved.enabledModules;
     if (!resumeModuleLoad) {
-        check(Boolean(global.tutorial?.suspension)===(currentLevel.identity.dungeon===global.dungeon.tutorialDungeon),'tutorial suspension and current dungeon');
         initializeRuntime(env,saved);
         installMapDescriptions(env,saved.levels);
         env.livesnapGameId=global.identity.gameId;
