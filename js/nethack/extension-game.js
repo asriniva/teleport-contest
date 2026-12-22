@@ -527,27 +527,43 @@ export function extensionGame(env, scope = {}) {
         return how === 'apply' && ['large box','chest'].includes(spec.like) ? 'box' : false;
     };
     // Bind each action once, then expose its asynchronous interface with optional recording.
-    function asyncActions(owner, namespace, actions) {
+    function apiFor(owner, namespace=owner) {
+        // The string "null" is a valid namespace. An absent one owns no types.
+        namespace ??= '';
+        const actions = {...api, map:{...api.map}, des:{...api.des},
+            monster:{
+                transfer:effect('monsterTransfer').bind(null,owner,namespace),
+                create:async (...args)=>effect('createMonster')(prepareMonster(namespace,...args)),
+                current(id){const m=ownedMonster(namespace,id);return m?{...monster(m),hp:m.mhp,max_hp:m.mhpmax}:null;},
+                inventory(id){return chain(ownedMonster(namespace,id)?.minvent,'nobj').map(object);},
+            },
+            passage,
+            consume:effect('consume'),
+            createObject:effect('createObject').bind(null,namespace),
+            setLock:effect('setLock').bind(null,namespace),
+            transfer:effect('transfer').bind(null,owner),
+            sendObject:effect('sendObject').bind(null,owner),
+            markPrize:id=>effect('markPrize')(owner,id)
+        };
         for (const [name, op] of Object.entries(monsterEffects))
             actions.monster[name] = effect(op).bind(null,namespace);
-        actions.map = {...actions.map};
-        actions.des = {...actions.des};
         for (const method of recordedAsyncActions) {
-            const name = method.split('.').at(-1);
-            const target = method === name ? actions : actions[method.split('.')[0]];
-            const createsEntity = method === 'monster.create' || method === 'createObject';
+            const [group, member] = method.split('.');
+            const target = member ? actions[group] : actions, name = member ?? group;
+            const creates = method === 'monster.create' || method === 'createObject';
+            const waits = creates || ['yn','pline','passage','hurtle'].includes(name);
             const run = target[name];
             if (!history && method === 'monster.create') continue; // Already async.
             target[name] = async (...args) => {
                 if (!history) return run(...args);
                 const callback = history.recording;
                 let result = run(...args);
-                if ((name === 'yn' || name === 'pline' || name === 'passage' || createsEntity || name === 'hurtle') && result instanceof Promise) {
-                    if (callback && createsEntity) args = structuredClone(args);
+                if (waits && result instanceof Promise) {
+                    if (callback && creates) args = structuredClone(args);
                     result = await result;
                     if (!callback || history.recording !== callback) return result;
                 }
-                if (createsEntity || typeof result === 'boolean' || result === undefined || name === 'yn' && typeof result === 'string')
+                if (creates || typeof result === 'boolean' || result === undefined || name === 'yn' && typeof result === 'string')
                     history.host(owner, method, args, result);
                 else history.discard();
                 return result;
@@ -555,22 +571,6 @@ export function extensionGame(env, scope = {}) {
         }
         return actions;
     }
-    const actionsFor = (owner, namespace) => asyncActions(owner, namespace, {...api,
-        monster:{
-            transfer:effect('monsterTransfer').bind(null,owner,namespace),
-            create:async (...args)=>effect('createMonster')(prepareMonster(namespace,...args)),
-            current(id){const m=ownedMonster(namespace,id);return m?{...monster(m),hp:m.mhp,max_hp:m.mhpmax}:null;},
-            inventory(id){return chain(ownedMonster(namespace,id)?.minvent,'nobj').map(object);},
-        },
-        passage,
-        consume:effect('consume'),
-        createObject:effect('createObject').bind(null,namespace),
-        setLock:effect('setLock').bind(null,namespace),
-        transfer:effect('transfer').bind(null,owner),
-        sendObject:effect('sendObject').bind(null,owner),
-        markPrize:id=>effect('markPrize')(owner,id)});
-    // The string "null" is a valid content namespace; an absent namespace owns no types.
-    const apiFor = (owner, namespace=owner) => actionsFor(owner, namespace ?? '');
     function recordStateWrite(id, key, value) {
         const journal = journals.at(-1);
         if (!journal) return;

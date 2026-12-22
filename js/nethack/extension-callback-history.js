@@ -46,9 +46,11 @@ function plainArguments(value, depth) {
 }
 
 export function argumentCheck(method) {
-    if (['map.permuteRectangles', 'createObject', 'transfer', 'monster.create', 'des.trap', 'des.map_description'].includes(method))
-        return args => plainArguments(args, method === 'monster.create' ? 4 : 3);
-    return queries.has(method) ? args => args.every(scalar) : null;
+    const check = ['map.permuteRectangles', 'createObject', 'transfer', 'monster.create', 'des.trap', 'des.map_description'].includes(method)
+        ? value => plainArguments(value, method === 'monster.create' ? 3 : 2)
+        : queries.has(method) && scalar;
+    // The rest array belongs to the wrapper. Only top-level arguments may be undefined.
+    return check ? args => args.every(v => v === undefined || check(v)) : null;
 }
 
 const squareArguments = [];
@@ -62,6 +64,8 @@ export function callbackArguments(args, accepts) {
             return squareArguments[y * 80 + x] ??= JSON.stringify(args);
     }
     if (accepts && !accepts(args)) return;
+    // Bare undefined is distinct from null, a missing argument and the string "undefined".
+    if (args.includes(undefined)) return '[' + args.map(v => JSON.stringify(v) ?? 'undefined').join(',') + ']';
     return args.length ? JSON.stringify(args) : '';
 }
 

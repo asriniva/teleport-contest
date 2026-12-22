@@ -12,6 +12,25 @@ import { argumentCheck, canReplayEffect, callbackArguments, callbackPlayback, cr
     assert.equal(key('objects_at', [0,NaN]), undefined);
     assert.equal(key('monster.create', [{id:'cat', peaceful:true}]), '[{"id":"cat","peaceful":true}]');
     assert.equal(key('monster.create', [{id:'cat', x:-0}]), undefined);
+    // Optional positional arguments can be passed explicitly. Preserve their
+    // count and position without admitting undefined fields inside a spec.
+    const variants = [[], [null], [undefined], ['undefined'], [undefined,null], [null,undefined]];
+    assert.equal(new Set(variants.map(args => key('hero',args))).size, variants.length);
+    assert.equal(key('createObject',[{id:'rock',spe:undefined}]), undefined);
+    const optional = createCallbackHistory(), event = {}, replay = callbackPlayback();
+    const spec = {id:'rock'};
+    optional.begin(event,{});
+    optional.host('one','hero',[undefined],{x:4,inventory:[]});
+    optional.host('one','createObject',[spec,undefined,undefined],null);
+    optional.host('one','setLock',[7,'locked',undefined],true);
+    optional.end(event);
+    replay.start(event);
+    assert.equal(replay.consume('one','hero',key('hero',[undefined])).x,4);
+    assert.equal(replay.consume('one','createObject',key('createObject',[spec,undefined,undefined])),null);
+    assert.equal(replay.consume('one','setLock',key('setLock',[7,'locked',undefined])),true);
+    replay.finish();
+    replay.start(event);
+    assert.throws(() => replay.consume('one','hero',key('hero',[null])), /native replay/);
     const plaque = {x:34, y:9, text:'silver marker', color:null, glyph:'!'};
     const method = 'des.map_description';
     assert.equal(key(method, [plaque]), JSON.stringify([plaque]));
