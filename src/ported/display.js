@@ -2425,6 +2425,7 @@ export function flush_screen(cursor_on_u)
         const start = C.display_address_instance_globals_g_gbuf_start(C.gg);
         const stop = C.display_address_instance_globals_g_gbuf_stop(C.gg);
         const nativeFrame = Object.hasOwn(C, "printGlyphFrame");
+        const map = C.mapFrame;
         let background, frameColor, glyphSlot;
         function allocateBackground() {
             background = C.stackAlloc(C.sizes["struct glyphinfo"]);
@@ -2442,7 +2443,7 @@ export function flush_screen(cursor_on_u)
                 let frame;
                 if (nativeFrame) {
                     // TTY displays the frame color. Other ports receive the full background glyph.
-                    frame = C.mapFrameColor === 8 ? 8 : backgroundFrameColor(x, y);
+                    frame = map.arena.Uint32[map.index] === 8 ? 8 : backgroundFrameColor(x, y);
                 } else {
                     get_bkglyph_and_framecolor(x, y, glyphSlot, frameColor);
                     frame = C.display_read_glyphinfo_framecolor(background);

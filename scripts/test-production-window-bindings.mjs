@@ -176,9 +176,10 @@ assert.equal(bindings,25);assert.equal(dispatches,100);assert.equal(rejections,5
     const buffer=address('g','gbuf'), stride=ctypes.size('gbuf_entry');
     for(let y=0;y<21;y++){
         memory.view.setInt16(address('g','gbuf_start')+y*2,1,true);
-        memory.view.setInt16(address('g','gbuf_stop')+y*2,y?0:3,true);
+        memory.view.setInt16(address('g','gbuf_stop')+y*2,y?0:4,true);
     }
-    for(let x=1;x<=3;x++)display.field(buffer+x*stride,'gbuf_entry','gnew').value=1;
+    // Only the frame change after x=1 draws x=2. The reset after x=2 skips x=4.
+    for(const x of [1,3])display.field(buffer+x*stride,'gbuf_entry','gnew').value=1;
     display.nativeNamespace.flush_screen(0);
     assert.deepEqual(seen,[[3,8],[4,2],[5,8]]);
 }
