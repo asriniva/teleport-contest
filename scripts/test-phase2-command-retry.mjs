@@ -98,6 +98,26 @@ assert.equal(env.globals.iflags.in_lua,1,'opening pager follows the first themed
     assert.ok(memory.available.every(r=>r.address+r.capacity<=base || r.address>=base+capacity),
         'Undo must keep the command literal arena allocated');
 }
+// An unplaced endpoint can retain a nominal depth. It must not alias a
+// main-dungeon level when an old digging target is restored.
+{
+    const original=captureCommand(program), {svc,svn,svd}=env.globals;
+    const target=svc.context.digging.level;
+    const read=()=>readContext(env).digging.level;
+    target.dnum=svd.dungeon_topology.d_mines_dnum;
+    target.dlevel=1;
+    const expected='level:'+(svd.dungeons[target.dnum].ledger_start+1);
+    assert.equal(read(),expected);
+    const placed=captureCommand(program);
+    target.dnum=svn.n_dgns;
+    const floating=captureCommand(program);
+    assert.equal(read(),undefined);
+    assert.ok(placed());
+    assert.equal(read(),expected);
+    assert.ok(floating());
+    assert.equal(read(),undefined);
+    assert.ok(original());
+}
 // Check the restored stock ranges against native o_init order, including
 // generic slots, empty classes and both sentinels.
 {
@@ -346,6 +366,8 @@ for (const {name} of colornames) if (name) {
 const unmarked = captureMapDescriptions(env);
 assert.throws(()=>setMapDescription(env,{x:2,y:3,text:'First landmark',color:'red\0extra'}),/Invalid map color/);
 setMapDescription(env,{x:2,y:3,text:'First landmark'});
+assert.equal(getMapDescription(env,82,2),undefined);
+assert.equal(getMapDescription(env,-78,4),undefined);
 const activeLevel = record.game.manifest.currentLevel;
 const inactive = new Map([[242,{position:[2,3],text:'Other level'}]]);
 env.landmarks.levels.set('level:2',inactive);

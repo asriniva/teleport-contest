@@ -116,11 +116,20 @@ export function nativeLevel(env, id) {
     return env.levelAddresses.get(id) ?? invalid('level ID ' + id);
 }
 
-// A saved location is a ledger identity, independent of the hero's current branch.
+// Unplaced branches can retain a positive depth with dnum == n_dgns.
+// Never index the dungeon array for a floating endpoint.
+export function levelId(env, {dnum,dlevel} = env.globals.u.uz) {
+    if (dlevel > 0 && dnum >= 0 && dnum < env.globals.svn.n_dgns)
+        return 'level:' + (env.globals.svd.dungeons[dnum].ledger_start + dlevel);
+}
+
 // Both zero and the invalidated digging sentinel (-1) mean no remembered level.
 export function transferLevel(env, location, row, key, writing) {
     if (writing) [location.dnum,location.dlevel] = row[key] == null ? [0,0] : nativeLevel(env,row[key]);
-    else if (location.dlevel > 0) row[key] = 'level:'+env.resolve('ledger_no')(location.address);
+    else {
+        const id = levelId(env,location);
+        if (id) row[key] = id;
+    }
 }
 
 export function decodeNativeText(bytes) {

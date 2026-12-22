@@ -1,7 +1,7 @@
 // World tables which remain mutable after NetHack initializes its ruleset.
 import { typeIndex, typeKey } from './livesnap-entities.js';
 import { readCemetery, writeCemetery } from './livesnap-level.js';
-import { transferSlots, entityNumber, roomIndex, writeList, writeCString, snap, defs, distinct, nativeSpelling, portableText, scalars, scalarFields, invalid, invalidState, enums, objectTypes, enumKey, enumIndex, decodeNativeText, encodeNativeText, nativeLevel } from './livesnap-state.js';
+import { transferSlots, entityNumber, roomIndex, writeList, writeCString, snap, defs, distinct, nativeSpelling, portableText, scalars, scalarFields, invalid, invalidState, enums, objectTypes, enumKey, enumIndex, decodeNativeText, encodeNativeText, levelId, transferLevel } from './livesnap-state.js';
 
 const objectSlots = [...enums.object, ...enums.objectAppearance].sort((a,b) => a.cIndex-b.cIndex);
 // o_init skips one generic slot per class plus slot zero. The stock
@@ -307,22 +307,12 @@ export function transferWorld(environment, saved, extensions) {
         }
         else dungeon[name+'Dungeon']=names[topology['d_'+name+'_dnum']];
     }
-    function readLevel(raw) {
-        return raw.dlevel && raw.dnum<names.length ? 'level:'+(svd.dungeons[raw.dnum].ledger_start+raw.dlevel) : null;
-    }
-    function writeLevel(raw,id) {
-        [raw.dnum,raw.dlevel]=id==null?[0,0]:nativeLevel(environment,id);
-    }
-    const anchors={oracle:'oracle',bigRoom:'bigroom',rogueLevel:'rogue',medusa:'medusa',castle:'stronghold',
-        valley:'valley',wizardTower1:'wiz1',wizardTower2:'wiz2',wizardTower3:'wiz3',juiblex:'juiblex',
-        orcus:'orcus',baalzebub:'baalzebub',asmodeus:'asmodeus',fakeWizardPortal:'portal',sanctum:'sanctum',
-        earthPlane:'earth',waterPlane:'water',firePlane:'fire',airPlane:'air',astralPlane:'astral',
-        questHome:'qstart',questLocate:'qlocate',questGoal:'nemesis',knox:'knox',minesEnd:'mineend',sokobanEnd:'sokoend'};
-    for(const [key,field] of Object.entries(anchors)){
-        const loc=topology['d_'+field+'_level'];
-        if(writing)writeLevel(loc,dungeon.levelAnchors[key]);
-        else if(readLevel(loc))dungeon.levelAnchors[key]=readLevel(loc);
-    }
+    const anchors=`oracle bigRoom:bigroom rogueLevel:rogue medusa castle:stronghold valley
+        wizardTower1:wiz1 wizardTower2:wiz2 wizardTower3:wiz3 juiblex orcus baalzebub asmodeus
+        fakeWizardPortal:portal sanctum earthPlane:earth waterPlane:water firePlane:fire airPlane:air
+        astralPlane:astral questHome:qstart questLocate:qlocate questGoal:nemesis knox minesEnd:mineend sokobanEnd:sokoend`;
+    for(const [key,field] of scalarFields(anchors))
+        transferLevel(environment,topology['d_'+field+'_level'],dungeon.levelAnchors,key,writing);
     const inv=global.svi.inv_pos;
     if(writing)[inv.x,inv.y]=dungeon.invocationPosition??[0,0];
     else if(inv.x||inv.y)dungeon.invocationPosition=[inv.x,inv.y];
@@ -357,8 +347,8 @@ export function transferWorld(environment, saved, extensions) {
                         loc.dlevel=svd.dungeons[knox.dnum].depth_start+knox.dlevel-ordered[0].depthStart;
                     }
                 }
-                else writeLevel(loc,wire[key].level);
-            }else wire[key]=loc.dnum>=names.length?{kind:'unplaced'}:{kind:'level',level:readLevel(loc)};
+                else transferLevel(environment,loc,wire[key],'level',true);
+            }else wire[key]=loc.dnum>=names.length?{kind:'unplaced'}:{kind:'level',level:levelId(environment,loc)};
         }
         if(!writing){dungeon.branches[id]=wire;dungeon.branchOrder.push(id);}
     });
@@ -366,8 +356,8 @@ export function transferWorld(environment, saved, extensions) {
     chain(global.svs,'sp_levchn','struct s_level',dungeon.specialLevelOrder,(level,index)=>{
         const id=writing?index:'special:'+index;
         const wire=writing?dungeon.specialLevels[id]:{flags:{}};
+        transferLevel(environment,level.dlevel,wire,'level',writing);
         if(writing){
-            writeLevel(level.dlevel,wire.level);
             let key=wire.key;
             if(key.length===15 && level.dlevel.dnum===topology.d_sokoban_dnum && installed?.levelPrototypes.size){
                 // Older exports truncated long IDs at 15 bytes. The branch depth disambiguates shared prefixes.
@@ -380,7 +370,6 @@ export function transferWorld(environment, saved, extensions) {
             level.boneid=bonesByte(wire.bonesKey);level.rndlevs=wire.variantCount;
         }
         else {
-            wire.level=readLevel(level.dlevel);
             const proto=decodeNativeText(text(level.proto));
             wire.key=installed?.builders.get(proto+'.lua')?.level.id ?? proto;
             wire.bonesKey=readChar(level.boneid);wire.variantCount=level.rndlevs;
@@ -398,12 +387,12 @@ export function transferWorld(environment, saved, extensions) {
         ?vibratingSquare`;
     const overviewOrder=Object.keys(knowledge.levelOverview ?? {}).sort((a,b)=>Number(a.slice(6))-Number(b.slice(6)));
     chain(svm,'mapseenchn','struct mapseen',overviewOrder,(item,index)=>{
-        const id=writing?index:readLevel(item.lev);
+        const id=writing?index:levelId(environment,item.lev);
         const wire=writing?knowledge.levelOverview[id]:{level:id,features:{},flags:{}};
         scalars(item.feat,wire.features,featureFields,writing);scalars(item.flags,wire.flags,memoryFlags,writing);
         const altar=[null,'chaotic','neutral','lawful'];
         if(writing){
-            writeLevel(item.lev,id);
+            transferLevel(environment,item.lev,wire,'level',true);
             item.final_resting_place=saved.extensions?.[snap.overviewFallback]?.levels.includes(id)?0:writeCemetery(environment,wire.finalRestingPlaces,saved.extensions,id);
             item.br=branchPointers.get(wire.knownBranch)??0;
         } else {
@@ -429,7 +418,7 @@ export function transferWorld(environment, saved, extensions) {
         }
     });
     if(writing)return world;
-    const current=readLevel(global.u.uz);
+    const current=levelId(environment);
     for(const name of names){
         const {ledgerStart,levelCount,depthStart}=dungeon.dungeons[name];
         for(let n=1;n<=levelCount;n++){

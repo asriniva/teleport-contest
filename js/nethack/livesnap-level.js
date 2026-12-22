@@ -1,7 +1,7 @@
 import { readMapDescriptions } from './map-descriptions.js';
 import { readBubbles } from './livesnap-bubbles.js';
 import { rect, readRegions } from './livesnap-regions.js';
-import { roomIndex, refId, writeList, writeCString, snap, engravingTypes, defs, scalars, coord, invalid, portableText, textSpelling, encodeNativeText, enums, enumIndex, enumKey, nativeLevel } from './livesnap-state.js';
+import { roomIndex, refId, writeList, writeCString, snap, engravingTypes, defs, scalars, coord, invalid, portableText, textSpelling, encodeNativeText, enums, enumIndex, enumKey, levelId, transferLevel, nativeLevel } from './livesnap-state.js';
 import { glyphRecord, glyphNumber } from './livesnap-glyph.js';
 
 const visibleTextKeys = ['actualText','rememberedText','pristineText'];
@@ -350,9 +350,8 @@ export function readCurrentLevel(env, ruleset, identity, inactive = false) {
     for(let p=G.gf.ftrap;p;p=p.ntrap){
         const trap=feature('trap',p.tx,p.ty);
         transferTrapData(p,trap,false);
-        if (['level teleporter','magic portal','trap door','hole'].includes(trap.type) && p.dst.dlevel>0
-            && p.dst.dnum>=0 && p.dst.dnum<G.svn.n_dgns)
-            trap.destinationLevel='level:'+env.invoke('ledger_no', p.dst.address);
+        if (['level teleporter','magic portal','trap door','hole'].includes(trap.type))
+            transferLevel(env,p.dst,trap,'destinationLevel',false);
     }
     const engrAddr=Number(env.memory.view.getBigUint64(env.requireGlobal('head_engr'),true));
     for(let p=V.record('struct engr',engrAddr);p;p=p.nxt_engr){
@@ -371,7 +370,7 @@ export function readCurrentLevel(env, ruleset, identity, inactive = false) {
     }
     for(let p=G.gs.stairs;p;p=p.next){
         const stair=feature('stair',p.sx,p.sy);
-        stair.destinationLevel='level:'+env.invoke('ledger_no', p.tolev.address);
+        stair.destinationLevel=levelId(env,p.tolev);
         scalars(p,stair,stairFields,false);
     }
     const exclusions=[];
