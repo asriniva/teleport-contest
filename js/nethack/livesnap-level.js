@@ -32,47 +32,47 @@ function recordEngravingText(row,key,raw) {
 }
 
 const terrainFields=new Set(), formats=[];
-for(const {cIndex:typ} of enums.terrain){
-    const fields=new Map(),required=[];
+for(const {cIndex:typ,key:terrain} of enums.terrain){
+    const fields={};
     let used=0;
-    // A missing group denotes a bit. Null denotes a raw number.
-    function add(key,mask,group,optional=false){
+    // Group false denotes a boolean bit, null a raw integer. Enums default to the column name.
+    function add(key,mask,optional=false,group=key){
         terrainFields.add(key);
-        const field={mask,group,optional};
-        fields.set(key,field);
+        fields[key]={key,mask,group,optional};
         used|=mask;
-        if(group!==undefined&&!optional)required.push([key,field]);
     }
+    const bit=(key,mask)=>add(key,mask,true,false);
     const wall=typ>=1&&typ<=12, door=typ===23||typ===14;
-    if(wall||typ===14)add('wallMode',7,null);
-    if(typ===0||wall||typ===13||typ===22){add('wallNonDiggable',8);add('wallNonPassable',16);}
+    if(wall||typ===14)add('wallMode',7,false,null);
+    if(typ===0||wall||typ===13||typ===22){bit('wallNonDiggable',8);bit('wallNonPassable',16);}
     if(door){
-        add('doorState',typ===14?8:15,'doorMask',typ===14);
-        add('doorTrapped',16);
+        add('doorState',typ===14?8:15,typ===14,'doorMask');
+        bit('doorTrapped',16);
     }
     const bridge=typ===19||typ===34;
     if(bridge){
-        add('drawbridgeDirection',3,'drawbridgeDirection');
-        add('drawbridgeSubstrate',28,'drawbridgeSubstrate');
+        add('drawbridgeDirection',3);
+        add('drawbridgeSubstrate',28);
     }
-    if(typ===28){add('fountainLooted',1);add('fountainWarned',2);}
-    if(typ===30){add('sinkLootedPudding',1);add('sinkLootedDishwasher',2);add('sinkLootedRing',4);}
-    if(typ===13){add('treeLooted',1);add('treeSwarmReleased',2);}
-    if(typ===29)add('throneLooted',1);
-    if(typ===31)add('graveEmpty',1);
-    if(typ===27)add('ladderDirection',3,'ladderDirection',true);
-    if(typ===33)add('iceOrigin',24,'iceOrigin',true);
-    if(typ===32){add('altarAlignment',7,'alignmentMask');add('altarShrine',8);add('altarSanctum',16);}
-    formats[typ]={fields,required,used,
+    if(typ===28){bit('fountainLooted',1);bit('fountainWarned',2);}
+    if(typ===30){bit('sinkLootedPudding',1);bit('sinkLootedDishwasher',2);bit('sinkLootedRing',4);}
+    if(typ===13){bit('treeLooted',1);bit('treeSwarmReleased',2);}
+    if(typ===29)bit('throneLooted',1);
+    if(typ===31)bit('graveEmpty',1);
+    if(typ===27)add('ladderDirection',3,true);
+    if(typ===33)add('iceOrigin',24,true);
+    if(typ===32){add('altarAlignment',7,false,'alignmentMask');bit('altarShrine',8);bit('altarSanctum',16);}
+    const all=Object.values(fields);
+    formats[typ]={terrain,fields,all,required:all.filter(f=>!f.optional),used,
         oriented:wall||bridge||door||typ===22};
 }
 
 function readTerrainFlags(typ,flags,column){
-    const {fields,required,used}=formats[typ];
+    const {all,required,used}=formats[typ];
     // At zero only required fields can differ from the column defaults.
-    for(const [key,{mask,group,optional}] of flags?fields:required){
+    for(const {key,mask,group,optional} of flags?all:required){
         const n=flags&mask;
-        if(group===undefined)column(key,!!n,false);
+        if(group===false)column(key,!!n,false);
         else if(n||!optional)column(key,group?enumKey(group,n):n,null);
     }
     if(flags)column('terrainTransitionResidue',flags&~used,0);
@@ -82,22 +82,22 @@ function writeTerrainFlags(typ,val,keys){
     const {fields,required,used}=formats[typ];
     let flags=val('terrainTransitionResidue',0);
     if(flags&used)throw TypeError('Terrain transition residue overlaps named terrain flags');
-    for(const [key] of required)
+    for(const {key} of required)
         if(val(key)==null)throw TypeError('Missing Livesnap '+key);
     for(const key of keys){
         const value=val(key);
         if(value==null||value===false)continue;
         if(key==='doorState'&&typ!==23&&(typ!==14||value!=='locked'))
             invalid('terrain door state');
-        const field=fields.get(key);
-        if(!field)invalid('terrain field '+key);
-        flags|=field.group===undefined?field.mask:field.group?enumIndex(field.group,value):value;
+        if(!fields[key])invalid('terrain field '+key);
+        const {group,mask}=fields[key];
+        flags|=group===false?mask:group?enumIndex(group,value):value;
     }
     return flags;
 }
 
 export function readSavedTerrain(typ,flags){
-    const state={terrain:enumKey('terrain',typ)};
+    const state={terrain:formats[typ].terrain};
     readTerrainFlags(typ,flags,(key,value,zero)=>{if(value!==zero)state[key]=value;});
     return state;
 }
@@ -139,7 +139,7 @@ export function transferMap(env,map) {
         const special=typ===28?'fountainBlessed':typ===31?'graveDisturbed':null;
         const {oriented}=formats[typ];
         if(!map){
-            column('terrain',enumKey('terrain',typ),'stone');
+            column('terrain',formats[typ].terrain,'stone');
             if(special)column(special,!!tile.horizontal,false);
             else if(oriented||tile.horizontal)column('orientation',tile.horizontal?'horizontal':'vertical',null);
             readTerrainFlags(typ,tile.flags,column);
@@ -150,7 +150,7 @@ export function transferMap(env,map) {
             if(room>=3)column('room','room:'+(room-3),null);
             else if(room)column('roomMembershipSearch',enumKey('roomMembershipSearch',room),null);
             const last=seen[x][y];
-            column('lastSeenTerrain',last<0?'stone':enumKey('terrain',last),'stone',memory);
+            column('lastSeenTerrain',last<0?'stone':formats[last].terrain,'stone',memory);
             column('rememberedGlyph',glyphRecord(tile.glyph),unexplored,memory);
             continue;
         }

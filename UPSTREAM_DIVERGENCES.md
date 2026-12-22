@@ -1,5 +1,17 @@
 ## Active Phase II profile and validation
 
+### Precompute terrain field lists and exercise Undo through level travel
+
+The public results generated 2026-12-22 at 14:11 UTC still grade 09526dd1 at 81.62 correctness and 39.00 delta. Compared with b4f24c39 at 91.30, Undo dropped from 42 to 31 of 64 and LiveSnap from 144 to 140 of 161. Private failures and the effect of this revision remain unknown.
+
+Workspace js/nethack/livesnap-level.js now stores the terrain name with each native format and creates keyed descriptors and ordered field arrays once. Reading a map or a saved terrain record uses these arrays instead of iterating map entries and looking up each terrain name. The same descriptors govern mandatory zero values, optional enums and boolean bits on input. Valid maps and saves should remain unchanged. An unknown nonnegative native terrain number can now fail on the missing format instead of in enumKey. This still assumes the fixed version-one terrain registry. No changes to C, dependencies, build, public wire format, defaults, recording or terminal handling.
+
+scripts/test-phase2-livesnap-terrain.mjs checks all 37 types with 32 flag values, including 1,098 valid round trips and 86 rejections. A local differential against 89724ab9 also matched 6,588 field mutations and 12 complete maps with varied lighting, digging and edge bits. The median of four alternating Darwin Node 25.6 batches of 120 changed-map exports went from 181 to 166.5 ms. This isolated timing does not predict private performance.
+
+scripts/bench-phase2-undo-travel.mjs imports Base or Quendor, fills 250 moves with redraws, then requests 24 trips, rewinds each route, redoes it and plays it again as a new branch. Settled observations and exported records matched after accounting for conduct. Separate processes with a 768 MiB V8 old-space limit took 32.6 and 32.4 seconds with peak RSS rounded up to 1,003 and 1,016 MiB respectively under concurrent load. An earlier stress variant exporting only after the replacement command reached 1,055 and 1,050 MiB on 89724ab9. These are different workloads. The risk of exceeding the Linux judge's 1 GiB process-tree limit remains. Trials sharing linker getters, reducing the replay budget, yielding between rounds and accessing packed bitfields directly did not consistently reduce the peak and were discarded.
+
+The full LiveSnap, Undo, options rollback and command retry suites and all four worked segments passed. The existing Undo benchmark passed at limits 1, 100 and 250 with counted restore p95 of 0.63, 1.78 and 1.43 ms. Base and Quendor matched prior JS controls on 770 observations and 256 exports. All 28 fresh reloads and 65 repeat branches passed. The inherited contest-patched Darwin C recorder f08b2abe3, distinct from pristine 16ff591, supplied 24 recordings. All 9,999 observations matched across 48 JS imports for screens, cursors, ordered RNG and animation. These recordings exclude the previously documented Darwin versus Linux version difference.
+
 ### Share native list reads and extension map changes
 
 The public results generated on 2026-12-22 at 14:11 UTC still grade 09526dd1 at 81.62 correctness and 39.00 delta. Since b4f24c39 at 91.30 correctness, Undo declined from 42 to 31 of 64 and LiveSnap from 144 to 140 of 161. The aggregate results do not identify the failed sessions or grade these changes.
