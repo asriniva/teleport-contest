@@ -60,6 +60,22 @@ for(const command of ['search','toggle(showexp)']){
     assert.throws(()=>undoKeyBindings(env,saved),/changed command binding/);
     assert.ok(old());
 }
+// Two identical aliases can belong to different layouts even when the visible commands match.
+for(const [key,partner,pad,mode] of [['M-1',183,1,2],['M-y',250,0,1]]){
+    writeOptions(env,{...flags,directionKeyLayout:'vi',commandBindings:[binding(key,'search')]});
+    const layout=(num_pad,num_pad_mode)=>{
+        Object.assign(env.globals.iflags,{num_pad,num_pad_mode});
+        env.resolve('reset_commands')(0);
+    };
+    layout(pad,mode);
+    bind(partner,'search');
+    layout(0,0);
+    const extensions={}, saved=readOptions(env,extensions), history=new Map(env.commandBindingChanges);
+    assert.ok(old());
+    writeOptions(env,saved,extensions);
+    assert.deepEqual(env.commandBindingChanges,history);
+    assert.ok(old());
+}
 // Only the two monster lists have a sorting menu.
 for(const [n,key] of ['inventory','attributes','vanquished','genocided','conduct','overview'].entries()){
     for(const [code,policy] of [['?','prompt choose order'],['#','always choose order']]){
@@ -114,6 +130,24 @@ const lone={};
 readOptions(env,lone);
 assert.deepEqual(lone['org.nethack.binding-order'],{missing:[126]});
 assert.ok(old());
+// Missing and literal "(null)" parameters can coexist. Check both native slots
+// and the order of movement backups after a layout change.
+for (const [pad,mode] of [[0,0],[0,1],[1,0],[1,1],[1,2],[1,3]]) {
+    bind(126,'toggle()');
+    bind(33,'toggle((null))');
+    bind(121,'search');
+    bind(55,'nothing');
+    Object.assign(env.globals.iflags,{num_pad:pad,num_pad_mode:mode});
+    env.resolve('reset_commands')(0);
+    const extensions={}, saved=readOptions(env,extensions), state=undoKeyBindings(env);
+    assert.deepEqual(extensions['org.nethack.binding-order'].missing,[126]);
+    assert.ok(old());
+    writeOptions(env,saved,extensions);
+    // Meta-O never changes with the keypad, even after the visible alias is removed.
+    assert.deepEqual(env.commandBindingChanges.get(207),new Map(state.changes).get(207));
+    undoKeyBindings(env,state);
+    assert.ok(old());
+}
 bind(254,'nothing');
 assert.deepEqual(options().commandBindings,[alternate]);
 bind(254,'inventory');
