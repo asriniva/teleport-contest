@@ -1841,10 +1841,13 @@ for (const [configured, saved, shown] of [
     }
 }
 {
-    const columns=base.game.parts['level:1'].map.columns;
-    for (const [key, values] of [['rememberedGlyph', []], ['lastSeenTerrain', Array(1681).fill('stone')]]) {
+    for (const [group, key, values] of [
+        ['columns', 'terrain', ['invalid terrain']],
+        ['memory', 'rememberedGlyph', []],
+        ['memory', 'lastSeenTerrain', Array(1681).fill('stone')]
+    ]) {
         const record = structuredClone(base);
-        record.game.parts['level:1'].map.memory[key] = values;
+        record.game.parts['level:1'].map[group][key] = values;
         await assert.rejects(() => importLivesnap(record), /level column length/);
     }
     const record = structuredClone(base), memory = record.game.parts['level:1'].map.memory;
@@ -1853,6 +1856,7 @@ for (const [configured, saved, shown] of [
     await assert.rejects(importLivesnap(record), /object color without an object/);
     memory.object = Array(1680).fill(null);
     await assert.rejects(importLivesnap(record), /object color without an object/);
+    const columns=base.game.parts["level:1"].map.columns;
     const room=columns.terrain.findIndex((t,i)=>t==='room' && columns.room[i]);
     // A zero native flag still represents an explicit terrain choice.
     for(const [terrain,fields] of [

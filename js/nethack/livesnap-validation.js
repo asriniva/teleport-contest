@@ -194,8 +194,8 @@ function compile(additions = {}) {
         }
         if(cache.has(node))return cache.get(node);
         // Recursive schemas (notably JSON extension values) resolve through this closure.
-        let check;
-        const match=value=>check(value);
+        let validate;
+        const match=value=>validate(value);
         cache.set(node,match);
         const tests=[];
         // Version 1 uses single types. Every integer has both bounds and
@@ -203,6 +203,11 @@ function compile(additions = {}) {
         const {type,minimum,maximum,minLength,maxLength}=node;
         if(type==='integer')tests.push(v=>range(v,minimum,maximum));
         else if(type==='array'){
+            // Every v1 map column covers the complete 80 by 21 grid.
+            if(own(node,'x-livesnap-columnDefault'))tests.push(v=>{
+                check(v?.length===1680,'level column length');
+                return true;
+            });
             const item=validator(node.items), unique=node.uniqueItems && uniqueItems(node.items);
             tests.push(v=>Array.isArray(v) && v.length>=(node.minItems??0) && v.length<=(node.maxItems??Infinity) &&
                 Object.keys(v).length===v.length && validArrayItems(v,item) && (!unique || unique(v)));
@@ -259,12 +264,12 @@ function compile(additions = {}) {
                 return !keys || sparse || count===keys.size;
             });
         }
-        check=tests.length===1 ? tests[0] : v=>{
+        validate=tests.length===1 ? tests[0] : v=>{
             for(const test of tests)if(!test(v))return false;
             return true;
         };
-        cache.set(node,check);
-        return check;
+        cache.set(node,validate);
+        return validate;
     }
     return Object.fromEntries(['manifest','globalDocument','levelDocument','presentationDocument'].map(key=>[key,validator(defs[key])]));
 }

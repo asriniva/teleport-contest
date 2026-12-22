@@ -1,5 +1,13 @@
 ## Active Phase II profile and validation
 
+### Check LiveSnap map column lengths before decoding cells
+
+In this workspace js/nethack/livesnap-validation.js now checks all 41 version 1 arrays marked x-livesnap-columnDefault against the 80 by 21 grid before enumerating or validating their elements. js/nethack/livesnap-import.js drops the second pass over the column directories, including for private Undo levels already validated by the same schema. A length error now takes precedence over malformed cells. The grid size and marker are specific to v1. This does not change the wire format or remove the initial input clone. docs/runtime-environment/runtime-metadata-inventory.json tracks the moved types declaration.
+
+scripts/test-phase2-livesnap.mjs adds malformed terrain to the memory column cases. The full LiveSnap, Undo, session and command retry suites passed before restoring the exact diagnostic punctuation. A local validator name shadowed the assertion helper during that adjustment and broke the worked example. Renaming it fixed the failure. The final version passed the example, metadata check and 123 direct checks of lengths 0, 1679 and 1681 across all column fields.
+
+Eight traces from the inherited contest-patched Darwin C recorder at f08b2abe3, distinct from pristine 16ff591, matched 1,627 observations with 116 alternate futures. Local 150-command inventory and redraw runs gave the same observation digest on 300a7dca, 051013f2 and this working tree before the diagnostic adjustment. That comparison did not isolate the public regression from 92.91 to 84.37 on 051013f2, including Undo at 14.93/25. No private score improvement is verified.
+
 ### Navigate cached Undo and Redo prompts before restoring native state
 
 In this workspace phase2-adapter.mjs selects the history boundary, key prefix, editor frames and observation immediately. Counted Undo and extended navigation now share the existing single-step deferred restore. A complete cached editor sequence selects its target without loading the intervening games. A divergent key restores the selected runtime, replays the prefix and branches from the command's original end. An uncached export still materializes its game. After an options-file write every navigation restores immediately for byte and timestamp fidelity. Bare Undo at the history floor still returns directly. Removing that shortcut during development caused an unnecessary launch on the next search from a fresh import. The final version produced zero extra launches for both sample saves.
