@@ -708,6 +708,49 @@ async function navigate(session, keys) {
     for (const key of keys) result = await session.step(key);
     return result;
 }
+// A statue trap queues a monster for deletion. A free level teleport purges it in savelev.
+for (const source of [baseRecord, quendor]) {
+    const level = source.game.manifest.currentLevel, {session} = await importLivesnap(source);
+    try {
+        if (source === baseRecord) await session.step('l'); // Step off the stairs.
+        await navigate(session,'\x17statue trap\n');
+        const before = await session.exportLivesnap();
+        const {id} = Object.values(before.game.parts[level].entities.monsters).find(m => m.placement === 'deleted');
+        let arrival = await navigate(session,'\x162\n');
+        while (arrival.phase === 'prompt') arrival = await session.step(' ');
+        const after = await session.exportLivesnap(), departed = after.game.parts[level];
+        assert.notEqual(after.game.manifest.currentLevel, level);
+        assert.ok(!departed.ordering.monsters?.includes(id));
+        assert.ok(!departed.entities.monsters?.[id]);
+        const pending = await importLivesnap(before);
+        try { assert.deepEqual(await pending.session.exportLivesnap(),before); }
+        finally { await pending.session.close(); }
+        await session.step(ctrlZ);
+        assert.deepEqual(await session.exportLivesnap(), before);
+        restored(await navigate(session,'#redo\n'), arrival);
+        assert.deepEqual(await session.exportLivesnap(), after);
+        const {session:copy} = await importLivesnap(after);
+        try {
+            assert.deepEqual(await copy.exportLivesnap(),after);
+            let view;
+            async function compare(key) {
+                view = await session.step(key);
+                assert.deepEqual(await copy.step(key),view);
+            }
+            // Quendor replaces Sokoban. Choose Colossal Cave from the dungeon menu.
+            const route = source === baseRecord ? '1\n' : '?\n F';
+            for (const key of 's\x12\x16'+route) await compare(key);
+            for (let i=0; view.phase==='prompt' && i<12; i++) await compare(' ');
+            assert.equal(view.phase,'command');
+            const returned = await session.exportLivesnap();
+            assert.equal(returned.game.manifest.currentLevel,level);
+            assert.deepEqual((await copy.exportLivesnap()).game.parts,returned.game.parts);
+            for (const key of 's\x1a#redo\n\x1a.') await compare(key);
+            assert.deepEqual((await copy.exportLivesnap()).game.parts,(await session.exportLivesnap()).game.parts);
+        } finally { await copy.close(); }
+    } finally { await session.close(); }
+}
+
 // A long binding edit and two short menus span multiple retry checkpoints.
 {
     const {session, observation} = await importLivesnap(baseRecord);

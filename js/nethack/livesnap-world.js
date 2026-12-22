@@ -1,6 +1,6 @@
 // World tables which remain mutable after NetHack initializes its ruleset.
 import { typeIndex, typeKey } from './livesnap-entities.js';
-import { readCemetery, writeCemetery } from './livesnap-level.js';
+import { transferCemetery } from './livesnap-level.js';
 import { transferSlots, entityNumber, roomIndex, writeList, writeCString, snap, defs, distinct, nativeSpelling, portableText, scalars, scalarFields, invalid, invalidState, enums, objectTypes, enumKey, enumIndex, decodeNativeText, encodeNativeText, levelId, transferLevel } from './livesnap-state.js';
 
 const objectSlots = [...enums.object, ...enums.objectAppearance].sort((a,b) => a.cIndex-b.cIndex);
@@ -391,14 +391,12 @@ export function transferWorld(environment, saved, extensions) {
         const wire=writing?knowledge.levelOverview[id]:{level:id,features:{},flags:{}};
         scalars(item.feat,wire.features,featureFields,writing);scalars(item.flags,wire.flags,memoryFlags,writing);
         const altar=[null,'chaotic','neutral','lawful'];
+        if(writing && saved.extensions?.[snap.overviewFallback]?.levels.includes(id))item.final_resting_place=0;
+        else transferCemetery(environment,writing,item,'final_resting_place',wire,'finalRestingPlaces',saved?.extensions??extensions,id);
         if(writing){
             transferLevel(environment,item.lev,wire,'level',true);
-            item.final_resting_place=saved.extensions?.[snap.overviewFallback]?.levels.includes(id)?0:writeCemetery(environment,wire.finalRestingPlaces,saved.extensions,id);
             item.br=branchPointers.get(wire.knownBranch)??0;
-        } else {
-            if(item.final_resting_place)wire.finalRestingPlaces=readCemetery(environment,item.final_resting_place,extensions,id);
-            if(item.br)wire.knownBranch='branch:'+item.br.id;
-        }
+        }else if(item.br)wire.knownBranch='branch:'+item.br.id;
         transferName(item,'custom',wire,'customName',snap.annotationBytes,id);
         if(writing){
             item.custom_lth=item.custom ? memory.strlen(Number(item.custom)) : 0;

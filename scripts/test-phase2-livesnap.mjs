@@ -2799,6 +2799,37 @@ levelFacts.cemetery = [
     {who:'Other-Mon-Hum-Fem-Law',deathReason:'killed by a gnome',deathDatetime:'20260101000000',position:[3,11],known:true},
 ];
 {
+    // Same decoded text, distinct bytes per list, row and field.
+    const record = structuredClone(base);
+    const bytes = 'org.nethack.cemetery-text-bytes';
+    const level = record.game.parts['level:1'], world = record.game.parts.global;
+    const graves = [0,1].map(i => ({
+        who:'\uFFFD', deathReason:'\uFFFD', deathDatetime:'20260201000001',
+        position:[7+i,5], ...(i && {known:true})
+    }));
+    level.entities.cemetery = graves;
+    world.knowledge.levelOverview['level:1'].finalRestingPlaces = structuredClone(graves);
+    record.game.manifest.requirements = [bytes];
+    for (const [i,part] of [level,world].entries()) {
+        (part.extensions ??= {})[bytes] = {
+            'level:1:0:who':[128+i], 'level:1:0:deathReason':[130+i],
+            'level:1:1:who':[132+i], 'level:1:1:deathReason':[134+i]
+        };
+    }
+    const {session} = await importLivesnap(record);
+    try {
+        const first = await session.exportLivesnap();
+        for (const id of ['global','level:1'])
+            assert.deepEqual(first.game.parts[id].extensions[bytes],record.game.parts[id].extensions[bytes]);
+        await session.step('s');
+        await session.step('\x1a');
+        assert.deepEqual(await session.exportLivesnap(),first);
+        const copy = await importLivesnap(first);
+        try { assert.deepEqual(await copy.session.exportLivesnap(),first); }
+        finally { await copy.session.close(); }
+    } finally { await session.close(); }
+}
+{
     const arrival = structuredClone(base), key = 'org.nethack.overview-cemetery-fallback';
     for (const field of [{position:[65543,5]}, {who:'Ada\0other'}, {deathReason:'fox\0other'}, {deathDatetime:'2026'}]) {
         arrival.game.parts['level:1'].entities.cemetery = [{...levelFacts.cemetery[0], ...field}];
@@ -2943,6 +2974,45 @@ assert.deepEqual(savedScript.commandContext.repeatCommand, scripted.game.parts.g
 assert.deepEqual(savedScript.scriptState.data, script);
 assert.deepEqual(savedScript.rng, scripted.game.parts.global.rng);
 await resumedScript.session.close();
+
+// Keep feature directory order independent of insertion order, including after a rewind.
+{
+    const record = structuredClone(base), level = record.game.parts['level:1'];
+    const {entities, ordering} = level;
+    ordering.stairs.reverse();
+    const traps = [
+        {type:'teleportation trap',destinationPosition:[7,6]},
+        {type:'hole',destinationLevel:'level:2'},
+        {type:'squeaky board',noteIndex:11},
+        {type:'rolling boulder trap',launchPosition:[10,5],secondaryLaunchPosition:[12,5]}
+    ];
+    const engravings = ['short','much longer'].map(actualText => ({
+        type:'dust',completionMove:'1',actualText,recoverableText:'  '+actualText,
+        rememberedText:'r',recoverableRememberedText:'  r',pristineText:actualText
+    }));
+    for (const [kind,rows,y] of [['trap',traps,5],['engraving',engravings,6]]) {
+        const key=kind+'s';
+        entities[key]={};
+        for (const [i,row] of rows.entries()) {
+            const position=[8+i,y], id=kind+':'+position.join(':');
+            entities[key][id]={id,position,...row};
+        }
+        ordering[key]=Object.keys(entities[key]).reverse();
+    }
+    const {session,observation}=await importLivesnap(record);
+    try {
+        const redraw=await session.step('\x12');
+        assert.deepEqual(await session.step('\x1a'),observation);
+        const saved=(await session.exportLivesnap()).game.parts['level:1'];
+        for(const key of ['traps','engravings','stairs']){
+            assert.deepEqual(saved.ordering[key],ordering[key]);
+            assert.deepEqual(saved.entities[key],entities[key]);
+        }
+        let redone;
+        for(const key of '#redo\n')redone=await session.step(key);
+        assert.deepEqual(redone,redraw);
+    } finally { await session.close(); }
+}
 
 {
     const record = structuredClone(base), level = record.game.parts[record.game.manifest.currentLevel];

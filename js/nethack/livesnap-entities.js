@@ -597,8 +597,9 @@ export function readEntities(env, levelId, {stashFilter,levelOnly=!!stashFilter,
         if(globals.gm.migrating_objs)globalOrdering.migratingObjects=objects(globals.gm.migrating_objs,()=>({kind:'migrating'}),globalEntities);
     }
     for(const [head,placement,list,entities,ordering] of lists){
-        const mons=chain(head,m=>m.nmon);
-        for(const mon of mons){
+        for(const mon of chain(head,m=>m.nmon)){
+            // savelev purges dead non-guards after departure capture.
+            if(levelOnly && globals.iflags.purge_monsters && mon.mhp<1 && !mon.isgd)continue;
             const row={};
             monsterState(env,mon,row,false,placement);
             if (emptyEntityExtras && mon.mextra && emptyExtra(row))
@@ -615,8 +616,8 @@ export function readEntities(env, levelId, {stashFilter,levelOnly=!!stashFilter,
             }
             if(mon.minvent)row.inventory=objects(mon.minvent,{kind:'monster-inventory',monster:entityLink('monsters',row.id)},entities);
             if(mon.mw)row.wielded=equipmentRef(objId(mon.mw));
+            (ordering[list]??=[]).push(row.id);
         }
-        if(mons.length)ordering[list]=mons.map(monId);
     }
     if(levelEntities.worms)
         levelOrdering.worms=Object.keys(levelEntities.worms).sort((a,b)=>numericId(a,'worm')-numericId(b,'worm'));

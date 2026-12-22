@@ -4,7 +4,7 @@ import { emptyExtra, refId, entityLink, signed64, entityNumber, onMap, distinct,
 // Compile the assertions actually used by the version-1 interchange schema.
 // The supplied module catalogue extends object and monster enums by base type.
 import { directionBinding, backupKey, wizardOptionFields, mapOptionFields } from './livesnap-options.js';
-import { engravingLines } from './livesnap-level.js';
+import { engravingLines, destinationTraps } from './livesnap-level.js';
 import { pendingRegionTypes } from './livesnap-regions.js';
 import { closed, isObject as object } from './extension-loader.js';
 
@@ -581,7 +581,7 @@ export function validateReferences(manifest,parts) {
                     if(!unlinked.delete(id) || row.id!==id || !onMap(row.position) || id!==prefix+':'+row.position.join(':'))
                         invalid(kind+' entry '+id+' in '+part);
                     if(kind==='engravings')engravingLines(row);
-                    if(kind==='traps' && ((row.destinationLevel!=null && !['hole','trap door','level teleporter','magic portal'].includes(row.type))
+                    if(kind==='traps' && ((row.destinationLevel!=null && !destinationTraps.includes(row.type))
                         || (row.destinationPosition && !onMap(row.destinationPosition))
                         || (row.type==='rolling boulder trap' && (!onMap(row.launchPosition) || !onMap(row.secondaryLaunchPosition)))))
                         invalid('trap destination '+id+' in '+part);
