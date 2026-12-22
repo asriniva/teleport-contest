@@ -229,13 +229,6 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
             (row.visited || row.partExists || own(overview,id)) &&
             (row.annotation ?? null) === (overview[id]?.customName ?? null), 'inconsistent generated level ' + id);
     }
-    for (const {placement,wornMask} of Object.values(global.entities?.objects ?? {})) {
-        if (placement.kind !== 'migrating') continue;
-        check(wornMask === '0', 'migrating object has equipment bits');
-        const traits = placement.migrationTraits ?? [];
-        check(!!placement.toSpecies === (traits.length > 0) && traits.every((key,i) =>
-            i === 0 || enumIndex('migrationTrait',key) > enumIndex('migrationTrait',traits[i-1])), 'migration traits');
-    }
     const {nextEntity, nextLightSource, nextDungeonBranch} = identity;
     check(BigInt(nextEntity) > 0n && BigInt(nextEntity) <= 0xffffffffn, 'entity allocation counter');
     check(nextLightSource === nextEntity, 'light allocation counter');

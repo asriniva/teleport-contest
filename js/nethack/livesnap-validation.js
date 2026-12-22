@@ -167,6 +167,12 @@ function compile(additions = {}) {
     }
     function property(node,key,field) {
         const test=validator(field);
+        // Conversion to a native mask would otherwise silently reorder these arrays.
+        if(key==='migrationTraits' || field===defs.gameLogEntry.properties.attributes){
+            const order=defs[refId(field.items)].enum;
+            return v=>test(v) && (v.every((k,i)=>!i || order.indexOf(v[i-1])<order.indexOf(k))
+                || invalid(key==='migrationTraits'?'migration traits':'game log attributes'));
+        }
         // In v1 the three gameplay int64 strings are unsigned flag words.
         // The tty clamps history capacity when it creates the message window.
         if(node===defs.gameplayFlags){
@@ -665,10 +671,10 @@ export function validateReferences(manifest,parts) {
             for(const [id,row] of Object.entries(doc.entities?.[kind]??{})){
                 if(row.id!==id)throw Error('Invalid '+kind.slice(0,-1)+' identity '+id);
                 checkFruit(row.fruit ?? row.appearance?.fruit, row.unmodeledState?.spe);
-                checkFruit(row.extra?.attachedMonster?.appearance?.fruit);
+                const remnant=row.extra?.attachedMonster;
+                checkFruit(remnant?.appearance?.fruit);
                 const worn = BigInt(row.wornMask), allowed = kind === 'objects' ? objectMask : monsterMask;
-                if ((worn & ~allowed) !== 0n ||
-                    (row.extra?.attachedMonster && (BigInt(row.extra.attachedMonster.wornMask) & ~monsterMask) !== 0n))
+                if ((worn & ~allowed) || (remnant && (BigInt(remnant.wornMask) & ~monsterMask)))
                     invalid('equipment mask for '+id);
                 if (kind === 'monsters') {
                     const worm = row.wormState;
@@ -698,15 +704,20 @@ export function validateReferences(manifest,parts) {
                     if(row.placement==='floor' && (row.position || !row.statuses.vaultGuard))
                         occupy(row.position,id,hero.riding?.steed?.$ref === part+'#/entities/monsters/'+id);
                 }else{
-                    if ((worn & equipmentMask)
-                        && !['hero-inventory','monster-inventory'].includes(row.placement.kind)
-                        && !(row.placement.kind==='free' && suspended?.inventory?.includes(id)))
+                    const {kind,level,toSpecies,migrationTraits}=row.placement;
+                    if(kind==='migrating'){
+                        if(worn)invalid('migrating object has equipment bits');
+                        if(!!toSpecies!==!!migrationTraits?.length)
+                            invalid('migration traits');
+                    }
+                    if ((worn & equipmentMask) && !['hero-inventory','monster-inventory'].includes(kind)
+                        && !(kind==='free' && suspended?.inventory?.includes(id)))
                         throw TypeError('Uncarried Livesnap equipment '+id);
                     if ((worn & punishmentMask) && !attached.has(id))
                         throw TypeError('Unattached Livesnap punishment object '+id);
-                    if(row.placement.kind==='shop-bill' && !billed.has(id))invalid('unlisted shop bill '+id);
-                    const onLevel=row.placement.kind==='floor' || row.placement.kind==='buried';
-                    if(onLevel ? row.placement.level!==part || !onMap(row.position) : row.position!=null)
+                    if(kind==='shop-bill' && !billed.has(id))invalid('unlisted shop bill '+id);
+                    const onLevel=kind==='floor' || kind==='buried';
+                    if(onLevel ? level!==part || !onMap(row.position) : row.position!=null)
                         invalid('object placement for '+id);
                 }
                 if(ids.has(id))throw TypeError('Livesnap identity appears in multiple parts: '+id);

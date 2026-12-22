@@ -1,5 +1,17 @@
 ## Active Phase II profile and validation
 
+### Reject out-of-order game log attributes before LiveSnap conversion
+
+The public grade generated December 22 at 19:38 UTC covers 823efb48. Correctness is 92.51/100, up from 81.62 at 09526dd1 but down from 92.91 at 29cacae6. Undo passed 44/64 versus the earlier 50/64. LiveSnap passed 144/161, Base 111/125 and extensions 58/62. The private cases are unavailable. This change addresses an observed import defect. Its effect on those scores and the reason for the Undo drop remain unknown. Against 87baf07 the local delta falls by 41 to 710,155 weighted bytes (38.9733/50), still 448,011 above full credit.
+
+In this workspace js/nethack/livesnap-validation.js checks game log attributes and migration traits in schema enum order before conversion to bit masks. The previous importer silently changed ["debug","wish"] to ["wish","debug"]. scripts/test-phase2-livesnap.mjs now checks rejection. The existing placement walk checks migrants for zero worn bits and nonempty traits exactly when targeting a species. It shares the attached monster reference and uses BigInt mask results directly. This replaces a separate global object loop in js/nethack/livesnap-import.js. Multiple invalid fields can fail in a different order. Regenerating docs/runtime-environment/runtime-metadata-inventory.json moved only the types declaration from line 278 to 284.
+
+Local checks rejected all 156 reversed pairs and preserved all 65,536 game log masks and 511 nonempty migration masks through import, redraw, Undo and Redo. All 283 branch comparisons matched fresh JS imports after accounting for Undo conduct. Base and Quendor with six retained moves matched 5f7a0c6a on 770 observations and 256 exports with sorted object keys. Explicit schema defaults can remain present on inactive Quendor levels even when omitted by a control save.
+
+Across 88 additional traces from the inherited contest-patched Darwin recorder f08b2abe3, distinct from pristine 16ff591, all 5,384 observations matched including screen, cursor, ordered RNG and animations with 176 fresh JS imports. Coverage included 13 roles, seed boundaries and fractional-hour offsets supplied through the recorder timezone environment. No recorder changes. These traces exclude the known Darwin version-screen device path difference and the 75 explicit autocomplete override differences. Full equivalence remains unverified.
+
+Full Undo, LiveSnap, command retry, Undo options, extension objects, monster creation, ball regions, the metadata check and all four worked segments passed.
+
 ### Preserve wrapped array pointers in the tty binding
 
 In this workspace js/nethack/bindings/wintty.js now returns array pointers through the same exact unsigned 64-bit conversion as other non-record pointers. Only positive safe results take the numeric shortcut, where record already resolves aliases. The runtime metadata inventory records the new binding hash. No changes to build inputs, dependencies, defaults, terminal output policy or save format. This corrects pointer arithmetic and does not allow dereferencing a wrapped address outside the heap.

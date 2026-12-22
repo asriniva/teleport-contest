@@ -435,6 +435,9 @@ for (const [table,key,phrase] of [
         target.objectTraits = migrationTrait.map(t => t.key);
         target.polymorphedTraits = ['undead', 'giant'];
         const event = {...entry, attributes:gameLogAttribute.map(t => t.key)};
+        const invalid = structuredClone(record);
+        invalid.game.parts.global.history.gameLog.push({...entry, attributes:['debug','wish']});
+        await assert.rejects(importLivesnap(invalid), /game log attributes/);
         record.game.parts.global.history.gameLog.push(event);
         const {session} = await importLivesnap(record);
         try {
