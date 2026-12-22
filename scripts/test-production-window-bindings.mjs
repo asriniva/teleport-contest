@@ -66,6 +66,15 @@ assert.equal(bindings,25);assert.equal(dispatches,100);assert.equal(rejections,5
 {
     const entry = winttyState({moduleKey:env}).environments.get(layouts.wintty);
     const token = entry.services.callbackPointer('tty_print_glyph');
+    // Keep a wrapped array address exact until pointer arithmetic returns it to the heap.
+    const {ptrAdd}=entry.environment;
+    for (const type of ['int[2]', 'struct tty_status_fields[27]']) {
+        const stride = entry.environment.sizeof(type);
+        const wrapped = ptrAdd(0,-1,type);
+        assert.equal(wrapped, (1n<<64n)-BigInt(stride));
+        assert.equal(ptrAdd(wrapped,1,type),0);
+        assert.equal(ptrAdd(2*stride,-1,type),stride);
+    }
     const {nativeNamespace, nativeState} = entry.environment;
     const original = nativeNamespace.tty_print_glyph;
     const depth = env.transport.stackPosition(), level = nativeState.depth;

@@ -1,5 +1,17 @@
 ## Active Phase II profile and validation
 
+### Preserve wrapped array pointers in the tty binding
+
+In this workspace js/nethack/bindings/wintty.js now returns array pointers through the same exact unsigned 64-bit conversion as other non-record pointers. Only positive safe results take the numeric shortcut, where record already resolves aliases. The runtime metadata inventory records the new binding hash. No changes to build inputs, dependencies, defaults, terminal output policy or save format. This corrects pointer arithmetic and does not allow dereferencing a wrapped address outside the heap.
+
+scripts/test-production-window-bindings.mjs reproduced the old rounding of 2^64 minus 8 to a Number when subtracting one int[2] from null. It now checks exact wrap and return to null for both int[2] and status arrays plus ordinary offsets. A local probe passed 136,124 pointer and glyph checks including aliases, custom colors and heap growth. Undo, LiveSnap, command retry, Undo options, window context, production window bindings, native terminal output, display direct fields, native display values, native window callbacks, inventory and all four example segments passed.
+
+The inherited contest-patched Darwin recorder f08b2abe3, distinct from pristine 16ff591, matched all 6,777 branching observations (2,023 discarded moves) and all 9,999 ordinary observations (48 fresh imports), including cursor, screen, ordered RNG and animation. A further 84 traces with 168 reloads matched 6,337 of 6,338. The version screen still names /dev/random on Darwin and /dev/urandom in the Linux profile. The separate 75 autocomplete differences remain outside these runs. Base and Quendor travel matched fad80ad5 on 770 observation and 256 export digests with object keys sorted.
+
+Discarded local trials included merged glyph readers (+978 weighted bytes) and generic and byte-only pointer paths. One generic rerun failed because its temporary source and output shared a name. The corrected benchmark used separate files. In two alternating trials per build after 100 warmup redraws, Quendor medians for 12 batches of 16 redraws were 59.83 and 58.80 ms on fad80ad5 and 59.82 and 60.92 here. Counted Undo took at most 1.81 ms here and Redo and replay matched. No consistent speedup or hidden case fix established.
+
+The last grade checked covers 823efb48 at 92.51/100, with 44/64 Undo and 144/161 LiveSnap, above 81.62 on 09526dd1 but below 92.91 and 50/64 Undo at 29cacae6. Local delta against 87baf07 falls 40 bytes to 710,196, still 448,052 above full credit.
+
 ### Reuse the launch configuration when capturing portable Undo checkpoints
 
 This workspace changes phase2-adapter.mjs and js/nethack/livesnap-export.js. The private document cache now takes the session configuration as its key and builds the launch record, including enabled module file tables, only on a miss. It searches previous documents only on misses. The exporter reuses the global entity and ordering references and iterates any extra inactive entity IDs directly. Module selection must still be final by the first command. Direct exports still construct the launch record, and callers still receive independently parsed records. No change to dependencies, native builds, startup options, terminal output or save format.
