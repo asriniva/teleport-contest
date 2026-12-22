@@ -136,6 +136,14 @@ assert.equal(env.globals.iflags.in_lua,1,'opening pager follows the first themed
     assert.notEqual(changed.memory.lastSeenTerrain?.at(-1),terrain.memory.lastSeenTerrain?.at(-1));
     assert.ok(restore());
     assert.deepEqual(transferMap(env),initial);
+    const wire=structuredClone(initial);
+    const cells=wire.memory.rememberedGlyph;
+    cells.splice(0,3,{kind:'unexplored'},{kind:'nothing'},{kind:'unexplored'});
+    transferMap(env,wire);
+    assert.equal(cells[0],cells[2]);
+    assert.ok(Object.isFrozen(cells[0]));
+    assert.equal(transferMap(env).memory.rememberedGlyph[1].kind,'nothing');
+    assert.ok(restore());
 }
 // A failed private replay must not partially restore the view or its light list.
 {

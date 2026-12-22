@@ -43,6 +43,7 @@ for(const {cIndex:typ} of enums.terrain){
         used|=mask;
         if(group!==undefined&&!optional)required.push([key,field]);
     }
+    const choice=(key,mask,optional)=>add(key,mask,key,optional);
     const wall=typ>=1&&typ<=12, door=typ===23||typ===14;
     if(wall||typ===14)add('wallMode',7,null);
     if(typ===0||wall||typ===13||typ===22){add('wallNonDiggable',8);add('wallNonPassable',16);}
@@ -52,16 +53,16 @@ for(const {cIndex:typ} of enums.terrain){
     }
     const bridge=typ===19||typ===34;
     if(bridge){
-        add('drawbridgeDirection',3,'drawbridgeDirection');
-        add('drawbridgeSubstrate',28,'drawbridgeSubstrate');
+        choice('drawbridgeDirection',3);
+        choice('drawbridgeSubstrate',28);
     }
     if(typ===28){add('fountainLooted',1);add('fountainWarned',2);}
     if(typ===30){add('sinkLootedPudding',1);add('sinkLootedDishwasher',2);add('sinkLootedRing',4);}
     if(typ===13){add('treeLooted',1);add('treeSwarmReleased',2);}
     if(typ===29)add('throneLooted',1);
     if(typ===31)add('graveEmpty',1);
-    if(typ===27)add('ladderDirection',3,'ladderDirection',true);
-    if(typ===33)add('iceOrigin',24,'iceOrigin',true);
+    if(typ===27)choice('ladderDirection',3,true);
+    if(typ===33)choice('iceOrigin',24,true);
     if(typ===32){add('altarAlignment',7,'alignmentMask');add('altarShrine',8);add('altarSanctum',16);}
     formats[typ]={fields,required,used,
         oriented:wall||bridge||door||typ===22};
@@ -167,8 +168,14 @@ export function transferMap(env,map) {
         if(room&&search)invalid('conflicting room membership');
         tile.roomno=room?roomIndex(room,61,'tile room ID')+3:search?enumIndex('roomMembershipSearch',search):0;
         seen[x][y]=enumIndex('terrain',memory.lastSeenTerrain?.[i]??'stone');
-        const glyph=memory.rememberedGlyph?.[i];
-        tile.glyph=glyph==null?unexploredNumber:glyphNumber(glyph);
+        const glyphs=memory.rememberedGlyph;
+        // Only validated, privately owned maps reach this first conversion.
+        // The closed unexplored record has no per-square fields.
+        if (glyphs && glyphs[i].kind !== 'unexplored') tile.glyph=glyphNumber(glyphs[i]);
+        else {
+            tile.glyph=unexploredNumber;
+            if (glyphs) glyphs[i]=unexplored;
+        }
     }
     const copy=(at,size=1)=>heap.HEAPU8.slice(at,at+count*size);
     packedMaps.set(map??env,{wire,tiles:copy(a,env.ctypes.size('struct rm')),seen:copy(b)});

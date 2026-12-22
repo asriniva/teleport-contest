@@ -408,6 +408,11 @@ for (const [table,key,phrase] of [
     try {
         const saved = (await session.exportLivesnap()).game.parts['level:1'].map.memory.rememberedGlyph;
         assert.deepEqual(saved, glyphs);
+        assert.notEqual(glyphs[0],glyphs[2]);
+        assert.ok(!Object.isFrozen(glyphs[0]));
+        await session.step('s');
+        await session.step('\x1a');
+        assert.deepEqual((await session.exportLivesnap()).game.parts['level:1'].map.memory.rememberedGlyph, glyphs);
         saved[0].kind = 'nothing';
         assert.equal(saved[2].kind, 'unexplored');
         saved[3].detail.object = 'cream pie';
