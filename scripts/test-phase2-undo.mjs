@@ -2137,6 +2137,28 @@ for (const record of [baseRecord, quendor]) for (const exporting of [false, true
     } finally { await session.close(); }
 }
 
+// Let the departure expire while the arrival is still the oldest reachable move.
+for (const record of [baseRecord, quendor]) {
+    const {session} = await importLivesnap(record, {...record.config, historyLimit:4});
+    try {
+        const departure = await navigate(session,'\x12\x12');
+        let arrival = await navigate(session,'\x162\n');
+        while (arrival.phase === 'prompt') arrival = await session.step(' ');
+        const search = await session.step('s');
+        restored(await navigate(session,'2'+ctrlZ),departure);
+        restored(await navigate(session,'#redo 2\n'),search);
+        const tip = await navigate(session,'\x12'.repeat(3));
+        const save = await session.exportLivesnap();
+        restored(await navigate(session,'99'+ctrlZ),arrival);
+        restored(await navigate(session,'#redo 99\n'),tip);
+        assert.deepEqual(await session.exportLivesnap(),save);
+        restored(await navigate(session,'4'+ctrlZ),arrival);
+        assert.deepEqual(await session.step('s'),search);
+        restored(await navigate(session,'#redo\n'),search);
+        assert.equal((await session.exportLivesnap()).game.parts.global.hero.conduct.reserved1,1);
+    } finally { await session.close(); }
+}
+
 // Repeated short branches can keep an older departure within the history window.
 {
     async function revisit(travel) {

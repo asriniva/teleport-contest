@@ -87,7 +87,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     const current = () => history[position];
     const atTip = () => position === history.length - 1;
     const snapshotFiles = () => JSON.stringify(activeEnv().captureFiles(opened.baseline));
-    let retry, retryOffset, retryExtensionIndex, lastRead, checkedRead;
+    let retry, lastRead, checkedRead;
     let alteredAllocationLayout = false, rebuildSave = false;
     const retryFromLaunch = {}, reachedRestoredCommand = {};
     const pendingSpaces = [];
@@ -108,27 +108,25 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     // Track only resizable buffers. Retaining the owning games would also pin their JS state.
     const heaps = new Set();
     const bufferOf = game => game?.program.environment.memory.buffer;
-    function discardRuntime() {
+    function discardRuntime(keep) {
         for (const heap of heaps) {
-            if (heap === bufferOf(alternateRuntime?.opened) || heap === bufferOf(redoRuntime?.opened)
+            if (heap === bufferOf(keep) || heap === bufferOf(alternateRuntime?.opened) || heap === bufferOf(redoRuntime?.opened)
                 || heap === bufferOf(pendingModuleRestore)) continue;
             heap.resize(0);
             heaps.delete(heap);
             if (heap === bufferOf(opened)) activeEnv().memory.commandPages = undefined;
         }
-        opened = undefined;
+        opened = keep;
     }
     function invalidateRetry() {
         retry = undefined;
         if (opened) activeEnv().luaLookupUndo = undefined;
         checkpoints.clear();
     }
-    function rememberCommand(point, restore = captureCommand(opened.program)) {
-        retry = restore;
+    function rememberCommand(point, command) {
+        retry = command ?? {restore:captureCommand(opened.program), offset:nextKey, extensionIndex};
         alteredAllocationLayout = true;
-        retryOffset = nextKey;
-        retryExtensionIndex = extensionIndex;
-        if (point?.end === nextKey) checkpoints.set(point, {restore, extensionIndex});
+        if (point?.end === nextKey) checkpoints.set(point, retry);
     }
     class DeferredCallback {}
     let pendingPhase, discardedPrompt, insideEditor = false, allowPreview = true;
@@ -237,7 +235,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 // At the tip a no-op history command can also leave private module state ahead of the game.
                 if ((moduleScope === redoScope || (first && !redoScope && position >= 0 && atTip()))
                     && !moduleScope.dynamicRegistration && retry && activeEnv() === env
-                    && retryOffset === current().end && knownSelection && prefix.length === index
+                    && retry.offset === current().end && knownSelection && prefix.length === index
                     && prefix.every((call, i) => call === moduleScope.entries[i] && call.callback
                         && call.value && (call.key.startsWith('level:') || call.value.ops.every(canReplayEffect)))) {
                     const original = moduleScope;
@@ -443,8 +441,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         return end - start >= 128 || calls?.findLast(levelTravel)?.offset > start;
     }
 
-    function commandCheck({frame, rng, end}, prior, checkpoint) {
-        return {command:true, frame, rng, offset:end, prior, checkpoint, optional:!prior, park:!prior || prior.end < end};
+    function commandCheck({frame, rng, end}, prior) {
+        return {command:true, frame, rng, offset:end, prior, optional:!prior, park:!prior || prior.end < end};
     }
 
     // The saved boundary answers navigation and close directly. Consecutive
@@ -492,7 +490,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         branchStart = null;
         const reusable = !rebuildSave && !rebuildingScope && !moduleScope.dynamicRegistration;
         const keepTip = reusable && knownSelection && origin === history.at(-1)
-            && retry && retryOffset === origin.end && retryExtensionIndex === extensionCalls.length;
+            && retry?.offset === origin.end && retry.extensionIndex === extensionCalls.length;
         retry = checkedRead = undefined;
         const alternate = alternateRuntime;
         const resumeModule = reusable && alternate?.scope === moduleScope
@@ -518,12 +516,10 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         }
         for (let prior = point; opened && prior; prior = nearest(prior.end - 1)) {
             const checkpoint = checkpoints.get(prior);
-            if (!checkpoint?.restore()) continue;
-            extensionIndex = checkpoint.extensionIndex;
-            nextKey = prior.end;
+            if (!rewindCommand(checkpoint)) continue;
             opened.program.terminal.frames.splice(0, Infinity, prior.frame);
             files = prior.files;
-            checkedRead = commandCheck(point, prior, checkpoint);
+            checkedRead = commandCheck(point, prior);
             break;
         }
         if (!checkedRead && (switchRuntime || !parked)) {
@@ -898,10 +894,10 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         return opened.program.run(['-u', opened.name], { programName: 'nethack' });
     }
 
-    function rewindCommand(discardReadFile = false) {
-        if (!opened || !retry?.(discardReadFile)) return false;
-        nextKey = retryOffset;
-        extensionIndex = retryExtensionIndex;
+    function rewindCommand(command, discardReadFile = false) {
+        if (!opened || !command?.restore(discardReadFile)) return false;
+        nextKey = command.offset;
+        extensionIndex = command.extensionIndex;
         return true;
     }
 
@@ -921,9 +917,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 // continuing this command still needs the original checkpoint.
                 if (!resumingHook) {
                     // Replay can start at an earlier checkpoint than the requested boundary.
-                    const {prior, checkpoint} = checkedRead ?? {};
-                    rememberCommand(current(), checkpoint && prior.end === nextKey && checkpoints.get(prior) === checkpoint
-                        ? checkpoint.restore : undefined);
+                    const prior = checkedRead?.prior;
+                    rememberCommand(current(), prior?.end === nextKey ? checkpoints.get(prior) : undefined);
                 }
                 status = resumeCommand();
             } else {
@@ -937,7 +932,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                     else if (env?.resumeLineInput) env.resumeLineInput();
                     else if (env?.resumePositionInput) env.resumePositionInput(keys.at(-1));
                 } finally { insideEditor = false; }
-                if (rewindCommand(true)) {
+                if (rewindCommand(retry, true)) {
                     checkedRead = lastRead;
                     status = resumeCommand();
                 } else status = restart();
@@ -966,7 +961,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             if (error instanceof ExtensionWait) return error.ready.then(() => {
                 if (error.finishTurn && error.canFinishTurn())
                     return advance(false, error.finishTurn);
-                if (rewindCommand()) {
+                if (rewindCommand(retry)) {
                     if (error.boundary === 'event:level_leave') cacheReplay({leaving:true});
                     return advance(true);
                 }
@@ -1038,12 +1033,9 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 for (const prior of checkpoints.keys())
                     if (prior.end > branchStart) checkpoints.delete(prior);
                 while (!atTip()) forgetPoint(history.pop());
-                if (alternateRuntime && ((alternateRuntime.scope && alternateRuntime.scope !== moduleScope)
-                    || !history.includes(alternateRuntime.point))) alternateRuntime = undefined;
                 branchStart = null;
                 redoRuntime = redoCalls = redoScope = undefined;
             }
-            if (alternateRuntime?.navigationOnly) alternateRuntime = undefined;
             timeline = keys;
             if (storage) files ??= snapshotFiles();
             const boundary = { end: keys.length, turn, frame, files, rng, options: env.undoOptions() };
@@ -1065,6 +1057,11 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 }
                 position = history.length - 1;
             }
+            // The alternate game cannot supply a retained command once its tip expires.
+            const alternate = alternateRuntime;
+            if (alternate && (alternate.navigationOnly || (alternate.scope && alternate.scope !== moduleScope)
+                || !history.includes(alternate.point))) alternateRuntime = undefined;
+            if (heaps.size > 1 && !alternateRuntime) discardRuntime(opened);
         }
         return { phase, turn, screen, rng: bytes?.length ? canonicalRng(new TextDecoder().decode(bytes)) : [],
             animationFrames };
@@ -1136,7 +1133,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                         phase = pendingPhase;
                         return observationAtBoundary();
                     }
-                    if ((page || group === 'inventory' || wait.message || wait === decline) && retryOffset <= offset && rewindCommand(true)) {
+                    if ((page || group === 'inventory' || wait.message || wait === decline) && retry?.offset <= offset && rewindCommand(retry, true)) {
                         keys = keys.slice(0,offset) + key;
                         pendingSpaces.length = 0;
                         pendingPhase = undefined;
@@ -1216,7 +1213,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                         if (error instanceof ExtensionWait) {
                             await error.ready;
                             if (!verify) {
-                                if (rebuildingScope && rewindCommand()) {
+                                if (rebuildingScope && rewindCommand(retry)) {
                                     run = resumeCommand;
                                     continue;
                                 }

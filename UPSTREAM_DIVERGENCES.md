@@ -1,5 +1,17 @@
 ## Active Phase II profile and validation
 
+### Release alternate Undo games when their last command leaves history
+
+In this workspace phase2-adapter.mjs now checks the alternate game's last command after every settled history update. Branching, cancellation and history expiry can remove that command. The session drops the obsolete game and shrinks abandoned resizable buffers while preserving the active game, pending module restore and provisional Redo. Native retries and Undo share one checkpoint containing the restore function, input offset and extension callback index. Both paths restore those positions only when the native restore succeeds. A missing checkpoint still falls back to capture or replay. Fixed buffers and detached JS state depend on garbage collection.
+
+scripts/test-phase2-undo.mjs exercises Base and Quendor with a four-move limit across a level change. It checks the arrival at the exact history floor, full Redo, LiveSnap equality and a fresh branch with one conduct mark. With a separate 16-move probe both games previously held two 3,422,208-byte buffers through 21 further moves after the departure expired. Both now retain one at expiry. This measures buffer ownership only.
+
+Ten additional cross-level branches matched a fresh import for five inputs and the resulting save. The worked example passed. The 460 mixed command sequences and 960 navigation checks across four history limits agreed with the preceding revision.
+
+The inherited contest-patched Darwin recorder at f08b2abe3 differs from pristine 16ff591. On 15 recordings, 7,248 observations matched for screen, cursor, ordered RNG and animation frames with 98 LiveSnap handoffs. Three recordings required matching Darwin's version-screen device label in the test harness. The shipping profile is unchanged. Five additional runs replayed 56 blocks of 31 moves after Undo with the expected conduct changes. Three long games in one process still peaked at 1,005 MiB versus 1,007 MiB before, too close to the memory ceiling to conclude that general memory pressure is resolved. The leaderboard has not evaluated this change.
+
+The Undo, LiveSnap, session, Undo options and command retry suites passed.
+
 ### Use the active movement keys for LiveSnap binding changes
 
 In this workspace js/nethack/livesnap-options.js now reads the current direction bytes from the same reset_commands backup table checked by Undo. This replaces separate tests for inactive vi, swapped Y/Z, keypad and Meta-digit directions on export and import. Space and PC Meta-0 still have independent rules. An explicit alias and a released binding now use the same parameter formatter. Absent parameters stay distinct from the literal string "(null)" in the existing binding-order extension. The serializer records each assignment once and skips commands already emitted by the changed-key menu. No save format, defaults, C source, inherited contest patches, build flags or dependencies changed.
