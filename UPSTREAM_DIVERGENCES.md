@@ -1,5 +1,15 @@
 ## Active Phase II profile and validation
 
+### Validate deferred room filling at the document boundary
+
+The public results generated 2026-12-22 at 14:11 UTC still grade 09526dd1 at 81.62 correctness and 39.00 delta. Compared with b4f24c39 at 91.30, Undo fell from 42 to 31 of 64 and LiveSnap from 144 to 140 of 161. The private failing inputs and the score for this revision remain unknown.
+
+In this workspace js/nethack/livesnap-validation.js checks the sole v1 schema conditional directly on rooms. A flags-only fill requires needsFilling to be true, including when the omitted flag would default to false. Both public and private level document checks now enforce the same rule before a successful private check can be cached. js/nethack/livesnap-import.js drops its duplicate check. Complete imports already rejected that combination. Object member validation now runs for closed records and maps with a value schema. The unrestricted extension payload still requires a plain object and its registered capability checks still apply. This specialization assumes the supplied v1 schema. New conditionals or records with named fields and freely allowed additional properties would need review. No build, C source, runtime dependency, transport, terminal or public format changes.
+
+scripts/test-phase2-livesnap.mjs exercises the missing, false and true flags through both document validators. A separate comparison against 75a5d10b found matching acceptance decisions for 10,051 mutations of Base and Quendor documents, including 8,932 rejections. The mutations are a sample and do not cover the new conditional cases. The four worked segments passed. Base and Quendor matched 75a5d10b on 770 observations and 256 exports. The 24 ordinary traces from the inherited contest-patched Darwin recorder f08b2abe3, distinct from pristine 16ff591, matched across 9,999 screen, cursor, ordered RNG and animation checks with 48 JS imports.
+
+The full LiveSnap and Undo suites, options rollback, command binding and lock checks passed on Darwin with Node 25.6. Separate probes passed 1,520 navigation inputs and 28 fresh reloads. In both Base and Quendor a flags-only room on level 1 retained its mode through Undo, Redo and a fresh import. Search, wait and redraw then matched between the original and reloaded sessions.
+
 ### Defer Undo restores within one options file revision
 
 The public results generated 2026-12-22 at 14:11 UTC still grade 09526dd1 at 81.62 correctness and 39.00 delta. Compared with b4f24c39 at 91.30 correctness, Undo fell from 42 to 31 of 64 and LiveSnap from 144 to 140 of 161. The public totals do not identify the failing inputs or establish how this change will score.

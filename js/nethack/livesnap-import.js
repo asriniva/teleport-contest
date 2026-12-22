@@ -169,7 +169,6 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
             const room=rooms[id];
             check(room?.id===id && index!==40 && index<81 && id==='room:'+index,'room directory '+id);
             if(index++<41)reached.add(id);
-            check(!room.fillingMode || room.needsFilling,'room filling mode '+id);
             if (room.resident) check(room.resident.$ref.startsWith('#'), 'nonlocal room resident');
             check(room.roomNumberIndex <= 127 && room.doorCount <= 127 && room.firstDoorIndex <= 0x7fffffff,
                 'room field outside native range');

@@ -2029,6 +2029,19 @@ for (const [configured, saved, shown] of [
     } finally { await session.close(); }
 }
 {
+    // Both paths apply the default false before accepting flags-only filling.
+    for (const replay of [false,true]) {
+        const validate = documentChecks(base.game.parts.global,replay).levelDocument;
+        for (const fill of [undefined,false,true]) {
+            const level = structuredClone(base.game.parts['level:1']);
+            const room = level.rooms['room:0'];
+            room.fillingMode = 'level flags only';
+            if (fill === undefined) delete room.needsFilling;
+            else room.needsFilling = fill;
+            if (fill) assert.ok(validate(level));
+            else assert.throws(()=>validate(level), /room filling mode/);
+        }
+    }
     for(const change of [
         level=>{level.rooms['room:0'].roomNumberIndex=128;},
         level=>{level.rooms['room:0'].doorCount=128;},

@@ -242,8 +242,11 @@ function compile(replay, additions = {}) {
                 tests.push(v=>index.get(v?.[field])?.(v)??false);
             }else tests.push(oneMatch);
         }
-        if(node.allOf)tests.push(...node.allOf.map(validator));
-        if(node.if){const cond=validator(node.if),then=validator(node.then);tests.push(v=>!cond(v)||then(v));}
+        // The only v1 conditional. An omitted needsFilling defaults to false.
+        if(node===defs.room)tests.push(room=>{
+            check(!room.fillingMode || room.needsFilling===true,'room filling mode '+room.id);
+            return true;
+        });
         if(node.pattern){const re=new RegExp(node.pattern,'u');tests.push(v=>re.test(v));}
         const limit=node['x-livesnap-maximum'];
         if(limit!==undefined)tests.push(v=>v.length<limit.length ||
@@ -252,19 +255,19 @@ function compile(replay, additions = {}) {
         if(minLength)tests.push(v=>!!v.length);
         if(maxLength)tests.push(v=>fitsText(v,maxLength));
         const extra=node.additionalProperties;
-        if(node.properties||extra!==undefined||node.required){
+        if(extra===false || typeof extra==='object'){
             const props=new Map(Object.entries(node.properties??{}).map(([k,s])=>[k,property(node,k,s)]));
-            const fallback=typeof extra==='object'?validator(extra):()=>extra!==false;
+            const fallback=extra && validator(extra);
             // Egg knowledge is the only boolean-valued map. False entries may be omitted.
             const sparse=extra?.type==='boolean', group=sparse?'monster':registry[refId(extra)];
             const keys=group && tags.get(defs['enum_'+group]);
             const required=node.required??[];
             tests.push(v=>{
-                if(!type && !object(v))return true;
                 for(const key of required)if(!own(v,key))return false;
                 let count=0;
                 for(const key in v)if(own(v,key)){
-                    if(keys && !keys.has(key) || !(props.get(key)??fallback)(v[key]))return false;
+                    const valid=props.get(key)??fallback;
+                    if(!valid || keys && !keys.has(key) || !valid(v[key]))return false;
                     count++;
                 }
                 return !keys || sparse || count===keys.size;
