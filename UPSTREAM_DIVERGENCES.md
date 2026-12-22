@@ -1,5 +1,13 @@
 ## Active Phase II profile and validation
 
+### Derive LiveSnap extension keys from their wire names
+
+This workspace change in js/nethack/livesnap-extensions.js lists each org.nethack suffix once, derives the camelCase lookup key unless an alias follows the colon, and leaves the two contest namespaces literal. The presentation group still supplies the optional set. This reduces repeated declarations by 285 normalized bytes. The static lists use whitespace separators and no leading or trailing whitespace. No new dependency or changes to the save format, accepted extensions, gameplay, terminal or native recorder.
+
+On Darwin Node 25.6 the ordered list of all 51 key/value pairs and 11 optional keys matched 9e049720. All four worked segments passed. Base and Quendor matched that revision across 770 observations and 256 exports. Separately, 1,520 inputs exercised repeated counted Undo and Redo, cancellation, branching and conduct with nine retained moves. Another 28 fresh imports reproduced their full saves and screens with a three-move source history. The 24 ordinary traces from the inherited contest-patched Darwin recorder f08b2abe3 (distinct from pristine 16ff591) matched all 9,999 screen, cursor, ordered RNG and animation comparisons with 48 fresh JS imports. Those traces do not cover every extension.
+
+The full LiveSnap and command retry suites passed. The public leaderboard still grades b4f24c39 at 91.30 correctness and 38.98 delta with 144/161 LiveSnap and 42/64 Undo, down from 92.91 correctness and 50/64 Undo at 29cacae6. This registry change does not establish a private correctness gain.
+
 ### Capture structured extension arguments before gameplay effects begin
 
 In this workspace js/nethack/extension-callback-history.js now forms private replay keys recursively from the allowed own data properties. Optional undefined values in nested records and dense arrays have a bare token distinct from omission, null and the string "undefined". This supersedes the positional-only limitation below. Scalar methods still accept no objects. Accessors, holes, exotic prototypes, non-enumerable fields, negative zero, non-finite numbers and excess nesting still prevent fast replay. Builder operations retain their own validation and JSON representation. No gameplay arguments or public save fields are rewritten.
