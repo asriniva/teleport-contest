@@ -1130,6 +1130,14 @@ for (const [group, field, value] of [
             assert.equal(saved.entities.monsters[monster.id].placement,'detached');
         }
     } finally { await restored.session.close(); }
+    for (const slot of [31,32]) {
+        const test = structuredClone(record), part = test.game.parts['level:1'], key = 'worm:'+slot;
+        part.entities.monsters[monster.id].wormState.wormId = key;
+        part.entities.worms = {[key]:{...worm,id:key}};
+        part.ordering.worms = [key];
+        if (slot===31) validateLivesnap(test);
+        else assert.throws(()=>validateLivesnap(test), /worm slot/);
+    }
     const twoWorms=structuredClone(record), floor=twoWorms.game.parts['level:1'], other=floor.entities.monsters['monster:46'];
     other.species='long worm';
     other.wormState={kind:'level worm',wormId:'worm:10'};
@@ -1159,6 +1167,7 @@ for (const [group, field, value] of [
     global.ordering.followersInTransit = [monster.id];
     monster.placement = 'following';
     monster.wormState = {kind:'detached segments',segmentCount:33};
+    assert.throws(()=>validateLivesnap(record), /detached worm length/);
     await assert.rejects(importLivesnap(record), /detached worm length/);
 }
 // A non-swallowing hold can name a monster in the global follower list.
@@ -1306,6 +1315,74 @@ for (const field of ['weight', 'nutritionRemaining']) {
         const restored = (await session.exportLivesnap()).game.parts[level].entities.monsters[monster.id];
         assert.deepEqual(restored.unmodeledState, monster.unmodeledState);
         assert.deepEqual(restored.transitState, monster.transitState);
+    } finally { await session.close(); }
+}
+// Named item fields and raw values must describe the same item.
+for (const [type,fields,value,key="spe"] of [
+    ['towel',{wetness:2},4], ['towel',{wetness:2},9],
+    ['magic lamp',{djinniPresent:true},0], ['oil lamp',{},6],
+    ['egg',{laidByHero:true},2], ['rock',{stackVariant:4},3],
+    ['candy bar',{wrapper:'Moon Crunchy'},0], ['tin',{tinContents:'empty'},1],
+    ['tin',{tinContents:'monster',species:'kitten'},-1],
+    ['potion of healing',{fromSink:true},-1,'corpsenm'],
+    ['potion of healing',{},1,'corpsenm'],
+    ['egg',{},0,'corpsenm'],
+    ['egg',{species:'kitten'},-1,'corpsenm'],
+    ['corpse',{species:'kitten'},0,'corpsenm'],
+    ['tin',{tinContents:'empty'},1,'corpsenm'],
+    ['tin',{tinContents:'monster',species:'kitten'},1,'corpsenm'],
+    ['statue',{species:'kitten'},-1,'corpsenm'],
+    ['figurine',{species:'kitten'},0,'corpsenm']
+]) {
+    const record=structuredClone(base);
+    Object.assign(record.game.parts.global.entities.objects['object:51'],{type,...fields,unmodeledState:{[key]:value}});
+    await assert.rejects(importLivesnap(record), new RegExp('object residue '+key));
+}
+for (const [type,fields,value,key="spe"] of [
+    ['towel',{},9], ['oil lamp',{transformedFromSpecialLight:true},6],
+    ['candy bar',{wrapper:'Apollo'},0], ['tin',{tinContents:'empty'},-1],
+    ['tin',{tinContents:'monster',species:'kitten'},-128],
+    ['potion of healing',{},-1,'corpsenm'],
+    ['potion of healing',{},2147483647,'corpsenm'],
+    ['egg',{},-2,'corpsenm'],
+    ['tin',{tinContents:'empty'},-2,'corpsenm']
+]) {
+    const record=structuredClone(base), item=record.game.parts.global.entities.objects['object:51'];
+    Object.assign(item,{type,...fields,unmodeledState:{[key]:value}});
+    const {session}=await importLivesnap(record);
+    try {
+        for(const keys of ['', '\x12', '\x1a', '#redo\n']){
+            await advance(session,keys);
+            assert.deepEqual((await session.exportLivesnap()).game.parts.global.entities.objects[item.id],item);
+        }
+    } finally { await session.close(); }
+}
+// Raw fields cannot replace a full-width value already stored by name.
+for (const [type, field, raw] of [
+    ['dagger','enchantment','spe'], ['wand of light','charges','spe'],
+    ['novel','novelIndex','corpsenm'], ['novel','studyCount','usecount'],
+    ['spellbook of blank paper','studyCount','usecount']
+]) {
+    const record = structuredClone(base), item = record.game.parts.global.entities.objects['object:51'];
+    Object.assign(item, {type, [field]:3, unmodeledState:{[raw]:5}});
+    await assert.rejects(importLivesnap(record), /object residue/);
+}
+// A raw index must resolve to the named fruit, with the current fruit as fallback.
+{
+    const record=structuredClone(base), g=record.game.parts.global;
+    g.staticOverlays.fruits.push({id:'fruit:2',name:'banana split'});
+    const item=g.entities.objects['object:51'];
+    Object.assign(item,{type:'slime mold',fruit:'fruit:2',unmodeledState:{spe:1}});
+    await assert.rejects(importLivesnap(record),/object residue spe/);
+    item.unmodeledState.spe=-2;
+    await assert.rejects(importLivesnap(record),/object residue spe/);
+    item.fruit=g.commandContext.currentFruit;
+    const {session}=await importLivesnap(record);
+    try {
+        for(const keys of ['', 's', '\x1a', '#redo\n']){
+            await advance(session,keys);
+            assert.deepEqual((await session.exportLivesnap()).game.parts.global.entities.objects[item.id],item);
+        }
     } finally { await session.close(); }
 }
 for (const [type, field] of [['dagger','enchantment'], ['wand of light','charges'], ['food ration','spe']]) {
@@ -1597,6 +1674,69 @@ for (const [configured, saved, shown] of [
     } finally { await game.session.close(); }
 }
 {
+    const empty = structuredClone(base);
+    empty.game.parts['level:1'].ordering.piles.unshift({at:[1,0]});
+    assert.doesNotThrow(() => validateLivesnap(empty));
+    const duplicate = structuredClone(base), ids = duplicate.game.parts['level:1'].ordering.floorObjects;
+    ids.push(ids[0]);
+    assert.throws(() => validateLivesnap(duplicate), /duplicate floor object/);
+    // Reject bad chains before allocating actors or staging inactive files.
+    for (const damage of [
+        g => g.hero.inventory.push(g.hero.inventory.at(-1)),
+        g => g.entities.objects[g.hero.inventory.at(-1)].placement = {kind:'free'},
+        (g,l) => l.buriedObjects.push(l.floorObjects[0]),
+        (g,l) => l.buriedObjects.pop(),
+        (g,l) => l.monsters.push(l.monsters[0]),
+        (g,l) => l.monsters.pop(),
+    ]) {
+        const {game} = structuredClone(base);
+        damage(game.parts.global, game.parts['level:1'].ordering);
+        assert.throws(() => validateLivesnap({...base,game}), /owner|unlinked/);
+    }
+    const orphan = structuredClone(base);
+    orphan.game.parts['level:1'].ordering.monsters.pop();
+    await assert.rejects(importLivesnap(orphan), /unlinked object or monster/);
+    for (const damage of [
+        piles => piles.shift(),
+        piles => piles[0].objects.push(...piles[0].objects),
+        piles => piles[0].at[0]++,
+        piles => delete piles[0].objects,
+    ]) {
+        const record = structuredClone(base);
+        damage(record.game.parts['level:1'].ordering.piles);
+        assert.throws(() => validateLivesnap(record), /pile/);
+    }
+    const record = structuredClone(base), level = record.game.parts['level:1'];
+    const {piles,floorObjects} = level.ordering;
+    // Stack the scroll above the gold at the hero's feet, opposite floor-chain order.
+    const [gold,scroll] = piles.splice(0,2).map(pile=>pile.objects[0]);
+    const at = record.game.parts.global.hero.position;
+    assert.ok(floorObjects.indexOf(gold) < floorObjects.indexOf(scroll));
+    for (const id of [scroll,gold]) level.entities.objects[id].position = [...at];
+    piles.push({at:[...at],objects:[scroll,gold]});
+    piles.sort((a,b)=>a.at[1]-b.at[1] || a.at[0]-b.at[0]);
+    const {session} = await importLivesnap(record);
+    try {
+        const takeScroll = await advance(session,',a\n');
+        async function checkStack(taken) {
+            const parts = (await session.exportLivesnap()).game.parts;
+            const restored = parts['level:1'].ordering;
+            assert.deepEqual(restored.floorObjects,floorObjects.filter(id=>id!==taken));
+            assert.deepEqual(restored.piles,piles.map(pile=>({...pile,objects:pile.objects.filter(id=>id!==taken)})));
+            for (const id of [gold,scroll]) assert.equal(parts.global.hero.inventory.includes(id),id===taken);
+        }
+        await checkStack(scroll);
+        await session.step('\x1a');
+        await checkStack();
+        assert.deepEqual((await advance(session,'#redo\n')).screen,takeScroll.screen);
+        await checkStack(scroll);
+        await advance(session,'\x1a,$\n');
+        await checkStack(gold);
+        await advance(session,'#redo\n');
+        await checkStack(gold);
+    } finally { await session.close(); }
+}
+{
     const record = structuredClone(base), level = record.game.parts['level:1'];
     const piles = level.ordering.piles;
     [piles[0], piles[1]] = [piles[1], piles[0]];
@@ -1650,18 +1790,27 @@ for (const [configured, saved, shown] of [
         const template=base.game.parts.global.entities.objects['object:51'];
         objects[secondId]={...template,id:secondId,type:'sack',inventoryLetter:'',
             placement:objects[secondId].placement,contents:[item]};
-        objects[item]={...template,id:item,inventoryLetter:'',
+        const inner='object:'+secondGlobal.identity.nextEntity;
+        secondGlobal.identity.nextLightSource=secondGlobal.identity.nextEntity=String(Number(secondGlobal.identity.nextEntity)+1);
+        objects[item]={...template,id:item,type:'sack',inventoryLetter:'',contents:[inner],
             placement:{kind:'contained',container:{$ref:'#/entities/objects/'+secondId}}};
+        objects[inner]={...template,id:inner,inventoryLetter:'',
+            placement:{kind:'contained',container:{$ref:'#/entities/objects/'+item}}};
         const groups=validateLivesnap(twoLevels).queues;
-        assert.deepEqual(groups.get('level:2').billRecords[item],objects[item]);
-        assert.ok(!groups.get(level).billRecords[item]);
+        for(const child of [item,inner]){
+            assert.deepEqual(groups.get('level:2').billRecords[child],objects[child]);
+            assert.ok(!groups.get(level).billRecords[child]);
+        }
+        const wrongParent=structuredClone(twoLevels);
+        wrongParent.game.parts.global.entities.objects[inner].placement=objects[item].placement;
+        assert.throws(()=>validateLivesnap(wrongParent),/object owner/);
         const ordered=await importLivesnap(twoLevels);
         try{
             for(const keys of ['', '\x12', '\x1a', '#redo\n']){
                 for(const key of keys)await ordered.session.step(key);
                 const saved=(await ordered.session.exportLivesnap()).game.parts.global;
                 assert.deepEqual(saved.ordering.billObjects,batch);
-                for(const key of [...batch,item])assert.deepEqual(saved.entities.objects[key],objects[key]);
+                for(const key of [...batch,item,inner])assert.deepEqual(saved.entities.objects[key],objects[key]);
             }
         }finally{await ordered.session.close();}
         for (const index of [0,1]) {
