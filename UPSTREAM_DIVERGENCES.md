@@ -1,5 +1,19 @@
 ## Active Phase II profile and validation
 
+### Bound historical replay saves by the oldest reachable move
+
+This workspace adapts b4f24c39 to a674182d. phase2-adapter.mjs drops superseded portable replay points when the history window advances. Keep the newest save at or before the oldest reachable command and any newer retained points. Replaying a failed private checkpoint can still require a restart from launch. The public history limit, save format, cache budgets and native checkpoint cadence are unchanged.
+
+On replay of the same startup input, phase2-adapter.mjs uses the loaded namespace map to identify its callback scope. A fresh namespace map receives a new scope. Avoid copying the enabled file tables and comparing joined module names on a prepared launch. js/nethack/extensions.js drops the corresponding unused selection string from reconstructed callbacks. This relies on the fixed startup selection within a session. No C, build, dependency, default, input or recording changes.
+
+scripts/test-phase2-undo.mjs checks Base and Quendor across eight level trips with six retained moves, verifying full Undo, Redo, a branch at the oldest reachable command against fresh import, conduct and rejected Redo. In a mixed six-move route 770 observations and 256 exports matched a674182d with object keys sorted. The highest sampled replay count fell from 33 to 7 in Base and 30 to 8 in Quendor. Peak sampled replay charges fell from 12,581,354 to 3,438,327 and 12,581,935 to 4,595,551 respectively, in the adapter's accounting units.
+
+A separate trip through depth 24 with six retained moves produced identical navigation observation digests and matched every restored save against its own forward export. With 768 MiB old space on Darwin Node 25.6, final replay counts dropped from 11 to 2 in Base and 9 to 3 in Quendor. Process peak RSS rose from 893 to 894 MiB and from 1,015 to 1,040 MiB respectively. With explicit collections after each group of three levels, final heap usage changed from 313 to 308 MiB for Base and 295 to 414 MiB for Quendor. A reversed-order Quendor run with 512 MiB old space peaked at 801 MiB here versus 792 on the parent. Memory collection and host load varied. No overall memory or timing improvement established.
+
+Full Undo and LiveSnap, session, extension relaunch, extensions, command retry, Undo options and the four worked segments passed. On Darwin the inherited contest-patched recorder f08b2abe3, distinct from pristine 16ff591, matched 6,777 screen, cursor, ordered RNG and animation observations across 53 branching traces with 2,023 discarded moves and 9,999 across 24 ordinary traces with 48 fresh JS imports. No independent private C save comparison. The documented explicit autocomplete mismatch is outside those traces.
+
+The last public grade checked remains 81.62 correctness for 09526dd1 with 31/64 Undo and 140/161 LiveSnap, down from 92.91 and 50/64 Undo at 29cacae6. Earlier history cleanup was present in the lower-scoring revision. The private cause and recovery are unverified. Weighted delta against 87baf07 drops by 96 to 710,307 bytes, 448,163 over full credit.
+
 ### Preserve named object state and validate ownership before native restore
 
 This workspace adapts object handling from 994bc173, e59bb019 and a0d70426, and ownership changes from 84c2cf57, 2ce16cbf, 7fa6d59c, e9c62430 and cd506605 to 2995898e. js/nethack/livesnap-entities.js now looks up an installed module's actual type in both directions. The same signed byte interpretation covers bounded properties, tin preparations and candy wrapper fallback. Check raw fields against named values for enchantment, charges, books, species, leash references, potion origins and meaningful condition flags. Matching redundant raw values can canonicalize away. Native out-of-range wish values can still survive when consistent with the fallback. The current loss reason conversion is unchanged.

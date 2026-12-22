@@ -172,9 +172,9 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         });
         env.prepareExtensions = () => {
             if (catalogue.installed) return;
-            const selected = catalogue.enabledConfig();
-            if (!selected.length) return;
             if (!preparedModules) {
+                const selected = catalogue.enabledConfig();
+                if (!selected.length) return;
                 knownSelection = { prefix: keys.slice(0, nextKey), selected };
                 const importing = savedTableSizes ? opened : undefined;
                 suspend(buildExtensionImports(selected).then(modules => {
@@ -182,9 +182,9 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                     if (!closed) pendingModuleRestore = importing;
                 }));
             }
-            const selection = selected.map(module => module.id).join(' ');
-            if (moduleScope.selection !== selection) moduleScope = {selection, entries:[], history:callbackHistory};
-            moduleScope.namespaces = preparedModules;
+            // Imported namespaces own the callback closures and their journal.
+            if (moduleScope.namespaces !== preparedModules)
+                moduleScope = {namespaces:preparedModules, entries:[], history:callbackHistory};
             catalogue.install(preparedModules, env, moduleScope);
             preparedModules = undefined;
         };
@@ -750,8 +750,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         alteredAllocationLayout = rebuildSave = false;
         // The same startup inputs select the same modules and native table sizes.
         if (!preparedModules && knownSelection && keys.startsWith(knownSelection.prefix)) {
-            if (moduleScope.selection === knownSelection.selected.map(module => module.id).join(' '))
-                preparedModules = moduleScope.namespaces;
+            if (moduleScope.namespaces) preparedModules = moduleScope.namespaces;
             else suspend(buildExtensionImports(knownSelection.selected).then(modules => { preparedModules = modules; }));
         }
         const typeCounts = { monster: 0, object: 0, artifact: 0 };
@@ -1062,6 +1061,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 if (history.length > limit + 1) {
                     const expired = history.shift();
                     forgetPoint(expired);
+                    // Ordered newest first. Only the nearest earlier save can supply the history floor.
+                    while (replayPoints.at(-2)?.tip.end <= history[0].end) replayPoints.pop();
                     // Base can skip captures. Keep the last expired checkpoint to replay to the floor.
                     for (const commands of [checkpoints, alternateRuntime?.commands])
                         if (commands?.has(expired)) for (const prior of commands.keys())

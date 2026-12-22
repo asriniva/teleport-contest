@@ -2160,6 +2160,34 @@ for (const record of [baseRecord, quendor]) {
     } finally { await session.close(); }
 }
 
+// Passing several exported levels must leave the oldest retained save usable for a new branch.
+for (const record of [baseRecord, quendor]) {
+    const {session} = await importLivesnap(record, {...record.config,historyLimit:6});
+    let control;
+    try {
+        let floor, tip;
+        for (let depth=2; depth<=9; depth++) {
+            let view=await navigate(session,'\x16'+depth+'\n');
+            while (view.phase==='prompt') view=await session.step(' ');
+            assert.equal(view.phase,'command');
+            tip={view:await session.step('s'), save:await session.exportLivesnap()};
+            if (depth===6) floor=tip;
+        }
+        restored(await navigate(session,'99'+ctrlZ),floor.view);
+        assert.deepEqual(await session.exportLivesnap(),floor.save);
+        restored(await navigate(session,'#redo 99\n'),tip.view);
+        assert.deepEqual(await session.exportLivesnap(),tip.save);
+        restored(await navigate(session,'6'+ctrlZ),floor.view);
+        ({session:control}=await importLivesnap(floor.save));
+        const branch=await session.step('s');
+        assert.deepEqual(branch,await control.step('s'));
+        restored(await navigate(session,'#redo\n'),branch);
+        const expected=await control.exportLivesnap();
+        expected.game.parts.global.hero.conduct.reserved1++;
+        assert.deepEqual(await session.exportLivesnap(),expected);
+    } finally { await session.close(); await control?.close(); }
+}
+
 // Repeated short branches can keep an older departure within the history window.
 {
     async function revisit(travel) {
