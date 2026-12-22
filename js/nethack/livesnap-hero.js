@@ -1,11 +1,9 @@
-import { transferAppearance, index, label, typeIndex, typeKey } from './livesnap-entities.js';
+import { transferAppearance, typeIndex, typeKey } from './livesnap-entities.js';
 import { glyphRecord, glyphNumber } from './livesnap-glyph.js';
 import { transferSlots, refId, entityLink, lookup, roomIndex, defs, distinct, coord, transferBits, scalars, writeNumber, invalidState, enums, enumKey, enumIndex, transferLevel } from './livesnap-state.js';
 
 // The pinned v1 schema lists these in native A_STR through A_CHA order.
 const attributes = defs.attributes.required;
-export const hungerCategories = defs.hungerState.properties.category.enum;
-const traps = defs.heroTrapState.properties.kind.enum;
 export function transferHero(environment, saved, entities, suspended) {
     const views = environment.views;
     const global = environment.globals;
@@ -22,10 +20,6 @@ export function transferHero(environment, saved, entities, suspended) {
             if (out[key].length !== c.length) invalidState('hero '+key+' length');
             for (let i=0;i<c.length;i++) writeNumber(c, i, out[key][i], key);
         } else out[key]=Array.from({length:c.length},(_,i)=>Number(c[i]));
-    }
-    function choice(field,out,key,values) {
-        if(writing)u[field]=index(values,out[key]);
-        else out[key]=label(values,u[field]);
     }
     function species(field,out,key,optional=false) {
         if(writing)u[field]=out[key] ? typeIndex(environment,'monster',out[key]) : -1;
@@ -48,7 +42,7 @@ export function transferHero(environment, saved, entities, suspended) {
         transition.mechanism=enumKey('arrivalMask',bits & 15);
         if(bits&~55) throw Error('Invalid hero transition '+bits);
     }
-    scalars(u,hero,'corridorTurnBias:last_str_turn movementPoints:umovement mortality:umortality moneyAtStart:$umoney0 vaultTurns:uinvault sleepStartMove:$usleep confuseMonsterCharges:umconf creamBlindnessTurns:ucreamed lastCleansedMove:$ucleansed moved:?umoved inWater:?uinwater buried:?uburied undetected:?uundetected canSenseUnsafeFood:?uedibility',writing);
+    scalars(u,hero,'handedness:uhandedness:hands corridorTurnBias:last_str_turn movementPoints:umovement mortality:umortality moneyAtStart:$umoney0 vaultTurns:uinvault sleepStartMove:$usleep confuseMonsterCharges:umconf creamBlindnessTurns:ucreamed lastCleansedMove:$ucleansed moved:?umoved inWater:?uinwater buried:?uburied undetected:?uundetected canSenseUnsafeFood:?uedibility',writing);
     group('direction',u,'dx dy dz');
     group('health',u,'current:uhp maximum:uhpmax peakMaximum:uhppeak');
     group('energy',u,'current:uen maximum:uenmax peakMaximum:uenpeak');
@@ -58,23 +52,20 @@ export function transferHero(environment, saved, entities, suspended) {
     group('luck',u,'base:uluck carriedBonus:moreluck');
     group('combatBonuses',u,'toHit:uhitinc damage:udaminc armorClass:uac spellProtection:uspellprot spellProtectionInterval:uspmtime spellProtectionRemaining:usptime');
     group('prayer',u,'blessing:ublessed blessingCooldown:ublesscnt godAnger:ugangr artifactGifts:ugifts demigodTurns:udg_cnt invulnerable:?uinvulnerable');
-    const hs=group('hunger',u,'nutrition:uhunger');
-    choice('uhs',hs,'category',hungerCategories);
+    group('hunger',u,'nutrition:uhunger category:uhs:hunger');
     const align=group('alignment',u.ualign,'record abuse type:type:alignment');
     for(const [i,key] of ['baseCurrent','baseOriginal'].entries()){
         if(writing)u.ualignbase[i]=enumIndex('alignment',align[key]);
         else align[key]=enumKey('alignment',u.ualignbase[i]);
     }
-    choice('uhandedness',hero,'handedness',['right-handed','left-handed']);
     group('roleplay',u.uroleplay,'?blind ?nudist ?deaf ?pauper rerollEnabled:?reroll bonesFilesLoaded:numbones rerollsUsed:numrerolls');
     group('conduct',u.uconduct,'animalFood:unvegetarian animalProduct:unvegan food gnostic weaponHits:weaphit kills:killer literate objectPolymorphs:polypiles selfPolymorphs:polyselfs wishes artifactWishes:wisharti historicElbereth:hf_reserved1 sokobanCheats:sokocheat petsObtained:pets reserved1 reserved2 reserved3 reserved4');
     group('events',u.uevent,'?minorOracle ?majorOracle ?readTribute questCalled:?qcalled questExpelled:?qexpelled questCompleted:?qcompleted castleTuneKnowledge:uheard_tune openedCastleDrawbridge:?uopened_dbridge ?invoked enteredGehennom:?gehennom_entered handOfElbereth:uhand_of_elbereth demigod:?udemigod vibratingSquare:?uvibrated ?ascended ?amuletWish');
     group('possessions',u.uhave,'?amulet ?bell ?book candelabrum:?menorah questArtifact:?questart');
-    const pol=group('polymorph',u,'currentHp:mh maximumHp:mhmax remainingTurns:mtimedone');
+    const pol=group('polymorph',u,'savedHumanGender:mfemale:human currentHp:mh maximumHp:mhmax remainingTurns:mtimedone');
     species('umonster',pol,'baseSpecies');species('umonnum',pol,'currentSpecies');
     species('mcham',pol,'chameleonBaseSpecies',true);species('ulycn',hero,'lycanthropeSpecies',true);
     species('ugrave_arise',hero,'graveAriseSpecies',true);
-    choice('mfemale',pol,'savedHumanGender',['male','female']);
     hero.attributes ??= {}; pol.savedHumanCurrentAttributes ??= {}; pol.savedHumanMaximumAttributes ??= {};
     for(const [i,key] of attributes.entries()){
         const values=hero.attributes[key] ??= {};
@@ -100,7 +91,7 @@ export function transferHero(environment, saved, entities, suspended) {
         history.forEach((key, i) => u.skill_record[i] = enumIndex('skill', key));
     } else if(u.skills_advanced)skills.advancementHistory=Array.from({length:u.skills_advanced},(_,i)=>enumKey('skill',u.skill_record[i]));
     const t=group('trap',u,'remainingTurns:utrap');
-    if(!writing&&!u.utrap)t.kind='none';else choice('utraptype',t,'kind',traps);
+    if(!writing&&!u.utrap)t.kind='none';else scalars(u,t,'kind:utraptype:heroTrap',writing);
     group('riding',u,'gallopTurns:ugallop totalRidingTurns:$urideturns');
     group('swallowing',u,'active:?uswallow swallowedTurns:uswldtim');
     hero.rooms ??= {};

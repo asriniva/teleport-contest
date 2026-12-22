@@ -1,7 +1,6 @@
 import { commandName, commandLookup } from './livesnap-options.js';
-import { refId, entityLink, lookup, writeCString, snap, onMap, levelId, transferLevel, engravingTypes, scalars, coord, writeNumber, invalidState, portableText, encodeNativeText, enumKey, enumMask, maskKeys } from './livesnap-state.js';
+import { refId, entityLink, lookup, writeCString, snap, onMap, levelId, transferLevel, engravingTypes, scalars, coord, writeNumber, invalidState, portableText, encodeNativeText, enumKey, enumIndex, enumMask, maskKeys } from './livesnap-state.js';
 import { nativeTextBytes, typeIndex, typeKey } from './livesnap-entities.js';
-import { hungerCategories } from './livesnap-hero.js';
 
 function travelCursorFromHistory(context, history, env, move, presentation) {
     if (context.travel || context.rememberedTravelTarget || context.runMode==='automatic travel') return false;
@@ -241,7 +240,7 @@ export function readContext(env, extensions = {}, history, dungeon, globalEntiti
         target.monsterAlignmentCacheMove=String(cached);
         if(selection.lev)target.monsterAlignmentCacheSpecialLevel=levelId(env,selection.lev.dlevel);
     }
-    if(env.savedMealHunger!==null)out.savedMealHungerCategory=hungerCategories[env.savedMealHunger];
+    if(env.savedMealHunger!==null)out.savedMealHungerCategory=enumKey('hunger',env.savedMealHunger);
     if(c.current_fruit)out.currentFruit='fruit:'+c.current_fruit;
     if(c.startingpet_mid){
         out.startingPet='monster:'+c.startingpet_mid;
@@ -275,7 +274,7 @@ export function writeContext(env, global, entities, presentation) {
         env.invoke('inside_shop', hero.ux,hero.uy);
         env.ctypes.store('long',env.requireGlobal('shk.pick_pick.pickmovetime'),BigInt(s.lastShopkeeperPickComplaintMove));
     }
-    env.savedMealHunger=s.savedMealHungerCategory==null?null:hungerCategories.indexOf(s.savedMealHungerCategory);
+    env.savedMealHunger=s.savedMealHungerCategory==null?null:enumIndex('hunger',s.savedMealHungerCategory);
     const selection=env.start('monster-selection').environment;
     const historicalCache=extensions[snap.alignmentCache], cache=historicalCache??s, cachedMove=BigInt(cache.monsterAlignmentCacheMove??0);
     selection.oldmoves=historicalCache || cachedMove===G.svm.moves ? cachedMove : 0n;

@@ -1,5 +1,15 @@
 ## Active Phase II profile and validation
 
+### Refuse silent rerolls of LiveSnap starting choices
+
+In workspace js/nethack/livesnap-world.js, transferPlayer calls the existing validrace, validgend and validalign routines on the starting selections before role_init. A save for the sample Valkyrie with an elf race, chaotic alignment or male initial gender previously imported and re-exported as human, neutral or female respectively. The adapter now rejects each incompatible start before role_init can consume randomness or replace a selection. Current gender is independent because it can change during play. scripts/test-phase2-livesnap.mjs covers these cases and three object loss labels without native equivalents.
+
+In the same directory, livesnap-state.js indexes native codes for monster speed, object loss, handedness and saved human gender. Hunger and hero trap codes follow the pinned schema order. Starting alignment uses the registry index, distinct from the signed gameplay value. An enum key without a native code now fails at lookup. livesnap-entities.js, livesnap-hero.js and livesnap-world.js use the shared scalar converter for these fields. An expired trap still exports as none. livesnap-context.js uses the same hunger mapping for a saved meal. This changes JSON key order and some error messages. No schema, C source, dependency, build or default changes.
+
+Local checks covered seven synthetic imports spanning all trap and hunger codes, both hands and saved human genders, three speeds and five supported loss reasons. Fresh games with one combination per role matched player identity and subsequent input through search, wait, Undo, Redo and branching. This samples all thirteen roles without exhausting every combination. Against 545aff70, 450 cross-level observations including 6,961 draws matched byte for byte, and 32 Base and Quendor saves matched after sorting object keys. The worked example, hunger and catching, Undo options and session checks passed.
+
+With two fresh LiveSnap imports in each of 24 episodes, the adapter matched screens, cursors, animations and random calls for 9,999 observations from the inherited contest-patched Darwin recorder f08b2abe3, distinct from pristine 16ff591. The probe used the Darwin random device name in version output. Private outcomes are unverified.
+
 ### Restore saved options immediately across Undo and Redo
 
 In this workspace phase2-adapter.mjs now tracks writes to the configured options file even under /nethack. Persistent storage covers file contents but omits the live file timestamps. The virtual filesystem still invalidates the persistent file listing independently. After an options write, a command boundary with an invalidated level snapshot retains a command checkpoint immediately. Previously, leaving by Undo before another ordinary command could leave Redo without the written version. Export accepts an exact restored command as evidence of the current boundary even if the last input read still shows the editor. This lets Base keep the portable checkpoint instead of replaying the write with new timestamps.

@@ -1,15 +1,13 @@
 import { readSavedTerrain, writeSavedTerrain } from './livesnap-level.js';
 import { emptyExtra, punishmentOrder, refId, entityLink, lookup, roomIndex, writeCString, snap, nativeSpelling, portableText, textLabel, textSpelling, coord, transferBits, writeNumber, scalars, entityNumber, invalidState, enums, enumMask, maskKeys, objectTypes, enumIndex, enumKey, decodeNativeText, nativeLevel, transferLevel, invalid } from './livesnap-state.js';
 
-const losses = ['none', 'other', 'dropped', 'stolen', 'destroyed'];
-const speeds = ['normal', 'slowed', 'fast'];
 const genders = ['unspecified', 'female', 'male', 'neuter'];
 const equipmentSlots = {
     primaryWeapon:'uwep', secondaryWeapon:'uswapwep', quiver:'uquiver', armor:'uarm', cloak:'uarmc',
     helmet:'uarmh', shield:'uarms', gloves:'uarmg', boots:'uarmf', shirt:'uarmu', amulet:'uamul',
     leftRing:'uleft', rightRing:'uright', facewear:'ublindf', skin:'uskin', ball:'uball', chain:'uchain'
 };
-const objectFields = `?blessed ?cursed knownExact:?known knownDescription:?dknown knownBuc:?bknown
+const objectFields = `lossReason:how_lost:lossReason ?blessed ?cursed knownExact:?known knownDescription:?dknown knownBuc:?bknown
         knownErosionProof:?rknown knownContents:?cknown knownLock:?lknown knownTrap:?tknown ?unpaid
         ?noCharge lit:?lamplit ?greased ?globby pickedUpPreviously:?pickup_prev ?ghostly
         weight:owt nutritionRemaining:oeaten timersAttached:timed quantity:$quan $age wornMask:$owornmask`;
@@ -20,7 +18,8 @@ const monBools = `?female invisible:?minvis invisibilityBlocked:?invis_blkd intr
         shopkeeper:?isshk minion:?isminion vaultGuard:?isgd priest:?ispriest wizard:?iswiz
         temporarilyLit:?mtemplit everSeen:?meverseen currentlySpotted:?mspotted wandExperienced:?mwandexp
         generatedWithLevel:?mgenmklev`;
-const monsterFields = `weaponPreference:weapon_check:weaponCheck hitPoints:mhp maximumHitPoints:mhpmax level:m_lev alignmentValue:malign movement
+const monsterFields = `speed:mspeed:speed intrinsicSpeed:permspeed:speed
+        weaponPreference:weapon_check:weaponCheck hitPoints:mhp maximumHitPoints:mhpmax level:m_lev alignmentValue:malign movement
         specialCooldown:mspec_used eatingTurns:meating tameness:mtame fleeTurns:mfleetim blindTurns:mblinded
         frozenTurns:mfrozen lastMove:$mlstmv strategy:$mstrategy trapKnowledge:$mtrapseen
         intrinsicResistances:$mintrinsics extrinsicResistances:$mextrinsics
@@ -36,11 +35,11 @@ const monId = node => 'monster:' + node.m_id;
 function numericId(id, prefix) {
     return entityNumber(id,prefix) || invalidState('entity ID ' + id);
 }
-export function label(labels, value) {
+function label(labels, value) {
     if (labels[value] == null) throw Error('Unsupported native entity value ' + value);
     return labels[value];
 }
-export function index(labels, value) {
+function index(labels, value) {
     const i = labels.indexOf(value);
     if (i < 0) throw Error('Unsupported Livesnap entity value ' + value);
     return i;
@@ -115,7 +114,6 @@ function objectState(env, c, row, placement, writing) {
         const letter = row.inventoryLetter.charCodeAt(0);
         if (letter === 0 || letter > 255) unsupported('inventory letter');
         c.invlet = letter || 0;
-        c.how_lost = index(losses, row.lossReason);
         c.oartifact = row.artifact ? typeIndex(env,'artifact',row.artifact) : 0;
         [c.ox,c.oy] = row.position ?? [0,0];
         if (row.propertiesMask !== '0') unsupported('object properties');
@@ -135,7 +133,7 @@ function objectState(env, c, row, placement, writing) {
         }
     } else {
         Object.assign(row,{id:objId(c), type:def.key, placement, inventoryLetter:c.invlet ? String.fromCharCode(c.invlet & 255) : '',
-            lossReason:label(losses,c.how_lost), propertiesMask:'0', condition:{}, extra:{}});
+            propertiesMask:'0', condition:{}, extra:{}});
         if (placement.kind === 'floor' || placement.kind === 'buried') row.position = [c.ox,c.oy];
         if (c.oartifact) row.artifact = typeKey(env,'artifact',c.oartifact);
         if (c.oextra?.omonst) {
@@ -434,11 +432,9 @@ function monsterState(env, c, row, writing, chainKind='floor') {
         // get_mtraits supplies the species pointer when an object revives.
         if (!remnant) c.data = env.speciesAddress(c.mnum);
         c.cham = row.originalShapechangerSpecies ? typeIndex(env,'monster',row.originalShapechangerSpecies) : -1;
-        c.mspeed = index(speeds,row.speed); c.permspeed = index(speeds,row.intrinsicSpeed);
     } else {
         Object.assign(row,{id:monId(c), species:typeKey(env,'monster',c.mnum), placement:monsterPlacement(chainKind, state, c.mhp),
             track:[],
-            speed:label(speeds,c.mspeed), intrinsicSpeed:label(speeds,c.permspeed),
             appearance:{kind:'self',value:null}, wormState:{kind:'none'}, transitState:{}, statuses:{}, extra:{}});
         if (c.cham >= 0) row.originalShapechangerSpecies = typeKey(env,'monster',c.cham);
     }

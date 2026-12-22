@@ -12,6 +12,26 @@ import { createSession, importLivesnap } from '../phase2-adapter.mjs';
 const load = async path => JSON.parse(await readFile(new URL('../phase2/example/'+path, import.meta.url)));
 const example = await load('session.json');
 const base = await load('base.livesnap.json');
+// The sample Valkyrie's initial choices must survive role_init without a reroll.
+for (const change of [{race:'elf'}, {alignment:'chaotic'}, {initialGender:'male'}]) {
+    const record = structuredClone(base);
+    Object.assign(record.game.parts.global.player, change);
+    await assert.rejects(importLivesnap(record), /starting character/);
+}
+{
+    const record = structuredClone(base);
+    const player = record.game.parts.global.player;
+    player.gender = 'male';
+    const {session} = await importLivesnap(record);
+    try {
+        assert.deepEqual((await session.exportLivesnap()).game.parts.global.player, player);
+    } finally { await session.close(); }
+}
+for (const loss of ['used','sold','migrated']) {
+    const record = structuredClone(base);
+    Object.values(record.game.parts.global.entities.objects)[0].lossReason = loss;
+    await assert.rejects(importLivesnap(record), new RegExp('lossReason.*'+loss));
+}
 // The ID alphabet is ASCII. The jingle schema counts Unicode code points.
 {
     const global = structuredClone(base.game.parts.global);
