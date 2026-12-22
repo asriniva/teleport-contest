@@ -73,7 +73,6 @@ export function enableDoLifecycle(environment, layouts) {
         const result = resolve('delete_levelfile')(ledger);
         const levelId='level:'+Number(ledger);
         environment.livesnapLevels?.delete(levelId);
-        environment.livesnapQueues?.delete(levelId);
         environment.departedStashes?.delete(levelId);
         forgetMapDescriptions(environment,levelId);
         return result;

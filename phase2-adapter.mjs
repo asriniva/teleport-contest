@@ -814,7 +814,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             const keep = node => files.set(node,fs.checkpointFile(node));
             if (env.undoOptionsFile) keep(env.undoOptionsFile);
             for (const node of dir.children.values()) if (levelFile(node)) keep(node);
-            const maps = ['livesnapLevels','livesnapQueues','departedStashes'].map(key => [key,env[key] && new Map(env[key])]);
+            const maps = ['livesnapLevels','departedStashes'].map(key => [key,env[key] && new Map(env[key])]);
             return function restore() {
                 if (env.restoreLevels === restore) return;
                 env.rcWrite = changed;

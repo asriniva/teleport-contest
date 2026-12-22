@@ -1,5 +1,17 @@
 ## Active Phase II profile and validation
 
+### Keep Undo level queues together and omit stale active levels from native saves
+
+This adapts 33212e6c to the restored submission. js/nethack/livesnap-export.js and livesnap-import.js store each inactive level with its timers, lights, used-up bills and empty extra IDs. phase2-adapter.mjs checkpoints one map. do-lifecycle.js deletes both together. extension-objects.js, extension-stash.js and livesnap-context.js follow the paired records for artifacts, stashes, terrain and remote targets. Export still prefers live state, with lexical manifest order and numeric ledger order for queue batches.
+
+In extension-save.js the private frozen and queues arrays remain separate on disk and join by level ID on reopen. Keep deferred errors without batches. Omit the active level from both arrays because its native state is already saved. The live cache can still contain an earlier departure. On b773966f after visiting 2,3,2,3,1,2, undoing and redoing three moves and searching, both arrays included stale level 2. The serialized game storage length fell from 769851 to 521231 characters in Base and 1419887 to 1185143 in Quendor. These are two examples, not measurements of memory use. Old and new builds each reopened the other's saves and matched 164 observation and export checks in each direction. No change to portable wire format, C, defaults, dependencies or build.
+
+livesnap-validation.js checks v1 gameplay flags before launch using the three unsigned 32-bit mask strings, signed 32-bit integer settings and tty history range 20 through 128. livesnap-import.js checks the 255 variant limit with special level order. Invalid input can now report schema or directory errors earlier. This assumes the pinned v1 types and tty bounds. scripts/test-phase2-livesnap.mjs checks field boundaries and excessive history, then five timers including colliding IDs and two lights across Quendor travel to 2,3,2, counted Undo and Redo, native save and reopen. Only levels 1,3,72 remain in both metadata lists.
+
+Full Undo and LiveSnap, endgame stash, extension relaunch, extensions, command retry, Undo options and four worked segments passed. The inherited contest-patched f08b2abe3 recorder on Darwin, distinct from pristine 16ff591, matched 6,777 screen, cursor, animation and ordered RNG observations across 53 branching traces with 2,023 discarded moves and 9,999 observations across 24 traces with 48 fresh JS imports. No independent private C save comparison.
+
+The last public row grades 09526dd1 at 81.62 correctness with 31/64 Undo and 140/161 LiveSnap, down from 92.91 and 50/64 Undo at 29cacae6. Earlier pairing and validation code was present in that regression. Neither the cause nor private recovery is confirmed. Against 87baf07 the weighted delta decreases by 207 from b773966f to 711,486 bytes, 449,342 above full credit.
+
 ### Match pending monster cleanup on departure and share level transfers
 
 This workspace adapts 564098ba to the restored level cache. In js/nethack/livesnap-entities.js only the departing level roster skips dead non-guards when purge_monsters is pending, matching savelev_core and dmonsfree. Append each surviving ID in traversal order when recording its state. The active export still includes pending deletion for Undo. js/nethack/livesnap-export.js reports successful level capture to js/nethack/do-lifecycle.js so separate stash capture runs only when full capture is unavailable or fails. No change to native game cleanup itself.

@@ -236,19 +236,10 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
     for (const {endpointA,endpointB} of Object.values(branches))
         check(endpointA.position == null && endpointB.position == null, 'dungeon branch endpoint position');
     check(specialLevelOrder.length === Object.keys(specialLevels).length && specialLevelOrder.every((id,i) =>
-        id === 'special:'+(i+1) && own(specialLevels,id)), 'special level directory');
-    for (const level of Object.values(specialLevels))
-        check(level.variantCount <= 255, 'special level variant count');
+        id === 'special:'+(i+1) && specialLevels[id]?.variantCount <= 255), 'special level directory');
     const {startingPet, startingPetSpecies, tipsShown} = commandContext;
     check((startingPet == null) === (startingPetSpecies == null), 'incomplete starting pet');
     check((BigInt(tipsShown) & ~BigInt(ruleset.bitsets.tipsShown.allowedMask)) === 0n, 'unknown tutorial tip bits');
-    const options = global.gameplayFlags;
-    for (const field of ['pileLimit','scoreListTop','scoreListAround'])
-        check(int32(options[field]), field);
-    for (const field of ['paranoidConfirmations','versionComponents','autoUnlockActions']) {
-        const mask = BigInt(options[field]);
-        check(mask >= 0n && mask <= 0xffffffffn, field);
-    }
     for (const entry of commandContext.repeatCommand ?? []) {
         if (entry.kind === 'key') check(entry.character.codePointAt(0) <= 255, 'repeat command key');
         if (entry.kind === 'integer') check(int32(entry.value), 'repeat command integer');
@@ -294,7 +285,6 @@ function initializeRuntime(env, saved) {
     });
     env.invoke('vision_init');
     env.invoke('init_sound_disp_gamewindows');
-    check(G.iflags.msg_history===messageHistoryLimit, 'messageHistoryLimit');
 }
 
 // Session-owned map documents are immutable. Both native arrays contain only scalar fields.
@@ -375,7 +365,6 @@ function installInactiveLevels(env,saved) {
     const G=env.globals,u=G.u,V=env.views;
     env.importedArrivalDefaults=new Map();
     env.livesnapLevels=new Map();
-    env.livesnapQueues=new Map();
     for (const level of saved.levels) {
         if (level===saved.currentLevel) continue;
         const ledger=level.identity.ledger;
@@ -408,8 +397,7 @@ function installInactiveLevels(env,saved) {
         // Only these two memory columns survive NetHack 5.0 level files.
         const {rememberedGlyph,lastSeenTerrain:seen} = cached.map.memory;
         cached.map.memory = {rememberedGlyph,lastSeenTerrain:seen?.includes(null) ? seen.map(t => t ?? 'stone') : seen};
-        env.livesnapLevels.set(level.levelId,cached);
-        env.livesnapQueues.set(level.levelId,{...batch,emptyEntityExtras});
+        env.livesnapLevels.set(level.levelId,{level:cached,queues:{...batch,emptyEntityExtras}});
     }
     G.svm.moves=BigInt(saved.global.time.moves);
 }

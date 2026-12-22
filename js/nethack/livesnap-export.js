@@ -34,19 +34,17 @@ function collectLevel(env, levelOnly, emptyEntityExtras = []) {
 
 export function enableLevelCapture(env) {
     env.livesnapLevels=new Map();
-    env.livesnapQueues=new Map();
     env.captureDepartingLevel=ledger=>{
         const id='level:'+ledger;
         try {
             const {level,queues}=collectLevel(env,true);
-            env.livesnapQueues.set(id,queues);
             if(level.levelId!==id)throw Error('Departure ledger differs from active level');
-            env.livesnapLevels.set(id,level);
+            env.livesnapLevels.set(id,{level,queues});
             return true;
         } catch(error) {
             // Capture must never interrupt a real level transition. Surface any
             // unsupported state when the caller asks to exchange the game.
-            env.livesnapLevels.set(id,error);
+            env.livesnapLevels.set(id,{level:error});
         }
     };
 }
@@ -67,8 +65,8 @@ export function serializeLivesnap(program,config,{inputSequence=0,screen,share}=
     const backing = env.readReflectionBacking?.();
     if (backing) (level.extensions??={})[snap.reflection] = backing;
     const parts=new Map(env.livesnapLevels);
-    parts.set(levelId,level);
-    const levels=[...parts.keys()].sort().map(id=>parts.get(id));
+    parts.set(levelId,{level,queues});
+    const levels=[...parts.keys()].sort().map(id=>parts.get(id).level);
     const overviewFallbacks = [];
     for(const part of levels){
         if(part instanceof Error)throw part;
@@ -127,12 +125,12 @@ export function serializeLivesnap(program,config,{inputSequence=0,screen,share}=
         if (Object.keys(state).some(name=>state[name] !== (display[name] ?? initial[name])))
             (presentation.extensions??={})[snap.mapOptions]=state;
     }
-    include(snap.overviewFallback,overviewFallbacks.length && {levels:overviewFallbacks.sort()});
+    include(snap.overviewFallback,overviewFallbacks.length && {levels:overviewFallbacks});
     const suspension=transferTutorialSuspension(env,undefined,data);
     const hungerWarningCompleted=transferTutorialWarning(env);
     if(suspension || hungerWarningCompleted)global.tutorial={hungerWarningCompleted,suspension};
     const batches=[queues,...levels.filter(p=>p!==level)
-        .sort((a,b)=>a.identity.ledger-b.identity.ledger).map(p=>env.livesnapQueues?.get(p.levelId)).filter(Boolean)];
+        .sort((a,b)=>a.identity.ledger-b.identity.ledger).map(p=>parts.get(p.levelId).queues)];
     collectTimers(global,batches);
     for(const batch of batches){
         if(batch.emptyEntityExtras)for(const id of batch.emptyEntityExtras)emptyEntityExtras.push(id);
