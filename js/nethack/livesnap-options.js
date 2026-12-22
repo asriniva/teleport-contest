@@ -281,7 +281,6 @@ export function readOptions(env, extensions, toggles) {
     if(i.num_pad)out.directionKeyLayout=layouts[i.num_pad_mode&3];
     else if(i.num_pad_mode&1)out.directionKeyLayout='vi with y-z swap';
     if(!f.nopick_dropped)out.pickupDropped=true;
-    if(i.altmeta)out.combineMetaEscape=true;
     if(f.pickup_types[0])out.pickupClasses=classes(env,f.pickup_types);
     transferRules(env,G,out,extensions);
     const {alternateCommandBindings:alternates,commandBindingChanges:edits,commandBindingLayout:layoutFor}=env;
@@ -471,7 +470,7 @@ function transferOptions(G,f,i,out,writing) {
         ?tombstone verboseCombat:?verbose weaponStatus:?weaponstatus showHeroAsRace:?showrace
         travelCommandEnabled:?travelcmd fruitCreated:?made_fruit`,writing);
     scalars(i,out,`messageHistoryLimit:msg_history !statusUpdates commandAssistance:?cmdassist fireAssist:?fireassist autoDescribe:?autodescribe
-        eightBitInput:?wc_eight_bit_input inventorySelectionMenus:?force_invmenu
+        combineMetaEscape:?altmeta eightBitInput:?wc_eight_bit_input inventorySelectionMenus:?force_invmenu
         locationCommandMenu:?herecmd_menu queryMenus:?query_menu popupDialogs:?wc_popup_dialog
         showDamageMessages:?showdamage showPriceQuotes:?pricequotes extendedCommandMenu:?extmenu`,writing);
     scalars(G.a11y,out,`accessibleMessages:?accessiblemsg announceMonsterSpots:?mon_notices
@@ -527,7 +526,6 @@ export function writeOptions(env,saved,extensions) {
     const layout=layouts.indexOf(saved.directionKeyLayout);
     i.num_pad=Number(layout>=0);i.num_pad_mode=layout>=0?layout:Number(saved.directionKeyLayout==='vi with y-z swap');
     f.nopick_dropped=Number(!saved.pickupDropped);
-    if('altmeta' in i)i.altmeta=Number(!!saved.combineMetaEscape);
     const call=env.invoke;
     const bindingState=extensions?.[snap.covered];
     const order=extensions?.[snap.bindingOrder];

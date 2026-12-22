@@ -41,6 +41,43 @@ for(const[name,{schema}]of Object.entries(metadata)){
   env.memory.free(p);env.memory.free(q);
  }
 }
+// Reuse the same plans across growth and unaligned edits. Verify the full
+// word so a write that clobbers a neighboring bit or byte cannot pass.
+{
+ const names=['signed char','unsigned short','int','unsigned int','long'];
+ const fields=names.map((canonical,i)=>({name:'scalar'+i,canonical}));
+ const layout=Object.fromEntries(fields.map(({name})=>[name,{offset:1}]));
+ for(const bits of [3,11,19,27,32]){
+  const name='bits'+bits;
+  fields.push({name,canonical:'unsigned int',bit:true});
+  layout[name]={offset:1,bits,shift:bits===32?0:3};
+ }
+ const abi=Object.create(env.ctypes);
+ abi.record=()=>({size:10,fields:layout});
+ const [plans]=compileNativeFieldPlans(env,{schema:{packed:{ctype:'packed',fields}}},abi);
+ const {memory}=env, base=memory.malloc(10);
+ for(let pass=0;pass<2;pass++){
+  if(pass)assert.ok(memory.grow(memory.buffer.byteLength+1));
+  for(const [i,plan] of plans.entries()){
+   const {bits,shift=0}=layout[fields[i].name], width=bits??[8,16,32,32,64][i];
+   const mask=((1n<<BigInt(width))-1n)<<BigInt(shift);
+   for(const value of [-1,0,0x81234567,-0x8000000000000001n,0x123456789abcdef0n]){
+    const encoded=BigInt.asUintN(width,BigInt(value));
+    const result=bits||names[i].startsWith('unsigned')?encoded:BigInt.asIntN(width,encoded);
+    for(const write of [plan.write,plan.nativeWrite]){
+     memory.HEAPU8.fill(165,base,base+10);
+     write(base,value);
+     assert.equal(memory.view.getBigUint64(base+1,true),(0xa5a5a5a5a5a5a5a5n&~mask)|(encoded<<BigInt(shift)));
+     assert.equal(memory.HEAPU8[base],165);
+     assert.equal(memory.HEAPU8[base+9],165);
+     assert.equal(BigInt(plan.read(base)),result);
+     if(plan.nativeRead)assert.equal(BigInt(plan.nativeRead(base)),result);
+    }
+   }
+  }
+ }
+ memory.free(base);
+}
 const trace=[],services={read:()=>{trace.push('read');return 4n;},write:(_k,_p,_i,v)=>trace.push('write:'+v),address:(_k,p)=>p};
 const f=createNativeAddressFields({ptr:Number},services,{schema:{x:{fields:[{canonical:'int'}]}}},(_t,v)=>Number(v));
 assert.equal(f.compound(f.readers[0],f.writers[0],12,'+=',()=>{trace.push('rhs');return 3;}),7);

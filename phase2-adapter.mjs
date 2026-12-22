@@ -343,7 +343,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         if (knownSelection) {
             if (!store || (key && nextKey < (nextPeriodic ?? interval))) return;
         } else {
-            if (!tip.options.enabled) return;
+            if (!tip.undoKey) return;
             const levels = env.livesnapLevels.size;
             // One shared config plus one document per inactive level.
             const prior = replayPoints[0]?.shared.size;
@@ -548,7 +548,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             }
             count = 0; // Cancellation stays at this boundary while Redo is available.
         }
-        navigation.delta = current().options.enabled ? (action === 'undo' ? -count : count) : 0;
+        navigation.delta = current().undoKey ? (action === 'undo' ? -count : count) : 0;
         if (editorFrames) {
             const text = keys.slice(current().end);
             if (/^(?:(?:undo|redo)(?: +[0-9]+)?[\n\r]|[\n\r\x1b])$/i.test(text.slice(1)))
@@ -574,12 +574,11 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         if (fits(entry)) point.editor = [entry, ...(point.editor ?? []).filter(e => e.text !== text && fits(e))];
     }
 
-    const startsCount = (point, key) => point.options.numberPad ? key === 'n' : /^[0-9]$/.test(key);
+    const startsCount = (point, key) => point.numberPad ? key === 'n' : /^[0-9]$/.test(key);
     function controlUndo(key) {
         const point = current();
-        if (!point) return 0;
-        const { enabled, numberPad, swapYZ } = point.options;
-        if (!enabled || key !== (swapYZ ? '\x19' : '\x1a')) return 0;
+        if (key !== point?.undoKey) return 0;
+        const { numberPad } = point;
         if (phase === 'command') return 1;
         if (!parked && !activeEnv()?.resumeCountInput) return 0;
         const prefix = keys.slice(point.end);
@@ -924,7 +923,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 // Counts and extended commands can navigate without making a move.
                 const key = keys[nextKey], env = activeEnv();
                 if (!resumingHook && (!retry || usesExtensions() || nextKey - retry.offset >= 4
-                    || (point?.options.enabled && nextKey === point.end && keys.length === nextKey + 1
+                    || (point?.undoKey && nextKey === point.end && keys.length === nextKey + 1
                         && (startsCount(point, key)
                             || (env.commandBindingChanges?.size ? boundCommand(env, recorderKey(key.charCodeAt(0))) : key) === '#')))) {
                     // Replay can start at an earlier checkpoint than the requested boundary.
@@ -1017,7 +1016,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         const unchanged = !preview && phase === 'prompt' && turn === point?.turn
             && !bytes?.length && !animationFrames.length && rng === point.rng;
         // A first counted Undo can be repeated after Redo, just like an editor opened after navigation.
-        if (unchanged && !editorFrames && point.options.enabled && env.resumeCountInput
+        if (unchanged && !editorFrames && point.undoKey && env.resumeCountInput
             && keys.length === point.end + 1 && startsCount(point, keys[point.end])) editorFrames = [];
         if (editorFrames) {
             const length = keys.length - point.end;
@@ -1049,7 +1048,9 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             }
             timeline = keys;
             if (storage) files ??= snapshotFiles();
-            const boundary = { end: keys.length, turn, frame, files, rng, rc:env.rcWrite?.id, options: env.undoOptions() };
+            const cmd = env.globals.gc.Cmd;
+            const boundary = { end: keys.length, turn, frame, files, rng, rc:env.rcWrite?.id,
+                numberPad: cmd.num_pad, undoKey: env.undoEnabled() && (cmd.swap_yz ? '\x19' : '\x1a') };
             if (cancelled && position >= 0) {
                 // The cancelled prompt replaces this boundary. Capture its new screen on departure.
                 retry = undefined;
@@ -1191,7 +1192,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 }
                 restoreRuntime();
                 // Defer periodic saves while a count can still become Undo.
-                if (phase === 'command' && !(tip.options.enabled && startsCount(tip, key))) rememberReplayPoint({key});
+                if (phase === 'command' && !(tip.undoKey && startsCount(tip, key))) rememberReplayPoint({key});
                 if ((parked || phase === 'command') && !atTip()) {
                     branchStart = tip.end;
                     if (extensionCalls.length) {

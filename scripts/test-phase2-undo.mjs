@@ -21,6 +21,35 @@ function restored(observation, expected) {
     assert.deepEqual(observation, { ...expected, rng: [], animationFrames: [] });
 }
 
+// Escape starts an altmeta prompt. Only a subsequent command-boundary
+// control key navigates, including after import and a replayed branch.
+for(const [layout,key] of [[0,ctrlZ],[-1,'\x19'],[1,ctrlZ]]){
+    const {session}=await start({nethackrc:config.nethackrc+'OPTIONS=altmeta,number_pad:'+layout+'\n'});
+    let copy;
+    try{
+        const before=session.step('s'), saved=await session.exportLivesnap();
+        assert.equal(saved.game.parts.global.gameplayFlags.combineMetaEscape,true);
+        ({session:copy}=await importLivesnap(saved));
+        for(const game of [session,copy]){
+            const prompt=game.step('\x1b');
+            assert.equal(prompt.phase,'prompt');
+            const result=game.step(key);
+            assert.equal(result.phase,'command');
+            assert.match(result.screen.cells[0].map(c=>c.ch).join(''),/Unknown command 'M-\^[YZ]'/);
+            const after=await game.exportLivesnap();
+            restored(game.step(key),before);
+            assert.deepEqual(await game.exportLivesnap(),saved);
+            restored(play(game,'#redo\n'),result);
+            assert.deepEqual(await game.exportLivesnap(),after);
+            restored(game.step(key),before);
+            assert.deepEqual(game.step('\x1b'),prompt);
+            assert.deepEqual(game.step(key),result);
+            after.game.parts.global.hero.conduct.reserved1++;
+            assert.deepEqual(await game.exportLivesnap(),after);
+        }
+    }finally{await copy?.close();await session.close();}
+}
+
 // Counting floor containers must not consume the hallucinated menu glyphs.
 {
     const {session} = await start({nethackrc: config.nethackrc + 'OPTIONS=menu_objsyms:entries\n'});

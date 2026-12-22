@@ -204,6 +204,6 @@ export function serializeLivesnap(program,config,{inputSequence=0,screen,share}=
         return {seed,datetime,nethackrc,tzOffset:tzOffset??0,unix_username,configfile_path,...jsModules?.length && {jsModules}};
     }
     documents.presentation=presentation;
-    return JSON.stringify({format:'mazes-phase2-session-3',config:share ? share('config',config,launch) : launch(),settings:{historyEnabled:env.undoOptions().enabled},
+    return JSON.stringify({format:'mazes-phase2-session-3',config:share ? share('config',config,launch) : launch(),settings:{historyEnabled:env.undoEnabled()},
         game:{format:'nethack-livesnap-bundle-1',schemaVersion:1,manifest,parts:documents}});
 }

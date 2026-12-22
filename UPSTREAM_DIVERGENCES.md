@@ -1,5 +1,17 @@
 ## Active Phase II profile and validation
 
+### Retain the active Undo key directly on each command boundary
+
+The December 22 leaderboard generated at 19:38 UTC grades 823efb48 at 92.51/100 with Undo 44/64 and LiveSnap 144/161. This remains below 92.91 and 50/64 Undo at 29cacae6. No private case diagnosis or grade increase is established. The Phase I comparison against 87baf07 measures 709,565 weighted bytes, down 199 from d44da69d. This earns 38.98136/50 and leaves 447,421 bytes above full credit.
+
+In this workspace phase2-adapter.mjs stores keypad mode and the active keyboard shortcut (Ctrl-Z, Ctrl-Y or false) directly on the boundary. Counted navigation, editor caching, history replay and branches use these saved values while the native runtime may be parked elsewhere. js/nethack/options.js exposes the enabled flag alone for new boundaries, js/nethack/terminal-input.js and js/nethack/livesnap-export.js. This removes one separate object per boundary without changing the wire format or default keys. js/nethack/livesnap-options.js transfers Alt-Meta through the existing default-false scalar mapping. The native instance flags in this build contain altmeta. Builds lacking it were not tested.
+
+scripts/test-phase2-undo.mjs covers Alt-Meta followed by the current Undo key in vi, swapped vi and keypad layouts. It checks the prompt, the ordinary Meta command, navigation, replacement and conduct in both a new game and a reload. Base and Quendor matched the parent on 770 observations and 256 exports at history limit six, plus observation and save digests from 120 repeated ten-move navigation and branch cycles. Both passed 280-command navigation at limit 250, including a branch compared with an independent reload. All four worked example segments and the metadata inventory passed. No judge speed improvement is inferred.
+
+The inherited contest-patched Darwin recorder f08b2abe3, distinct from pristine 16ff591, matched 3,252 observations in 16 Base games in each of two runs. One used 112 reloads. The other tested 2,375 discarded commands and no-op Redo. Comparisons cover screen, cursor, ordered RNG and animation. Six additional Alt-Meta recordings covered all six number_pad settings. Each pass matched 492 observations with 42 imports or 318 discarded commands, using Ctrl-Y for swapped vi and Ctrl-Z otherwise. These recordings do not exercise Quendor or the private judge.
+
+A separate experiment sharing scalar and bitfield access in js/nethack/native/address-fields.js was withdrawn. The file shrank by 1,014 normalized bytes but the official comparison rose by 1,535 weighted bytes to 711,299 due to changes to Phase I code. Only the additional checks in scripts/test-native-address-plans.mjs remain. Both implementations passed the existing 42,569 checks and the new unaligned signed, unsigned and packed field checks before and after heap growth. The added cases check adjacent storage in a synthetic record, not C gameplay. No native field runtime, recorder or build change is included.
+
 ### Validate Quendor rectangles and share level traversal with LiveSnap
 
 The December 22 public result generated at 19:38 UTC still grades 823efb48 at 92.51/100 with Undo 44/64 and LiveSnap 144/161, down from 92.91 and Undo 50/64 at 29cacae6. The aggregate data does not identify the lost cases. No public improvement is established. The official local scorer against 87baf07 measures 709,764 weighted bytes, down 347 from 8449c0a7 and 447,620 over full credit (38.97862/50).
