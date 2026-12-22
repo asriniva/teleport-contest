@@ -111,8 +111,9 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
         }
     }
     function validTtyRow(row) {
-        return closed(row,['bytes']) && Array.isArray(row.bytes) && row.bytes.length>0 && row.bytes.length<=320
-            && row.bytes.length%4===0 && row.bytes.every((n,i)=>range(n,0,[255,15,7,1][i%4])
+        const bytes=row?.bytes;
+        return closed(row,['bytes']) && Array.isArray(bytes) && range(bytes.length,4,320)
+            && bytes.length%4===0 && [...bytes].every((n,i)=>range(n,0,[255,15,7,1][i%4])
                 && (i%4!==0 || n===0 || n>=32));
     }
     const row=extra[snap.inactiveRow];

@@ -1,5 +1,15 @@
 ## Active Phase II profile and validation
 
+### Check every saved tty row byte and share object restoration
+
+In this workspace js/nethack/livesnap-import.js checks every byte of inactive message and overlapping status rows, including missing array elements. Deleting the foreground byte from a three-line status row previously passed import because Array.every skipped the hole. scripts/test-phase2-livesnap.mjs exercises that case alongside the truncated row case. This affects the JavaScript import API. JSON cannot directly encode a hole. Terminal selection, emulation, input and shadow recording are unchanged.
+
+js/nethack/livesnap-entities.js uses the installed object definition or stock entry in both directions. The installed entry carries the native type index and inherits the prototype's state rules. Ordinary restore and endgame stash recovery now share object allocation and decoding. Mimic appearances and item state use one list of species-bearing object types.
+
+Twelve local games exercised 96 Undo branches against fresh imports with the branch conduct increment. Observations and subsequent saves agreed. Separately, 6,735 observations across twelve recordings matched screens, cursors, animation and RNG calls from the inherited contest-patched Darwin recorder f08b2abe3, distinct from pristine 16ff591. The comparison normalized the version display's random device path for Darwin. Neither probe measures private performance workloads or establishes a leaderboard improvement.
+
+The worked example and the LiveSnap, Undo, Undo options, command retry, extension objects, item hooks and endgame stash suites passed. The LiveSnap suite was rerun after the missing-byte fix.
+
 ### Keep each inactive level with its Undo queues and check LiveSnap option widths before launch
 
 In this workspace js/nethack/livesnap-export.js and livesnap-import.js now cache each inactive level with its matching timer, light, bill and extra allocation data. phase2-adapter.mjs copies one level map for a native command checkpoint. A later visit replaces the level and its queues together. The manifest remains in lexical order and inactive batches still follow numeric ledger order. A failed departure capture stores the error without keeping a stale queue. do-lifecycle.js, extension-stash.js, extension-objects.js and livesnap-context.js use the same entry for deletion, stash discovery, artifact checks, terrain and remote references. extension-save.js keeps the separate frozen and queues lists on disk and rejoins them by level ID on load.

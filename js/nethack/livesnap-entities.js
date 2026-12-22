@@ -100,14 +100,15 @@ const simpleState={
     'mail scroll':['provenance',['normal','bones or wish','written']]
 };
 
+const speciesObjects = ['corpse','statue','figurine','egg','tin'];
 const maxSpe={corpse:3,figurine:3,statue:7,egg:2,leash:0,'potion origin':0,'spellbook study':0,novel:0};
 
 function objectState(env, c, row, placement, writing) {
-    const base=env.extensions?.installed?.baseKey('object',row.type)??row.type;
-    const def = writing ? objectTypes.byKey.get(base) : (env.extensionTypes?.find('object',c.otyp) ?? objectTypes.byIndex.get(c.otyp));
+    const type = writing ? row.type : c.otyp;
+    const def = env.extensionTypes?.find('object',type) ?? (writing ? objectTypes.byKey : objectTypes.byIndex).get(type);
     if (!def) unsupported('object type');
     if (writing) {
-        c.otyp = env.extensionTypes?.find('object',row.type)?.cIndex ?? def.cIndex;
+        c.otyp = def.cIndex;
         c.oclass = enumIndex('objectClass', def.class);
         c.where = index(where, placement.kind);
         c.o_id = numericId(row.id, 'object');
@@ -190,7 +191,7 @@ function objectState(env, c, row, placement, writing) {
     }
     // Reconstruct the overloaded field from the same defaults in both directions.
     let stored = -1;
-    if (['corpse','statue','figurine','egg','tin'].includes(kind)) {
+    if (speciesObjects.includes(kind)) {
         if (!writing) {
             if (corpsenm >= 0) row.species = typeKey(env,'monster',corpsenm);
             else if (def.baseIndex != null && kind !== 'egg' && kind !== 'tin')
@@ -411,7 +412,7 @@ export function transferAppearance(env,c,a,writing){
         else a.altarAlignment=enumKey('alignmentMask',c.mextra?.mcorpsenm??0);
     }else if(object==='slime mold'){
         if(writing)monsterData(env,c).mcorpsenm=numericId(a.fruit,'fruit');else a.fruit='fruit:'+c.mextra.mcorpsenm;
-    }else if(['corpse','statue','figurine','egg','tin'].includes(object)){
+    }else if(speciesObjects.includes(object)){
         if(writing){if(a.objectSpecies)monsterData(env,c).mcorpsenm=typeIndex(env,'monster',a.objectSpecies);}
         else if(c.mextra&&c.mextra.mcorpsenm>=0)a.objectSpecies=typeKey(env,'monster',c.mextra.mcorpsenm);
     }
@@ -517,23 +518,24 @@ function* chain(head, link) {
         yield node;
     }
 }
+function restoreObject(env,row) {
+    const obj = env.views.allocate('struct obj');
+    objectState(env,obj,row,row.placement,true);
+    return obj;
+}
+
 // A native level discarded upon endgame entry can still supply its designated container.
 export function restoreStashTree(env, rows, root) {
-    const views=env.views;
-    function restore(row) {
-        const obj=views.allocate('struct obj');
-        objectState(env,obj,row,row.placement,true);
-        let last;
-        for (const id of row.contents ?? []) {
-            const child=restore(rows[id]);
-            child.v.v_ocontainer=obj;
-            if (last) last.nobj=child;
-            else obj.cobj=child;
-            last=child;
-        }
-        return obj;
+    const obj = restoreObject(env,root);
+    let last;
+    for (const id of root.contents ?? []) {
+        const child = restoreStashTree(env,rows,rows[id]);
+        child.v.v_ocontainer = obj;
+        if (last) last.nobj = child;
+        else obj.cobj = child;
+        last = child;
     }
-    return restore(root);
+    return obj;
 }
 
 export function readEntities(env, levelId, {stashFilter,levelOnly=!!stashFilter,emptyEntityExtras,levelEntities={},levelOrdering={}}={}) {
@@ -659,8 +661,7 @@ export function writeEntities(env, saved, levelPart) {
     const monsters = new Map(), objects = new Map(), deleted = [];
     for (const part of [{objects:billRecords,monsters:entities?.monsters},levelPart.entities]) {
         for (const [id,row] of Object.entries(part.objects ?? {})) {
-            const obj = views.allocate('struct obj');
-            objectState(env,obj,row,row.placement,true);
+            const obj = restoreObject(env,row);
             const prizes = source.commandContext?.achievementTracking;
             if (id === prizes?.sokobanPrize || id === prizes?.minesPrize) obj.nomerge = 1;
             objects.set(id,obj);

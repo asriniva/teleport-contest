@@ -637,7 +637,11 @@ for (const [place,level] of [['Fort Ludios','level:20'],['Rogue','level:16']]) {
             assert.equal((await alternate.session.exportLivesnap()).game.parts.presentation.extensions['org.nethack.tty-map']?.viewport,undefined);
         } finally {await alternate.session.close();}
         const cap='org.nethack.tty-overlapping-status-row';
-        save.game.parts.presentation.extensions[cap].bytes.pop();
+        const {bytes}=save.game.parts.presentation.extensions[cap];
+        delete bytes[1];
+        await assert.rejects(()=>importLivesnap(save),/overlapping tty status row/);
+        bytes[1]=0;
+        bytes.pop();
         await assert.rejects(()=>importLivesnap(save),/overlapping tty status row/);
     } finally {await session.close();}
 }
