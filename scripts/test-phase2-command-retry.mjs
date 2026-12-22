@@ -14,7 +14,7 @@ import {readHistory} from '../js/nethack/livesnap-presentation.js';
 import {writeOptions} from '../js/nethack/livesnap-options.js';
 import {readContext} from '../js/nethack/livesnap-context.js';
 import {eatContext} from '../js/nethack/bindings/eat.js';
-import {enumIndex,gameGlobals,readRng,writeRng} from '../js/nethack/livesnap-state.js';
+import {enumIndex,readRng,writeRng} from '../js/nethack/livesnap-state.js';
 import {phase2RecordingProfile} from '../js/recording-profile.js';
 import {prepareRecorderLaunch} from '../js/standalone-recorder-adapter.js';
 import {DEFAULT_RECORDING_EPOCH} from '../js/wasm-replay-support.js';
@@ -77,7 +77,7 @@ const record = JSON.parse(await readFile(new URL('../phase2/example/base.livesna
 const launch = await prepareRecorderLaunch(record.config,phase2RecordingProfile(record.config),DEFAULT_RECORDING_EPOCH);
 const {program} = launch(()=>32);
 restoreLivesnap(program,validateLivesnap(record),record);
-const env = program.environment, L = Number(gameGlobals(env)('gl').luacore);
+const env = program.environment, L = Number(env.globals.gl.luacore);
 assert.ok(env.globals.gl.luathemes[0]);
 assert.equal(env.globals.iflags.in_lua,1,'opening pager follows the first themed level');
 {
@@ -212,7 +212,7 @@ const beforeItemCommands = captureCommand(program);
 // The native hero's conduct counter travels with its heap page in both directions.
 {
     const conduct=env.globals.u.uconduct;
-    assert.equal(env.globals.u,gameGlobals(env)('u','struct you'));
+    assert.equal(env.globals.u,env.views.record('struct you',env.requireGlobal('u')));
     const at=env.ctypes.fieldAddress('struct u_conduct',conduct.address,'reserved1');
     const raw=()=>env.memory.view.getBigInt64(at,true);
     const count=raw();
@@ -275,7 +275,7 @@ const beforeItemCommands = captureCommand(program);
     assert.ok(queued());
     assert.deepEqual(readContext(env).repeatCommand,before);
     env.resolve('cmdq_peek')(1);
-    const head=gameGlobals(env)('gc').command_queue[1];
+    const head=env.globals.gc.command_queue[1];
     head.key=98;
     const edited=captureCommand(program);
     assert.ok(queued());
@@ -353,7 +353,7 @@ env.resolve('dobjsfree')();
 env.resolve('allow_all')(0);
 env.resolve('endmultishot')(0);
 env.resolve('okdoor')(5,5);
-env.resolve('cancel_monst')(gameGlobals(env)('gy').youmonst.address,0,1,0,0);
+env.resolve('cancel_monst')(env.globals.gy.youmonst.address,0,1,0,0);
 assert.ok(beforeItemCommands());
 for (const [field, value] of [
     ['trap.trapnote__tnbuf', ''],
@@ -590,13 +590,13 @@ assert.deepEqual(history(),[...wishes.slice(1),'blessed leash']);
 console.log('Verified imported wizard wish history, prefix deduplication, ring eviction, undo and redo.');
 
 // Pinned getdir reduces each queued horizontal displacement to a unit step.
-const globals=gameGlobals(env), hero=globals('u','struct you');
+const globals=env.globals, hero=globals.u;
 for (const [x,y] of [[4,0],[-3,6],[0,-8]]) {
     env.resolve('cmdq_add_dir')(0,x,y,0);
     assert.equal(env.resolve('getdir')(0),1);
     assert.deepEqual([hero.dx,hero.dy],[Math.sign(x),Math.sign(y)]);
 }
-const flags=globals('iflags','struct instance_flags');
+const flags=globals.iflags;
 for (const button of [1,2]) {
     flags.getdir_click=0;
     env.resolve('click_to_cmd')(hero.ux+1,hero.uy,button);
@@ -781,11 +781,27 @@ for (const [address,block,size] of originalBlocks) {
 }
 assert.ok(original());
 
-heap.malloc(16);
-captureCommand(program);
-assert.ok(originalSnapshot[0].length && heap.commandAllocationChanges.live[0] === originalSnapshot[0]);
-assert.ok(original());
-assert.deepEqual([...heap.live.keys()],originalOrder);
+// Keep the common Map prefix, including after changing an original block
+// between captures. A later suffix can use the same address at a new size.
+{
+    const table=heap.live, extra=heap.malloc(16), added=heap.live.get(extra);
+    const appended=captureCommand(program);
+    assert.ok(originalSnapshot[0].length && heap.commandAllocationChanges.live[0] === originalSnapshot[0]);
+    heap.realloc(extra,8);
+    const resized=captureCommand(program);
+    heap.realloc(addr,blockSize-8);
+    heap.malloc(16);
+    for(const [restore,size] of [[appended,16],[resized,8],[original,0],[resized,8],[original,0]]){
+        assert.ok(restore());
+        assert.ok(heap.live===table, 'Shared prefix must survive suffix replacement');
+        assert.equal(originalBlock.size,blockSize);
+        assert.deepEqual([...table.keys()],size?[...originalOrder,extra]:originalOrder);
+        if(size){
+            assert.equal(table.get(extra),added);
+            assert.equal(added.size,size);
+        }
+    }
+}
 
 // A restored rule must match its own expression even if another rule reused its address.
 const setRule = (pattern, action) => writeOptions(env, {...record.game.parts.global.gameplayFlags,
@@ -845,7 +861,7 @@ assert.deepEqual(matching(), [2, 0]);
 for (const offMap of [0n,1n]) {
     const {program: original}=launch(()=>32);
     restoreLivesnap(original,validateLivesnap(record),record);
-    const source=original.environment, mon=gameGlobals(source)('svl').level.monlist;
+    const source=original.environment, mon=source.globals.svl.level.monlist;
     mon.mstate|=offMap;
     source.resolve('m_into_limbo')(mon.address);
     const snapshot=exportLivesnap(original,record.config), g=snapshot.game.parts.global;
@@ -870,7 +886,7 @@ for (const offMap of [0n,1n]) {
     restoreLivesnap(copy,validateLivesnap(snapshot),snapshot);
     assert.notEqual(copy.environment.globals.gm,source.globals.gm);
     assert.notEqual(copy.environment.globals.u,source.globals.u);
-    assert.equal(gameGlobals(copy.environment)('gm').migrating_mons.mstate,12n|offMap);
+    assert.equal(copy.environment.globals.gm.migrating_mons.mstate,12n|offMap);
     assert.deepEqual(exportLivesnap(copy,record.config),snapshot);
     for(const game of [original,copy]) game.environment.resolve('losedogs')();
     const arrived=exportLivesnap(original,record.config);
@@ -936,7 +952,7 @@ for (const offMap of [0n,1n]) {
     const saved = structuredClone(record), {program: game} = launch(()=>32);
     saved.game.parts.presentation.displayOptions.statusConditions = ['busy','paralyzed','unconscious'];
     restoreLivesnap(game,validateLivesnap(saved),saved);
-    const runtime = game.environment, G = gameGlobals(runtime), restore = captureCommand(game);
+    const runtime = game.environment, G = runtime.globals, restore = captureCommand(game);
     const status = runtime.requireGlobal('nomux_buf') + 23*80*4;
     let address;
     for (const [group, field, reason, label] of [
@@ -951,8 +967,8 @@ for (const offMap of [0n,1n]) {
         const at = runtime.memory.cstring(reason);
         address ??= at;
         assert.equal(at, address);
-        G('gm').multi = -4;
-        G(group)[field] = at;
+        G.gm.multi = -4;
+        G[group][field] = at;
         runtime.resolve('bot')();
         const row = Array.from({length:80}, (_,i)=>String.fromCharCode(runtime.memory.HEAPU8[status+4*i])).join('');
         assert.ok(row.includes(label), row);

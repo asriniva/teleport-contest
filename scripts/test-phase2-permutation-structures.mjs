@@ -1,5 +1,5 @@
 import {permuteRectangles} from '../js/nethack/extension-permute.js';
-import {gameGlobals, enumIndex} from '../js/nethack/livesnap-state.js';
+import {enumIndex} from '../js/nethack/livesnap-state.js';
 import {decodeFrame} from '../js/phase2-observation.js';
 import {setMapDescription} from '../js/nethack/map-descriptions.js';
 import assert from 'node:assert/strict';
@@ -87,7 +87,7 @@ for (const [kind,reason] of [['boulder','split_trap'],['pits','split_pit'],['wor
         assert.deepEqual(panels.map(row => [row.position,row.color]), [[[19,5],'RED'],[[36,5],'red']]);
         assert.deepEqual(traps['trap:37:5'].launchPosition,[36,5]);
         assert.deepEqual(traps['trap:37:5'].secondaryLaunchPosition,[38,5]);
-        const tiles=gameGlobals(env)('svl').level.locations;
+        const tiles=env.globals.svl.level.locations;
         for(const [x,terrain] of [[10,'vertical wall'],[14,'stone']]){
             const tile=tiles[x][5];
             tile.typ=enumIndex('terrain',terrain);
@@ -135,7 +135,7 @@ console.log('Rectangle permutations preserve boulder paths, linked pits, worm se
     env.extensions = createExtensionCatalogue(config.jsModules);
     env.prepareExtensions = () => env.extensions.install(modules,env);
     restoreLivesnap(program,validateLivesnap(save),save);
-    const G=gameGlobals(env), tiles=G('svl').level.locations, hero=G('u','struct you');
+    const G=env.globals, tiles=G.svl.level.locations, hero=G.u;
     for(const x of [10,14]){
         const tile=tiles[x][5];
         tile.typ=enumIndex('terrain','room');

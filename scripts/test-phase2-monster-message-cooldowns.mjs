@@ -4,7 +4,7 @@ import { captureCommand } from '../js/nethack/command-checkpoint.js';
 import { exportLivesnap } from '../js/nethack/livesnap-export.js';
 import { restoreLivesnap, validateLivesnap } from '../js/nethack/livesnap-import.js';
 import { readHistory } from '../js/nethack/livesnap-presentation.js';
-import { enumIndex, gameGlobals } from '../js/nethack/livesnap-state.js';
+import { enumIndex } from '../js/nethack/livesnap-state.js';
 import { canonicalRng } from './phase2-recorder-rng.mjs';
 import { phase2RecordingProfile } from '../js/recording-profile.js';
 import { prepareRecorderLaunch } from '../js/standalone-recorder-adapter.js';
@@ -18,22 +18,22 @@ function load(save) {
     return program;
 }
 function trigger(program,kind,move) {
-    const env=program.environment, G=gameGlobals(env), mon=G('svl').level.monlist;
-    G('svm').moves=BigInt(move);
+    const env=program.environment, G=env.globals, mon=G.svl.level.monlist;
+    G.svm.moves=BigInt(move);
     env.resolve('pline')(env.services.literal('Control.'));
     const before=readHistory(env).pendingMessage.text;
     const log=()=>env.filesystem.readFile('/rng.log');
     let start=log().length;
     if(kind==='weapon') {
         const aklys=env.resolve('mksobj')(enumIndex('object','aklys'),0,0);
-        G('gb').bhitpos.x=mon.mx;
-        G('gb').bhitpos.y=mon.my;
+        G.gb.bhitpos.x=mon.mx;
+        G.gb.bhitpos.y=mon.my;
         start=log().length;
         env.enableMthrowu().call('return_from_mtoss',mon.address,aklys,0);
     } else {
         // The only monster on the fixture's level is the subject. On the
         // Astral Plane this reaches the real message gate without relocation.
-        const uz=G('u','struct you').uz, old=[uz.dnum,uz.dlevel];
+        const uz=G.u.uz, old=[uz.dnum,uz.dlevel];
         const astral=env.enableMonsterLifecycle().context.astral_level;
         [uz.dnum,uz.dlevel]=[astral.dnum,astral.dlevel];
         try { env.resolve('elemental_clog')(mon.address); }

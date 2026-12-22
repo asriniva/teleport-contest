@@ -5,7 +5,6 @@ import { phase2RecordingProfile } from '../js/recording-profile.js';
 import { DEFAULT_RECORDING_EPOCH } from '../js/wasm-replay-support.js';
 import { enableLevelCapture, exportLivesnap } from '../js/nethack/livesnap-export.js';
 import { restoreLivesnap, validateLivesnap } from '../js/nethack/livesnap-import.js';
-import { gameGlobals } from '../js/nethack/livesnap-state.js';
 import { decodeFrame } from '../js/phase2-observation.js';
 import { importLivesnap } from '../phase2-adapter.mjs';
 
@@ -65,7 +64,7 @@ try {
         assert.deepEqual(record.game.parts.global.hero.punishment.displayOrder ?? [],order);
         const {program} = launch(()=>32);
         restoreLivesnap(program,validateLivesnap(record),record);
-        assert.equal(gameGlobals(program.environment)('u','struct you').bc_order,nativeOrder);
+        assert.equal(program.environment.globals.u.bc_order,nativeOrder);
         return record;
     }
     const stacked = await checkOrder(['ball','chain'],1);
@@ -111,11 +110,11 @@ try {
     await assert.rejects(importLivesnap(misplaced), /mounted while swallowed/);
     const {program} = launch(()=>32);
     restoreLivesnap(program,validateLivesnap(swallowed),swallowed);
-    const env = program.environment, G = gameGlobals(env);
-    const [cx,cy] = hero.position, row = G('gg').gbuf[cy];
+    const env = program.environment, G = env.globals;
+    const [cx,cy] = hero.position, row = G.gg.gbuf[cy];
     const unexplored = row[cx-2].glyphinfo.glyph;
     assert.notEqual(row[cx-1].glyphinfo.glyph,unexplored);
-    G('u','struct you').ux = cx+1;
+    G.u.ux = cx+1;
     env.resolve('swallowed')(0);
     assert.equal(row[cx-1].glyphinfo.glyph,unexplored);
     for (const key of ['ball','chain']) {

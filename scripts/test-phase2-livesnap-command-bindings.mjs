@@ -5,7 +5,6 @@ import {createSession,importLivesnap} from '../phase2-adapter.mjs';
 import {captureCommand} from '../js/nethack/command-checkpoint.js';
 import {restoreLivesnap, validateLivesnap} from '../js/nethack/livesnap-import.js';
 import {readOptions, writeOptions, undoKeyBindings} from '../js/nethack/livesnap-options.js';
-import {gameGlobals} from '../js/nethack/livesnap-state.js';
 import {phase2RecordingProfile} from '../js/recording-profile.js';
 import {prepareRecorderLaunch} from '../js/standalone-recorder-adapter.js';
 import {DEFAULT_RECORDING_EPOCH} from '../js/wasm-replay-support.js';
@@ -22,7 +21,7 @@ restoreLivesnap(program,validateLivesnap(record),record);
 const env=program.environment, options=()=>readOptions(env);
 assert.deepEqual(options().commandBindings,[alternate]);
 assert.deepEqual(options().commandAutocompletions,[{command:'version'}]);
-assert.equal(gameGlobals(env)('gc').Cmd.spkeys[1],120);
+assert.equal(env.globals.gc.Cmd.spkeys[1],120);
 assert.equal(env.resolve('map_menu_cmd')(126),62);
 const old=captureCommand(program), bind=(key,command)=>env.resolve('bind_key')(key,env.services.literal(command),1);
 // A layout can change which key owns a backup without changing the command pointer.
@@ -85,7 +84,7 @@ for(const [n,key] of ['inventory','attributes','vanquished','genocided','conduct
             assert.equal(options().disclosurePolicy[key],policy);
         }else{
             assert.throws(()=>writeOptions(env,input),/Invalid Livesnap disclosure policy/);
-            gameGlobals(env)('flags','struct flag').end_disclose[n]=code.charCodeAt(0);
+            env.globals.flags.end_disclose[n]=code.charCodeAt(0);
             assert.throws(options,/Invalid Livesnap disclosure policy/);
         }
         assert.ok(old());

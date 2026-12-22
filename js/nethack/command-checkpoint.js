@@ -170,15 +170,17 @@ export function captureCommand(program) {
             memory.HEAPU8.set(bytes, at);
         }
         for (const reset of resets) reset?.();
-        const changes = memory.commandAllocationChanges;
-        if (changes?.live === live) {
+        const changes = memory.commandAllocationChanges, prior = changes?.live;
+        if (prior?.[0] === live[0]) {
             for (const address of changes.added) memory.live.delete(address);
             for (const [block, size] of changes.resized) block.size = size;
             changes.added.clear();
             changes.resized.clear();
-        } else {
-            memory.live = new Map();
-            for (const part of live) for (let i = 0; i < part.length; i += 3) {
+            // The shared prefix is already in Map order. Replace only the suffix.
+            if (prior !== live) for (let i=0; i<prior[1]?.length; i+=3) memory.live.delete(prior[1][i]);
+        } else memory.live = new Map();
+        if (prior !== live) {
+            for (const part of live) if (part !== prior?.[0]) for (let i = 0; i < part.length; i += 3) {
                 memory.live.set(part[i], part[i + 1]);
                 part[i + 1].size = part[i + 2];
             }

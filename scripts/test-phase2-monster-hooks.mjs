@@ -8,7 +8,7 @@ import {nativeEngraveFor} from '../js/nethack/engrave.js';
 import {importLivesnap} from '../phase2-adapter.mjs';
 import {buildExtensionImports, createExtensionCatalogue} from '../js/nethack/extensions.js';
 import {restoreLivesnap, validateLivesnap} from '../js/nethack/livesnap-import.js';
-import {enumIndex, gameGlobals, readRng} from '../js/nethack/livesnap-state.js';
+import {enumIndex, readRng} from '../js/nethack/livesnap-state.js';
 import {prepareRecorderLaunch} from '../js/standalone-recorder-adapter.js';
 import {phase2RecordingProfile} from '../js/recording-profile.js';
 import {DEFAULT_RECORDING_EPOCH} from '../js/wasm-replay-support.js';
@@ -25,8 +25,8 @@ function start() {
     env.extensions = createExtensionCatalogue(config.jsModules);
     env.prepareExtensions = () => env.extensions.install(modules,env);
     restoreLivesnap(program,saved,record);
-    const G = gameGlobals(env);
-    let guardian = G('svl').level.monlist;
+    const G = env.globals;
+    let guardian = G.svl.level.monlist;
     while (guardian && env.extensionTypes.find('monster',guardian.mnum)?.key !== 'mod:quendor:stone_guardian') guardian=guardian.nmon;
     assert.ok(guardian);
     return {env,guardian};
@@ -52,7 +52,7 @@ function start() {
 // Exercise rendering only. A Guardian is not a legal mount in gameplay.
 {
     const {env,guardian} = start();
-    const hero = gameGlobals(env)('u','struct you');
+    const hero = env.globals.u;
     const species = env.extensionTypes.find('monster',guardian.mnum).baseIndex;
     hero.usteed = guardian.address;
     for (const female of [0,1]) {
@@ -158,7 +158,7 @@ for (veto of [false,true]) {
 }
 for (const moduleTarget of [false,true]) {
     await exercise((env,guardian)=>{
-        const ordinary = gameGlobals(env)('svl').level.monlist;
+        const ordinary = env.globals.svl.level.monlist;
         assert.equal(env.extensionTypes.find('monster',ordinary.mnum),undefined);
         return env.resolve('hmon')(Number(moduleTarget ? guardian : ordinary),0,1,10);
     },(result,g,entries)=>{
@@ -186,7 +186,7 @@ function setSpecies(env,g,key) {
 }
 // The native nymph and shopkeeper carry exceptions bypass the usual weight limit.
 {
-    const {env} = start(), level = gameGlobals(env)('svl').level;
+    const {env} = start(), level = env.globals.svl.level;
     const run = (name,...args) => env.resolve(name)(...args);
     function monster(name,x) {
         const spec = env.requireGlobal('mons') + enumIndex('monster',name)*env.ctypes.size('struct permonst');
@@ -236,7 +236,7 @@ for (const mode of ['native','allow','veto','remove']) {
     }});
     await exercise((env,g)=>{
         setSpecies(env,g,'grue');
-        const u=gameGlobals(env)('u','struct you');
+        const u=env.globals.u;
         g.mpeaceful=0; g.msleeping=0; g.mcanmove=1; g.mfrozen=0;
         u.ux=g.mx+1; u.uy=g.my; g.mux=u.ux; g.muy=u.uy;
         u.uhp=u.uhpmax=200;
@@ -260,7 +260,7 @@ for (const how of ['hero','other','direct','lifesaved']) {
         api.on('monster_killed',actor=>{events.push(actor);});
     }});
     await exercise((env,g)=>{
-        const mon=gameGlobals(env)('svl').level.monlist; // ordinary species also notify
+        const mon=env.globals.svl.level.monlist; // ordinary species also notify
         if (how==='hero') env.resolve('xkilled')(Number(mon),0);
         else if (how==='direct') env.resolve('mondead')(Number(mon));
         else env.resolve('monkilled')(Number(mon),0,0);
@@ -288,11 +288,11 @@ for (const effect of ['missile','last square','wand','charm','fear','blast','lig
     pirateAttacks.length=0;
     await exercise((env,g)=>{
         setSpecies(env,g,'dread_pirate');
-        const G=gameGlobals(env),u=G('u','struct you'),level=G('svl').level;
+        const G=env.globals,u=G.u,level=G.svl.level;
         g.mpeaceful=0; g.msleeping=1;
         u.ux=g.mx+1; u.uy=g.my;
         env.resolve('vision_recalc')(0);
-        G('gb').bhitpos.x=g.mx; G('gb').bhitpos.y=g.my;
+        G.gb.bhitpos.x=g.mx; G.gb.bhitpos.y=g.my;
         const object=type=>env.resolve('mksobj')(enumIndex('object',type),0,0);
         switch(effect){
         case 'missile':
@@ -337,7 +337,7 @@ for (const item of ['glaive','potion of acid']) {
     for (const stage of ['watching','house']) {
         await exercise((env,g)=>{
             setSpecies(env,g,'dread_pirate');
-            const u=gameGlobals(env)('u','struct you');
+            const u=env.globals.u;
             const obj=env.resolve('mksobj')(enumIndex('object',item),0,0);
             if (item==='glaive') {
                 env.resolve('setuwep')(obj);
@@ -361,8 +361,8 @@ for (const item of ['glaive','potion of acid']) {
 }
 await exercise((env,g)=>{
     setSpecies(env,g,'grue');
-    const globals=gameGlobals(env),u=globals('u','struct you');
-    globals('svl').level.locations[g.mx][g.my].lit=1;
+    const globals=env.globals,u=globals.u;
+    globals.svl.level.locations[g.mx][g.my].lit=1;
     u.ux=g.mx+1; u.uy=g.my; g.mux=u.ux; g.muy=u.uy;
     g.mpeaceful=0; g.msleeping=0; g.mcanmove=1; g.mfrozen=0;
     u.uhp=u.uhpmax=200;
