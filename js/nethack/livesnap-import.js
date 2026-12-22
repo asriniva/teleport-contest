@@ -282,10 +282,10 @@ function initializeRuntime(env, saved) {
     env.invoke('init_sound_disp_gamewindows');
 }
 
-function installLevel(env, wire, actors) {
+function installLevel(env, wire, actors, cache) {
     const G = env.globals;
     writeBubbles(env,wire);
-    const deferred = writeRegions(env,wire);
+    const deferred = writeRegions(env,wire,cache);
     transferMap(env,wire.map);
     transferFeatures(env,wire,actors);
     for (const [target,source] of [[G.svu.updest,wire.arrival.upDestination],[G.svd.dndest,wire.arrival.downDestination]]) {
@@ -351,7 +351,8 @@ function installInactiveLevels(env,saved) {
         const emptyEntityExtras=restoreEmptyEntityExtras(env,actors,saved.emptyEntityExtras);
         const batch=saved.queues.get(level.levelId);
         installQueues(env,saved.global,level,actors,batch);
-        installLevel(env,level,actors);
+        const cached = {...level,map:{...level.map}};
+        installLevel(env,level,actors,cached);
         const file=env.invoke('create_levelfile', ledger,0);
         check(file,'cannot create inactive level file '+level.levelId);
         const nhfp=V.record('struct nh_file',env.address(file));
@@ -363,14 +364,6 @@ function installInactiveLevels(env,saved) {
             env.invoke('savelev', file,ledger);
             info.flags=flags;
         } finally { env.invoke('close_nhfile', file); }
-        // Like restore_regions, inactive files retain counts but no spare slots.
-        const cached = {...level,map:{...level.map}};
-        cached.regionAllocationCapacity = cached.ordering.regions?.length ?? 0;
-        if (cached.regionAllocationCapacity) {
-            const regions = structuredClone(cached.entities.regions);
-            for (const row of Object.values(regions)) row.monsterRosterCapacity = row.monstersInside?.length ?? 0;
-            cached.entities = {...cached.entities,regions};
-        }
         // Only these two memory columns survive NetHack 5.0 level files.
         const {rememberedGlyph,lastSeenTerrain:seen} = cached.map.memory;
         cached.map.memory = {rememberedGlyph,lastSeenTerrain:seen?.includes(null) ? seen.map(t => t ?? 'stone') : seen};

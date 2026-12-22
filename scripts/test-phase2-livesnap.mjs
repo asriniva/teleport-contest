@@ -12,6 +12,12 @@ import { createSession, importLivesnap } from '../phase2-adapter.mjs';
 const load = async path => JSON.parse(await readFile(new URL('../phase2/example/'+path, import.meta.url)));
 const example = await load('session.json');
 const base = await load('base.livesnap.json');
+// An empty active table still needs storage for its advertised spare slots.
+{
+    const record = structuredClone(base);
+    record.game.parts[record.game.manifest.currentLevel].regionAllocationCapacity = 0x7fffffff;
+    await assert.rejects(importLivesnap(record), /region allocation/);
+}
 // Validate the whole dungeon directory before startup, even for unvisited branches.
 {
     const record=structuredClone(base), dungeon=record.game.parts.global.dungeon;
@@ -3798,8 +3804,12 @@ for (const [source,target] of [['level:72','level:1'],['level:1','level:72']]) {
     const monster = {$ref:target+'#/entities/monsters/'+id};
     level.entities.regions = {[cloud.id]:{...cloud,expirationMove:null,attachment:{kind:'monster',monster}}};
     level.ordering.regions = [cloud.id];
-    level.regionAllocationCapacity = 10;
+    // Inactive level files only retain live entries, even with a large spare capacity.
+    const capacity = source === record.game.manifest.currentLevel ? 10 : 0x7fffffff;
+    level.regionAllocationCapacity = capacity;
     const {session} = await importLivesnap(record);
+    assert.equal(level.regionAllocationCapacity, capacity);
+    assert.equal(level.entities.regions[cloud.id].monsterRosterCapacity, 5);
     try {
         const saved = await session.exportLivesnap(), part = saved.game.parts[source];
         const active = source === saved.game.manifest.currentLevel;
