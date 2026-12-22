@@ -5,6 +5,14 @@ import { Terminfo } from '../js/libraries/terminfo/index.js';
 import { createSession, importLivesnap } from '../phase2-adapter.mjs';
 
 const base=JSON.parse(await readFile(new URL('../phase2/example/base.livesnap.json',import.meta.url)));
+// Only null selects the unnamed base. Native strings must consume the full set name.
+for(const key of ['primarySymbolSet','rogueSymbolSet']){
+    const record=structuredClone(base), display=record.game.parts.presentation.displayOptions;
+    for(const name of ['', 'DECgraphics\0suffix']){
+        display[key]=name;
+        await assert.rejects(importLivesnap(record),/Unknown symbol set/);
+    }
+}
 // A space with a color or attribute can be the last visible cell of a closed menu.
 {
     const record=structuredClone(base), name='org.nethack.tty-inactive-message-row';
