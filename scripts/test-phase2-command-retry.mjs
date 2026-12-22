@@ -746,6 +746,10 @@ const originalBlock=heap.live.get(addr);
 const original=captureCommand(program), originalSnapshot=heap.commandAllocationChanges.live;
 const originalOrder=[...heap.live.keys()];
 const originalBlocks=[...heap.live].map(([address,block])=>[address,block,block.size]);
+// Each live allocation needs two saved slots. The block owns its address
+// even when a replacement later occupies that same address.
+assert.equal(originalSnapshot.reduce((n,part)=>n+part.length,0),2*heap.live.size);
+assert.equal(originalBlock.address,addr);
 const tracker=heap.commandAllocationChanges;
 assert.equal(heap.realloc(addr,blockSize),addr);
 heap.free(heap.malloc(16));
@@ -759,6 +763,7 @@ assert.equal(heap.malloc(blockSize),addr);
 const replacement=heap.live.get(addr), replaced=captureCommand(program);
 const replacementOrder=[...heap.live.keys()];
 assert.notEqual(replacement,originalBlock);
+assert.equal(replacement.address,addr);
 assert.ok(shrunk());
 assert.equal(heap.live.get(addr),originalBlock);
 assert.equal(originalBlock.size,blockSize-8);

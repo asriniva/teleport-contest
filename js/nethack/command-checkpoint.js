@@ -7,22 +7,21 @@ import { captureMapDescriptions } from './map-descriptions.js';
 // Keep untouched spans together. Bisect changed spans at 1 KiB boundaries.
 function captureHeapRange(heap, start, end, previous) {
     const pages = [];
-    function same(page) {
-        if (typeof Buffer !== 'undefined')
-            return !Buffer.prototype.compare.call(heap, page, 0, page.length, start, start + page.length);
-        for (let i = 0; i < page.length; i++) if (heap[start + i] !== page[i]) return false;
-        return true;
-    }
     function capture(page) {
-        if (same(page)) pages.push(page);
-        else if (page.length <= 1024) pages.push(heap.slice(start, start + page.length));
+        const stop = start + page.length;
+        let changed;
+        if (typeof Buffer !== 'undefined')
+            changed = Buffer.prototype.compare.call(heap, page, 0, page.length, start, stop);
+        else for (let i = start; i < stop && !changed; i++) changed = heap[i] !== page[i-start];
+        if (!changed) pages.push(page);
+        else if (page.length <= 1024) pages.push(heap.slice(start, stop));
         else {
             const mid = Math.ceil(page.length / 2048) * 1024;
             capture(page.subarray(0, mid));
             capture(page.subarray(mid));
             return;
         }
-        start += page.length;
+        start = stop;
     }
     // The arena stays fixed. Only a restore can shrink memory.end, and it
     // reinstates the corresponding pages at the same time.
@@ -39,11 +38,10 @@ function restoreHeapRange(heap, start, pages) {
 }
 
 function copyRngState(state) {
-    const rnglist = state.rnglist.map(stream => {
+    return {...state, rnglist:state.rnglist.map(stream => {
         stream.rng_state.shared = true;
         return {...stream, rng_state:{...stream.rng_state}};
-    });
-    return {...state, rnglist};
+    })};
 }
 
 function trackAllocations(memory, live) {
@@ -51,11 +49,11 @@ function trackAllocations(memory, live) {
         // Share only a matching prefix in Map order. Reused addresses can have new blocks.
         const tail = [];
         let base = memory.commandPages?.base ?? [], n = 0;
-        memory.live.forEach((block, address) => {
-            if (!tail.length && base[n] === address && base[n + 1] === block && base[n + 2] === block.size)
-                n += 3;
-            else tail.push(address, block, block.size);
-        });
+        // A block keeps its address for life. Its size can change in place.
+        for (const block of memory.live.values()) {
+            if (!tail.length && base[n] === block && base[n + 1] === block.size) n += 2;
+            else tail.push(block, block.size);
+        }
         if (n < base.length) base = base.slice(0, n);
         // Rebase when more than a third is new, so later checkpoints can share that suffix too.
         live = n < 2 * tail.length ? [n ? base.concat(tail) : tail] : [base, tail];
@@ -115,7 +113,7 @@ export function captureCommand(program) {
     // prefix, even after branching. Worm slots can change independently.
     const arrays = [owner.chronicle, worms.wheads, worms.wtails, worms.growtimeValues, owner.toplHistory.moves];
     const copies = arrays.map((array, i) => {
-        const prior = memory.commandPages?.copies[i];
+        const prior = last?.copies[i];
         if (prior?.length !== array.length || (!i && array.at(-1) !== prior.at(-1))) return array.slice();
         // Message slots may be sparse and can change anywhere in the ring.
         if (i) for (let j = 0; j < array.length; j++) {
@@ -178,12 +176,13 @@ export function captureCommand(program) {
             changes.added.clear();
             changes.resized.clear();
             // The shared prefix is already in Map order. Replace only the suffix.
-            if (prior !== live) for (let i=0; i<prior[1]?.length; i+=3) memory.live.delete(prior[1][i]);
+            if (prior !== live) for (let i=0; i<prior[1]?.length; i+=2) memory.live.delete(prior[1][i].address);
         } else memory.live = new Map();
         if (prior !== live) {
-            for (const part of live) if (part !== prior?.[0]) for (let i = 0; i < part.length; i += 3) {
-                memory.live.set(part[i], part[i + 1]);
-                part[i + 1].size = part[i + 2];
+            for (const part of live) if (part !== prior?.[0]) for (let i = 0; i < part.length; i += 2) {
+                const block = part[i];
+                memory.live.set(block.address, block);
+                block.size = part[i + 1];
             }
             trackAllocations(memory, live);
         }
