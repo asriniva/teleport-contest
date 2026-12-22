@@ -2125,7 +2125,13 @@ for (const record of [baseRecord, quendor]) {
         const fork = await navigate(session, 'i ');
         const tip = await navigate(session, '\x162\n\x169\n\x1611\n');
         restored(await navigate(session, '3' + ctrlZ), fork);
-        restored(await navigate(session, '#redo 3\n'), tip);
+        // Enter returns the cached tip even if an earlier prompt used the wrong turn.
+        for (const key of '#redo 3') {
+            const prompt = await session.step(key);
+            assert.equal(prompt.phase, 'prompt');
+            assert.equal(prompt.turn, fork.turn);
+        }
+        restored(await session.step('\n'), tip);
         restored(await navigate(session, '4' + ctrlZ), start);
         assert.deepEqual(await session.step('s'), await control.step('s'));
         assert.deepEqual((await session.exportLivesnap()).game.parts, (await control.exportLivesnap()).game.parts);
