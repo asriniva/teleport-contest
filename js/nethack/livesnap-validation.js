@@ -105,7 +105,7 @@ export function equipmentFor(inventory,objects) {
         if (!mask) continue;
         const slot = heroSlots.get(mask);
         if (!slot) invalid('hero equipment mask for '+id);
-        if (used & mask) throw TypeError('Competing Livesnap hero equipment for '+slot);
+        if (used & mask) invalid('hero equipment for '+slot,'Competing');
         used |= mask;
         equipment[slot] = entityLink('objects',id);
     }
@@ -359,15 +359,18 @@ export function validateReferences(manifest,parts) {
                 invalid('cemetery entry');
         }
     }
-    const fruitIds = new Set();
+    const fruits = new Set();
     for (const {id} of global.staticOverlays.fruits ?? []) {
-        const number = Number(id.slice(6));
-        if (!range(number,1,127) || id !== 'fruit:' + number || fruitIds.has(id))
-            invalid('fruit identity ' + id);
-        fruitIds.add(id);
+        if (!range(entityNumber(id,'fruit'),1,127) || fruits.has(id)) invalid('fruit identity ' + id);
+        fruits.add(id);
     }
-    function checkFruit(id) {
-        if (id != null && !fruitIds.has(id)) throw TypeError('Unknown Livesnap fruit ' + id);
+    function checkFruit(id, spe) {
+        if (id == null) return;
+        if (!fruits.has(id)) invalid('fruit ' + id,'Unknown');
+        if (spe != null) {
+            const raw = 'fruit:' + spe;
+            if (id !== (fruits.has(raw) ? raw : context.currentFruit)) invalid('fruit spe');
+        }
     }
     checkFruit(context.currentFruit);
     checkFruit(hero.polymorph.appearance?.fruit);
@@ -382,7 +385,7 @@ export function validateReferences(manifest,parts) {
         validateHero(suspended, parts, false);
     }
     const punishment = hero.punishment, attached = new Set();
-    if (Boolean(punishment.ball) !== Boolean(punishment.chain)) throw TypeError('Incomplete Livesnap punishment');
+    if (Boolean(punishment.ball) !== Boolean(punishment.chain)) invalid('punishment','Incomplete');
     for (const [slot,type,bit] of [['ball','heavy iron ball',ballBit],['chain','iron chain',chainBit]]) {
         if (!punishment[slot]) continue;
         const [scope,id] = punishment[slot].$ref.split('#/entities/objects/');
@@ -616,7 +619,7 @@ export function validateReferences(manifest,parts) {
             const [scope,kind,id]=value.$ref.split(/#\/entities\/|\//);
             if(scope===part)invalid('same-part reference '+value.$ref);
             if(!own(parts[scope||part]?.entities?.[kind]??{},id))
-                throw TypeError('Unresolved Livesnap reference '+value.$ref+' in '+part);
+                invalid('reference '+value.$ref+' in '+part,'Unresolved');
             return;
         }
         for(const name in value)if(own(value,name))visit(part,name,value[name],value);
@@ -652,7 +655,7 @@ export function validateReferences(manifest,parts) {
                         || (row.type==='rolling boulder trap' && (!onMap(row.launchPosition) || !onMap(row.secondaryLaunchPosition)))))
                         invalid('trap destination '+id+' in '+part);
                 }
-                if(unlinked.size)throw TypeError('Incomplete Livesnap '+kind+' order in '+part);
+                if(unlinked.size)invalid(kind+' order in '+part,'Incomplete');
             }
         }
         let tails = 0;
@@ -661,14 +664,14 @@ export function validateReferences(manifest,parts) {
             if(!onMap(position))invalid('entity position '+id);
             if(steed)return;
             const cell = position[1]*80 + position[0];
-            if(occupied.has(cell))throw TypeError('Duplicate Livesnap monster position '+id);
+            if(occupied.has(cell))invalid('monster position '+id,'Duplicate');
             occupied.add(cell);
         }
         for(const kind of ['objects','monsters']){
             const singular=kind.slice(0,-1);
             for(const [id,row] of Object.entries(doc.entities?.[kind]??{})){
                 if(row.id!==id || !entityNumber(id,singular))throw Error('Invalid '+singular+' identity '+id);
-                checkFruit(row.fruit ?? row.appearance?.fruit);
+                checkFruit(row.fruit ?? row.appearance?.fruit, row.fruit && row.unmodeledState?.spe);
                 checkFruit(row.extra?.attachedMonster?.appearance?.fruit);
                 const worn = BigInt(row.wornMask), allowed = kind === 'objects' ? objectMask : monsterMask;
                 if ((worn & ~allowed) !== 0n ||
@@ -682,12 +685,12 @@ export function validateReferences(manifest,parts) {
                     let armor = 0n;
                     for (const item of pack) {
                         const object = doc.entities.objects?.[item];
-                        if (!object) throw TypeError('Missing Livesnap inventory object '+item);
+                        if (!object) invalid('inventory object '+item,'Missing');
                         const mask = BigInt(object.wornMask);
                         if (Boolean(mask & weaponBit) !== (item === wielded))
                             invalid('wielded weapon for '+id);
                         const slots = mask & equipmentMask;
-                        if ((slots & ~(monsterMask | weaponBit)) || (slots & (slots - 1n)) || (armor & mask)) throw TypeError('Competing Livesnap monster equipment for '+id);
+                        if ((slots & ~(monsterMask | weaponBit)) || (slots & (slots - 1n)) || (armor & mask)) invalid('monster equipment for '+id,'Competing');
                         armor |= mask & monsterMask;
                     }
                     if ((wielded && !pack.includes(wielded)) || armor !== worn)
@@ -705,9 +708,9 @@ export function validateReferences(manifest,parts) {
                     if ((worn & equipmentMask)
                         && !['hero-inventory','monster-inventory'].includes(row.placement.kind)
                         && !(row.placement.kind==='free' && suspended?.inventory?.includes(id)))
-                        throw TypeError('Uncarried Livesnap equipment '+id);
+                        invalid('equipment '+id,'Uncarried');
                     if ((worn & punishmentMask) && !attached.has(id))
-                        throw TypeError('Unattached Livesnap punishment object '+id);
+                        invalid('punishment object '+id,'Unattached');
                     if(row.placement.kind==='shop-bill' && !billed.has(id))invalid('unlisted shop bill '+id);
                     const onLevel=row.placement.kind==='floor' || row.placement.kind==='buried';
                     if(onLevel ? row.placement.level!==part || !onMap(row.position) : row.position!=null)

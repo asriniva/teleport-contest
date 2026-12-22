@@ -519,6 +519,17 @@ for (const [table,key,phrase] of [
     assert.equal(residue('fruit').spe,0);
     for (const type of ['corpse','leash']) assert.equal(residue(type).corpsenm,-1);
     const global = save.game.parts.global;
+    const other = {id:'fruit:2',name:'pear'};
+    global.staticOverlays.fruits.push(other);
+    const fruit = objects.find(o=>o.type==='mod:probe:fruit');
+    const original = fruit.fruit;
+    residue('fruit').spe = 2;
+    await assert.rejects(importLivesnap(save), /fruit spe/);
+    residue('fruit').spe = 0;
+    fruit.fruit = other.id;
+    await assert.rejects(importLivesnap(save), /fruit spe/);
+    fruit.fruit = original;
+    global.staticOverlays.fruits.pop();
     for (const appearance of [{kind:'object',value:'mod:probe:corpse',objectSpecies:'kitten'},
         {kind:'object',value:'mod:probe:fruit',fruit:global.staticOverlays.fruits[0].id}]) {
         global.hero.polymorph.appearance = appearance;

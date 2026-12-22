@@ -290,7 +290,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     function capturePoint(point) {
         const save = buildLivesnap(opened.program, config, {screen:decodeFrame(point.frame),
             inputSequence:BigInt(checkpoint?.game.manifest.checkpoint.inputSequence ?? 0) + BigInt(point.end)});
-        const previous = [replays[0], [...exportsByTip.values()].at(-1)];
+        const previous = [...replays, ...exportsByTip.values()];
         const shared = new Map();
         let size = 0;
         sections(save,(owner,id) => {
@@ -298,7 +298,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             let doc = documents.get(key);
             if (!doc) {
                 const json = JSON.stringify(owner[id]);
-                doc = previous.map(p => p?.shared.get(id)).find(d => d?.json === json) ?? {json};
+                doc = previous.values().map(p => p.shared.get(id)).find(d => d?.json === json) ?? {json};
                 documents.set(key,doc);
             }
             shared.set(id,doc);

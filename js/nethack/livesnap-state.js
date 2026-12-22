@@ -75,8 +75,8 @@ export function roomIndex(id, count, label) {
     return i;
 }
 
-export function invalid(reason) {
-    throw TypeError('Invalid Livesnap ' + reason);
+export function invalid(reason, kind='Invalid') {
+    throw TypeError(kind + ' Livesnap ' + reason);
 }
 
 export function invalidState(reason) {
