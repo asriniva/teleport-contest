@@ -1,5 +1,15 @@
 ## Active Phase II profile and validation
 
+### Reuse the launch configuration when capturing portable Undo checkpoints
+
+This workspace changes phase2-adapter.mjs and js/nethack/livesnap-export.js. The private document cache now takes the session configuration as its key and builds the launch record, including enabled module file tables, only on a miss. It searches previous documents only on misses. The exporter reuses the global entity and ordering references and iterates any extra inactive entity IDs directly. Module selection must still be final by the first command. Direct exports still construct the launch record, and callers still receive independently parsed records. No change to dependencies, native builds, startup options, terminal output or save format.
+
+A local instrumented Quendor test counted five enabledConfig calls per session on 326ecc1c and one here in each of two sessions. Edits to returned seeds and module files stayed isolated across Undo, Redo and branching. All 36 batches of 16 moves with a 250-move history reproduced observations after Undo, Redo and replay. The full Undo, LiveSnap, command retry, Undo options, extensions, symbol options, runtime metadata and four worked segments passed. Base and Quendor at a six-move limit matched the parent on 770 observation and 256 export digests with sorted object keys.
+
+The inherited contest-patched Darwin recorder f08b2abe3 differs from pristine 16ff591. Comparisons matched all 6,777 observations across 53 branching traces with 2,023 discarded moves and all 9,999 across 24 ordinary traces with 48 fresh imports, including cursor, screen, ordered RNG and animation frames. Another 84 traces matched 6,337 of 6,338 observations with 168 save round trips. The version screen still reports /dev/random on Darwin and /dev/urandom in the Linux profile. The 75 known explicit autocomplete mismatches are outside these runs.
+
+The public grade checked for 823efb48 is 92.51/100, with 44/64 Undo and 144/161 LiveSnap. This recovered from 81.62 at 09526dd1 and remains below 92.91 with 50/64 Undo at 29cacae6. Local weighted delta against 87baf07 falls 26 bytes to 710,236, still 448,092 over the full-credit threshold. No judge timing or correctness gain is established.
+
 ### Preserve detached long-worm coordinates across LiveSnap and Undo
 
 In this workspace js/nethack/livesnap-entities.js restores every segment through the existing checked coordinate writer. Floor worms already pass occupancy checks. Detached segments retain off-map positions, but a value that would wrap in a signed coordxy now rejects the import. Export traverses the tail through the head helper with the existing entity chain iterator. Cycle detection uses the native address field shared by objects, monsters and worm segments, since the segment wrapper has no numeric conversion. Native allocation and segment order, history limits, display, terminal transport, shadow recording, dependencies and wire format are unchanged.

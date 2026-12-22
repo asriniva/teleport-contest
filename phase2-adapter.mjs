@@ -291,17 +291,17 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     // Module selection is final by the first command. Departures replace inactive levels.
     const documents = new WeakMap();
     function capturePoint(point) {
-        const previous = [replayPoints[0], [...exportedPoints.values()].at(-1)];
+        let previous;
         const shared = new Map();
         let size = 0;
-        function share(id, source) {
-            const key = id === 'config' ? config : source;
-            let doc = documents.get(key);
+        function share(id, source, build) {
+            let doc = documents.get(source);
             if (!doc) {
-                const json = JSON.stringify(source);
+                const json = JSON.stringify(build?.() ?? source);
+                previous ??= [replayPoints[0], [...exportedPoints.values()].at(-1)];
                 // A relaunched game can have equivalent levels with new identities.
                 doc = previous.map(p => p?.shared.get(id)).find(d => d?.json === json) ?? {json};
-                documents.set(key,doc);
+                documents.set(source,doc);
             }
             shared.set(id,doc);
             size += doc.json.length - 4; // null placeholder
