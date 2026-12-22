@@ -508,15 +508,14 @@ function monsterState(env, c, row, writing, chainKind='floor') {
     }
 }
 
-function chain(head, link) {
-    const nodes = [], seen = new Set();
+function* chain(head, link) {
+    const seen = new Set();
     for (let node=head; node; node=link(node)) {
         const address = Number(node);
         if (seen.has(address)) throw Error('Cycle in native entity list');
         seen.add(address);
-        nodes.push(node);
+        yield node;
     }
-    return nodes;
 }
 // A native level discarded upon endgame entry can still supply its designated container.
 export function restoreStashTree(env, rows, root) {
@@ -541,32 +540,34 @@ export function readEntities(env, levelId, {stashFilter,levelOnly=!!stashFilter,
     const globals = env.globals, views = env.views;
     const level = globals.svl.level, globalEntities = {}, equipment = {};
     const globalOrdering = {};
-    const seenObjects = new Set();
+    const seenObjects = new Set(), cells = {};
     const stylus = !levelOnly && globals.svc.context.engraving.stylus?.address;
     const trap = !levelOnly && globals.gt.trapinfo;
     const trapAddress = trap && trap.tobj?.address;
     let engravingStylus, trapSetting;
     function objects(head, placement, entities, filter) {
-        const list = chain(head, o=>o.nobj);
-        const nodes = filter ? list.filter(filter) : list;
-        for (const obj of nodes) {
+        const ids = [];
+        for (const obj of chain(head, o=>o.nobj)) {
+            if (filter && !filter(obj)) continue;
             const id = objId(obj), row = {};
             if (seenObjects.has(id)) {
                 if (placement.kind==='deleted') continue;
                 throw Error('Duplicate native object ' + id);
             }
             seenObjects.add(id);
+            ids.push(id);
             if (obj.address === stylus && env.memory.live.get(stylus) === env.engravingStylusAllocation)
                 engravingStylus = entityLink('objects',id,entities === levelEntities ? levelId : '');
             (entities.objects ??= {})[id] = row;
             objectState(env,obj,row,typeof placement==='function'?placement(obj):placement,false);
+            if (placement.kind === 'floor') cells[80*row.position[1]+row.position[0]] = row.position;
             if (obj.address === trapAddress && (row.type === 'beartrap' || row.type === 'land mine'))
                 trapSetting = {object:id,position:[trap.tx,trap.ty],remainingTurns:trap.time_needed,forceBungle:!!trap.force_bungle};
             const extra = emptyEntityExtras && obj.oextra;
             if (extra && !extra.oname && !extra.omonst && !extra.omailcmd && !extra.omid) emptyEntityExtras.push(id);
             if (obj.cobj) row.contents = objects(obj.cobj,{kind:'contained',container:equipmentRef(id)},entities);
         }
-        return nodes.map(objId);
+        return ids;
     }
     const suspendedInventory = levelOnly ? [] : objects(globals.gg.gmst_invent,{kind:'free'},globalEntities);
     const inventory = levelOnly ? [] : objects(globals.gi.invent,{kind:'hero-inventory'},globalEntities);
@@ -597,13 +598,13 @@ export function readEntities(env, levelId, {stashFilter,levelOnly=!!stashFilter,
         if(globals.gm.migrating_objs)globalOrdering.migratingObjects=objects(globals.gm.migrating_objs,()=>({kind:'migrating'}),globalEntities);
     }
     for(const [head,placement,list,entities,ordering] of lists){
-        const mons=chain(head,m=>m.nmon);
-        for(const mon of mons){
+        for(const mon of chain(head,m=>m.nmon)){
             const row={};
             monsterState(env,mon,row,false,placement);
             if (emptyEntityExtras && mon.mextra && emptyExtra(row))
                 emptyEntityExtras.push(row.id);
             (entities.monsters??={})[row.id]=row;
+            (ordering[list]??=[]).push(row.id);
             if(row.wormState.kind==='level worm'){
                 const id=row.wormState.wormId,slot=mon.wormno;
                 const worm=env.withWormSegments(w=>{
@@ -616,7 +617,6 @@ export function readEntities(env, levelId, {stashFilter,levelOnly=!!stashFilter,
             if(mon.minvent)row.inventory=objects(mon.minvent,{kind:'monster-inventory',monster:entityLink('monsters',row.id)},entities);
             if(mon.mw)row.wielded=equipmentRef(objId(mon.mw));
         }
-        if(mons.length)ordering[list]=mons.map(monId);
     }
     if(levelEntities.worms)
         levelOrdering.worms=Object.keys(levelEntities.worms).sort((a,b)=>numericId(a,'worm')-numericId(b,'worm'));
@@ -631,15 +631,10 @@ export function readEntities(env, levelId, {stashFilter,levelOnly=!!stashFilter,
     if(billObjects.length)globalOrdering.billObjects=billObjects;
     // obfree can transfer a merged object's ID to the surviving stack.
     if (!levelOnly) objects(globals.go.objs_deleted,{kind:'deleted'},globalEntities);
-    const pileCells = new Set();
-    for (const id of levelOrdering.floorObjects ?? []) {
-        const [x,y] = levelEntities.objects[id].position;
-        pileCells.add(y*80+x);
-    }
-    for (const cell of [...pileCells].sort((a,b)=>a-b)) {
-        const x = cell%80, y = Math.floor(cell/80);
-        const head = level.objects[x][y];
-        if (head) (levelOrdering.piles ??= []).push({at:[x,y],objects:chain(head,o=>o.v.v_nexthere).map(objId)});
+    // Integer keys enumerate occupied cells in row-major order.
+    for (const at of Object.values(cells)) {
+        const head = level.objects[at[0]][at[1]];
+        (levelOrdering.piles ??= []).push({at,objects:Array.from(chain(head,o=>o.v.v_nexthere),objId)});
     }
     function owner(kind,id){
         if(levelEntities[kind]?.[id])return levelId;
@@ -674,12 +669,14 @@ export function writeEntities(env, saved, levelPart) {
         }
     }
     const ordered = new Map();
-    function link(ids, registry, accept, linked = ordered) {
+    function link(ids, registry, accept) {
         let head = 0;
         for (const id of (ids ?? []).toReversed()) {
             const node = lookup(registry,id);
-            if (linked.has(id)) throw Error('Competing Livesnap entity owners for ' + id);
-            linked.set(id,accept(node,id,head));
+            if (accept) {
+                if (ordered.has(id)) throw Error('Competing Livesnap entity owners for ' + id);
+                ordered.set(id,accept(node,id,head));
+            } else node.v.v_nexthere = head; // Validated pile order is independent of ownership.
             head = node;
         }
         return head;
@@ -755,18 +752,10 @@ export function writeEntities(env, saved, levelPart) {
         const contents = part?.entities.objects[id].contents;
         if (contents?.length) objects.get(id).cobj = objectChain(contents,'contained',part,objects.get(id),id);
     }
-    const piled = new Map();
-    for (const {at:[x,y],objects:ids} of levelPart.ordering.piles ?? []) {
-        level.objects[x][y] = link(ids,objects,(node,id,head) => {
-            node.v.v_nexthere = head;
-            if (node.where !== 1 || node.ox !== x || node.oy !== y) throw Error('Invalid pile ' + id);
-        },piled);
-    }
-    for (const [id,obj] of objects) {
-        if (obj.where === 1 && !piled.has(id)) throw Error('Missing pile entry ' + id);
-        if (!ordered.has(id)) unsupported('unlinked object ' + id);
-    }
-    for(const id of monsters.keys())if(!ordered.has(id))throw Error('Unlinked monster '+id);
+    for (const {at:[x,y],objects:ids} of levelPart.ordering.piles ?? [])
+        level.objects[x][y] = link(ids,objects);
+    // Each link resolved a unique object or monster. The IDs have disjoint prefixes.
+    if (ordered.size !== objects.size + monsters.size) unsupported('unlinked object or monster');
     for (const [slot,name] of Object.entries(equipmentSlots)) {
         const ref = global.hero.equipment[slot];
         const id = refId(ref);

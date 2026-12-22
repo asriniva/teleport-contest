@@ -1593,6 +1593,56 @@ for (const [configured, saved, shown] of [
     } finally { await game.session.close(); }
 }
 {
+    const empty = structuredClone(base);
+    empty.game.parts['level:1'].ordering.piles.unshift({at:[1,0]});
+    assert.doesNotThrow(() => validateLivesnap(empty));
+    const duplicate = structuredClone(base), ids = duplicate.game.parts['level:1'].ordering.floorObjects;
+    ids.push(ids[0]);
+    assert.throws(() => validateLivesnap(duplicate), /duplicate floor object/);
+    const orphan = structuredClone(base);
+    orphan.game.parts['level:1'].ordering.monsters.pop();
+    await assert.rejects(importLivesnap(orphan), /unlinked object or monster/);
+    for (const damage of [
+        piles => piles.shift(),
+        piles => piles[0].objects.push(...piles[0].objects),
+        piles => piles[0].at[0]++,
+        piles => delete piles[0].objects,
+    ]) {
+        const record = structuredClone(base);
+        damage(record.game.parts['level:1'].ordering.piles);
+        assert.throws(() => validateLivesnap(record), /pile/);
+    }
+    const record = structuredClone(base), level = record.game.parts['level:1'];
+    const {piles,floorObjects} = level.ordering;
+    // Stack the scroll above the gold at the hero's feet, opposite floor-chain order.
+    const [gold,scroll] = piles.splice(0,2).map(pile=>pile.objects[0]);
+    const at = record.game.parts.global.hero.position;
+    assert.ok(floorObjects.indexOf(gold) < floorObjects.indexOf(scroll));
+    for (const id of [scroll,gold]) level.entities.objects[id].position = [...at];
+    piles.push({at:[...at],objects:[scroll,gold]});
+    piles.sort((a,b)=>a.at[1]-b.at[1] || a.at[0]-b.at[0]);
+    const {session} = await importLivesnap(record);
+    try {
+        const takeScroll = await advance(session,',a\n');
+        async function checkStack(taken) {
+            const parts = (await session.exportLivesnap()).game.parts;
+            const restored = parts['level:1'].ordering;
+            assert.deepEqual(restored.floorObjects,floorObjects.filter(id=>id!==taken));
+            assert.deepEqual(restored.piles,piles.map(pile=>({...pile,objects:pile.objects.filter(id=>id!==taken)})));
+            for (const id of [gold,scroll]) assert.equal(parts.global.hero.inventory.includes(id),id===taken);
+        }
+        await checkStack(scroll);
+        await session.step('\x1a');
+        await checkStack();
+        assert.deepEqual((await advance(session,'#redo\n')).screen,takeScroll.screen);
+        await checkStack(scroll);
+        await advance(session,'\x1a,$\n');
+        await checkStack(gold);
+        await advance(session,'#redo\n');
+        await checkStack(gold);
+    } finally { await session.close(); }
+}
+{
     const record = structuredClone(base), level = record.game.parts['level:1'];
     const piles = level.ordering.piles;
     [piles[0], piles[1]] = [piles[1], piles[0]];

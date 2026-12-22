@@ -576,12 +576,18 @@ export function validateReferences(manifest,parts) {
             for(const damage of doc.entities.shopDamage??[]){
                 if(!onMap(damage.position))invalid('shop damage position in '+part);
             }
+            // The same floor objects appear once in each of two independent orders.
+            const {floorObjects = []} = doc.ordering, floor = new Set(floorObjects);
+            if (floor.size !== floorObjects.length) invalid('duplicate floor object');
             let lastPile = -1;
-            for (const {at} of doc.ordering.piles ?? []) {
+            for (const {at,objects=[]} of doc.ordering.piles ?? []) {
                 const cell = 80 * at[1] + at[0];
                 if (!onMap(at) || cell <= lastPile) invalid('pile order in '+part);
                 lastPile = cell;
+                for (const id of objects)
+                    if (!floor.delete(id) || !sameJson(doc.entities.objects?.[id]?.position,at)) invalid('pile entry '+id);
             }
+            if (floor.size) invalid('missing pile entry');
             for(const [kind,prefix] of [['traps','trap'],['engravings','engraving'],['stairs','stair']]){
                 const rows=doc.entities[kind]??{}, unlinked=new Set(Object.keys(rows));
                 for(const id of doc.ordering[kind]??[]){
