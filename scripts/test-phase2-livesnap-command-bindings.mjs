@@ -181,6 +181,23 @@ writeOptions(env,{...keypad,commandBindings:[binding('h','toggle(time)')]});
 writeOptions(env,flags);
 writeOptions(env,{...keypad,commandBindings:[]});
 assert.throws(options,/toggle has lost its parameter/);
+// Internal commands participate in AUTOCOMPLETE even though BIND rejects them.
+{
+    const internal=['clicklook','mouseaction','altadjust','altdip','altbuy','alttakeoff','altunwield'];
+    const {session}=await createSession({...record.config,nethackrc:record.config.nethackrc
+        +'AUTOCOMPLETE='+internal.join(',')+',!version,undo,redo\n'});
+    let copy;
+    try {
+        await session.step(' ');
+        const saved=await session.exportLivesnap();
+        const entries=saved.game.parts.global.gameplayFlags.commandAutocompletions;
+        assert.deepEqual(entries,[bindingAutocomplete('inventory'),{command:'version'},...internal.map(bindingAutocomplete)]);
+        function bindingAutocomplete(command){return {command,enabled:true};}
+        ({session:copy}=await importLivesnap(saved));
+        assert.deepEqual(await copy.exportLivesnap(),saved);
+        for(const key of 's\x1a#redo\n#cl\x1b\x1b')assert.deepEqual(await copy.step(key),await session.step(key));
+    } finally {await session.close();await copy?.close();}
+}
 const bindPrompt='BIND=~:#,#:nothing\n', viReset='OPTIONS=number_pad:0\n';
 for(const [rc,keys,promptChar] of [[bindPrompt,' Obb\x1b','~'],[bindPrompt+viReset,' ','~'],[viReset+bindPrompt,' ','#']]){
     const alias=await createSession({...record.config,nethackrc:record.config.nethackrc+rc});
