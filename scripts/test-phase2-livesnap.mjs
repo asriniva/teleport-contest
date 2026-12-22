@@ -12,6 +12,21 @@ import { createSession, importLivesnap } from '../phase2-adapter.mjs';
 const load = async path => JSON.parse(await readFile(new URL('../phase2/example/'+path, import.meta.url)));
 const example = await load('session.json');
 const base = await load('base.livesnap.json');
+// Validate the whole dungeon directory before startup, even for unvisited branches.
+{
+    const record=structuredClone(base), dungeon=record.game.parts.global.dungeon;
+    const names=Object.keys(dungeon.dungeons).sort((a,b)=>dungeon.dungeons[a].ledgerStart-dungeon.dungeons[b].ledgerStart);
+    dungeon.dungeons=Object.fromEntries(Object.entries(dungeon.dungeons).reverse());
+    const branch=dungeon.dungeons['Fort Ludios'];
+    for(const [key,value] of [['levelCount',33], ['entryLevelNumber',2], ['reachedLevelNumber',2],
+        ['ledgerStart',branch.ledgerStart-1], ['depthStart',2147483648]]){
+        const original=branch[key];
+        branch[key]=value;
+        assert.throws(()=>validateLivesnap(record),/dungeon bounds/);
+        branch[key]=original;
+    }
+    assert.deepEqual(validateLivesnap(record).dungeonKeys,names);
+}
 // The ID alphabet is ASCII. The jingle schema counts Unicode code points.
 {
     const global = structuredClone(base.game.parts.global);

@@ -1,5 +1,17 @@
 ## Active Phase II profile and validation
 
+### Validate dungeon numbering before LiveSnap startup and share ordered transfers
+
+This workspace adapts 7bb45b86 to fd06b1ff. js/nethack/livesnap-import.js checks every dungeon key, main dungeon, contiguous ledger, level count, entry, reached level and signed depth before runtime creation. The validator returns ledger order for script setup. Invalid directories previously caught during setup can now fail earlier with a different error. js/nethack/livesnap-world.js uses the same traversal to restore addresses and file flags before anchors and to export generated levels after reading the overview. Floating Fort Ludios uses the restored main dungeon depth.
+
+The list helper in js/nethack/livesnap-level.js moves to livesnap-state.js. Native lists are allocated tail first with the wire index preserved. In addition to cemetery, damage and exclusion lists, it handles delayed killers and fruits (nextf) in livesnap-world.js and message rules and pickup exceptions in livesnap-options.js. No changes to C, build, defaults, dependencies, terminal behavior or portable format.
+
+scripts/test-phase2-livesnap.mjs exercises an invalid unvisited Fort Ludios and reordered directories. Local probes passed 234 dungeon range and ordering checks. Twelve observation and save digests for reversed directories and a renamed main dungeon matched fd06b1ff, including Undo, Redo and branching. Ten digests also matched for raw text byte overrides in the four newly shared lists. In Base and Quendor the two builds agreed on 68 forward saves. On each build a second session played without exports and matched the forward screens and saves when undoing through 66 boundaries.
+
+The last public row checked still grades 09526dd1 at 81.62 correctness, 31/64 Undo and 140/161 LiveSnap, down from 92.91 and 50/64 Undo on 29cacae6. Both the earlier graded regression and the stronger version completed the local 250-move redraw benchmark. This does not resolve the private regression. Weighted delta against 87baf07 drops by 316 to 711,170 bytes, 449,026 over full credit.
+
+Full LiveSnap, Undo, command bindings, menu options, Undo options, command retry and four worked segments passed. Against the inherited contest-patched f08b2abe3 recorder on Darwin, distinct from pristine 16ff591, the candidate matched 6,777 observations in 53 branching traces with 2,023 discarded moves and 9,999 in 24 ordinary traces with 48 fresh JS imports. Comparisons cover screens, cursors, ordered RNG and animations. In 12 additional traces explicitly requesting autocomplete for Undo and Redo, both this build and fd06b1ff differed from the recorder on the same 75 of 3,264 observations. The port follows phase2/UNDO.md and excludes those completions. No independent C save comparison or verified leaderboard improvement.
+
 ### Keep Undo level queues together and omit stale active levels from native saves
 
 This adapts 33212e6c to the restored submission. js/nethack/livesnap-export.js and livesnap-import.js store each inactive level with its timers, lights, used-up bills and empty extra IDs. phase2-adapter.mjs checkpoints one map. do-lifecycle.js deletes both together. extension-objects.js, extension-stash.js and livesnap-context.js follow the paired records for artifacts, stashes, terrain and remote targets. Export still prefers live state, with lexical manifest order and numeric ledger order for queue batches.

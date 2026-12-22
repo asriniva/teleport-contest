@@ -154,7 +154,18 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
         && local.toJSON()?.replace(/\D/g, '') === saved.datetime + '000', 'birth datetime');
     check(time.elapsedSimulationSeconds === '0' && time.realTimeSeconds === '0', 'pinned clock counters');
     const generated = dungeon.generatedLevels, overview = global.knowledge.levelOverview ?? {};
-    check(dungeon.dungeons[dungeon.mainDungeon]?.ledgerStart === 0, 'inconsistent main dungeon');
+    // Dungeon IDs follow the ledger, independent of member order and display labels.
+    const {dungeons,mainDungeon}=dungeon;
+    const dungeonKeys=Object.keys(dungeons).sort((a,b)=>dungeons[a].ledgerStart-dungeons[b].ledgerStart);
+    check(dungeonKeys[0]===mainDungeon,'inconsistent main dungeon');
+    let ledger=0;
+    for(const key of dungeonKeys){
+        const d=dungeons[key], n=d.levelCount;
+        check(defs.enum_dungeon.enum.includes(key),'unknown dungeon '+key);
+        check(d.ledgerStart===ledger && range(n,1,32) && range(d.entryLevelNumber,1,n)
+            && range(d.reachedLevelNumber,0,n) && int32(d.depthStart),'dungeon bounds for '+key);
+        ledger+=n;
+    }
     const invocation = dungeon.invocationPosition;
     if (invocation) check(onMap(invocation), 'invocation position outside the map');
     for (const level of levels) {
@@ -248,7 +259,7 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
     const billed=validateReferences(manifest,parts);
     const emptyEntityExtras=global.extensions?.[snap.emptyExtras]?.entities;
     const queues=validateQueues(parts,levels,currentLevel,billed);
-    return { config, queues, enabledModules:[...enabledIds], emptyEntityExtras, global, levels, currentLevel: parts[currentLevel], presentation, mapClip:mapTty?.viewport, displayedPower:power?.current };
+    return { config, queues, dungeonKeys, enabledModules:[...enabledIds], emptyEntityExtras, global, levels, currentLevel: parts[currentLevel], presentation, mapClip:mapTty?.viewport, displayedPower:power?.current };
 }
 
 function initializeRuntime(env, saved) {
@@ -315,7 +326,7 @@ function installLevel(env, wire, actors) {
     return deferred;
 }
 
-function installScripts(env, {global,levels}) {
+function installScripts(env, {global,levels,dungeonKeys}) {
     const {services,transport,globals}=env;
     // Persistent script caches already have an alignment order.
     withLuaSource(env,'nhlib',source=>{
@@ -329,12 +340,9 @@ function installScripts(env, {global,levels}) {
         const {questTextLoaded}=global.scriptState.data;
         if (questTextLoaded)
             check(env.invoke('load_questtext', 0),'quest text unavailable');
-        // Display names can differ from the stable keys used in level addresses.
-        const {dungeons}=global.dungeon;
-        env.dungeonKeys=Object.keys(dungeons).sort((a,b)=>dungeons[a].ledgerStart-dungeons[b].ledgerStart);
-        env.dungeonKeys.forEach((key,i)=>{
-            check(defs.enum_dungeon.enum.includes(key),'unknown dungeon '+key);
-            const d=dungeons[key];
+        env.dungeonKeys=dungeonKeys;
+        dungeonKeys.forEach((key,i)=>{
+            const d=global.dungeon.dungeons[key];
             if (!d.themedRoomsAlignmentOrder) return;
             transport.scoped(()=>{
                 const sbi=transport.stackAlloc(16);
