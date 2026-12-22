@@ -647,6 +647,34 @@ assert.equal(mazeState(afterSlide).maze.shuffles,mazeState(beforeSlide).maze.shu
 assert.deepEqual(afterSlide.game.parts.global.hero.position,[movedRoom.x+4,movedRoom.y+2]);
 assert.deepEqual(afterSlide.game.parts['level:69'].doors,beforeSlide.game.parts['level:69'].doors);
 
+// The real shuffle settles a message before sliding. Undo rolls the whole
+// command back, including the level geometry and the module's room positions.
+{
+    const {session,observation}=await importLivesnap(beforeSlide);
+    async function shuffle(){
+        const steps=[await session.step('j')];
+        while(steps.at(-1).phase==='prompt' && steps.length<12)steps.push(await session.step(' '));
+        assert.equal(steps.at(-1).phase,'command');
+        assert.equal(steps.flatMap(step=>step.animationFrames).length,5);
+        return steps;
+    }
+    try{
+        const prior=await session.exportLivesnap(), steps=await shuffle();
+        assert.deepEqual(await session.exportLivesnap(),afterSlide);
+        assert.deepEqual(await session.step('\x1a'),observation);
+        assert.deepEqual(await session.exportLivesnap(),prior);
+        let redo;
+        for(const key of '#redo\n')redo=await session.step(key);
+        assert.deepEqual(redo,{...steps.at(-1),rng:[],animationFrames:[]});
+        assert.deepEqual(await session.exportLivesnap(),afterSlide);
+        await session.step('\x1a');
+        assert.deepEqual(await shuffle(),steps);
+        const fork=structuredClone(afterSlide);
+        fork.game.parts.global.hero.conduct.reserved1=(fork.game.parts.global.hero.conduct.reserved1??0)+1;
+        assert.deepEqual(await session.exportLivesnap(),fork);
+    }finally{await session.close();}
+}
+
 // Move onto the authored coal chute and return to the already generated Quarry.
 maze.game.parts.global.hero.position = [3,12];
 maze.game.parts.global.hero.previousPosition = [3,12];

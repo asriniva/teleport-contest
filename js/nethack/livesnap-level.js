@@ -176,15 +176,19 @@ const stairFields='?up ladder:?isladder traversedByHero:?u_traversed';
 const roomFields=`type:rtype:roomType originalType:orig_rtype:roomType roomNumberIndex:roomnoidx firstDoorIndex:fdoor doorCount:doorct
     lit:?rlit needsFilling:?needfill needsJoining:?needjoining ?irregular`;
 
-function transferDoors(env,doors) {
+export function* levelDoors(env,doors) {
     const {svd,gd}=env.globals, size=env.ctypes.size('coord');
     if(doors){
         gd.doorindex=svd.doors_alloc=doors.length;
         svd.doors=env.memory.calloc(doors.length,size);
     }
-    const rows=doors??[];
     for(let i=0;i<gd.doorindex;i++)
-        coord(!!doors,env.views.record('struct nhcoord',svd.doors.address+i*size),rows,i);
+        yield env.views.record('struct nhcoord',svd.doors.address+i*size);
+}
+function transferDoors(env,doors) {
+    const rows=doors??[];
+    let i=0;
+    for(const door of levelDoors(env,doors))coord(!!doors,door,rows,i++);
     return rows;
 }
 
@@ -230,6 +234,12 @@ function transferTrack(env,wire){
     return row;
 }
 
+// Subrooms occupy the second native range even when the first is not full.
+export function* roomIndices({svn,gn}){
+    for(let i=0;i<svn.nroom;i++)yield i;
+    for(let i=0;i<gn.nsubroom;i++)yield 41+i;
+}
+
 function transferRooms(env,wire,actors){
     const {svr:{rooms:r},svn,gn}=env.globals;
     const {rooms={},roomOrder=[]}=wire??{};
@@ -239,8 +249,8 @@ function transferRooms(env,wire,actors){
         gn.nsubroom=roomOrder.length-svn.nroom;
         r[svn.nroom].hx=r[41+gn.nsubroom].hx=-1;
     }
-    for(let i=0;i<svn.nroom+gn.nsubroom;i++){
-        const index=i<svn.nroom?i:41+i-svn.nroom,c=r[index],id='room:'+index;
+    for(const index of roomIndices(env.globals)){
+        const c=r[index],id='room:'+index;
         const room=wire?rooms[id]:rooms[id]={id,bounds:rect(c)};
         if(wire){
             rect(c,'',room.bounds);

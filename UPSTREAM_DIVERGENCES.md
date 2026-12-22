@@ -1,5 +1,15 @@
 ## Active Phase II profile and validation
 
+### Validate Quendor rectangles and share level traversal with LiveSnap
+
+The December 22 public result generated at 19:38 UTC still grades 823efb48 at 92.51/100 with Undo 44/64 and LiveSnap 144/161, down from 92.91 and Undo 50/64 at 29cacae6. The aggregate data does not identify the lost cases. No public improvement is established. The official local scorer against 87baf07 measures 709,764 weighted bytes, down 347 from 8449c0a7 and 447,620 over full credit (38.97862/50).
+
+This workspace revisits the map changes from 701d3051. js/nethack/extension-permute.js uses closed records to reject arrays with rectangle properties, indexes squares during overlap validation and copies only moving cells. It uses the index for displacement and hero ordering, checks room and arrival bounds before applying moves and rebuilds exclusion runs in native order. js/nethack/livesnap-level.js now shares door and room iterators with the map code, including the separate native subroom range. Door allocation remains an import operation. The wire format, history rules, recorder and build settings are unchanged.
+
+scripts/test-phase2-permutation-structures.mjs reproduced the missing TypeError on 8449c0a7 and now covers invalid rectangles, exclusions and four successive slides through reload, Undo, Redo and replacement commands. scripts/test-phase2-extension-map.mjs checks the shipped Twisty Passages shuffle from a relocated hero fixture, including all five animation frames, module state, saved level and conduct on a branch. Across 100 separate permutations the parent and candidate matched on 709 frames and 100 exported states. Base and Quendor histories matched the parent at a six-move limit and passed navigation and branching checks after 280 commands at limit 250.
+
+The inherited contest-patched Darwin recorder f08b2abe3, distinct from pristine 16ff591, matched 3,252 observations across 16 base games in each of two runs with 112 reloads and 2,375 discarded commands respectively. Comparisons include screens, cursor, ordered RNG and animation. These recordings do not cover Quendor. Its checks compare against the parent and independent reloads. The runtime metadata inventory and all four public example segments passed.
+
 ### Restore the light-count guard for private Undo checkpoints
 
 The public row checked on December 22 at 19:38 UTC generation time still grades 823efb48 at 92.51/100 with Undo 44/64 and LiveSnap 144/161. That is below 92.91 and 50/64 Undo at 29cacae6. The local score against 87baf07 is 710,111 weighted bytes (38.97386/50), down 22 and still 447,967 over full credit. Private cases are unavailable and this change has no verified public grade.
