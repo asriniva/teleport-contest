@@ -154,6 +154,14 @@ export class CMemory {
         this.HEAPU8.fill(byte & 255, destination, destination + length);
         return destination;
     }
+    // Check a saved span against the live heap, including address zero.
+    matches(at, bytes) {
+        const heap = this.HEAPU8, n = bytes.length;
+        if (typeof Buffer !== 'undefined')
+            return !Buffer.prototype.compare.call(heap, bytes, 0, n, at, at + n);
+        for (let i = 0; i < n; i++) if (heap[at + i] !== bytes[i]) return false;
+        return true;
+    }
     memcmp(left, right, length) {
         if (!length) return 0;
         this.bounds(left, length); this.bounds(right, length);

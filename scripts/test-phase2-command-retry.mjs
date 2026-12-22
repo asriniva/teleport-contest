@@ -99,6 +99,26 @@ assert.equal(env.globals.iflags.in_lua,1,'opening pager follows the first themed
     }
     assert.ok(start());
 }
+// Checkpoint spans may start at zero or use subarrays of older pages.
+{
+    const {memory}=env, buffer=globalThis.Buffer;
+    const at=memory.HEAPU8.length-1024;
+    try {
+        for (const api of [buffer,undefined]) {
+            globalThis.Buffer=api;
+            for (const start of [0,at]) {
+                const page=new Uint8Array(1026).subarray(1,1025);
+                page.set(memory.HEAPU8.subarray(start,start+page.length));
+                assert.ok(memory.matches(start,page));
+                for (const i of [0,page.length-1]) {
+                    page[i]^=1;
+                    assert.equal(memory.matches(start,page),false);
+                    page[i]^=1;
+                }
+            }
+        }
+    } finally { globalThis.Buffer=buffer; }
+}
 // Both arrays participate in a map cache hit, including their last cells.
 {
     const restore=captureCommand(program), {level,lastseentyp}=env.globals.svl;

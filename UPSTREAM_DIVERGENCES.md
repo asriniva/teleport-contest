@@ -1,5 +1,15 @@
 ## Active Phase II profile and validation
 
+### Share heap comparisons between Undo and LiveSnap
+
+The 2026-12-22 14:11 UTC public results still grade 09526dd1 at 81.62 correctness and 39.00 delta. Compared with b4f24c39 at 91.30 correctness, Undo fell from 42 to 31 of 64 and LiveSnap from 144 to 140 of 161. These results do not measure this submission.
+
+In this workspace js/c-runtime/heap.js provides CMemory.matches for internal snapshots of valid byte ranges, including the start of the heap. It uses the existing Node Buffer comparison from js/nethack/command-checkpoint.js and a byte loop without Buffer. js/nethack/livesnap-level.js checks both the live terrain and last-seen terrain against the saved arrays at their current addresses. It only computes the record stride and copies the bytes on a miss. A cached import still installs both arrays. js/nethack/command-checkpoint.js uses the shared comparison for each retained span, shares the default identity function and binds shallow restores of whole state objects once per capture. Repeat commands and changes to key bindings retain their own copies on capture and restore. No changes to public save fields, terminal behavior, shadow recording, defaults, C sources, dependencies or build.
+
+scripts/test-phase2-command-retry.mjs checks byte offsets and mutations at both ends of a saved subarray with and without Buffer. A separate 584-check probe included growing fixed and resizable heaps. In alternating local Darwin Node 25.6 runs against f86afae5, the median of the last three batches in each of two runs dropped from 471.8 to 2.55 ms for 3,000 unchanged map reads. Median retained JS heap growth for 1,000 unchanged checkpoints after explicit GC fell from 7,407,724 to 6,790,136 bytes. Median capture time in that memory probe was 62.5 ms before and 63.1 ms after. These are isolated checks under concurrent load and do not establish an end-to-end performance score.
+
+The command retry, options rollback, Undo and LiveSnap suites and four worked segments passed. Base and Quendor matched f86afae5 across 770 observations and 256 exports. All 28 fresh reloads matched screens and exports. The inherited contest-patched Darwin C recorder f08b2abe3, distinct from pristine 16ff591, supplied ten new mapping and level travel traces and 53 earlier recordings. All 19,008 screen, cursor, ordered RNG and animation comparisons matched across 126 imports. The 65 repeat branches, 72 mixed cross-level branches and both 250-move history checks passed.
+
 ### Validate repeat entries with the LiveSnap document
 
 The public results generated 2026-12-22 at 14:11 UTC still grade 09526dd1 at 81.62 correctness and 39.00 delta. Compared with b4f24c39 at 91.30, Undo fell from 42 to 31 of 64 and LiveSnap from 144 to 140 of 161. No public result for this revision was available during verification.

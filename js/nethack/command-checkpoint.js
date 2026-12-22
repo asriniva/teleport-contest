@@ -5,16 +5,12 @@ import { captureWishHistory } from './zap.js';
 import { captureMapDescriptions } from './map-descriptions.js';
 
 // Keep untouched spans together. Bisect changed spans at 1 KiB boundaries.
-function captureHeapRange(heap, start, end, previous) {
+function captureHeapRange(memory, start, end, previous) {
     const pages = [];
     function capture(page) {
         const stop = start + page.length;
-        let changed;
-        if (typeof Buffer !== 'undefined')
-            changed = Buffer.prototype.compare.call(heap, page, 0, page.length, start, stop);
-        else for (let i = start; i < stop && !changed; i++) changed = heap[i] !== page[i-start];
-        if (!changed) pages.push(page);
-        else if (page.length <= 1024) pages.push(heap.slice(start, stop));
+        if (memory.matches(start, page)) pages.push(page);
+        else if (page.length <= 1024) pages.push(memory.HEAPU8.slice(start, stop));
         else {
             const mid = Math.ceil(page.length / 2048) * 1024;
             capture(page.subarray(0, mid));
@@ -26,7 +22,7 @@ function captureHeapRange(heap, start, end, previous) {
     // The arena stays fixed. Only a restore can shrink memory.end, and it
     // reinstates the corresponding pages at the same time.
     previous?.forEach(capture);
-    if (start < end) pages.push(heap.slice(start, end));
+    if (start < end) pages.push(memory.HEAPU8.slice(start, end));
     return pages;
 }
 
@@ -61,6 +57,12 @@ function trackAllocations(memory, live) {
     return memory.commandAllocationChanges = { live, added: new Set(), resized: new Map() };
 }
 
+const identity = value => value;
+function field(object, key, copy = identity) {
+    const saved = copy(object[key]);
+    return () => { object[key] = copy(saved); };
+}
+
 export function captureCommand(program) {
     const env = program.environment, { memory, filesystem } = env;
     // The first monster move can initialize the trap-note buffer after a portable import.
@@ -72,17 +74,10 @@ export function captureCommand(program) {
     const readCount = luaReads.length, lastRead = luaReads.at(-1);
     const restoreExtension = env.extensions?.captureCommand?.();
     const owner = nativeStateFor(env);
-    function field(object, key, copy = value => value) {
-        const saved = copy(object[key]);
-        return () => { object[key] = copy(saved); };
-    }
     const { movement, turn, worms } = program.commandState;
     // Movement owns a mutable coordinate pair. Save its fields as well as the reference.
-    const states = [env.capitalizedMonsterNames, owner.plineState, movement, movement.spotloc, turn];
-    const resets = states.filter(Boolean).map(state => {
-        const saved = { ...state };
-        return () => Object.assign(state, saved);
-    });
+    const resets = [env.capitalizedMonsterNames, owner.plineState, movement, movement.spotloc, turn]
+        .map(state => state && Object.assign.bind(null, state, {...state}));
     resets.push(
         field(owner.repeatCommands, 'entries', entries => entries?.slice() ?? null),
         field(owner.toplHistory, 'pending'),
@@ -101,9 +96,9 @@ export function captureCommand(program) {
     );
     const arena = env.transport.commandLiteralArena();
     const overflow = arena.overflow, end = memory.end;
-    const heap = memory.HEAPU8, last = memory.commandPages;
-    const before = captureHeapRange(heap, 0, arena.base, last?.before);
-    const after = captureHeapRange(heap, arena.base + arena.capacity, end, last?.after);
+    const last = memory.commandPages;
+    const before = captureHeapRange(memory, 0, arena.base, last?.before);
+    const after = captureHeapRange(memory, arena.base + arena.capacity, end, last?.after);
     const previous = memory.commandAllocationChanges;
     const { live } = previous && !previous.added.size && !previous.resized.size
         ? previous : trackAllocations(memory);

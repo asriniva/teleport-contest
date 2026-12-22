@@ -115,16 +115,15 @@ const packedMaps=new WeakMap();
 export function transferMap(env,map) {
     const width=80,height=21,count=width*height;
     const {level:{locations:tiles},lastseentyp:seen}=env.globals.svl;
-    const bytes=({address},size=1)=>env.memory.HEAPU8.subarray(address,address+count*size);
-    const cells=bytes(tiles,env.ctypes.size('struct rm')), trail=bytes(seen);
+    const heap=env.memory, cells=tiles.address, trail=seen.address;
     const packed=packedMaps.get(map??env);
     if(packed){
         if(map){
-            cells.set(packed.cells);
-            trail.set(packed.trail);
+            heap.HEAPU8.set(packed.cells,cells);
+            heap.HEAPU8.set(packed.trail,trail);
             return;
         }
-        if(equal(cells,packed.cells) && equal(trail,packed.trail))return packed.map;
+        if(heap.matches(cells,packed.cells) && heap.matches(trail,packed.trail))return packed.map;
     }
     const wire=map??{width,height,cellOrder:'row-major-yx',columns:{},memory:{}};
     const {columns,memory}=wire;
@@ -173,12 +172,9 @@ export function transferMap(env,map) {
         const glyph=memory.rememberedGlyph?.[i];
         tile.glyph=glyph==null?unexploredNumber:glyphNumber(glyph);
     }
-    packedMaps.set(map??env,{map:wire,cells:cells.slice(),trail:trail.slice()});
+    const copy=(at,size=1)=>heap.HEAPU8.slice(at,at+count*size);
+    packedMaps.set(map??env,{map:wire,cells:copy(cells,env.ctypes.size('struct rm')),trail:copy(trail)});
     return wire;
-}
-function equal(a,b){
-    for(let i=0;i<a.length;i++)if(a[i]!==b[i])return false;
-    return true;
 }
 
 const levelFields=`fountainCount:nfountains sinkCount:nsinks temperature stasisUntilMove:$stasis_until
