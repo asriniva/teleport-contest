@@ -314,6 +314,29 @@ for(const [option,keys] of [['pile_limit',' #optionsfull\n>>>>>>e\n7\n'],['picku
     } finally {await copy?.close();await session.close();}
 }
 
+// The boundary alternatives cover every cursor. Expanding them separately used
+// to exhaust the transition budget before the first command was available.
+{
+    const pattern="^a{0,10000}(^|$|\\b|\\B)("+[..."abcdefghijklmnopqrstuvwxyz'"].join('|')+")autopickup' option toggled";
+    const {session}=await createSession({...base.config,nethackrc:base.config.nethackrc+
+        '\nBIND=v:toggle(autopickup)\nMSGTYPE=hide "'+pattern+'"\n'});
+    let copy;
+    try {
+        const first=await session.step(' ');
+        assert.equal(first.phase,'command');
+        const toggled=await session.step('v');
+        assert.equal(toggled.screen.cells[0].map(c=>c.ch).join('').trim(),'');
+        const save=await session.exportLivesnap();
+        assert.ok(save.game.parts.global.gameplayFlags.messageRules.some(rule=>rule.pattern===pattern && rule.action==='hide'));
+        assert.deepEqual((await session.step('\x1a')).screen,first.screen);
+        let redone;
+        for(const key of '#redo\n')redone=await session.step(key);
+        assert.deepEqual(redone.screen,toggled.screen);
+        ({session:copy}=await importLivesnap(save));
+        for(const key of 'v\x1a#redo\nv')assert.deepEqual(await copy.step(key),await session.step(key));
+    } finally {await copy?.close();await session.close();}
+}
+
 // A filtered bound toggle clears pending redraws. Ordinary @ and a bare #toggle do not.
 for (const [name,keys] of [['autopickup','v'],['autodescribe','v'],['whatis_menu','v'],
     ['whatis_moveskip','v'],['perm_invent','v'],['autopickup','@'],['autopickup','@#toggle\n'],['time','@v']]) {

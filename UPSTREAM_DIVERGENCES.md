@@ -1,5 +1,25 @@
 ## Active Phase II profile and validation
 
+### Keep first file creation and Lua serialization reversible on known-level Undo
+
+In this workspace js/c-runtime/vfs.js passes a newly created file to the existing parent change listener from open. phase2-adapter.mjs keeps checkpoints on creation of numbered nonpersistent files in /nethack except the options path. Restore reinstates directory modification and change times, next inode, numbered file nodes and bytes, removing files created on the discarded path and reattaching them for Redo. This relies on existing level and lock writes replacing buffers. Other directory changes retain invalidation. No new files enter persistent storage.
+
+js/lua/abi.js tracks the short strings interned before the two header records at the head of the collector list after the bundled empty-variable serializer runs. Undo and Redo update the string directory, record and logical allocation maps together with the list and tracker. This requires the existing paused collector, stable cycle, exact instruction count and record checks, an unchanged directory size and logical string storage. Physical string allocations and unexpected Lua activity still fall back to replay. The file change alone did not avoid a launch. Generating a new level can still invalidate checkpoints.
+
+scripts/test-phase2-undo.mjs warms two levels, imports at the first, then checks the first trip, Undo, Redo, branch export including conduct and return in Base and Quendor. In separate five-trip storage probes after fresh import and 20 redraws, the combined candidate matched 191 observation and export hashes per game against 2162af5d. Each went from one extra launch to zero. Under concurrent Darwin load peak RSS fell from 544 to 483 MiB for Base and 596 to 538 MiB for Quendor on those routes. These are single samples, not judge performance or evidence for all routes.
+
+### Reduce LiveSnap glyph, registry and message filter work
+
+This workspace reapplies 50941f60 in js/nethack/livesnap-custom-glyphs.js and scripts/test-phase2-livesnap-symbol-options.mjs. Import stops at the first startup deviation, skipping names for discarded overrides. Export still resolves names. A conflicting room and sink probe reduced name-cache calls from one to zero. The test checks active and deferred overrides through Undo, Redo and branching. js/nethack/livesnap-extensions.js reapplies f598787d to derive camelCase keys from the static wire suffix list with explicit aliases. All 51 ordered pairs and 11 optional keys matched the parent.
+
+js/libraries/regex/posix.js and scripts/test-phase2-livesnap-menu-options.mjs reapply e5dc73a0. A 25-bit mask encodes forbidden left and right boundary pairs, combining exclusions across concatenation and intersecting them across Linux empty alternatives. This avoids redundant assertion paths exhausting the transition limit for the tested large optional message filter. Other regex resource limits remain. The menu test checks filtering, history and reload.
+
+The checkpoint and glyph changes passed full Undo, LiveSnap, command retry, Undo options and extension relaunch before the registry and filter reductions. The combined tree passed menu and symbol options, four worked segments and 770 observations plus 256 exports against 2162af5d. The same 256 export hashes differed against an older development build. No unexplained mismatch against the direct parent. The inherited contest-patched f08b2abe3 Darwin recordings matched 6,777 observations in 53 traces with 2,023 discarded moves and 9,999 in 24 traces with 48 fresh JS imports. The pristine 16ff591 source is separate.
+
+The detached checkout lacked build prerequisites. The original tests in a temporary layout used the workspace SDK, host compiler, Lua archive and pristine NetHack data. Native Lua tests, 52 AST and 54 bytecode native-invoke ABI snapshots, 501 native and 523 MEMFS filesystem checks, 79,147 musl and 838 macOS regex comparisons passed. No optional Wasm regex cross-check. No C, build, dependency or default changes in the submission.
+
+Against 87baf07 the weighted delta falls by 221 to 712,453 bytes, still 450,309 over full credit. The last public result checked grades 09526dd1 at 81.62 correctness, 31/64 Undo and 140/161 LiveSnap, down from 92.91 at 29cacae6. No private score gain verified.
+
 ### Dispose retired Undo games and rejected launches on the restored submission
 
 This workspace adapts 4a46d023 in phase2-adapter.mjs and scripts/test-phase2-extension-relaunch.mjs. The adapter tracks games with resizable buffers, keeps the current game and any parked alternate, Redo or module restore until retirement, and releases unrelated games at command boundaries even with a parked alternate. Disposal resizes the heap to zero and clears command pages, allocation tracking and the live block index. Normal close still publishes storage first. An error in the first advance releases all tracked games and propagates without publishing. This does not cover failures before launch returns a game. Fixed buffers rely on garbage collection. Tracking the owner can retain JS state until disposal.

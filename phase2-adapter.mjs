@@ -802,32 +802,39 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         env.memory.invalidateCommandRetry = env.invalidateCommandRetry = invalidateRetry;
         const fs = env.filesystem, optionsEntry = fs.FS.analyzePath(profile.configPath), optionsPath = optionsEntry.path;
         const maxUndoOptionsBytes = 64 * 1024;
-        // Directory changes invalidate checkpoints, but sibling writes leave the options inode usable.
+        // A rewritten options file must keep its original inode.
         const initial = optionsEntry.object;
         if (initial?.type === 'file' && /^\/(home|nethack)\//.test(optionsPath) && initial.bytes.length <= maxUndoOptionsBytes)
             env.undoOptionsFile = initial;
+        const dir = fs.root.children.get('nethack');
+        const levelFile = node => node.type === 'file' && '/nethack/' + node.name !== optionsPath && !shouldPersistGameFile('/nethack/' + node.name);
         env.captureLevels = () => {
-            const files = [], changed = env.rcWrite;
-            const keep = node => files.push([node,fs.checkpointFile(node)]);
+            const changed = env.rcWrite, {mtime,ctime} = dir, {nextInode} = fs;
+            const files = new Map();
+            const keep = node => files.set(node,fs.checkpointFile(node));
             if (env.undoOptionsFile) keep(env.undoOptionsFile);
-            for (const node of fs.root.children.get('nethack').children.values()) {
-                const path = '/nethack/' + node.name;
-                if (node.type === 'file' && path !== optionsPath && !shouldPersistGameFile(path)) keep(node);
-            }
+            for (const node of dir.children.values()) if (levelFile(node)) keep(node);
             const maps = ['livesnapLevels','livesnapQueues','departedStashes'].map(key => [key,env[key] && new Map(env[key])]);
             return function restore() {
                 if (env.restoreLevels === restore) return;
                 env.rcWrite = changed;
-                for (const [node,state] of files) fs.checkpointFile(node,state);
+                fs.nextInode = nextInode;
+                Object.assign(dir,{mtime,ctime});
+                for (const node of dir.children.values())
+                    if (levelFile(node) && !files.has(node)) dir.children.delete(node.name);
+                for (const [node,state] of files) {
+                    fs.checkpointFile(node,state);
+                    if (node !== initial) dir.children.set(node.name,node);
+                }
                 for (const [key,map] of maps) env[key] = map && new Map(map);
                 env.restoreLevels = restore;
             };
         };
-        fs.onChange = (path,node) => {
+        fs.onChange = (path,node,created) => {
             if (path === '/rng.log') return;
-            // Existing level and lock files are truncated on rewrite. Directory
-            // changes and other files still invalidate native checkpoints.
+            // Only newly created level files can be removed and reattached on Redo.
             env.restoreLevels = undefined;
+            if (node === dir && created && levelFile(created)) return;
             const options = path === optionsPath, persistent = shouldPersistGameFile(path);
             if (!options && !persistent) return;
             const rc = env.undoOptionsFile;

@@ -1601,6 +1601,30 @@ try {
         assert.equal(view.phase, 'command');
         return view;
     }
+    // On the first trip after import the current level has no file yet.
+    // Redo must reattach it and the Lua serializer's first interned strings.
+    for (const record of [baseRecord,quendor]) {
+        const warm = await importLivesnap(record);
+        let game;
+        try {
+            await visit(warm.session,2);
+            await visit(warm.session,1);
+            game = (await importLivesnap(await warm.session.exportLivesnap())).session;
+            const before = await game.step('s');
+            const after = await visit(game,2);
+            const expected = await game.exportLivesnap();
+            restored(await game.step(ctrlZ),before);
+            restored(await navigate(game,'#redo\n'),after);
+            restored(await game.step(ctrlZ),before);
+            assert.deepEqual(await visit(game,2),after);
+            expected.game.parts.global.hero.conduct.reserved1++;
+            assert.deepEqual(await game.exportLivesnap(),expected);
+            await visit(game,1);
+        } finally {
+            await warm.session.close();
+            await game?.close();
+        }
+    }
     // Rewriting existing level files also serializes the core Lua variables.
     // Alternate both directions so a stale file or allocation survives into play.
     for (const record of [baseRecord,quendor]) {
