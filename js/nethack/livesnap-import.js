@@ -228,7 +228,7 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
     for (const {endpointA,endpointB} of Object.values(branches))
         check(endpointA.position == null && endpointB.position == null, 'dungeon branch endpoint position');
     check(specialLevelOrder.length === Object.keys(specialLevels).length && specialLevelOrder.every((id,i) =>
-        id === 'special:'+(i+1) && specialLevels[id]?.variantCount <= 255), 'special level directory');
+        id === 'special:'+(i+1) && own(specialLevels,id)), 'special level directory');
     const {startingPet, startingPetSpecies, tipsShown} = commandContext;
     check((startingPet == null) === (startingPetSpecies == null), 'incomplete starting pet');
     check((BigInt(tipsShown) & ~BigInt(ruleset.bitsets.tipsShown.allowedMask)) === 0n, 'unknown tutorial tip bits');

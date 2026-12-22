@@ -3408,6 +3408,12 @@ for (const damage of [
 // An imported landmark changes the native map display at its square while
 // preserving the underlying memory glyph. Exercise the normal public adapter.
 const quendor = await load('quendor.livesnap.json');
+for (const change of [{variantCount:1}, {key:'unknown'}, {key:'colossal-cave'}, {level:'level:69'}]) {
+    const record = structuredClone(quendor);
+    const floors = Object.values(record.game.parts.global.dungeon.specialLevels);
+    Object.assign(floors.find(row => row.key === 'white-house'), change);
+    await assert.rejects(importLivesnap(record), /module level/);
+}
 // Successful private overlay checks must not carry over to a different module catalogue.
 for(const [source,target] of [[base,quendor],[quendor,base]]){
     const from=source.game.parts.global, to=target.game.parts.global;
