@@ -27,8 +27,15 @@ assert.deepEqual(styled.cells[0].slice(0, 3), [
     first.cells[0][0] = plain;
     assert.deepEqual(second.cells[0][0], {ch:'@', color:1, attr:2});
     assert.equal(first.cells[1][0], plain);
+    first.cells[1] = [];
+    first.cursor.row = 99;
+    const moved = decodeFrame({...frame, cursor:[12,3]});
+    assert.deepEqual(moved.cells, second.cells);
+    assert.deepEqual(moved.cursor, {col:12,row:3,visible:true});
+    assert.deepEqual(second.cursor, {col:1,row:1,visible:true});
     const collision = decodeFrame({screen:'AŁA😀😁😀', cursor:[6,0]});
     assert.equal(collision.cells[0].slice(0,6).map(cell => cell.ch).join(''), 'AŁA😀😁😀');
+    assert.deepEqual(decodeFrame(frame), second);
 }
 
 const example = JSON.parse(readFileSync(new URL('../phase2/example/session.json', import.meta.url)));

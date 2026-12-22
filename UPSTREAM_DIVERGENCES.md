@@ -1,5 +1,13 @@
 ## Active Phase II profile and validation
 
+### Reuse the last decoded terminal grid across redraws and rewinds
+
+In this workspace js/phase2-observation.js keeps one private grid keyed by the exact encoded screen. It returns new rows and the current cursor on every call. A flat bounded palette compares whole characters before reusing frozen cells. Parsing uses matchAll for the existing SGR, cursor-forward and DEC shifts. This only changes the observation decoder. It retains one screen across calls and does not cache game state, inputs or RNG.
+
+scripts/test-phase2-session.mjs checks that mutating rows and cursors does not affect later copies, including after a Unicode collision and a screen change. The previous and revised decoders matched on 1,726 steps and 17 animation frames. On one 503-step trace, 6,000 decodes with four copies per frame took 18 ms locally versus 82–84 ms before. This measures decoding alone. The mixed 1,474-key comparison and all eight Base and Quendor counted history observation digests matched. Full Undo, LiveSnap, session, command retry, metadata and worked example checks passed.
+
+Eight traces from the inherited contest-patched Darwin recorder at f08b2abe3, distinct from pristine 16ff591, matched 1,627 observations with 116 alternate futures and 40 fresh imports. Save and restore added 99 observations, 3,964 RNG calls and 15 animation frames. Public correctness on 051013f2 fell to 84.37 from 92.91 on 300a7dca, including Undo falling from 52 to 34 of 64. These local results do not isolate that regression or establish a public gain.
+
 ### Validate floor piles before reconstructing LiveSnap ownership
 
 In this workspace js/nethack/livesnap-validation.js checks the floor chain for duplicate IDs, consumes each ID once at its saved pile position and rejects omissions before opening a game. An omitted pile list defaults to empty. The prior standalone validator accepted missing piles, repeated entries and incorrect cells. Native construction already rejected those inconsistencies later. js/nethack/livesnap-entities.js now links the validated pile separately from ownership. Each ownership link resolves a unique object or monster with disjoint IDs, so a count comparison detects disconnected nodes without two final scans. The resulting orphan diagnostic no longer identifies the individual ID. Export iterates native chains once, collecting occupied cells in integer key order and reading each stack from its own nexthere links.
