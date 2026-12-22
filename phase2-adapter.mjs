@@ -320,7 +320,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         // Only a periodic check at the command prompt supplies the next key.
         if (exporting) {
             if (!atTip() && nextKey >= replays.at(-1)?.tip.end && !(knownSelection && !position)) return;
-            if ((!nextKey && !replays.length) || !matchesBoundary(tip, lastRead)) return;
+            // An exact rewind restores the command while lastRead can still describe the editor.
+            if ((!nextKey && !replays.length) || (checkedRead?.prior !== tip && !matchesBoundary(tip, lastRead))) return;
         } else {
             if (!nextKey || (!fork && !atTip())) return;
             if (fork && !leaving) {
@@ -821,24 +822,25 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             // Existing level and lock files are truncated on rewrite. Directory
             // changes and other files still invalidate native checkpoints.
             env.restoreLevels = undefined;
-            if (path !== optionsPath && !shouldPersistGameFile(path)) return;
+            const options = path === optionsPath, persistent = shouldPersistGameFile(path);
+            if (!options && !persistent) return;
             const rc = env.undoOptionsFile;
-            if (path === optionsPath && rc && rc.bytes.length <= maxUndoOptionsBytes && node === rc)
-                retry = undefined;
+            if (options && rc && node === rc && rc.bytes.length <= maxUndoOptionsBytes) retry = undefined;
             else {
                 invalidateRetry();
-                if (path === optionsPath || (rc && path === optionsEntry.parentPath && fs.FS.analyzePath(optionsPath).object !== rc))
+                if (options || (rc && path === optionsEntry.parentPath && fs.FS.analyzePath(optionsPath).object !== rc))
                     env.undoOptionsFile = undefined;
             }
-            if (path === optionsPath && (!path.startsWith('/nethack/') || !shouldPersistGameFile(path))) {
+            // Persistent storage records bytes but not the options file timestamps.
+            if (options) {
                 optionsWritten = true;
                 env.changedOptionsFile = node;
-            } else if (path !== '/' && path !== '/nethack' && !path.startsWith('/nethack/'))
-                env.changedExternalFile = true;
-            // New binary saves can contain allocation addresses. Decompression restores existing bytes.
-            if (alteredAllocationLayout && !env.unpackingFile && /^\/nethack\/(?:save(?:\/|$)|bon[^/]*$)/.test(path)) rebuildSave = true;
-            if (path === '/nethack' || (path.startsWith('/nethack/') && shouldPersistGameFile(path)))
-                files = undefined;
+            }
+            if (path === '/nethack' || path.startsWith('/nethack/')) {
+                if (persistent) files = undefined;
+                // New binary saves can contain allocation addresses. Decompression restores existing bytes.
+                if (alteredAllocationLayout && !env.unpackingFile && /^\/nethack\/(?:save(?:\/|$)|bon[^/]*$)/.test(path)) rebuildSave = true;
+            } else if (!options && path !== '/') env.changedExternalFile = true;
         };
         if (reuseNames) env.startupGlyphMemo = () => {
             // A cache hit skips allocations whose addresses can appear in native saves.
@@ -1052,6 +1054,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 }
                 position = history.length - 1;
             }
+            // Immediate Undo can leave the freshly written file without a Redo checkpoint.
+            if (env.changedOptionsFile && !env.restoreLevels) rememberCommand(boundary);
             // The alternate game cannot supply a retained command once its tip expires.
             const alternate = alternateRuntime;
             if (alternate && (alternate.navigationOnly || (alternate.scope && alternate.scope !== moduleScope)
