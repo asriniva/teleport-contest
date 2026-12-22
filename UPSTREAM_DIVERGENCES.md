@@ -1,5 +1,15 @@
 ## Active Phase II profile and validation
 
+### Release drained RNG storage between Undo checkpoints
+
+In this workspace phase2-adapter.mjs replaces the drained virtual rng.log contents with a new zero-length Uint8Array. A zero-length subarray retained the backing storage of the previous draws in the Undo snapshot. The caller still receives the original bytes, open stream positions still reset to zero, and native random generation, terminal transport, shadow recording, save format and active defaults are unchanged.
+
+In a Base probe with 150 searches followed by three travel, Undo, Redo and branch rounds, backing lengths summed over 60 empty-log checkpoint captures fell from 886,272 bytes to zero. This counts references across time, not simultaneous unique allocations. Peak RSS in that pair rose from 606 to 636 MiB. No overall RSS, speed or judge gain is established. The parent also round-tripped 92 generated boundaries and the two supplied saves without differences in non-presentation game parts.
+
+Full Undo, LiveSnap, command retry, Undo options and all four worked segments passed. Base and Quendor with a six-move limit matched 10134aed on 770 observation and 256 export digests with object keys sorted. The inherited contest-patched Darwin recorder f08b2abe3, distinct from pristine 16ff591, matched 6,777 observations across 53 branching traces with 2,023 discarded moves and 9,999 across 24 ordinary traces with 48 fresh JS imports. These compare screens, cursors, ordered RNG and animations. No independent private C save comparison. The separate 75 known differences with explicit Undo and Redo autocomplete overrides remain outside these traces.
+
+The last published result checked was 92.51/100 at 823efb48 with 44/64 Undo and 144/161 LiveSnap, up from 81.62 at 09526dd1 but below 92.91 with 50/64 Undo at 29cacae6. The public breakdown does not identify which private checks or timings changed. The local weighted delta against 87baf07 falls by four bytes to 710,303, still 448,159 above full credit.
+
 ### Bound historical replay saves by the oldest reachable move
 
 This workspace adapts b4f24c39 to a674182d. phase2-adapter.mjs drops superseded portable replay points when the history window advances. Keep the newest save at or before the oldest reachable command and any newer retained points. Replaying a failed private checkpoint can still require a restart from launch. The public history limit, save format, cache budgets and native checkpoint cadence are unchanged.

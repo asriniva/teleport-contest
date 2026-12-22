@@ -24,7 +24,7 @@ function drainRngLog(filesystem) {
     const node = filesystem.root.children.get('rng.log');
     if (!node) return;
     const bytes = node.bytes;
-    if (bytes.length) node.bytes = bytes.subarray(0, 0);
+    if (bytes.length) node.bytes = new Uint8Array();
     // A restored command can leave the descriptor past the end of an empty log.
     for (const stream of filesystem.descriptors.values()) {
         if (stream.node === node) stream.position = 0;
