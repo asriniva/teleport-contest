@@ -331,7 +331,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         // Only a periodic check at the command prompt supplies the next key.
         if (exporting) {
             if (!atTip() && nextKey >= replayPoints.at(-1)?.tip.end && !(knownSelection && !position)) return;
-            if ((!nextKey && !replayPoints.length) || !matchesBoundary(tip, lastRead)) return;
+            if ((!nextKey && !replayPoints.length) || (checkedRead?.prior !== tip && !matchesBoundary(tip, lastRead))) return;
         } else {
             if (!nextKey || (!fork && !atTip())) return;
             if (fork && !leaving) {
@@ -832,23 +832,23 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             // Existing level and lock files are truncated on rewrite. Directory
             // changes and other files still invalidate native checkpoints.
             env.restoreLevels = undefined;
-            if (path !== optionsPath && !shouldPersistGameFile(path)) return;
+            const options = path === optionsPath, persistent = shouldPersistGameFile(path);
+            if (!options && !persistent) return;
             const rc = env.undoOptionsFile;
-            if (path === optionsPath && rc && rc.bytes.length <= maxUndoOptionsBytes && node === rc)
+            if (options && rc && node === rc && rc.bytes.length <= maxUndoOptionsBytes)
                 retry = undefined;
             else {
                 invalidateRetry();
-                if (path === optionsPath || (rc && path === optionsEntry.parentPath && fs.FS.analyzePath(optionsPath).object !== rc))
+                if (options || (rc && path === optionsEntry.parentPath && fs.FS.analyzePath(optionsPath).object !== rc))
                     env.undoOptionsFile = undefined;
             }
-            if (path === optionsPath && (!path.startsWith('/nethack/') || !shouldPersistGameFile(path)))
-                env.changedOptionsFile = node;
-            else if (path !== '/' && path !== '/nethack' && !path.startsWith('/nethack/'))
-                env.changedExternalFile = true;
-            // New binary saves can contain allocation addresses. Decompression restores existing bytes.
-            if (alteredAllocationLayout && !env.unpackingFile && /^\/nethack\/(?:save(?:\/|$)|bon[^/]*$)/.test(path)) rebuildSave = true;
-            if (path === '/nethack' || (path.startsWith('/nethack/') && shouldPersistGameFile(path)))
-                files = undefined;
+            // A persisted file contains the bytes but omits the live timestamps.
+            if (options) env.changedOptionsFile = node;
+            if (/^\/nethack(?:\/|$)/.test(path)) {
+                if (persistent) files = undefined;
+                // New binary saves can contain allocation addresses.
+                if (alteredAllocationLayout && !env.unpackingFile && /^\/nethack\/(?:save(?:\/|$)|bon[^/]*$)/.test(path)) rebuildSave = true;
+            } else if (!options && path !== '/') env.changedExternalFile = true;
         };
         if (reuseNames) env.startupGlyphMemo = () => {
             // A cache hit skips allocations whose addresses can appear in native saves.
@@ -1069,6 +1069,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 }
                 position = history.length - 1;
             }
+            // Immediate Undo must leave a Redo checkpoint for the written file.
+            if (env.changedOptionsFile && !env.restoreLevels) rememberCommand(boundary);
         }
         return { phase, turn, screen, rng: bytes?.length ? canonicalRng(new TextDecoder().decode(bytes)) : [],
             animationFrames };
@@ -1085,7 +1087,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 if (phase === 'command') cancelled = false;
                 const tip = current();
                 if (pendingSpaces.length) {
-                    const {wait, choices, group, predicted, read, observation, endgameMenu} = pendingSpaces[0];
+                    const [{wait, choices, group, predicted, read, observation, endgameMenu}, next] = pendingSpaces;
                     const offset = keys.length - pendingSpaces.length, code = recorderKey(key.charCodeAt(0));
                     const stays = (key === '>' && wait.nextPageStays) || (key === '.' && wait.selectAllStays);
                     if (stays || wait.rejects?.(code, choices)) {
@@ -1102,17 +1104,17 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                     const defaultPrediction = predicted === wait.previewKey;
                     // The unobserved cancellation flag belonged to a now-destroyed
                     // read-only window. Preserve the actual tty response and input tape.
-                    const closedPage = defaultPrediction && pendingSpaces.length === 1 && pendingPhase === 'command'
+                    const closedPage = defaultPrediction && !next && pendingPhase === 'command'
                         && wait.page?.destroyed && (code === 10 || code === 27) && wait.acknowledge(code);
                     // The file reader only tests for Escape between pages. The next
                     // wait in that window resets morc before reading another key.
                     const page = wait.page;
                     const pageReturn = defaultPrediction && code === 10 && page?.file && page.destroyed === undefined
-                        && pendingSpaces[1]?.wait.page?.window === page.window;
+                        && next?.wait.page?.window === page.window;
                     // The next message or endgame text page resets morc. At a map cursor, retain the actual menu key.
-                    const cursorAfterMenu = pendingSpaces.length === 1 && pendingPhase === 'prompt' && !!waiting.travelCursor;
-                    const menuSpace = defaultPrediction && code === 32 && (pendingSpaces[1]?.wait.message || cursorAfterMenu
-                        || (endgameMenu && pendingSpaces[1]?.wait.page?.file === false))
+                    const cursorAfterMenu = !next && pendingPhase === 'prompt' && !!waiting.travelCursor;
+                    const menuSpace = defaultPrediction && code === 32 && (next?.wait.message || cursorAfterMenu
+                        || (endgameMenu && next?.wait.page?.file === false))
                         && wait.acceptMenuSpace?.(cursorAfterMenu);
                     const acknowledged = menuSpace || pageReturn || (defaultPrediction && wait.acceptMessageReturn?.(code));
                     if (response === predicted || closedPage || acknowledged) {
@@ -1140,7 +1142,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                         phase = pendingPhase;
                         return observationAtBoundary();
                     }
-                    if ((page || group === 'inventory' || wait.message || wait === decline) && retryOffset <= offset && rewindCommand(true)) {
+                    if ((page || group || wait === decline) && retryOffset <= offset && rewindCommand(true)) {
                         keys = keys.slice(0,offset) + key;
                         pendingSpaces.length = 0;
                         pendingPhase = undefined;
