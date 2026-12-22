@@ -105,16 +105,16 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     // Before the first command the player may still select a module.
     const usesExtensions = () => activeEnv().extensions.installed
         || (position < 0 && config.jsModules?.length);
-    // Track only resizable buffers. Retaining the owning games would also pin their JS state.
-    const heaps = new Set();
-    const bufferOf = game => game?.program.environment.memory.buffer;
+    // Keep the active and parked games until their last possible restore.
+    const runtimes = new Set();
     function discardRuntime(keep) {
-        for (const heap of heaps) {
-            if (heap === bufferOf(keep) || heap === bufferOf(alternateRuntime?.opened) || heap === bufferOf(redoRuntime?.opened)
-                || heap === bufferOf(pendingModuleRestore)) continue;
-            heap.resize(0);
-            heaps.delete(heap);
-            if (heap === bufferOf(opened)) activeEnv().memory.commandPages = undefined;
+        for (const game of runtimes) {
+            if (!closed && [keep, alternateRuntime?.opened, redoRuntime?.opened, pendingModuleRestore].includes(game)) continue;
+            const {memory} = game.program.environment;
+            memory.buffer.resize(0);
+            memory.commandPages = memory.commandAllocationChanges = undefined;
+            memory.live.clear();
+            runtimes.delete(game);
         }
         opened = keep;
     }
@@ -788,7 +788,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         const env = activeEnv();
         // Command checkpoints copy the free ranges and retain no allocator aliases.
         env.memory.privateFreeList = true;
-        if (env.memory.stableBuffer) heaps.add(env.memory.buffer);
+        if (env.memory.stableBuffer) runtimes.add(opened);
         extensionIndex = 0;
         attachExtensions(env);
         enableLevelCapture(env);
@@ -1068,13 +1068,20 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             const alternate = alternateRuntime;
             if (alternate && (alternate.navigationOnly || (alternate.scope && alternate.scope !== moduleScope)
                 || !history.includes(alternate.point))) alternateRuntime = undefined;
-            if (heaps.size > 1 && !alternateRuntime) discardRuntime(opened);
+            if (runtimes.size > 1) discardRuntime(opened);
         }
         return { phase, turn, screen, rng: bytes?.length ? canonicalRng(new TextDecoder().decode(bytes)) : [],
             animationFrames };
     }
 
-    const observation = await advance();
+    // A rejected launch has no session to close and must not publish files.
+    let observation;
+    try { observation = await advance(); }
+    catch (error) {
+        closed = true;
+        discardRuntime();
+        throw error;
+    }
     return {
         observation,
         session: sessionHandle({
@@ -1251,7 +1258,6 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                     storage.setItem(stateKey, state);
                 }
                 closed = true;
-                alternateRuntime = redoRuntime = undefined;
                 discardRuntime();
             }
         })

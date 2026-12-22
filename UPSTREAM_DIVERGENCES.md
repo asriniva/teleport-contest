@@ -1,5 +1,15 @@
 ## Active Phase II profile and validation
 
+### Dispose retired Undo games and rejected launches on the restored submission
+
+This workspace adapts 4a46d023 in phase2-adapter.mjs and scripts/test-phase2-extension-relaunch.mjs. The adapter tracks games with resizable buffers, keeps the current game and any parked alternate, Redo or module restore until retirement, and releases unrelated games at command boundaries even with a parked alternate. Disposal resizes the heap to zero and clears command pages, allocation tracking and the live block index. Normal close still publishes storage first. An error in the first advance releases all tracked games and propagates without publishing. This does not cover failures before launch returns a game. Fixed buffers rely on garbage collection. Tracking the owner can retain JS state until disposal.
+
+Two rejected module configurations now assert that storage is untouched. A separate temporary hook threw after attaching extensions on Base and Quendor. Each retained memory object had 1,711,104 buffer bytes and 5,111 live allocations on 823efb48 and zero of both after the change, with no writes. Full Undo, LiveSnap, extension relaunch, Undo options, command retry and the four worked segments passed. Mixed replay output matched 823efb48. Local Darwin recordings from the inherited contest-patched f08b2abe3 build, distinct from pristine 16ff591, matched 6,777 observations over 53 branch recordings with 2,023 discarded moves and 9,999 over 24 recordings with 48 fresh JS imports.
+
+Darwin Node 25.6 with 768 MiB old space and test storage passed 24 distinct level trips per game after 250 redraws at history limit 250, including six-command Undo, Redo, Undo and divergent replay with full export comparisons accounting for conduct. Final peak RSS was 1,002 MiB for Base and 1,013 MiB for Quendor. Quendor controls reached 1,006 and 1,013 MiB. A separate memory-only tracking prototype reached 1,022 and 1,036 MiB and was discarded. Load varied. No general RSS reduction or Linux judge headroom is established.
+
+The last grade checked was 09526dd1 at 81.62 correctness, 31/64 Undo and 140/161 LiveSnap, down from 92.91 at 29cacae6. No private recovery verified. Against 87baf07 the weighted delta falls by 34 bytes to 712,674, still 450,530 above the full-credit limit.
+
 ### Restore the selected threshold in LiveSnap and Undo
 
 This workspace reapplies only the status change and test from 7327eb7b. In js/nethack/livesnap-presentation.js the optional org.nethack.tty-status-highlights presentation record stores the selected threshold's zero-based position, or -1 for a pending choice. Both banks and the tty update use that rule on reload. Older records still resolve by visible properties and cannot distinguish two thresholds with identical comparisons and colors. This depends on preserving rule order.
