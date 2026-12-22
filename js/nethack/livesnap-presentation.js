@@ -94,24 +94,25 @@ export function blankCell(ch,fg,attr) {
 
 // A menu edit can leave a matching rule pending until the next field update.
 // A redraw can also select a different percentage rule after a temporary one.
-function retainSelection(field, unselected) {
-    for (let r=field.thresholds;r;r=r.next)
-        if (r.behavior!==botl.BL_TH_UPDOWN) return unselected || !!field.thresholds.next;
-    return false;
+function highlightRules(field) {
+    const rules=[];
+    for (let r=field.thresholds;r;r=r.next) rules.push(r);
+    return rules;
+}
+
+function retainSelection(rules,rule) {
+    return rule?.behavior===botl.BL_TH_UPDOWN
+        || (!rule || rules.length>1) && rules.some(r=>r.behavior!==botl.BL_TH_UPDOWN);
 }
 
 function captureStatusHighlights(env) {
     const gb=env.globals.gb, fields=[];
     for (let index=0;index<botl.MAXBLSTATS;index++) {
         const field=gb.blstats[0][index], rule=field.hilite_rule;
-        const temporary=rule && rule.behavior===botl.BL_TH_UPDOWN;
-        if (temporary || retainSelection(field,!rule)) {
-            // The parser uses LT_VALUE for rules without a comparison, the menu leaves zero.
-            const relation=rule && (rule.behavior===botl.BL_TH_ALWAYS_HILITE
-                || rule.behavior===botl.BL_TH_CRITICALHP) ? botl.LT_VALUE : rule?.rel ?? null;
-            fields.push({index, relation, color:rule ? rule.coloridx : botl.NO_COLOR,
-                ...!temporary && {behavior:rule ? rule.behavior : null}, time:String(field.time), changed:field.chg});
-        }
+        const rules=highlightRules(field);
+        // Equal colors and comparisons can refer to different thresholds.
+        if (retainSelection(rules,rule))
+            fields.push({index,selected:rules.findIndex(r=>r.address===rule?.address),time:String(field.time),changed:field.chg});
     }
     if (fields.length) return {moves:fields.some(f=>f.time!=='0') ? String(gb.bl_hilite_moves) : '0',fields};
 }
@@ -122,26 +123,27 @@ function restoreStatusHighlights(env,G,saved) {
         invalidState('status highlight timers');
     gb.bl_hilite_moves=BigInt(saved.moves);
     let previous=-1;
-    for (const {index,relation,color,time,changed,behavior=botl.BL_TH_UPDOWN} of saved.fields) {
+    for (const {index,selected,relation,color,time,changed,behavior=botl.BL_TH_UPDOWN} of saved.fields) {
         if (!Number.isInteger(index) || index<=previous || index>=botl.MAXBLSTATS || !signed64(time) || (changed!==0 && changed!==1))
             invalidState('status highlight field');
         previous=index;
-        const source=gb.blstats[0][index];
-        if (behavior!==botl.BL_TH_UPDOWN && !retainSelection(source,behavior===null)) throw Error('Unexpected status highlight selection');
-        let rule=source.thresholds;
-        while (rule && !(rule.behavior===behavior && rule.rel===relation && rule.coloridx===color))
-            rule=rule.next;
-        if (!rule && !(behavior===null && relation===null && color===botl.NO_COLOR))
-            throw Error('Missing status highlight rule');
+        const rules=highlightRules(gb.blstats[0][index]);
+        // Older snapshots identified the first match by its visible properties.
+        const rule=selected===undefined
+            ? rules.find(r=>r.behavior===behavior && r.rel===relation && r.coloridx===color)
+            : Number.isInteger(selected) && rules[selected];
+        if (!retainSelection(rules,rule) || !rule && !(selected===-1
+            || selected===undefined && behavior===null && relation===null && color===botl.NO_COLOR))
+            invalidState('status highlight rule');
         for (const bank of [0,1]) {
             const field=gb.blstats[bank][index];
-            field.hilite_rule=rule;
+            field.hilite_rule=rule||0;
             field.time=BigInt(time);
             field.chg=changed;
         }
         const field=current[index];
         if (!G.gv.valset[index]) env.invoke('anything_to_s', field.val,field.a.address,field.anytype);
-        update(index,field.val,0,field.percent_value,color,0);
+        update(index,field.val,0,field.percent_value,rule?.coloridx??botl.NO_COLOR,0);
     }
     update(botl.BL_FLUSH,0,0,0,0,0);
 }
