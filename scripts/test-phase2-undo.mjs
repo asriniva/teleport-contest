@@ -2112,6 +2112,8 @@ for (const record of [baseRecord, quendor]) {
         save.config.nethackrc = '';
         save.game.parts[save.game.manifest.currentLevel].map.columns = {};
         save.game.parts.global.staticOverlays.objectDefinitions = {};
+        for (const field of ['knowledge','progress','dungeon','rng'])
+            save.game.parts.global[field].callerEdit = true;
         let tip = await navigate(session,'\x162\n');
         for (let i=0; tip.phase==='prompt' && i<8; i++) tip = await session.step(' ');
         assert.equal(tip.phase,'command');

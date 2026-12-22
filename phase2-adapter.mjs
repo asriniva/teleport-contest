@@ -5,7 +5,7 @@ import { captureCommand } from './js/nethack/command-checkpoint.js';
 import { CExit } from './js/nethack/functions.js';
 import { rngArgument } from './js/nethack/native/rng-output.js';
 import { decodeFrame } from './js/phase2-observation.js';
-import { enableLevelCapture, serializeLivesnap } from './js/nethack/livesnap-export.js';
+import { enableLevelCapture, buildLivesnap } from './js/nethack/livesnap-export.js';
 import { undoVisualState } from './js/nethack/livesnap-queues.js';
 import { boundCommand, undoKeyBindings } from './js/nethack/livesnap-options.js';
 import { snap } from './js/nethack/livesnap-state.js';
@@ -278,38 +278,42 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     }
     // Module selection is final by the first command. Departures replace inactive levels.
     const documents = new WeakMap();
+    // Split and reassemble the same slots. Only fresh wrappers are modified.
+    function sections(save, transfer) {
+        const {parts,manifest} = save.game;
+        transfer(save,'config');
+        for (const key of ['staticOverlays','knowledge','progress','dungeon','rng']) transfer(parts.global,key);
+        for (const {levelId} of manifest.levels)
+            if (levelId === manifest.currentLevel) transfer(parts[levelId],'map');
+            else transfer(parts,levelId);
+    }
     function capturePoint(point) {
+        const save = buildLivesnap(opened.program, config, {screen:decodeFrame(point.frame),
+            inputSequence:BigInt(checkpoint?.game.manifest.checkpoint.inputSequence ?? 0) + BigInt(point.end)});
         const previous = [replays[0], [...exportsByTip.values()].at(-1)];
         const shared = new Map();
         let size = 0;
-        function share(id, source, field) {
-            // Only the fresh active map and overlays are split out of their parent documents.
-            const key = id === 'config' ? config : source;
+        sections(save,(owner,id) => {
+            const key = id === 'config' ? config : owner[id];
             let doc = documents.get(key);
             if (!doc) {
-                const json = JSON.stringify(field ? source[field] : source);
-                // A relaunched game can have equivalent levels with new identities.
-                doc = previous.map(p => p?.shared.get(id)).find(d => d?.json === json) ?? {json,field};
+                const json = JSON.stringify(owner[id]);
+                doc = previous.map(p => p?.shared.get(id)).find(d => d?.json === json) ?? {json};
                 documents.set(key,doc);
             }
             shared.set(id,doc);
             size += doc.json.length - 4; // null placeholder
-            if (!field) return null;
-            source[field] = null;
-            return source;
-        }
-        const text = serializeLivesnap(opened.program, config, {share, screen:decodeFrame(point.frame),
-            inputSequence:BigInt(checkpoint?.game.manifest.checkpoint.inputSequence ?? 0) + BigInt(point.end)});
-        return {text,shared,size:size+text.length};
+            owner[id] = null;
+        });
+        const text = JSON.stringify(save);
+        return {text,shared,size:size+text.length,levels:save.game.manifest.levels.length};
     }
     function readPoint({text, shared}, portable) {
-        const save = JSON.parse(text), parts = save.game.parts;
-        for (const [id,doc] of shared) {
-            const {field,json} = doc;
-            if (portable && id !== 'config' && json.includes('\uFFFD')) throw Error('Ambiguous native level text');
-            const owner = field ? parts[id] : id === 'config' ? save : parts;
-            owner[field ?? id] = portable ? doc.value ??= JSON.parse(json) : JSON.parse(json);
-        }
+        const save = JSON.parse(text);
+        sections(save,(owner,id) => {
+            const doc = shared.get(id), {json} = doc;
+            owner[id] = portable ? doc.value ??= JSON.parse(json) : JSON.parse(json);
+        });
         return save;
     }
     function cacheReplay({leaving, key, exporting} = {}) {
@@ -337,8 +341,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         } else {
             if (!tip.options.enabled) return;
             const levels = env.livesnapLevels.size;
-            // Count level documents, including the active map. Exclude config and global overlays.
-            const prior = replays.length && replays[0].shared.size - 2;
+            const prior = replays[0]?.levels ?? 0;
             const gap = nextKey + interval - (nextPeriodic ?? (levels >= 8 ? 0 : interval));
             // Shorten the interval after rapid level changes.
             if (key && gap < (prior && levels >= prior + 3 ? 24 : interval)) {
@@ -373,9 +376,10 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 + keyBindings.bindings.length + 16 + 96 * keyBindings.changes.length
                 + visualState.byteLength + booleanOptions.length;
             if (size > exportBudget) return;
+            if (snapshot.shared.entries().some(([id,doc]) => id !== 'config' && doc.json.includes('\uFFFD'))) return;
             if (snapshot.text.includes('\uFFFD')) {
                 // Strip byte-preserving history, staged messages and module text from this temporary parse.
-                const {game} = readPoint(snapshot, true);
+                const {game} = JSON.parse(snapshot.text);
                 const {global, presentation} = game.parts;
                 delete global.history;
                 delete global.extensions?.[snap.modules]?.moduleState;
