@@ -1,5 +1,15 @@
 ## Active Phase II profile and validation
 
+### Validate the light count before restoring Undo visibility
+
+The public results generated 2026-12-22 14:11 UTC still grade 09526dd1 at 81.62 correctness and 39.00 delta. Compared with b4f24c39 at 91.30, Undo dropped from 42 to 31 of 64 and LiveSnap from 144 to 140 of 161. The public totals do not identify individual failures or measure this revision.
+
+In this workspace js/nethack/livesnap-queues.js counts lights before copying a private Undo view. A different count now rejects the checkpoint before writing the view, row bounds, redraw flag or light coordinates and flags. The former helper could partially overwrite the view and then try to assign undefined to a native field. The adapter already discards a failed replay, so the isolated failure does not establish a player-visible mismatch. Equal counts still rely on the restored light order. Capture copies the rows directly into the final Int16Array. Validation keeps an additional array of references to the resolved light records in each batch alongside the wire references used for later exports. Both js/nethack/livesnap-import.js installation paths consume the resolved records in order. No changes to public save format, recording, terminal behavior, defaults, C sources, build or dependencies.
+
+scripts/test-phase2-command-retry.mjs checks rejection without writes for missing and extra lights and successful restoration at the original count. A separate 384-case probe with zero through 128 lights matched the packed values from 36ae9571 in both directions. In alternating local Darwin Node 25.6 trials with an additional light, the median of the last three batches in each of two runs went from 137.45 to 6.5 ms per 5,000 visibility captures. The corresponding restores went from 3.5 to 3.9 ms. These isolated timings under concurrent load do not predict judge performance. Base and Quendor matched controls through six level trips each, including dropped lamps, luminous monsters, Undo, Redo, replacement moves and exported saves.
+
+The command retry, options rollback, Undo and LiveSnap suites and four worked segments passed. Base and Quendor matched 36ae9571 on 770 observations and 256 exports. All 28 fresh reloads, 65 repeat branches and both 250-move history probes passed. The inherited contest-patched Darwin C recorder f08b2abe3, distinct from pristine 16ff591, supplied twelve new light and travel traces, five new mixed routes and 63 earlier recordings. Across 80 traces with 160 JS imports, 26,258 of 26,266 observations matched on screen, cursor, ordered RNG and animation. All 1,640 light-route observations matched. The eight mismatches on the mixed routes were unchanged from 36ae9571. Darwin reports /dev/random on the version screen where the Linux profile displays /dev/urandom.
+
 ### Share heap comparisons between Undo and LiveSnap
 
 The 2026-12-22 14:11 UTC public results still grade 09526dd1 at 81.62 correctness and 39.00 delta. Compared with b4f24c39 at 91.30 correctness, Undo fell from 42 to 31 of 64 and LiveSnap from 144 to 140 of 161. These results do not measure this submission.

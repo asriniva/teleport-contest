@@ -8,6 +8,7 @@ import {isaac64_reseed} from '../js/isaac64.js';
 import {captureCommand} from '../js/nethack/command-checkpoint.js';
 import {colornames} from '../js/ported/coloratt.js';
 import {namedMapColor, captureMapDescriptions, forgetMapDescriptions, getMapDescription, setMapDescription} from '../js/nethack/map-descriptions.js';
+import {undoVisualState} from '../js/nethack/livesnap-queues.js';
 import {transferMap} from '../js/nethack/livesnap-level.js';
 import {exportLivesnap} from '../js/nethack/livesnap-export.js';
 import {restoreLivesnap,validateLivesnap} from '../js/nethack/livesnap-import.js';
@@ -98,6 +99,31 @@ assert.equal(env.globals.iflags.in_lua,1,'opening pager follows the first themed
         assert.equal(lastseentyp[mx][my],restore===start ? tile : appearance);
     }
     assert.ok(start());
+}
+// A failed private replay must not partially restore the view or its light list.
+{
+    const restore=captureCommand(program), {gv,gl}=env.globals;
+    const initial=undoVisualState(env), head=gl.light_base;
+    const light=env.views.allocate('struct ls_t');
+    light.next=head;
+    light.x=75;
+    light.y=10;
+    light.flags=1;
+    gl.light_base=light;
+    gv.vision_full_recalc^=1;
+    const lit=undoVisualState(env);
+    assert.throws(()=>undoVisualState(env,initial),/light count/);
+    assert.deepEqual(undoVisualState(env),lit);
+    light.x=0;
+    light.y=0;
+    light.flags=0;
+    undoVisualState(env,lit);
+    assert.deepEqual(undoVisualState(env),lit);
+    gl.light_base=head;
+    undoVisualState(env,initial);
+    assert.throws(()=>undoVisualState(env,lit),/light count/);
+    assert.deepEqual(undoVisualState(env),initial);
+    assert.ok(restore());
 }
 // Checkpoint spans may start at zero or use subarrays of older pages.
 {
