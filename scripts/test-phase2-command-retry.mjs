@@ -682,6 +682,25 @@ env.resolve('see_wsegs')(worm);
 
 // Restoring an earlier branch reinstalls that checkpoint's allocator journal.
 const heap=env.memory, blockSize=65536, addr=heap.malloc(blockSize);
+// Split a saved range, then merge both neighbors on the other branch.
+{
+    const start=captureCommand(program);
+    const left=heap.malloc(blockSize), middle=heap.malloc(blockSize), right=heap.malloc(blockSize);
+    assert.equal(right,left+2*blockSize);
+    heap.free(left);
+    heap.free(right);
+    const split=captureCommand(program), ranges=heap.available;
+    captureCommand(program);
+    assert.equal(heap.savedRanges,ranges);
+    heap.free(middle);
+    const merged=captureCommand(program);
+    for(const restore of [split,merged,split,merged]){
+        assert.ok(restore());
+        assert.equal(heap.malloc(blockSize/2),left);
+        assert.equal(heap.malloc(blockSize),restore===split ? right : left+blockSize/2);
+    }
+    assert.ok(start());
+}
 // A retained page must stay independent of later writes, including its edge bytes.
 {
     const end=addr+blockSize;

@@ -509,6 +509,26 @@ for (const [rc, layout, keys] of [
         finally { resumed.session.close(); }
     } finally { session.close(); }
 }
+// extmenu omits #redo. Cancelling it must leave a pending branch uncommitted.
+for (const pad of [-1, 0, 1, 2, 3, 4]) {
+    const { session, first } = await start({nethackrc: config.nethackrc + '\nOPTIONS=extmenu,number_pad:' + pad + '\n'});
+    const undo = pad === -1 ? '\x19' : ctrlZ, prefix = pad > 0 ? 'n' : '';
+    try {
+        const mark = session.step('s'), saved = await session.exportLivesnap();
+        play(session, '..s\x12');
+        restored(play(session, prefix + '004' + undo), mark);
+        for (let i = 0; i < 2; i++) restored(play(session, '#\x1b'), mark);
+        assert.deepEqual(await session.exportLivesnap(), saved);
+        const copy = await importLivesnap(saved);
+        try {
+            for (const key of 's.\x12') assert.deepEqual(session.step(key), copy.session.step(key));
+            const expected = await copy.session.exportLivesnap();
+            expected.game.parts.global.hero.conduct.reserved1++;
+            assert.deepEqual(await session.exportLivesnap(), expected);
+        } finally { copy.session.close(); }
+        restored(play(session, prefix + '99' + undo), first);
+    } finally { session.close(); }
+}
 for (const menu of ['', 'OPTIONS=extmenu']) {
     const rc = config.nethackrc + '\n' + menu + '\n';
     const control = await start({ nethackrc: rc });
