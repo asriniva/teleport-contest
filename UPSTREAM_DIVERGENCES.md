@@ -1,5 +1,17 @@
 ## Active Phase II profile and validation
 
+### Keep each inactive level with its Undo queues and check LiveSnap option widths before launch
+
+In this workspace js/nethack/livesnap-export.js and livesnap-import.js now cache each inactive level with its matching timer, light, bill and extra allocation data. phase2-adapter.mjs copies one level map for a native command checkpoint. A later visit replaces the level and its queues together. The manifest remains in lexical order and inactive batches still follow numeric ledger order. A failed departure capture stores the error without keeping a stale queue. do-lifecycle.js, extension-stash.js, extension-objects.js and livesnap-context.js use the same entry for deletion, stash discovery, artifact checks, terrain and remote references. extension-save.js keeps the separate frozen and queues lists on disk and rejoins them by level ID on load.
+
+js/nethack/livesnap-validation.js compiles signed 32-bit integer limits and unsigned 32-bit flag limits from the v1 gameplay field types. It checks the pinned tty history capacity of 20 through 128 before allocating a game. livesnap-import.js no longer repeats the range checks and checks the variant byte when resolving each ordered special level. Out-of-range records can now report a global schema or special directory error earlier. The v1 type mapping would need review if the schema changed.
+
+scripts/test-phase2-livesnap.mjs adds 28 boundary checks across seven settings and carries five timers with two ID collisions and two lights through three level changes, counted Undo, Redo and a native save and reopen. Both new blocks passed independently. In separate Base and Quendor comparisons with ef13e4d4, five level changes per game produced matching observation, LiveSnap and native storage hashes. Both versions loaded the older saves and agreed for six more observations and saves per game. Ten additional cross-level branches matched fresh imports. The official worked example passed.
+
+A local probe made eight level changes per game with search, Undo, Redo and export at each stop. It counted 9 checkpoint map copies in Base and 11 in Quendor, down from 18 and 22. This measures map copies only. Fifteen recordings from the inherited contest-patched Darwin recorder f08b2abe3, distinct from pristine 16ff591, matched 7,248 observations including screen, cursor, ordered RNG and animations with 98 LiveSnap handoffs. Three runs used the recorder's Darwin device label in the harness for version-screen comparison. The shipping recording profile is unchanged.
+
+The Undo, LiveSnap, command retry, session, Undo options, extension relaunch, extension objects and endgame stash suites passed. The two added test blocks ran separately from the full LiveSnap run. Private leaderboard results for this revision remain unknown.
+
 ### Release alternate Undo games when their last command leaves history
 
 In this workspace phase2-adapter.mjs now checks the alternate game's last command after every settled history update. Branching, cancellation and history expiry can remove that command. The session drops the obsolete game and shrinks abandoned resizable buffers while preserving the active game, pending module restore and provisional Redo. Native retries and Undo share one checkpoint containing the restore function, input offset and extension callback index. Both paths restore those positions only when the native restore succeeds. A missing checkpoint still falls back to capture or replay. Fixed buffers and detached JS state depend on garbage collection.

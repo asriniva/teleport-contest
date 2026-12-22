@@ -166,6 +166,13 @@ function compile(replay, additions = {}) {
     }
     function property(node,key,field) {
         const test=validator(field);
+        // In v1 the three gameplay int64 strings are unsigned flag words.
+        // The tty clamps history capacity when it creates the message window.
+        if(node===defs.gameplayFlags){
+            if(field.$ref==='#/$defs/int64')return v=>test(v) && range(Number(v),0,0xffffffff);
+            if(key==='messageHistoryLimit')return v=>range(v,20,128);
+            if(field.type==='integer')return v=>test(v) && (v|0)===v;
+        }
         // All v1 coordinate arrays (tracks, doors and worm segments) use
         // signed coordxy, including the off-map points of detached worms.
         if(field.items?.$ref==='#/$defs/coord')

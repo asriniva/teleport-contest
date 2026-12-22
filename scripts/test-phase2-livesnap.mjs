@@ -25,6 +25,25 @@ const base = await load('base.livesnap.json');
     global.commandContext.jingle += 'a';
     assert.equal(globalDocument(global), false);
 }
+// Validate the actual tty capacity and C flag widths before starting a game.
+{
+    const record=structuredClone(base), global=record.game.parts.global;
+    const flags=global.gameplayFlags, {globalDocument}=documentChecks(global);
+    for(const [keys,min,max,encode] of [
+        [['messageHistoryLimit'],20,layouts.wintty.MAX_MSG_HISTORY,Number],
+        [['pileLimit','scoreListAround','scoreListTop'],-2147483648,2147483647,Number],
+        [['autoUnlockActions','versionComponents','paranoidConfirmations'],0,4294967295,String]
+    ]) for(const key of keys) {
+        const original=flags[key];
+        for(const value of [min,max,min-1,max+1]){
+            flags[key]=encode(value);
+            assert.equal(globalDocument(global),value>=min && value<=max,key+' '+value);
+        }
+        flags[key]=original;
+    }
+    flags.messageHistoryLimit=layouts.wintty.MAX_MSG_HISTORY+1;
+    assert.throws(()=>validateLivesnap(record),/schema for global/);
+}
 // Public callers can edit a previously validated object in place, even after a private restore.
 {
     const {global, 'level:1':level}=structuredClone(base.game.parts);
@@ -3462,7 +3481,18 @@ for (const source of [base, quendor]) {
     g.extensions[key][second]=alias;
     await assert.rejects(importLivesnap(record),/timer identity alias/);
     g.extensions[key][second]='timer:2';
-    const {session} = await importLivesnap(record);
+    const files=new Map(), storage={getItem:k=>files.get(k),setItem:(k,v)=>files.set(k,v)};
+    const {session} = await importLivesnap(record,record.config,{storage});
+    async function queueState(game) {
+        const {game:{manifest,parts:{global}}}=await game.exportLivesnap();
+        return [manifest.currentLevel,global.scheduler.timerQueue,global.entities.timers,
+            global.ordering.lightSources,global.extensions[key]];
+    }
+    async function settle(game,obs) {
+        for(let i=0;i<20 && obs.phase==='prompt';i++)obs=await game.step(' ');
+        assert.equal(obs.phase,'command');
+    }
+    let tip;
     try {
         const saved = (await session.exportLivesnap()).game.parts.global;
         assert.deepEqual(saved.scheduler.timerQueue,g.scheduler.timerQueue);
@@ -3474,7 +3504,25 @@ for (const source of [base, quendor]) {
             assert.deepEqual(restored.scheduler.timerQueue,g.scheduler.timerQueue);
             assert.deepEqual(restored.extensions[key],g.extensions[key]);
         }
+        // Move both queues off the active level. Undo must select the matching
+        // timers and lights even after the native IDs have collided again.
+        const start=await queueState(session);
+        for(const n of [2,3,4])await settle(session,await advance(session,'\x16'+n+'\n'));
+        tip=await queueState(session);
+        assert.equal(tip[0],'level:4');
+        assert.equal(tip[1].length,5);
+        assert.equal(tip[3].length,2);
+        await advance(session,'3\x1a');
+        assert.deepEqual(await queueState(session),start);
+        await advance(session,'#redo 3\n');
+        assert.deepEqual(await queueState(session),tip);
+        assert.equal((await advance(session,'Sy')).phase,'terminal');
     } finally { await session.close(); }
+    const loaded=await createSession(record.config,{storage});
+    try {
+        await settle(loaded.session,loaded.observation);
+        assert.deepEqual(await queueState(loaded.session),tip);
+    } finally { await loaded.session.close(); }
 }
 {
     const record = structuredClone(quendor);

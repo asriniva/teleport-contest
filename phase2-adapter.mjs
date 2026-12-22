@@ -813,7 +813,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 const path = '/nethack/' + node.name;
                 if (node.type === 'file' && path !== optionsPath && !shouldPersistGameFile(path)) keep(node);
             }
-            const maps = ['livesnapLevels','livesnapQueues','departedStashes'].map(key => [key,env[key] && new Map(env[key])]);
+            const maps = ['livesnapLevels','departedStashes'].map(key => [key,env[key] && new Map(env[key])]);
             return function restore() {
                 if (env.restoreLevels === restore) return;
                 env.changedOptionsFile = changed;
