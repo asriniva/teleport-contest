@@ -585,17 +585,31 @@ for (const [place,level] of [['Fort Ludios','level:20'],['Rogue','level:16']]) {
     const presentation=record.game.parts.presentation, inventory=record.game.parts.global.hero.inventory;
     assert.ok(inventory.every(id=>record.game.parts.global.entities.objects[id].type!=='gold piece'));
     (presentation.extensions??={})[name]={current:'36'};
+    const power='org.nethack.tty-displayed-power';
+    presentation.extensions[power]={current:1};
     const {session,observation}=await importLivesnap(record);
     const status=o=>o.screen.cells.slice(-2).map(row=>row.map(cell=>cell.ch).join('')).join('');
     try {
         assert.match(status(observation),/\$:36\b/);
+        assert.match(status(observation),/Pw:1\(2\)/);
         const saved=await session.exportLivesnap();
         assert.deepEqual(saved.game.parts.global.hero.inventory,inventory);
+        assert.deepEqual(saved.game.parts.global.hero.energy,record.game.parts.global.hero.energy);
+        assert.deepEqual(saved.game.parts.presentation.extensions[power],{current:1});
         assert.deepEqual(saved.game.parts.presentation.extensions[name],{current:'36'});
-        assert.match(status(await session.step('\x12')),/\$:0\b/);
-        assert.equal((await session.exportLivesnap()).game.parts.presentation.extensions?.[name],undefined);
+        const redraw=await session.step('\x12');
+        assert.match(status(redraw),/\$:0\b/);
+        assert.match(status(redraw),/Pw:2\(2\)/);
+        const fresh=await session.exportLivesnap();
+        for(const key of [name,power])assert.equal(fresh.game.parts.presentation.extensions?.[key],undefined);
+        assert.deepEqual(await session.step('\x1a'),observation);
+        assert.deepEqual(await session.exportLivesnap(),saved);
+        let redo;
+        for(const key of '#redo\n')redo=await session.step(key);
+        assert.deepEqual(redo,{...redraw,rng:[],animationFrames:[]});
+        assert.deepEqual(await session.exportLivesnap(),fresh);
     } finally { await session.close(); }
-    for (const current of ['0','-1','9223372036854775808',36]) {
+    for (const current of ['0','-1','-0','036','+36','9223372036854775808',36]) {
         presentation.extensions[name]={current};
         await assert.rejects(importLivesnap(record),/Invalid Livesnap displayed gold/);
     }

@@ -12,10 +12,11 @@ import {namedMapColor, captureMapDescriptions, forgetMapDescriptions, getMapDesc
 import {exportLivesnap} from '../js/nethack/livesnap-export.js';
 import {restoreLivesnap,validateLivesnap} from '../js/nethack/livesnap-import.js';
 import {readHistory} from '../js/nethack/livesnap-presentation.js';
-import {writeOptions} from '../js/nethack/livesnap-options.js';
+import layouts from '../js/wasm/tu-layouts.json' with {type:'json'};
+import {conditionRows,writeOptions} from '../js/nethack/livesnap-options.js';
 import {readContext} from '../js/nethack/livesnap-context.js';
 import {eatContext} from '../js/nethack/bindings/eat.js';
-import {enumIndex,gameGlobals,readRng,writeRng} from '../js/nethack/livesnap-state.js';
+import {defs,enumIndex,gameGlobals,readRng,writeRng} from '../js/nethack/livesnap-state.js';
 import {phase2RecordingProfile} from '../js/recording-profile.js';
 import {prepareRecorderLaunch} from '../js/standalone-recorder-adapter.js';
 import {DEFAULT_RECORDING_EPOCH} from '../js/wasm-replay-support.js';
@@ -965,6 +966,9 @@ for (const offMap of [0n,1n]) {
     saved.game.parts.presentation.displayOptions.statusConditions = ['busy','paralyzed','unconscious'];
     restoreLivesnap(game,validateLivesnap(saved),saved);
     const runtime = game.environment, G = gameGlobals(runtime), restore = captureCommand(game);
+    const rows=conditionRows(runtime,layouts.botl);
+    assert.deepEqual(rows.map(row=>runtime.memory.readString(row.useroption)),
+        defs.displayOptionsPresentation.properties.statusConditions.items.enum);
     const status = runtime.requireGlobal('nomux_buf') + 23*80*4;
     let address;
     for (const [group, field, reason, label] of [

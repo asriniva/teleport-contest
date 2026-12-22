@@ -8,7 +8,7 @@ import { rect, transferPendingRegions, writeRegions } from './livesnap-regions.j
 import { transferCallbacks } from './livesnap-callbacks.js';
 import { installNativeTypes } from './extension-types.js';
 import { installMapDescriptions } from './map-descriptions.js';
-import { tty, defs, snap, onMap, distinct, ruleset, invalid, sameJson, enumIndex, writeRng, reservedLuaStream, nativeLevel, invalidState } from './livesnap-state.js';
+import { tty, defs, snap, signed64, onMap, distinct, ruleset, invalid, sameJson, enumIndex, writeRng, reservedLuaStream, nativeLevel, invalidState } from './livesnap-state.js';
 import { transferFeatures, transferMap } from './livesnap-level.js';
 import { transferHero } from './livesnap-hero.js';
 import { blankCell, initialThreeLineClip, transferDisplayFlags, writePresentation } from './livesnap-presentation.js';
@@ -252,7 +252,7 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
     const billed=validateReferences(manifest,parts);
     const emptyEntityExtras=global.extensions?.[snap.emptyExtras]?.entities;
     const queues=validateQueues(parts,levels,currentLevel,billed);
-    return { config, queues, dungeonKeys, enabledModules:[...enabledIds], emptyEntityExtras, global, levels, currentLevel: parts[currentLevel], presentation, mapClip:mapTty?.viewport, displayedPower:power?.current };
+    return { config, queues, dungeonKeys, enabledModules:[...enabledIds], emptyEntityExtras, global, levels, currentLevel: parts[currentLevel], presentation, mapClip:mapTty?.viewport };
 }
 
 function initializeRuntime(env, saved) {
@@ -522,22 +522,20 @@ export function restoreLivesnap(program,saved,record,resumeModuleLoad=false) {
     if(padding!=null)G.flags.null=Number(padding);
     writeContext(env,global,actors,presentation);
     delete env.levelAddresses;
-    const notices = G.a11y;
-    const hero = saved.displayedPower === undefined ? null : G.u;
-    const gold=presentation?.extensions?.[snap.displayedGold];
+    const notices=G.a11y;
+    const {[snap.displayedPower]:power,[snap.displayedGold]:gold}=presentation?.extensions??{};
     if (gold!==undefined) {
-        if (typeof gold?.current!=='string' || Object.keys(gold).length!==1 || !/^(0|[1-9]\d{0,18})$/.test(gold.current)
-            || BigInt(gold.current)>0x7fffffffffffffffn || BigInt(gold.current)===env.invoke('money_cnt', G.gi.invent?.address??0))
-            invalidState('displayed gold');
-        env.restoringStatusGold=BigInt(gold.current);
+        const amount=closed(gold,['current']) && signed64(gold.current) ? BigInt(gold.current) : -1n;
+        if (amount<0n || amount===env.invoke('money_cnt', G.gi.invent?.address??0)) invalidState('displayed gold');
+        env.restoringStatusGold=amount;
     }
     notices.mon_notices_blocked++;
     try {
-        if (hero) hero.uen = saved.displayedPower;
+        if (power) G.u.uen=power.current;
         writePresentation(env,presentation,global,program.commandState.turn);
     } finally {
         delete env.restoringStatusGold;
-        if (hero) hero.uen = global.hero.energy.current;
+        if (power) G.u.uen=global.hero.energy.current;
         notices.mon_notices_blocked--;
     }
     if (presentation?.drawnGlyphs == null) {

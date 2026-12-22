@@ -1,5 +1,17 @@
 ## Active Phase II profile and validation
 
+### Keep status highlights and displayed values consistent across LiveSnap and Undo
+
+The December 22 public result generated at 19:38 UTC still grades 823efb48 at 92.51/100 with 44/64 Undo and 144/161 LiveSnap. The earlier 29cacae6 result was 92.91 with 50/64 Undo. The private failures cannot be attributed to this defect from the published totals. The local score against 87baf07 is 709,410 weighted bytes, down 155 from 7575dc62 and 447,266 above full credit (38.98348/50).
+
+With a three-line status display, a blindness potion and a temporary time highlight, 7575dc62 accepted a modified snapshot containing org.nethack.tty-status-highlights with statusHighlightTurns zero or omitted. It showed the unhighlighted time and silently lost the timer on export. In this workspace js/nethack/livesnap-presentation.js rejects that inconsistent extension, still accepts clean disabled saves, and skips scanning status thresholds on export when there are no rules. It reads the current status bank once for time, gold and power, uses BL_TIME, and takes condition names from the schema in native order. The inventory generator updated only the fields declaration line in docs/runtime-environment/runtime-metadata-inventory.json.
+
+js/nethack/livesnap-import.js takes the validated display overrides from presentation at restoration, without carrying a separate copy of displayed power. Displayed gold uses the shared signed 64-bit decimal check and must remain nonnegative and different from inventory gold. No change to the published schema, native build, recorder or default settings. The timer check applies to this port's optional presentation extension.
+
+scripts/test-phase2-undo.mjs reproduces the missing rejection on the parent. It also checks a clean disabled save and active time and condition highlights across reload, counted Undo, Redo and replacement moves. scripts/test-phase2-livesnap.mjs checks simultaneous stale gold and power with real inventory and energy unchanged, redraw, Undo, Redo and rejection of noncanonical amounts. scripts/test-phase2-command-retry.mjs checks all 30 condition names against the measured table. The metadata check and four public example segments passed. Base and Quendor matched the parent on 770 observations and 256 exported state digests at history limit six and passed the 280-command navigation and branch checks at limit 250.
+
+The inherited contest-patched Darwin C recorder f08b2abe3, distinct from pristine 16ff591, matched 3,260 Base observations across 24 new recordings with 168 imports. A second pass matched all 3,260 observations after 1,990 discarded commands and no-op Redo checks. A separate set of 23 rule configurations with all status conditions enabled matched the parent on reload and navigation. These pair twelve potion and equipment sequences with and without temporary status rules. Comparison includes screen, cursor, ordered RNG and animation. The recordings do not establish Quendor or private judge parity.
+
 ### Retain the active Undo key directly on each command boundary
 
 The December 22 leaderboard generated at 19:38 UTC grades 823efb48 at 92.51/100 with Undo 44/64 and LiveSnap 144/161. This remains below 92.91 and 50/64 Undo at 29cacae6. No private case diagnosis or grade increase is established. The Phase I comparison against 87baf07 measures 709,565 weighted bytes, down 199 from d44da69d. This earns 38.98136/50 and leaves 447,421 bytes above full credit.

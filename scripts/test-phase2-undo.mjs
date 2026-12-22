@@ -123,6 +123,42 @@ for(const [layout,key] of [[0,ctrlZ],[-1,'\x19'],[1,ctrlZ]]){
     } finally { await session.close(); }
 }
 
+// A time highlight and a persistent condition can occupy the same status row.
+// The timer belongs to the enabled display only, including after branching.
+{
+    const {session}=await start({nethackrc:config.nethackrc+
+        '\nOPTIONS=statuslines:3,time,statushilites:4,weaponstatus,armorstatus,terrainstatus\n'+
+        'OPTIONS=hilite_status:time/up/yellow\nOPTIONS=hilite_status:condition/blind/red\n'});
+    const key='org.nethack.tty-status-highlights';
+    let copy,disabled;
+    try{
+        const before=play(session,'\x17uncursed potion of blindness\nqe');
+        const saved=await session.exportLivesnap();
+        assert.ok(saved.game.parts.presentation.extensions[key].fields.length);
+        const loaded=await importLivesnap(saved);
+        copy=loaded.session;
+        restored(loaded.observation,before);
+        const after=play(session,'ss');
+        assert.deepEqual(play(copy,'ss'),after);
+        for(const game of [session,copy]){
+            restored(play(game,'2'+ctrlZ),before);
+            assert.deepEqual(await game.exportLivesnap(),saved);
+            restored(play(game,'#redo 2\n'),after);
+            restored(play(game,'2'+ctrlZ),before);
+        }
+        assert.deepEqual(play(copy,'..'),play(session,'..'));
+        assert.deepEqual(await copy.exportLivesnap(),await session.exportLivesnap());
+        const p=saved.game.parts.presentation;
+        p.displayOptions.statusHighlightTurns=0;
+        await assert.rejects(importLivesnap(saved),/status highlight timers/);
+        delete p.displayOptions.statusHighlightTurns;
+        await assert.rejects(importLivesnap(saved),/status highlight timers/);
+        delete p.extensions[key];
+        ({session:disabled}=await importLivesnap(saved));
+        assert.equal((await disabled.exportLivesnap()).game.parts.presentation.extensions?.[key],undefined);
+    }finally{await disabled?.close();await copy?.close();await session.close();}
+}
+
 // The stronger of two identical colors must survive reload and history replay.
 {
     const { session } = await start({
