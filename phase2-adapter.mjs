@@ -448,14 +448,18 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
 
     // The saved boundary answers navigation and close directly. Consecutive
     // rewinds need only one native restore before play or an uncached export.
-    let pendingOrigin;
+    let pendingOrigin, optionsWritten;
     function restore(delta) {
         pendingOrigin ??= current();
         position = Math.max(0, Math.min(history.length - 1, position + delta));
-        // Finish editor navigation and roll back an options write immediately.
-        if (phase !== 'command' || activeEnv()?.changedOptionsFile) restoreRuntime();
+        const point = current();
+        keys = timeline.slice(0, point.end);
+        parked = point.editor;
+        editorFrames = [];
+        // A changed options file is observable even between navigation commands.
+        if (optionsWritten) restoreRuntime();
         phase = 'command';
-        return restoredObservation(current());
+        return restoredObservation(point);
     }
 
     function restoreRuntime() {
@@ -484,7 +488,6 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         // The navigation command may have called a module after the last retained move.
         while (extensionCalls.at(-1)?.offset > timeline.length)
             extensionCalls.pop();
-        keys = timeline.slice(0, point.end);
         branchStart = null;
         const reusable = !rebuildSave && !rebuildingScope && !moduleScope.dynamicRegistration;
         const keepTip = reusable && knownSelection && origin === history.at(-1)
@@ -522,7 +525,6 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             checkedRead = commandCheck(point, prior, checkpoint);
             break;
         }
-        parked = point.editor;
         if (!checkedRead && (switchRuntime || !parked)) {
             // Keep the native tip when Redo would otherwise have to replay a level crossing.
             const tip = keepTip && checkpoints.get(origin) && longReplay(point.end, origin.end, extensionCalls);
@@ -535,7 +537,6 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             }
             discardRuntime();
         }
-        editorFrames = [];
     }
 
     const navigation = {};
@@ -561,7 +562,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     }
 
     function rememberEditor(text, delta) {
-        if (!editorFrames?.length || editorFrames.length !== text.length - 1) return;
+        if (editorFrames?.length !== text.length - 1) return;
         const point = current();
         // Count shared prompt frames only once, newest sequence first.
         let remaining = 32768;
@@ -579,13 +580,12 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
 
     const startsCount = (point, key) => point.options.numberPad ? key === 'n' : /^[0-9]$/.test(key);
     function controlUndo(key) {
-        if (position < 0) return 0;
         const point = current();
+        if (!point) return 0;
         const { enabled, numberPad, swapYZ } = point.options;
         if (!enabled || key !== (swapYZ ? '\x19' : '\x1a')) return 0;
         if (phase === 'command') return 1;
-        if (parked ? !parked.some(entry => entry.text.endsWith(key))
-            : !activeEnv()?.resumeCountInput) return 0;
+        if (!parked && !activeEnv()?.resumeCountInput) return 0;
         const prefix = keys.slice(point.end);
         if (numberPad && prefix === 'n') return 1;
         const match = (numberPad ? /^n([0-9]+)$/ : /^([0-9]+)$/).exec(prefix);
@@ -841,9 +841,10 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 if (path === optionsPath || (rc && path === optionsEntry.parentPath && fs.FS.analyzePath(optionsPath).object !== rc))
                     env.undoOptionsFile = undefined;
             }
-            if (path === optionsPath && (!path.startsWith('/nethack/') || !shouldPersistGameFile(path)))
+            if (path === optionsPath && (!path.startsWith('/nethack/') || !shouldPersistGameFile(path))) {
+                optionsWritten = true;
                 env.changedOptionsFile = node;
-            else if (path !== '/' && path !== '/nethack' && !path.startsWith('/nethack/'))
+            } else if (path !== '/' && path !== '/nethack' && !path.startsWith('/nethack/'))
                 env.changedExternalFile = true;
             // New binary saves can contain allocation addresses. Decompression restores existing bytes.
             if (alteredAllocationLayout && !env.unpackingFile && /^\/nethack\/(?:save(?:\/|$)|bon[^/]*$)/.test(path)) rebuildSave = true;
@@ -1156,16 +1157,29 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 }
                 allowPreview = true;
                 const undo = controlUndo(key);
-                if (undo && position === 0 && phase === 'command') return restoredObservation(history[0]);
                 if (undo) {
+                    if (!position && phase === 'command') return restoredObservation(tip);
                     if (phase === 'prompt' && !parked) rememberEditor(keys.slice(tip.end) + key, -undo);
                     return restore(-undo);
+                }
+                // A cached editor can navigate again without loading an intermediate game.
+                if (parked) {
+                    const text = keys.slice(tip.end) + key;
+                    const match = parked.find(entry => entry.text.startsWith(text));
+                    if (match) {
+                        if (text === match.text) return restore(match.delta);
+                        phase = 'prompt';
+                        keys += key;
+                        const frame = match.frames[text.length - 1];
+                        editorFrames.push(frame);
+                        return restoredObservation(tip, frame);
+                    }
                 }
                 restoreRuntime();
                 // Defer periodic saves while a count can still become Undo.
                 if (phase === 'command' && !(tip.options.enabled && startsCount(tip, key))) rememberReplayPoint({key});
-                if (phase === 'command' && !atTip()) {
-                    branchStart = keys.length;
+                if ((parked || phase === 'command') && !atTip()) {
+                    branchStart = tip.end;
                     if (extensionCalls.length) {
                         redoCalls = extensionCalls;
                         redoScope = moduleScope;
@@ -1174,15 +1188,6 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 }
                 keys += key;
                 if (parked) {
-                    const text = keys.slice(tip.end);
-                    const match = parked.find(entry => entry.text.startsWith(text));
-                    if (match) {
-                        if (text === match.text) return restore(match.delta);
-                        phase = 'prompt';
-                        const frame = match.frames[text.length - 1];
-                        editorFrames?.push(frame);
-                        return restoredObservation(tip, frame);
-                    }
                     parked = false;
                     // Replay from the retained checkpoint through the verified editor boundary.
                     if (opened && checkedRead?.offset === tip.end) phase = 'command';

@@ -1257,6 +1257,28 @@ try {
             (await control.exportLivesnap()).game.parts.global.rng);
     } finally { control?.close(); game.close(); }
 }
+// Repeated navigation can use saved prompt frames all the way back to the fork.
+// Leaving a cached Redo prefix must apply the selected state and only one branch mark.
+for (const record of [baseRecord, quendor]) {
+    const {session:game} = await importLivesnap(record);
+    const {session:control} = await importLivesnap(record);
+    try {
+        const prefix = '\x12'.repeat(4);
+        const start = await navigate(game,prefix);
+        await navigate(control,prefix + 's' + ctrlZ);
+        const tip = await navigate(game,'ss' + '\x12'.repeat(15));
+        for (let i=0; i<4; i++) {
+            restored(await navigate(game,'17'+ctrlZ),start);
+            restored(await navigate(game,'#redo 17\n'),tip);
+        }
+        restored(await navigate(game,'17'+ctrlZ),start);
+        for (const key of '#redX\x1b\x1bs#redo\n')
+            assert.deepEqual(await game.step(key),await control.step(key));
+        const branched = await game.exportLivesnap();
+        assert.equal(branched.game.parts.global.hero.conduct.reserved1,1);
+        assert.deepEqual(branched,await control.exportLivesnap());
+    } finally { game.close(); control.close(); }
+}
 // Revisit a cached redo prompt after forward play evicts its exact command checkpoint.
 {
     const config = {...quendor.config, historyLimit:18};
