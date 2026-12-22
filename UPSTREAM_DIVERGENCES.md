@@ -1,5 +1,15 @@
 ## Active Phase II profile and validation
 
+### Restore internal command autocomplete settings independently of key bindings
+
+In this workspace js/nethack/livesnap-options.js now resolves saved autocomplete changes against the full command table. A valid AUTOCOMPLETE=clicklook game could previously save but failed to import because the key-binding lookup excluded internal commands. Ordinary bindings retain that exclusion. Duplicate commands, default-valued overrides and autocomplete changes for undo or redo still fail import. js/nethack/options.js and livesnap-options.js share the native autocomplete directive reader. The same optionLines helper uses the runtime strbuf view and strips the requested prefix for status rules in js/nethack/livesnap-presentation.js, so other embedded newlines stay in the rule. This does not change input transport, terminal capabilities, emulation or shadow recording.
+
+scripts/test-phase2-livesnap-command-bindings.mjs covers all seven internal commands alongside inventory and version, exact re-export and subsequent play including Undo and Redo. A local command-table probe checked each entry from default settings. All 171 changes accepted by the JS port's native parser round-tripped. Undo and Redo stayed excluded.
+
+Twelve local games with mixed autocomplete settings matched 3,264 observations from the inherited contest-patched Darwin recorder f08b2abe3, distinct from pristine 16ff591. The comparison used the Darwin random device spelling for version output and checked screens, cursors, animation and random calls. Adding explicit AUTOCOMPLETE overrides for undo and redo to the same games produced 75 differing observations. The recorder allows the override, including in extmenu. The port retains the unconditional exclusion required by phase2/UNDO.md. Private judge behavior is unverified.
+
+The worked example, full Undo and LiveSnap suites, command bindings, menu options and Undo options passed. In twelve additional games with the seven internal commands enabled, 96 Undo branches agreed with fresh imports on observations and subsequent saves.
+
 ### Check every saved tty row byte and share object restoration
 
 In this workspace js/nethack/livesnap-import.js checks every byte of inactive message and overlapping status rows, including missing array elements. Deleting the foreground byte from a three-line status row previously passed import because Array.every skipped the hole. scripts/test-phase2-livesnap.mjs exercises that case alongside the truncated row case. This affects the JavaScript import API. JSON cannot directly encode a hole. Terminal selection, emulation, input and shadow recording are unchanged.

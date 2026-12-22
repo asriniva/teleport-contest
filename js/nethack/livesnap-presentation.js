@@ -58,15 +58,11 @@ function transferStatusOptions(env, display, writing, extensions) {
         }
     }else{
         if(changed)display.statusConditions=enabled;
-        const prefix='OPTIONS=hilite_status: ';
-        for(const line of optionLines(env,'count_status_hilites','all_options_statushilites')){
-            if(!line.startsWith(prefix))throw Error('Unexpected status highlight '+line);
-            const rules=display.statusHighlightRules??=[];
-            rules.push(savePattern(line.slice(prefix.length),extensions,snap.statusBytes,rules.length));
-        }
         // Match status_hilite_linestr_gather order. Grouped conditions follow all field rules.
-        const rules=display.statusHighlightRules;
-        if(rules?.some(rule=>ambiguousText.test(rule))){
+        const rules=optionLines(env,'count_status_hilites','all_options_statushilites','OPTIONS=hilite_status: ')
+            .map((line,i)=>savePattern(line,extensions,snap.statusBytes,i));
+        if(rules.length)display.statusHighlightRules=rules;
+        if(rules.some(rule=>ambiguousText.test(rule))){
             let index=0;
             for(const field of G.gb.blstats[0])
                 for(let r=field.thresholds;r;r=r.next,index++)

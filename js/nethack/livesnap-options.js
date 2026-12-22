@@ -155,18 +155,25 @@ export const wizardOptionFields = Object.fromEntries(scalarFields(`debug_hunger 
     sanity_check travel_debug:trav_debug wizmgender wizweight`));
 export const readWizardOptions = env => booleanOptions(env.globals.iflags,wizardOptionFields);
 
-export function optionLines(env,counter,writer) {
+export function optionLines(env,counter,writer,prefix) {
     if(!env.resolve(counter)())return [];
     return env.transport.scoped(()=>{
         const at=env.transport.stackAlloc(env.ctypes.size('struct strbuf'));
         env.invoke('strbuf_init', at);
         try {
             env.resolve(writer)(at);
-            const str=env.ctypes.getField('struct strbuf',at,'str','char *');
-            // Status titles can contain newlines. The parser lowercases selectors, keeping directive names distinct.
-            return str?env.memory.readString(Number(str)).trimEnd().split(/\n(?=OPTIONS=|AUTOCOMPLETE=)/):[];
+            const {str}=env.strbuf(at);
+            if(!str)return [];
+            const text=env.memory.readString(str).trimEnd();
+            if(!text.startsWith(prefix))throw Error('Unexpected option '+text);
+            // Status titles can contain newlines. Split only at the next directive.
+            return text.slice(prefix.length).split('\n'+prefix);
         } finally {env.invoke('strbuf_empty', at);}
     });
+}
+
+export function autocompletions(env) {
+    return optionLines(env,'count_autocompletions','all_options_autocomplete','AUTOCOMPLETE=');
 }
 
 // Both the live binding list and Undo checkpoints use the same native layouts.
@@ -417,10 +424,9 @@ export function readOptions(env, extensions, toggles) {
             if(missing.length)(extensions[snap.bindingOrder]??={}).missing=missing;
         }
     });
-    for(const line of optionLines(env,'count_autocompletions','all_options_autocomplete')){
-        const match=/^AUTOCOMPLETE=(!?)(.+)$/.exec(line);
-        if(!match)throw Error('Unrepresentable command autocomplete '+line);
-        (out.commandAutocompletions??=[]).push({command:match[2],...!match[1]&&{enabled:true}});
+    for(const name of autocompletions(env)){
+        const disabled=name.startsWith('!');
+        (out.commandAutocompletions??=[]).push(disabled ? {command:name.slice(1)} : {command:name,enabled:true});
     }
     return out;
 }
@@ -534,8 +540,8 @@ export function writeOptions(env,saved,extensions) {
     if (oldPad!==i.num_pad || oldMode!==i.num_pad_mode || oldRest!==f.rest_on_space || (env.configuredViReset && !order?.keys))
         call('reset_commands',0);
     const spellings=patternSpellings(bindings,extensions,snap.bindingBytes,'command');
-    if(bindings.length || saved.commandAutocompletions?.length || bindingState || order) {
-        const lookup=commandLookup(env,64), bytes=new Map(), completions=new Set();
+    if(bindings.length || bindingState || order) {
+        const lookup=commandLookup(env,64), bytes=new Map();
         for(let index=bindings.length-1;index>=0;index--){
             const {key,command}=bindings[index], original=spellings?.get(index);
             const bytesToBind=original??encodeNativeText(command);
@@ -617,7 +623,11 @@ export function writeOptions(env,saved,extensions) {
         }
         if(order?.keys)restoreBindingOrder(env,new Set(order.keys),order);
         restoreBindingOrder(env,bytes);
-        for(const {command,enabled} of saved.commandAutocompletions??[]){
+    }
+    // parseautocomplete accepts internal commands that bind_key excludes.
+    if(saved.commandAutocompletions?.length){
+        const lookup=commandLookup(env), completions=new Set();
+        for(const {command,enabled} of saved.commandAutocompletions){
             const flags=lookup(command)?.flags;
             // AUTOCOMP_ADJ marks commands whose current setting differs from the ruleset default.
             const defaultEnabled=Boolean(flags&2)!==Boolean(flags&0x2000);
