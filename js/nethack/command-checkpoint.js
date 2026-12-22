@@ -5,8 +5,8 @@ import { captureWishHistory } from './zap.js';
 import { captureMapDescriptions } from './map-descriptions.js';
 
 // Keep untouched spans together. Bisect changed spans at 1 KiB boundaries.
-function captureHeapRange(memory, start, end, previous) {
-    const heap = memory.HEAPU8, pages = [];
+function captureHeapRange(heap, start, end, previous) {
+    const pages = [];
     function same(page) {
         if (typeof Buffer !== 'undefined')
             return !Buffer.prototype.compare.call(heap, page, 0, page.length, start, start + page.length);
@@ -31,8 +31,7 @@ function captureHeapRange(memory, start, end, previous) {
     return pages;
 }
 
-function restoreHeapRange(memory, start, pages) {
-    const heap = memory.HEAPU8;
+function restoreHeapRange(heap, start, pages) {
     for (const page of pages) {
         heap.set(page, start);
         start += page.length;
@@ -58,8 +57,8 @@ function trackAllocations(memory, live) {
             else tail.push(address, block, block.size);
         });
         if (n < base.length) base = base.slice(0, n);
-        // Start a new base when most records differ. Older checkpoints keep their arrays.
-        live = n < tail.length ? [base.concat(tail)] : [base, tail];
+        // Rebase when more than a third is new, so later checkpoints can share that suffix too.
+        live = n < 2 * tail.length ? [n ? base.concat(tail) : tail] : [base, tail];
     }
     return memory.commandAllocationChanges = { live, added: new Set(), resized: new Map() };
 }
@@ -104,8 +103,9 @@ export function captureCommand(program) {
     );
     const arena = env.transport.commandLiteralArena();
     const overflow = arena.overflow, end = memory.end;
-    const before = captureHeapRange(memory, 0, arena.base, memory.commandPages?.before);
-    const after = captureHeapRange(memory, arena.base + arena.capacity, end, memory.commandPages?.after);
+    const heap = memory.HEAPU8, last = memory.commandPages;
+    const before = captureHeapRange(heap, 0, arena.base, last?.before);
+    const after = captureHeapRange(heap, arena.base + arena.capacity, end, last?.after);
     const previous = memory.commandAllocationChanges;
     const { live } = previous && !previous.added.size && !previous.resized.size
         ? previous : trackAllocations(memory);
@@ -160,14 +160,15 @@ export function captureCommand(program) {
             if (first === luaReads.length) read.redo();
             luaReads[first++] = read;
         }
-        restoreHeapRange(memory, 0, before);
-        restoreHeapRange(memory, arena.base + arena.capacity, after);
+        const heap = memory.HEAPU8;
+        restoreHeapRange(heap, 0, before);
+        restoreHeapRange(heap, arena.base + arena.capacity, after);
         memory.commandPages = pages;
-        memory.HEAPU8.fill(0, end, memory.end);
+        heap.fill(0, end, memory.end);
         memory.end = end;
         for (let i = staticCount; i < statics.length; i++) {
             const [at, bytes] = statics[i];
-            memory.HEAPU8.set(bytes, at);
+            heap.set(bytes, at);
         }
         for (const reset of resets) reset?.();
         const changes = memory.commandAllocationChanges, prior = changes?.live;

@@ -779,10 +779,9 @@ for (const [address,block,size] of originalBlocks) {
     assert.equal(block.size,size);
 }
 
-// A large future replaces the shared prefix. A fork after Undo should reuse
-// the original prefix even while the other branch is available for Redo.
-{
-    const growth = heap.live.size + 1;
+// When more than a third of the new table is appended, the next capture
+// can share those blocks. Each branch must recover its own prefix.
+for (const growth of [Math.floor(originalOrder.length/2)+1, originalOrder.length+1]) {
     for (let i=0; i<growth; i++) assert.ok(heap.malloc(16));
     const large = captureCommand(program), futurePrefix = heap.commandAllocationChanges.live[0];
     assert.ok(futurePrefix !== originalSnapshot[0]);
@@ -795,8 +794,8 @@ for (const [address,block,size] of originalBlocks) {
     heap.malloc(16);
     captureCommand(program);
     assert.ok(heap.commandAllocationChanges.live[0] === futurePrefix, 'Redo must restore the allocation prefix');
+    assert.ok(original());
 }
-assert.ok(original());
 
 // Keep the common Map prefix, including after changing an original block
 // between captures. A later suffix can use the same address at a new size.
