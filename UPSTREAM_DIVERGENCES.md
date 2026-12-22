@@ -1,5 +1,13 @@
 ## Active Phase II profile and validation
 
+### Skip naming discarded startup glyph overrides on LiveSnap import
+
+Workspace js/nethack/livesnap-custom-glyphs.js now yields active deviations from each symbol set. Import checks for the first difference before reloading the base and applying saved overrides. Only export resolves glyph numbers to names. In a Base import with conflicting room and sink settings, local instrumentation counted one call to withGlyphNames on 4a46d023 and zero after the change. This still collects native values for the slot. No change to the wire format, launch defaults, C sources or dependencies.
+
+scripts/test-phase2-livesnap-symbol-options.mjs now compares full observations and exported game state through redraw, search, Undo, Redo and branching with different startup overrides and a mix of active and deferred saved rules. That suite, command retry, Undo options and all four worked segments passed. The JS controls matched 770 observations and 256 exports. Across 24 recordings and 48 JS imports all 9,999 observed screens, cursors, ordered RNG traces and animations matched. These recordings use the inherited contest-patched Darwin recorder f08b2abe3, distinct from pristine 16ff591, and exclude the known version-screen difference with Linux.
+
+The public results generated 2026-12-22 at 14:11 UTC grade 09526dd1 at 81.62 correctness, down from 91.30 on b4f24c39. Undo fell from 42 to 31 of 64 and LiveSnap from 144 to 140 of 161. The private cases are unknown. These local checks establish no leaderboard gain.
+
 ### Release retired Undo checkpoints and clean up failed launches
 
 The results generated 2026-12-22 at 14:11 UTC still grade 09526dd1 at 81.62 correctness and 39.00 delta. Since b4f24c39 at 91.30, Undo dropped from 42 to 31 of 64 and LiveSnap from 144 to 140 of 161. These totals do not identify the failed sessions or show the effect of this change.
