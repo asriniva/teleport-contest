@@ -15,7 +15,7 @@ import { blankCell, initialThreeLineClip, transferDisplayFlags, writePresentatio
 import { menuToggles, writeCrashOptions, wizardOptionFields, writeOptions, mapOptionFields } from './livesnap-options.js';
 import { writeContext } from './livesnap-context.js';
 import { transferPlayer, transferWorld } from './livesnap-world.js';
-import { check, range, coordxy, documentChecks, validateReferences } from './livesnap-validation.js';
+import { check, range, documentChecks, validateReferences } from './livesnap-validation.js';
 import { installQueues, validateQueues } from './livesnap-queues.js';
 import { writeEntities } from './livesnap-entities.js';
 
@@ -193,8 +193,6 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
         const {capacity,count,nextIndex,slots} = level.heroTrack;
         check(capacity === 100 && slots.length === capacity && count <= capacity && nextIndex <= capacity,
             'hero track bounds');
-        for (const [name,points] of [['hero track',slots],['door',level.doors??[]]])
-            check(points.every(([x,y]) => coordxy(x) && coordxy(y)), name+' coordinate outside native range');
         // The native cursor can point one past the final slot until the next move wraps it.
         for (let i = 0; i < capacity - count; i++) {
             const [x,y] = slots[(nextIndex + i) % capacity];

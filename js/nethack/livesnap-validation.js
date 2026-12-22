@@ -10,7 +10,7 @@ import { closed, isObject as object } from './extension-loader.js';
 
 const own = Object.hasOwn;
 export const range = (n,min,max) => Number.isInteger(n) && n >= min && n <= max;
-export const coordxy = n => range(n,-32768,32767);
+const coordxy = n => range(n,-32768,32767);
 export function check(test, message) {
     if (!test) throw new TypeError('Invalid Livesnap: ' + message);
 }
@@ -166,6 +166,11 @@ function compile(additions = {}) {
     }
     function property(node,key,field) {
         const test=validator(field);
+        // All v1 coordinate arrays (tracks, doors and worm segments) use
+        // signed coordxy, including the off-map points of detached worms.
+        if(field.items?.$ref==='#/$defs/coord')
+            return v=>test(v) && (v.every(p=>p.every(coordxy)) ||
+                invalid((key==='slots'?'hero track':key)+' coordinate outside native range'));
         // A stale alignment cache is ignored on restore.
         const count=(node===defs.commandContextState || node===defs.historyState) && key.endsWith('Count');
         const turn=key.endsWith('Move') && field.$ref==='#/$defs/int64' && key!=='monsterAlignmentCacheMove';
@@ -286,7 +291,7 @@ function validateBoundaryStreams({levels, keyed} = {}) {
 }
 
 export function validateReferences(manifest,parts) {
-    const requirements=new Set(),ids=new Set();
+    const requirements=new Set(),entitiesById=new Map();
     const {global} = parts, {hero, commandContext:context, tutorial} = global;
     const suspension = tutorial?.suspension, suspended = suspension?.hero;
     // Retain the wire order when resolving creditors, independent of level iteration order.
@@ -407,7 +412,7 @@ export function validateReferences(manifest,parts) {
             const id=state?.monster;
             if (entities?.regions?.[owner.id]!==owner || owner.attachment.kind!=='none'
                 || !entityNumber(id,'monster')
-                || Object.keys(state).length!==1 || Object.values(parts).some(p=>p.entities?.monsters?.[id]))
+                || Object.keys(state).length!==1 || entitiesById.has(id))
                 invalid('absent region monster');
             return;
         }
@@ -463,10 +468,8 @@ export function validateReferences(manifest,parts) {
                 extras?'empty entity extras':'overview cemetery levels');
             if (extras) {
                 for (const id of ids) {
-                    check(typeof id === 'string' && /^(object|monster):(0|[1-9][0-9]*)$/.test(id), 'empty extra identity');
-                    const [kind, number] = id.split(':');
-                    const row = Object.values(parts).find(p => p.entities?.[kind+'s']?.[id])?.entities[kind+'s'][id];
-                    check(Number(number) <= 0xffffffff && row && emptyExtra(row), 'empty extra owner');
+                    const row=entitiesById.get(id);
+                    check(row && emptyExtra(row),'empty extra owner');
                 }
             } else for (const id of ids) {
                 const graves = parts[id]?.entities?.cemetery, places = overview[id]?.finalRestingPlaces;
@@ -599,8 +602,9 @@ export function validateReferences(manifest,parts) {
             occupied.add(cell);
         }
         for(const kind of ['objects','monsters']){
+            const singular=kind.slice(0,-1);
             for(const [id,row] of Object.entries(doc.entities?.[kind]??{})){
-                if(row.id!==id)throw Error('Invalid '+kind.slice(0,-1)+' identity '+id);
+                if(row.id!==id || !entityNumber(id,singular))throw Error('Invalid '+singular+' identity '+id);
                 checkFruit(row.fruit ?? row.appearance?.fruit);
                 checkFruit(row.extra?.attachedMonster?.appearance?.fruit);
                 const worn = BigInt(row.wornMask), allowed = kind === 'objects' ? objectMask : monsterMask;
@@ -647,8 +651,8 @@ export function validateReferences(manifest,parts) {
                 }else if(row.placement==='floor' && (row.position || !row.statuses.vaultGuard)){
                     occupy(row.position,id,hero.riding?.steed?.$ref === part+'#/entities/monsters/'+id);
                 }
-                if(ids.has(id))throw TypeError('Livesnap identity appears in multiple parts: '+id);
-                ids.add(id);
+                if(entitiesById.has(id))throw TypeError('Livesnap identity appears in multiple parts: '+id);
+                entitiesById.set(id,row);
             }
         }
         const order=doc.ordering?.worms??[], worms=doc.entities?.worms??{};
@@ -667,8 +671,9 @@ export function validateReferences(manifest,parts) {
                 for(let i=0;i<worm.segments.length-1;i++)occupy(worm.segments[i],id);
             }
         }
-        visit(part,'',doc);
     }
+    // An extension may name an entity in a later part, regardless of JSON key order.
+    for(const part of Object.keys(parts))visit(part,'',parts[part]);
     if(!sameJson([...requirements].sort(),manifest.requirements??[]))
         throw TypeError('Livesnap extension requirements do not match parts');
     return billed;

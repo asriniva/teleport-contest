@@ -1,5 +1,13 @@
 ## Active Phase II profile and validation
 
+### Validate detached worm coordinates and share LiveSnap entity lookups
+
+In this workspace js/nethack/livesnap-validation.js checks signed coordxy range for the v1 coordinate arrays of worm segments, monster tracks, hero tracks and doors. js/nethack/livesnap-import.js drops the separate door and hero track pass. Off-map tails still retain the cleared x and saved y from remove_worm. The old import silently changed [0,65543] and [-65536,7] to [0,7]. Both fail before native writes now. This check addresses native width, leaving on-map head and occupancy checks separate.
+
+The validator now checks positive 32-bit object and monster directory IDs while indexing entries by ID for duplicate detection. After indexing all parts, it resolves empty extras and absent region monsters against that index. Embedded remnants remain outside the directory, including monster:0. Validation can reject bad identities earlier. docs/runtime-environment/runtime-metadata-inventory.json tracks the moved schema compiler declaration. scripts/test-phase2-livesnap.mjs covers both overflow directions, signed limits across redraw, Undo and Redo, both document orders for extras and invalid owners.
+
+The first LiveSnap run caught a changed error for inconsistent object identities. The original object and monster identity diagnostic was restored. The full LiveSnap rerun, Undo, Undo options, command retry, metadata and all four worked segments passed. Four 250-move rounds after 1,000 redraws on Base and Quendor matched 29cacae6 observation hash prefixes. Eight traces from the inherited contest-patched Darwin recorder at f08b2abe3, distinct from pristine 16ff591, matched 1,627 observations with 40 fresh imports and repeated 31-command Undo and Redo checks. A separate save and restore matched 99 observations, 3,964 RNG calls and 15 animation frames. Full equivalence remains unverified. The public score last checked was 84.3672 at 051013f2, down from 92.9062 at 300a7dca. No private score gain is established. Weighted delta against 87baf07 fell from 715,906 to 715,741 bytes.
+
 ### Snapshot extension sources before loading the first module
 
 In this workspace js/nethack/extension-loader.js copies all supplied trees before yielding and indexes them immediately. Overlapping loads of the same source now wait for the first native import to provide its parse plan and share the compilation promise. Each load still runs fresh declarations. The compiler collects requested names on the dependency records already built in postorder. Unsupported trees still use native imports. An overlapping load can now wait on a slow first module evaluation. No session state is cached by this change.

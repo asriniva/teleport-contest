@@ -1087,6 +1087,13 @@ for (const [group, field, value] of [
     // remove_worm clears each wx, including the head helper, but leaves wy.
     const tail=detached.game.parts['level:1'].entities.worms[id];
     tail.segments=tail.segments.map(([,y])=>[0,y]);
+    for(const position of [[0,65543],[-65536,7]]){
+        tail.segments[0]=position;
+        assert.throws(()=>validateLivesnap(detached), /segments coordinate outside native range/);
+        await assert.rejects(importLivesnap(detached), /segments coordinate outside native range/);
+    }
+    tail.segments[0]=[0,-32768];
+    tail.segments[1]=[0,32767];
     const restored=await importLivesnap(detached);
     try {
         for(const keys of ['', '\x12', '\x1a', '#redo\n']){
@@ -1126,6 +1133,29 @@ for (const [group, field, value] of [
     monster.placement = 'following';
     monster.wormState = {kind:'detached segments',segmentCount:33};
     await assert.rejects(importLivesnap(record), /detached worm length/);
+}
+// Empty extras can name entities on either side of the global part in document order.
+{
+    const record=structuredClone(base), {parts,manifest}=record.game;
+    const key='org.nethack.empty-entity-extras';
+    const entities=['monster:14','object:11','object:47'];
+    manifest.requirements=[key];
+    parts.global.extensions={[key]:{entities}};
+    for(const names of [Object.keys(parts),Object.keys(parts).reverse()]){
+        record.game.parts=Object.fromEntries(names.map(name=>[name,parts[name]]));
+        const {session}=await importLivesnap(record);
+        try{
+            for(const keys of ['', '\x12\x1a', '#redo\n']){
+                for(const key of keys)await session.step(key);
+                const state=(await session.exportLivesnap()).game.parts.global.extensions[key];
+                assert.deepEqual(state.entities,[...entities].sort());
+            }
+        }finally{await session.close();}
+    }
+    for(const id of ['object:0','monster:014','monster:46','monster:4294967296','object:999']){
+        entities[0]=id;
+        assert.throws(()=>validateLivesnap(record), /empty extra owner/);
+    }
 }
 // A non-swallowing hold can name a monster in the global follower list.
 // A level-scoped link here would leave the exported document unresolved.
