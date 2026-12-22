@@ -269,14 +269,16 @@ function captureMapTty(env, G, display, window, firstGlyph, stride) {
 }
 
 // Walk the saved differences and the native map in the same row-major order.
-function transferDrawn(env,G,drawn,firstGlyph,stride){
-    const show=firstGlyph===undefined && env.resolve('show_glyph');
-    const displayed=!show && env.ctypes.fieldAddress('struct glyphinfo',firstGlyph,'glyph');
-    const remembered=env.ctypes.fieldAddress('struct rm',G.svl.level.locations.address,'glyph');
-    const size=env.ctypes.size('struct rm'), view=env.memory.view;
+function transferDrawn(env,G,drawn,first,stride){
+    const show=!first && env.resolve('show_glyph');
+    const {ctypes,memory:{view}}=env;
+    const base=ctypes.fieldAddress('struct rm',G.svl.level.locations.address,'glyph');
+    const size=ctypes.size('struct rm');
+    // The saved frame is already composed. Reuse non-monster appearances only for this pass.
+    const redraw={__proto__:null};
     let next=0;
     for(let y=0;y<21;y++)for(let x=1;x<80;x++){
-        const tile=view.getInt32(remembered+(x*21+y)*size,true);
+        const tile=view.getInt32(base+(x*21+y)*size,true);
         if(show){
             const entry=drawn[next];
             let glyph=tile;
@@ -285,9 +287,9 @@ function transferDrawn(env,G,drawn,firstGlyph,stride){
                 if(glyph===tile)invalidState('redundant drawn glyph');
                 next++;
             }
-            show(x,y,glyph);
+            show(x,y,glyph,redraw);
         }else{
-            const glyph=view.getInt32(displayed+(y*80+x)*stride,true);
+            const glyph=view.getInt32(first+(y*80+x)*stride+wintty.offset_struct_glyphinfo_glyph,true);
             if(glyph!==tile)drawn.push({x,y,glyph:glyphRecord(glyph)});
         }
     }

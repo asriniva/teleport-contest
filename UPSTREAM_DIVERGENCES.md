@@ -1,5 +1,13 @@
 ## Active Phase II profile and validation
 
+### Reuse glyph appearances during LiveSnap restore
+
+In this workspace js/nethack/livesnap-presentation.js passes a fresh redraw table to show_glyph while restoring an explicit drawnGlyphs list. The saved frame already contains the composed map. The existing display routine reuses appearances only for non-monster glyphs and still computes the hero and monsters by position. Export reads the glyph at the measured wintty layout offset. The table lasts for one restore. A missing list still uses the ordinary redraw. The wire format, command history limits and terminal output settings are unchanged.
+
+scripts/test-phase2-undo.mjs compares independent Base and Quendor sessions after visiting levels 2 and 3. One continues directly. The other visits 2, 3 and 4 and rewinds three commands before its first export. This prevents an earlier public export from supplying the comparison. The test compares the boundary, search observation and subsequent export including the expected conduct increment. It passed separately after the full suite started. Local paired runs also matched across 24 command sequences and ten multilevel detours.
+
+The two example imports reused 1,644 and 1,647 of 1,659 appearances and matched the previous observation and export digests. Whole import timings were mixed. Full Undo and LiveSnap suites, metadata, worked example, extension map, session, command retry and a 1,474-key comparison passed. Eight recordings from the inherited contest-patched Darwin build f08b2abe3, distinct from pristine 16ff591, matched 1,627 observations with 40 fresh imports and 116 alternate branches. Separate save and restore traces matched 99 observations, 3,964 RNG calls and 15 animation frames. Peak RSS in a local 250-move redraw stress test was 431 MiB for Base and 492 MiB for Quendor. The Linux judge's timing and memory results remain unverified. The last public result checked, 051013f2, scored 84.37 compared with 92.91 on 300a7dca. Undo fell from 52 to 34 passing cases. These checks do not identify the cause or establish a public score improvement.
+
 ### Reuse the last decoded terminal grid across redraws and rewinds
 
 In this workspace js/phase2-observation.js keeps one private grid keyed by the exact encoded screen. It returns new rows and the current cursor on every call. A flat bounded palette compares whole characters before reusing frozen cells. Parsing uses matchAll for the existing SGR, cursor-forward and DEC shifts. This only changes the observation decoder. It retains one screen across calls and does not cache game state, inputs or RNG.

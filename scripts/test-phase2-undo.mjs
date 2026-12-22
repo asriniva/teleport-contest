@@ -1576,6 +1576,27 @@ try {
         assert.equal(view.phase, 'command');
         return view;
     }
+    // The first export in the detour session must read the rewound game.
+    // Exporting before leaving could answer the comparison from the save cache.
+    for (const record of [baseRecord, quendor]) {
+        async function journey(detour) {
+            const {session} = await importLivesnap(record);
+            try {
+                for (const depth of [2, 3]) await visit(session, depth);
+                const before = await navigate(session, 's\x12');
+                if (detour) {
+                    for (const depth of [2, 3, 4]) await visit(session, depth);
+                    restored(await navigate(session, '3' + ctrlZ), before);
+                }
+                const boundary = await session.exportLivesnap();
+                const search = await session.step('s');
+                return {boundary, search, after: await session.exportLivesnap()};
+            } finally { await session.close(); }
+        }
+        const direct = await journey(false);
+        direct.after.game.parts.global.hero.conduct.reserved1++;
+        assert.deepEqual(await journey(true), direct);
+    }
     // Rewriting existing level files also serializes the core Lua variables.
     // Alternate both directions so a stale file or allocation survives into play.
     for (const record of [baseRecord,quendor]) {
