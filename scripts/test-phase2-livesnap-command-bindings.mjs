@@ -60,6 +60,22 @@ for(const command of ['search','toggle(showexp)']){
     assert.throws(()=>undoKeyBindings(env,saved),/changed command binding/);
     assert.ok(old());
 }
+// Two identical aliases can belong to different layouts even when the visible commands match.
+for(const [key,partner,pad,mode] of [['M-1',183,1,2],['M-y',250,0,1]]){
+    writeOptions(env,{...flags,directionKeyLayout:'vi',commandBindings:[binding(key,'search')]});
+    const layout=(num_pad,num_pad_mode)=>{
+        Object.assign(env.globals.iflags,{num_pad,num_pad_mode});
+        env.resolve('reset_commands')(0);
+    };
+    layout(pad,mode);
+    bind(partner,'search');
+    layout(0,0);
+    const extensions={}, saved=readOptions(env,extensions), history=new Map(env.commandBindingChanges);
+    assert.ok(old());
+    writeOptions(env,saved,extensions);
+    assert.deepEqual(env.commandBindingChanges,history);
+    assert.ok(old());
+}
 // Only the two monster lists have a sorting menu.
 for(const [n,key] of ['inventory','attributes','vanquished','genocided','conduct','overview'].entries()){
     for(const [code,policy] of [['?','prompt choose order'],['#','always choose order']]){
