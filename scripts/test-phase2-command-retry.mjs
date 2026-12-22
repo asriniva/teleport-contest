@@ -98,6 +98,31 @@ assert.equal(env.globals.iflags.in_lua,1,'opening pager follows the first themed
     assert.ok(memory.available.every(r=>r.address+r.capacity<=base || r.address>=base+capacity),
         'Undo must keep the command literal arena allocated');
 }
+// The raw cursor remains visible after teardown, even if the saved command
+// was taken before another branch printed a different number of lines.
+{
+    const original=captureCommand(program), {memory}=env;
+    const call=(name,...args)=>env.call('termcap',name,...args);
+    const xy=memory.calloc(2,4);
+    const cursor=()=>{
+        call('nomux_get_cursor',xy,xy+4);
+        return [memory.view.getInt32(xy,true),memory.view.getInt32(xy+4,true)];
+    };
+    memory.view.setBigUint64(env.requireGlobal('ttyDisplay'),0n,true);
+    const print=text=>{
+        call('nomux_enter_raw_mode');
+        for(const ch of text)call('nomux_raw_putch',ch.charCodeAt(0));
+        call('nomux_reset_raw_mode');
+        return captureCommand(program);
+    };
+    const first=print('a\nbc'), second=print('xyz');
+    assert.deepEqual(cursor(),[3,0]);
+    assert.ok(first());
+    assert.deepEqual(cursor(),[2,1]);
+    assert.ok(second());
+    assert.deepEqual(cursor(),[3,0]);
+    assert.ok(original());
+}
 // An unplaced endpoint can retain a nominal depth. It must not alias a
 // main-dungeon level when an old digging target is restored.
 {
