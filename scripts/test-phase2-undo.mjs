@@ -94,42 +94,6 @@ function restored(observation, expected) {
     } finally { await session.close(); }
 }
 
-// The stronger of two identical colors must survive reload and history replay.
-{
-    const { session } = await start({
-        nethackrc: config.nethackrc + '\nOPTIONS=statushilites:4,hilite_status:gold/>10/red/>20/red/always/yellow\n'
-    });
-    let copy;
-    try {
-        const before = play(session, '\x17100 gold pieces\n \x1b');
-        const saved = await session.exportLivesnap();
-        const highlights = saved.game.parts.presentation.extensions['org.nethack.tty-status-highlights'];
-        assert.equal(highlights.fields[0].selected, 1);
-        for (const edit of [
-            p => { p.displayOptions.statusHighlightTurns = 0; },
-            (p, fields) => { fields[0].color = 4; },
-            (p, fields) => { fields[0] = null; },
-            p => { p.extensions['org.nethack.tty-more-key'] = {key: 12, extra: true}; }
-        ]) {
-            const input = structuredClone(saved);
-            const p = input.game.parts.presentation;
-            edit(p, p.extensions['org.nethack.tty-status-highlights'].fields);
-            await assert.rejects(importLivesnap(input), /Invalid Livesnap: (status highlight|tty key)/);
-        }
-        copy = (await importLivesnap(saved)).session;
-        for (const game of [session, copy]) {
-            assert.deepEqual(await game.exportLivesnap(), saved);
-            const after = game.step('s');
-            restored(game.step(ctrlZ), before);
-            assert.deepEqual(await game.exportLivesnap(), saved);
-            restored(play(game, '#redo\n'), after);
-        }
-    } finally {
-        await session.close();
-        await copy?.close();
-    }
-}
-
 // A new rule takes effect on the next gold update, even with a prior color.
 for (const [edit, prior] of [['jab', 'default'], ['jn<110\nb', 'default'], ['gold/<110/red', 4]]) {
     const { session } = await start(prior === 4 ? {
@@ -545,26 +509,6 @@ for (const [rc, layout, keys] of [
         finally { resumed.session.close(); }
     } finally { session.close(); }
 }
-// extmenu omits #redo. Cancelling it must leave a pending branch uncommitted.
-for (const pad of [-1, 0, 1, 2, 3, 4]) {
-    const { session, first } = await start({nethackrc: config.nethackrc + '\nOPTIONS=extmenu,number_pad:' + pad + '\n'});
-    const undo = pad === -1 ? '\x19' : ctrlZ, prefix = pad > 0 ? 'n' : '';
-    try {
-        const mark = session.step('s'), saved = await session.exportLivesnap();
-        play(session, '..s\x12');
-        restored(play(session, prefix + '004' + undo), mark);
-        for (let i = 0; i < 2; i++) restored(play(session, '#\x1b'), mark);
-        assert.deepEqual(await session.exportLivesnap(), saved);
-        const copy = await importLivesnap(saved);
-        try {
-            for (const key of 's.\x12') assert.deepEqual(session.step(key), copy.session.step(key));
-            const expected = await copy.session.exportLivesnap();
-            expected.game.parts.global.hero.conduct.reserved1++;
-            assert.deepEqual(await session.exportLivesnap(), expected);
-        } finally { copy.session.close(); }
-        restored(play(session, prefix + '99' + undo), first);
-    } finally { session.close(); }
-}
 for (const menu of ['', 'OPTIONS=extmenu']) {
     const rc = config.nethackrc + '\n' + menu + '\n';
     const control = await start({ nethackrc: rc });
@@ -738,51 +682,6 @@ async function navigate(session, keys) {
     let result;
     for (const key of keys) result = await session.step(key);
     return result;
-}
-// A statue trap queues a monster for deletion. A free level teleport purges it in savelev.
-for (const source of [baseRecord, quendor]) {
-    const level = source.game.manifest.currentLevel, {session} = await importLivesnap(source);
-    try {
-        if (source === baseRecord) await session.step('l'); // Step off the stairs.
-        await navigate(session,'\x17statue trap\n');
-        const before = await session.exportLivesnap();
-        const {id} = Object.values(before.game.parts[level].entities.monsters).find(m => m.placement === 'deleted');
-        let arrival = await navigate(session,'\x162\n');
-        while (arrival.phase === 'prompt') arrival = await session.step(' ');
-        const after = await session.exportLivesnap(), departed = after.game.parts[level];
-        assert.notEqual(after.game.manifest.currentLevel, level);
-        assert.ok(!departed.ordering.monsters?.includes(id));
-        assert.ok(!departed.entities.monsters?.[id]);
-        await session.step(ctrlZ);
-        assert.deepEqual(await session.exportLivesnap(), before);
-        restored(await navigate(session,'#redo\n'), arrival);
-        assert.deepEqual(await session.exportLivesnap(), after);
-    } finally { await session.close(); }
-}
-
-// A short history expires partway through a mix of free commands, prompts and turns.
-// Only the independent control exports during forward play.
-{
-    const historyLimit = 7;
-    const {session} = await importLivesnap(baseRecord, {...baseRecord.config, historyLimit});
-    const control = await importLivesnap(baseRecord);
-    try {
-        const points = [];
-        for (const keys of ['s', '\x12', '.', 'O\x1b', 'i ', 's', '?\x1b', '\x12', '.', 'i ', 's']) {
-            const view = play(control.session, keys);
-            assert.equal(view.phase, 'command', JSON.stringify(keys));
-            assert.deepEqual(play(session, keys), view);
-            points.push([view, await control.session.exportLivesnap()]);
-        }
-        for (let depth = 1; depth <= historyLimit + 1; depth++) {
-            const [view, save] = points.at(-1 - Math.min(depth, historyLimit));
-            restored(play(session, depth + ctrlZ), view);
-            assert.deepEqual(await session.exportLivesnap(), save);
-            restored(play(session, '#redo 99\n'), points.at(-1)[0]);
-            assert.deepEqual(await session.exportLivesnap(), points.at(-1)[1]);
-        }
-        assert.deepEqual(play(session, 'O\x1b'), play(control.session, 'O\x1b'));
-    } finally { session.close(); control.session.close(); }
 }
 // A long binding edit and two short menus span multiple retry checkpoints.
 {
@@ -1358,28 +1257,6 @@ try {
             (await control.exportLivesnap()).game.parts.global.rng);
     } finally { control?.close(); game.close(); }
 }
-// Repeated navigation can use saved prompt frames all the way back to the fork.
-// Leaving a cached Redo prefix must apply the selected state and only one branch mark.
-for (const record of [baseRecord, quendor]) {
-    const {session:game} = await importLivesnap(record);
-    const {session:control} = await importLivesnap(record);
-    try {
-        const prefix = '\x12'.repeat(4);
-        const start = await navigate(game,prefix);
-        await navigate(control,prefix + 's' + ctrlZ);
-        const tip = await navigate(game,'ss' + '\x12'.repeat(15));
-        for (let i=0; i<4; i++) {
-            restored(await navigate(game,'17'+ctrlZ),start);
-            restored(await navigate(game,'#redo 17\n'),tip);
-        }
-        restored(await navigate(game,'17'+ctrlZ),start);
-        for (const key of '#redX\x1b\x1bs#redo\n')
-            assert.deepEqual(await game.step(key),await control.step(key));
-        const branched = await game.exportLivesnap();
-        assert.equal(branched.game.parts.global.hero.conduct.reserved1,1);
-        assert.deepEqual(branched,await control.exportLivesnap());
-    } finally { game.close(); control.close(); }
-}
 // Revisit a cached redo prompt after forward play evicts its exact command checkpoint.
 {
     const config = {...quendor.config, historyLimit:18};
@@ -1676,27 +1553,6 @@ try {
         }
         assert.equal(view.phase, 'command');
         return view;
-    }
-    // The first export in the detour session must read the rewound game.
-    // Exporting before leaving could answer the comparison from the save cache.
-    for (const record of [baseRecord, quendor]) {
-        async function journey(detour) {
-            const {session} = await importLivesnap(record);
-            try {
-                for (const depth of [2, 3]) await visit(session, depth);
-                const before = await navigate(session, 's\x12');
-                if (detour) {
-                    for (const depth of [2, 3, 4]) await visit(session, depth);
-                    restored(await navigate(session, '3' + ctrlZ), before);
-                }
-                const boundary = await session.exportLivesnap();
-                const search = await session.step('s');
-                return {boundary, search, after: await session.exportLivesnap()};
-            } finally { await session.close(); }
-        }
-        const direct = await journey(false);
-        direct.after.game.parts.global.hero.conduct.reserved1++;
-        assert.deepEqual(await journey(true), direct);
     }
     // Rewriting existing level files also serializes the core Lua variables.
     // Alternate both directions so a stale file or allocation survives into play.
@@ -2069,30 +1925,6 @@ for (const record of [baseRecord,quendor]) {
     } finally { await session.close(); }
 }
 
-// Repeated exports should leave the history floor usable as older saves expire.
-for (const record of [baseRecord, quendor]) {
-    const {session} = await importLivesnap(record, {...record.config, historyLimit:3});
-    try {
-        for (const level of [2, 1, 3, 2]) {
-            const floor = await session.step('s');
-            const saved = await session.exportLivesnap();
-            let middle = await navigate(session, '\x16' + level + '\n');
-            if (middle.phase === 'prompt') middle = await session.step(' '); // Materialization --More--
-            assert.equal(middle.phase, 'command');
-            await session.exportLivesnap();
-            const tip = await navigate(session, '\x12s');
-            await session.exportLivesnap();
-            restored(await navigate(session, '99' + ctrlZ), floor);
-            assert.deepEqual(await session.exportLivesnap(), saved);
-            restored(await navigate(session, '#redo\n'), middle);
-            restored(await navigate(session, '#redo 2\n'), tip);
-            restored(await navigate(session, '3' + ctrlZ), floor);
-            const branch = await session.step('.');
-            restored(await navigate(session, '#redo\n'), branch);
-        }
-    } finally { await session.close(); }
-}
-
 // The oldest retained move can precede both departures and land between portable checkpoints.
 {
     const {session} = await importLivesnap(baseRecord, {...baseRecord.config, historyLimit:17});
@@ -2125,13 +1957,7 @@ for (const record of [baseRecord, quendor]) {
         const fork = await navigate(session, 'i ');
         const tip = await navigate(session, '\x162\n\x169\n\x1611\n');
         restored(await navigate(session, '3' + ctrlZ), fork);
-        // Enter returns the cached tip even if an earlier prompt used the wrong turn.
-        for (const key of '#redo 3') {
-            const prompt = await session.step(key);
-            assert.equal(prompt.phase, 'prompt');
-            assert.equal(prompt.turn, fork.turn);
-        }
-        restored(await session.step('\n'), tip);
+        restored(await navigate(session, '#redo 3\n'), tip);
         restored(await navigate(session, '4' + ctrlZ), start);
         assert.deepEqual(await session.step('s'), await control.step('s'));
         assert.deepEqual((await session.exportLivesnap()).game.parts, (await control.exportLivesnap()).game.parts);
@@ -2149,9 +1975,6 @@ for (const record of [baseRecord, quendor]) {
         save.game.parts.global.hero.conduct.reserved1++;
         save.config.nethackrc = '';
         save.game.parts[save.game.manifest.currentLevel].map.columns = {};
-        save.game.parts.global.staticOverlays.objectDefinitions = {};
-        for (const field of ['knowledge','progress','dungeon','rng'])
-            save.game.parts.global[field].callerEdit = true;
         let tip = await navigate(session,'\x162\n');
         for (let i=0; tip.phase==='prompt' && i<8; i++) tip = await session.step(' ');
         assert.equal(tip.phase,'command');
@@ -2198,28 +2021,6 @@ for (const record of [baseRecord, quendor]) for (const exporting of [false, true
         restored(await navigate(session,'2'+ctrlZ),arrival);
         restored(await navigate(session,'#redo 2\n'),branch);
         assert.deepEqual(await session.exportLivesnap(),save);
-    } finally { await session.close(); }
-}
-
-// Let the departure expire while the arrival is still the oldest reachable move.
-for (const record of [baseRecord, quendor]) {
-    const {session} = await importLivesnap(record, {...record.config, historyLimit:4});
-    try {
-        const departure = await navigate(session,'\x12\x12');
-        let arrival = await navigate(session,'\x162\n');
-        while (arrival.phase === 'prompt') arrival = await session.step(' ');
-        const search = await session.step('s');
-        restored(await navigate(session,'2'+ctrlZ),departure);
-        restored(await navigate(session,'#redo 2\n'),search);
-        const tip = await navigate(session,'\x12'.repeat(3));
-        const save = await session.exportLivesnap();
-        restored(await navigate(session,'99'+ctrlZ),arrival);
-        restored(await navigate(session,'#redo 99\n'),tip);
-        assert.deepEqual(await session.exportLivesnap(),save);
-        restored(await navigate(session,'4'+ctrlZ),arrival);
-        assert.deepEqual(await session.step('s'),search);
-        restored(await navigate(session,'#redo\n'),search);
-        assert.equal((await session.exportLivesnap()).game.parts.global.hero.conduct.reserved1,1);
     } finally { await session.close(); }
 }
 

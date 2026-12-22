@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-import { canonicalRng } from './phase2-recorder-rng.mjs';
+import {canonicalRng} from '../js/phase2-observation.js';
 import {phase2RecordingProfile} from '../js/recording-profile.js';
 import {prepareRecorderLaunch,recorderKey} from '../js/standalone-recorder-adapter.js';
-import {enumIndex} from '../js/nethack/livesnap-state.js';
+import {enumIndex,gameGlobals} from '../js/nethack/livesnap-state.js';
 import {createNativeRecordViews} from '../js/nethack/native/record-views.js';
 import layouts from '../js/wasm/tu-layouts.json' with {type:'json'};
 
@@ -26,7 +26,7 @@ for(const [hallu,gloves,expectedGlyph,expectedDisplay,expectedRng] of [
     });
     assert.throws(()=>program.run(['-u',name],{programName:'nethack'}),e=>e===prompt);
     testing=true;
-    const env=program.environment,V=createNativeRecordViews(env),u=env.globals.u;
+    const env=program.environment,V=createNativeRecordViews(env),u=gameGlobals(env)('u','struct you');
     const rng=()=>new TextDecoder().decode(env.filesystem.readFile('/rng.log')),start=rng().length;
     const species=env.requireGlobal('mons')+enumIndex('monster','stone golem')*env.ctypes.size('struct permonst');
     const ptr=env.resolve('makemon')(species,u.ux,u.uy,

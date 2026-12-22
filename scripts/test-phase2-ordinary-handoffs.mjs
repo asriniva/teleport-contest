@@ -4,8 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { importLivesnap } from '../phase2-adapter.mjs';
 import { prepareRecorderLaunch, recorderKey } from '../js/standalone-recorder-adapter.js';
 import { phase2RecordingProfile } from '../js/recording-profile.js';
-import { decodeFrame } from '../js/phase2-observation.js';
-import { canonicalRng } from './phase2-recorder-rng.mjs';
+import { canonicalRng, decodeFrame } from '../js/phase2-observation.js';
 import { enableLevelCapture, exportLivesnap } from '../js/nethack/livesnap-export.js';
 import { DEFAULT_RECORDING_EPOCH } from '../js/wasm-replay-support.js';
 

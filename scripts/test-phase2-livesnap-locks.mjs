@@ -5,7 +5,7 @@ import {phase2RecordingProfile} from '../js/recording-profile.js';
 import {prepareRecorderLaunch} from '../js/standalone-recorder-adapter.js';
 import {exportLivesnap} from '../js/nethack/livesnap-export.js';
 import {restoreLivesnap,validateLivesnap} from '../js/nethack/livesnap-import.js';
-import {enumIndex} from '../js/nethack/livesnap-state.js';
+import {enumIndex,gameGlobals} from '../js/nethack/livesnap-state.js';
 import {createNativeRecordViews} from '../js/nethack/native/record-views.js';
 import layouts from '../js/wasm/tu-layouts.json' with {type:'json'};
 
@@ -13,14 +13,14 @@ const base=JSON.parse(readFileSync(new URL('../phase2/example/base.livesnap.json
 const launch=await prepareRecorderLaunch(base.config,phase2RecordingProfile(base.config),1768478400);
 const {program}=launch(()=>32);
 restoreLivesnap(program,validateLivesnap(base),base);
-const env=program.environment,G=env.globals,u=G.u,V=createNativeRecordViews(env);
+const env=program.environment,G=gameGlobals(env),u=G('u','struct you'),V=createNativeRecordViews(env);
 const make=name=>env.resolve('mksobj')(enumIndex('object',name),0,0);
 const tool=env.resolve('addinv')(make('lock pick'));
 const apply='a'+String.fromCharCode(V.record('struct obj',tool).invlet);
 const chest=make('chest');
 V.record('struct obj',chest).olocked=1;
 env.resolve('place_object')(chest,u.ux,u.uy);
-const north=[u.ux,u.uy-1],door=G.svl.level.locations[north[0]][north[1]];
+const north=[u.ux,u.uy-1],door=G('svl').level.locations[north[0]][north[1]];
 door.typ=layouts.lock.DOOR;
 door.flags=layouts.lock.D_LOCKED;
 const jackal=env.requireGlobal('mons')+enumIndex('monster','jackal')*env.ctypes.size('struct permonst');
@@ -84,9 +84,9 @@ for(const [method,targets,canonical] of [
     context.lockAttempt={...fields,...targets};
     const loaded=launch(()=>32).program;
     restoreLivesnap(loaded,validateLivesnap(input),input);
-    const g=loaded.environment.globals,lock=g.gx.xlock;
-    if(canonical.door)assert.equal(lock.door.address,g.svl.level.locations[north[0]][north[1]].address);
-    if(canonical.box)assert.equal(lock.box.address,g.svl.level.objects[u.ux][u.uy].address);
+    const g=gameGlobals(loaded.environment),lock=g('gx').xlock;
+    if(canonical.door)assert.equal(lock.door.address,g('svl').level.locations[north[0]][north[1]].address);
+    if(canonical.box)assert.equal(lock.box.address,g('svl').level.objects[u.ux][u.uy].address);
     assert.deepEqual(exportLivesnap(loaded,base.config).game.parts.global.commandContext.lockAttempt,{...fields,...canonical});
 }
 // A legacy target cannot silently override or be discarded by modern fields.

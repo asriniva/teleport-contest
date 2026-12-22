@@ -5,14 +5,6 @@ import { Terminfo } from '../js/libraries/terminfo/index.js';
 import { createSession, importLivesnap } from '../phase2-adapter.mjs';
 
 const base=JSON.parse(await readFile(new URL('../phase2/example/base.livesnap.json',import.meta.url)));
-// Only null selects the unnamed base. Native strings must consume the full set name.
-for(const key of ['primarySymbolSet','rogueSymbolSet']){
-    const record=structuredClone(base), display=record.game.parts.presentation.displayOptions;
-    for(const name of ['', 'DECgraphics\0suffix']){
-        display[key]=name;
-        await assert.rejects(importLivesnap(record),/Unknown symbol set/);
-    }
-}
 // A space with a color or attribute can be the last visible cell of a closed menu.
 {
     const record=structuredClone(base), name='org.nethack.tty-inactive-message-row';
@@ -218,28 +210,6 @@ inactive.game.parts.presentation.displayOptions.primaryCustomGlyphOverrides=[
     {symbolSet:'Enhanced2',glyph:'g_fountain',codePoint:0x2320,color:'#0096ff'}
 ];
 inactive.game.parts.presentation.displayOptions.rogueCustomGlyphOverrides=[{...pending[0],symbolSet:'RogueIBM',color:'#000000'}];
-// Active and deferred overrides must survive navigation and branching,
-// even when the two launches install different glyphs before restore.
-{
-    const saved=structuredClone(inactive);
-    saved.game.parts.presentation.displayOptions.primaryCustomGlyphOverrides.push(
-        {symbolSet:'DECgraphics',glyph:'g_sink',color:'blue'});
-    const control=await importLivesnap(saved);
-    let altered;
-    try{
-        saved.config.nethackrc+='\nOPTIONS=glyph:G_room:U+2666/green,glyph:G_sink:U+2603/white\n';
-        altered=await importLivesnap(saved);
-        for(const key of '\x12s\x1a#redo\n\x1a.'){
-            const observation=await control.session.step(key);
-            assert.deepEqual(await altered.session.step(key),observation);
-            if(observation.phase==='command')assert.deepEqual(
-                (await altered.session.exportLivesnap()).game,(await control.session.exportLivesnap()).game);
-        }
-    }finally{
-        await control.session.close();
-        await altered?.session.close();
-    }
-}
 const inactiveCopy=await importLivesnap(inactive);
 try{
     await inactiveCopy.session.step('\x12');

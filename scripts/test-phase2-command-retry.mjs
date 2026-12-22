@@ -8,15 +8,13 @@ import {isaac64_reseed} from '../js/isaac64.js';
 import {captureCommand} from '../js/nethack/command-checkpoint.js';
 import {colornames} from '../js/ported/coloratt.js';
 import {namedMapColor, captureMapDescriptions, forgetMapDescriptions, getMapDescription, setMapDescription} from '../js/nethack/map-descriptions.js';
-import {undoVisualState} from '../js/nethack/livesnap-queues.js';
-import {transferMap} from '../js/nethack/livesnap-level.js';
 import {exportLivesnap} from '../js/nethack/livesnap-export.js';
 import {restoreLivesnap,validateLivesnap} from '../js/nethack/livesnap-import.js';
 import {readHistory} from '../js/nethack/livesnap-presentation.js';
 import {writeOptions} from '../js/nethack/livesnap-options.js';
 import {readContext} from '../js/nethack/livesnap-context.js';
 import {eatContext} from '../js/nethack/bindings/eat.js';
-import {enumIndex,readRng,writeRng} from '../js/nethack/livesnap-state.js';
+import {enumIndex,gameGlobals,readRng,writeRng} from '../js/nethack/livesnap-state.js';
 import {phase2RecordingProfile} from '../js/recording-profile.js';
 import {prepareRecorderLaunch} from '../js/standalone-recorder-adapter.js';
 import {DEFAULT_RECORDING_EPOCH} from '../js/wasm-replay-support.js';
@@ -79,88 +77,9 @@ const record = JSON.parse(await readFile(new URL('../phase2/example/base.livesna
 const launch = await prepareRecorderLaunch(record.config,phase2RecordingProfile(record.config),DEFAULT_RECORDING_EPOCH);
 const {program} = launch(()=>32);
 restoreLivesnap(program,validateLivesnap(record),record);
-const env = program.environment, L = Number(env.globals.gl.luacore);
+const env = program.environment, L = Number(gameGlobals(env)('gl').luacore);
 assert.ok(env.globals.gl.luathemes[0]);
 assert.equal(env.globals.iflags.in_lua,1,'opening pager follows the first themed level');
-// The remembered square follows the visible disguise, even after switching branches.
-{
-    const {level,lastseentyp}=env.globals.svl, monster=level.monlist;
-    const {mx,my}=monster, update=env.resolve('update_lastseentyp');
-    const start=captureCommand(program);
-    monster.m_ap_type=1; // M_AP_FURNITURE
-    monster.mappearance=12;
-    const disguised=captureCommand(program);
-    for(const restore of [disguised,start,disguised]){
-        assert.ok(restore());
-        update(mx,my);
-        const tile=level.locations[mx][my].typ;
-        const appearance=env.resolve('cmap_to_type')(12);
-        assert.notEqual(tile,appearance);
-        assert.equal(lastseentyp[mx][my],restore===start ? tile : appearance);
-    }
-    assert.ok(start());
-}
-// A failed private replay must not partially restore the view or its light list.
-{
-    const restore=captureCommand(program), {gv,gl}=env.globals;
-    const initial=undoVisualState(env), head=gl.light_base;
-    const light=env.views.allocate('struct ls_t');
-    light.next=head;
-    light.x=75;
-    light.y=10;
-    light.flags=1;
-    gl.light_base=light;
-    gv.vision_full_recalc^=1;
-    const lit=undoVisualState(env);
-    assert.throws(()=>undoVisualState(env,initial),/light count/);
-    assert.deepEqual(undoVisualState(env),lit);
-    light.x=0;
-    light.y=0;
-    light.flags=0;
-    undoVisualState(env,lit);
-    assert.deepEqual(undoVisualState(env),lit);
-    gl.light_base=head;
-    undoVisualState(env,initial);
-    assert.throws(()=>undoVisualState(env,lit),/light count/);
-    assert.deepEqual(undoVisualState(env),initial);
-    assert.ok(restore());
-}
-// Checkpoint spans may start at zero or use subarrays of older pages.
-{
-    const {memory}=env, buffer=globalThis.Buffer;
-    const at=memory.HEAPU8.length-1024;
-    try {
-        for (const api of [buffer,undefined]) {
-            globalThis.Buffer=api;
-            for (const start of [0,at]) {
-                const page=new Uint8Array(1026).subarray(1,1025);
-                page.set(memory.HEAPU8.subarray(start,start+page.length));
-                assert.ok(memory.matches(start,page));
-                for (const i of [0,page.length-1]) {
-                    page[i]^=1;
-                    assert.equal(memory.matches(start,page),false);
-                    page[i]^=1;
-                }
-            }
-        }
-    } finally { globalThis.Buffer=buffer; }
-}
-// Both arrays participate in a map cache hit, including their last cells.
-{
-    const restore=captureCommand(program), {level,lastseentyp}=env.globals.svl;
-    const initial=transferMap(env), tile=level.locations[79][20];
-    assert.equal(transferMap(env),initial);
-    tile.seenv^=1;
-    const terrain=transferMap(env);
-    assert.notEqual(terrain,initial);
-    assert.equal(terrain.columns.seenDirections.at(-1),tile.seenv);
-    lastseentyp[79][20]=lastseentyp[79][20]===1?0:1;
-    const changed=transferMap(env);
-    assert.notEqual(changed,terrain);
-    assert.notEqual(changed.memory.lastSeenTerrain?.at(-1),terrain.memory.lastSeenTerrain?.at(-1));
-    assert.ok(restore());
-    assert.deepEqual(transferMap(env),initial);
-}
 {
     const noPager=structuredClone(record);
     delete noPager.game.parts.global.scriptState.data.questTextLoaded;
@@ -293,7 +212,7 @@ const beforeItemCommands = captureCommand(program);
 // The native hero's conduct counter travels with its heap page in both directions.
 {
     const conduct=env.globals.u.uconduct;
-    assert.equal(env.globals.u,env.views.record('struct you',env.requireGlobal('u')));
+    assert.equal(env.globals.u,gameGlobals(env)('u','struct you'));
     const at=env.ctypes.fieldAddress('struct u_conduct',conduct.address,'reserved1');
     const raw=()=>env.memory.view.getBigInt64(at,true);
     const count=raw();
@@ -356,7 +275,7 @@ const beforeItemCommands = captureCommand(program);
     assert.ok(queued());
     assert.deepEqual(readContext(env).repeatCommand,before);
     env.resolve('cmdq_peek')(1);
-    const head=env.globals.gc.command_queue[1];
+    const head=gameGlobals(env)('gc').command_queue[1];
     head.key=98;
     const edited=captureCommand(program);
     assert.ok(queued());
@@ -434,7 +353,7 @@ env.resolve('dobjsfree')();
 env.resolve('allow_all')(0);
 env.resolve('endmultishot')(0);
 env.resolve('okdoor')(5,5);
-env.resolve('cancel_monst')(env.globals.gy.youmonst.address,0,1,0,0);
+env.resolve('cancel_monst')(gameGlobals(env)('gy').youmonst.address,0,1,0,0);
 assert.ok(beforeItemCommands());
 for (const [field, value] of [
     ['trap.trapnote__tnbuf', ''],
@@ -671,13 +590,13 @@ assert.deepEqual(history(),[...wishes.slice(1),'blessed leash']);
 console.log('Verified imported wizard wish history, prefix deduplication, ring eviction, undo and redo.');
 
 // Pinned getdir reduces each queued horizontal displacement to a unit step.
-const globals=env.globals, hero=globals.u;
+const globals=gameGlobals(env), hero=globals('u','struct you');
 for (const [x,y] of [[4,0],[-3,6],[0,-8]]) {
     env.resolve('cmdq_add_dir')(0,x,y,0);
     assert.equal(env.resolve('getdir')(0),1);
     assert.deepEqual([hero.dx,hero.dy],[Math.sign(x),Math.sign(y)]);
 }
-const flags=globals.iflags;
+const flags=globals('iflags','struct instance_flags');
 for (const button of [1,2]) {
     flags.getdir_click=0;
     env.resolve('click_to_cmd')(hero.ux+1,hero.uy,button);
@@ -763,25 +682,6 @@ env.resolve('see_wsegs')(worm);
 
 // Restoring an earlier branch reinstalls that checkpoint's allocator journal.
 const heap=env.memory, blockSize=65536, addr=heap.malloc(blockSize);
-// Split a saved range, then merge both neighbors on the other branch.
-{
-    const start=captureCommand(program);
-    const left=heap.malloc(blockSize), middle=heap.malloc(blockSize), right=heap.malloc(blockSize);
-    assert.equal(right,left+2*blockSize);
-    heap.free(left);
-    heap.free(right);
-    const split=captureCommand(program), ranges=heap.available;
-    captureCommand(program);
-    assert.equal(heap.savedRanges,ranges);
-    heap.free(middle);
-    const merged=captureCommand(program);
-    for(const restore of [split,merged,split,merged]){
-        assert.ok(restore());
-        assert.equal(heap.malloc(blockSize/2),left);
-        assert.equal(heap.malloc(blockSize),restore===split ? right : left+blockSize/2);
-    }
-    assert.ok(start());
-}
 // A retained page must stay independent of later writes, including its edge bytes.
 {
     const end=addr+blockSize;
@@ -810,10 +710,6 @@ const originalBlock=heap.live.get(addr);
 const original=captureCommand(program), originalSnapshot=heap.commandAllocationChanges.live;
 const originalOrder=[...heap.live.keys()];
 const originalBlocks=[...heap.live].map(([address,block])=>[address,block,block.size]);
-// Each live allocation needs two saved slots. The block owns its address
-// even when a replacement later occupies that same address.
-assert.equal(originalSnapshot.reduce((n,part)=>n+part.length,0),2*heap.live.size);
-assert.equal(originalBlock.address,addr);
 const tracker=heap.commandAllocationChanges;
 assert.equal(heap.realloc(addr,blockSize),addr);
 heap.free(heap.malloc(16));
@@ -827,7 +723,6 @@ assert.equal(heap.malloc(blockSize),addr);
 const replacement=heap.live.get(addr), replaced=captureCommand(program);
 const replacementOrder=[...heap.live.keys()];
 assert.notEqual(replacement,originalBlock);
-assert.equal(replacement.address,addr);
 assert.ok(shrunk());
 assert.equal(heap.live.get(addr),originalBlock);
 assert.equal(originalBlock.size,blockSize-8);
@@ -848,9 +743,10 @@ for (const [address,block,size] of originalBlocks) {
     assert.equal(block.size,size);
 }
 
-// When more than a third of the new table is appended, the next capture
-// can share those blocks. Each branch must recover its own prefix.
-for (const growth of [Math.floor(originalOrder.length/2)+1, originalOrder.length+1]) {
+// A large future replaces the shared prefix. A fork after Undo should reuse
+// the original prefix even while the other branch is available for Redo.
+{
+    const growth = heap.live.size + 1;
     for (let i=0; i<growth; i++) assert.ok(heap.malloc(16));
     const large = captureCommand(program), futurePrefix = heap.commandAllocationChanges.live[0];
     assert.ok(futurePrefix !== originalSnapshot[0]);
@@ -863,30 +759,14 @@ for (const growth of [Math.floor(originalOrder.length/2)+1, originalOrder.length
     heap.malloc(16);
     captureCommand(program);
     assert.ok(heap.commandAllocationChanges.live[0] === futurePrefix, 'Redo must restore the allocation prefix');
-    assert.ok(original());
 }
+assert.ok(original());
 
-// Keep the common Map prefix, including after changing an original block
-// between captures. A later suffix can use the same address at a new size.
-{
-    const table=heap.live, extra=heap.malloc(16), added=heap.live.get(extra);
-    const appended=captureCommand(program);
-    assert.ok(originalSnapshot[0].length && heap.commandAllocationChanges.live[0] === originalSnapshot[0]);
-    heap.realloc(extra,8);
-    const resized=captureCommand(program);
-    heap.realloc(addr,blockSize-8);
-    heap.malloc(16);
-    for(const [restore,size] of [[appended,16],[resized,8],[original,0],[resized,8],[original,0]]){
-        assert.ok(restore());
-        assert.ok(heap.live===table, 'Shared prefix must survive suffix replacement');
-        assert.equal(originalBlock.size,blockSize);
-        assert.deepEqual([...table.keys()],size?[...originalOrder,extra]:originalOrder);
-        if(size){
-            assert.equal(table.get(extra),added);
-            assert.equal(added.size,size);
-        }
-    }
-}
+heap.malloc(16);
+captureCommand(program);
+assert.ok(originalSnapshot[0].length && heap.commandAllocationChanges.live[0] === originalSnapshot[0]);
+assert.ok(original());
+assert.deepEqual([...heap.live.keys()],originalOrder);
 
 // A restored rule must match its own expression even if another rule reused its address.
 const setRule = (pattern, action) => writeOptions(env, {...record.game.parts.global.gameplayFlags,
@@ -946,7 +826,7 @@ assert.deepEqual(matching(), [2, 0]);
 for (const offMap of [0n,1n]) {
     const {program: original}=launch(()=>32);
     restoreLivesnap(original,validateLivesnap(record),record);
-    const source=original.environment, mon=source.globals.svl.level.monlist;
+    const source=original.environment, mon=gameGlobals(source)('svl').level.monlist;
     mon.mstate|=offMap;
     source.resolve('m_into_limbo')(mon.address);
     const snapshot=exportLivesnap(original,record.config), g=snapshot.game.parts.global;
@@ -971,7 +851,7 @@ for (const offMap of [0n,1n]) {
     restoreLivesnap(copy,validateLivesnap(snapshot),snapshot);
     assert.notEqual(copy.environment.globals.gm,source.globals.gm);
     assert.notEqual(copy.environment.globals.u,source.globals.u);
-    assert.equal(copy.environment.globals.gm.migrating_mons.mstate,12n|offMap);
+    assert.equal(gameGlobals(copy.environment)('gm').migrating_mons.mstate,12n|offMap);
     assert.deepEqual(exportLivesnap(copy,record.config),snapshot);
     for(const game of [original,copy]) game.environment.resolve('losedogs')();
     const arrived=exportLivesnap(original,record.config);
@@ -1037,7 +917,7 @@ for (const offMap of [0n,1n]) {
     const saved = structuredClone(record), {program: game} = launch(()=>32);
     saved.game.parts.presentation.displayOptions.statusConditions = ['busy','paralyzed','unconscious'];
     restoreLivesnap(game,validateLivesnap(saved),saved);
-    const runtime = game.environment, G = runtime.globals, restore = captureCommand(game);
+    const runtime = game.environment, G = gameGlobals(runtime), restore = captureCommand(game);
     const status = runtime.requireGlobal('nomux_buf') + 23*80*4;
     let address;
     for (const [group, field, reason, label] of [
@@ -1052,8 +932,8 @@ for (const offMap of [0n,1n]) {
         const at = runtime.memory.cstring(reason);
         address ??= at;
         assert.equal(at, address);
-        G.gm.multi = -4;
-        G[group][field] = at;
+        G('gm').multi = -4;
+        G(group)[field] = at;
         runtime.resolve('bot')();
         const row = Array.from({length:80}, (_,i)=>String.fromCharCode(runtime.memory.HEAPU8[status+4*i])).join('');
         assert.ok(row.includes(label), row);

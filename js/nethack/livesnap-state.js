@@ -1,3 +1,4 @@
+import { createNativeRecordViews } from "./native/record-views.js";
 import schema from '../../phase2/state/livesnap.schema.json' with { type: 'json' };
 import ruleset from '../../phase2/state/nethack-5.0.0.json' with { type: 'json' };
 import { isaac64_init } from '../isaac64.js';
@@ -39,16 +40,6 @@ export function refId(ref) {
     return path?.slice(path.lastIndexOf('/') + 1);
 }
 
-// A floor pile lists the top first. Punishment display order starts at the bottom.
-export function punishmentOrder({ball,chain}, piles) {
-    if (!ball || !chain) return;
-    const a=refId(ball), b=refId(chain);
-    for (const {objects=[]} of piles ?? []) {
-        const i=objects.indexOf(a), j=objects.indexOf(b);
-        if (i>=0 && j>=0) return i<j ? ['chain','ball'] : ['ball','chain'];
-    }
-}
-
 export function entityLink(group, id, part = '') {
     return {$ref: part + '#/entities/' + group + '/' + id};
 }
@@ -74,8 +65,8 @@ export function roomIndex(id, count, label) {
     return i;
 }
 
-export function invalid(reason, kind='Invalid') {
-    throw TypeError(kind + ' Livesnap ' + reason);
+export function invalid(reason) {
+    throw TypeError('Invalid Livesnap ' + reason);
 }
 
 export function invalidState(reason) {
@@ -94,23 +85,13 @@ export function sameJson(a, b) {
 // The version-1 schema also supplies choices whose order matches native indices.
 export const defs = schema.$defs;
 export const engravingTypes = defs.engravingContext.properties.type.enum;
-export { ruleset };
+export { ruleset, createNativeRecordViews as recordViews };
 export { snap } from './livesnap-extensions.js';
 export const enums = ruleset.enums;
 // Terrain, dungeon and transition masks use zero followed by one bit per choice.
 const masks = (...keys) => keys.map((key,i) => ({key, cValue:i ? 2 ** (i-1) : 0}));
-// These wire enums either lack native codes or include states absent in NetHack.
-const indexed = (...keys) => keys.map((key,cIndex) => ({key,cIndex}));
 const enumTables = Object.fromEntries(Object.entries({
     ...enums,
-    // Character selection uses the index, while gameplay uses the signed alignment value.
-    startAlignment: enums.alignment.map(({key,cIndex}) => ({key,cIndex})),
-    speed: indexed('normal','slowed','fast'),
-    lossReason: indexed('none','other','dropped','stolen','destroyed'),
-    hands: indexed('right-handed','left-handed'),
-    human: indexed('male','female'),
-    hunger: indexed(...defs.hungerState.properties.category.enum),
-    heroTrap: indexed(...defs.heroTrapState.properties.kind.enum),
     alignmentMask: masks('unaligned','chaotic','neutral','lawful'),
     arrivalMask: masks('ordinary','stairs','falling','portal'),
     doorMask: masks('doorway','broken','open','closed','locked')
@@ -200,9 +181,8 @@ export function enumKey(group, index) {
 
 export function enumIndex(group, key) {
     const row = enumTables[group].byKey.get(key);
-    const code = row?.cValue ?? row?.cIndex;
-    if (code == null) throw Error(`Unknown ${group} key ${key}`);
-    return code;
+    if (!row) throw Error(`Unknown ${group} key ${key}`);
+    return row.cValue ?? row.cIndex;
 }
 
 function encodeStream(ctx) {
@@ -310,12 +290,6 @@ export function transferSlots(writing, slots, row, key, encode, decode, terminat
     }
 }
 
-export function readList(node, next='next') {
-    const list = [];
-    for (;node;node=node[next]) list.push(node);
-    return list;
-}
-
 // Wire order starts at the head. Allocate tail first to preserve native list order.
 export function writeList(views, type, rows, fill, link='next') {
     let head=0;
@@ -328,13 +302,7 @@ export function writeList(views, type, rows, fill, link='next') {
     return head;
 }
 
-// Native lists and wire arrays both start at the head. Use the wire index
-// even on reverse allocation so byte overrides stay attached to their row.
-export function transferList(env,writing,owner,field,type,rows,key,transfer,link='next'){
-    if(writing)owner[field]=writeList(env.views,type,rows[key],transfer,link);
-    else for(let p=owner[field];p;p=p[link]){
-        const entries=rows[key]??=[], row={};
-        transfer(p,row,entries.length);
-        entries.push(row);
-    }
+// Explicit record types remain available to low-level callers.
+export function gameGlobals(env) {
+    return (name, type) => type ? env.views.record(type, env.requireGlobal(name)) : env.globals[name];
 }

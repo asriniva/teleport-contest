@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { importLivesnap } from '../phase2-adapter.mjs';
-import { enumIndex } from '../js/nethack/livesnap-state.js';
+import { enumIndex, gameGlobals } from '../js/nethack/livesnap-state.js';
 import { phase2RecordingProfile } from '../js/recording-profile.js';
 import { prepareRecorderLaunch, recorderKey } from '../js/standalone-recorder-adapter.js';
 import { DEFAULT_RECORDING_EPOCH } from '../js/wasm-replay-support.js';
@@ -19,20 +19,20 @@ const {program,name} = launch(() => {
     return recorderKey(keys.charCodeAt(index++));
 });
 assert.throws(() => program.run(['-u',name],{programName:'nethack'}),err => err === exhausted);
-const env = program.environment, G = env.globals;
+const env = program.environment, G = gameGlobals(env);
 const deadlines = [];
-for (let m = G.svl.level.monlist; m; m = m.nmon) {
+for (let m = G('svl').level.monlist; m; m = m.nmon) {
     if (m.mextra?.edog) deadlines.push(m.mextra.edog.hungrytime);
 }
 assert.deepEqual(deadlines,[1000n]);
 
 // Call the same helper used when a monster's projectile enters the hero's square.
 // Pinned C draws once for an awake hero, even if another effect prevents movement.
-const u = G.u, dagger = enumIndex('object','dagger');
+const u = G('u','struct you'), dagger = enumIndex('object','dagger');
 const rolls = () => new TextDecoder().decode(env.filesystem.readFile('/rng.log')).split('\n')
     .filter(line => line.includes('u_catch_thrown_obj')).length;
 for (const [multi,sleep,hunger,expected] of [[-3,1n,1,0],[-3,0n,5,0],[-3,0n,1,1],[0,0n,1,1]]) {
-    G.gm.multi = multi;
+    G('gm').multi = multi;
     u.usleep = sleep;
     u.uhs = hunger;
     const object = env.resolve('mksobj')(dagger,0,0), before = rolls();

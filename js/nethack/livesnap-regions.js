@@ -41,39 +41,27 @@ export function readRegions(env, entities, ordering, inactive) {
     }
 }
 
-// A nonempty table must have backing storage even when it has no live entries.
-function reserve(env, count, size) {
-    return count && (env.memory.calloc(count,size) || invalidState('region allocation'));
-}
-
-export function writeRegions(env, level, cache) {
+export function writeRegions(env, level) {
     const r = env.enableRegion().context, ids = level.ordering.regions ?? [];
-    const count = ids.length, regions = level.entities.regions ?? {};
-    const capacity = level.regionAllocationCapacity ?? count;
-    if (capacity < count || capacity > 0x7fffffff || count !== Object.keys(regions).length)
+    const capacity = level.regionAllocationCapacity ?? ids.length;
+    if (capacity < ids.length || capacity > 0x7fffffff || ids.length !== Object.keys(level.entities.regions ?? {}).length)
         invalidState('region table');
-    // savelev writes only live entries. Compact the inactive image and its
-    // temporary native tables together, leaving the supplied record alone.
-    if (cache) {
-        cache.regionAllocationCapacity = count;
-        if (count) cache.entities = {...level.entities, regions:{}};
-    }
-    r.gm.max_regions = cache ? count : capacity;
-    r.gr.regions = reserve(env, r.gm.max_regions, r.pointerSize);
-    r.svn.n_regions = count;
+    r.gm.max_regions = capacity;
+    r.gr.regions = capacity ? env.memory.calloc(capacity, r.pointerSize) : 0;
+    r.svn.n_regions = ids.length;
     const deferred = [];
     for (const [i,id] of ids.entries()) {
-        const row = regions[id], rects = row?.rectangles;
+        const row = level.entities.regions[id], rects = row?.rectangles;
         if (id !== 'region:' + (i+1) || row?.id !== id ||
             row.displaySymbol !== cloudSymbol(row.damage) || row.damage > 0x7fffffff ||
             rects.length > 0x7fff)
             invalidState('gas cloud');
         const n = rects.length, roster = row.monstersInside ?? [];
-        const slots = row.monsterRosterCapacity ?? roster.length;
-        if (slots < roster.length || slots > 0x7fff)
+        const rosterCapacity = row.monsterRosterCapacity ?? roster.length;
+        if (rosterCapacity < roster.length || rosterCapacity > 0x7fff)
             invalidState('region roster capacity');
-        const address = reserve(env,n,r.rectSize);
-        const rectangles = r.rectArray(address);
+        const address = env.memory.calloc(n, r.rectSize);
+        const rectangles = r.rectArray(address, n);
         rects.forEach((q,j)=>rect(rectangles[j],'',q,'gas cloud coordinate'));
         const cloud = r.region(env.invoke('create_region', address,n));
         env.services.free(address);
@@ -94,9 +82,8 @@ export function writeRegions(env, level, cache) {
         cloud.expire_f = r.EXPIRE_GAS_CLOUD;
         cloud.player_flags = (row.heroInside ? r.REG_HERO_INSIDE : 0) | (row.blamedOnHero ? 0 : r.REG_NOT_HEROS);
         cloud.n_monst = roster.length;
-        cloud.max_monst = cache ? roster.length : slots;
-        if (cache) cache.entities.regions[id] = {...row, monsterRosterCapacity:roster.length};
-        cloud.monsters = reserve(env,cloud.max_monst,r.unsignedSize);
+        cloud.max_monst = rosterCapacity;
+        if (cloud.max_monst) cloud.monsters = env.memory.calloc(cloud.max_monst, r.unsignedSize);
         for (const [j,mon] of roster.entries()) cloud.monsters[j] = monsterNumber(mon);
         cloud.arg.a_int = row.damage;
         if (row.extensions?.[snap.pendingCloud]) deferred.push(cloud);
@@ -114,10 +101,10 @@ const corners = ['x1','y1','x2','y2'];
 export function transferPendingRegions(env,G,saved) {
     const regions=saved?.regions ?? [], count=saved?regions.length:G.gn.num_lregions;
     if (!count) return;
-    const size=env.ctypes.size('lev_region');
-    const base=saved?reserve(env,count,size):Number(G.gl.lregions);
+    const size=env.ctypes.size('lev_region'), views=env.views;
+    const base=saved?env.memory.calloc(count,size):Number(G.gl.lregions);
     for (let i=0;i<count;i++) {
-        const p=env.views.record('lev_region',base+i*size);
+        const p=views.record('lev_region',base+i*size);
         if (saved) {
             const row=regions[i];
             p.rtype=pendingRegionTypes.indexOf(row.type);

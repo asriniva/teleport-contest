@@ -1,5 +1,15 @@
 ## Active Phase II profile and validation
 
+### Restore the 29cacae6 submission for a controlled regrade
+
+All files except this register match 29cacae6. This reverses the 75 subsequent workspace commits through 701d3051 in the submitted tree. The exact changes in js/c-runtime, js/libraries, js/nethack, src/ported, phase2-adapter.mjs, runtime metadata and scripts are recorded below under withdrawn changes. This restores the earlier Undo replay, checkpoint and callback handling, LiveSnap import and export, extension loading, game bindings and tests together. Later fixes including options file replay, additional malformed save checks and prompt retries are withdrawn too. No new C patches, dependency changes or changes to the judge. Earlier recorder evidence uses the inherited contest-patched Darwin build f08b2abe3, distinct from pristine 16ff591.
+
+Correctness fell from 92.91 at 29cacae6 (50/64 Undo and 144/161 LiveSnap) to 91.30 at b4f24c39 (42 and 144) and 81.6176 at 09526dd1 (31 and 140). The latter is the latest published row checked, 23 commits behind 701d3051. No case diagnostics identify the cause. This control costs 11,460 weighted bytes compared with 701d3051, reaching 715,906 against 87baf07 or 38.89475 delta points. Recovery on private cases is unverified.
+
+All four worked segments passed on the restored tree. Separate Darwin Node 25.6 runs with 768 MiB old space used a scratch copy of the travel benchmark from 701d3051 with empty storage reads and discarded writes. After 250 redraws at history limit 250, each game passed 24 distinct level trips with six-command Undo, Redo, Undo, divergent replay and full export comparisons accounting for conduct. Base peaked at 1,002 MiB in 22.38 seconds and Quendor at 1,004 MiB in 24.08 seconds. A separate Quendor probe reached 1,023 MiB. The unsubmitted allocation optimization reached 1,031 MiB and is excluded. These host measurements leave little margin for the Linux judge's 1 GiB process-tree limit. Docker was unresponsive. No new C comparison or full equivalence claim for this regrade.
+
+## Withdrawn changes after 29cacae6 through 701d3051
+
 ### Index moving map squares and reuse LiveSnap exclusion writes
 
 In this workspace js/nethack/extension-permute.js uses the rectangle overlap check to index each covered square by its source. Entity movement and animation clearing consult that index, with only drawn images participating in the clearing pass. Open-ground membership uses a set. The code shares shifted square enumeration for rooms, arrivals and exclusion zones, sorts each zone by destination row and column, and rebuilds its horizontal runs with the LiveSnap list writer. Validation now uses the shared closed-record check, coordinate bounds and distinctness helper. An array carrying x, y, width and height used to pass as a rectangle. It now throws before accessing the map. No changes to game data, C builds, launch options, checkpoint formats or dependencies.
@@ -747,6 +757,8 @@ In this workspace js/nethack/livesnap-validation.js checks signed coordxy range 
 The validator now checks positive 32-bit object and monster directory IDs while indexing entries by ID for duplicate detection. After indexing all parts, it resolves empty extras and absent region monsters against that index. Embedded remnants remain outside the directory, including monster:0. Validation can reject bad identities earlier. docs/runtime-environment/runtime-metadata-inventory.json tracks the moved schema compiler declaration. scripts/test-phase2-livesnap.mjs covers both overflow directions, signed limits across redraw, Undo and Redo, both document orders for extras and invalid owners.
 
 The first LiveSnap run caught a changed error for inconsistent object identities. The original object and monster identity diagnostic was restored. The full LiveSnap rerun, Undo, Undo options, command retry, metadata and all four worked segments passed. Four 250-move rounds after 1,000 redraws on Base and Quendor matched 29cacae6 observation hash prefixes. Eight traces from the inherited contest-patched Darwin recorder at f08b2abe3, distinct from pristine 16ff591, matched 1,627 observations with 40 fresh imports and repeated 31-command Undo and Redo checks. A separate save and restore matched 99 observations, 3,964 RNG calls and 15 animation frames. Full equivalence remains unverified. The public score last checked was 84.3672 at 051013f2, down from 92.9062 at 300a7dca. No private score gain is established. Weighted delta against 87baf07 fell from 715,906 to 715,741 bytes.
+
+## Restored implementation history at 29cacae6
 
 ### Snapshot extension sources before loading the first module
 

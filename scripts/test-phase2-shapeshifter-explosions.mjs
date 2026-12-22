@@ -6,11 +6,10 @@ import {readHistory} from '../js/nethack/livesnap-presentation.js';
 import {importLivesnap} from '../phase2-adapter.mjs';
 import {captureCommand} from '../js/nethack/command-checkpoint.js';
 import {exportLivesnap} from '../js/nethack/livesnap-export.js';
-import { decodeFrame } from '../js/phase2-observation.js';
-import { canonicalRng } from './phase2-recorder-rng.mjs';
+import {canonicalRng,decodeFrame} from '../js/phase2-observation.js';
 import {phase2RecordingProfile} from '../js/recording-profile.js';
 import {prepareRecorderLaunch,recorderKey} from '../js/standalone-recorder-adapter.js';
-import {enumIndex} from '../js/nethack/livesnap-state.js';
+import {enumIndex,gameGlobals} from '../js/nethack/livesnap-state.js';
 import {createNativeRecordViews} from '../js/nethack/native/record-views.js';
 import layouts from '../js/wasm/tu-layouts.json' with {type:'json'};
 
@@ -36,7 +35,7 @@ for(const [shifter,hallu,expected] of [
     });
     assert.throws(()=>program.run(['-u',name],{programName:'nethack'}),e=>e===prompt);
     exploding=true;
-    const env=program.environment,G=env.globals,V=createNativeRecordViews(env),u=G.u;
+    const env=program.environment,G=gameGlobals(env),V=createNativeRecordViews(env),u=G('u','struct you');
     const rng=()=>new TextDecoder().decode(env.filesystem.readFile('/rng.log')),start=rng().length;
     const species=env.requireGlobal('mons')+enumIndex('monster','flaming sphere')*env.ctypes.size('struct permonst');
     const ptr=env.resolve('makemon')(species,u.ux,u.uy,layouts.makemon.MM_NOMSG|layouts.makemon.MM_ADJACENTOK);
@@ -51,7 +50,7 @@ for(const [shifter,hallu,expected] of [
     const fatal=new Error('death reached');
     let cause;
     if(lethal)env.enableExplode(layouts).services.done=()=>{
-        const killer=G.svk.killer;
+        const killer=G('svk').killer;
         cause=[killer.format,env.memory.readString(killer.name.address)];
         throw fatal;
     };
@@ -84,7 +83,7 @@ console.log('Shapeshifter and ordinary explosions match pinned C messages, RNG a
         return recorderKey(32);
     });
     assert.throws(()=>program.run(['-u',name],{programName:'nethack'}),e=>e===boundary);
-    const env=program.environment,G=env.globals,u=G.u;
+    const env=program.environment,G=gameGlobals(env),u=G('u','struct you');
     const species=env.requireGlobal('mons')+enumIndex('monster','newt')*env.ctypes.size('struct permonst');
     const kill=how=>{
         const newt=env.resolve('makemon')(species,u.ux,u.uy,layouts.makemon.MM_NOMSG|layouts.makemon.MM_ADJACENTOK);
@@ -100,11 +99,11 @@ console.log('Shapeshifter and ordinary explosions match pinned C messages, RNG a
     const ordinary=exportLivesnap(program,config);
     assert.equal(ordinary.game.parts.global.commandContext.lastMonsterCorpseDestroyed,undefined);
     assert.ok(restore());
-    assert.equal(G.gd.disintegested,1);
+    assert.equal(G('gd').disintegested,1);
     for(const [snapshot,verb] of [[save,'reconstitutes'],[ordinary,'transforms']]){
         const loaded=launch(()=>32).program;
         restoreLivesnap(loaded,validateLivesnap(snapshot),snapshot);
-        const env=loaded.environment,u=env.globals.u;
+        const env=loaded.environment,u=gameGlobals(env)('u','struct you');
         const species=env.requireGlobal('mons')+enumIndex('monster','vampire bat')*env.ctypes.size('struct permonst');
         const bat=env.resolve('makemon')(species,u.ux,u.uy,layouts.makemon.MM_NOMSG|layouts.makemon.MM_ADJACENTOK);
         assert.ok(bat);
@@ -120,9 +119,9 @@ console.log('Verified corpse destruction after digestion, ordinary death, privat
 {
     const {program}=launch(()=>32);
     restoreLivesnap(program,validateLivesnap(base),base);
-    const env=program.environment,G=env.globals,u=G.u,V=createNativeRecordViews(env);
+    const env=program.environment,G=gameGlobals(env),u=G('u','struct you'),V=createNativeRecordViews(env);
     u.uhitinc=100;
-    env.resolve('setnotworn')(Number(G.gu.uarms));
+    env.resolve('setnotworn')(Number(G('gu').uarms));
     const axe=env.resolve('mksobj')(enumIndex('object','battle-axe'),0,0);
     env.resolve('artifact_exists')(axe,env.services.literal('Cleaver'),1,0);
     env.resolve('setuwep')(env.resolve('addinv')(axe));

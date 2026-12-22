@@ -5,6 +5,7 @@ import {createSession,importLivesnap} from '../phase2-adapter.mjs';
 import {captureCommand} from '../js/nethack/command-checkpoint.js';
 import {restoreLivesnap, validateLivesnap} from '../js/nethack/livesnap-import.js';
 import {readOptions, writeOptions, undoKeyBindings} from '../js/nethack/livesnap-options.js';
+import {gameGlobals} from '../js/nethack/livesnap-state.js';
 import {phase2RecordingProfile} from '../js/recording-profile.js';
 import {prepareRecorderLaunch} from '../js/standalone-recorder-adapter.js';
 import {DEFAULT_RECORDING_EPOCH} from '../js/wasm-replay-support.js';
@@ -21,7 +22,7 @@ restoreLivesnap(program,validateLivesnap(record),record);
 const env=program.environment, options=()=>readOptions(env);
 assert.deepEqual(options().commandBindings,[alternate]);
 assert.deepEqual(options().commandAutocompletions,[{command:'version'}]);
-assert.equal(env.globals.gc.Cmd.spkeys[1],120);
+assert.equal(gameGlobals(env)('gc').Cmd.spkeys[1],120);
 assert.equal(env.resolve('map_menu_cmd')(126),62);
 const old=captureCommand(program), bind=(key,command)=>env.resolve('bind_key')(key,env.services.literal(command),1);
 // A layout can change which key owns a backup without changing the command pointer.
@@ -59,22 +60,6 @@ for(const command of ['search','toggle(showexp)']){
     assert.throws(()=>undoKeyBindings(env,saved),/changed command binding/);
     assert.ok(old());
 }
-// Two identical aliases can belong to different layouts even when the visible commands match.
-for(const [key,partner,pad,mode] of [['M-1',183,1,2],['M-y',250,0,1]]){
-    writeOptions(env,{...flags,directionKeyLayout:'vi',commandBindings:[binding(key,'search')]});
-    const layout=(num_pad,num_pad_mode)=>{
-        Object.assign(env.globals.iflags,{num_pad,num_pad_mode});
-        env.resolve('reset_commands')(0);
-    };
-    layout(pad,mode);
-    bind(partner,'search');
-    layout(0,0);
-    const extensions={}, saved=readOptions(env,extensions), history=new Map(env.commandBindingChanges);
-    assert.ok(old());
-    writeOptions(env,saved,extensions);
-    assert.deepEqual(env.commandBindingChanges,history);
-    assert.ok(old());
-}
 // Only the two monster lists have a sorting menu.
 for(const [n,key] of ['inventory','attributes','vanquished','genocided','conduct','overview'].entries()){
     for(const [code,policy] of [['?','prompt choose order'],['#','always choose order']]){
@@ -84,7 +69,7 @@ for(const [n,key] of ['inventory','attributes','vanquished','genocided','conduct
             assert.equal(options().disclosurePolicy[key],policy);
         }else{
             assert.throws(()=>writeOptions(env,input),/Invalid Livesnap disclosure policy/);
-            env.globals.flags.end_disclose[n]=code.charCodeAt(0);
+            gameGlobals(env)('flags','struct flag').end_disclose[n]=code.charCodeAt(0);
             assert.throws(options,/Invalid Livesnap disclosure policy/);
         }
         assert.ok(old());
@@ -129,22 +114,6 @@ const lone={};
 readOptions(env,lone);
 assert.deepEqual(lone['org.nethack.binding-order'],{missing:[126]});
 assert.ok(old());
-// Missing and literal "(null)" parameters can coexist. Check both native slots
-// and the order of movement backups after a layout change.
-for (const [pad,mode] of [[0,0],[0,1],[1,0],[1,1],[1,2],[1,3]]) {
-    bind(126,'toggle()');
-    bind(33,'toggle((null))');
-    bind(121,'search');
-    bind(55,'nothing');
-    Object.assign(env.globals.iflags,{num_pad:pad,num_pad_mode:mode});
-    env.resolve('reset_commands')(0);
-    const extensions={}, saved=readOptions(env,extensions), state=undoKeyBindings(env);
-    assert.deepEqual(extensions['org.nethack.binding-order'].missing,[126]);
-    assert.ok(old());
-    writeOptions(env,saved,extensions);
-    undoKeyBindings(env,state);
-    assert.ok(old());
-}
 bind(254,'nothing');
 assert.deepEqual(options().commandBindings,[alternate]);
 bind(254,'inventory');
@@ -212,23 +181,6 @@ writeOptions(env,{...keypad,commandBindings:[binding('h','toggle(time)')]});
 writeOptions(env,flags);
 writeOptions(env,{...keypad,commandBindings:[]});
 assert.throws(options,/toggle has lost its parameter/);
-// Internal commands participate in AUTOCOMPLETE even though BIND rejects them.
-{
-    const internal=['clicklook','mouseaction','altadjust','altdip','altbuy','alttakeoff','altunwield'];
-    const {session}=await createSession({...record.config,nethackrc:record.config.nethackrc
-        +'AUTOCOMPLETE='+internal.join(',')+',!version,undo,redo\n'});
-    let copy;
-    try {
-        session.step(' ');
-        const saved=await session.exportLivesnap();
-        const entries=saved.game.parts.global.gameplayFlags.commandAutocompletions;
-        assert.deepEqual(entries,[bindingAutocomplete('inventory'),{command:'version'},...internal.map(bindingAutocomplete)]);
-        function bindingAutocomplete(command){return {command,enabled:true};}
-        ({session:copy}=await importLivesnap(saved));
-        assert.deepEqual(await copy.exportLivesnap(),saved);
-        for(const key of 's\x1a#redo\n#cl\x1b\x1b')assert.deepEqual(copy.step(key),session.step(key));
-    } finally {session.close();copy?.close();}
-}
 const bindPrompt='BIND=~:#,#:nothing\n', viReset='OPTIONS=number_pad:0\n';
 for(const [rc,keys,promptChar] of [[bindPrompt,' Obb\x1b','~'],[bindPrompt+viReset,' ','~'],[viReset+bindPrompt,' ','#']]){
     const alias=await createSession({...record.config,nethackrc:record.config.nethackrc+rc});

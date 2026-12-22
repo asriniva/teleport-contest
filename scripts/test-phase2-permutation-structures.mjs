@@ -1,6 +1,5 @@
-import {importLivesnap} from '../phase2-adapter.mjs';
 import {permuteRectangles} from '../js/nethack/extension-permute.js';
-import {enumIndex} from '../js/nethack/livesnap-state.js';
+import {gameGlobals, enumIndex} from '../js/nethack/livesnap-state.js';
 import {decodeFrame} from '../js/phase2-observation.js';
 import {setMapDescription} from '../js/nethack/map-descriptions.js';
 import assert from 'node:assert/strict';
@@ -30,7 +29,6 @@ for (const [kind,reason] of [['boulder','split_trap'],['pits','split_pit'],['wor
     }
     const descriptions = 'ai.mazesofmenace.phase2.map-descriptions.v1';
     if (kind === 'boulder') {
-        level.exclusions.unshift({type:'monster generation',rectangle:{lowX:18,highX:22,lowY:4,highY:5}});
         add(20,'rolling boulder trap',{launchPosition:[19,5],secondaryLaunchPosition:[21,5]});
         const rows = level.extensions[descriptions].descriptions;
         for (const [x,color] of [[19,'red'],[36,'RED']])
@@ -71,7 +69,7 @@ for (const [kind,reason] of [['boulder','split_trap'],['pits','split_pit'],['wor
     const frames = program.terminal.frames.length;
     if (kind === 'boulder') {
         assert.throws(()=>permuteRectangles(env,[rect(19,3),rect(36,3)],[,1]),/Invalid rectangle permutation/);
-        for (const malformed of [Object.assign([],rect(19,1)), {'height width':1,x:19,y:5}, {height:1,'width x':1,y:5}])
+        for (const malformed of [{'height width':1,x:19,y:5}, {height:1,'width x':1,y:5}])
             assert.throws(()=>permuteRectangles(env,[malformed],[1]),TypeError);
         for (const options of [false,1,[],{animationWeights:null},{animationWeights:0},{animationWeights:Array(1)},
                                {animationStep:null},{animationStep:1,animationWeights:[1]}])
@@ -85,16 +83,11 @@ for (const [kind,reason] of [['boulder','split_trap'],['pits','split_pit'],['wor
     const moved = exportLivesnap(program,config).game.parts['level:72'];
     const traps = moved.entities.traps;
     if (kind === 'boulder') {
-        const zone=(lowX,highX,y)=>({type:'monster generation',rectangle:{lowX,highX,lowY:y,highY:y}});
-        assert.deepEqual(moved.exclusions,[
-            zone(18,22,4),zone(18,18,5),zone(22,22,5),zone(36,38,5),
-            ...fixture.game.parts['level:72'].exclusions
-        ]);
         const panels = moved.extensions[descriptions].descriptions.filter(row => row.text === 'a stone panel');
         assert.deepEqual(panels.map(row => [row.position,row.color]), [[[19,5],'RED'],[[36,5],'red']]);
         assert.deepEqual(traps['trap:37:5'].launchPosition,[36,5]);
         assert.deepEqual(traps['trap:37:5'].secondaryLaunchPosition,[38,5]);
-        const tiles=env.globals.svl.level.locations;
+        const tiles=gameGlobals(env)('svl').level.locations;
         for(const [x,terrain] of [[10,'vertical wall'],[14,'stone']]){
             const tile=tiles[x][5];
             tile.typ=enumIndex('terrain',terrain);
@@ -142,7 +135,7 @@ console.log('Rectangle permutations preserve boulder paths, linked pits, worm se
     env.extensions = createExtensionCatalogue(config.jsModules);
     env.prepareExtensions = () => env.extensions.install(modules,env);
     restoreLivesnap(program,validateLivesnap(save),save);
-    const G=env.globals, tiles=G.svl.level.locations, hero=G.u;
+    const G=gameGlobals(env), tiles=G('svl').level.locations, hero=G('u','struct you');
     for(const x of [10,14]){
         const tile=tiles[x][5];
         tile.typ=enumIndex('terrain','room');
@@ -164,39 +157,4 @@ console.log('Rectangle permutations preserve boulder paths, linked pits, worm se
     const slide=program.terminal.frames.filter(f=>f.animation);
     assert.equal(slide.length,1);
     assert.equal(decodeFrame(slide[0]).cells[6][9].ch,'$');
-}
-
-// Slide four images through a complete cycle. Replaying an undone slide
-// must reproduce its frames, while navigating to it must emit none.
-{
-    const saved=structuredClone(fixture), mod=saved.config.jsModules[0];
-    mod.files[mod.entry]=mod.files[mod.entry].replace('export function install(api) {', `export function install(api) {
-        api.on('cmd_before',async cmd=>{
-            if(cmd!=='search')return;
-            const slots=[19,27,35,43].map(x=>({x,y:5,width:3,height:2}));
-            const result=await api.map.permuteRectangles(slots,[2,3,4,1],{animationWeights:[1,2,3,2,1]});
-            if(!result.ok)throw Error(result.reason);
-            return true;
-        });`);
-    const {session}=await importLivesnap(saved);
-    try{
-        for(let i=0;i<4;i++){
-            const copy=await importLivesnap(await session.exportLivesnap());
-            try{
-                const slide=await session.step('s');
-                assert.equal(slide.animationFrames.length,5);
-                assert.deepEqual(slide,await copy.session.step('s'));
-                const after=await session.exportLivesnap();
-                assert.deepEqual(after,await copy.session.exportLivesnap());
-                let restored;
-                for(const key of '\x1a#redo\n')restored=await session.step(key);
-                assert.deepEqual(restored,{...slide,animationFrames:[],rng:[]});
-                assert.deepEqual(await session.exportLivesnap(),after);
-                await session.step('\x1a');
-                assert.deepEqual(await session.step('s'),slide);
-                after.game.parts.global.hero.conduct.reserved1++;
-                assert.deepEqual(await session.exportLivesnap(),after);
-            }finally{await copy.session.close();}
-        }
-    }finally{await session.close();}
 }

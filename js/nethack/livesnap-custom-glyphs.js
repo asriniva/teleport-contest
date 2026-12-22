@@ -36,15 +36,20 @@ function savedColor(rgb){
         :'#'+rgb.toString(16).padStart(6,'0');
 }
 
-// Import only needs to know whether startup changed the base set.
-function* changes(env,slot,state){
-    if(!state?.name)return;
+function changes(env,slot,state){
+    const changed=[];
+    if(!state?.name)return changed;
     for(const [number,values] of nativeValues(env,slot)){
         const base=state.base.get(number), rule={};
         if(values.codePoint && values.codePoint!==base?.codePoint)rule.codePoint=values.codePoint;
         if(values.color && values.color!==base?.color)rule.color=savedColor(values.color);
-        if(rule.codePoint || rule.color)yield [number,rule];
+        if(Object.keys(rule).length)changed.push([number,rule]);
     }
+    return changed.length?withGlyphNames(env,cache=>changed.map(([n,rule])=>{
+        const name=cache.entries[cache.byGlyph.get(n)]?.text;
+        if(!name)throw Error('Custom glyph has no name '+n);
+        return {symbolSet:state.name,glyph:name,...rule};
+    })):[];
 }
 
 function apply(env,slot,base,rules){
@@ -147,22 +152,15 @@ export function transferCustomGlyphs(env,display,writing){
     for(const [slot,field] of fields.entries()){
         const state=env.customGlyphPreferences?.[slot],p=gs.symset[slot].name;
         const name=p?env.memory.readString(p):null;
-        const current=changes(env,slot,name===state?.name?state:null);
+        const current=name && name===state?.name?changes(env,slot,state):[];
         if(!writing){
             const out=[...(state?.pending?.values()??[])].flat();
-            const active=[...current];
-            if(active.length)withGlyphNames(env,cache=>{
-                for(const [n,rule] of active){
-                    const glyph=cache.entries[cache.byGlyph.get(n)]?.text;
-                    if(!glyph)throw Error('Custom glyph has no name '+n);
-                    out.push({symbolSet:name,glyph,...rule});
-                }
-            });
+            out.push(...current);
             if(out.length)display[field]=out.sort((a,b)=>compare(a.symbolSet,b.symbolSet)||compare(a.glyph,b.glyph));
             continue;
         }
         const pending=parseSavedGroups(env,display[field],name);
-        if(!current.next().done){
+        if(current.length){
             // Remove startup overrides, including the Unicode or color half
             // of a combined entry, by asking the native loader for its base.
             replaceSlot(env,slot,{pending});

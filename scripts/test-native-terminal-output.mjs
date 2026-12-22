@@ -100,23 +100,6 @@ const oldColor=e.memory.HEAPU8[fg], oldAttr=e.memory.HEAPU8[attr];
 try {
  e.memory.view.setBigUint64(displaySlot,BigInt(display),true);
  const screen=tty.ttyDisplay;
- // Pre-increment returns the stored short, post-decrement the previous value.
- screen.curx=32767;
- const cursor=tty.fieldRef(screen,'curx');
- assert.equal(tty.bump(cursor,1,false,'short'),-32768);
- assert.equal(tty.bump(cursor,-1,true,'short'),-32768);
- assert.equal(screen.curx,32767);
- screen.curx=0;
- const win=e.memory.calloc(1,e.ctypes.size('struct WinDesc'));
- try {
-  const cw=tty.deref(win,'struct WinDesc');
-  cw.cury=(1n<<63n)-1n;
-  assert.equal(tty.bump(tty.fieldRef(cw,'cury'),1,false,'long'),-(1n<<63n));
-  const count=tty.reference(win,'int');
-  count.value=2147483647;
-  assert.equal(tty.bump(count,1,false,'int'),-2147483648);
-  checks+=5;
- } finally { e.memory.free(win); }
  screen.framecolor=8;
  const draw=(ch,flags,color=8)=>e.drawBasicGlyph(tty,screen,ch,color,flags,8,8);
  assert.equal(draw(32,2048),false);

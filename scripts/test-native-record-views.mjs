@@ -122,10 +122,7 @@ for (const [type,field] of [['struct objclass','oc_name_idx'],['struct objdescr'
     assert.notEqual(other.table(type,base,stride,3),table);
     assert.equal(native.table(type,base,stride,3,true).address,base);
     assert.equal(table.address,undefined);
-    // Flat views allocate no indexed accessors, even for short arrays.
-    assert.equal(Object.hasOwn(rows,1),false);
     assert.equal(rows['01'],table[1]);
-    assert.equal(Object.hasOwn(rows,1),false);
     rows[0][field]=16;
     rows[1]=rows[0];
     rows[0][field]=0;
