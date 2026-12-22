@@ -1121,6 +1121,14 @@ for (const [group, field, value] of [
     // remove_worm clears each wx, including the head helper, but leaves wy.
     const tail=detached.game.parts['level:1'].entities.worms[id];
     tail.segments=tail.segments.map(([,y])=>[0,y]);
+    // Detached body and head coordinates bypass floor occupancy checks.
+    for (const [slot,axis,value] of [[0,0,65536],[1,1,65537],[0,1,-65533],[1,0,-65536]]) {
+        const point=tail.segments[slot], previous=point[axis];
+        point[axis]=value;
+        await assert.rejects(importLivesnap(detached),/wormSegment outside native range/);
+        point[axis]=previous;
+    }
+    tail.segments.unshift([-32768,32767],[32767,-32768]);
     const restored=await importLivesnap(detached);
     try {
         for(const keys of ['', '\x12', '\x1a', '#redo\n']){

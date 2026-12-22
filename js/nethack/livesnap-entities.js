@@ -521,9 +521,8 @@ function monsterState(env, c, row, writing, chainKind='floor') {
 function* chain(head, link) {
     const seen = new Set();
     for (let node=head; node; node=link(node)) {
-        const address = Number(node);
-        if (seen.has(address)) throw Error('Cycle in native entity list');
-        seen.add(address);
+        if (seen.has(node.address)) throw Error('Cycle in native entity list');
+        seen.add(node.address);
         yield node;
     }
 }
@@ -623,12 +622,11 @@ export function readEntities(env, levelId, {stashFilter,levelOnly=!!stashFilter,
             (entities.monsters??={})[row.id]=row;
             if(row.wormState.kind==='level worm'){
                 const id=row.wormState.wormId,slot=mon.wormno;
-                const worm=env.withWormSegments(w=>{
-                    const segments=[];
-                    for(let p=w.wtails[slot];p;p=p.nseg)segments.push([p.wx,p.wy]);
-                    return {id,monster:entityLink('monsters',row.id),segments,nextGrowthMove:String(w.wgrowtime[slot])};
-                });
-                (entities.worms??={})[id]=worm;
+                (entities.worms??={})[id]=env.withWormSegments(w=>({
+                    id,monster:entityLink('monsters',row.id),
+                    segments:Array.from(chain(w.wtails[slot],p=>p.nseg),p=>[p.wx,p.wy]),
+                    nextGrowthMove:String(w.wgrowtime[slot])
+                }));
                 wormSlots[slot]=id;
             }
             if(mon.minvent)row.inventory=objects(mon.minvent,{kind:'monster-inventory',monster:entityLink('monsters',row.id)},entities);
@@ -713,9 +711,10 @@ export function writeEntities(env, saved, levelPart) {
         env.withWormSegments(w=>{
             if(w.wtails[slot])throw Error('Duplicate Livesnap worm slot');
             let last;
-            for(const [x,y] of row.segments){
+            for(const wormSegment of row.segments){
                 const p=w.newseg();
-                p.nseg=0;p.wx=x;p.wy=y;
+                p.nseg=0;
+                coord(true,p,{wormSegment},'wormSegment','wx','wy');
                 if(last)last.nseg=p;else w.wtails[slot]=p;
                 last=p;
             }
