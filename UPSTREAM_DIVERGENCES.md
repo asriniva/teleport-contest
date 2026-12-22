@@ -1,5 +1,15 @@
 ## Active Phase II profile and validation
 
+### Reuse the command checkpoint when dismissing the map tip
+
+The public results generated 2026-12-22 at 14:11 UTC grade 09526dd1 at 81.62 correctness and 39.00 delta. Compared with b4f24c39 at 91.30, Undo dropped from 42 to 31 of 64 and LiveSnap from 144 to 140 of 161. The totals do not identify the affected inputs or establish a score for this revision.
+
+In this workspace phase2-adapter.mjs uses the existing dismissal group when deciding whether to retry a prediction from the command checkpoint. The groups cover inventory, messages and the single-page Base menus that use Enter by default. The last group includes the bundled Lua map tip. Previously an unexpected Escape at that tip discarded the runtime even after the bounded Lua call had finished safely. A retry still requires a usable checkpoint at or before the read and checks the restored prompt against the recorded boundary. Missing checkpoints, arbitrary Lua changes and mismatched reads can still require replay. No changes to input recording, terminal settings, shadow capture, public saves, C sources, build, dependencies or defaults.
+
+scripts/test-phase2-undo-options.mjs now checks the More prompt, map tip, cursor cancellation, file identity and tip state through Undo and Redo. The options inode changed on 644317f3 and stayed in place with this revision. In two Darwin Node 25.6 runs of six teleport cancellations with Undo after 72 redraws, elapsed time fell from 2,638 and 2,826 ms to 183 and 204 ms. Observation and export digests matched through Redo and a new branch. These local timings include other test activity. In the 30-round Base branch probe the number of runtime starts, including both initial games, fell from nine to five.
+
+The Undo, options rollback, session and command retry suites passed along with the four worked segments. Base and Quendor matched 644317f3 on 770 observations and 256 exports. A separate 801-key comparison of map cursors and mixed menu responses with Undo, Redo and branching matched the earlier observation and save digests. Both 30-round branch probes matched control sessions. The inherited contest-patched Darwin C recorder f08b2abe3, distinct from pristine 16ff591, supplied eight fresh map tip and cursor recordings and 33 earlier traces. Across all 41 traces, 17,666 screen, cursor, ordered RNG and animation comparisons matched with 82 JS imports. Separate probes passed 1,520 navigation inputs and 28 fresh reloads with matching screens and exports.
+
 ### Keep prompt retries aligned after ignored More keys
 
 The public results generated 2026-12-22 at 14:11 UTC grade 09526dd1 at 81.62 correctness and 39.00 delta. Compared with b4f24c39 at 91.30, Undo dropped from 42 to 31 of 64 and LiveSnap from 144 to 140 of 161. The public results do not establish which inputs failed or how this change will score.

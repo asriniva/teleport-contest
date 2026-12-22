@@ -1142,7 +1142,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                         return observationAtBoundary();
                     }
                     const target = {...read, end:offset};
-                    if ((page || group === 'inventory' || wait.message || wait === decline) && retry?.offset <= offset && rewindCommand(retry, true)) {
+                    if ((page || group || wait === decline) && retry?.offset <= offset && rewindCommand(retry, true)) {
                         keys = keys.slice(0,offset) + key;
                         pendingSpaces.length = 0;
                         pendingPhase = undefined;

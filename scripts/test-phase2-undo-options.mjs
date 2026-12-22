@@ -85,7 +85,31 @@ async function checkPromptRetry() {
         assert.equal(play('#redo 3\n').phase, 'command');
     } finally { await session.close(); }
 }
+// The first teleport prompt shows the Lua map tip after the More message.
+// Escape through both and cancel the cursor without losing the command start.
+async function checkMapTip() {
+    const record = JSON.parse(readFileSync(new URL('../phase2/example/base.livesnap.json', import.meta.url)));
+    record.config.configfile_path = '/nethack/.nethackrc';
+    const {session, observation} = await importLivesnap(record);
+    const original = node;
+    try {
+        const line = key => session.step(key).screen.cells[0].map(c=>c.ch).join('');
+        assert.match(line('\x14'), /--More--/);
+        assert.match(line('\x1b'), /Tip: Farlooking/);
+        assert.match(line('\x1b'), /Move cursor/);
+        const end = session.step('\x1b');
+        assert.equal(end.phase, 'command');
+        assert.ok(node === original, 'map tip cancellation relaunched the game');
+        const after = await session.exportLivesnap();
+        assert.equal(after.game.parts.global.commandContext.tipsShown, '8');
+        assert.deepEqual(session.step('\x1a').screen, observation.screen);
+        assert.equal((await session.exportLivesnap()).game.parts.global.commandContext.tipsShown, '0');
+        for (const key of '#redo\n') session.step(key);
+        assert.deepEqual(await session.exportLivesnap(), after);
+    } finally { await session.close(); }
+}
 try {
+    await checkMapTip();
     await checkPromptRetry();
     for (const game of ['base', 'quendor']) {
         const record = JSON.parse(readFileSync(new URL(`../phase2/example/${game}.livesnap.json`, import.meta.url)));
