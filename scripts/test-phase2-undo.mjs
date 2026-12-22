@@ -94,6 +94,31 @@ function restored(observation, expected) {
     } finally { await session.close(); }
 }
 
+// The stronger of two identical colors must survive reload and history replay.
+{
+    const { session } = await start({
+        nethackrc: config.nethackrc + '\nOPTIONS=statushilites:4,hilite_status:gold/>10/red/>20/red/always/yellow\n'
+    });
+    let copy;
+    try {
+        const before = play(session, '\x17100 gold pieces\n \x1b');
+        const saved = await session.exportLivesnap();
+        const highlights = saved.game.parts.presentation.extensions['org.nethack.tty-status-highlights'];
+        assert.equal(highlights.fields[0].selected, 1);
+        copy = (await importLivesnap(saved)).session;
+        for (const game of [session, copy]) {
+            assert.deepEqual(await game.exportLivesnap(), saved);
+            const after = game.step('s');
+            restored(game.step(ctrlZ), before);
+            assert.deepEqual(await game.exportLivesnap(), saved);
+            restored(play(game, '#redo\n'), after);
+        }
+    } finally {
+        await session.close();
+        await copy?.close();
+    }
+}
+
 // A new rule takes effect on the next gold update, even with a prior color.
 for (const [edit, prior] of [['jab', 'default'], ['jn<110\nb', 'default'], ['gold/<110/red', 4]]) {
     const { session } = await start(prior === 4 ? {
