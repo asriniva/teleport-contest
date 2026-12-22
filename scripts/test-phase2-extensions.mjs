@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { buildExtensionImports, createExtensionCatalogue } from '../js/nethack/extensions.js';
 import { installExtensions } from '../js/nethack/extension-state.js';
-import { argumentCheck, callbackArguments, callbackPlayback, createCallbackHistory } from '../js/nethack/extension-callback-history.js';
+import { argumentCheck, canReplayEffect, callbackArguments, callbackPlayback, createCallbackHistory } from '../js/nethack/extension-callback-history.js';
 
 {
     const key = (name, args) => callbackArguments(args, argumentCheck(name));
@@ -12,6 +12,23 @@ import { argumentCheck, callbackArguments, callbackPlayback, createCallbackHisto
     assert.equal(key('objects_at', [0,NaN]), undefined);
     assert.equal(key('monster.create', [{id:'cat', peaceful:true}]), '[{"id":"cat","peaceful":true}]');
     assert.equal(key('monster.create', [{id:'cat', x:-0}]), undefined);
+    const plaque = {x:34, y:9, text:'silver marker', color:null, glyph:'!'};
+    const method = 'des.map_description';
+    assert.equal(key(method, [plaque]), JSON.stringify([plaque]));
+    assert.ok(canReplayEffect({name:'map_description'}));
+    assert.equal(canReplayEffect({name:'map_description', failed:true}), false);
+    assert.equal(canReplayEffect({name:'runtimeDes'}), false);
+    for (const bad of [undefined, -0, NaN, 2n, new Date(0), [,], {get text(){ throw Error('unexpected read'); }}])
+        assert.equal(key(method, [{...plaque, text:bad}]), undefined);
+    const markers = createCallbackHistory(), mark = {}, player = callbackPlayback();
+    markers.begin(mark, {});
+    markers.host('one', method, [plaque], undefined);
+    markers.end(mark);
+    player.start(mark);
+    assert.equal(player.consume('one', method, key(method, [plaque])), undefined);
+    player.finish();
+    player.start(mark);
+    assert.throws(() => player.consume('one', method, key(method, [{...plaque,x:35}])), /native replay/);
     const history = createCallbackHistory(), entry = {};
     history.begin(entry, {});
     history.host('one', 'objects_at', [0,4], []);
