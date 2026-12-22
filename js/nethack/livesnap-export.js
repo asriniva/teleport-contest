@@ -40,6 +40,7 @@ export function enableLevelCapture(env) {
             const {level,queues}=collectLevel(env,true);
             if(level.levelId!==id)throw Error('Departure ledger differs from active level');
             env.livesnapLevels.set(id,{level,queues});
+            return true;
         } catch(error) {
             // Capture must never interrupt a real level transition. Surface any
             // unsupported state when the caller asks to exchange the game.

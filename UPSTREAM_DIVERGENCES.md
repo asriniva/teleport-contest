@@ -1,5 +1,13 @@
 ## Active Phase II profile and validation
 
+### Match monster cleanup when leaving a level without taking a turn
+
+In this workspace js/nethack/livesnap-entities.js readEntities mirrors the pending purge in savelev_core and dmonsfree for departing levels. When purge_monsters is set, omit non-guards below one HP from both the captured roster and its records. Keep the active monster chain intact for ordinary exports and Undo. js/nethack/livesnap-export.js reports successful departure capture directly to js/nethack/do-lifecycle.js so the separate extension stash capture runs when the hook is absent or failed. This avoids looking up the level again. The game still performs its own cleanup. No change to native file writes, C, build flags, recording, history limits or public schema. This does not rewrite preexisting inactive records on import.
+
+On a4b90a0e a wizard statue trap followed immediately by level teleport retained a deleted monster in the departed level even after the game had removed it. The new scripts/test-phase2-undo.mjs block covers Base and Quendor. It checks the roster and entity table, exact state on Undo, and arrival and state on Redo. The gameplay block passed separately after the full suite started with an earlier synthetic version. A separate case retained a parked zero-HP guard while dropping a dead jackal. Across six fresh imports before and after travel, snapshots and step observations agreed with continuing play.
+
+The kit example and monster terrain, endgame stash and extension relaunch suites passed. Base and Quendor routes agreed with the parent across 770 observations and 256 exports. Six synthetic tests covered 946 monster, object and terrain disguises each through import, redraw, Undo and Redo. These check serialization, not every monster action. Across 24 Base traces with 48 fresh imports, all 9,999 screens, animation sequences and random draws matched the inherited contest-patched Darwin recorder f08b2abe3 with local startup settings, distinct from pristine 16ff591. These comparisons do not show which private cases the judge scores.
+
 ### Reuse unchanged global data across Undo checkpoints
 
 In this workspace js/nethack/livesnap-export.js now builds a record with buildLivesnap in place of the internal serializeLivesnap string builder. The standalone exportLivesnap helper still returns an independent JSON copy. One comparison routine emits only changed global crash and wizard settings and the full changed display groups for map options and terminal null padding. The wire format, terminal emulation, input and recording path, build and upstream C are unchanged.

@@ -728,6 +728,27 @@ async function navigate(session, keys) {
     for (const key of keys) result = await session.step(key);
     return result;
 }
+// A statue trap queues a monster for deletion. A free level teleport purges it in savelev.
+for (const source of [baseRecord, quendor]) {
+    const level = source.game.manifest.currentLevel, {session} = await importLivesnap(source);
+    try {
+        if (source === baseRecord) await session.step('l'); // Step off the stairs.
+        await navigate(session,'\x17statue trap\n');
+        const before = await session.exportLivesnap();
+        const {id} = Object.values(before.game.parts[level].entities.monsters).find(m => m.placement === 'deleted');
+        let arrival = await navigate(session,'\x162\n');
+        while (arrival.phase === 'prompt') arrival = await session.step(' ');
+        const after = await session.exportLivesnap(), departed = after.game.parts[level];
+        assert.notEqual(after.game.manifest.currentLevel, level);
+        assert.ok(!departed.ordering.monsters?.includes(id));
+        assert.ok(!departed.entities.monsters?.[id]);
+        await session.step(ctrlZ);
+        assert.deepEqual(await session.exportLivesnap(), before);
+        restored(await navigate(session,'#redo\n'), arrival);
+        assert.deepEqual(await session.exportLivesnap(), after);
+    } finally { await session.close(); }
+}
+
 // A short history expires partway through a mix of free commands, prompts and turns.
 // Only the independent control exports during forward play.
 {

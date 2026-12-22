@@ -602,6 +602,8 @@ export function readEntities(env, levelId, {stashFilter,levelOnly=!!stashFilter,
     }
     for(const [head,placement,list,entities,ordering] of lists){
         for(const mon of chain(head,m=>m.nmon)){
+            // Departure capture precedes savelev_core's dmonsfree. Keep parked guards.
+            if(levelOnly && globals.iflags.purge_monsters && mon.mhp<1 && !mon.isgd)continue;
             const row={};
             monsterState(env,mon,row,false,placement);
             if (emptyEntityExtras && mon.mextra && emptyExtra(row))
