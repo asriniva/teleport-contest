@@ -653,61 +653,48 @@ export function readEntities(env, levelId, {stashFilter,levelOnly=!!stashFilter,
 export function writeEntities(env, saved, levelPart) {
     const {billObjects,billRecords}=saved.queues.get(levelPart.levelId);
     const active=levelPart===saved.currentLevel, source=saved.global;
-    const global={hero:active?source.hero:{inventory:[],equipment:{}},
-        tutorial:active&&source.tutorial,entities:{...active&&source.entities,objects:billRecords},
-        ordering:{...active&&source.ordering,billObjects}};
+    const {hero,ordering,tutorial,entities}=active?source:{hero:{equipment:{}},ordering:{}};
+    const suspended=tutorial?.suspension?.hero.inventory;
     const globals = env.globals, views = env.views, level = globals.svl.level;
-    const monsters = new Map(), objects = new Map(), deleted = [], free = [];
-    for (const part of [global,levelPart]) {
-        for (const [id,row] of Object.entries(part.entities?.objects ?? {})) {
+    const monsters = new Map(), objects = new Map(), deleted = [];
+    for (const part of [{objects:billRecords,monsters:entities?.monsters},levelPart.entities]) {
+        for (const [id,row] of Object.entries(part.objects ?? {})) {
             const obj = views.allocate('struct obj');
             objectState(env,obj,row,row.placement,true);
             const prizes = source.commandContext?.achievementTracking;
             if (id === prizes?.sokobanPrize || id === prizes?.minesPrize) obj.nomerge = 1;
             objects.set(id,obj);
-            if (part === global && row.placement.kind === 'deleted') deleted.push(id);
-            if (part === global && row.placement.kind === 'free') free.push(id);
+            if (row.placement.kind === 'deleted') deleted.push(id);
+            if (row.placement.kind === 'free' && !suspended?.includes(id))
+                (env.looseObjects??=[]).push([obj,env.memory.live.get(obj.address)]);
         }
-        for (const [id,row] of Object.entries(part.entities?.monsters ?? {})) {
+        for (const [id,row] of Object.entries(part.monsters ?? {})) {
             const mon = views.allocate('struct monst');
             monsterState(env,mon,row,true,row.placement); monsters.set(id,mon);
         }
     }
-    const ordered = new Map();
-    function link(ids, registry, accept) {
-        let head = 0;
-        for (const id of (ids ?? []).toReversed()) {
-            const node = lookup(registry,id);
-            if (accept) {
-                if (ordered.has(id)) throw Error('Competing Livesnap entity owners for ' + id);
-                ordered.set(id,accept(node,id,head));
-            } else node.v.v_nexthere = head; // Validated pile order is independent of ownership.
-            head = node;
+    // Ownership was validated on the wire. Piles use a second, independent link.
+    function link(ids,registry,assign) {
+        let head=0;
+        for(const id of (ids??[]).toReversed()) {
+            const node=lookup(registry,id);
+            assign(node,head,id);
+            head=node;
         }
         return head;
     }
-    function objectChain(ids,placement, part, parent, parentId) {
-        return link(ids,objects,(obj,id,head) => {
-            obj.nobj = head;
-            const saved = part.entities.objects[id]?.placement;
-            if (saved?.kind !== placement) throw Error('Inconsistent placement for ' + id);
-            if (placement === 'contained' || placement === 'monster-inventory') {
-                const container = placement === 'contained';
-                const ref = container ? saved.container : saved.monster;
-                if (ref?.$ref !== '#/entities/'+(container?'objects/':'monsters/')+parentId)
-                    throw Error('Incorrect owner reference for ' + id);
-                obj.v[container?'v_ocontainer':'v_ocarry'] = parent;
-            }
-            return part;
+    function chain(ids,field,parent) {
+        return link(ids,objects,(obj,next)=>{
+            obj.nobj=next;
+            if(field)obj.v[field]=parent;
         });
     }
-    if (deleted.length) globals.go.objs_deleted = objectChain(deleted,'deleted',global);
-    if(global.tutorial?.suspension && global.hero.level)
-        globals.gg.gmst_invent = objectChain(global.tutorial.suspension.hero.inventory,'free',global);
-    globals.gi.invent = objectChain(global.hero.inventory,'hero-inventory',global);
-    level.objlist = objectChain(levelPart.ordering.floorObjects,'floor',levelPart);
-    level.buriedobjlist = objectChain(levelPart.ordering.buriedObjects,'buried',levelPart);
-    const gm=globals.gm, steed=refId(global.hero.riding?.steed);
+    if(deleted.length)globals.go.objs_deleted=chain(deleted);
+    if(suspended)globals.gg.gmst_invent=chain(suspended);
+    globals.gi.invent=chain(hero.inventory);
+    level.objlist=chain(levelPart.ordering.floorObjects);
+    level.buriedobjlist=chain(levelPart.ordering.buriedObjects);
+    const gm=globals.gm, steed=refId(hero.riding?.steed);
     function restoreWorm(mon,row,onMap){
         const slot=mon.wormno;
         env.withWormSegments(w=>{
@@ -725,46 +712,37 @@ export function writeEntities(env, saved, levelPart) {
         // place_wsegs also rewrites the head helper. Off-map tails retain their saved coordinates.
         if(onMap)env.invoke('place_wsegs', Number(mon),0);
     }
-    function monChain(ids,part,...placements){
-        return link(ids,monsters,(mon,id,head) => {
-            mon.nmon = head;
-            const row=part.entities.monsters?.[id];
-            if(!placements.includes(row?.placement))throw Error('Invalid monster owner '+id);
-            mon.minvent=objectChain(row.inventory,'monster-inventory',part,mon,id);
+    function monChain(ids,part) {
+        return link(ids,monsters,(mon,next,id)=>{
+            mon.nmon=next;
+            const row=part.monsters[id];
+            mon.minvent=chain(row.inventory,'v_ocarry',mon);
             if(row.wielded)mon.mw=lookup(objects,refId(row.wielded));
             const onMap=id!==steed && row.placement==='floor';
             if(onMap)level.monsters[mon.mx][mon.my]=mon;
-            if(row.wormState.kind==='level worm')restoreWorm(mon,part.entities.worms[row.wormState.wormId],onMap);
-            if(part===levelPart){
+            if(row.wormState.kind==='level worm')restoreWorm(mon,part.worms[row.wormState.wormId],onMap);
+            if(part===levelPart.entities){
                 if(row.placement==='deleted')globals.iflags.purge_monsters++;
                 globals.gp.pending_terrain_effects|=Number(mon.mstate)&0x70000000;
             }
         });
     }
-    // Rebuild the aggregate for this roster, including after staging inactive levels.
     globals.gp.pending_terrain_effects=0;
-    level.monlist=monChain(levelPart.ordering.monsters,levelPart,'floor','limbo','detached','deleted');
-    gm.migrating_mons=monChain(global.ordering?.migratingMonsters,global,'migrating','limbo');
-    gm.mydogs=monChain(global.ordering?.followersInTransit,global,'following');
-    gm.migrating_objs=objectChain(global.ordering?.migratingObjects,'migrating',global);
-    globals.gb.billobjs=objectChain(global.ordering?.billObjects,'shop-bill',global);
-    for (const id of free) if (!ordered.has(id)) {
-        const obj = objectChain([id],'free',global);
-        (env.looseObjects??=[]).push([obj,env.memory.live.get(obj.address)]);
+    level.monlist=monChain(levelPart.ordering.monsters,levelPart.entities);
+    gm.migrating_mons=monChain(ordering.migratingMonsters,entities);
+    gm.mydogs=monChain(ordering.followersInTransit,entities);
+    gm.migrating_objs=chain(ordering.migratingObjects);
+    globals.gb.billobjs=chain(billObjects);
+    for(const [id,obj] of objects) {
+        const {contents}=billRecords[id]??levelPart.entities.objects[id];
+        if(contents?.length)obj.cobj=chain(contents,'v_ocontainer',obj);
     }
-    // Linking adds children during iteration. Disconnected cycles stay unlinked.
-    for (const [id,part] of ordered) {
-        const contents = part?.entities.objects[id].contents;
-        if (contents?.length) objects.get(id).cobj = objectChain(contents,'contained',part,objects.get(id),id);
-    }
-    for (const {at:[x,y],objects:ids} of levelPart.ordering.piles ?? [])
-        level.objects[x][y] = link(ids,objects);
-    // Each link resolved a unique object or monster. The IDs have disjoint prefixes.
-    if (ordered.size !== objects.size + monsters.size) unsupported('unlinked object or monster');
+    for(const {at:[x,y],objects:ids} of levelPart.ordering.piles??[])
+        level.objects[x][y]=link(ids,objects,(obj,next)=>{obj.v.v_nexthere=next;});
     for (const [slot,name] of Object.entries(equipmentSlots)) {
-        const id = refId(global.hero.equipment[slot] ?? global.hero.punishment?.[slot]);
+        const id = refId(hero.equipment[slot] ?? hero.punishment?.[slot]);
         env.transport.storePointer(env.requireGlobal(name), id ? env.address(lookup(objects,id)) : 0);
     }
-    globals.gu.unweapon = Number(!!global.hero.equipment.showBashingReminder);
+    globals.gu.unweapon = Number(!!hero.equipment.showBashingReminder);
     return {objects,monsters};
 }

@@ -295,6 +295,51 @@ function validateBoundaryStreams({levels, keyed} = {}) {
         invalid('event-stream label');
 }
 
+// Check ownership before allocating any native lists. Only reachable containers
+// contribute children, so a detached cycle cannot account for its own members.
+function validateChains({entities,ordering,hero,tutorial},billed) {
+    const {monsters={},objects={}}=entities, linked=new Set();
+    function claim(id) {
+        if(linked.has(id))invalid('duplicate owner for '+id);
+        linked.add(id);
+    }
+    function chain(ids,kind,parent) {
+        for(const id of ids??[]) {
+            const p=objects[id]?.placement;
+            if(p?.kind!==kind || (parent && refId(p.container??p.monster)!==parent))
+                invalid('object owner '+id);
+            claim(id);
+            // Children of a used-up bill item travel with its shopkeeper.
+            if(billed?.has(parent))billed.set(id,billed.get(parent));
+        }
+    }
+    function roster(ids,...placements) {
+        for(const id of ids??[]) {
+            const row=monsters[id];
+            if(!placements.includes(row?.placement))throw Error('Invalid monster owner '+id);
+            claim(id);
+            chain(row.inventory,'monster-inventory',id);
+        }
+    }
+    if(hero) {
+        roster(ordering.migratingMonsters,'migrating','limbo');
+        roster(ordering.followersInTransit,'following');
+        chain(hero.inventory,'hero-inventory');
+        chain(tutorial?.suspension?.hero.inventory,'free');
+        chain(ordering.migratingObjects,'migrating');
+        chain(ordering.billObjects,'shop-bill');
+        for(const {id,placement} of Object.values(objects))
+            if(placement.kind==='deleted' || placement.kind==='free')linked.add(id);
+    } else {
+        roster(ordering.monsters,'floor','limbo','detached','deleted');
+        chain(ordering.floorObjects,'floor');
+        chain(ordering.buriedObjects,'buried');
+    }
+    for(const id of linked)chain(objects[id]?.contents,'contained',id);
+    if(linked.size!==Object.keys(objects).length+Object.keys(monsters).length)
+        invalid('unlinked object or monster');
+}
+
 export function validateReferences(manifest,parts) {
     const requirements=new Set(),entitiesById=new Map();
     const {global} = parts, {hero, commandContext:context, tutorial} = global;
@@ -668,6 +713,7 @@ export function validateReferences(manifest,parts) {
                 entitiesById.set(id,row);
             }
         }
+        if(doc.levelId)validateChains(doc);
         const order=doc.ordering?.worms??[], worms=doc.entities?.worms??{};
         if(order.length!==tails || Object.keys(worms).length!==tails)invalid('worm ownership');
         let previous=0;
@@ -685,6 +731,8 @@ export function validateReferences(manifest,parts) {
             }
         }
     }
+    // All shopkeepers are known now, independent of part order.
+    validateChains(global,billed);
     // An extension may name an entity in a later part, regardless of JSON key order.
     for(const part of Object.keys(parts))visit(part,'',parts[part]);
     if(!sameJson([...requirements].sort(),manifest.requirements??[]))

@@ -1599,6 +1599,19 @@ for (const [configured, saved, shown] of [
     const duplicate = structuredClone(base), ids = duplicate.game.parts['level:1'].ordering.floorObjects;
     ids.push(ids[0]);
     assert.throws(() => validateLivesnap(duplicate), /duplicate floor object/);
+    // Reject bad chains before allocating actors or staging inactive files.
+    for (const damage of [
+        g => g.hero.inventory.push(g.hero.inventory.at(-1)),
+        g => g.entities.objects[g.hero.inventory.at(-1)].placement = {kind:'free'},
+        (g,l) => l.buriedObjects.push(l.floorObjects[0]),
+        (g,l) => l.buriedObjects.pop(),
+        (g,l) => l.monsters.push(l.monsters[0]),
+        (g,l) => l.monsters.pop(),
+    ]) {
+        const {game} = structuredClone(base);
+        damage(game.parts.global, game.parts['level:1'].ordering);
+        assert.throws(() => validateLivesnap({...base,game}), /owner|unlinked/);
+    }
     const orphan = structuredClone(base);
     orphan.game.parts['level:1'].ordering.monsters.pop();
     await assert.rejects(importLivesnap(orphan), /unlinked object or monster/);
@@ -1696,18 +1709,27 @@ for (const [configured, saved, shown] of [
         const template=base.game.parts.global.entities.objects['object:51'];
         objects[secondId]={...template,id:secondId,type:'sack',inventoryLetter:'',
             placement:objects[secondId].placement,contents:[item]};
-        objects[item]={...template,id:item,inventoryLetter:'',
+        const inner='object:'+secondGlobal.identity.nextEntity;
+        secondGlobal.identity.nextLightSource=secondGlobal.identity.nextEntity=String(Number(secondGlobal.identity.nextEntity)+1);
+        objects[item]={...template,id:item,type:'sack',inventoryLetter:'',contents:[inner],
             placement:{kind:'contained',container:{$ref:'#/entities/objects/'+secondId}}};
+        objects[inner]={...template,id:inner,inventoryLetter:'',
+            placement:{kind:'contained',container:{$ref:'#/entities/objects/'+item}}};
         const groups=validateLivesnap(twoLevels).queues;
-        assert.deepEqual(groups.get('level:2').billRecords[item],objects[item]);
-        assert.ok(!groups.get(level).billRecords[item]);
+        for(const child of [item,inner]){
+            assert.deepEqual(groups.get('level:2').billRecords[child],objects[child]);
+            assert.ok(!groups.get(level).billRecords[child]);
+        }
+        const wrongParent=structuredClone(twoLevels);
+        wrongParent.game.parts.global.entities.objects[inner].placement=objects[item].placement;
+        assert.throws(()=>validateLivesnap(wrongParent),/object owner/);
         const ordered=await importLivesnap(twoLevels);
         try{
             for(const keys of ['', '\x12', '\x1a', '#redo\n']){
                 for(const key of keys)await ordered.session.step(key);
                 const saved=(await ordered.session.exportLivesnap()).game.parts.global;
                 assert.deepEqual(saved.ordering.billObjects,batch);
-                for(const key of [...batch,item])assert.deepEqual(saved.entities.objects[key],objects[key]);
+                for(const key of [...batch,item,inner])assert.deepEqual(saved.entities.objects[key],objects[key]);
             }
         }finally{await ordered.session.close();}
         for (const index of [0,1]) {

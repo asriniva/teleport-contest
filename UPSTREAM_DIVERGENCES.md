@@ -1,5 +1,15 @@
 ## Active Phase II profile and validation
 
+### Check LiveSnap ownership before allocating native lists
+
+In this workspace js/nethack/livesnap-validation.js walks each part's monster and object lists from their roots. It checks placement, unique membership, container and carrier identity, and coverage before staging any levels. Only global free and deferred-deletion objects may lack an ordered root. Suspended tutorial inventory is checked as a list of free objects. Reachable children inherit their parent's shopkeeper level after all parts have been inspected. js/nethack/livesnap-queues.js batches only the ordered bill roots and uses that same ownership map for their contents.
+
+js/nethack/livesnap-entities.js links validated records without a second native ownership map. Allocation order and the independent pile links are retained. Malformed saves can now fail earlier with a different diagnostic. On 0dff74c8 six inconsistent lists passed validateLivesnap, which left rejection to native restoration. scripts/test-phase2-livesnap.mjs rejects those cases directly, checks a wrong container reference and exercises two nested contents on an inactive shop bill through import, redraw, Undo and Redo. No wire format, launch defaults, dependency, build, terminal or recording changes.
+
+Nine additional Base saves with reordered dictionaries and nested floor, buried, free and monster-carried objects produced the same observations and sorted saves as 0dff74c8 through navigation and branching. All nine wrong-parent variants failed preflight. This check covers the supplied scenarios and does not establish private judge credit.
+
+The final ownership and bill traversal matched 23 recordings from the inherited contest-patched Darwin build f08b2abe3, distinct from pristine 16ff591, over 3,419 observations with 84 fresh imports and a separate 230 alternate branches. Ten Base and Quendor travel routes, ordinary handoffs, the repeated full LiveSnap suite, LiveSnap locks and extension objects passed. Before combining the bill traversal, the full Undo and LiveSnap suites, ball and chain, stash, level objects, session, four worked example segments and 960 navigation probes passed. Mixed play matched 1,474 inputs and 18 sorted saves.
+
 ### Retain Base command starts for Undo and prompt retries
 
 In this workspace phase2-adapter.mjs saves each live Base command start using the same path as Quendor. Previously Base could reuse a checkpoint up to three inputs earlier, replaying intervening commands to reconstruct a prompt or branch. A restored checkpoint at the requested boundary is reused. An extension hook resuming the same command keeps the original checkpoint. Replay can still skip boundaries. History limits, portable save budgets, command bindings, recording, dependencies, build and defaults are unchanged.
