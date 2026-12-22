@@ -1257,6 +1257,28 @@ try {
             (await control.exportLivesnap()).game.parts.global.rng);
     } finally { control?.close(); game.close(); }
 }
+// Repeated navigation can use saved prompt frames all the way back to the fork.
+// Leaving a cached Redo prefix must apply the selected state and only one branch mark.
+for (const record of [baseRecord, quendor]) {
+    const {session:game} = await importLivesnap(record);
+    const {session:control} = await importLivesnap(record);
+    try {
+        const prefix = '\x12'.repeat(4);
+        const start = await navigate(game,prefix);
+        await navigate(control,prefix + 's' + ctrlZ);
+        const tip = await navigate(game,'ss' + '\x12'.repeat(15));
+        for (let i=0; i<4; i++) {
+            restored(await navigate(game,'17'+ctrlZ),start);
+            restored(await navigate(game,'#redo 17\n'),tip);
+        }
+        restored(await navigate(game,'17'+ctrlZ),start);
+        for (const key of '#redX\x1b\x1bs#redo\n')
+            assert.deepEqual(await game.step(key),await control.step(key));
+        const branched = await game.exportLivesnap();
+        assert.equal(branched.game.parts.global.hero.conduct.reserved1,1);
+        assert.deepEqual(branched,await control.exportLivesnap());
+    } finally { game.close(); control.close(); }
+}
 // Revisit a cached redo prompt after forward play evicts its exact command checkpoint.
 {
     const config = {...quendor.config, historyLimit:18};
@@ -2021,6 +2043,28 @@ for (const record of [baseRecord, quendor]) for (const exporting of [false, true
         restored(await navigate(session,'2'+ctrlZ),arrival);
         restored(await navigate(session,'#redo 2\n'),branch);
         assert.deepEqual(await session.exportLivesnap(),save);
+    } finally { await session.close(); }
+}
+
+// Let the departure expire while the arrival is still the oldest reachable move.
+for (const record of [baseRecord, quendor]) {
+    const {session} = await importLivesnap(record, {...record.config, historyLimit:4});
+    try {
+        const departure = await navigate(session,'\x12\x12');
+        let arrival = await navigate(session,'\x162\n');
+        while (arrival.phase === 'prompt') arrival = await session.step(' ');
+        const search = await session.step('s');
+        restored(await navigate(session,'2'+ctrlZ),departure);
+        restored(await navigate(session,'#redo 2\n'),search);
+        const tip = await navigate(session,'\x12'.repeat(3));
+        const save = await session.exportLivesnap();
+        restored(await navigate(session,'99'+ctrlZ),arrival);
+        restored(await navigate(session,'#redo 99\n'),tip);
+        assert.deepEqual(await session.exportLivesnap(),save);
+        restored(await navigate(session,'4'+ctrlZ),arrival);
+        assert.deepEqual(await session.step('s'),search);
+        restored(await navigate(session,'#redo\n'),search);
+        assert.equal((await session.exportLivesnap()).game.parts.global.hero.conduct.reserved1,1);
     } finally { await session.close(); }
 }
 
