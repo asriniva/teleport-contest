@@ -9,7 +9,7 @@ import { transferCallbacks } from './livesnap-callbacks.js';
 import { installNativeTypes } from './extension-types.js';
 import { installMapDescriptions } from './map-descriptions.js';
 import { tty, defs, snap, onMap, distinct, ruleset, invalid, sameJson, enumIndex, writeRng, reservedLuaStream, nativeLevel, invalidState } from './livesnap-state.js';
-import { writeLevelFeatures, transferMap } from './livesnap-level.js';
+import { transferFeatures, transferMap } from './livesnap-level.js';
 import { transferHero } from './livesnap-hero.js';
 import { blankCell, initialThreeLineClip, transferDisplayFlags, writePresentation } from './livesnap-presentation.js';
 import { menuToggles, writeCrashOptions, wizardOptionFields, writeOptions, mapOptionFields } from './livesnap-options.js';
@@ -313,7 +313,7 @@ function installLevel(env, wire, actors) {
     writeBubbles(env,wire);
     const deferred = writeRegions(env,wire);
     installMap(env,G.svl,wire.map);
-    writeLevelFeatures(env,wire,actors);
+    transferFeatures(env,wire,actors);
     for (const [target,source] of [[G.svu.updest,wire.arrival.upDestination],[G.svd.dndest,wire.arrival.downDestination]]) {
         rect(target,'',source?.area??{}); rect(target,'n',source?.exclusionArea??{});
         if (source == null) env.importedArrivalDefaults.set(wire.levelId,wire.arrival);

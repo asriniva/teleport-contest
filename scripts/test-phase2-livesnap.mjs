@@ -3028,6 +3028,45 @@ assert.deepEqual(savedScript.scriptState.data, script);
 assert.deepEqual(savedScript.rng, scripted.game.parts.global.rng);
 await resumedScript.session.close();
 
+// Keep feature directory order independent of insertion order, including after a rewind.
+{
+    const record = structuredClone(base), level = record.game.parts['level:1'];
+    const {entities, ordering} = level;
+    ordering.stairs.reverse();
+    const traps = [
+        {type:'teleportation trap',destinationPosition:[7,6]},
+        {type:'hole',destinationLevel:'level:2'},
+        {type:'squeaky board',noteIndex:11},
+        {type:'rolling boulder trap',launchPosition:[10,5],secondaryLaunchPosition:[12,5]}
+    ];
+    const engravings = ['short','much longer'].map(actualText => ({
+        type:'dust',completionMove:'1',actualText,recoverableText:'  '+actualText,
+        rememberedText:'r',recoverableRememberedText:'  r',pristineText:actualText
+    }));
+    for (const [kind,rows,y] of [['trap',traps,5],['engraving',engravings,6]]) {
+        const key=kind+'s';
+        entities[key]={};
+        for (const [i,row] of rows.entries()) {
+            const position=[8+i,y], id=kind+':'+position.join(':');
+            entities[key][id]={id,position,...row};
+        }
+        ordering[key]=Object.keys(entities[key]).reverse();
+    }
+    const {session,observation}=await importLivesnap(record);
+    try {
+        const redraw=await session.step('\x12');
+        assert.deepEqual(await session.step('\x1a'),observation);
+        const saved=(await session.exportLivesnap()).game.parts['level:1'];
+        for(const key of ['traps','engravings','stairs']){
+            assert.deepEqual(saved.ordering[key],ordering[key]);
+            assert.deepEqual(saved.entities[key],entities[key]);
+        }
+        let redone;
+        for(const key of '#redo\n')redone=await session.step(key);
+        assert.deepEqual(redone,redraw);
+    } finally { await session.close(); }
+}
+
 {
     const record = structuredClone(base), level = record.game.parts[record.game.manifest.currentLevel];
     const g = record.game.parts.global, id = 'trap:4:5', tid = 'timer:'+g.identity.nextTimer;
