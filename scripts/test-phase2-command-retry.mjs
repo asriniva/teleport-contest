@@ -5,6 +5,7 @@ import {withCEnvironment} from '../js/c-runtime/context.js';
 import {tele_trap} from '../js/ported/teleport.js';
 import {nativeStateFor} from '../js/nethack/native/state-bridge.js';
 import {isaac64_reseed} from '../js/isaac64.js';
+import {undoVisualState} from '../js/nethack/livesnap-queues.js';
 import {captureCommand} from '../js/nethack/command-checkpoint.js';
 import {colornames} from '../js/ported/coloratt.js';
 import {namedMapColor, captureMapDescriptions, forgetMapDescriptions, getMapDescription, setMapDescription} from '../js/nethack/map-descriptions.js';
@@ -97,6 +98,31 @@ assert.equal(env.globals.iflags.in_lua,1,'opening pager follows the first themed
     assert.ok(restore());
     assert.ok(memory.available.every(r=>r.address+r.capacity<=base || r.address>=base+capacity),
         'Undo must keep the command literal arena allocated');
+}
+// A failed private replay must not partially restore the view or its light list.
+{
+    const restore=captureCommand(program), {gv,gl}=env.globals;
+    const initial=undoVisualState(env), head=gl.light_base;
+    const light=env.views.allocate('struct ls_t');
+    light.next=head;
+    light.x=75;
+    light.y=10;
+    light.flags=1;
+    gl.light_base=light;
+    gv.vision_full_recalc^=1;
+    const lit=undoVisualState(env);
+    assert.throws(()=>undoVisualState(env,initial),/light count/);
+    assert.deepEqual(undoVisualState(env),lit);
+    light.x=0;
+    light.y=0;
+    light.flags=0;
+    undoVisualState(env,lit);
+    assert.deepEqual(undoVisualState(env),lit);
+    gl.light_base=head;
+    undoVisualState(env,initial);
+    assert.throws(()=>undoVisualState(env,lit),/light count/);
+    assert.deepEqual(undoVisualState(env),initial);
+    assert.ok(restore());
 }
 // The raw cursor remains visible after teardown, even if the saved command
 // was taken before another branch printed a different number of lines.

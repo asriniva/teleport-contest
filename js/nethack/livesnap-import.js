@@ -374,7 +374,7 @@ function installInactiveLevels(env,saved) {
         const actors=writeEntities(env,saved,level);
         const emptyEntityExtras=restoreEmptyEntityExtras(env,actors,saved.emptyEntityExtras);
         const batch=saved.queues.get(level.levelId);
-        installQueues(env,saved.global,level,actors,batch);
+        installQueues(env,actors,batch);
         installLevel(env,level,actors);
         const file=env.invoke('create_levelfile', ledger,0);
         check(file,'cannot create inactive level file '+level.levelId);
@@ -445,7 +445,7 @@ export function installLivesnapCore(program, saved, resumeModuleLoad = false) {
     const actors=writeEntities(env,saved,currentLevel);
     const deferred = installLevel(env,currentLevel,actors);
     transferHero(env,global.hero,actors);
-    installQueues(env,global,currentLevel,actors,saved.queues.get(currentLevel.levelId));
+    installQueues(env,actors,saved.queues.get(currentLevel.levelId));
     if (ext[snap.pendingRegions]) transferPendingRegions(env,G,ext[snap.pendingRegions]);
     if (ext[snap.transfer]) {
         check(global.hero.destinationType.deferred && global.hero.destinationLevel, 'pending hero transfer destination');

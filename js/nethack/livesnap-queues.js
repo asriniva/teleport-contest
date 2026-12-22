@@ -24,7 +24,7 @@ export function collectTimers(global,batches) {
 // lists, in wire order even when deadlines or native timer IDs coincide.
 export function validateQueues(parts, levels, currentLevel, billed) {
     const {global}=parts;
-    const batches=new Map(levels.map(level=>[level.levelId,{timers:[],lights:[],billObjects:[],billRecords:{}}]));
+    const batches=new Map(levels.map(level=>[level.levelId,{timers:[],lights:[],sources:[],billObjects:[],billRecords:{}}]));
     let previousLedger=0;
     function batch(part,kind) {
         const id=part===global ? currentLevel : part.levelId;
@@ -106,7 +106,10 @@ export function validateQueues(parts, levels, currentLevel, billed) {
                 || (kind==='objects' && part.entities.objects?.[target]?.placement.kind==='deleted'))
                 invalid('light target for '+id);
         }
-        batch(part,'light').lights.push(ref);
+        // Inactive floors keep wire references for export. Installation needs the resolved records.
+        const queue=batch(part,'light');
+        queue.lights.push(ref);
+        queue.sources.push(light);
     }
     for(const [part,seen] of lights){
         if(Object.keys(part.entities.lightSources??{}).length!==seen.size ||
@@ -119,27 +122,29 @@ export function validateQueues(parts, levels, currentLevel, billed) {
 // Private Undo only. A cloud outside sight can change the blockers without
 // updating the current view. Copy its active rows and bounds, never pointers.
 export function undoVisualState(env, saved) {
-    const fields = [];
-    const G=env.globals, v=G.gv, {view,buffer}=env.memory;
+    const {gv:v,gl}=env.globals, {view,buffer}=env.memory, lights=[];
+    for(let p=gl.light_base;p;p=p.next)lights.push(p);
+    // One short per two visibility cells, two bounds per row and one redraw flag.
+    const size=21*(80/2+2)+1+3*lights.length, fields=saved??new Int16Array(size);
+    if(fields.length!==size)throw Error('Undo checkpoint light count changed');
     const first=view.getBigUint64(Number(v.viz_array),true);
     let i=0;
     // Pack the contiguous 80-byte rows in the same units as the light fields.
     for(const [address,n] of [[first,80*21/2],[v.viz_rmin,21],[v.viz_rmax,21]]){
         const part=new Int16Array(buffer,Number(address),n);
         if(saved)part.set(saved.subarray(i,i+n));
-        else fields.push(...part);
+        else fields.set(part,i);
         i+=n;
     }
     function field(node,key){
         if(saved)node[key]=saved[i++];
-        else fields.push(node[key]);
+        else fields[i++]=node[key];
     }
     field(v,'vision_full_recalc');
-    for(let p=G.gl.light_base;p;p=p.next){
+    for(const p of lights){
         field(p,'x');field(p,'y');field(p,'flags');
     }
-    if(!saved)return Int16Array.from(fields);
-    if(i!==saved.length)throw Error('Undo checkpoint light count changed');
+    if(!saved)return fields;
 }
 
 export function readQueues(env,{levelId,entities,ordering},data,levelOnly) {
@@ -178,7 +183,7 @@ export function readQueues(env,{levelId,entities,ordering},data,levelOnly) {
     return {timers,lights};
 }
 
-export function installQueues(env,global,level,actors,{timers,lights}) {
+export function installQueues(env,actors,{timers,sources}) {
     const G=env.globals,views=env.views;
     G.gt.timer_base=writeList(views,'struct fe',timers,(p,t)=>{
         p.tid=BigInt(t.id.slice(6));p.timeout=BigInt(t.deadline);p.kind=enumIndex('timerKind',t.kind);p.func_index=enumIndex('timerAction',t.action);
@@ -187,9 +192,7 @@ export function installQueues(env,global,level,actors,{timers,lights}) {
             p.arg.a_void=lookup(actors.objects,refId(t.target)).address;
         }
     });
-    G.gl.light_base=writeList(views,'struct ls_t',lights,(p,ref)=>{
-        const [scope,id]=ref.$ref.split('#/entities/lightSources/');
-        const light=(scope?level:global).entities.lightSources[id];
+    G.gl.light_base=writeList(views,'struct ls_t',sources,(p,light)=>{
         const mon=light.heroAttached||light.target.$ref.includes('/monsters/');
         const actor=light.heroAttached?G.gy.youmonst:lookup(mon?actors.monsters:actors.objects,refId(light.target));
         p.type=mon?2:1;p.id.a_void=actor.address;p.range=light.radius;

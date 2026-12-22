@@ -10,8 +10,8 @@
   },
   "jsonSources": 121,
   "coreJsonSources": 112,
-  "inlineTableDeclarations": 139,
-  "inlineTableFiles": 100,
+  "inlineTableDeclarations": 138,
+  "inlineTableFiles": 99,
   "adapterFiles": 130,
   "sharedAliasSource": {
     "file": "js/nethack/declarations.js",
@@ -1198,11 +1198,6 @@
     {
       "file": "js/nethack/livesnap-presentation.js",
       "line": 105,
-      "name": "fields"
-    },
-    {
-      "file": "js/nethack/livesnap-queues.js",
-      "line": 122,
       "name": "fields"
     },
     {
