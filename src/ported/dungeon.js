@@ -1939,6 +1939,7 @@ export function chr_u_on_lvl(dlev)
 }
 
 /* Print all child branches between the lower and upper bounds. */
+const floorSolved = mptr => C.extensionFloor?.(C.field(C.field(mptr, "mapseen", "lev").address, "d_level", "dlevel").value)?.solved ?? C.field(C.field(mptr, "mapseen", "flags").address, "mapseen_flags", "sokosolved").value;
 const displayLabel = pointer => C.extensionLabel?.(pointer) ?? pointer;
 
 export function print_branch(win, dnum, lower_bound, upper_bound, bymenu, lchoices_p)
@@ -2528,9 +2529,8 @@ export function interest_mapseen(mptr)
        only be furthest one reached, but it's possible to enter pits and
        climb out on the far side on the first Sokoban level; also, wizard
        mode overrides teleport restrictions) */
-    if (Number(!!((Number(C.i32(C.field((C.field(mptr, "mapseen", "lev").address), "d_level", "dnum").value) == C.i32((C.field(C.field(C.svd, "instance_globals_saved_d", "dungeon_topology").address, "dgn_topology", "d_sokoban_dnum").value))))
-        && (Number(!!((Number(C.i32(C.field((C.field(C.u, "you", "uz").address), "d_level", "dnum").value) == C.i32((C.field(C.field(C.svd, "instance_globals_saved_d", "dungeon_topology").address, "dgn_topology", "d_sokoban_dnum").value))))
-        || Number(!((C.extensionFloor?.(C.field(C.field(mptr, "mapseen", "lev").address, "d_level", "dlevel").value)?.solved ?? C.field(C.field(mptr, "mapseen", "flags").address, "mapseen_flags", "sokosolved").value))))))))) return (C.i8(1));
+    const sokoban = C.field(C.field(C.svd, "instance_globals_saved_d", "dungeon_topology").address, "dgn_topology", "d_sokoban_dnum").value;
+    if (C.field(C.field(mptr, "mapseen", "lev").address, "d_level", "dnum").value === sokoban && (C.field(C.field(C.u, "you", "uz").address, "d_level", "dnum").value === sokoban || !floorSolved(mptr))) return 1;
     /* when in the endgame, list all endgame levels visited, whether they
        have annotations or not, so that #overview doesn't become extremely
        sparse once the rest of the dungeon has been flagged as notreachable */
@@ -2562,9 +2562,9 @@ export function update_lastseentyp(x, y)
     let mtmp;
     let ltyp = C.i32(C.field(((C.field(C.field(C.svl, "instance_globals_saved_l", "level").address, "dlevel_t", "locations").address + Number(x) * (C.sizes["struct rm"] * 21)) + Number(y) * C.sizes["struct rm"]), "rm", "typ").value);
     if (Number(ltyp == C.DRAWBRIDGE_UP)) (ltyp = C.i32(C.db_under_typ(C.i32(C.field(((C.field(C.field(C.svl, "instance_globals_saved_l", "level").address, "dlevel_t", "locations").address + Number(x) * (C.sizes["struct rm"] * 21)) + Number(y) * C.sizes["struct rm"]), "rm", "flags").value))));
-    if (Number(!!(Number(!!(Number(((mtmp = (C.cell(((C.field(C.field(C.svl, "instance_globals_saved_l", "level").address, "dlevel_t", "monsters").address + Number(x) * (8 * 21)) + Number(y) * 8), "struct monst *").value))) != 0)
-        && Number((C.i32((C.i32(C.field((mtmp), "monst", "m_ap_type").value) & 7))) == C.M_AP_FURNITURE)))
-        && C.canseemon(mtmp)))) (ltyp = C.cmap_to_type(C.i32(C.field(mtmp, "monst", "mappearance").value)));
+    mtmp = C.readPointerAt(C.field(C.field(C.svl, "instance_globals_saved_l", "level").address, "dlevel_t", "monsters").address + (x * 21 + y) * 8);
+    if (mtmp && (C.field(mtmp, "monst", "m_ap_type").value & 7) === C.M_AP_FURNITURE && C.canseemon(mtmp))
+        ltyp = C.cmap_to_type(C.i32(C.field(mtmp, "monst", "mappearance").value));
     (C.cell(((C.field(C.svl, "instance_globals_saved_l", "lastseentyp").address + Number(x) * (1 * 21)) + Number(y) * 1), "signed char").value = C.i8(ltyp));
 }
 
@@ -2647,11 +2647,11 @@ export function count_feat_lastseentyp(mptr, x, y)
                 || C.i32(C.field((C.field(C.field(C.svd, "instance_globals_saved_d", "dungeon_topology").address, "dgn_topology", "d_knox_level").address), "d_level", "dnum").value))))
                 && C.i32(on_level(C.field(C.u, "you", "uz").address, C.field(C.field(C.svd, "instance_globals_saved_d", "dungeon_topology").address, "dgn_topology", "d_knox_level").address))))))) {
                 /* Check both orientations of the throne room. */
-                for (let ty = y - 1; ty <= y + 1; ++ty) for (const tx of [x - 4, x + 4]) if (Number(!!(C.isok(C.i16(tx), C.i16(ty))
-                    && (Number(C.i32((C.field(((C.field(C.field(C.svl, "instance_globals_saved_l", "level").address, "dlevel_t", "locations").address + Number(tx) * (C.sizes["struct rm"] * 21)) + Number(ty) * C.sizes["struct rm"]), "rm", "typ").value)) == C.THRONE))))) {
-                    (C.field(C.field(mptr, "mapseen", "flags").address, "mapseen_flags", "ludios").value = C.u32(1));
-                    break;
-                }
+                for (let ty = y - 1; ty <= y + 1; ++ty) for (const tx of [x - 4, x + 4])
+                    if (C.isok(tx, ty) && C.field(C.field(C.field(C.svl, "instance_globals_saved_l", "level").address, "dlevel_t", "locations").address + (tx * 21 + ty) * C.sizes["struct rm"], "rm", "typ").value === C.THRONE) {
+                        (C.field(C.field(mptr, "mapseen", "flags").address, "mapseen_flags", "ludios").value = C.u32(1));
+                        break;
+                    }
 
                 break;
             }
@@ -3206,7 +3206,7 @@ export function print_mapseen(win, mptr, final, how, printdun)
     if (C.field(C.field(mptr, "mapseen", "flags").address, "mapseen_flags", "oracle").value) {
         C.variadic(96, buf, C.literal("%sOracle of Delphi."), C.literal("      "));
     } else if ((Number(C.i32(C.field((C.field(mptr, "mapseen", "lev").address), "d_level", "dnum").value) == C.i32((C.field(C.field(C.svd, "instance_globals_saved_d", "dungeon_topology").address, "dgn_topology", "d_sokoban_dnum").value))))) {
-        C.variadic(97, buf, C.literal("%s%s."), C.literal("      "), (C.i32((C.extensionFloor?.(C.field(C.field(mptr, "mapseen", "lev").address, "d_level", "dlevel").value)?.solved ?? C.field(C.field(mptr, "mapseen", "flags").address, "mapseen_flags", "sokosolved").value)) ? C.literal("Solved") : C.literal("Unsolved")));
+        C.variadic(97, buf, C.literal("%s%s."), C.literal("      "), (floorSolved(mptr) ? C.literal("Solved") : C.literal("Unsolved")));
     } else if (C.field(C.field(mptr, "mapseen", "flags").address, "mapseen_flags", "bigroom").value) {
         C.variadic(98, buf, C.literal("%sA very big room."), C.literal("      "));
     } else if (C.field(C.field(mptr, "mapseen", "flags").address, "mapseen_flags", "roguelevel").value) {

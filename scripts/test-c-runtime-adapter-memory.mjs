@@ -76,5 +76,15 @@ for (const profile of ['cached-fields','signed-enum']) {
     assert.equal(second.value, 42);
     assert.equal(new DataView(heap.buffer).getInt32(16,true), 7);
     assert.deepEqual(Object.keys(first), ['address','value']);
+    const monster = env.cell(24,'struct monst *');
+    monster.value = 32;
+    assert.equal(env.readPointerAt(24), monster.value);
+    heap = heap.slice();
+    env.writePointerAt(24, 0);
+    assert.equal(monster.value, 0);
+    assert.equal(env.readPointerAt(24), 0);
+    const terrain = env.cell(32,'signed char');
+    env.writeUint8At(32, 255);
+    assert.equal(terrain.value, -1);
 }
 console.log('PASS: shared descriptor-adapter profile: nested/cache/unchecked pointer arrays, growth, integer cells/narrowing, overlap copies and instance-local cache identities.');

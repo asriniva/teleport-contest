@@ -2046,6 +2046,7 @@ function chr_u_on_lvl(dlev)
 }
 
 /* Print all child branches between the lower and upper bounds. */
+const floorSolved = mptr => C.extensionFloor?.(R26(A124(mptr)))?.solved ?? R145(A126(mptr));
 const displayLabel = pointer => C.extensionLabel?.(pointer) ?? pointer;
 
 function print_branch(win,dnum,lower_bound,upper_bound,bymenu,lchoices_p)
@@ -2577,7 +2578,8 @@ function interest_mapseen(mptr)
        only be furthest one reached, but it's possible to enter pits and
        climb out on the far side on the first Sokoban level; also, wizard
        mode overrides teleport restrictions) */
-    if(Number(!!((Number(C.i32(R25(A124(mptr)))==C.i32((R56(A96(C.svd))))))&&(Number(!!((Number(C.i32(R25(A248(C.u)))==C.i32((R56(A96(C.svd))))))||Number(!((C.extensionFloor?.(R26(A124(mptr)))?.solved ?? R145(A126(mptr))))))))))) return (C.i8(1));
+    const sokoban = R56(A96(C.svd));
+    if (R25(A124(mptr)) === sokoban && (R25(A248(C.u)) === sokoban || !floorSolved(mptr))) return 1;
     /* when in the endgame, list all endgame levels visited, whether they
        have annotations or not, so that #overview doesn't become extremely
        sparse once the rest of the dungeon has been flagged as notreachable */
@@ -2596,7 +2598,9 @@ function update_lastseentyp(x,y)
     let mtmp;
     let ltyp=C.i32(R189((A66(A101(C.svl))+Number(x)*(C.sizes["struct rm"]*21))+Number(y)*C.sizes["struct rm"]));
     if(Number(ltyp==C.DRAWBRIDGE_UP)) (ltyp=C.i32(C.db_under_typ(C.i32(R191((A66(A101(C.svl))+Number(x)*(C.sizes["struct rm"]*21))+Number(y)*C.sizes["struct rm"])))));
-    if(Number(!!(Number(!!(Number(((mtmp=(C.cell(((A67(A101(C.svl))+Number(x)*(8*21))+Number(y)*8),"struct monst *").value)))!=0)&&Number((C.i32((C.i32(R165(mtmp))&7)))==C.M_AP_FURNITURE)))&&C.canseemon(mtmp)))) (ltyp=C.cmap_to_type(C.i32(R164(mtmp))));
+    mtmp = C.readPointerAt(A67(A101(C.svl)) + (x * 21 + y) * 8);
+    if (mtmp && (R165(mtmp) & 7) === C.M_AP_FURNITURE && C.canseemon(mtmp))
+        ltyp = C.cmap_to_type(C.i32(R164(mtmp)));
     (WC1((A100(C.svl)+Number(x)*(1*21))+Number(y)*1,C.i8(ltyp)));
 }
 
@@ -2674,10 +2678,11 @@ function count_feat_lastseentyp(mptr,x,y)
         case (C.DOOR):
             if(((Number(!!((Number(!!(C.i32(R26(A63(A96(C.svd))))||C.i32(R25(A63(A96(C.svd)))))))&&C.i32(on_level(A248(C.u),A63(A96(C.svd))))))))) {
                 /* Check both orientations of the throne room. */
-                for (let ty = y - 1; ty <= y + 1; ++ty) for (const tx of [x - 4, x + 4]) if(Number(!!(C.isok(C.i16(tx),C.i16(ty))&&(Number(C.i32((R189((A66(A101(C.svl))+Number(tx)*(C.sizes["struct rm"]*21))+Number(ty)*C.sizes["struct rm"])))==C.THRONE))))) {
-                    (W151(A126(mptr),C.u32(1)));
-                    break;
-                }
+                for (let ty = y - 1; ty <= y + 1; ++ty) for (const tx of [x - 4, x + 4])
+                    if (C.isok(tx, ty) && R189(A66(A101(C.svl)) + (tx * 21 + ty) * C.sizes["struct rm"]) === C.THRONE) {
+                        (W151(A126(mptr),C.u32(1)));
+                        break;
+                    }
 
                 break;
             }
@@ -3179,7 +3184,7 @@ function print_mapseen(win,mptr,final,how,printdun)
     if(R144(A126(mptr))) {
         C.variadic(96,buf,C.literal("%sOracle of Delphi."),C.literal("      "));
     } else if((Number(C.i32(R25(A124(mptr)))==C.i32((R56(A96(C.svd))))))) {
-        C.variadic(97,buf,C.literal("%s%s."),C.literal("      "),(C.i32((C.extensionFloor?.(R26(A124(mptr)))?.solved ?? R145(A126(mptr))))?C.literal("Solved"):C.literal("Unsolved")));
+        C.variadic(97,buf,C.literal("%s%s."),C.literal("      "),(floorSolved(mptr)?C.literal("Solved"):C.literal("Unsolved")));
     } else if(R146(A126(mptr))) {
         C.variadic(98,buf,C.literal("%sA very big room."),C.literal("      "));
     } else if(R152(A126(mptr))) {

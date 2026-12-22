@@ -81,6 +81,24 @@ restoreLivesnap(program,validateLivesnap(record),record);
 const env = program.environment, L = Number(env.globals.gl.luacore);
 assert.ok(env.globals.gl.luathemes[0]);
 assert.equal(env.globals.iflags.in_lua,1,'opening pager follows the first themed level');
+// The remembered square follows the visible disguise, even after switching branches.
+{
+    const {level,lastseentyp}=env.globals.svl, monster=level.monlist;
+    const {mx,my}=monster, update=env.resolve('update_lastseentyp');
+    const start=captureCommand(program);
+    monster.m_ap_type=1; // M_AP_FURNITURE
+    monster.mappearance=12;
+    const disguised=captureCommand(program);
+    for(const restore of [disguised,start,disguised]){
+        assert.ok(restore());
+        update(mx,my);
+        const tile=level.locations[mx][my].typ;
+        const appearance=env.resolve('cmap_to_type')(12);
+        assert.notEqual(tile,appearance);
+        assert.equal(lastseentyp[mx][my],restore===start ? tile : appearance);
+    }
+    assert.ok(start());
+}
 // Both arrays participate in a map cache hit, including their last cells.
 {
     const restore=captureCommand(program), {level,lastseentyp}=env.globals.svl;
