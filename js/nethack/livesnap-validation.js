@@ -345,7 +345,7 @@ function validateChains({entities,ordering,hero,tutorial},billed) {
 }
 
 export function validateReferences(manifest,parts) {
-    const requirements=new Set(),ids=new Set();
+    const requirements=new Set(), records=new Map(), remnants=new Set();
     const {global} = parts, {hero, commandContext:context, tutorial} = global;
     const suspension = tutorial?.suspension, suspended = suspension?.hero;
     // Retain the wire order when resolving creditors, independent of level iteration order.
@@ -470,7 +470,7 @@ export function validateReferences(manifest,parts) {
             const id=state?.monster;
             if (entities?.regions?.[owner.id]!==owner || owner.attachment.kind!=='none'
                 || !entityNumber(id,'monster')
-                || Object.keys(state).length!==1 || Object.values(parts).some(p=>p.entities?.monsters?.[id]))
+                || Object.keys(state).length!==1 || records.has(id))
                 invalid('absent region monster');
             return;
         }
@@ -486,7 +486,7 @@ export function validateReferences(manifest,parts) {
         case snap.monsterBytes:
             if (key===snap.customerBytes && !owner.extra?.shopkeeper) invalid('shop customer name bytes owner');
             if (entities?.monsters?.[owner.id]!==owner
-                && !Object.values(entities?.objects??{}).some(obj=>obj.extra.attachedMonster===owner))
+                && !remnants.has(owner))
                 invalid('monster name bytes owner');
             return;
         case snap.reflection:
@@ -526,10 +526,8 @@ export function validateReferences(manifest,parts) {
                 extras?'empty entity extras':'overview cemetery levels');
             if (extras) {
                 for (const id of ids) {
-                    check(typeof id === 'string' && /^(object|monster):(0|[1-9][0-9]*)$/.test(id), 'empty extra identity');
-                    const [kind, number] = id.split(':');
-                    const row = Object.values(parts).find(p => p.entities?.[kind+'s']?.[id])?.entities[kind+'s'][id];
-                    check(Number(number) <= 0xffffffff && row && emptyExtra(row), 'empty extra owner');
+                    const row=records.get(id);
+                    check(row && emptyExtra(row),'empty extra owner');
                 }
             } else for (const id of ids) {
                 const graves = parts[id]?.entities?.cemetery, places = overview[id]?.finalRestingPlaces;
@@ -668,11 +666,16 @@ export function validateReferences(manifest,parts) {
             occupied.add(cell);
         }
         for(const kind of ['objects','monsters']){
+            const singular=kind.slice(0,-1);
             for(const [id,row] of Object.entries(doc.entities?.[kind]??{})){
-                if(row.id!==id)throw Error('Invalid '+kind.slice(0,-1)+' identity '+id);
+                if(row.id!==id || !entityNumber(id,singular))throw Error('Invalid '+singular+' identity '+id);
                 checkFruit(row.fruit ?? row.appearance?.fruit, row.unmodeledState?.spe);
                 const remnant=row.extra?.attachedMonster;
-                checkFruit(remnant?.appearance?.fruit);
+                // Bones can share monster:0. Only the nested record itself owns its name bytes.
+                if(remnant){
+                    remnants.add(remnant);
+                    checkFruit(remnant.appearance?.fruit);
+                }
                 const worn = BigInt(row.wornMask), allowed = kind === 'objects' ? objectMask : monsterMask;
                 if ((worn & ~allowed) || (remnant && (BigInt(remnant.wornMask) & ~monsterMask)))
                     invalid('equipment mask for '+id);
@@ -720,8 +723,8 @@ export function validateReferences(manifest,parts) {
                     if(onLevel ? level!==part || !onMap(row.position) : row.position!=null)
                         invalid('object placement for '+id);
                 }
-                if(ids.has(id))throw TypeError('Livesnap identity appears in multiple parts: '+id);
-                ids.add(id);
+                if(records.has(id))throw TypeError('Livesnap identity appears in multiple parts: '+id);
+                records.set(id,row);
             }
         }
         if(doc.levelId)validateChains(doc);
@@ -741,8 +744,9 @@ export function validateReferences(manifest,parts) {
                 for(let i=0;i<worm.segments.length-1;i++)occupy(worm.segments[i],id);
             }
         }
-        visit(part,'',doc);
     }
+    // Extension owners can be in a later document.
+    for(const part of Object.keys(parts))visit(part,'',parts[part]);
     validateChains(global,billed);
     if(!sameJson([...requirements].sort(),manifest.requirements??[]))
         throw TypeError('Livesnap extension requirements do not match parts');

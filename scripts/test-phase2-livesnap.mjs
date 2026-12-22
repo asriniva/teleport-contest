@@ -4040,6 +4040,58 @@ try {
     } finally { await revived.session.close(); }
 } finally { await kitten.session.close(); }
 
+// Empty extras can name entities on either side of the global part in document order.
+{
+    const record=structuredClone(base), {parts,manifest}=record.game;
+    const key='org.nethack.empty-entity-extras';
+    const entities=['monster:14','object:11','object:47'];
+    manifest.requirements=[key];
+    parts.global.extensions={[key]:{entities}};
+    for(const names of [Object.keys(parts),Object.keys(parts).reverse()]){
+        record.game.parts=Object.fromEntries(names.map(name=>[name,parts[name]]));
+        const {session}=await importLivesnap(record);
+        try{
+            for(const keys of ['', '\x12\x1a', '#redo\n']){
+                for(const key of keys)await session.step(key);
+                const state=(await session.exportLivesnap()).game.parts.global.extensions[key];
+                assert.deepEqual(state.entities,[...entities].sort());
+            }
+        }finally{await session.close();}
+    }
+    for(const id of ['object:0','monster:014','monster:46','monster:4294967296','object:999']){
+        entities[0]=id;
+        assert.throws(()=>validateLivesnap(record), /empty extra owner/);
+    }
+}
+
+// Repeated bones IDs are local to each corpse, even with byte-preserved pet names.
+{
+    const record=structuredClone(corpseSave), {parts,manifest}=record.game;
+    const {objects}=parts.global.entities, key='org.nethack.monster-name-bytes';
+    (manifest.requirements??=[]).push(key);
+    manifest.requirements.sort();
+    const corpse=parts['level:1'].entities.objects[corpseId];
+    for(const id of ['object:700','object:701']){
+        const row=objects[id]=structuredClone(corpse);
+        Object.assign(row,{id,placement:{kind:'free'},timersAttached:0});
+        delete row.position;
+        const m=row.extra.attachedMonster;
+        m.id=m.extra.pet.parentMonster='monster:0';
+        m.extra.givenName='K\uFFFD';
+        m.extensions={[key]:{bytes:[75,255]}};
+    }
+    validateLivesnap(record);
+    const item=objects['object:700'];
+    delete objects['object:700'];
+    for(const id of ['object:0','object:0001','object:4294967296','monster:0']){
+        objects[id]={...item,id};
+        assert.throws(()=>validateLivesnap(record),/Invalid object identity/);
+        delete objects[id];
+    }
+    objects['object:701'].extensions={[key]:{bytes:[75,255]}};
+    assert.throws(()=>validateLivesnap(record),/monster name bytes owner/);
+}
+
 // Ghostly C restore clears the embedded m_id. Its pet owner remains the nested
 // record until revival assigns a fresh live identity and reconnects the pet.
 const traits = corpseSave.game.parts['level:1'].entities.objects[corpseId].extra.attachedMonster;

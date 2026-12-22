@@ -1,5 +1,15 @@
 ## Active Phase II profile and validation
 
+### Check LiveSnap entity ownership without rescanning every object for each embedded monster
+
+The December 22 public grade generated at 19:38 UTC still covers 823efb48 at 92.51 with 44/64 Undo and 144/161 LiveSnap. This trails 29cacae6 at 92.91 and 50/64 Undo. The private failures cannot be inferred from the public totals. The local delta against 87baf07 is 708,875 weighted bytes, down 175 from 758e9d62 and 446,731 above full credit.
+
+In this workspace js/nethack/livesnap-validation.js adapts the entity index from 53366129. Object and monster directory entries must match their keys and have canonical positive unsigned 32-bit identities before launch. The native reader already enforced that range later. After indexing all parts, extension checks resolve empty extras and absent region monsters by ID regardless of document order. A separate set tracks the actual embedded monster records allowed to carry name or shop customer bytes. This avoids a search through every object per remnant and keeps embedded bones with monster:0 distinct. These temporary indexes retain references during validation. They do not change the wire format, Undo history, C code, dependencies, recorder or launch configuration.
+
+scripts/test-phase2-livesnap.mjs exercises both part orders, empty extras across Undo and Redo, repeated embedded zero IDs, misplaced name bytes and invalid directory keys. A separate comparison of 2,382 Base and Quendor fixture variants and controls agreed on 409 accepts and 1,973 rejects. Four additional malformed directory keys formerly accepted by the preflight check now fail there. On Darwin Node 25.6 with 768 MiB old space, a synthetic 15,448,033-byte save with 10,000 additional named kitten corpses took 26.55 seconds to import on 758e9d62 and 3.13 seconds here under concurrent load. Export digests matched. A separate run checked each embedded name, pile order, restored saves after Undo and Redo and branch conduct. This stress test does not establish judge timings.
+
+Eight new Base games from the inherited contest-patched Darwin C recorder f08b2abe3 (pristine reference 16ff591) showed pet death and resurrection. Initial recipes stopped on the unsupported mods:none option, so both engines used the same corrected recipes without that option. All 592 observations matched on each pass with 56 reloads or 240 discarded-move probes. Storage-enabled Base and Quendor checks matched 758e9d62 across 1,542 inputs, 60 saves and both final file snapshots. Undo, Undo options, LiveSnap, command retry, nested objects, all four worked segments and the metadata inventory passed.
+
 ### Isolate pending prompt observations from caller edits
 
 The public December 22 19:38 UTC grade for 823efb48 is 92.51 with 44/64 Undo and 144/161 LiveSnap, down from 92.91 and 50/64 Undo at 29cacae6. No individual failed cases are published. Against 87baf07, the local scorer measures 709,050 weighted bytes, down 100 from 1e6586e0 and still 446,906 above full credit.
