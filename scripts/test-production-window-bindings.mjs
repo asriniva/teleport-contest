@@ -151,6 +151,33 @@ assert.equal(bindings,25);assert.equal(dispatches,100);assert.equal(rejections,5
     } finally { memory.view.setInt32(next,original,true); }
 }
 
+// Grow the heap on a cached cell. Copy from the live source after isok returns.
+{
+    const services=Object.create(env.start('display').environment);
+    const {memory,ctypes}=env, stride=ctypes.size('gbuf_entry');
+    const source=memory.malloc(stride);
+    const isok=(x,y)=>{
+        if(x===1 && y===1){
+            assert.ok(memory.grow(memory.buffer.byteLength+16));
+            memory.HEAPU8.fill(73,source,source+stride);
+        }
+        return true;
+    };
+    isok.nativeAddress=true;
+    Object.defineProperty(services,'isok',{value:isok});
+    const display=createDisplayEnvironment(services);
+    const buffer=display.display_address_instance_globals_g_gbuf(display.gg), target=buffer+81*stride;
+    const original=memory.HEAPU8.slice(buffer,buffer+80*21*stride);
+    try {
+        const redraw={cleared:true};
+        display.redrawMemory(redraw,(x,y,glyph)=>{redraw[glyph]=source;});
+        assert.deepEqual(memory.HEAPU8.slice(target,target+stride),new Uint8Array(stride).fill(73));
+    } finally {
+        memory.HEAPU8.set(original,buffer);
+        memory.free(source);
+    }
+}
+
 // A native glyph callback may change the map window and frame color during a single row.
 {
     const {environment:game}=createStandaloneProgram({layouts,readKey(){throw Error('Unexpected input');}});

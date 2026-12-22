@@ -31,14 +31,33 @@ export function auditDynamicFile(file,source,sites=checkCallbackSource(source,fi
  const ast=parse(source,{ecmaVersion:'latest',sourceType:'module',locations:true});
  const scope={ctypes,memory,functions,environment,transport,services,boundary,nativeStateFor:()=>native,text:()=>0,address:v=>v,cptr:()=>0,size:runtime.ctypes.size};
  const covered=new Map(),definitions=new Map(),helperNames=new Map(),helpers=new Set(),calls=[],unresolved=[];
- function hasLookup(n){if(n.type==='MemberExpression'&&n.object.type==='MemberExpression'&&n.object.property.name==='fields'&&n.object.object.type==='CallExpression'&&n.object.object.callee.property?.name==='record'&&n.object.object.arguments[0]?.value==='struct window_procs')return true;if(n.type==='CallExpression'&&n.callee.type==='MemberExpression'&&['locate','getField'].includes(n.callee.property.name)&&n.arguments[0]?.value==='struct window_procs'&&(n.arguments[2]?.type!=='Literal'||/\(\s*\*/.test(fields[n.arguments[2].value]?.ctype??'')))return true;return children(n).some(c=>!['ArrowFunctionExpression','FunctionExpression','FunctionDeclaration'].includes(c.type)&&hasLookup(c));}
+ function abiLookup(n){
+  return n.type==='MemberExpression' && n.object.computed && n.object.property?.value==='struct window_procs'
+   && n.object.object.property?.name==='records';
+ }
+ function hasLookup(n){if(abiLookup(n))return true;if(n.type==='MemberExpression'&&n.object.type==='MemberExpression'&&n.object.property.name==='fields'&&n.object.object.type==='CallExpression'&&n.object.object.callee.property?.name==='record'&&n.object.object.arguments[0]?.value==='struct window_procs')return true;if(n.type==='CallExpression'&&n.callee.type==='MemberExpression'&&['locate','getField'].includes(n.callee.property.name)&&n.arguments[0]?.value==='struct window_procs'&&(n.arguments[2]?.type!=='Literal'||/\(\s*\*/.test(fields[n.arguments[2].value]?.ctype??'')))return true;return children(n).some(c=>!['ArrowFunctionExpression','FunctionExpression','FunctionDeclaration'].includes(c.type)&&hasLookup(c));}
  function discover(n){if(n.type==='VariableDeclarator'&&['ArrowFunctionExpression','FunctionExpression'].includes(n.init?.type)&&hasLookup(n.init.body))helpers.add(n.id.name);if(n.type==='FunctionDeclaration'&&hasLookup(n.body))helpers.add(n.id.name);children(n).forEach(discover);}discover(ast);
  function checkEscapes(n,parent){if(n.type==='Identifier'&&helpers.has(n.name))assert.ok((parent.type==='VariableDeclarator'&&parent.id===n)||(parent.type==='FunctionDeclaration'&&parent.id===n)||(parent.type==='CallExpression'&&parent.callee===n),file+':'+n.loc.start.line+' untraced dispatcher escape '+n.name);children(n).forEach(c=>checkEscapes(c,n));}checkEscapes(ast,{});
  function evaluate(n,s){if(!n)return unknown;try{const entries=Object.entries(s).filter(([,v])=>v!==unknown);return Function(...entries.map(([k])=>k),'return ('+source.slice(n.start,n.end)+')')(...entries.map(([,v])=>v));}catch{return unknown;}}
  function mark(n,names){const line=n.loc.start.line;if(!covered.has(line))covered.set(line,new Set());for(const x of names)covered.get(line).add(x);}
- function finiteFields(n,s){const out=[];function visit(x){let key;if(x.type==='MemberExpression'&&x.object.property?.name==='fields')key=evaluate(x.property,s);if(x.type==='CallExpression'&&['locate','getField'].includes(x.callee.property?.name)&&x.arguments[0]?.value==='struct window_procs')key=evaluate(x.arguments[2],s);if(typeof key==='string'&&fields[key])out.push(key);children(x).forEach(visit);}visit(n);return out;}
+ function finiteFields(n,s,dispatched){
+  const out=[];
+  function visit(x){
+   let key;
+   if(abiLookup(x)||x.type==='MemberExpression'&&x.object.property?.name==='fields')key=evaluate(x.property,s);
+   if(x.type==='CallExpression'&&['locate','getField'].includes(x.callee.property?.name)&&x.arguments[0]?.value==='struct window_procs')key=evaluate(x.arguments[2],s);
+   if(typeof key==='string'&&fields[key]){
+    out.push(key);
+    // A generated arrow may read its slot several lines below the declaration.
+    if(dispatched?.includes(key))mark(x,[key]);
+   }
+   children(x).forEach(visit);
+  }
+  visit(n);
+  return out;
+ }
  function literalFields(n){const out=[];function visit(x){if(x.type==='Literal'&&typeof x.value==='string'&&fields[x.value])out.push(x.value);children(x).forEach(visit);}visit(n);return out;}
- function probe(fn,args,n,s){const before=dispatches.length;const key=[args[0],typeof args[0]==='string'?'win_'+args[0]:undefined,s.row?.field,s.field,s.key,s.name,...literalFields(n),...finiteFields(n,s)].find(k=>typeof k==='string'&&fields[k]);assert.ok(key,file+':'+n.loc.start.line+' finite callback name');const count=fn.length+signature(fields[key].ctype).length-1;try{fn(...args,...Array(Math.max(0,count-args.length)).fill(0));}catch(e){throw new Error(file+':'+n.loc.start.line+': '+e.message,{cause:e});}assert.ok(dispatches.length>before,file+':'+n.loc.start.line+' must dispatch');const names=dispatches.slice(before).map(x=>x.name);mark(n,names);calls.push({line:n.loc.start.line,names});if(n.callee?.type==='Identifier'&&helpers.has(n.callee.name)){if(!helperNames.has(n.callee.name))helperNames.set(n.callee.name,new Set());for(const name of names)helperNames.get(n.callee.name).add(name);}}
+ function probe(fn,args,n,s){const before=dispatches.length;const key=[args[0],typeof args[0]==='string'?'win_'+args[0]:undefined,s.row?.field,s.field,s.key,s.name,...literalFields(n),...finiteFields(n,s)].find(k=>typeof k==='string'&&fields[k]);assert.ok(key,file+':'+n.loc.start.line+' finite callback name');const count=fn.length+signature(fields[key].ctype).length-1;try{fn(...args,...Array(Math.max(0,count-args.length)).fill(0));}catch(e){throw new Error(file+':'+n.loc.start.line+': '+e.message,{cause:e});}assert.ok(dispatches.length>before,file+':'+n.loc.start.line+' must dispatch');const names=dispatches.slice(before).map(x=>x.name);mark(n,names);finiteFields(n,s,names);calls.push({line:n.loc.start.line,names});if(n.callee?.type==='Identifier'&&helpers.has(n.callee.name)){if(!helperNames.has(n.callee.name))helperNames.set(n.callee.name,new Set());for(const name of names)helperNames.get(n.callee.name).add(name);}}
  function visit(n,s,owner){if(!n)return;
   if(n.type==='ImportDeclaration'){if(n.source.value.endsWith('.json')){const value=JSON.parse(fs.readFileSync(path.resolve(path.dirname(file),n.source.value)));for(const spec of n.specifiers)s[spec.local.name]=value;}return;}
   if(n.type==='Program'||n.type==='BlockStatement'){const local={...s};for(const x of n.body)visit(x,local,owner);return;}
@@ -66,14 +85,14 @@ for(const file of [...new Set(inventory.map(x=>x.file))])results.push(auditDynam
 const validatedDispatches=dispatches.slice();
 assert.deepEqual([...new Set(validatedDispatches.map(x=>x.name))].sort(),Object.keys(fields).filter(k=>/\(\s*\*/.test(fields[k].ctype)).sort(),'every measured window callback has a validated dispatch');
 const apply=fs.readFileSync('js/nethack/apply.js','utf8');
-assert.throws(()=>auditDynamicFile('js/nethack/apply.js',apply.replace("window('win_create_nhwindow','ii'","window('win_create_nhwindow','vi'")),/signature win_create_nhwindow/);
+assert.throws(()=>auditDynamicFile('js/nethack/apply.js',apply.replace("window('win_create_nhwindow', 'ii'","window('win_create_nhwindow','vi'")),/signature win_create_nhwindow/);
 assert.throws(()=>auditDynamicFile('js/nethack/apply.js',apply.replace("window('win_create_nhwindow'","window('win_typo'")),/finite callback name|unknown window field|unknown measured callback field/);
 assert.throws(()=>auditDynamicFile('js/nethack/apply.js',apply+'\nwindow(runtimeUnknown,\'v\');'),/all dispatcher callers must resolve/);
 // Native arena reads must still select exactly the measured field/token.
 const light=fs.readFileSync('js/nethack/light.js','utf8');
-assert.ok(light.includes('native.nativeArena.pointer('),'native LIGHT callback reader remains audited');
-assert.throws(()=>auditDynamicFile('js/nethack/light.js',light.replace('native.nativeArena.pointer(','native.nativeArena.pointer(1+')),/callback address/);
-assert.throws(()=>auditDynamicFile('js/nethack/light.js',light.replace("windowCall('win_create_nhwindow','ii'","windowCall('win_create_nhwindow','vi'")),/signature win_create_nhwindow/);
+assert.ok(light.includes('.nativeArena.pointer('),'native LIGHT callback reader remains audited');
+assert.throws(()=>auditDynamicFile('js/nethack/light.js',light.replace('.nativeArena.pointer(','.nativeArena.pointer(1+')),/callback address/);
+assert.throws(()=>auditDynamicFile('js/nethack/light.js',light.replace("windowCall('win_create_nhwindow', 'ii'","windowCall('win_create_nhwindow','vi'")),/signature win_create_nhwindow/);
 const restore=fs.readFileSync('js/nethack/restore-lifecycle.js','utf8');
 assert.throws(()=>auditDynamicFile('js/nethack/restore-lifecycle.js',restore.replace("ctypes.record('struct window_procs').fields[name]","abi.schemas.window_procs.fields.find(f=>f.name===name)")),/Unknown RESTORE window callback win_select_menu/);
 assert.equal(results.reduce((n,r)=>n+r.coverage.length,0),inventory.length);
