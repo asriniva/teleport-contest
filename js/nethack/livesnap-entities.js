@@ -100,7 +100,7 @@ const simpleState={
 };
 
 const speciesObjects = ['corpse','statue','figurine','egg','tin'];
-const maxSpe={corpse:3,figurine:3,statue:7,egg:2,leash:0,'potion origin':0,'spellbook study':0,novel:0};
+const maxSpe={none:0,corpse:3,figurine:3,statue:7,egg:2,leash:0,'potion origin':0,'spellbook study':0,novel:0};
 
 function objectState(env, c, row, placement, writing) {
     const type = writing ? row.type : c.otyp;
@@ -165,14 +165,17 @@ function objectState(env, c, row, placement, writing) {
         row.unmodeledState?.corpsenm != null || row.extensions?.[snap.saddleHistory]))
         unsupported('object state conflicts with species-targeted migration');
     const corpsenm = toSpecies ? -1 : c.corpsenm;
-    const residual=(name,value)=>{ (row.unmodeledState??={})[name]=value; };
+    const residual=name=>{ (row.unmodeledState??={})[name]=c[name]; };
+    // True means the named field already accounts for every native value.
+    const modeled={spe:kind==='enchantment' || kind==='charges', usecount:kind==='novel' || kind==='spellbook study',
+        corpsenm:kind==='novel', bypass:false};
     const simple=simpleState[kind];
     const limit=simple ? simple[1].length-1 : maxSpe[kind];
     const spe=c.spe>=0 && c.spe<=limit ? c.spe : 0;
-    if(!writing && limit!==undefined && spe!==c.spe)residual('spe',c.spe);
     if(!writing){
-        if(c.bypass)residual('bypass',1);
-        if(c.usecount && kind!=='novel' && kind!=='spellbook study')residual('usecount',c.usecount);
+        if(limit!==undefined && spe!==c.spe)residual('spe');
+        if(c.bypass)residual('bypass');
+        if(c.usecount && !modeled.usecount)residual('usecount');
     }
     const baseType = def.baseIndex == null ? def.key : enumKey('object',def.baseIndex);
     for(const [name,field,meaningful] of [
@@ -180,11 +183,10 @@ function objectState(env, c, row, placement, writing) {
         ['broken','obroken',def.conditionSemantics.broken !== 'none'],
         ['hazardActive','otrapped',def.conditionSemantics.hazard !== 'none'],
     ]){
-        if(writing && meaningful && row.unmodeledState?.[field] != null && row.unmodeledState[field] !== c[field])
-            unsupported('object residue '+field);
+        modeled[field]=meaningful;
         if(!meaningful && c[field]){
             if(writing)unsupported('object condition '+name);
-            delete row.condition[name];residual(field,1);
+            delete row.condition[name];residual(field);
         }
     }
     // Reconstruct the overloaded field from the same defaults in both directions.
@@ -200,7 +202,7 @@ function objectState(env, c, row, placement, writing) {
     // Stock gems can start at zero or NON_PM. Both omit the field on the wire.
     else if (baseType==='boulder' || baseType==='loadstone'
         || (baseType===row.type && def.class==='gem' && (writing || corpsenm===0))) stored = 0;
-    if (kind === 'enchantment' || kind === 'charges') {
+    if (modeled.spe) {
         if (writing) writeNumber(c,'spe',row[kind] ?? 0,'object ' + kind,unsupported);
         else if (c.spe) row[kind] = c.spe;
     } else if (['corpse','statue','figurine','egg'].includes(kind)) {
@@ -214,7 +216,7 @@ function objectState(env, c, row, placement, writing) {
             if (kind === 'statue' && spe & 4) row.historic = true;
         }
         if (!writing && kind === 'corpse' && c.recharged) row.condition.onIce = true;
-    } else if (kind === 'novel' || kind === 'spellbook study') {
+    } else if (modeled.usecount) {
         scalars(c,row,'studyCount:usecount',writing,true);
         if (kind==='novel'){
             if(!writing && !toSpecies && corpsenm)row.novelIndex=corpsenm;
@@ -233,18 +235,18 @@ function objectState(env, c, row, placement, writing) {
             row.tinContents=c.spe===1?'spinach':row.species?'monster':'empty';
             if(row.tinContents==='monster' && c.spe<0 && -c.spe<=enums.tinPreparation.length)
                 row.preparation=enumKey('tinPreparation',-c.spe-1);
-            else if(c.spe!==0 && c.spe!==1)residual('spe',c.spe);
+            else if(c.spe!==0 && c.spe!==1)residual('spe');
         }
     } else if(kind==='fruit'){
         if(writing)c.spe=numericId(row.fruit,'fruit');
         else if(env.invoke('fruit_from_indx', c.spe))row.fruit='fruit:'+c.spe;
         else {
             row.fruit='fruit:'+env.globals.svc.context.current_fruit;
-            residual('spe',c.spe);
+            residual('spe');
         }
     } else if(kind==='candy wrapper'){
         if(writing)c.spe=enumIndex('candyWrapper',row.wrapper);
-        else{const wrapper=enums.candyWrapper.find(e=>e.cIndex===c.spe);row.wrapper=(wrapper??enums.candyWrapper[0]).key;if(!wrapper)residual('spe',c.spe);}
+        else{const wrapper=enums.candyWrapper.find(e=>e.cIndex===c.spe);row.wrapper=(wrapper??enums.candyWrapper[0]).key;if(!wrapper)residual('spe');}
     } else if(kind==='leash'){
         if(!writing && !toSpecies && corpsenm && !(corpsenm===-1 && def.baseIndex!=null))
             row.leashedMonster=entityLink('monsters','monster:'+(corpsenm >>> 0));
@@ -254,7 +256,6 @@ function objectState(env, c, row, placement, writing) {
         if(writing)c.spe=index(values,row[key]??fallback);
         else if(values[spe]!==fallback)row[key]=values[spe];
     } else if (kind !== 'none') unsupported('object state ' + kind);
-    else if(!writing && c.spe)residual('spe',c.spe);
     const saddle = baseType === 'saddle' && !toSpecies, migrating = placement.kind === 'migrating';
     const wornBy = saddle && placement.kind === 'monster-inventory' && (c.owornmask & 0x100000n) && placement.monster.$ref;
     if (writing && Object.hasOwn(row.extensions ?? {}, snap.saddleHistory)) {
@@ -277,13 +278,14 @@ function objectState(env, c, row, placement, writing) {
         const residue = row.unmodeledState ?? {};
         for (const key of Object.keys(residue)) {
             if (key === 'corpsenm' && baseType === 'boulder' && residue[key]) unsupported('boulder push flag');
-            if (!['spe','otrapped','obroken','olocked','bypass','usecount','corpsenm'].includes(key)) unsupported('object residue ' + key);
-            writeNumber(c,key,residue[key],'object residue ' + key,unsupported);
+            const label='object residue '+key;
+            if (!Object.hasOwn(modeled,key) || (modeled[key] && residue[key]!==c[key])) unsupported(label);
+            writeNumber(c,key,residue[key],label,unsupported);
         }
         if(placement.kind==='migrating')migrateObject(env,c,placement,true);
     } else if (!toSpecies && baseType !== 'boulder' && corpsenm !== stored) {
         // Migration traits and the temporary next_boulder flag have no raw wire value.
-        residual('corpsenm',corpsenm);
+        residual('corpsenm');
     }
 }
 function monsterData(env,c){

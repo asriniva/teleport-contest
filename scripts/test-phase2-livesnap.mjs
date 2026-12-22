@@ -1358,6 +1358,16 @@ for (const field of ['weight', 'nutritionRemaining']) {
         assert.deepEqual(restored.transitState, monster.transitState);
     } finally { await session.close(); }
 }
+// Raw fields cannot replace a full-width value already stored by name.
+for (const [type, field, raw] of [
+    ['dagger','enchantment','spe'], ['wand of light','charges','spe'],
+    ['novel','novelIndex','corpsenm'], ['novel','studyCount','usecount'],
+    ['spellbook of blank paper','studyCount','usecount']
+]) {
+    const record = structuredClone(base), item = record.game.parts.global.entities.objects['object:51'];
+    Object.assign(item, {type, [field]:3, unmodeledState:{[raw]:5}});
+    await assert.rejects(importLivesnap(record), /object residue/);
+}
 for (const [type, field] of [['dagger','enchantment'], ['wand of light','charges'], ['food ration','spe']]) {
     const record = structuredClone(base), item = record.game.parts.global.entities.objects['object:51'];
     item.type = type;

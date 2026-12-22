@@ -1,5 +1,13 @@
 ## Active Phase II profile and validation
 
+### Preserve named object values during LiveSnap import
+
+In this workspace js/nethack/livesnap-entities.js uses one table in objectState for allowed unmodeledState keys and for detecting conflicting values. Reject a raw spe that contradicts enchantment or charges, usecount that contradicts a novel or spellbook study count, and corpsenm that contradicts a novel index. The same check covers meaningful lock, break and trap flags. An identical duplicate is accepted and disappears on export. A named representation with a narrower range can still need raw data. The existing numeric checks apply there. No change to the wire schema, history limits or upstream C.
+
+scripts/test-phase2-livesnap.mjs adds five conflicting imports. In local Node 25.6 checks 60a1ed94 replaced each named 3 with a raw 5. This revision rejected raw 0 and 5 and kept matching 3 through redraw, Undo and Redo. A separate synthetic floor pile covered 458 object types through export, fresh import and history navigation with ordinary and two sets of unusual raw values. This exercises serialization, without covering every legal object combination or gameplay use.
+
+Base and Quendor replay logs matched the parent byte for byte, including 256 exports. The kit example passed. Across 24 local Base traces with a six-move history limit and 48 fresh imports, all 9,999 observations agreed on screens, animation and random draws with the inherited contest-patched Darwin recorder f08b2abe3 and local Darwin startup settings. That comparison does not establish parity with pristine 16ff591 or the private judge.
+
 ### Share identical file images across Undo replay points
 
 In this workspace phase2-adapter.mjs reuses a retained persistent file image when the entire serialized string matches, including after a relaunch. retainedSize now charges that string once per replay cache alongside the shared LiveSnap documents. Each point still has its own full size for admission. Different contents remain separate, and removing a point leaves any remaining reference charged. This changes private eviction decisions under the existing 12 Mi code-unit allowance. It leaves public history limits, persistence format, command handling, recording, dependencies and upstream C unchanged.
