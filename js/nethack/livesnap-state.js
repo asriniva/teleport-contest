@@ -40,6 +40,16 @@ export function refId(ref) {
     return path?.slice(path.lastIndexOf('/') + 1);
 }
 
+// A floor pile lists the top first. Punishment display order starts at the bottom.
+export function punishmentOrder({ball,chain}, piles) {
+    if (!ball || !chain) return;
+    const a=refId(ball), b=refId(chain);
+    for (const {objects=[]} of piles ?? []) {
+        const i=objects.indexOf(a), j=objects.indexOf(b);
+        if (i>=0 && j>=0) return i<j ? ['chain','ball'] : ['ball','chain'];
+    }
+}
+
 export function entityLink(group, id, part = '') {
     return {$ref: part + '#/entities/' + group + '/' + id};
 }

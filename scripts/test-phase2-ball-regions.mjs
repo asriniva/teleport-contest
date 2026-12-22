@@ -79,6 +79,7 @@ try {
     item.wornMask = String(BigInt(item.wornMask) | 4194304n);
     await assert.rejects(importLivesnap(loose),/Unattached Livesnap punishment/);
     stacked.game.parts.global.hero.punishment.displayOrder.reverse();
+    assert.throws(()=>validateLivesnap(stacked),/punishment display order/);
     await assert.rejects(importLivesnap(stacked),/punishment display order/);
     await floor.session.step(',');
     const carried = (await checkOrder([],0)).game.parts.global;

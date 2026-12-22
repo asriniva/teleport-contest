@@ -1,5 +1,15 @@
 ## Active Phase II profile and validation
 
+### Validate punishment order against the saved floor pile
+
+In this workspace js/nethack/livesnap-state.js derives the hero's bottom-first ball and chain display order from the top-first floor pile. js/nethack/livesnap-validation.js now rejects inconsistent order before native allocation. On a9211968 a reversed pair passed validateLivesnap and failed only during native restoration. The added preflight assertion in scripts/test-phase2-ball-regions.mjs covers that distinction. The new check concerns the active hero. A carried, separated or temporarily loose pair has no stacked order.
+
+js/nethack/livesnap-entities.js collects floor and buried objects before resolving the equipment slots, including uball and uchain. It retains the loose-object checks, resolves each attachment's owner and returns inventory, equipment and punishment together. The same slot table reinstalls these pointers. js/nethack/livesnap-export.js and js/nethack/livesnap-hero.js use that hero record directly. The latter restores bc_order from the validated order without walking the native pile again. Suspended tutorial equipment still uses its sequestered inventory. Save key ordering can change. No schema, terminal, input transport, recording, dependency, build or default changes.
+
+Twenty-eight completed recordings from the inherited contest-patched Darwin build f08b2abe3, distinct from pristine 16ff591, matched 3,149 C observations including random calls and animation frames. The same paths passed 283 fresh imports and 173 alternate branch rewinds. The cases cover both pile orders, blindness, level changes, riding and both tutorial arrivals. A longer C trace stopped with a signal at the tutorial exit menu and is excluded. C parity beyond that interruption remains unverified. Eighty-five sorted saves matched a9211968. A separate Base and Quendor comparison matched 1,474 keys and 18 saves.
+
+The Undo, LiveSnap, ball regions, command retry, session and extension map suites passed, as did the worked example and runtime metadata inventory. Local weighted delta against 87baf07 dropped 404 bytes to 714,535. The private correctness effect is unknown. Full delta points require a further reduction of 452,391 bytes.
+
 ### Share unchanged free ranges across Undo checkpoints
 
 This workspace changes js/nethack/command-checkpoint.js to retain and restore the allocator's current free list by reference. In js/c-runtime/heap.js, malloc and free copy the saved list and its mutable ranges just before the first change. Growing the heap without using a free range leaves it shared. The allocator uses the Phase I insertion and neighbor checks and removes merged entries in place after checkpointing starts. This assumes only the allocator mutates those ranges. phase2-adapter.mjs no longer selects private lists at launch. The ordinary allocator retains its historical array and block alias behavior. No LiveSnap format, terminal, recorder, transport, dependencies, defaults or build inputs changed. The C comparisons below use the inherited contest-patched Darwin build f08b2abe3, distinct from pristine 16ff591.

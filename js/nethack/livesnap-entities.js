@@ -1,5 +1,5 @@
 import { readSavedTerrain, writeSavedTerrain } from './livesnap-level.js';
-import { emptyExtra, refId, entityLink, lookup, roomIndex, writeCString, snap, nativeSpelling, portableText, textLabel, textSpelling, coord, transferBits, writeNumber, scalars, entityNumber, invalidState, enums, enumMask, maskKeys, objectTypes, enumIndex, enumKey, decodeNativeText, nativeLevel, transferLevel, invalid } from './livesnap-state.js';
+import { emptyExtra, punishmentOrder, refId, entityLink, lookup, roomIndex, writeCString, snap, nativeSpelling, portableText, textLabel, textSpelling, coord, transferBits, writeNumber, scalars, entityNumber, invalidState, enums, enumMask, maskKeys, objectTypes, enumIndex, enumKey, decodeNativeText, nativeLevel, transferLevel, invalid } from './livesnap-state.js';
 
 const losses = ['none', 'other', 'dropped', 'stolen', 'destroyed'];
 const speeds = ['normal', 'slowed', 'fast'];
@@ -7,7 +7,7 @@ const genders = ['unspecified', 'female', 'male', 'neuter'];
 const equipmentSlots = {
     primaryWeapon:'uwep', secondaryWeapon:'uswapwep', quiver:'uquiver', armor:'uarm', cloak:'uarmc',
     helmet:'uarmh', shield:'uarms', gloves:'uarmg', boots:'uarmf', shirt:'uarmu', amulet:'uamul',
-    leftRing:'uleft', rightRing:'uright', facewear:'ublindf', skin:'uskin'
+    leftRing:'uleft', rightRing:'uright', facewear:'ublindf', skin:'uskin', ball:'uball', chain:'uchain'
 };
 const objectFields = `?blessed ?cursed knownExact:?known knownDescription:?dknown knownBuc:?bknown
         knownErosionProof:?rknown knownContents:?cknown knownLock:?lknown knownTrap:?tknown ?unpaid
@@ -538,7 +538,7 @@ export function restoreStashTree(env, rows, root) {
 
 export function readEntities(env, levelId, {stashFilter,levelOnly=!!stashFilter,emptyEntityExtras,levelEntities={},levelOrdering={}}={}) {
     const globals = env.globals, views = env.views;
-    const level = globals.svl.level, globalEntities = {}, equipment = {};
+    const level = globals.svl.level, globalEntities = {}, equipment = {}, punishment = {};
     const globalOrdering = {};
     const seenObjects = new Set(), cells = {};
     const stylus = !levelOnly && globals.svc.context.engraving.stylus?.address;
@@ -571,26 +571,29 @@ export function readEntities(env, levelId, {stashFilter,levelOnly=!!stashFilter,
     }
     const suspendedInventory = levelOnly ? [] : objects(globals.gg.gmst_invent,{kind:'free'},globalEntities);
     const inventory = levelOnly ? [] : objects(globals.gi.invent,{kind:'hero-inventory'},globalEntities);
-    if (!levelOnly) {
-        const slot = name => views.record('struct obj',env.transport.pointer(env.requireGlobal(name)));
-        function loose(piece) {
-            if (piece && piece.where===0 && !seenObjects.has(objId(piece))) objects(piece,{kind:'free'},globalEntities);
-        }
-        loose(slot('uball'));
-        loose(slot('uchain'));
-        for (const [piece,block] of env.looseObjects??[])
-            if (env.memory.live.get(piece.address)===block) loose(piece);
-        for (const [key,name] of Object.entries(equipmentSlots)) {
-            const item=slot(name);
-            if (item) equipment[key]=equipmentRef(objId(item));
-        }
-    }
-    if (!levelOnly && globals.gu.unweapon) equipment.showBashingReminder = true;
     for (const [list, head, kind] of [['floorObjects',level.objlist,'floor'],['buriedObjects',level.buriedobjlist,'buried']]) {
         if (head) levelOrdering[list] = objects(head,{kind,level:levelId},levelEntities,stashFilter);
     }
     // Only the roots are filtered. Each retained container owns its whole subtree.
     if (stashFilter) return {levelEntities};
+    if (!levelOnly) {
+        const slot = name => views.record('struct obj',env.transport.pointer(env.requireGlobal(name)));
+        function loose(piece) {
+            if (piece && piece.where===0 && !seenObjects.has(objId(piece))) objects(piece,{kind:'free'},globalEntities);
+        }
+        for (const [key,name] of Object.entries(equipmentSlots)) {
+            const item=slot(name);
+            if (!item) continue;
+            const id=objId(item);
+            if (key==='ball' || key==='chain') {
+                loose(item);
+                punishment[key]=entityLink('objects',id,owner('objects',id));
+            } else equipment[key]=equipmentRef(id);
+        }
+        for (const [piece,block] of env.looseObjects??[])
+            if (env.memory.live.get(piece.address)===block) loose(piece);
+        if (globals.gu.unweapon) equipment.showBashingReminder = true;
+    }
     const lists=[[level.monlist,'floor','monsters',levelEntities,levelOrdering]];
     if(!levelOnly){
         lists.push([globals.gm.migrating_mons,'migrating','migratingMonsters',globalEntities,globalOrdering],
@@ -641,7 +644,9 @@ export function readEntities(env, levelId, {stashFilter,levelOnly=!!stashFilter,
         if(levelOnly||globalEntities[kind]?.[id])return '';
         throw Error('Missing owner of '+id);
     }
-    return {owner,inventory,suspendedInventory,equipment,globalEntities,globalOrdering,engravingStylus,trapSetting};
+    const order=punishmentOrder(punishment,levelOrdering.piles);
+    if(order)punishment.displayOrder=order;
+    return {owner,hero:{inventory,equipment,punishment},suspendedInventory,globalEntities,globalOrdering,engravingStylus,trapSetting};
 
 }
 
@@ -757,8 +762,7 @@ export function writeEntities(env, saved, levelPart) {
     // Each link resolved a unique object or monster. The IDs have disjoint prefixes.
     if (ordered.size !== objects.size + monsters.size) unsupported('unlinked object or monster');
     for (const [slot,name] of Object.entries(equipmentSlots)) {
-        const ref = global.hero.equipment[slot];
-        const id = refId(ref);
+        const id = refId(global.hero.equipment[slot] ?? global.hero.punishment?.[slot]);
         env.transport.storePointer(env.requireGlobal(name), id ? env.address(lookup(objects,id)) : 0);
     }
     globals.gu.unweapon = Number(!!global.hero.equipment.showBashingReminder);
