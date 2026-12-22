@@ -128,6 +128,56 @@ assert.equal(bindings,25);assert.equal(dispatches,100);assert.equal(rejections,5
     assert.equal(visited.size,79*21);
 }
 
+// Redraw must see changes to a later square even when a callback grows memory.
+{
+    const display=createDisplayEnvironment(env.start('display').environment);
+    const {memory,ctypes}=env;
+    const size=ctypes.size('struct rm');
+    assert.equal(ctypes.record('struct rm').fields.glyph.offset,0);
+    assert.equal(size%4,0);
+    const map=display.display_address_dlevel_t_locations(display.display_address_instance_globals_saved_l_level(display.svl));
+    const next=map+22*size; // x=1, y=1
+    const original=display.display_read_rm_glyph(next);
+    let seen;
+    try {
+        display.redrawMemory({},(x,y,glyph)=>{
+            if (x===1 && y===0) {
+                assert.ok(memory.grow(memory.buffer.byteLength+16));
+                memory.view.setInt32(next,-123,true);
+            }
+            if (x===1 && y===1) seen=glyph;
+        });
+        assert.equal(seen,-123);
+    } finally { memory.view.setInt32(next,original,true); }
+}
+
+// Grow the heap on a cached cell. Copy from the live source after isok returns.
+{
+    const services=Object.create(env.start('display').environment);
+    const {memory,ctypes}=env, stride=ctypes.size('gbuf_entry');
+    const source=memory.malloc(stride);
+    const isok=(x,y)=>{
+        if(x===1 && y===1){
+            assert.ok(memory.grow(memory.buffer.byteLength+16));
+            memory.HEAPU8.fill(73,source,source+stride);
+        }
+        return true;
+    };
+    isok.nativeAddress=true;
+    Object.defineProperty(services,'isok',{value:isok});
+    const display=createDisplayEnvironment(services);
+    const buffer=display.display_address_instance_globals_g_gbuf(display.gg), target=buffer+81*stride;
+    const original=memory.HEAPU8.slice(buffer,buffer+80*21*stride);
+    try {
+        const redraw={cleared:true};
+        display.redrawMemory(redraw,(x,y,glyph)=>{redraw[glyph]=source;});
+        assert.deepEqual(memory.HEAPU8.slice(target,target+stride),new Uint8Array(stride).fill(73));
+    } finally {
+        memory.HEAPU8.set(original,buffer);
+        memory.free(source);
+    }
+}
+
 // A native glyph callback may change the map window and frame color during a single row.
 {
     const {environment:game}=createStandaloneProgram({layouts,readKey(){throw Error('Unexpected input');}});
@@ -153,9 +203,10 @@ assert.equal(bindings,25);assert.equal(dispatches,100);assert.equal(rejections,5
     const buffer=address('g','gbuf'), stride=ctypes.size('gbuf_entry');
     for(let y=0;y<21;y++){
         memory.view.setInt16(address('g','gbuf_start')+y*2,1,true);
-        memory.view.setInt16(address('g','gbuf_stop')+y*2,y?0:3,true);
+        memory.view.setInt16(address('g','gbuf_stop')+y*2,y?0:4,true);
     }
-    for(let x=1;x<=3;x++)display.field(buffer+x*stride,'gbuf_entry','gnew').value=1;
+    // Only the frame change after x=1 draws x=2. The reset after x=2 skips x=4.
+    for(const x of [1,3])display.field(buffer+x*stride,'gbuf_entry','gnew').value=1;
     display.nativeNamespace.flush_screen(0);
     assert.deepEqual(seen,[[3,8],[4,2],[5,8]]);
 }

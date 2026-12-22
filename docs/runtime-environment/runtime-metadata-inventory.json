@@ -1197,17 +1197,17 @@
     },
     {
       "file": "js/nethack/livesnap-presentation.js",
-      "line": 104,
+      "line": 105,
       "name": "fields"
     },
     {
       "file": "js/nethack/livesnap-queues.js",
-      "line": 126,
+      "line": 122,
       "name": "fields"
     },
     {
       "file": "js/nethack/livesnap-validation.js",
-      "line": 270,
+      "line": 278,
       "name": "types"
     },
     {
@@ -1388,7 +1388,7 @@
     },
     {
       "file": "js/nethack/bindings/display.js",
-      "sha256": "fb9e0bc605951c1836ede1ea64b94a10f2afe3e643dd54e86fb3c0f14a907d3d"
+      "sha256": "0f54d4b45561f0252944cac0771aaf2a8dcede0224d9c18a5231ef9b2bb07f15"
     },
     {
       "file": "js/nethack/bindings/do.js",
