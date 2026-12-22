@@ -1376,6 +1376,33 @@ for (const field of ['weight', 'nutritionRemaining']) {
         assert.deepEqual(restored.transitState, monster.transitState);
     } finally { await session.close(); }
 }
+// A bounded spe field and its raw wish value must describe the same item.
+for (const [type,fields,spe] of [
+    ['towel',{wetness:2},4], ['towel',{wetness:2},9],
+    ['magic lamp',{djinniPresent:true},0], ['oil lamp',{},6],
+    ['egg',{laidByHero:true},2], ['rock',{stackVariant:4},3],
+    ['candy bar',{wrapper:'Moon Crunchy'},0], ['tin',{tinContents:'empty'},1],
+    ['tin',{tinContents:'monster',species:'kitten'},-1]
+]) {
+    const record=structuredClone(base);
+    Object.assign(record.game.parts.global.entities.objects['object:51'],{type,...fields,unmodeledState:{spe}});
+    await assert.rejects(importLivesnap(record), /object residue spe/);
+}
+for (const [type,fields,spe] of [
+    ['towel',{},9], ['oil lamp',{transformedFromSpecialLight:true},6],
+    ['candy bar',{wrapper:'Apollo'},0], ['tin',{tinContents:'empty'},-1],
+    ['tin',{tinContents:'monster',species:'kitten'},-128]
+]) {
+    const record=structuredClone(base), item=record.game.parts.global.entities.objects['object:51'];
+    Object.assign(item,{type,...fields,unmodeledState:{spe}});
+    const {session}=await importLivesnap(record);
+    try {
+        for(const keys of ['', '\x12', '\x1a', '#redo\n']){
+            await advance(session,keys);
+            assert.deepEqual((await session.exportLivesnap()).game.parts.global.entities.objects[item.id],item);
+        }
+    } finally { await session.close(); }
+}
 // Raw fields cannot replace a full-width value already stored by name.
 for (const [type, field, raw] of [
     ['dagger','enchantment','spe'], ['wand of light','charges','spe'],

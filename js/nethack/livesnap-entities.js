@@ -35,10 +35,6 @@ const monId = node => 'monster:' + node.m_id;
 function numericId(id, prefix) {
     return entityNumber(id,prefix) || invalidState('entity ID ' + id);
 }
-function label(labels, value) {
-    if (labels[value] == null) throw Error('Unsupported native entity value ' + value);
-    return labels[value];
-}
 function index(labels, value) {
     const i = labels.indexOf(value);
     if (i < 0) throw Error('Unsupported Livesnap entity value ' + value);
@@ -100,7 +96,7 @@ const simpleState={
 };
 
 const speciesObjects = ['corpse','statue','figurine','egg','tin'];
-const maxSpe={none:0,corpse:3,figurine:3,statue:7,egg:2,leash:0,'potion origin':0,'spellbook study':0,novel:0};
+const maxSpe={corpse:3,figurine:3,statue:7,egg:2,tin:1,'candy wrapper':enums.candyWrapper.length};
 
 function objectState(env, c, row, placement, writing) {
     const type = writing ? row.type : c.otyp;
@@ -169,11 +165,7 @@ function objectState(env, c, row, placement, writing) {
     // True means the named field already accounts for every native value.
     const modeled={spe:kind==='enchantment' || kind==='charges', usecount:kind==='novel' || kind==='spellbook study',
         corpsenm:kind==='novel', bypass:false};
-    const simple=simpleState[kind];
-    const limit=simple ? simple[1].length-1 : maxSpe[kind];
-    const spe=c.spe>=0 && c.spe<=limit ? c.spe : 0;
     if(!writing){
-        if(limit!==undefined && spe!==c.spe)residual('spe');
         if(c.bypass)residual('bypass');
         if(c.usecount && !modeled.usecount)residual('usecount');
     }
@@ -202,6 +194,13 @@ function objectState(env, c, row, placement, writing) {
     // Stock gems can start at zero or NON_PM. Both omit the field on the wire.
     else if (baseType==='boulder' || baseType==='loadstone'
         || (baseType===row.type && def.class==='gem' && (writing || corpsenm===0))) stored = 0;
+    // A debug wish can exceed the type's range. Both directions must agree
+    // on the visible state, including unprepared tins and the first wrapper.
+    const simple=simpleState[kind], raw=writing ? row.unmodeledState?.spe : c.spe;
+    const defaultSpe=Number(kind==='candy wrapper');
+    const low=kind==='tin' && row.species ? -enums.tinPreparation.length : defaultSpe;
+    const high=simple ? simple[1].length-1 : maxSpe[kind] ?? 0;
+    const spe=raw>=low && raw<=high ? raw : defaultSpe;
     if (modeled.spe) {
         if (writing) writeNumber(c,'spe',row[kind] ?? 0,'object ' + kind,unsupported);
         else if (c.spe) row[kind] = c.spe;
@@ -227,15 +226,13 @@ function objectState(env, c, row, placement, writing) {
         stored=Number(!!row.fromSink);
     } else if(kind==='tin'){
         if(writing){
-            const contents = row.tinContents === 'spinach' ? 'spinach' : row.species ? 'monster' : 'empty';
-            if (contents !== row.tinContents || (contents !== 'monster' && row.preparation != null))
-                unsupported('tin contents or preparation');
-            c.spe=row.tinContents==='spinach' ? 1 : row.preparation ? -(enumIndex('tinPreparation',row.preparation)+1) : 0;
+            const {tinContents,preparation,species}=row;
+            if (tinContents!=='spinach' && tinContents!==(species?'monster':'empty') ||
+                preparation && tinContents!=='monster') unsupported('tin contents or preparation');
+            c.spe=tinContents==='spinach' ? 1 : preparation ? -1-enumIndex('tinPreparation',preparation) : 0;
         }else{
-            row.tinContents=c.spe===1?'spinach':row.species?'monster':'empty';
-            if(row.tinContents==='monster' && c.spe<0 && -c.spe<=enums.tinPreparation.length)
-                row.preparation=enumKey('tinPreparation',-c.spe-1);
-            else if(c.spe!==0 && c.spe!==1)residual('spe');
+            row.tinContents=spe===1?'spinach':row.species?'monster':'empty';
+            if(spe<0)row.preparation=enumKey('tinPreparation',-spe-1);
         }
     } else if(kind==='fruit'){
         if(writing)c.spe=numericId(row.fruit,'fruit');
@@ -246,7 +243,7 @@ function objectState(env, c, row, placement, writing) {
         }
     } else if(kind==='candy wrapper'){
         if(writing)c.spe=enumIndex('candyWrapper',row.wrapper);
-        else{const wrapper=enums.candyWrapper.find(e=>e.cIndex===c.spe);row.wrapper=(wrapper??enums.candyWrapper[0]).key;if(!wrapper)residual('spe');}
+        else row.wrapper=enumKey('candyWrapper',spe);
     } else if(kind==='leash'){
         if(!writing && !toSpecies && corpsenm && !(corpsenm===-1 && def.baseIndex!=null))
             row.leashedMonster=entityLink('monsters','monster:'+(corpsenm >>> 0));
@@ -256,6 +253,10 @@ function objectState(env, c, row, placement, writing) {
         if(writing)c.spe=index(values,row[key]??fallback);
         else if(values[spe]!==fallback)row[key]=values[spe];
     } else if (kind !== 'none') unsupported('object state ' + kind);
+    if (!modeled.spe && kind!=='fruit') {
+        if (!writing && raw!==spe) residual('spe');
+        if (writing && raw!=null && c.spe!==spe) unsupported('object residue spe');
+    }
     const saddle = baseType === 'saddle' && !toSpecies, migrating = placement.kind === 'migrating';
     const wornBy = saddle && placement.kind === 'monster-inventory' && (c.owornmask & 0x100000n) && placement.monster.$ref;
     if (writing && Object.hasOwn(row.extensions ?? {}, snap.saddleHistory)) {
@@ -403,7 +404,8 @@ export function transferAppearance(env,c,a,writing){
         c.m_ap_type=kind+(a.descriptionKnown?8:0);
         c.mappearance=kind?typeIndex(env,groups[kind],a.value):0;
     }else {
-        a.kind=label(kinds,kind);a.value=kind?typeKey(env,groups[kind],c.mappearance):null;
+        a.kind=kinds[kind]??unsupported('native entity value '+kind);
+        a.value=kind?typeKey(env,groups[kind],c.mappearance):null;
         if(c.m_ap_type&8)a.descriptionKnown=true;
     }
     const object = kind === 2 ? env.extensions?.installed?.baseKey('object',a.value) ?? a.value : null;
