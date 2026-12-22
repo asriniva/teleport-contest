@@ -22,7 +22,7 @@ import { writeEntities } from './livesnap-entities.js';
 // Validate the portable envelope before allocating a game or opening a file.
 const own = Object.hasOwn;
 const int32 = n => range(n,-2147483648,2147483647);
-export function validateLivesnap(record, config = record?.config, {ownedLevels = false, privateLevelSchemas} = {}) {
+export function validateLivesnap(record, config = record?.config, {ownedLevels = false, replay = false} = {}) {
     check(closed(record, ['format', 'config', 'settings', 'game']) &&
         record.format === 'mazes-phase2-session-3', 'session envelope');
     const saved = record.config;
@@ -58,19 +58,14 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
     // Direct callers retain their input. The adapter already owns its copy.
     const parts = ownedLevels ? game.parts : structuredClone(game.parts);
     check(object(parts), 'parts');
-    const schema = documentChecks(parts.global), seen = new Set();
+    const schema = documentChecks(parts.global,replay), seen = new Set();
     if (!schema.manifest(manifest)) invalid('schema for manifest');
     function part(ref, id, validate) {
         const value = parts[id];
         check(ref.partId === id && own(parts, id) && !seen.has(id) &&
             value?.partId === id && value.format === ref.format, 'part ' + id);
         seen.add(id);
-        // Only private replay checkpoints can reuse a previously validated level.
-        const cache = validate === schema.levelDocument ? privateLevelSchemas : undefined;
-        if (cache?.get(value) !== validate) {
-            if (!validate(value)) invalid('schema for ' + id);
-            cache?.set(value, validate);
-        }
+        if (!validate(value)) invalid('schema for ' + id);
         return value;
     }
     const global = part(manifest.global, 'global', schema.globalDocument);

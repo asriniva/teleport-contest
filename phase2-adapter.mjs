@@ -277,7 +277,6 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     let editorFrames, parked = false;
     let replays = [], nextDeparture = 0, nextPeriodic;
     // Charge each shared document once, including after a checkpoint is evicted.
-    const privateLevelSchemas = new WeakMap();
     function retainedSize(points) {
         let size = 0;
         const seen = new Set();
@@ -321,8 +320,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         for (const [id,doc] of shared) {
             const {field,json} = doc;
             if (portable && id !== 'config' && json.includes('\uFFFD')) throw Error('Ambiguous native level text');
-            if (field) parts[id][field] = JSON.parse(json);
-            else (id === 'config' ? save : parts)[id] = portable ? doc.value ??= JSON.parse(json) : JSON.parse(json);
+            const owner = field ? parts[id] : id === 'config' ? save : parts;
+            owner[field ?? id] = portable ? doc.value ??= JSON.parse(json) : JSON.parse(json);
         }
         return save;
     }
@@ -863,7 +862,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             try {
                 restoringReplayPoint = true;
                 const record = readPoint(savedPoint, true);
-                const parts = validateLivesnap(record, config, {ownedLevels:true, privateLevelSchemas});
+                const parts = validateLivesnap(record, config, {ownedLevels:true, replay:true});
                 const frame = restoreLivesnap(opened.program, parts, record);
                 restoringReplayPoint = false;
                 if (env.booleanOptionValues() !== savedPoint.booleanOptions || !sameFrame(frame, tip.frame))

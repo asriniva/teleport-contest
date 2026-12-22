@@ -151,7 +151,7 @@ const turnLabels={
     completionMove:'engraving completion move',createdMove:'shop damage',repairCost:'shop damage',
     statusTimeShown:'statusTimeShown'
 };
-function compile(additions = {}) {
+function compile(replay, additions = {}) {
     const cache=new WeakMap(), tags=new WeakMap();
     // In v1 each complete ruleset table has a distinct entry schema, even
     // when both the active and suspended hero use the same table.
@@ -186,17 +186,12 @@ function compile(additions = {}) {
             const kinds=node['x-livesnap-targetKinds'];
             if(kinds)return value=>check(value) && kinds.includes(value.$ref.split('/')[2]);
             const historical=node['x-livesnap-historicalKind'];
-            if(historical){
-                const kind=historical.slice(0,-1);
-                return value=>!!entityNumber(value,kind);
-            }
-            return check;
+            return historical ? value=>!!entityNumber(value,historical.slice(0,-1)) : check;
         }
         if(cache.has(node))return cache.get(node);
         // Recursive schemas (notably JSON extension values) resolve through this closure.
         let validate;
-        const match=value=>validate(value);
-        cache.set(node,match);
+        cache.set(node,value=>validate(value));
         const tests=[];
         // Version 1 uses single types. Every integer has both bounds and
         // the only number schema is an unrestricted module JSON value.
@@ -204,10 +199,7 @@ function compile(additions = {}) {
         if(type==='integer')tests.push(v=>range(v,minimum,maximum));
         else if(type==='array'){
             // Every v1 map column covers the complete 80 by 21 grid.
-            if(own(node,'x-livesnap-columnDefault'))tests.push(v=>{
-                check(v?.length===1680,'level column length');
-                return true;
-            });
+            if(own(node,'x-livesnap-columnDefault'))tests.push(v=>v?.length===1680 || invalid('level column length'));
             const item=validator(node.items), unique=node.uniqueItems && uniqueItems(node.items);
             tests.push(v=>Array.isArray(v) && v.length>=(node.minItems??0) && v.length<=(node.maxItems??Infinity) &&
                 Object.keys(v).length===v.length && validArrayItems(v,item) && (!unique || unique(v)));
@@ -239,9 +231,9 @@ function compile(additions = {}) {
         if(node.allOf)tests.push(...node.allOf.map(validator));
         if(node.if){const cond=validator(node.if),then=validator(node.then);tests.push(v=>!cond(v)||then(v));}
         if(node.pattern){const re=new RegExp(node.pattern,'u');tests.push(v=>re.test(v));}
-        const decimalMax=node['x-livesnap-maximum'];
-        if(decimalMax!==undefined)tests.push(v=>v.length<decimalMax.length ||
-            (v.length===decimalMax.length && v<=decimalMax));
+        const limit=node['x-livesnap-maximum'];
+        if(limit!==undefined)tests.push(v=>v.length<limit.length ||
+            (v.length===limit.length && v<=limit));
         // All version 1 string minima are one, independent of UTF-16 width.
         if(minLength)tests.push(v=>!!v.length);
         if(maxLength)tests.push(v=>fitsText(v,maxLength));
@@ -264,8 +256,13 @@ function compile(additions = {}) {
                 return !keys || sparse || count===keys.size;
             });
         }
+        // Scope successful checks to this schema and to immutable private replay documents.
+        const seen=replay && [defs.levelDocument,defs.map,defs.staticOverlays].includes(node)
+            ? new WeakSet() : null;
         validate=tests.length===1 ? tests[0] : v=>{
+            if(seen?.has(v))return true;
             for(const test of tests)if(!test(v))return false;
+            seen?.add(v);
             return true;
         };
         cache.set(node,validate);
@@ -273,14 +270,15 @@ function compile(additions = {}) {
     }
     return Object.fromEntries(['manifest','globalDocument','levelDocument','presentationDocument'].map(key=>[key,validator(defs[key])]));
 }
-let standard, lastModuleSchema;
-export function documentChecks(global) {
+const ordinary={}, privateReplay={};
+export function documentChecks(global,replay=false) {
+    const cache=replay ? privateReplay : ordinary;
     const modules=global?.extensions?.[snap.modules];
-    if (!modules) return standard??=compile();
+    if (!modules) return cache.standard??=compile(replay);
     const types={object:modules.objectTypes,monster:modules.monsterTypes,artifact:modules.artifactTypes};
     const key=JSON.stringify(types);
-    if (lastModuleSchema?.key!==key) lastModuleSchema={key,checks:compile(types)};
-    return lastModuleSchema.checks;
+    if (cache.key!==key) Object.assign(cache,{key,checks:compile(replay,types)});
+    return cache.checks;
 }
 
 function validateBoundaryStreams({levels, keyed} = {}) {

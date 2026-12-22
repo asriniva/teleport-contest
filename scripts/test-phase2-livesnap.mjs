@@ -25,6 +25,17 @@ const base = await load('base.livesnap.json');
     global.commandContext.jingle += 'a';
     assert.equal(globalDocument(global), false);
 }
+// Public callers can edit a previously validated object in place, even after a private restore.
+{
+    const {global, 'level:1':level}=structuredClone(base.game.parts);
+    const checks=documentChecks(global);
+    for(const [doc,key,field,check] of [[global,'staticOverlays','objectDefinitions',checks.globalDocument],
+        [level,'map','columns',checks.levelDocument]]){
+        assert.ok(check(doc));
+        delete doc[key][field];
+        assert.equal(check(doc),false);
+    }
+}
 // Message turns are nullable signed longs. The timer sequence is unsigned.
 {
     const record = structuredClone(base);
@@ -3354,6 +3365,16 @@ for (const damage of [
 // An imported landmark changes the native map display at its square while
 // preserving the underlying memory glyph. Exercise the normal public adapter.
 const quendor = await load('quendor.livesnap.json');
+// Successful private overlay checks must not carry over to a different module catalogue.
+for(const [source,target] of [[base,quendor],[quendor,base]]){
+    const from=source.game.parts.global, to=target.game.parts.global;
+    const first=documentChecks(from,true), second=documentChecks(to,true);
+    assert.ok(first.globalDocument(from));
+    assert.ok(second.globalDocument(to));
+    assert.equal(second.globalDocument({...to,staticOverlays:from.staticOverlays}),false);
+    assert.ok(first.globalDocument(from));
+}
+
 // Match the supplied sparse level directories, including levels without rooms or doors.
 for (const source of [base, quendor]) {
     const {session} = await importLivesnap(source);
