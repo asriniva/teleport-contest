@@ -105,6 +105,17 @@ function restored(observation, expected) {
         const saved = await session.exportLivesnap();
         const highlights = saved.game.parts.presentation.extensions['org.nethack.tty-status-highlights'];
         assert.equal(highlights.fields[0].selected, 1);
+        for (const edit of [
+            p => { p.displayOptions.statusHighlightTurns = 0; },
+            (p, fields) => { fields[0].color = 4; },
+            (p, fields) => { fields[0] = null; },
+            p => { p.extensions['org.nethack.tty-more-key'] = {key: 12, extra: true}; }
+        ]) {
+            const input = structuredClone(saved);
+            const p = input.game.parts.presentation;
+            edit(p, p.extensions['org.nethack.tty-status-highlights'].fields);
+            await assert.rejects(importLivesnap(input), /Invalid Livesnap: (status highlight|tty key)/);
+        }
         copy = (await importLivesnap(saved)).session;
         for (const game of [session, copy]) {
             assert.deepEqual(await game.exportLivesnap(), saved);

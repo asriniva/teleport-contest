@@ -8,10 +8,10 @@ import { rect, transferPendingRegions, writeRegions } from './livesnap-regions.j
 import { transferCallbacks } from './livesnap-callbacks.js';
 import { installNativeTypes } from './extension-types.js';
 import { installMapDescriptions } from './map-descriptions.js';
-import { tty, defs, snap, onMap, distinct, ruleset, invalid, sameJson, enumIndex, writeRng, reservedLuaStream, nativeLevel, invalidState } from './livesnap-state.js';
+import { tty, defs, signed64, snap, onMap, distinct, ruleset, invalid, sameJson, enumIndex, writeRng, reservedLuaStream, nativeLevel, invalidState } from './livesnap-state.js';
 import { transferFeatures, transferMap } from './livesnap-level.js';
 import { transferHero } from './livesnap-hero.js';
-import { blankCell, initialThreeLineClip, transferDisplayFlags, writePresentation } from './livesnap-presentation.js';
+import { ttyValue, blankCell, initialThreeLineClip, transferDisplayFlags, writePresentation } from './livesnap-presentation.js';
 import { menuToggles, writeCrashOptions, wizardOptionFields, writeOptions, mapOptionFields } from './livesnap-options.js';
 import { writeContext } from './livesnap-context.js';
 import { transferPlayer, transferWorld } from './livesnap-world.js';
@@ -102,34 +102,26 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
             const {cells}=mapTty;
             check(Array.isArray(cells) && cells.length && cells.length<=80*21, 'tty map cells');
             let previous=-1;
-            for (const c of cells) {
-                check(closed(c,['row','col','ch','fg','attr','decgfx']) && range(c.row,1,21) && range(c.col,0,79) &&
-                    range(c.ch,32,255) && range(c.fg,0,15) && range(c.attr,0,7) && range(c.decgfx,0,1) &&
-                    !blankCell(c.ch,c.fg,c.attr) && c.row*80+c.col>previous, 'tty map cell');
-                previous=c.row*80+c.col;
+            for (const cell of cells) {
+                const {row,col,ch,fg,attr,decgfx}=cell??{}, at=row*80+col;
+                check(closed(cell,['row','col','ch','fg','attr','decgfx']) && range(row,1,21) && range(col,0,79)
+                    && range(ch,32,255) && range(fg,0,15) && range(attr,0,7) && range(decgfx,0,1)
+                    && !blankCell(ch,fg,attr) && at>previous, 'tty map cell');
+                previous=at;
             }
         }
     }
-    function validTtyRow(row) {
-        const bytes=row?.bytes;
-        return closed(row,['bytes']) && Array.isArray(bytes) && range(bytes.length,4,320)
+    for(const key of [snap.inactiveRow,snap.overlapRow]){
+        const bytes=ttyValue(extra[key],'bytes'), overlap=key===snap.overlapRow;
+        if(bytes!==undefined)check(Array.isArray(bytes) && range(bytes.length,overlap?320:4,320)
             && bytes.length%4===0 && [...bytes].every((n,i)=>range(n,0,[255,15,7,1][i%4])
-                && (i%4!==0 || n===0 || n>=32));
+                && (i%4 || !n || n>=32))
+            && (overlap ? presentation.displayOptions?.statusLines==='three' && !mapTty?.viewport
+                : !presentation.messageWindow.currentMessages?.length && !blankCell(...bytes.slice(-4))),
+            overlap?'overlapping tty status row':'inactive tty message row');
     }
-    const row=extra[snap.inactiveRow];
-    if(row!==undefined){
-        const bytes=row?.bytes;
-        check(validTtyRow(row) && !presentation.messageWindow.currentMessages?.length
-            && !blankCell(bytes.at(-4),bytes.at(-3),bytes.at(-2)), 'inactive tty message row');
-    }
-    const overlap=extra[snap.overlapRow];
-    if(overlap!==undefined)
-        check(validTtyRow(overlap) && overlap.bytes.length===320 && presentation.displayOptions?.statusLines==='three'
-            && !mapTty?.viewport, 'overlapping tty status row');
-    const power=extra[snap.displayedPower];
-    if (power!==undefined)
-        check(closed(power,['current']) && int32(power.current) &&
-            power.current!==global.hero.energy.current, 'displayed power');
+    const displayedPower=ttyValue(extra[snap.displayedPower],'current');
+    if(displayedPower!==undefined)check(int32(displayedPower) && displayedPower!==global.hero.energy.current,'displayed power');
     const {castleTune, remainingOracles = [], immediateKiller} = global.progress;
     check(castleTune === '' || /^[A-G]{5}$/.test(castleTune), 'castle tune');
     check(!remainingOracles.length || (remainingOracles[0] === 'scornful oracle' &&
@@ -240,7 +232,7 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
     const billed=validateReferences(manifest,parts);
     const emptyEntityExtras=global.extensions?.[snap.emptyExtras]?.entities;
     const queues=validateQueues(parts,levels,currentLevel,billed);
-    return { config, queues, enabledModules:[...enabledIds], emptyEntityExtras, global, levels, currentLevel: parts[currentLevel], presentation, mapClip:mapTty?.viewport, displayedPower:power?.current };
+    return { config, queues, enabledModules:[...enabledIds], emptyEntityExtras, global, levels, currentLevel: parts[currentLevel], presentation, mapClip:mapTty?.viewport, displayedPower };
 }
 
 function initializeRuntime(env, saved) {
@@ -501,11 +493,11 @@ export function restoreLivesnap(program,saved,record,resumeModuleLoad=false) {
     const notices = G.a11y;
     const hero = saved.displayedPower === undefined ? null : G.u;
     const gold=presentation?.extensions?.[snap.displayedGold];
-    if (gold!==undefined) {
-        if (typeof gold?.current!=='string' || Object.keys(gold).length!==1 || !/^(0|[1-9]\d{0,18})$/.test(gold.current)
-            || BigInt(gold.current)>0x7fffffffffffffffn || BigInt(gold.current)===env.invoke('money_cnt', G.gi.invent?.address??0))
-            invalidState('displayed gold');
-        env.restoringStatusGold=BigInt(gold.current);
+    if(gold!==undefined){
+        const value=gold?.current;
+        if(!closed(gold,['current']) || !signed64(value) || BigInt(value)<0n
+            || BigInt(value)===env.invoke('money_cnt',G.gi.invent?.address??0))invalidState('displayed gold');
+        env.restoringStatusGold=BigInt(value);
     }
     notices.mon_notices_blocked++;
     try {

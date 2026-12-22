@@ -1,5 +1,19 @@
 ## Active Phase II profile and validation
 
+### Reject inconsistent terminal state on LiveSnap import
+
+In this workspace js/nethack/livesnap-presentation.js validates the saved status highlight clock and field records before using their rules. A selected index and the older relation, color and optional behavior representation are mutually exclusive. A null field now raises a LiveSnap validation error. A saved selection requires enabled status highlighting because the exporter omits selections when disabled. Previously, loading a disabled selection applied it and then dropped it on export. Older records still resolve indistinguishable thresholds to the first match. Malformed saves and unknown properties on these private records can now fail to load.
+
+The same file and js/nethack/livesnap-import.js share single-property checks for terminal rows, displayed power, recall, More dismissal and status literals. Both rows use one byte validator with their existing visibility and length constraints. Displayed gold uses the common signed decimal parser with a nonnegative bound. The export path reuses the current status bank and terminal buffer views. Public schema, terminal transport, history retention, launch defaults, dependencies and inherited contest patches are unchanged.
+
+scripts/test-phase2-undo.mjs rejects disabled highlights, mixed selectors, null entries and a stray More property alongside the equal-color Undo and Redo round trip. A separate legacy import with two red thresholds reproduced the status menu. The six-move Base and Quendor comparisons matched the parent on 770 observations and 256 exports. A walk with highlights enabled matched uninterrupted play through 55 reloads and 1,155 inputs.
+
+A separate branch comparison matched controls on 70 Base and 40 Quendor detours after accounting for Undo conduct. Across 24 Base recordings from the inherited contest-patched Darwin f08b2abe3 build (pristine reference 16ff591), 9,999 observations matched screen, animation and ordered RNG output with 48 JS reloads under the local startup settings. These are local checks, not independent private judge cases.
+
+The December 22 08:05 UTC public results still cover b4f24c39 at 91.3001 correctness with 42/64 Undo cases and 144/161 LiveSnap cases. Undo previously passed 50/64 at 29cacae6. The board provides no failed traces. This change addresses malformed imports and does not establish a recovery in private Undo results. Local Phase I comparison against 87baf07 gives 708,264 weighted bytes, down 121 and still 446,120 above full credit.
+
+Undo, Undo options, LiveSnap, LiveSnap menu and symbol options, command retry, session, extensions, extension relaunch and all four worked segments passed. Local comparisons repeated 418 Base and 222 entity edits with unchanged output, including expected rejections. The fixed 80 by 24 terminal still normalizes edited dimensions.
+
 ### Refresh Undo allocation prefixes after level changes
 
 In this workspace js/nethack/command-checkpoint.js refreshes the shared allocation list when the unmatched suffix exceeds one third of the live table. The prior threshold was one half. On level changes an early freed block shortened the shared prefix, so later commands repeatedly copied thousands of entries even when most were unchanged. The first snapshot or a totally changed table now keeps the newly built array without concatenating it with an empty array. Address, block identity, size comparisons and Map order are unchanged. The two heap ranges now use one byte view per capture and one per restore, acquired again after stack restoration to handle memory growth. No change to history limits, game defaults, dependencies, native code or build flags.
