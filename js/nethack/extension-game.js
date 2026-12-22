@@ -8,14 +8,8 @@ import { setMapDescription } from './map-descriptions.js';
 import { runtimeDes, runtimeMapBuilderApi, runtimeTrap } from './extension-build.js';
 import { extensionMap } from './extension-map.js';
 import { permuteRectangles } from './extension-permute.js';
-import { sameJson, decodeNativeText, encodeNativeText, enumKey, enumIndex, inMap } from './livesnap-state.js';
+import { sameJson, decodeNativeText, encodeNativeText, enumKey, enumIndex, inMap, readList } from './livesnap-state.js';
 import { nativeStateFor } from './native/state-bridge.js';
-
-function chain(node, next) {
-    const list = [];
-    for (;node;node=node[next]) list.push(node);
-    return list;
-}
 
 export function extensionGame(env, scope = {}) {
     const G = env.globals, V = env.views;
@@ -82,14 +76,14 @@ export function extensionGame(env, scope = {}) {
         else if (dnum === topology.d_sokoban_dnum && !def) zone = 'sokoban';
         return {x:u.ux,y:u.uy,...env.extensionHeroSenses(),dex:call('acurr',3),cha:call('acurr',5),
             female:!!G.flags.female,role:text(G.gu.urole.name.m),
-            inventory:chain(inventory,'nobj').map(o=>({...object(o),lit:!!o.lamplit})),amulet:!!u.uhave.amulet,
+            inventory:readList(inventory,'nobj').map(o=>({...object(o),lit:!!o.lamplit})),amulet:!!u.uhave.amulet,
             level:floorId(def),dungeon:name,
             place:`dungeon:${dnum}:${dlevel}`,zone, ...(oid!=null&&{carries:!!findIn(inventory,oid)})};
     }
     function refreshMovedLight(m) {
         const lights = G.gl.light_base;
-        if (lights && (chain(m.minvent,'nobj').some(item => item.lamplit)
-            || chain(lights,'next').some(light => light.type === layouts.light.LS_MONSTER
+        if (lights && (readList(m.minvent,'nobj').some(item => item.lamplit)
+            || readList(lights).some(light => light.type === layouts.light.LS_MONSTER
                 && env.address(light.id.a_void) === Number(m))))
             G.gv.vision_full_recalc = 1;
     }
@@ -260,7 +254,7 @@ export function extensionGame(env, scope = {}) {
         monsterTransfer(owner,namespace,id,levelId,x,y) {
             if (!inMap(x,y)) return false;
             const current=ownedMonster(namespace,id);
-            const mon=current ?? chain(G.gm.migrating_mons,'nmon').find(m=>
+            const mon=current ?? readList(G.gm.migrating_mons,'nmon').find(m=>
                 m.m_id===id && monsterKey(m)?.startsWith('mod:'+namespace+':'));
             if (!mon) return false;
             const dest=resolvePlace(env,owner,levelId), exact=layouts.dog.MIGR_EXACT_XY;
@@ -412,7 +406,7 @@ export function extensionGame(env, scope = {}) {
             return items.reverse();
         },
         monsterAt(x,y){const m=inMap(x,y)&&level.monsters[x][y];return m&&m.mhp>0?monster(m):null;},
-        monsters:()=>chain(level.monlist,'nmon').filter(m=>m.mhp>0 && (call('canseemon',Number(m)) || call('sensemon',Number(m)))).map(monster),
+        monsters:()=>readList(level.monlist,'nmon').filter(m=>m.mhp>0 && (call('canseemon',Number(m)) || call('sensemon',Number(m)))).map(monster),
         selection:{area:builderApi.area},
         des:{...builderApi.des, trap:effect('trap'), map_description:effect('map_description')},
         map:{ getmap, isLit, canSee, permuteRectangles:effect('permuteRectangles'),
@@ -534,7 +528,7 @@ export function extensionGame(env, scope = {}) {
                 transfer:effect('monsterTransfer').bind(null,owner,namespace),
                 create:async (...args)=>effect('createMonster')(prepareMonster(namespace,...args)),
                 current(id){const m=ownedMonster(namespace,id);return m?{...monster(m),hp:m.mhp,max_hp:m.mhpmax}:null;},
-                inventory(id){return chain(ownedMonster(namespace,id)?.minvent,'nobj').map(object);},
+                inventory(id){return readList(ownedMonster(namespace,id)?.minvent,'nobj').map(object);},
             },
             passage,
             consume:effect('consume'),

@@ -310,6 +310,12 @@ export function transferSlots(writing, slots, row, key, encode, decode, terminat
     }
 }
 
+export function readList(node, next='next') {
+    const list = [];
+    for (;node;node=node[next]) list.push(node);
+    return list;
+}
+
 // Wire order starts at the head. Allocate tail first to preserve native list order.
 export function writeList(views, type, rows, fill, link='next') {
     let head=0;

@@ -1,5 +1,5 @@
 import { commandName, commandLookup } from './livesnap-options.js';
-import { refId, entityLink, lookup, writeCString, snap, onMap, levelId, transferLevel, engravingTypes, scalars, coord, writeNumber, invalidState, portableText, encodeNativeText, enumKey, enumIndex, enumMask, maskKeys } from './livesnap-state.js';
+import { refId, entityLink, lookup, writeCString, snap, onMap, levelId, transferLevel, engravingTypes, scalars, coord, writeNumber, invalidState, portableText, encodeNativeText, enumKey, enumIndex, enumMask, maskKeys, readList } from './livesnap-state.js';
 import { nativeTextBytes, typeIndex, typeKey } from './livesnap-entities.js';
 
 function travelCursorFromHistory(context, history, env, move, presentation) {
@@ -249,12 +249,8 @@ export function readContext(env, extensions = {}, history, dungeon, globalEntiti
     transferTargets(env,G,c,out,activeLevel,globalEntities,false);
     if(c.warntype.species)out.warningTarget.species=typeKey(env,'monster',c.warntype.speciesidx);
     if(c.novel.count)out.novel.passageIndices=Array.from(c.novel.pasg).slice(0,c.novel.count);
-    let queue=env.repeatCommandEntries();
     // Peeking materializes the entire queue as native nodes until cmdq_clear.
-    if(!queue){
-        queue=[];
-        for(let p=G.gc.command_queue[1];p;p=p.next)queue.push(p);
-    }
+    const queue=env.repeatCommandEntries() || readList(G.gc.command_queue[1]);
     if(queue.length)out.repeatCommand=queue.map(entry=>repeatEntry(env,entry));
     // Base level generation resets these flags. Live module callbacks can reuse them.
     if(env.extensions?.installed?.identities.modules.length)transferTerrain(env,G,dungeon,activeLevel,extensions,false);

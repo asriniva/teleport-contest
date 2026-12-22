@@ -1,4 +1,4 @@
-import { refId, entityLink, onMap, sameJson, lookup, writeList, snap, invalid,enumKey,enumIndex,enums } from './livesnap-state.js';
+import { refId, entityLink, onMap, sameJson, lookup, writeList, snap, invalid,enumKey,enumIndex,enums, readList } from './livesnap-state.js';
 import lightAbi from './light-abi.json' with { type: 'json' };
 
 const maxTimerId = 0xffffffffffffffffn;
@@ -122,8 +122,7 @@ export function validateQueues(parts, levels, currentLevel, billed) {
 // Private Undo only. A cloud outside sight can change the blockers without
 // updating the current view. Copy its active rows and bounds, never pointers.
 export function undoVisualState(env, saved) {
-    const {gv:v,gl}=env.globals, {view,buffer}=env.memory, lights=[];
-    for(let p=gl.light_base;p;p=p.next)lights.push(p);
+    const {gv:v,gl}=env.globals, {view,buffer}=env.memory, lights=readList(gl.light_base);
     // One short per two visibility cells, two bounds per row and one redraw flag.
     const size=21*(80/2+2)+1+3*lights.length, fields=saved??new Int16Array(size);
     if(fields.length!==size)throw Error('Undo checkpoint light count changed');

@@ -18,6 +18,7 @@ const boulder = enumIndex('object', 'boulder');
 const CAN_SEE = 2, TEMP_LIT = 4, W_NONDIGGABLE = 8, W_NONPASSWALL = 16;
 
 const terrainFlagBits = {
+    door:{broken:1,isopen:2,closed:4,locked:8,trapped:16},
     altar:{shrine:8}, throne:{looted:1}, tree:{looted:1,swarm:2},
     fountain:{looted:1,warned:2}, sink:{pudding:1,dishwasher:2,ring:4}
 };
@@ -57,12 +58,11 @@ export function extensionMap(env,levelState) {
         const tile = level.locations[x][y], typ = tile.typ, flags = {};
         const typ_name = enumKey('terrain',typ);
         const mapchr = mapCharacters[typ] ??= String.fromCharCode(call('splev_typ2chr',typ));
-        if (typ_name==='door') Object.assign(flags,{nodoor:!tile.flags,broken:!!(tile.flags&1),
-            isopen:!!(tile.flags&2),closed:!!(tile.flags&4),locked:!!(tile.flags&8),trapped:!!(tile.flags&16)});
-        else if (typ_name==='stairs' || typ_name==='ladder') {
+        if (typ_name==='stairs' || typ_name==='ladder') {
             const stair = call('stairway_at',x,y);
             if (stair) flags.up = !!env.ctypes.getField('struct stairway',Number(stair),'up','boolean');
         } else {
+            if (typ===door) flags.nodoor = !tile.flags;
             for (const [field,mask] of Object.entries(terrainFlagBits[typ_name] ?? {}))
                 flags[field] = !!(tile.flags & mask);
         }
@@ -128,16 +128,17 @@ export function extensionMap(env,levelState) {
         if (changed) call('newsym', x, y);
         return changed;
     }
-    function setStructure(x, y, kind) {
+    function changeTile(x, y, kind, structure) {
         checkPosition(x, y);
-        const target = structures.get(kind);
-        if (!target) throw TypeError('Invalid structure ' + kind);
-        const tile = level.locations[x][y], old = tile.typ, [next, mask] = target;
-        if (!convertible.has(old) && old !== door && old !== secret && old !== bars) return false;
-        if ((old === pool || old === moat) &&
+        const target = (structure ? structures : terrain).get(kind);
+        if (target === undefined) throw TypeError((structure ? 'Invalid structure ' : 'Invalid terrain ') + kind);
+        const tile = level.locations[x][y], old = tile.typ;
+        const [next, mask] = structure ? target : [target, 0];
+        if (!convertible.has(old) && !(structure && (old === door || old === secret || old === bars))) return false;
+        if (structure && (old === pool || old === moat) &&
             (heroAt(x, y) || level.monsters[x][y] || level.objects[x][y] || floatingAt(x, y))) return false;
-        if (old === next && tile.flags === mask) return false;
-        if (kind !== 'open door' && (heroAt(x, y) || env.enableLock().call('obstructed', x, y, 1))) return false;
+        if (old === next && (!structure || tile.flags === mask)) return false;
+        if (structure && kind !== 'open door' && (heroAt(x, y) || env.enableLock().call('obstructed', x, y, 1))) return false;
 
         call('set_levltyp', x, y, next);
         tile.flags = mask;
@@ -145,27 +146,16 @@ export function extensionMap(env,levelState) {
             (wallAt(x-1, y) || wallAt(x+1, y)) && !(wallAt(x, y-1) && wallAt(x, y+1))));
         call('recalc_block_point', x, y);
         vision.vision_full_recalc = 1;
+        if (!structure) {
+            if (next !== room) call('liquid_flow', x, y, next, call('t_at', x, y), 0);
+            else if (heroAt(x, y)) call('pooleffects', 0);
+            else if (level.monsters[x][y]) call('minliquid', Number(level.monsters[x][y]));
+        }
         updateVision();
         call('newsym', x, y);
         return true;
     }
-    function setTerrain(x, y, kind) {
-        checkPosition(x, y);
-        const next = terrain.get(kind);
-        if (next === undefined) throw TypeError('Invalid terrain ' + kind);
-        const tile = level.locations[x][y];
-        if (!convertible.has(tile.typ) || tile.typ === next) return false;
-
-        call('set_levltyp', x, y, next);
-        tile.flags = tile.horizontal = 0;
-        call('recalc_block_point', x, y);
-        vision.vision_full_recalc = 1;
-        if (next !== room) call('liquid_flow', x, y, next, call('t_at', x, y), 0);
-        else if (heroAt(x, y)) call('pooleffects', 0);
-        else if (level.monsters[x][y]) call('minliquid', Number(level.monsters[x][y]));
-        updateVision();
-        call('newsym', x, y);
-        return true;
-    }
+    const setStructure = (x,y,kind) => changeTile(x,y,kind,true);
+    const setTerrain = (x,y,kind) => changeTile(x,y,kind,false);
     return {floatingAt, isLit, getmap, canSee, reveal, setStructure, setTerrain, setDescription};
 }

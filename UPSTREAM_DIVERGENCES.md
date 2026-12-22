@@ -1,5 +1,15 @@
 ## Active Phase II profile and validation
 
+### Share native list reads and extension map changes
+
+The public results generated on 2026-12-22 at 14:11 UTC still grade 09526dd1 at 81.62 correctness and 39.00 delta. Since b4f24c39 at 91.30 correctness, Undo declined from 42 to 31 of 64 and LiveSnap from 144 to 140 of 161. The aggregate results do not identify the failed sessions or grade these changes.
+
+The workspace now shares readList in js/nethack/livesnap-state.js across extension-game.js inventory, monster and light lookups, livesnap-queues.js Undo light capture, livesnap-context.js materialized repeat entries and livesnap-presentation.js status highlight thresholds. It preserves native order and assumes acyclic lists, as before. In js/nethack/extension-map.js changeTile shares the native type update, obstruction recalculation, vision and redraw steps. Only structures check for obstructions before changing the cell and only terrain changes run water effects. Door flags use the existing terrain flag table, with nodoor tested separately. This reduces duplicate implementation without intended gameplay, terminal, recording or wire changes. No changes to C, defaults, dependencies or build.
+
+Against f0577cb7, 8,704 isolated map comparisons matched on outcomes, tile values and calls with simulated native effects. The extension map, command retry and Undo options suites passed. All four worked segments passed. Base and Quendor matched previously recorded JS controls on 770 observations and 256 exports. All 28 fresh reloads, 65 repeat branches and two 300-command probes retaining 250 moves passed. The inherited contest-patched Darwin C recorder f08b2abe3, distinct from pristine 16ff591, supplied 24 traces. All 9,999 observations matched on screen, cursor, ordered RNG and animation across 48 JS imports. This subset excludes the previously reported Darwin versus Linux version-screen discrepancy. These tests do not establish private correctness or benchmark scores.
+
+The full Undo and LiveSnap suites passed with a 768 MiB V8 old-space limit. One multi-session test process reached 1,159,424 KiB RSS during concurrent tests. This leaves memory headroom for private sessions unverified. The expected weighted reduction is 339 bytes from f0577cb7.
+
 ### Validate the light count before restoring Undo visibility
 
 The public results generated 2026-12-22 14:11 UTC still grade 09526dd1 at 81.62 correctness and 39.00 delta. Compared with b4f24c39 at 91.30, Undo dropped from 42 to 31 of 64 and LiveSnap from 144 to 140 of 161. The public totals do not identify individual failures or measure this revision.

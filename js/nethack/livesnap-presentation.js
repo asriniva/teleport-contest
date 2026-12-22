@@ -2,7 +2,7 @@ import { closed } from './extension-loader.js';
 import { check, range } from './livesnap-validation.js';
 import { defsyms } from '../ported/drawing.js';
 import { nativeStateFor } from './native/state-bridge.js';
-import { tty, signed64, writeCString, snap, defs, scalars, invalidState, enumMask, maskKeys, decodeNativeText, encodeNativeText } from './livesnap-state.js';
+import { tty, signed64, writeCString, snap, defs, scalars, invalidState, enumMask, maskKeys, decodeNativeText, encodeNativeText, readList } from './livesnap-state.js';
 import { readWishHistory, writeWishHistory } from './zap.js';
 import layouts from '../wasm/tu-layouts.json' with {type:'json'};
 import { optionLines, conditionRows, transferChoices } from './livesnap-options.js';
@@ -98,12 +98,6 @@ export function blankCell(ch,fg,attr) {
 
 // A menu edit can leave a matching rule pending until the next field update.
 // A redraw can also select a different percentage rule after a temporary one.
-function highlightRules(field) {
-    const rules=[];
-    for (let r=field.thresholds;r;r=r.next) rules.push(r);
-    return rules;
-}
-
 function retainSelection(rules,rule) {
     return rule?.behavior===botl.BL_TH_UPDOWN
         || (!rule || rules.length>1) && rules.some(r=>r.behavior!==botl.BL_TH_UPDOWN);
@@ -113,7 +107,7 @@ function captureStatusHighlights(env) {
     const gb=env.globals.gb, fields=[];
     for (let index=0;index<botl.MAXBLSTATS;index++) {
         const field=gb.blstats[0][index], rule=field.hilite_rule;
-        const rules=highlightRules(field);
+        const rules=readList(field.thresholds);
         // Equal colors and comparisons can refer to different thresholds.
         if (retainSelection(rules,rule))
             fields.push({index,selected:rules.findIndex(r=>r.address===rule?.address),time:String(field.time),changed:field.chg});
@@ -134,7 +128,7 @@ function restoreStatusHighlights(env,G,saved) {
             && (legacy ? closed(entry,[...keys,'relation','color'],['behavior'])
                 : closed(entry,[...keys,'selected'])),'status highlight field');
         previous=index;
-        const rules=highlightRules(gb.blstats[0][index]);
+        const rules=readList(gb.blstats[0][index].thresholds);
         // Older snapshots identified the first match by its visible properties.
         const rule=legacy
             ? rules.find(r=>r.behavior===behavior && r.rel===relation && r.coloridx===color)
