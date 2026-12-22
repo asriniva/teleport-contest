@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-import {canonicalRng} from '../js/phase2-observation.js';
+import { canonicalRng } from './phase2-recorder-rng.mjs';
 import {phase2RecordingProfile} from '../js/recording-profile.js';
 import {prepareRecorderLaunch,recorderKey} from '../js/standalone-recorder-adapter.js';
 import {enumIndex,gameGlobals} from '../js/nethack/livesnap-state.js';

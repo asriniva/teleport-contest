@@ -3,7 +3,8 @@ import { phase2RecordingProfile } from './js/recording-profile.js';
 import { DEFAULT_RECORDING_EPOCH, shouldPersistGameFile } from './js/wasm-replay-support.js';
 import { captureCommand } from './js/nethack/command-checkpoint.js';
 import { CExit } from './js/nethack/functions.js';
-import { canonicalRng, decodeFrame } from './js/phase2-observation.js';
+import { rngArgument } from './js/nethack/native/rng-output.js';
+import { decodeFrame } from './js/phase2-observation.js';
 import { enableLevelCapture, serializeLivesnap } from './js/nethack/livesnap-export.js';
 import { undoVisualState } from './js/nethack/livesnap-queues.js';
 import { boundCommand, undoKeyBindings } from './js/nethack/livesnap-options.js';
@@ -19,18 +20,6 @@ import { validateLivesnap, restoreLivesnap } from './js/nethack/livesnap-import.
 const startupGlyphMemo = {};
 const stateKey = 'vfs:/teleport-standalone-state.json';
 const resumableEndTurnActions = new Set(['stateWrite', 'rn2', 'displayRn2', 'step', 'shove', 'pline', 'reflect', 'unreflect', 'setDescription', 'reveal', 'setStructure']);
-
-function drainRngLog(filesystem) {
-    const node = filesystem.root.children.get('rng.log');
-    if (!node) return;
-    const bytes = node.bytes;
-    if (bytes.length) node.bytes = bytes.subarray(0, 0);
-    // A restored command can leave the descriptor past the end of an empty log.
-    for (const stream of filesystem.descriptors.values()) {
-        if (stream.node === node) stream.position = 0;
-    }
-    return bytes;
-}
 
 export async function importLivesnap(record, config = record?.config, context) {
     const [checkpoint, launch] = structuredClone([record, config]);
@@ -675,7 +664,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             if (!matches) alternateRuntime = undefined;
             if (!matches && !optional) throw retryFromLaunch;
             if (matches && park) {
-                drainRngLog(env.filesystem);
+                env.rngCalls.length = 0;
                 throw reachedRestoredCommand;
             }
         }
@@ -687,7 +676,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             throw waiting;
         }
         // Only draws made after the accepted key belong to its observation.
-        drainRngLog(env.filesystem);
+        env.rngCalls.length = 0;
         // A provisional branch supersedes marks from the abandoned future.
         const newBranch = branchStart !== null && nextKey >= branchStart;
         if (newBranch ? nextKey === branchStart : conductMarks.has(nextKey)) env.globals.u.uconduct.reserved1++;
@@ -794,7 +783,12 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         env.lineInputExhausted = waiting;
         let restoringReplayPoint = false;
         env.replayingPastFrame = () => !restoringReplayPoint && nextKey < keys.length && !atCheckedRead();
-        env.state('rnd').discardHistoricalLog = env.replayingPastFrame;
+        // The recorder still writes diagnostic lines. Sessions need only the signed
+        // decimal arguments already formatted by rnd.c and the result of each draw.
+        env.rngCalls = [];
+        env.state('rnd').observeDraw = (name, args, result) => {
+            if (!env.replayingPastFrame()) env.rngCalls.push(name + '(' + rngArgument(args) + ')=' + (result | 0));
+        };
         env.positionInputOffset = () => nextKey;
         env.onHistoryCommand = onHistoryCommand;
         files = undefined;
@@ -996,7 +990,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             return pendingSpaces[0].observation;
         }
         const { environment: env, terminal } = opened.program;
-        const bytes = drainRngLog(env.filesystem);
+        const calls = env.rngCalls;
+        env.rngCalls = [];
         const frames = terminal.frames;
         const frame = frames.findLast(frame => !frame.animation);
         const screen = decodeFrame(frame);
@@ -1004,7 +999,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         const animationFrames = frames.filter(entry => entry.animation).map(decodeFrame);
         const point = current(), rng = env.state('rnd').rng_call_count;
         const unchanged = !preview && phase === 'prompt' && turn === point?.turn
-            && !bytes?.length && !animationFrames.length && rng === point.rng;
+            && !calls.length && !animationFrames.length && rng === point.rng;
         // A first counted Undo can be repeated after Redo, just like an editor opened after navigation.
         if (unchanged && !editorFrames && point.options.enabled && env.resumeCountInput
             && keys.length === point.end + 1 && startsCount(point, keys[point.end])) editorFrames = [];
@@ -1063,7 +1058,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 || !history.includes(alternate.point))) alternateRuntime = undefined;
             if (heaps.size > 1 && !alternateRuntime) discardRuntime(opened);
         }
-        return { phase, turn, screen, rng: bytes?.length ? canonicalRng(new TextDecoder().decode(bytes)) : [],
+        return { phase, turn, screen, rng: calls,
             animationFrames };
     }
 

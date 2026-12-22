@@ -5,7 +5,7 @@ import { exportLivesnap } from '../js/nethack/livesnap-export.js';
 import { restoreLivesnap, validateLivesnap } from '../js/nethack/livesnap-import.js';
 import { readHistory } from '../js/nethack/livesnap-presentation.js';
 import { enumIndex, gameGlobals } from '../js/nethack/livesnap-state.js';
-import { canonicalRng } from '../js/phase2-observation.js';
+import { canonicalRng } from './phase2-recorder-rng.mjs';
 import { phase2RecordingProfile } from '../js/recording-profile.js';
 import { prepareRecorderLaunch } from '../js/standalone-recorder-adapter.js';
 import { DEFAULT_RECORDING_EPOCH } from '../js/wasm-replay-support.js';
