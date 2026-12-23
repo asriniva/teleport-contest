@@ -937,8 +937,11 @@ for (const [address,block,size] of originalBlocks) {
     ranges.forEach(Object.freeze);
     const expected=structuredClone(heap.available);
     captureCommand(program);
-    assert.ok(ranges.length && ranges.every((range,i)=>range===heap.commandPages.free[i]));
+    assert.ok(ranges.length);
+    assert.equal(heap.commandPages.free,ranges);
+    Object.freeze(ranges);
     const part=heap.malloc(blockSize/2), split=captureCommand(program);
+    assert.notEqual(heap.commandPages.free,ranges);
     const remaining=structuredClone(heap.available);
     for(let i=0;i<2;i++){
         assert.ok(released());

@@ -1,5 +1,5 @@
 // One private command start. Portable saves and undo history have separate lifetimes.
-import { nativeStateFor } from './native/state-bridge.js';
+import { nativeStateFor, messageTimers } from './native/state-bridge.js';
 
 import { wishState } from './zap.js';
 import { captureMapDescriptions } from './map-descriptions.js';
@@ -26,11 +26,10 @@ function captureHeapRange(memory, start, end, previous) {
 }
 
 function copyRngState(state) {
-    const rnglist = state.rnglist.map(stream => {
+    return {...state, rnglist:state.rnglist.map(stream => {
         stream.rng_state.shared = true;
         return {...stream, rng_state:{...stream.rng_state}};
-    });
-    return {...state, rnglist};
+    })};
 }
 
 function trackAllocations(memory, live) {
@@ -64,6 +63,17 @@ function save(object, ...keys) {
     return Object.assign.bind(null, object, saved);
 }
 
+// Only the append-only chronicle can identify its prefix by the final entry.
+// Preserve holes in message and wish rings even when the value is undefined.
+function snapshot(array, prior, chronicle) {
+    if (array.length !== prior?.length) return array.slice();
+    for (let i = array.length - 1; i >= 0; i--) {
+        if (array[i] !== prior[i] || (i in array) !== (i in prior)) return array.slice();
+        if (chronicle) break;
+    }
+    return prior;
+}
+
 export function captureCommand(program) {
     const env = program.environment, { memory, filesystem:fs } = env;
     // The first monster move can initialize the trap-note buffer after a portable import.
@@ -75,6 +85,7 @@ export function captureCommand(program) {
     const readCount = luaReads.length, lastRead = luaReads.at(-1);
     const restoreExtension = env.extensions?.captureCommand?.();
     const owner = nativeStateFor(env), wishes = wishState(env), cursor = wishes.wish_history_idx;
+    const timers = messageTimers(env);
     const { movement, turn, worms } = program.commandState;
     // Movement owns a mutable coordinate pair. Save its fields as well as the reference.
     const resets = [env.capitalizedMonsterNames, owner.plineState, movement, movement.spotloc, turn, env.state('rect')]
@@ -84,9 +95,9 @@ export function captureCommand(program) {
         save(owner.toplHistory, 'pending'),
         field(env, 'commandBindingChanges', changes => changes?.size ? new Map(changes) : undefined),
         env.restoreLevels ??= env.captureLevels?.(),
-        save(env.enableMthrowu().context, 'do_not_annoy'),
-        save(env.enableMonsterLifecycle().siegeMessageMove, 'value'),
-        save(env.lastCannibalismCheckMove, 'value'),
+        save(timers.weapon, 'do_not_annoy'),
+        save(timers.siege, 'value'),
+        save(timers.cannibal, 'value'),
         save(env.libc, 'errno'),
         save(env, 'engravingStylusAllocation', 'viewClouds', 'savedMealHunger', 'customGlyphPreferences'),
         env.captureRegexHandles(), env.captureGetpos(), env.captureHiliteMenu(),
@@ -97,24 +108,15 @@ export function captureCommand(program) {
     const last = memory.commandPages;
     const before = captureHeapRange(memory, 0, arena.base, last?.before);
     const after = captureHeapRange(memory, tail, end, last?.after);
-    const previous = memory.allocationLog;
-    const { live } = previous && !previous.added.size && !previous.resized.size
-        ? previous : trackAllocations(memory);
+    const log = memory.allocationLog;
+    const { live } = log && !log.added.size && !log.resized.size ? log : trackAllocations(memory);
     const rng = env.state('rnd'), randomState = copyRngState(rng);
-    // pline appends a fresh object per event. A shared event identifies its whole
-    // prefix, even after branching. Worm slots can change independently.
     const arrays = [owner.chronicle, worms.wheads, worms.wtails, worms.growtimeValues, wishes.wish_history.table, owner.toplHistory.moves];
-    const copies = arrays.map((array, i) => {
-        const prior = last?.copies[i];
-        if (prior?.length !== array.length || (!i && array.at(-1) !== prior.at(-1))) return array.slice();
-        // Message and wish rings can wrap to the same cursor with changed slots.
-        if (i) for (let j = 0; j < array.length; j++) {
-            if (array[j] !== prior[j] || (j in array) !== (j in prior)) return array.slice();
-        }
-        return prior;
-    });
-    // The allocator replaces split and merged ranges while command pages exist.
-    const pages = memory.commandPages = { before, after, copies, free:memory.available.slice(), base:live[0] };
+    // Splits and merges replace range objects. Only saved lists share storage.
+    const pages = memory.commandPages = {
+        before, after, base:live[0], free:snapshot(memory.available, last?.free),
+        copies:arrays.map((array, i) => snapshot(array, last?.copies[i], !i))
+    };
     const restoreStack = env.transport.captureStackChunks();
     resets.push(program.stdio.commandCheckpoint());
     // A later branch can replace the log with different bytes of the same length.
@@ -190,7 +192,7 @@ export function captureCommand(program) {
         Object.assign(rng, copyRngState(randomState));
         wishes.wish_history_idx = cursor;
         arrays.forEach((array, i) => {
-            const saved = copies[i];
+            const saved = pages.copies[i];
             if (Array.isArray(array)) array.length = saved.length;
             for (let j = saved.length - 1; j >= 0; j--) {
                 if (!i && array[j] === saved[j]) break;
