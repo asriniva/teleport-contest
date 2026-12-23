@@ -217,7 +217,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 entry = {key, offset: nextKey};
                 // A later callback cannot reconstruct a missing earlier one.
                 if (index && !lastCall(index)?.callback) entry.callback = false;
-                else callbackHistory.resumeBudget(lastCall(index));
+                else callbackHistory.resumeBudget(journal);
                 journal.push(entry);
             }
             // The abandoned future may have changed private JS variables.

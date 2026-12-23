@@ -226,10 +226,10 @@ import { argumentDepth, canReplayEffect, callbackArguments, callbackPlayback, cr
     const large = Array.from({length:300}, (_,i) => 'x'.repeat(2048) + i);
     const future = record(large);
     assert.ok(future.callback);
-    history.resumeBudget(entry);
+    history.resumeBudget([entry]);
     const fork = record(keys);
     assert.ok(fork.callback.bytes < future.callback.bytes);
-    history.resumeBudget(future);
+    history.resumeBudget([entry, future]);
     assert.ok(record(full).callback.bytes > future.callback.bytes);
     replay(fork, keys);
     replay(future, large);
@@ -239,11 +239,35 @@ import { argumentDepth, canReplayEffect, callbackArguments, callbackPlayback, cr
         exhausted = !record(scan, 'x'.repeat(4096) + i).callback;
     assert.ok(exhausted);
     assert.equal(record(scan).callback, undefined);
-    history.resumeBudget(entry);
+    history.resumeBudget([entry]);
     const branch = record(full);
     assert.ok(branch.callback.bytes > entry.callback.bytes);
     replay(branch, full);
     replay(entry, keys);
+}
+
+// Rewinding a large suffix must release its slots from every retained
+// checkpoint. A still-redoable entry keeps the original table.
+{
+    const history = createCallbackHistory(), replay = callbackPlayback();
+    function record(value) {
+        const entry = {};
+        history.begin(entry, {});
+        history.note('fixture', 'get', 'item', value);
+        history.end(entry);
+        return entry;
+    }
+    const first = record(1), second = record(2), payload = 'x'.repeat(1200000), future = record(payload);
+    history.resumeBudget([first,second]);
+    const fork = record(3);
+    assert.equal(first.callback.pool, second.callback.pool);
+    assert.equal(first.callback.pool.length, 2);
+    assert.notEqual(first.callback.pool, future.callback.pool);
+    for (const [entry,value] of [[future,payload],[fork,3],[second,2],[first,1]]) {
+        replay.start(entry);
+        replay.consume('fixture','get','item',value);
+        replay.finish();
+    }
 }
 
 {
@@ -629,6 +653,34 @@ for (const [period, last, alternating] of [[5,250],[53,600],[5,250,true]]) {
         entries.push(entry);
     }
     for (let t = last; t >= 0; t--) {
+        replay.start(entries[t]);
+        scan(t, (id, key, lit) => assert.equal(replay.consume(id, 'map.isLit', key), lit));
+        replay.finish();
+    }
+}
+
+// Three scenes with frequent changes previously lost callbacks after
+// 134–244 checkpoints. Replay each listener across the entire Undo window.
+for (const period of [3,4,5,7,10]) {
+    const history = createCallbackHistory(), entries = [], replay = callbackPlayback();
+    function scan(turn, visit) {
+        let seed = turn;
+        for (const id of ['east','west']) for (let y = 0; y < 21; y++) for (let x = 1; x < 80; x++) {
+            const key = callbackArguments([x,y], 0);
+            if (key % 4 === 0) seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+            const scene = turn % 3 && key % period === turn % 3;
+            visit(id, key, turn > 0 && (!!scene !== (key % 4 === seed >>> 30)));
+        }
+    }
+    for (let t = 0; t <= 250; t++) {
+        const entry = {key:'event:end_turn'};
+        history.begin(entry, {t});
+        scan(t, (id, key, lit) => history.note(id, 'map.isLit', key, lit));
+        history.end(entry);
+        assert.ok(entry.callback, 'lost three-scene scan at turn ' + t);
+        entries.push(entry);
+    }
+    for (let t = 250; t >= 0; t--) {
         replay.start(entries[t]);
         scan(t, (id, key, lit) => assert.equal(replay.consume(id, 'map.isLit', key), lit));
         replay.finish();
