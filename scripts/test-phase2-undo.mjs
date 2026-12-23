@@ -2208,6 +2208,31 @@ for (const record of [baseRecord, quendor]) {
     } finally { await session.close(); }
 }
 
+// A prompt on the old level and a count on the new one need both native
+// games. The abandoned arrival must not change the next move or its save.
+{
+    const config = {...quendor.config, historyLimit:1};
+    const {session} = await importLivesnap(quendor,config);
+    const {session:direct} = await importLivesnap(quendor,config);
+    try {
+        const before = await session.step('s');
+        await direct.step('s');
+        let arrival = await navigate(session,'\x162\n');
+        while (arrival.phase === 'prompt') arrival = await session.step(' ');
+        assert.equal(arrival.phase,'command');
+        restored(await session.step(ctrlZ),before);
+        restored(await navigate(session,'#\x1b'),before);
+        restored(await navigate(session,'#redo\n'),arrival);
+        restored(await navigate(session,'1'+ctrlZ),before);
+        const branch = await session.step('.');
+        assert.deepEqual(branch,await direct.step('.'));
+        restored(await navigate(session,'#redo\n'),branch);
+        const expected = await direct.exportLivesnap();
+        expected.game.parts.global.hero.conduct.reserved1++;
+        assert.deepEqual(await session.exportLivesnap(),expected);
+    } finally { await session.close(); await direct.close(); }
+}
+
 // Partial Redo can return to different commands on either side of a level change.
 for (const record of [baseRecord, quendor]) for (const exporting of [false, true]) {
     const {session} = await importLivesnap(record, {...record.config, historyLimit:16});

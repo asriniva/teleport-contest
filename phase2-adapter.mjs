@@ -494,7 +494,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         branchStart = null;
         const reusable = !rebuildSave && !rebuildingScope && !moduleScope.dynamicRegistration;
         const keepTip = reusable && knownSelection && origin === history.at(-1)
-            && retry?.offset === origin.end && retry.extensionIndex === extensionCalls.length;
+            && retry?.extensionIndex === extensionCalls.length && retry === checkpoints.get(origin);
         retry = checkedRead = undefined;
         const alternate = alternateRuntime;
         const resumeModule = reusable && alternate?.scope === moduleScope
@@ -529,7 +529,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         }
         if (!checkedRead && (switchRuntime || !parked)) {
             // Keep the native tip when Redo would otherwise have to replay a level crossing.
-            const tip = keepTip && checkpoints.get(origin) && longReplay(point.end, origin.end, extensionCalls);
+            const tip = keepTip && longReplay(point.end, origin.end, extensionCalls);
             if (switchRuntime) alternateRuntime = undefined;
             else if (tip || !knownSelection) {
                 // Another Base rewind must not evict the exact full-Redo checkpoint.
@@ -581,8 +581,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     }
 
     const startsCount = (point, key) => point.numberPad ? key === 'n' : /^[0-9]$/.test(key);
-    function controlUndo(key) {
-        const point = current();
+    function controlUndo(point, key) {
         if (key !== point?.undoKey) return 0;
         const { numberPad } = point;
         if (phase === 'command') return 1;
@@ -1070,8 +1069,9 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 }
                 position = history.length - 1;
             }
-            // Immediate Undo must leave a Redo checkpoint for the written file.
-            if (boundary.rc && !env.restoreLevels) rememberCommand(boundary);
+            // Preserve the new files for immediate Undo and Redo after an options
+            // write or module level change, before another command can capture them.
+            if ((boundary.rc || knownSelection && point) && !env.restoreLevels) rememberCommand(boundary);
             // The alternate game cannot supply a retained command once its tip expires.
             const alternate = alternateRuntime;
             if (alternate && (alternate.navigationOnly || (alternate.scope && alternate.scope !== moduleScope)
@@ -1173,7 +1173,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                     phase = 'prompt';
                 }
                 allowPreview = true;
-                const undo = controlUndo(key);
+                const undo = controlUndo(tip, key);
                 if (undo) {
                     if (!position && phase === 'command') return observe(tip);
                     if (phase === 'prompt' && !parked) rememberEditor(keys.slice(tip.end) + key, -undo);
