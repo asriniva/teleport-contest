@@ -472,7 +472,7 @@ export function restoreLivesnap(program,saved,record,resumeModuleLoad=false) {
     env.livesnapRuleset=structuredClone(record.game.manifest.ruleset);
     if(saved.mapClip)Object.assign(tty(env),{clipping:1},saved.mapClip);
     const {global,presentation}=saved, {extensions:ext={},gameplayFlags}=global, G=env.globals;
-    writeOptions(env,gameplayFlags,ext);
+    const command=writeOptions(env,gameplayFlags,ext);
     const flags=G.iflags;
     env.memory.HEAPU8[env.requireGlobal('options.undo')]=Number(record.settings.historyEnabled);
     transferDisplayFlags(env,flags,presentation,true);
@@ -490,7 +490,7 @@ export function restoreLivesnap(program,saved,record,resumeModuleLoad=false) {
     if(ext[snap.crashOptions])writeCrashOptions(env,ext[snap.crashOptions]);
     const padding=visual(snap.ttyOptions)?.nullPadding ?? toggles?.null;
     if(padding!=null)G.flags.null=Number(padding);
-    writeContext(env,global,actors,presentation);
+    writeContext(env,global,actors,presentation,command);
     delete env.levelAddresses;
     const notices=G.a11y;
     const {[snap.displayedPower]:power,[snap.displayedGold]:gold}=presentation?.extensions??{};

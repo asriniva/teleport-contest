@@ -195,19 +195,6 @@ export function commandName(env, at) {
     return p ? env.memory.readString(p) : null;
 }
 
-export function commandLookup(env, exclude = 0) {
-    const commands = new Map(), table = commandTable(env);
-    return name => {
-        while (!commands.has(name)) {
-            const entry = table.next().value;
-            if (!entry) break;
-            const {address:at, flags, ef_txt} = entry;
-            if (!(flags & exclude)) commands.set(env.memory.readString(ef_txt), {at, flags});
-        }
-        return commands.get(name);
-    };
-}
-
 // Read one native node per key in list order. Empty slots and explicit
 // bindings to a command's original key are hidden by the changed-key menu.
 function* bindingNodes(env) {
@@ -542,9 +529,21 @@ export function writeOptions(env,saved,extensions) {
         invalid('binding order');
     if (oldPad!==i.num_pad || oldMode!==i.num_pad_mode || oldRest!==f.rest_on_space || (env.configuredViReset && !keys))
         call('reset_commands',0);
+    // One lazy scan for the whole import. Only BIND excludes internal commands.
+    const commands=new Map(), table=commandTable(env);
+    function lookup(name,exclude=0) {
+        if(!name || name==='nothing')return;
+        let entry;
+        while(!(entry=commands.get(name))){
+            const row=table.next().value;
+            if(!row)return;
+            commands.set(env.memory.readString(row.ef_txt),row);
+        }
+        if(!(entry.flags&exclude))return entry;
+    }
     const spellings=patternSpellings(bindings,extensions,snap.bindingBytes,'command');
     if(bindings.length || bindingState || order) {
-        const lookup=commandLookup(env,64), bytes=new Map();
+        const bytes=new Map();
         for(let index=bindings.length-1;index>=0;index--){
             const {key,command}=bindings[index], original=spellings?.get(index);
             const bytesToBind=original??encodeNativeText(command);
@@ -552,7 +551,7 @@ export function writeOptions(env,saved,extensions) {
             const byte=/^(?:[ -~]|(?:M-)?\^[!-~]|M-[ -~]|<(?:space|enter|esc|del)>)$/.test(key)
                 && (key===' '?32:key==='M- '?160:call('txt2key',literal(key)));
             const match=/^([^()]+)(?:\(([\s\S]+)\))?$/.exec(command);
-            const flags=lookup(match?.[1])?.flags;
+            const flags=lookup(match?.[1],64)?.flags;
             const param=match?.[2] && bytesToBind.slice(match[1].length+1,-1);
             if(!byte || bytes.has(byte) || (command!=='nothing' && (flags===undefined
                     || Boolean(flags&16384)!==Boolean(param) || param?.includes('\0')
@@ -562,11 +561,11 @@ export function writeOptions(env,saved,extensions) {
         }
         for(const key of order?.missing??[]){
             if(bytes.get(key)!=='toggle((null))')badOption('missing binding parameter');
-            call('cmdbind_add',key,lookup('toggle').at,1);
+            call('cmdbind_add',key,lookup('toggle').address,1);
         }
         if(bindingState){
             const changes=env.commandBindingChanges??=new Map();
-            const address=name=>name==='nothing' ? 0 : lookup(name)?.at;
+            const address=name=>name==='nothing' ? 0 : lookup(name,64)?.address;
             if(bytes.get(178)==='nothing' && releasedMetaDigits(bindingState))changes.delete(178);
             const directions=movementKeys(env), coveredSlots=new Set(), assignments=new Map();
             for(const [kind,rows] of Object.entries(bindingState))for(const {byte,command,original,layout,swapped,moved} of rows){
@@ -629,7 +628,7 @@ export function writeOptions(env,saved,extensions) {
     }
     // parseautocomplete accepts internal commands that bind_key excludes.
     if(completions?.length){
-        const lookup=commandLookup(env), seen=new Set();
+        const seen=new Set();
         for(const {command,enabled} of completions){
             const flags=lookup(command)?.flags;
             // AUTOCOMP_ADJ marks commands whose current setting differs from the ruleset default.
@@ -641,6 +640,7 @@ export function writeOptions(env,saved,extensions) {
         }
     }
     transferRules(env,G,saved,extensions,call);
+    return lookup;
 }
 
 // Import rebuilds the native lists in saved order. Export preserves pattern

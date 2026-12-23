@@ -286,11 +286,19 @@ const repeat=['name','call','clicklook','name'].map(command=>({kind:'command',co
 repeat.push({kind:'key',character:'ÿ'}, {kind:'direction',direction:{dx:-128,dy:127,dz:0}},
     {kind:'user input'}, {kind:'integer',value:-2147483648});
 ordered.game.parts.global.commandContext.repeatCommand=repeat;
+// The same internal command is legal in autocomplete and repeat but never as a binding.
+const completions=ordered.game.parts.global.gameplayFlags.commandAutocompletions;
+completions.push({command:'clicklook',enabled:true});
+const forbidden=structuredClone(ordered);
+forbidden.game.parts.global.gameplayFlags.commandBindings.unshift(binding('v','clicklook'));
+await assert.rejects(importLivesnap(forbidden),/Invalid command binding v/);
 const {session:listed}=await importLivesnap(ordered);
 try {
     for(const keys of ['', 's\x19']){
         for(const key of keys)await listed.step(key);
-        assert.deepEqual((await listed.exportLivesnap()).game.parts.global.commandContext.repeatCommand,repeat);
+        const {global}=(await listed.exportLivesnap()).game.parts;
+        assert.deepEqual(global.commandContext.repeatCommand,repeat);
+        assert.deepEqual(global.gameplayFlags.commandAutocompletions,completions);
     }
     for(const k of 'Oba\x1b')await listed.step(k);
     const saved=await listed.exportLivesnap(),copy=await importLivesnap(saved);
