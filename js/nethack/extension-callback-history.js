@@ -1,15 +1,12 @@
 // These monster actions bind only the owner's namespace before the supplied arguments.
-export const monsterEffects = {
-    name:'monsterName', anger:'monsterAnger', flee:'monsterFlee',
-    take:'monsterTake', stow:'monsterStow', remove:'monsterRemove'
-};
+export const monsterEffects = ['name','anger','flee','take','stow','remove'];
 
 export const recordedAsyncActions = ['step', 'shove', 'hurtle', 'moveObject', 'transfer', 'sendObject', 'consume', 'createObject', 'setLock', 'teleport', 'pline', 'yn', 'passage', 'map.reflect', 'map.unreflect',
     'map.canSee', 'map.setDescription', 'map.setStructure', 'map.setTerrain', 'map.reveal', 'des.trap', 'monster.transfer', 'monster.create',
-    ...Object.keys(monsterEffects).map(name => 'monster.' + name)];
+    ...monsterEffects.map(name => 'monster.' + name)];
 
 const replayable = new Set(['stateWrite','rn2','displayRn2','permuteRectangles','markPrize','trap','map_description',
-    'monsterTransfer', 'createMonster', ...Object.values(monsterEffects), ...recordedAsyncActions]);
+    'monsterTransfer', 'createMonster', ...recordedAsyncActions]);
 
 export function canReplayEffect(op) {
     return !op.failed && (replayable.has(op.name) || replayable.has('map.' + op.name));

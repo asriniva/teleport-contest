@@ -789,8 +789,9 @@ for (const carriesLamp of [false,true]) {
             } else {
                 const stayed = await api.step(mid,28,5), refused = await api.shove(mid,32,9);
                 const before = lights();
-                const stepped = await api.step(mid,42,5), afterStep = lights();
-                const shoved = await api.shove(mid,42,5);
+                // Extra arguments must never switch the movement operation.
+                const stepped = await api.step(mid,42,5${carriesLamp ? ",false" : ""}), afterStep = lights();
+                const shoved = await api.shove(mid,42,5${carriesLamp ? ",true" : ""});
                 const afterShove = lights();
                 const sent = await api.monster.transfer(mid,'white-house',42,5);
                 api.state.set('light_moves',[stayed,refused,stepped,shoved,sent,before,afterStep,afterShove,lights()]);
@@ -801,8 +802,15 @@ for (const carriesLamp of [false,true]) {
     try {
         await session.step('s');
         assert.deepEqual((await session.step('s')).rng,[]);
-        const state = (await session.exportLivesnap()).game.parts.global.extensions[moduleState].moduleState.quendor;
-        assert.deepEqual(state.light_moves,[false,false,true,true,true,[true,false,false],[false,true,false],[false,false,true],[false,false,false]]);
+        const movement = async () => (await session.exportLivesnap()).game.parts.global.extensions[moduleState].moduleState.quendor.light_moves;
+        const expected = [false,false,true,true,true,[true,false,false],[false,true,false],[false,false,true],[false,false,false]];
+        assert.deepEqual(await movement(),expected);
+        for (const replay of ['#redo\n','s']) {
+            await session.step('\x1a');
+            assert.equal(await movement(),undefined);
+            for (const key of replay) assert.deepEqual((await session.step(key)).rng,[]);
+            assert.deepEqual(await movement(),expected);
+        }
     } finally { await session.close(); }
 }
 

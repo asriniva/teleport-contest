@@ -1,5 +1,13 @@
 ## Active Phase II profile and validation
 
+### Preserve extension movement during command replay
+
+The December 22 19:38 UTC public grade for 823efb48 is 92.51, down from 92.91 at 29cacae6. Undo fell from 50/64 to 44/64. LiveSnap is 144/161. The board gives no case details. This local fix has no confirmed effect on that decline. Against 87baf07 the contest scorer reports 706,206 weighted bytes (39.0276 points), down 481 from 6df6564a and still 444,062 over full credit.
+
+* In js/nethack/extension-game.js, bind the movement mode before the supplied arguments. Previously an extra false argument to step selected shove and an extra true argument to shove selected step. In scripts/test-phase2-extension-map.mjs the old code skipped the intermediate light position and failed the subsequent shove. The revised test retains normal calls for an emitting monster and exercises extra arguments for a lamp carrier. Both passed with the expected light positions in saved module state through Undo, Redo and branching without gameplay RNG calls.
+* In js/nethack/extension-game.js, extension-objects.js and extension-callback-history.js, use the public monster action names in the private replay journal. Resolve the live ID and namespace once per action in the active runtime for name, anger, flee, remove, take and stow. Transfer still supports redirecting migrating monsters. The journal stays session-local. In extension-types.js retain the validated default name on installed type records so object and monster views can read it directly.
+* Only the JavaScript runtime and tests change. Sixteen Base traces from the inherited contest-patched Darwin recorder f08b2abe3 (pristine reference 16ff591) matched across 2,238 observations and 1,436 branch probes. The pet subset also matched over 56 fresh imports. Base and Quendor matched saved JavaScript comparisons across 727 high-limit observation and export digests and 1,542 storage inputs with 60 exports and final files. Quendor completed 40 transitions and ten branch cycles over 1,338 inputs. No Quendor C comparison or judge timing result. The worked example, metadata inventory, extension map, objects, relaunch, extensions, item hooks, monster creation, monster hooks, Undo, Undo options and LiveSnap suites passed.
+
 ### Restore empty object and monster storage while loading each level
 
 The December 22 19:38 UTC leaderboard still grades 823efb48 at 92.51 with Undo 44/64 and LiveSnap 144/161, down from 92.91 with Undo 50/64 at 29cacae6. Private failure causes remain unknown. The local scorer against 87baf07 reports 706,687 weighted bytes (39.0210 points), down 157 from 31eddf63 and still 444,543 above full credit.
