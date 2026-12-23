@@ -423,10 +423,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         }
     }
     function nearest(end, commands = checkpoints) {
-        let point;
-        for (const candidate of commands.keys())
-            if (candidate.end <= end && (!point || candidate.end > point.end)) point = candidate;
-        return point;
+        return history.findLast(point => point.end <= end && commands.has(point));
     }
     // A level-file write can invalidate every checkpoint in the active game.
     // Keep one other runtime with its own files, Lua state and module host bindings.
@@ -524,9 +521,10 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             rebuildSave = false;
             lastRead = undefined;
         }
-        for (let prior = point; opened && prior; prior = nearest(prior.end - 1)) {
-            const checkpoint = checkpoints.get(prior);
-            if (!rewindCommand(checkpoint)) continue;
+        // Each failed or missing checkpoint falls back one retained command.
+        for (let i = position; opened && i >= 0; i--) {
+            const prior = history[i];
+            if (!rewindCommand(checkpoints.get(prior))) continue;
             opened.program.terminal.frames.splice(0, Infinity, prior.frame);
             files = prior.files;
             checkedRead = commandCheck(point, prior);
@@ -1080,7 +1078,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             // The alternate game cannot supply a retained command once its tip expires.
             const alternate = alternateRuntime;
             if (alternate && (alternate.navigationOnly || (alternate.scope && alternate.scope !== moduleScope)
-                || !history.includes(alternate.point))) alternateRuntime = undefined;
+                || !alternate.commands.has(alternate.point))) alternateRuntime = undefined;
             if (runtimes.size > 1) discardRuntime(opened);
         }
         return observe(view);
