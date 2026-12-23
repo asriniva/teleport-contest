@@ -1,5 +1,14 @@
 ## Active Phase II profile and validation
 
+### Avoid reading the live callback journal while rebuilding Quendor for Undo
+
+The December 23 public grade checked is still 00b037fa at 90.51, below 92.51 at 823efb48 and 92.91 at 29cacae6. Undo passed 40/64, down from 44 and 50 respectively. LiveSnap passed 142/161, down from 144. The breakdown cannot attribute specific failures. The local delta against 87baf07 is 705,591 weighted bytes, two fewer than 882924f0 (39.0361 points, 443,447 bytes above full credit).
+
+* In this workspace js/nethack/extensions.js routeMethods now selects playback before consulting history.recording. The module API still checks arguments, owner and method on every replayed call. The active journal remains available to record live calls after reconstruction. No changes to the inherited C patches, build, dependencies, defaults, public snapshots, terminal capabilities, transport, emulation or shadow recording.
+* Temporary Darwin Node 25.6 comparisons at a history limit of 250 matched gameplay hashes across 29cacae6, 00b037fa and 882924f0 for each of Base and Quendor. After 130 warmup redraws, 28 rounds each of eight redraws and eight searches checked counted Undo, Redo and branching. In two runs each, Quendor p95 thread CPU time for Redo after eight searches was 13.07–13.10 ms, 20.17–20.29 ms and 15.03–15.58 ms respectively. Most time went to the opening #. An empty-array shortcut alone had little effect and was discarded.
+* A temporary journal probe initially referenced counters outside the loaded module's scope and caused native fallback. With corrected counters, both versions rebuilt callbacks 32 times over 16 rounds with matching gameplay digests. Recording getter reads during reconstruction dropped from 853,604 to zero. In three uninstrumented runs per build on the longer workload, p95 Redo took 15.11–15.33 ms on 882924f0 and 14.02–14.98 ms here. Forward search capture was 54.74–55.31 ms and 55.08–55.46 ms. Hashes matched. This does not establish a private score improvement or parity with the earlier fastest revision.
+* All four worked segments and the Undo, LiveSnap, command retry, Undo options, extensions, extension relaunch, extension map, extension objects, monster hooks and permutation structures suites passed. Thirty Base and Quendor multilevel branch comparisons matched earlier output. No new independent C comparison for Quendor.
+
 ### Share repeated Quendor square answers across Undo callbacks
 
 The latest public grade checked still covers 00b037fa at 90.51, down from 92.51 at 823efb48. Undo dropped from 44 to 40 of 64 and LiveSnap from 144 to 142 of 161. Individual failures remain unknown. Against 87baf07 the local result is 705,593 weighted bytes (39.0361 points), 34 fewer than d92f2bc3. Full credit requires removing 443,449 more.

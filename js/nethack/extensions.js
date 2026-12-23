@@ -59,9 +59,10 @@ function routeMethods(api, current, scope, id, prefix = '') {
         }
         return [name, (...args) => {
             const {playback, history} = scope;
-            const callback = history?.recording;
+            // Playback owns the call until reconstruction finishes. The live journal can be paused.
+            const callback = playback || history?.recording;
             // Take the key before the host can suspend or mutate its arguments.
-            const key = (playback || callback) && callbackArguments(args, depth);
+            const key = callback && callbackArguments(args, depth);
             if (playback) {
                 const result = playback.consume(id, method, key);
                 return asynchronous ? Promise.resolve(result) : result;
