@@ -152,6 +152,14 @@ console.log('Rectangle permutations preserve boulder paths, linked pits, worm se
     }
     env.resolve('flush_screen')(1);
     env.restoreReflections(new Map([[5*80+14,[hero.ux,hero.uy,tiles[14][5].glyph]]]));
+    const mirrors=env.captureReflections();
+    const original=structuredClone(mirrors);
+    for (let i=1;i<=2;i++) {
+        env.extensionReflection(14,5,tiles[14][5].glyph+i);
+        assert.deepEqual(mirrors,original);
+        env.restoreReflections(mirrors);
+        assert.deepEqual(env.captureReflections(),original);
+    }
     const roll=env.services.rn2_on_display_rng;
     let draws=0;
     env.services.rn2_on_display_rng=n=>{
