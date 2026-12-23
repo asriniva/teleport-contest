@@ -5,22 +5,26 @@ import { wishState } from './zap.js';
 import { captureMapDescriptions } from './map-descriptions.js';
 
 // Keep untouched spans together. Bisect changed spans at 384-byte boundaries.
-function captureHeapRange(memory, start, end, previous) {
+function captureHeapRange(memory, start, end, previous = []) {
+    // The heap only grows between restores. Restoring also reinstalls its page lists.
+    if (start === end) return previous;
     // Every prior span contributes at least one page. Splits and new bytes append more.
-    const pages = Array(previous?.length ?? 0), heap = memory.HEAPU8;
+    const pages = Array(previous.length), heap = memory.HEAPU8;
     let i = 0;
     function capture(page) {
         const n = page.length;
-        if (memory.matches(start, page)) pages[i++] = page;
-        else if (n <= 384) pages[i++] = heap.slice(start, start + n);
-        else {
-            const mid = Math.ceil(n / 768) * 384;
-            capture(page.subarray(0, mid));
-            return capture(page.subarray(mid));
+        if (!memory.matches(start, page)) {
+            if (n > 384) {
+                const mid = Math.ceil(n / 768) * 384;
+                capture(page.subarray(0, mid));
+                return capture(page.subarray(mid));
+            }
+            page = heap.slice(start, start + n);
         }
+        pages[i++] = page;
         start += n;
     }
-    previous?.forEach(capture);
+    previous.forEach(capture);
     if (start < end) pages[i] = heap.slice(start, end);
     return pages;
 }
@@ -129,12 +133,11 @@ export function captureCommand(program) {
         if (arena.overflow !== overflow || fs.currentPath !== cwd
             || (rc && rc !== env.undoOptionsFile)
             || streams.some(([fd, stream]) => descriptors.get(fd) !== stream)) return false;
-        let readFd;
+        let extra;
         if (streams.length !== descriptors.size) {
             if (!discardReadFile || descriptors.size !== streams.length + 1) return false;
-            const [fd, stream] = descriptors.entries().find(([fd]) => !streams.some(([key]) => key === fd));
-            if (stream.node.type !== 'file' || (stream.flags & 3) !== 0) return false;
-            readFd = fd;
+            extra = descriptors.entries().find(([fd]) => !streams.some(([key]) => key === fd));
+            if (extra[1].node.type !== 'file' || (extra[1].flags & 3)) return false;
         }
         // Each read retains its own prefix. Validate recreated reads before
         // changing the stack, stopping at the first shared node.
@@ -145,7 +148,7 @@ export function captureCommand(program) {
             (pending ??= []).push(read);
         }
         if (!restoreStack()) return false;
-        if (readFd !== undefined) fs.close(readFd);
+        if (extra) fs.close(extra[0]);
         while (luaReads.length > readCount) luaReads.pop().restore();
         while (pending?.length) {
             const read = pending.pop();
@@ -154,12 +157,13 @@ export function captureCommand(program) {
         }
         const heap = memory.HEAPU8;
         // Leave the fixed literal arena between the two ranges intact.
+        let at = 0;
         for (const range of [before, after]) {
-            let at = range === before ? 0 : tail;
             for (const page of range) {
                 heap.set(page, at);
                 at += page.length;
             }
+            at = tail;
         }
         memory.commandPages = pages;
         heap.fill(0, end, memory.end);

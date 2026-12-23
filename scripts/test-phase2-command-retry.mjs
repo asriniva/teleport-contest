@@ -98,7 +98,18 @@ assert.equal(env.globals.iflags.in_lua,1,'opening pager follows the first themed
     const {memory,transport}=copy.environment;
     memory.free(memory.malloc(65536));
     const restore=captureCommand(copy), {base,capacity}=transport.commandLiteralArena();
+    const empty=memory.commandPages.after;
+    assert.deepEqual(empty,[]);
+    captureCommand(copy);
+    assert.equal(memory.commandPages.after,empty);
+    const grown=memory.malloc(Math.max(0,...memory.available.map(r=>r.capacity))+16);
+    assert.ok(grown>=base+capacity);
+    captureCommand(copy);
+    assert.ok(memory.commandPages.after.length);
+    assert.deepEqual(empty,[]);
     assert.ok(restore());
+    captureCommand(copy);
+    assert.equal(memory.commandPages.after,empty);
     assert.ok(memory.available.every(r=>r.address+r.capacity<=base || r.address>=base+capacity),
         'Undo must keep the command literal arena allocated');
 }
@@ -621,6 +632,22 @@ const fs=env.filesystem, fd=fs.open('/rng.log','a+');
 const append=text=>{fs.write(fd,new TextEncoder().encode(text));program.stdio.hostError(text);};
 const contents=()=>[fs.readFile('/rng.log'),program.stdio.captured(2)];
 const io = program.stdio;
+{
+    const restore=captureCommand(program);
+    const reader=fs.open('/rng.log','r');
+    assert.equal(restore(),false);
+    const other=fs.open('/rng.log','r');
+    assert.equal(restore(true),false);
+    assert.ok(fs.descriptors.has(reader) && fs.descriptors.has(other));
+    fs.close(other);
+    assert.ok(restore(true));
+    assert.ok(!fs.descriptors.has(reader));
+    const writer=fs.open('/rng.log','r+');
+    assert.equal(restore(true),false);
+    assert.ok(fs.descriptors.has(writer));
+    fs.close(writer);
+    assert.ok(restore());
+}
 {
     const file=fs.open('/rng.log','r+'), alias=fs.dup(file);
     const flags=io.descriptorFlags(file), stdout=io.descriptorFlags(1);
