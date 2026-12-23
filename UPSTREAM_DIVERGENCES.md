@@ -1,5 +1,13 @@
 ## Active Phase II profile and validation
 
+### Name LiveSnap terrain types and monster state bits
+
+No public grade exists for this revision. Behavior is unchanged.
+
+* Workspace js/nethack/livesnap-level.js now compares terrain types by C name instead of number: `FOUNTAIN`, `SDOOR`, `DRAWBRIDGE_UP` and others come from the `terrain` enum. The location flag masks use rm.h names (`WM_MASK`, `W_NONDIGGABLE`, `D_TRAPPED`, `DB_UNDER`, `AM_SHRINE` and others). js/nethack/livesnap-entities.js names the monst.h placement bits (`MON_OFFMAP`, `MON_DETACH`, `MON_MIGRATING`, `MON_LIMBO`, `MON_BUBBLEMOVE`) and the migration flags (`MIGR_NOBREAK`, `MIGR_LEFTOVERS`).
+* Reason: the bare numbers hid which terrain and which state bit each LiveSnap rule applies to.
+* Verification: the worked example, every scripts/test-phase2-livesnap*.mjs, test-phase2-endgame-stash, -ordinary-handoffs and -extension-relaunch passed.
+
 ### Match reference LiveSnap exports for discoveries, residents, birthdays and requirements
 
 FIELDS.md scores exports by deep JSON equality with the reference record, so private extensions and stray requirements fail an export outright. Each change below was checked against the pinned C source in nethack-c/upstream/src, the spec and black-box exports of three independent public Phase II adapters run outside this repository. Their source was not read. All three adapters agreed with each other and differed from this workspace on each item.

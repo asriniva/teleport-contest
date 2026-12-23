@@ -156,9 +156,11 @@ export function levelAddress(env,dnum,dlevel){
     const d=env.globals.svd.dungeons[dnum],ledger=d.ledger_start+dlevel;
     return {levelId:'level:'+ledger,ledger,depth:d.depth_start+dlevel-1,dungeon:env.dungeonKeys?.[dnum]??env.memory.readString(d.dname.address)};
 }
+const MIGR_NOBREAK=1024, MIGR_ARRIVAL_MASK=MIGR_NOBREAK-1, MIGR_LEFTOVERS=8192n;
+const MON_OFFMAP=1, MON_DETACH=2, MON_MIGRATING=4, MON_LIMBO=8, MON_BUBBLEMOVE=16, MON_TRANSIT_FLAGS=0x1f0;
 function migrateObject(env,c,p,writing){
     const bits=transferBits(writing,p,writing?enumIndex('migrationArrival',p.arrival):Number(c.owornmask),
-        1024,'doNotBreak','doNotScatter','toSpecies','leftovers');
+        MIGR_NOBREAK,'doNotBreak','doNotScatter','toSpecies','leftovers');
     if(writing){
         [c.ox,c.oy]=p.destination?nativeLevel(env,p.destination.levelId):[0,0];
         [c.omigr_from_dnum,c.omigr_from_dlevel]=nativeLevel(env,p.migrationOrigin.levelId);
@@ -167,7 +169,7 @@ function migrateObject(env,c,p,writing){
     }else{
         if(c.oy)p.destination=levelAddress(env,c.ox,c.oy);else p.destination=null;
         p.migrationOrigin=levelAddress(env,c.omigr_from_dnum,c.omigr_from_dlevel);
-        p.arrival=enumKey('migrationArrival',bits&1023);
+        p.arrival=enumKey('migrationArrival',bits&MIGR_ARRIVAL_MASK);
         if(p.toSpecies)p.migrationTraits=maskKeys('migrationTrait',c.corpsenm);
     }
 }
@@ -518,10 +520,10 @@ export function transferAppearance(env,c,a,writing){
 // Allocation identity survives Undo but cannot alias a later occupant of the address.
 const emptyTails = new WeakSet();
 function monsterPlacement(chain, state, hp) {
-    if (state & 8) return 'limbo';
+    if (state & MON_LIMBO) return 'limbo';
     if (chain === 'following' || chain === 'migrating') return chain;
-    if (state & 2) return hp <= 0 ? 'deleted' : 'detached';
-    return state & 1 ? 'detached' : 'floor';
+    if (state & MON_DETACH) return hp <= 0 ? 'deleted' : 'detached';
+    return state & MON_OFFMAP ? 'detached' : 'floor';
 }
 function monsterState(env, c, row, writing, chainKind='floor') {
     const remnant = chainKind === 'remnant';
@@ -545,28 +547,29 @@ function monsterState(env, c, row, writing, chainKind='floor') {
     if(writing ? row.position : c.mx || c.my) coord(writing,c,row,'position','mx','my');
     coord(writing,c.mgoal,row,'goal');
     // Migration reuses mux/muy and mtrack. Only one interpretation can survive a reload.
-    const placementBits={floor:0,following:0,detached:1,deleted:2,migrating:4,limbo:12}[row.placement];
-    const migrating=!!(placementBits&4);
+    const placementBits={floor:0,following:0,detached:MON_OFFMAP,deleted:MON_DETACH,migrating:MON_MIGRATING,
+        limbo:MON_LIMBO|MON_MIGRATING}[row.placement];
+    const migrating=!!(placementBits&MON_MIGRATING);
     state=transferBits(writing,row.transitState,writing?placementBits:state,
-        16,'bubbleMoving','endgameFree','endgameMigrating','obliterate','stillArriving');
+        MON_BUBBLEMOVE,'bubbleMoving','endgameFree','endgameMigrating','obliterate','stillArriving');
     if(writing){
         const residue=row.unmodeledState, raw=residue?.mstate??state;
         // monst.h reserves bits 0..9 and the three terrain-effect bits.
         if (residue && (Object.keys(residue).some(key=>key!=='mstate') || (raw & 0x700003ff)!==raw
-            || ((raw^state)&0x1f0))) unsupported('monster state bits');
+            || ((raw^state)&MON_TRANSIT_FLAGS))) unsupported('monster state bits');
         // The chain can hide a missing MON_MIGRATING or a spurious detach.
         // MON_OFFMAP can legitimately survive displacement into limbo.
-        if (Boolean(raw & 4) !== migrating || (migrating && (raw & 2))
+        if (Boolean(raw & MON_MIGRATING) !== migrating || (migrating && (raw & MON_DETACH))
             || ((raw & 0x200) && !row.statuses.vaultGuard)
             || monsterPlacement(chainKind, raw, row.hitPoints) !== row.placement)
             unsupported('monster placement conflicts with state bits');
         c.mstate=BigInt(raw);
-        c.migflags=row.speciesLeftovers?8192n:0n;
+        c.migflags=row.speciesLeftovers?MIGR_LEFTOVERS:0n;
     }else{
         // A living detached monster may have MON_DETACH instead of MON_OFFMAP, or both.
-        if((state & ~0x1f0) !== placementBits)
+        if((state & ~MON_TRANSIT_FLAGS) !== placementBits)
             row.unmodeledState={mstate:state};
-        if(c.migflags&8192n)row.speciesLeftovers=true;
+        if(c.migflags&MIGR_LEFTOVERS)row.speciesLeftovers=true;
     }
     const track=c.mtrack;
     if(migrating){
