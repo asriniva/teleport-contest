@@ -803,6 +803,10 @@ const originalBlock=heap.live.get(addr);
 const original=captureCommand(program), originalSnapshot=heap.commandAllocationChanges.live;
 const originalOrder=[...heap.live.keys()];
 const originalBlocks=[...heap.live].map(([address,block])=>[address,block,block.size]);
+// Each live allocation needs two saved slots. The block owns its address
+// even when a replacement later occupies that same address.
+assert.equal(originalSnapshot.reduce((n,part)=>n+part.length,0),2*heap.live.size);
+assert.equal(originalBlock.address,addr);
 const tracker=heap.commandAllocationChanges;
 assert.equal(heap.realloc(addr,blockSize),addr);
 heap.free(heap.malloc(16));
@@ -816,6 +820,7 @@ assert.equal(heap.malloc(blockSize),addr);
 const replacement=heap.live.get(addr), replaced=captureCommand(program);
 const replacementOrder=[...heap.live.keys()];
 assert.notEqual(replacement,originalBlock);
+assert.equal(replacement.address,addr);
 assert.ok(shrunk());
 assert.equal(heap.live.get(addr),originalBlock);
 assert.equal(originalBlock.size,blockSize-8);
@@ -836,10 +841,9 @@ for (const [address,block,size] of originalBlocks) {
     assert.equal(block.size,size);
 }
 
-// A large future replaces the shared prefix. A fork after Undo should reuse
-// the original prefix even while the other branch is available for Redo.
-{
-    const growth = heap.live.size + 1;
+// When more than a third of the new table is appended, the next capture
+// can share those blocks. Each branch must recover its own prefix.
+for (const growth of [Math.floor(originalOrder.length/2)+1, originalOrder.length+1]) {
     for (let i=0; i<growth; i++) assert.ok(heap.malloc(16));
     const large = captureCommand(program), futurePrefix = heap.commandAllocationChanges.live[0];
     assert.ok(futurePrefix !== originalSnapshot[0]);
@@ -852,8 +856,8 @@ for (const [address,block,size] of originalBlocks) {
     heap.malloc(16);
     captureCommand(program);
     assert.ok(heap.commandAllocationChanges.live[0] === futurePrefix, 'Redo must restore the allocation prefix');
+    assert.ok(original());
 }
-assert.ok(original());
 
 heap.malloc(16);
 captureCommand(program);
