@@ -1,5 +1,13 @@
 ## Active Phase II profile and validation
 
+### Return fresh empty arrays directly during Quendor Undo reconstruction
+
+The latest public grade checked for 00b037fa remains 90.51 correctness, below 92.51 at 823efb48 and 92.91 at 29cacae6. Undo passed 40/64, down from 44 and 50. LiveSnap passed 142/161, down from 144. The public data does not separate Undo performance from behavior or name failed cases.
+
+* In this workspace js/nethack/extension-callback-history.js checks the module, method, argument key and state comparisons before returning a fresh array directly for a synchronous empty list. Promised lists go through JSON decoding and Promise.resolve. Hero inventory and map flags still get independent copies. Successful recording finalization now uses a positive guard. The invalid playback flag is initially unset and remains sticky after the first mismatch. The earlier general JSON and view dispatch ran on every empty query. Trial changes to scan offsets were slower and were discarded. No C source, build setting, dependency, public API, history limit or save format changed.
+* On Darwin Node 25.6 the local Quendor branch workload replayed 5,730,258 objects_at queries on d0921336. Two paired isolated runs of 5,308,800 empty queries per sample with shifted runs measured 56–60 ms after warmup versus 67 ms on the parent. Full-session p95 thread CPU times overlapped across two runs per version with concurrent tests. Eight searches took 61.50–63.51 ms versus 60.71–62.28 ms. This does not establish an overall speedup or a higher public score.
+* Digests covering all observations for 1,698 Quendor inputs and 56 branch exports matched the parent. Fifteen paired multilevel forks matched earlier output. Extensions, extension relaunch, Undo options, full Undo and all worked segments passed. These are local Quendor comparisons without an independent C run. The inherited contest-patched recorder f08b2abe3 and pristine reference 16ff591 were unchanged. Local scoring against 87baf07 gave 705,516 weighted bytes, seven fewer than d0921336, or 39.0372 points. Full credit still requires cutting 443,372 bytes.
+
 ### Restore cross-level leash references when a target ID becomes live
 
 The public grade for 00b037fa fell to 90.51 from 92.51 for 823efb48 and 92.91 for 29cacae6. Undo passed 40/64, down from 44 and 50. LiveSnap passed 142/161, down from 144. The board gives no failing inputs or separate Undo timing results. This case demonstrates a local defect and does not explain the aggregate decline.

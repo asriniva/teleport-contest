@@ -152,10 +152,11 @@ export function createCallbackHistory() {
             }
         },
         end(entry) {
-            if (active !== entry || !charge(shareScan(entry))) return;
-            entry.callback.bytes = bytes;
-            active = undefined;
-            paused = false;
+            if (active === entry && charge(shareScan(entry))) {
+                entry.callback.bytes = bytes;
+                active = undefined;
+                paused = false;
+            }
         },
         pause() { paused = !!active; },
         resume(entry) { if (entry === active) paused = false; },
@@ -210,7 +211,7 @@ export function createCallbackHistory() {
 }
 
 export function callbackPlayback() {
-    let calls = [], index = 0, cursor = 0, invalid = false, shared;
+    let calls = [], index = 0, cursor = 0, invalid, shared;
     const unsupported = () => {
         invalid = true;
         throw Error('Callback requires native replay');
@@ -227,17 +228,18 @@ export function callbackPlayback() {
             } else cursor++;
             index++;
             if (!call || call.id !== id || call.method !== method || call.key !== key) unsupported();
-            const text = call.text;
-            if (method === 'hero') return copyHero(text);
-            if (method === 'map.getmap' && text?.flags) return copyTile(text);
+            let {text, promised} = call;
             if (method === 'get' || method === 'set') {
                 // State values are already private JSON copies.
                 if (jsonKey(value) !== text) unsupported();
                 return;
             }
-            // Strings and records carry JSON. Boolean, integer and null results replay directly.
-            const result = typeof text !== 'string' ? text : text === '[]' ? [] : JSON.parse(text);
-            return call.promised ? Promise.resolve(result) : result;
+            // Empty floor scans need a fresh array per query. State comparisons must run first.
+            if (text === '[]' && !promised) return [];
+            if (method === 'hero') return copyHero(text);
+            if (method === 'map.getmap' && text?.flags) return copyTile(text);
+            if (typeof text === 'string') text = JSON.parse(text);
+            return promised ? Promise.resolve(text) : text;
         },
         finish() { if (invalid || cursor !== calls.length) unsupported(); }
     };
