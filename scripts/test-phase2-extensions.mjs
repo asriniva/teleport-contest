@@ -27,9 +27,9 @@ import { argumentDepth, canReplayEffect, callbackArguments, callbackPlayback, cr
     const optional = createCallbackHistory(), event = {}, replay = callbackPlayback();
     const spec = {id:'rock',spe:undefined};
     optional.begin(event,{});
-    optional.host('one','hero',[undefined],{x:4,inventory:[]});
-    optional.host('one','createObject',[spec,undefined,undefined],null);
-    optional.host('one','setLock',[7,'locked',undefined],true);
+    optional.note('one','hero',[undefined],{x:4,inventory:[]});
+    optional.note('one','createObject',[spec,undefined,undefined],null);
+    optional.note('one','setLock',[7,'locked',undefined],true);
     optional.end(event);
     replay.start(event);
     assert.equal(replay.consume('one','hero',key('hero',[undefined])).x,4);
@@ -49,7 +49,7 @@ import { argumentDepth, canReplayEffect, callbackArguments, callbackPlayback, cr
         assert.equal(key(method, [{...plaque, text:bad}]), undefined);
     const markers = createCallbackHistory(), mark = {}, player = callbackPlayback();
     markers.begin(mark, {});
-    markers.host('one', method, [plaque], undefined);
+    markers.note('one', method, [plaque], undefined);
     markers.end(mark);
     player.start(mark);
     assert.equal(player.consume('one', method, key(method, [plaque])), undefined);
@@ -58,7 +58,7 @@ import { argumentDepth, canReplayEffect, callbackArguments, callbackPlayback, cr
     assert.throws(() => player.consume('one', method, key(method, [{...plaque,x:35}])), /native replay/);
     const history = createCallbackHistory(), entry = {};
     history.begin(entry, {});
-    history.host('one', 'objects_at', [0,4], []);
+    history.note('one', 'objects_at', [0,4], []);
     history.end(entry);
     for (const [owner, name, args] of [
         ['one','objects_at',[-0,4]], ['one','objects_at',[1,4]],
@@ -79,16 +79,16 @@ import { argumentDepth, canReplayEffect, callbackArguments, callbackPlayback, cr
         assert.equal(callbackArguments(args), args.length ? JSON.stringify(args) : '');
     history.begin(entry, {});
     for (const result of [[], [], [{contents:[1]}], [{contents:[1]}], null, undefined])
-        history.host('fixture', 'objects_at', square, result);
+        history.note('fixture', 'objects_at', square, result);
     // Equal answers on the same square still belong to distinct modules and methods.
-    history.host('constructor', 'objects_at', square, []);
-    history.host('fixture', 'objects_at', square, []);
-    history.host('fixture', 'monsterAt', square, {id: 7});
-    history.host('fixture', 'map.getmap', square, {id: 7});
-    history.host('fixture', 'map.getmap', square, {mapchr: '.'});
+    history.note('constructor', 'objects_at', square, []);
+    history.note('fixture', 'objects_at', square, []);
+    history.note('fixture', 'monsterAt', square, {id: 7});
+    history.note('fixture', 'map.getmap', square, {id: 7});
+    history.note('fixture', 'map.getmap', square, {mapchr: '.'});
     const hero = {x: 2, inventory: [{oid: 1, called: 'egg'}]};
-    history.host('fixture', 'hero', [], hero);
-    history.host('fixture', 'hero', [], hero);
+    history.note('fixture', 'hero', [], hero);
+    history.note('fixture', 'hero', [], hero);
     history.end(entry);
     playback.start(entry);
     const next = () => playback.consume('fixture', 'objects_at', '[17,4]');
@@ -115,7 +115,7 @@ import { argumentDepth, canReplayEffect, callbackArguments, callbackPlayback, cr
     const history = createCallbackHistory(), entry = {};
     history.begin(entry, {});
     for (const method of ['get','set']) history.note('fixture', method, 'items', []);
-    history.host('fixture', 'objects_at', [], [], true);
+    history.note('fixture', 'objects_at', [], [], true);
     history.end(entry);
     const playback = callbackPlayback();
     playback.start(entry);
@@ -172,7 +172,7 @@ import { argumentDepth, canReplayEffect, callbackArguments, callbackPlayback, cr
     const paused = {};
     history.begin(paused, {});
     history.pause();
-    history.host('fixture', 'objects_at', [1, 2], []);
+    history.note('fixture', 'objects_at', [1, 2], []);
     history.note('fixture', 'get', 'ignored', 0);
     history.resume(paused);
     for (const name of unusual) history.note('fixture', 'get', name, name);
@@ -243,7 +243,7 @@ import { argumentDepth, canReplayEffect, callbackArguments, callbackPlayback, cr
         const id = 'fixture' + i, entry = {key:'event:end_turn'};
         history.begin(entry, {});
         for (let x = 1; x < 80; x++) for (let y = 0; y < 21; y++)
-            history.host(id, 'objects_at', [x,y], x === 2 && y === i ? [{oid:i}] : []);
+            history.note(id, 'objects_at', [x,y], x === 2 && y === i ? [{oid:i}] : []);
         history.end(entry);
         assert.ok(entry.callback, 'lost floor scan for ' + id);
         playback.start(entry);
@@ -259,8 +259,8 @@ import { argumentDepth, canReplayEffect, callbackArguments, callbackPlayback, cr
 for (const quantity of [undefined, -0, NaN, Infinity, -Infinity]) {
     const history = createCallbackHistory(), entry = {};
     history.begin(entry, {});
-    history.host('fixture', 'map.getmap', [1,2], {typ:24, flags:{}});
-    history.host('fixture', 'objects_at', [1,2], [{quantity}]);
+    history.note('fixture', 'map.getmap', [1,2], {typ:24, flags:{}});
+    history.note('fixture', 'objects_at', [1,2], [{quantity}]);
     history.end(entry);
     assert.equal(entry.callback, undefined);
 }
@@ -275,7 +275,7 @@ for (const quantity of [undefined, -0, NaN, Infinity, -Infinity]) {
         history.begin(entry, {turn});
         for (let y = 0; y < 21; y++) for (let x = 1; x < 80; x++) {
             const view = {...tile, roomno:(x + turn) % 5, flags:{...tile.flags}};
-            history.host('fixture','map.getmap',[x,y],view);
+            history.note('fixture','map.getmap',[x,y],view);
             view.flags.open = true;
         }
         history.end(entry);
@@ -301,7 +301,7 @@ for (const quantity of [undefined, -0, NaN, Infinity, -Infinity]) {
     for (let turn = 0; turn < 1500; turn++) {
         const entry = {key:'event:end_turn'};
         history.begin(entry, {turn});
-        history.host('fixture', 'hero', [], {x:10 + turn % 2, inventory});
+        history.note('fixture', 'hero', [], {x:10 + turn % 2, inventory});
         history.end(entry);
         assert.ok(entry.callback, 'lost callback at turn ' + turn);
         entries.push(entry);
@@ -324,7 +324,7 @@ for (const quantity of [undefined, -0, NaN, Infinity, -Infinity]) {
         const entry = {key:'event:cmd_before'}, x = turn % 79 + 1, y = Math.floor(turn / 79);
         inventory[0].quantity = turn % 5;
         history.begin(entry, 'move');
-        history.host('fixture', 'hero', [turn % 3], {x, y, inventory});
+        history.note('fixture', 'hero', [turn % 3], {x, y, inventory});
         history.end(entry);
         assert.ok(entry.callback, 'lost moving hero at turn ' + turn);
         entries.push(entry);

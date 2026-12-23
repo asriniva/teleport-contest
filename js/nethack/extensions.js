@@ -52,7 +52,7 @@ function routeMethods(api, current, scope, id, prefix = '') {
             if (waits && result instanceof Promise) result = await result;
             if (history.recording === callback) {
                 if (creates || typeof result === 'boolean' || result === undefined || name === 'yn' && typeof result === 'string')
-                    history.host(id,method,key,result);
+                    history.note(id,method,key,result);
                 else history.discard();
             }
             return result;
@@ -75,9 +75,9 @@ function routeMethods(api, current, scope, id, prefix = '') {
             // An animated permutation can suspend to acknowledge the previous message.
             if (method === 'map.permuteRectangles' && result instanceof Promise) {
                 result.then(value => {
-                    if (history.recording === callback) history.host(id, method, key, value, true);
+                    if (history.recording === callback) history.note(id, method, key, value, true);
                 }, () => {});
-            } else history.host(id, method, key, result);
+            } else history.note(id, method, key, result);
             return result;
         }];
     }));
