@@ -6,7 +6,8 @@ import { createSession, importLivesnap } from '../phase2-adapter.mjs';
 import { prepareRecorderLaunch, recorderKey } from '../js/standalone-recorder-adapter.js';
 import { phase2RecordingProfile } from '../js/recording-profile.js';
 import { DEFAULT_RECORDING_EPOCH } from '../js/wasm-replay-support.js';
-import { canonicalRng, decodeFrame } from '../js/phase2-observation.js';
+import { decodeFrame } from '../js/phase2-observation.js';
+import { canonicalRng } from './phase2-recorder-rng.mjs';
 
 const decFrame = decodeFrame({screen: '\x0ebcdehipr}\x0fp', cursor: [0, 0]});
 assert.equal(decFrame.cells[0].slice(0, 10).map(cell => cell.ch).join(''), '␉␌␍␊␤␋⎻⎼£p');
@@ -202,11 +203,24 @@ assert.throws(() => program.run(['-u', name], { programName: 'nethack' }), err =
 
 const continued = await createSession(config);
 try {
+    // Retain the actual arrays. Later inputs and retries must not clear prior observations.
+    const draws = [continued.observation.rng];
     assert.deepEqual(continued.observation, expected[0]);
     for (let i = 0; i < sequence.length; i++) {
         const next = await continued.session.step(sequence[i]);
+        draws.push(next.rng);
         assert.deepEqual(next, expected[i + 1], 'Mismatch after ' + JSON.stringify(sequence.slice(0, i + 1)));
     }
+    const last = expected.at(-1);
+    assert.equal(last.phase, 'command');
+    assert.ok(last.rng.length);
+    const back = await continued.session.step('\x1a');
+    assert.equal(back.turn, last.turn - 1);
+    assert.deepEqual(back.rng, []);
+    let redo;
+    for (const key of '#redo\n') redo = await continued.session.step(key);
+    assert.deepEqual(redo, {...last, rng: [], animationFrames: []});
+    assert.deepEqual(draws, expected.map(entry => entry.rng));
 } finally {
     await continued.session.close();
 }

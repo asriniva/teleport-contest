@@ -1,5 +1,19 @@
 ## Active Phase II profile and validation
 
+### Collect random draws directly for Phase II observations
+
+The last leaderboard result checked (December 22 19:38 UTC for 823efb48) is 92.51 with 44/64 Undo and 144/161 LiveSnap. The earlier 29cacae6 had 92.91 and 50/64 Undo. The private failures remain unexplained. The local scorer against 87baf07 gives 707,046 weighted bytes (39.0160 points), down 288 from 00b037fa and 444,902 above the full-credit threshold.
+
+This workspace adapts the observer from 1f994107 to the queued prompt implementation. In js/ported/rnd.js and js/nethack/native/rng.js the existing logger increments its counter and passes each core draw to an installed observer when present. phase2-adapter.mjs installs one observer per runtime. It formats the existing decimal argument bytes and signed result, skips historical output and clears pending calls on accepted keys or parked replay boundaries. Each readView hands the previous array to the prompt or settled observation and replaces it before further input. This avoids writes, descriptor rewinds and reparsing of the diagnostic log in Phase II. Direct recorder sessions still get the annotated file. Display draws remain separate. No change to generator state transitions, launch defaults, C patches, dependencies, terminal selection, input transport, shadow output or LiveSnap format.
+
+js/nethack/native/rng-output.js shares the NUL-terminated byte reader and converts BigInt pointers to numeric addresses like the general formatter. Previously a null 0n raised RangeError where 0 wrote 19 bytes. scripts/test-native-rng-output.mjs failed on the parent and passed all 3,170 checks here. Native RNG source and dispatch checks and all 16 lifecycle checks passed. The source check used its Acorn path argument because the default Emscripten cache was absent.
+
+The file parser canonicalRng moved from js/phase2-observation.js to scripts/phase2-recorder-rng.mjs. Its consumers under scripts/test-phase2-* (session, ordinary handoffs, monster message cooldowns, shapeshifter explosions and petrification) now use the independent parser for recorder expectations. Session tests also retain every draw array through Undo and Redo. These tests, command retry, Undo, Undo options, LiveSnap, the metadata inventory and the four worked segments passed.
+
+The inherited contest-patched Darwin recorder at f08b2abe3 (pristine reference 16ff591) matched screens, cursors, animations and ordered draws on 9,329 observations across 25 Base recordings, including 1,436 alternate branches and separate runs with 119 reloads. No Quendor C comparison. Base and Quendor matched the parent over 727 long-route digests, 1,542 storage-enabled inputs, 60 saves and final files. Nine numeric and edited prefixes per game matched stored boundaries across counted navigation and cancellation.
+
+On Darwin Node 25.6 with 768 MiB old space, all eight local benchmark runs matched the same digest of observations and saves with 72,012 draws per run. Under lighter concurrent load, mean session p95 thread CPU for search fell from 6.86–7.21 ms to 6.29–6.47 ms. Counted Undo p95 rose from 1.39–1.40 to 1.45–1.59 ms. The first four runs under heavier load showed overlapping search timings. These samples do not establish judge performance or a public score gain.
+
 ### Share allocation records across Undo branches
 
 The latest public result checked (December 22 19:38 UTC, 823efb48) still shows 92.51 correctness, 44/64 Undo and 144/161 LiveSnap. Correctness and Undo declined from 92.91 and 50/64 at 29cacae6. Private failure causes and the score for this change are unknown. Relative to 87baf07 the local scorer measures 707,334 weighted bytes, 67 below 57d8179e and 445,190 above the 50-point threshold (39.0121 points).
