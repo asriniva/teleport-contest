@@ -1,5 +1,14 @@
 ## Active Phase II profile and validation
 
+### Share free ranges between Undo checkpoints
+
+The public Phase II table generated at 08:04 UTC on 2026-12-23 grades 7617c4cd at 84.9969 correctness, down from 90.5129 for 00b037fa. Undo passed 36/64 and LiveSnap 140/161. The cause of the lost private cases remains unknown. The local delta scorer reports 702,789 bytes, 56 fewer than 2a44380c, for 39.075/50.
+
+* In this workspace js/nethack/command-checkpoint.js takes a shallow copy of the allocator's sorted free list in each direction. js/c-runtime/heap.js replaces a range on a split or a left merge when command pages exist. An uncheckpointed heap retains public array and range alias behavior, including during launch. The first checkpoint now selects private allocation behavior, so phase2-adapter.mjs no longer enables it early. The per-heap allocation log still tracks live block changes separately. Future writes to range objects must preserve the saved versions.
+* scripts/test-c-runtime-free-lists.mjs and scripts/test-phase2-command-retry.mjs freeze shared ranges during reuse, splits, neighboring merges and repeated restoration. The allocator passed 1,129,392 differential checks. In a temporary Darwin microbenchmark the first draft reduced median restore time from 135 to 64 microseconds with 4,108 free ranges and from 49 to 45 with 12. The final build matched its parent on 60 base and Quendor branch comparisons and both 250-move replay checks.
+* In an offline two-CPU Linux ARM64 VM using Node 25.6.0, 768 MiB old space and a 1 GiB worker limit, all four 30-round Quendor runs agreed on the observation and save hashes at every round. Parent, candidate, candidate and parent loop times were 63.40, 60.39, 54.94 and 51.82 seconds. Worker peaks were 923, 906, 923 and 919 MiB. Host load varied. Two loops alone exceeded 60 seconds and the timings do not establish a judge speedup. Separately, the parent's 65-round Darwin run peaked at 1,036 MiB. A shared linker accessor experiment exhausted the heap and was excluded.
+* Undo, Undo options, command retry, LiveSnap, ordinary handoffs, the worked example and metadata inventory passed. The sixteen special-level C comparisons matched 1,776 observations with 96 LiveSnap reloads. These use the inherited contest-patched Darwin build f08b2abe3, distinct from pristine 16ff591. No C, build, recorder or kit changes.
+
 ### Restore level generation state when undoing special levels
 
 The public table generated 2026-12-23 at 08:04 UTC grades 7617c4cd at 84.9969 correctness, down from 90.5129 for 00b037fa. Undo passed 36/64 and LiveSnap 140/161. The table gives no individual failures. The impact of this change on grading is unknown.

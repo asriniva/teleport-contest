@@ -57,7 +57,7 @@ function trackAllocations(memory, live) {
         // Rebase when more than a third is new, so later checkpoints can share that suffix too.
         live = n < 2 * tail.length ? [n ? base.concat(tail) : tail] : [base, tail];
     }
-    return memory.commandAllocationChanges = { live, added: new Set(), resized: new Map() };
+    return memory.allocationLog = { live, added: new Set(), resized: new Map() };
 }
 
 // Mutable containers need a fresh copy on every restore. Other fields retain identity.
@@ -104,14 +104,9 @@ export function captureCommand(program) {
     const last = memory.commandPages;
     const before = captureHeapRange(memory, 0, arena.base, last?.before);
     const after = captureHeapRange(memory, tail, end, last?.after);
-    const previous = memory.commandAllocationChanges;
+    const previous = memory.allocationLog;
     const { live } = previous && !previous.added.size && !previous.resized.size
         ? previous : trackAllocations(memory);
-    // Saved ranges may be shared. Splitting and coalescing mutate only the live copies.
-    const free = memory.available.map(({address,capacity},i) => {
-        const old = last?.free[i];
-        return old?.address === address && old.capacity === capacity ? old : {address,capacity};
-    });
     const rng = env.state('rnd'), randomState = copyRngState(rng);
     // pline appends a fresh object per event. A shared event identifies its whole
     // prefix, even after branching. Worm slots can change independently.
@@ -125,7 +120,8 @@ export function captureCommand(program) {
         }
         return prior;
     });
-    const pages = memory.commandPages = { before, after, copies, free, base:live[0] };
+    // The allocator replaces split and merged ranges while command pages exist.
+    const pages = memory.commandPages = { before, after, copies, free:memory.available.slice(), base:live[0] };
     const restoreStack = env.transport.captureStackChunks();
     resets.push(program.stdio.commandCheckpoint());
     // A later branch can replace the log with different bytes of the same length.
@@ -173,7 +169,7 @@ export function captureCommand(program) {
             heap.set(bytes, at);
         }
         for (const reset of resets) reset?.();
-        const {live:prior, added, resized} = memory.commandAllocationChanges ?? {};
+        const {live:prior, added, resized} = memory.allocationLog ?? {};
         if (prior?.[0] === live[0]) {
             for (const address of added) memory.live.delete(address);
             for (const [block, size] of resized) block.size = size;
@@ -191,7 +187,7 @@ export function captureCommand(program) {
             }
             trackAllocations(memory, live);
         }
-        memory.available = free.map(range => ({...range}));
+        memory.available = pages.free.slice();
         Object.assign(rng, copyRngState(randomState));
         wishes.wish_history_idx = cursor;
         arrays.forEach((array, i) => {

@@ -28,20 +28,25 @@ function call(a,b,op,args,aliases,step){
     for(const i of[1,3,2,0,4])call(a,b,'free',[addresses[i]],aliases,step++);
     const p=call(a,b,'malloc',[32],aliases,step++);call(a,b,'realloc',[p,96],aliases,step++);
 }
-// Undo copies ranges at command boundaries, so private heaps may reuse the array.
+// Checkpoints share range objects. Neither splitting nor coalescing can mutate them.
 {
     const [reference,session]=pair();
-    session.privateFreeList=true;
+    session.commandPages={};
     const blocks=Array.from({length:10},()=>{
         const address=reference.malloc(16);
         equal(session.malloc(16),address,'private allocation');
         return address;
     });
     for(const index of [3,7,1,2,6,4,0,8,5,9]){
+        session.available.forEach(Object.freeze);
         for(const heap of [reference,session])heap.free(blocks[index]);
         equal(session.available,reference.available,'private coalescing '+index);
     }
-    for(const size of [48,16,96])equal(session.malloc(size),reference.malloc(size),'private reuse');
+    for(const size of [48,16,96]){
+        session.available.forEach(Object.freeze);
+        equal(session.malloc(size),reference.malloc(size),'private reuse');
+        equal(session.available,reference.available,'private split');
+    }
 }
 for(const seed of[1,2,0x12345678,0xfedcba98]){
     const[a,b]=pair(),aliases=[];let random=seed>>>0;

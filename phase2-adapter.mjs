@@ -120,7 +120,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             if (!closed && [keep, spareGame?.opened, redoRuntime?.opened, pendingModuleRestore].includes(game)) continue;
             const {memory} = game.program.environment;
             memory.buffer.resize(0);
-            memory.commandPages = memory.commandAllocationChanges = undefined;
+            memory.commandPages = memory.allocationLog = undefined;
             memory.live.clear();
             runtimes.delete(game);
         }
@@ -791,8 +791,6 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         // The adapter consumes shadow colors and discards stdout.
         opened.program.terminal.services.shadowColorsOnly = true;
         const env = activeEnv();
-        // Command checkpoints copy the free ranges and retain no allocator aliases.
-        env.memory.privateFreeList = true;
         if (env.memory.stableBuffer) runtimes.add(opened);
         extensionIndex = 0;
         attachExtensions(env);

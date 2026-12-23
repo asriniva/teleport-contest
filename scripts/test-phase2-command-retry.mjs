@@ -857,19 +857,19 @@ const heap=env.memory, blockSize=65536, addr=heap.malloc(blockSize);
     }
 }
 const originalBlock=heap.live.get(addr);
-const original=captureCommand(program), originalSnapshot=heap.commandAllocationChanges.live;
+const original=captureCommand(program), originalSnapshot=heap.allocationLog.live;
 const originalOrder=[...heap.live.keys()];
 const originalBlocks=[...heap.live].map(([address,block])=>[address,block,block.size]);
 // Each live allocation needs two saved slots. The block owns its address
 // even when a replacement later occupies that same address.
 assert.equal(originalSnapshot.reduce((n,part)=>n+part.length,0),2*heap.live.size);
 assert.equal(originalBlock.address,addr);
-const tracker=heap.commandAllocationChanges;
+const tracker=heap.allocationLog;
 assert.equal(heap.realloc(addr,blockSize),addr);
 heap.free(heap.malloc(16));
 const unchanged=captureCommand(program);
-assert.ok(heap.commandAllocationChanges===tracker);
-assert.equal(heap.commandAllocationChanges.live,originalSnapshot);
+assert.ok(heap.allocationLog===tracker);
+assert.equal(heap.allocationLog.live,originalSnapshot);
 assert.equal(heap.realloc(addr,blockSize-8),addr);
 const shrunk=captureCommand(program);
 heap.free(addr);
@@ -885,7 +885,7 @@ assert.ok(unchanged());
 assert.deepEqual([...heap.live.keys()],originalOrder);
 assert.equal(originalBlock.size,blockSize);
 const branch=captureCommand(program);
-assert.equal(heap.commandAllocationChanges.live,originalSnapshot);
+assert.equal(heap.allocationLog.live,originalSnapshot);
 assert.ok(replaced());
 assert.equal(heap.live.get(addr),replacement);
 assert.deepEqual([...heap.live.keys()],replacementOrder);
@@ -902,6 +902,9 @@ for (const [address,block,size] of originalBlocks) {
 {
     heap.free(addr);
     const released=captureCommand(program), ranges=heap.commandPages.free;
+    assert.notEqual(ranges,heap.available);
+    assert.ok(ranges.every((range,i)=>range===heap.available[i]));
+    ranges.forEach(Object.freeze);
     const expected=structuredClone(heap.available);
     captureCommand(program);
     assert.ok(ranges.length && ranges.every((range,i)=>range===heap.commandPages.free[i]));
@@ -923,17 +926,17 @@ for (const [address,block,size] of originalBlocks) {
 // can share those blocks. Each branch must recover its own prefix.
 for (const growth of [Math.floor(originalOrder.length/2)+1, originalOrder.length+1]) {
     for (let i=0; i<growth; i++) assert.ok(heap.malloc(16));
-    const large = captureCommand(program), futurePrefix = heap.commandAllocationChanges.live[0];
+    const large = captureCommand(program), futurePrefix = heap.allocationLog.live[0];
     assert.ok(futurePrefix !== originalSnapshot[0]);
     assert.ok(original());
     heap.malloc(16);
     captureCommand(program);
-    assert.ok(heap.commandAllocationChanges.live[0] === originalSnapshot[0], 'Undo must restore the allocation prefix');
+    assert.ok(heap.allocationLog.live[0] === originalSnapshot[0], 'Undo must restore the allocation prefix');
     assert.ok(large());
     assert.equal(heap.live.size, originalOrder.length + growth);
     heap.malloc(16);
     captureCommand(program);
-    assert.ok(heap.commandAllocationChanges.live[0] === futurePrefix, 'Redo must restore the allocation prefix');
+    assert.ok(heap.allocationLog.live[0] === futurePrefix, 'Redo must restore the allocation prefix');
     assert.ok(original());
 }
 
@@ -942,7 +945,7 @@ for (const growth of [Math.floor(originalOrder.length/2)+1, originalOrder.length
 {
     const table=heap.live, extra=heap.malloc(16), added=heap.live.get(extra);
     const appended=captureCommand(program);
-    assert.ok(originalSnapshot[0].length && heap.commandAllocationChanges.live[0] === originalSnapshot[0]);
+    assert.ok(originalSnapshot[0].length && heap.allocationLog.live[0] === originalSnapshot[0]);
     heap.realloc(extra,8);
     const resized=captureCommand(program);
     heap.realloc(addr,blockSize-8);
