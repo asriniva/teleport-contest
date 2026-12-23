@@ -2383,6 +2383,11 @@ for (const record of [baseRecord, quendor]) {
         assert.deepEqual(await session.exportLivesnap(),tip.save);
         restored(await navigate(session,'6'+ctrlZ),floor.view);
         ({session:control}=await importLivesnap(floor.save));
+        // An exported inactive level must not alias the private replay document.
+        const copy=await session.exportLivesnap();
+        copy.game.parts['level:1'].map.columns={};
+        copy.game.parts['level:1'].entities={};
+        assert.deepEqual(await session.exportLivesnap(),floor.save);
         const branch=await session.step('s');
         assert.deepEqual(branch,await control.step('s'));
         restored(await navigate(session,'#redo\n'),branch);

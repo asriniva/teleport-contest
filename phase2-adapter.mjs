@@ -283,7 +283,6 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     let editorFrames, parked = false;
     let replayPoints = [], nextDeparture = 0, nextPeriodic;
     // Charge a shared config or level document once, including after a checkpoint is evicted.
-    const privateLevelSchemas = new WeakMap();
     function retainedSize(points) {
         let size = 0;
         const seen = new Set();
@@ -331,6 +330,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         for (const [id,doc] of shared) {
             const target = id === 'config' ? save : save.game.parts;
             target[id] = portable ? doc.value ??= JSON.parse(doc.json) : JSON.parse(doc.json);
+            if (portable) documents.set(target[id],doc);
         }
         return save;
     }
@@ -870,7 +870,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             try {
                 restoringReplayPoint = true;
                 const record = readPoint(savedPoint, true);
-                const parts = validateLivesnap(record, config, {ownedLevels:true, privateLevelSchemas});
+                const parts = validateLivesnap(record, config, {ownedLevels:true, documents});
                 const frame = restoreLivesnap(opened.program, parts, record);
                 restoringReplayPoint = false;
                 if (env.booleanOptionValues() !== savedPoint.booleanOptions || !sameFrame(tip, frame, env.globals.svm.moves))
