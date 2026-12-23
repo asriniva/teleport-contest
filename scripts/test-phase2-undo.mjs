@@ -1451,6 +1451,24 @@ try {
     } finally { control?.close(); game.close(); }
 }
 // Repeated navigation can use saved prompt frames all the way back to the fork.
+// A typed Undo can be the first navigation at a new tip. Revisit its
+// prefix after Redo, then erase it and execute an ordinary command.
+for (const record of [baseRecord, quendor]) {
+    const {session:game} = await importLivesnap(record);
+    const {session:control} = await importLivesnap(record);
+    try {
+        await navigate(control, 'ss');
+        const prior = await game.step('s'), tip = await game.step('s');
+        for (let i=0; i<2; i++) {
+            restored(await navigate(game, '#undo\n'), prior);
+            restored(await navigate(game, '#redo\n'), tip);
+        }
+        for (const key of '#und\x15search\n')
+            assert.deepEqual(await game.step(key), await control.step(key));
+        assert.deepEqual(await game.exportLivesnap(), await control.exportLivesnap());
+        restored(await game.step(ctrlZ), tip);
+    } finally { await game.close(); await control.close(); }
+}
 // Leaving a cached Redo prefix must apply the selected state and only one branch mark.
 for (const record of [baseRecord, quendor]) {
     const {session:game} = await importLivesnap(record);

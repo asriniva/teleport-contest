@@ -1017,9 +1017,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         const point = current(), rng = env.state('rnd').rng_call_count;
         const unchanged = phase === 'prompt' && turn === point?.turn
             && !calls.length && !animations.length && rng === point.rng;
-        // A first counted Undo can be repeated after Redo, just like an editor opened after navigation.
-        if (unchanged && !editorFrames && point.undoKey && env.resumeCountInput
-            && keys.length === point.end + 1 && startsCount(point, keys[point.end])) editorFrames = [];
+        // A first typed or counted Undo can repeat after Redo at this boundary.
+        if (unchanged && point.undoKey && keys.length === point.end + 1) editorFrames = [];
         if (editorFrames) {
             const length = keys.length - point.end;
             if (unchanged && length === editorFrames.length + 1 && length <= 20
