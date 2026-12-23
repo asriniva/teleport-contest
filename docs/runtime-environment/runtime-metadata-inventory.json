@@ -1157,12 +1157,12 @@
     },
     {
       "file": "js/nethack/extension-state.js",
-      "line": 82,
+      "line": 106,
       "name": "types"
     },
     {
       "file": "js/nethack/extension-types.js",
-      "line": 59,
+      "line": 86,
       "name": "types"
     },
     {
