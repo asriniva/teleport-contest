@@ -89,6 +89,9 @@ export function createCallbackHistory() {
         const {calls} = callback, n = calls.length;
         if (n < 16 || typeof key !== 'string') return n * 8;
         const scans = samples[key] ??= [];
+        // Keep a second reference for a changed scene. With alternatives,
+        // retain the shortest patch that saves at least 40% of the slots.
+        let best, size = n * (scans[1] ? 0.6 : 0.25);
         nextScan: for (const {sample, variants} of scans) {
             if (same(calls, sample)) {
                 callback.calls = sample;
@@ -113,10 +116,13 @@ export function createCallbackHistory() {
                 }
                 else if (offset) changes.push(-i, offset);
                 else changes.push(i);
-                // Leave room for a second baseline when the scene changes.
-                // With multiple baselines, accept variants up to half a scan.
-                if (changes.length > n / (scans[1] ? 2 : 4)) continue nextScan;
+                if (changes.length > size) continue nextScan;
             }
+            best = {sample, variants, changes};
+            size = changes.length;
+        }
+        if (best) {
+            const {sample, variants, changes} = best;
             callback.shared = sample;
             // Offsets are relative to this sample. Never share them across samples.
             const prior = variants.find(v => same(changes, v));

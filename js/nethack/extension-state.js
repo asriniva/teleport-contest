@@ -61,7 +61,9 @@ const notifications = new Set(['hero_bump','pickup','monster_killed','level_leav
 const branchFields = new Set(['id','nativeRole','displayName','rulesName','conducts','direction','levels']);
 const levelFields = new Set(['id','displayName','completionState','waterNames','stashState','floatState','reflectionState','build']);
 const branchId = /^[a-z][a-z0-9-]{1,31}$/;
-const displayName = value => typeof value === 'string' && /^[ -~]{1,40}$/.test(value);
+export function printable(value, max = 40, min = 1) {
+    return typeof value === 'string' && value.length >= min && value.length <= max && !/[^ -~]/.test(value);
+}
 
 function validWaterName(entry) {
     if (typeof entry?.name !== 'string' || !/^[a-z][a-z ]{0,29}$/.test(entry.name)) return false;
@@ -123,7 +125,7 @@ export function installExtensions(choices, namespaces, host, recordStateWrite, o
             if (nativeRole !== 'sokoban' || direction !== 'up' || !Array.isArray(levels) || !levels.length || levels.length > 5
                 || Object.keys(definition).some(key => !branchFields.has(key))
                 || typeof definition.id !== 'string' || !branchId.test(definition.id)
-                || !displayName(definition.displayName) || (rulesName !== undefined && !displayName(rulesName)))
+                || !printable(definition.displayName) || (rulesName !== undefined && !printable(rulesName)))
                 fail('invalid Sokoban definition');
             const ids = new Set();
             const progressKeys = new Set();
@@ -136,14 +138,14 @@ export function installExtensions(choices, namespaces, host, recordStateWrite, o
                 if (!Array.isArray(conducts) || conducts.length > 4) fail('invalid conducts');
                 for (const conduct of conducts) {
                     registerKey(conduct?.state, 'conduct state');
-                    if (typeof conduct.text !== 'string' || !/^[ -~]{1,60}$/.test(conduct.text))
+                    if (!printable(conduct.text,60))
                         fail('invalid conduct text');
                 }
             }
             const stateKeys = {floatState:new Set(), reflectionState:new Set(), stashState:new Set()};
             for (const level of levels) {
                 if (Object.keys(level).some(key => !levelFields.has(key)) || typeof level.id !== 'string' || !branchId.test(level.id)
-                    || (level.displayName !== undefined && !displayName(level.displayName))
+                    || (level.displayName !== undefined && !printable(level.displayName))
                     || ids.has(level.id) || nativeLevels.has(level.id) || typeof level.build !== 'function')
                     fail('invalid level ' + level.id);
                 ids.add(level.id);
@@ -208,9 +210,8 @@ export function installExtensions(choices, namespaces, host, recordStateWrite, o
         if (ns.notices !== undefined) {
             if (!Array.isArray(ns.notices)) fail('invalid notices');
             for (const notice of ns.notices) {
-                if (typeof notice?.title !== 'string' || notice.title.length < 1 || notice.title.length > 60
-                    || /[^ -~]/.test(notice.title) || typeof notice.text !== 'string'
-                    || notice.text.split('\n').some(line => line.length > 79 || /[^ -~]/.test(line)))
+                if (!printable(notice?.title,60) || typeof notice.text !== 'string'
+                    || notice.text.split('\n').some(line => !printable(line,79,0)))
                     fail('invalid license notice');
                 notices.push({title: notice.title, text: notice.text});
             }

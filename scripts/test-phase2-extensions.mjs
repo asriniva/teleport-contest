@@ -605,7 +605,9 @@ for (const repeated of [false, true]) {
 // quarter-size cutoff, turn 129 exhausted the journal and forced native replay.
 // A permanent lighting change followed by sparse updates needs a second
 // baseline. A fixed half-size cutoff lost the callback at turn 318.
-for (const [period, last] of [[5,250],[53,600]]) {
+// Alternating scenes need the closer of the two references. First-fit
+// dropped the callback at turn 138 when every fourth tile changed by scene.
+for (const [period, last, alternating] of [[5,250],[53,600],[5,250,true]]) {
     const history = createCallbackHistory(), entries = [], replay = callbackPlayback();
     function scan(turn, visit) {
         let seed = turn;
@@ -613,7 +615,9 @@ for (const [period, last] of [[5,250],[53,600]]) {
             const key = callbackArguments([x,y], 0);
             if (key % period === 0) seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
             const fixed = period === 53 && key % 5 === 0;
-            visit(id, key, turn > 0 && (fixed || key % period === Math.floor(seed * period / 2 ** 32)));
+            const changed = key % period === Math.floor(seed * period / 2 ** 32);
+            const inverted = alternating && turn % 2 && key % 4 === 0;
+            visit(id, key, turn > 0 && (fixed || (inverted ? !changed : changed)));
         }
     }
     for (let t = 0; t <= last; t++) {
@@ -686,6 +690,20 @@ const simple = { id: 'simple', entry: 'start.mjs', files: {
         "api.state.set('base',value); api.on('cmd_before', cmd => cmd === 'foo' ? 'handled' : undefined); }",
     'lib/init.mjs': 'export const value = {nested:[1,2]};'
 } };
+// Manifest labels allow printable ASCII including space and tilde.
+{
+    const probe = structuredClone(simple);
+    const manifest = JSON.parse(probe.files['module.json']);
+    function load(overrides) {
+        probe.files['module.json'] = JSON.stringify({...manifest, ...overrides});
+        return createExtensionCatalogue([probe]);
+    }
+    load({name:' ~'.repeat(30), description:'x'.repeat(160)});
+    for (const name of ['', 'x'.repeat(61), 'a\n', 123])
+        assert.throws(() => load({name}), /invalid name/);
+    for (const description of ['x'.repeat(161), 'é', null])
+        assert.throws(() => load({description}), /invalid description/);
+}
 // A caller can edit either copy without changing later replay imports.
 {
     const input = structuredClone(simple);
