@@ -1,5 +1,10 @@
 import { readSavedTerrain, writeSavedTerrain } from './livesnap-level.js';
-import { emptyExtra, punishmentOrder, refId, entityLink, lookup, roomIndex, writeCString, snap, nativeSpelling, portableText, textLabel, textSpelling, coord, transferBits, writeNumber, flagFields, scalars, entityNumber, invalidState, enums, enumMask, maskKeys, objectTypes, enumIndex, enumKey, decodeNativeText, nativeLevel, transferLevel, invalid } from './livesnap-state.js';
+import { emptyExtra, punishmentOrder, refId, entityLink, lookup, roomIndex, writeCString, snap, nativeSpelling, portableText, textLabel, textSpelling, coord, transferBits, writeNumber, flagFields, recordFields, scalars, entityNumber, invalidState, enums, enumMask, maskKeys, objectTypes, enumIndex, enumKey, decodeNativeText, nativeLevel, transferLevel, invalid } from './livesnap-state.js';
+
+const guardFields = recordFields('vaultGuardExtra', `fcbeg fcend warncnt dropgoldcnt gddone witness`);
+const priestFields = recordFields('priestExtra', `cheapskate_count intone_time enter_time hostile_time peaceful_time`) + ' shrineAlignment:shralign:alignment';
+const shopFields = recordFields('shopkeeperExtra', `robbed credit debit loan following surcharge dismiss_kops - break_seq seq_peaceful
+    visitct`) + ' shopType:shoptype:roomType';
 
 const losses = ['none', 'other', 'dropped', 'stolen', 'destroyed'];
 const speeds = ['normal', 'slowed', 'fast'];
@@ -9,24 +14,19 @@ const equipmentSlots = {
     helmet:'uarmh', shield:'uarms', gloves:'uarmg', boots:'uarmf', shirt:'uarmu', amulet:'uamul',
     leftRing:'uleft', rightRing:'uright', facewear:'ublindf', skin:'uskin', ball:'uball', chain:'uchain'
 };
-const objectFields = `?blessed ?cursed knownExact:?known knownDescription:?dknown knownBuc:?bknown
-        knownErosionProof:?rknown knownContents:?cknown knownLock:?lknown knownTrap:?tknown ?unpaid
-        ?noCharge lit:?lamplit ?greased ?globby pickedUpPreviously:?pickup_prev ?ghostly
-        weight:owt nutritionRemaining:oeaten timersAttached:timed quantity:$quan $age wornMask:$owornmask`;
+const objectFields = recordFields('object', `quan owt age owornmask - oeaten timed blessed cursed known dknown bknown rknown cknown
+    lknown tknown unpaid no_charge lamplit greased globby pickup_prev ghostly`);
 const monBools = flagFields('monsterStatuses', `female minvis invis_blkd perminvis mcan mburied
     mundetected mcansee mrevived mcloned mavenge mflee
     msleeping mstun mcanmove mconf mpeaceful mtrapped
     mleashed isshk isminion isgd ispriest iswiz
     mtemplit meverseen mspotted mwandexp mgenmklev`).main;
-const monsterFields = `weaponPreference:weapon_check:weaponCheck hitPoints:mhp maximumHitPoints:mhpmax level:m_lev alignmentValue:malign movement
-        specialCooldown:mspec_used eatingTurns:meating tameness:mtame fleeTurns:mfleetim blindTurns:mblinded
-        frozenTurns:mfrozen lastMove:$mlstmv strategy:$mstrategy trapKnowledge:$mtrapseen
-        intrinsicResistances:$mintrinsics extrinsicResistances:$mextrinsics
-        observedHeroResistances:$seen_resistance wornMask:$misc_worn_check`;
-const petFields = `heroTriedToKill:?killed_by_u abuse apport lastDropDistance:dropdist maximumHpPenalty:mhpmax_penalty revivals
-        hungryAtMove:$hungrytime lastDropMove:$droptime lastWhistleMove:$whistletime`;
-const conditionFields = `primaryDamage:oeroded secondaryDamage:oeroded2 rechargeCount:recharged
-    damageProof:?oerodeproof locked:?olocked broken:?obroken hazardActive:?otrapped`;
+const monsterFields = recordFields('monster', `mhp mhpmax m_lev malign movement mlstmv mspec_used meating mtame mfleetim mblinded
+    mfrozen mstrategy mtrapseen mintrinsics mextrinsics seen_resistance
+    misc_worn_check - -`) + ' weaponPreference:weapon_check:weaponCheck';
+const petFields = recordFields('petExtra', `droptime dropdist apport whistletime hungrytime abuse revivals mhpmax_penalty
+    killed_by_u`);
+const conditionFields = recordFields('objectCondition', `oeroded oeroded2 oerodeproof recharged - olocked obroken otrapped`);
 const where = ['free','floor','contained','hero-inventory','monster-inventory','migrating','buried','shop-bill',null,'deleted'];
 const equipmentRef = id => entityLink('objects',id);
 const objId = node => 'object:' + node.o_id;
@@ -334,8 +334,7 @@ function monsterExtra(env,c,row,writing){
             continue;
         }
         if(key==='vaultGuard'){
-            scalars(p,r,`restoreCursor:fcbeg constructedLength:fcend warningCount:warncnt dropGoldDemandCount:dropgoldcnt
-        released:?gddone witnessFlags:$witness`,writing);
+            scalars(p,r,guardFields,writing);
             level(p.gdlevel,r,'homeLevel');
             room(p,'vroom',r,'vaultRoom',0);
             coord(writing,p,r,'goal','gdx','gdy');
@@ -365,14 +364,12 @@ function monsterExtra(env,c,row,writing){
         if(key==='priest'){
             room(p,'shroom',r,'shrineRoom');
             coord(writing,p.shrpos,r,'shrinePosition');level(p.shrlevel,r,'shrineLevel');
-            scalars(p,r,`shrineAlignment:shralign:alignment cheapskateCount lastIntoneMove:$intone_time lastEnterMove:$enter_time
-        lastHostileMove:$hostile_time lastPeacefulMove:$peaceful_time`,writing);
+            scalars(p,r,priestFields,writing);
             continue;
         }
         room(p,'shoproom',r,'shopRoom');
         coord(writing,p.shk,r,'homePosition');coord(writing,p.shd,r,'doorPosition');level(p.shoplevel,r,'shopLevel');
-        scalars(p,r,`shopType:shoptype:roomType $robbed $credit $debit $loan ?following ?surcharge ?dismissKops
-        sequenceWasPeaceful:?seq_peaceful breakSequence:break_seq visitCount:visitct`,writing);
+        scalars(p,r,shopFields,writing);
         for(const [name,f] of [['customerName','customer'],['shopkeeperName','shknam']]){
             const customer = name === 'customerName';
             const player = customer ? env.memory.readString(env.globals.svp.plname.address) : undefined;

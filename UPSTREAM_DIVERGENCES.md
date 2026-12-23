@@ -1,5 +1,13 @@
 ## Active Phase II profile and validation
 
+### Derive shared LiveSnap scalar keys and formats from the pinned schema
+
+The public Phase II table generated 2026-12-23 at 08:04 UTC still grades 7617c4cd at 84.9969 correctness, down from 90.5129 on 00b037fa. Undo passed 36/64 and LiveSnap 140/161. The remaining private failures are unexplained. The local scorer reports 701,932 weighted bytes (39.0869/50), down 857 from 8049a1a0.
+
+* In this workspace js/nethack/livesnap-state.js extends the boolean field mapping to integers and signed 64-bit decimal strings. livesnap-hero.js, livesnap-entities.js, livesnap-context.js, livesnap-level.js and livesnap-world.js pair the pinned v1 keys with explicit native fields. For monsters and objects only keys common to every variant participate. A dash skips separately handled fields such as packed masks. Enum conversions stay explicit. Command fields can select a separate native structure.
+* These lists depend on the bundled schema's declaration order. Recheck the native correspondence if that schema changes. Input JSON key order is immaterial. Exported property order can differ, while array order and field values must remain intact. scripts/test-phase2-livesnap.mjs pins the scalar layouts and exercises reordered input, flag defaults and integers beyond Number's safe range. A temporary comparison matched all 232 prior field mappings across 20 records, including the adjacent enum fields.
+* Undo, Undo options, LiveSnap, command retry, ordinary handoffs, extension maps and relaunch, the worked example and the metadata inventory passed. On both the parent and candidate, 80 temporary wizard recordings matched 9,946 C observations including animation and RNG. The 480 LiveSnap reloads exercised Undo and matched the parent's save hashes after sorting object keys. Routes covered shape changes, potions, flipping and rebuilding maps, and overlapping timed effects. Another 96 base and Quendor detours matched direct play after Undo and branching. Reference recordings use the inherited contest-patched Darwin build f08b2abe3, distinct from pristine 16ff591. No changes to C, builds, recorder, kit or terminal behavior.
+
 ### Share free ranges between Undo checkpoints
 
 The public Phase II table generated at 08:04 UTC on 2026-12-23 grades 7617c4cd at 84.9969 correctness, down from 90.5129 for 00b037fa. Undo passed 36/64 and LiveSnap 140/161. The cause of the lost private cases remains unknown. The local delta scorer reports 702,789 bytes, 56 fewer than 2a44380c, for 39.075/50.

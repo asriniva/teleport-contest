@@ -1,7 +1,10 @@
 import { commandName } from './livesnap-options.js';
-import { refId, entityLink, lookup, writeCString, snap, onMap, levelId, transferLevel, engravingTypes, scalars, coord, writeNumber, invalidState, portableText, encodeNativeText, enumKey, enumMask, maskKeys } from './livesnap-state.js';
+import { refId, entityLink, lookup, writeCString, snap, onMap, levelId, transferLevel, engravingTypes, schemaFields, recordFields, scalars, coord, writeNumber, invalidState, portableText, encodeNativeText, enumKey, enumMask, maskKeys } from './livesnap-state.js';
 import { nativeTextBytes, typeIndex, typeKey } from './livesnap-entities.js';
 import { hungerCategories } from './livesnap-hero.js';
+
+const mealFields = recordFields('mealContext', `usedtime reqtime nmod canchoke fullwarn eating doreset`);
+const digFields = recordFields('diggingContext', `effort lastdigtime down chew warned quiet`);
 
 function travelCursorFromHistory(context, history, env, move, presentation) {
     if (context.travel || context.rememberedTravelTarget || context.runMode==='automatic travel') return false;
@@ -101,14 +104,11 @@ function transferTerrain(env,G,dungeon,level,extensions,writing) {
 }
 
 const id=value=>value?Number(value.split(':').at(-1)):0;
-const contextGlobals={
-    gb:'lastBoulderPushMessageMove:$bldrpushtime',
-    gn:'lastMonsterCombatNoiseMove:$noisetime',
-    gw:'lastWarningWailMove:$wailmsg',
-    gf:'lastShopkeeperFollowMessageMove:$followmsg lastMonsterCombatNoiseWasFar:?far_noise',
-    gd:'lastMonsterCorpseDestroyed:?disintegested',
-    iflags:'deferredDecorPending:?defer_decor'
-};
+const {main:contextFields, ...contextGlobals} = schemaFields('commandContextState', `no_of_wizards mysteryforce rndencode warnlevel next_attrib_check seer_turn
+    snickersnee_turn stethoscope_seq gm.mkot_trap_warn_count tips gb.bldrpushtime
+    gn.noisetime gf.far_noise gw.wailmsg gf.followmsg - iflags.defer_decor - - - -
+    gd.disintegested travel travel1 forcefight nopick made_amulet mon_moving - mv
+    bypasses door_opened resume_wish`);
 function transferContextFields(env,G,c,s,writing) {
     for(const [global,fields] of Object.entries(contextGlobals)) scalars(G[global],s,fields,writing);
     const b=G.gb;
@@ -150,15 +150,10 @@ function transferContextFields(env,G,c,s,writing) {
             if(traits.length)s.warningTarget[key]=traits;
         }
     }
-    scalars(c,s,'wizardCount:no_of_wizards mysteriousForceCounter:mysteryforce randomizedEscapeIntroducer:rndencode warningLevel:warnlevel '
-        + 'nextAttributeCheckMove:$next_attrib_check nextClairvoyanceMove:$seer_turn lastSnickersneeMove:$snickersnee_turn lastStethoscopeMove:$stethoscope_seq tipsShown:$tips '
-        + '?travel firstTravelStep:?travel1 forceFight:?forcefight suppressPickup:?nopick ?madeAmulet monstersMoving:?mon_moving '
-        + 'movementInProgress:?mv objectBypassesPresent:?bypasses doorOpenedThisMonsterTurn:?door_opened ?resumeWish',writing);
-    scalars(G.gm,s,'makeObjectTrapWarningCount:mkot_trap_warn_count',writing);
-    scalars(c.digging,s.digging,'effort lastDigMove:$lastdigtime ?down chewing:?chew ?warned ?quiet',writing);
-    const turns='usedTurns:usedtime requiredTurns:reqtime';
-    scalars(c.tin,s.tin,turns,writing);
-    scalars(c.victual,s.meal,turns+' nutritionPerTurnCode:nmod couldChoke:?canchoke fullWarningGiven:?fullwarn ?eating resetAtTurnEnd:?doreset',writing);
+    scalars(c,s,contextFields,writing);
+    scalars(c.digging,s.digging,digFields,writing);
+    scalars(c.tin,s.tin,'usedTurns:usedtime requiredTurns:reqtime',writing);
+    scalars(c.victual,s.meal,mealFields,writing);
     scalars(c.spbook,s.spellbook,'remainingDelay:delay',writing);
     scalars(c.takeoff,s.takeoff,'remainingMask:$mask currentMask:$what remainingDelay:delay cancelledPuttingOn:?cancelled_don',writing);
     scalars(c.engraving,s.engraving,'actionCount:actionct',writing);

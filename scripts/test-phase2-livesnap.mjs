@@ -4,7 +4,7 @@ import { validateLivesnap } from '../js/nethack/livesnap-import.js';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { transferSpells } from '../js/nethack/livesnap-hero.js';
-import { defs, flagFields, scalarFields, scalars } from '../js/nethack/livesnap-state.js';
+import { defs, flagFields, schemaFields, scalarFields, scalars } from '../js/nethack/livesnap-state.js';
 import { glyphRecord, glyphNumber } from '../js/nethack/livesnap-glyph.js';
 import layouts from '../js/wasm/tu-layouts.json' with { type: 'json' };
 import { createSession, importLivesnap } from '../phase2-adapter.mjs';
@@ -158,6 +158,77 @@ const base = await load('base.livesnap.json');
         const mapping = flagFields(name,fields.join(' '));
         assert.deepEqual(scalarFields(mapping.main).map(([key,field,mode]) => [mode+key,field]),
             flags.flatMap((key,i) => fields[i] === '-' ? [] : [[key,fields[i]]]), name);
+    }
+}
+// Include only shared scalar fields of object and monster variants. The
+// pinned columns distinguish decimal strings, numbers and both flag defaults.
+{
+    const layouts = {
+        object: `$quantity weight $age $wornMask $propertiesMask nutritionRemaining timersAttached ?blessed
+            ?cursed ?knownExact ?knownDescription ?knownBuc ?knownErosionProof ?knownContents
+            ?knownLock ?knownTrap ?unpaid ?noCharge ?lit ?greased ?globby ?pickedUpPreviously
+            ?ghostly`,
+        monster: `hitPoints maximumHitPoints level alignmentValue movement $lastMove specialCooldown eatingTurns
+            tameness fleeTurns blindTurns frozenTurns $strategy $trapKnowledge
+            $intrinsicResistances $extrinsicResistances $observedHeroResistances $wornMask
+            ?gearRecheckPending ?speciesLeftovers`,
+        petExtra: `$lastDropMove lastDropDistance apport $lastWhistleMove $hungryAtMove abuse revivals
+            maximumHpPenalty ?heroTriedToKill`,
+        objectCondition: `primaryDamage secondaryDamage ?damageProof rechargeCount ?onIce ?locked ?broken ?hazardActive`,
+        vaultGuardExtra: `restoreCursor constructedLength warningCount dropGoldDemandCount ?released $witnessFlags`,
+        priestExtra: `cheapskateCount $lastIntoneMove $lastEnterMove $lastHostileMove $lastPeacefulMove`,
+        shopkeeperExtra: `$robbed $credit $debit $loan ?following ?surcharge ?dismissKops ?occupancyRecheckPending
+            breakSequence ?sequenceWasPeaceful visitCount`,
+        hero: `?moved corridorTurnBias movementPoints mortality $moneyAtStart vaultTurns $sleepStartMove
+            confuseMonsterCharges creamBlindnessTurns ?inWater ?canSenseUnsafeFood
+            $lastCleansedMove ?buried ?undetected`,
+        heroExperience: `currentLevel highestRecoverableLevel highestLevelEver $experiencePoints $scoreExperience`,
+        combatBonuses: `toHit damage armorClass spellProtection spellProtectionRemaining spellProtectionInterval`,
+        prayerState: `godAnger artifactGifts blessing blessingCooldown ?invulnerable demigodTurns`,
+        roleplayState: `?blind ?nudist ?deaf ?pauper ?rerollEnabled bonesFilesLoaded rerollsUsed`,
+        conductState: `animalFood animalProduct food gnostic weaponHits kills literate objectPolymorphs
+            selfPolymorphs wishes artifactWishes historicElbereth sokobanCheats petsObtained
+            reserved1 reserved2 reserved3 reserved4`,
+        levelMemoryFeatures: `fountains sinks altars thrones graves trees water lava ice shops temples`,
+        room: `?lit ?needsFilling ?needsJoining firstDoorIndex doorCount ?irregular roomNumberIndex`,
+        engraving: `$completionMove ?guardsObjects ?wipeproof ?read ?revealed`,
+        commandContextState: `wizardCount mysteriousForceCounter randomizedEscapeIntroducer warningLevel
+            $nextAttributeCheckMove $nextClairvoyanceMove $lastSnickersneeMove
+            $lastStethoscopeMove makeObjectTrapWarningCount $tipsShown
+            $lastBoulderPushMessageMove $lastMonsterCombatNoiseMove
+            ?lastMonsterCombatNoiseWasFar $lastWarningWailMove
+            $lastShopkeeperFollowMessageMove $lastShopkeeperPickComplaintMove
+            ?deferredDecorPending $monsterAlignmentCacheMove inventoryLetterCursor
+            unsafeWaitWarningCount unsafeSearchWarningCount ?lastMonsterCorpseDestroyed
+            ?travel ?firstTravelStep ?forceFight ?suppressPickup ?madeAmulet ?monstersMoving
+            ?heroMovesThisCycle ?movementInProgress ?objectBypassesPresent
+            ?doorOpenedThisMonsterTurn ?resumeWish`,
+        mealContext: `usedTurns requiredTurns nutritionPerTurnCode ?couldChoke ?fullWarningGiven ?eating
+            ?resetAtTurnEnd`,
+        diggingContext: `effort $lastDigMove ?down ?chewing ?warned ?quiet`,
+        levelFlags: `fountainCount sinkCount temperature $stasisUntilMove ?hasShop ?hasVault ?hasZoo ?hasCourt
+            ?hasMorgue ?hasBeehive ?hasBarracks ?hasTemple ?hasSwamp ?noTeleport ?hardFloor
+            ?noMagicMapping ?heroMemory ?shortSightedMonsters ?graveyard ?sokobanRules ?maze
+            ?cavernous ?arboreal ?hasTown ?wizardBones ?corridorMaze ?randomMonsterGeneration
+            ?deathDrops ?noAutoSearch ?fumaroles ?stormy`,
+    };
+    for (const [name, layout] of Object.entries(layouts)) {
+        const columns = layout.split(/\s+/);
+        const fields = columns.map((_, i) => 'slot' + i);
+        const {main} = schemaFields(name, fields.join(' '));
+        const row = {}, input = {}, restored = {};
+        columns.forEach((column, i) => {
+            const mode = column[0], key = column.replace(/^[?!$]/, '');
+            input[fields[i]] = mode === '?' ? 1 : mode === '!' ? 0 : mode === '$' ? 9007199254740993n + BigInt(i) : i + 1;
+            restored[fields[i]] = mode === '$' ? 0n : 0;
+            row[key] = mode === '?' || mode === '!' ? mode === '?' : mode === '$' ? String(input[fields[i]]) : i + 1;
+        });
+        const saved = {};
+        scalars(input, saved, main, false);
+        assert.deepEqual(saved, row, name);
+        scalars(restored, Object.fromEntries(Object.entries(saved).reverse()), main, true);
+        assert.deepEqual(restored, input, name);
+        assert.throws(() => schemaFields(name, fields.slice(1).join(' ')), /Review fields/);
     }
 }
 // Round-trip every enum value, including defaults, character codes and gaps in native numbering.

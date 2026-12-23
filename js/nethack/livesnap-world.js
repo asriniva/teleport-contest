@@ -1,7 +1,9 @@
 // World tables which remain mutable after NetHack initializes its ruleset.
 import { typeIndex, typeKey } from './livesnap-entities.js';
 import { transferCemetery } from './livesnap-level.js';
-import { transferList, transferSlots, entityNumber, roomIndex, writeList, writeCString, snap, defs, distinct, nativeSpelling, portableText, flagFields, scalars, scalarFields, invalid, invalidState, enums, objectTypes, enumKey, enumIndex, decodeNativeText, encodeNativeText, levelId, transferLevel } from './livesnap-state.js';
+import { transferList, transferSlots, entityNumber, roomIndex, writeList, writeCString, snap, defs, distinct, nativeSpelling, portableText, flagFields, recordFields, scalars, scalarFields, invalid, invalidState, enums, objectTypes, enumKey, enumIndex, decodeNativeText, encodeNativeText, levelId, transferLevel } from './livesnap-state.js';
+
+const overviewFields = recordFields('levelMemoryFeatures', `nfount nsink naltar nthrone ngrave ntree water lava ice nshop ntemple`);
 
 const memoryFlags = flagFields('levelMemoryFlags', `notreachable forgot knownbones oracle sokosolved bigroom
     castle castletune valley msanctum ludios roguelevel
@@ -387,13 +389,11 @@ export function transferWorld(env, saved, extensions) {
         if(!writing){dungeon.specialLevels[id]=wire;dungeon.specialLevelOrder.push(id);}
     });
 
-    const featureFields=`altars:naltar fountains:nfount graves:ngrave ice lava shops:nshop sinks:nsink temples:ntemple
-        thrones:nthrone trees:ntree water`;
     const overviewOrder=Object.keys(knowledge.levelOverview ?? {}).sort((a,b)=>Number(a.slice(6))-Number(b.slice(6)));
     chain(svm,'mapseenchn','struct mapseen',overviewOrder,(item,index)=>{
         const id=writing?index:levelId(env,item.lev);
         const wire=writing?knowledge.levelOverview[id]:{level:id,features:{},flags:{}};
-        scalars(item.feat,wire.features,featureFields,writing);scalars(item.flags,wire.flags,memoryFlags,writing);
+        scalars(item.feat,wire.features,overviewFields,writing);scalars(item.flags,wire.flags,memoryFlags,writing);
         const altar=[null,'chaotic','neutral','lawful'];
         if(writing && saved.extensions?.[snap.overviewFallback]?.levels.includes(id))item.final_resting_place=0;
         else transferCemetery(env,writing,item,'final_resting_place',wire,'finalRestingPlaces',saved?.extensions??extensions,id);
