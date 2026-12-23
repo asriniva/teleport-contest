@@ -207,6 +207,14 @@ import { argumentDepth, canReplayEffect, callbackArguments, callbackPlayback, cr
     replay(entry, keys);
     for (const wrong of [keys.slice(0,1), keys.slice(0,-1), [...keys,'extra'], ['changed','different',...keys.slice(2)]])
         assert.throws(() => replay(entry, wrong), /native replay/);
+    // Aligned, shifted in both directions, isolated, and aligned again.
+    const mixed = [...scan.slice(0,50),'added',...scan.slice(50,100),scan[173],
+        ...scan.slice(105,150),'a','b','c',...scan.slice(150)];
+    const combined = record(mixed);
+    assert.ok(combined.callback.shared);
+    replay(combined, mixed);
+    for (const n of [49,50,51,101,102,146,149,150,mixed.length-1])
+        assert.throws(() => replay(combined, mixed.slice(0,n)), /native replay/);
     // A full scan and a local scan share the event but visit different squares.
     for (let i = 0; i < 4500; i++) {
         const squares = i % 2 ? scan : full;
@@ -566,6 +574,31 @@ for (const repeated of [false, true]) {
     });
     await Promise.all(pending);
     replay.finish();
+}
+
+// A scan which revisits a different square once every eleven queries
+// previously lost its callback on turn 320. Rewind across the sample limit.
+{
+    const history = createCallbackHistory(), replay = callbackPlayback(), entries = [];
+    function scan(turn, visit) {
+        for (let i = 0; i < 1659; i++) {
+            const square = i % 11 ? i : (i + turn) % 1659;
+            visit(callbackArguments([1 + square % 79, Math.floor(square / 79)], 0));
+        }
+    }
+    for (let turn = 0; turn < 1100; turn++) {
+        const entry = {key:'event:end_turn'};
+        history.begin(entry, {turn});
+        scan(turn, key => history.note('fixture', 'map.isLit', key, Boolean(key % 2)));
+        history.end(entry);
+        assert.ok(entry.callback, 'lost shifted square at turn ' + turn);
+        entries.push(entry);
+    }
+    for (const turn of [1099,320,319,1,0]) {
+        replay.start(entries[turn]);
+        scan(turn, key => assert.equal(replay.consume('fixture', 'map.isLit', key), Boolean(key % 2)));
+        replay.finish();
+    }
 }
 
 // One changing query in each group of eleven leaves short aligned runs.

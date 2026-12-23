@@ -85,8 +85,8 @@ export function createCallbackHistory() {
         discard();
     }
     function shareScan({key, callback}) {
-        const {calls} = callback, size = calls.length * 8;
-        if (calls.length < 16 || typeof key !== 'string') return size;
+        const {calls} = callback, n = calls.length;
+        if (n < 16 || typeof key !== 'string') return n * 8;
         const scans = samples[key] ??= [];
         const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
         nextScan: for (const {sample, variants} of scans) {
@@ -100,16 +100,20 @@ export function createCallbackHistory() {
             // for shifted runs, such as a scan interrupted by a conditional query.
             const changes = [];
             let offset = 0;
-            for (let i = 0; i < calls.length;) {
+            for (let i = 0; i < n;) {
                 const call = calls[i];
                 if (call !== sample[i + offset] && sample[call.position] === call)
                     offset = call.position - i;
                 const start = i;
-                while (i < calls.length && calls[i] === sample[i + offset]) i++;
-                if (i === start) changes.push(calls[i++]);
+                while (i < n && calls[i] === sample[i + offset]) i++;
+                // A single matching query costs less than a shifted run.
+                if (i <= start + 1) {
+                    changes.push(call);
+                    i = start + 1;
+                }
                 else if (offset) changes.push(-i, offset);
                 else changes.push(i);
-                if (changes.length > calls.length / 4) continue nextScan;
+                if (changes.length > n / 4) continue nextScan;
             }
             callback.shared = sample;
             // Offsets are relative to this sample. Never share them across samples.
@@ -122,7 +126,7 @@ export function createCallbackHistory() {
             return changes.length * 8 + 48; // Include the reference in variants.
         }
         if (scans.unshift({sample:calls, variants:[]}) > 16) scans.pop();
-        return size + 80 + (scans.length === 1 ? 256 + 2 * key.length : 0);
+        return n * 8 + 80 + (scans.length === 1 ? 256 + 2 * key.length : 0);
     }
     function discard() {
         delete active?.callback;
