@@ -2731,7 +2731,7 @@ for (const drawn of [undefined, null, []]) {
             result = await copy.step(key);
             assert.deepEqual(result, await session.step(key));
         }
-        assert.ok(result.screen.cells.some(row => row.map(cell => cell.ch).join('').trim() === 'a - dagger named silver     marker'));
+        assert.ok(result.screen.cells.some(row => row.map(cell => cell.ch).join('').trim() === 'a - dagger named silver ☾ marker'));
         for (const key of 'a\n') assert.deepEqual(await copy.step(key), await session.step(key));
     } finally { await copy?.close(); await session.close(); }
 }
