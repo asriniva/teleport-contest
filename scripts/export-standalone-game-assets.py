@@ -87,8 +87,54 @@ for row in manifest:
     data = ''.join(after).encode('utf-8')
     row.update(bytes=len(data), sha256=sha(data))
 assert updates.keys() == changed
+
+# Share repeated Lua lines and their common prefixes/suffixes. Keep names
+# intact by comparing whole tokens, including punctuation and whitespace.
+def share_lua_lines(updates):
+    import re
+    rows = [edit for name, edits in updates.items() if name.endswith('.lua') for edit in edits]
+    lines = [re.findall(r'\w+|[^\w]', line)
+             for _, _, text in rows for line in text.splitlines(keepends=True)]
+    candidates = set()
+    for direction in (1, -1):
+        ordered = sorted(line[::direction] for line in lines)
+        for a, b in zip(ordered, ordered[1:]):
+            size = next((i for i, pair in enumerate(zip(a, b)) if pair[0] != pair[1]), len(a))
+            shared = ''.join(a[:size][::direction])
+            if len(shared) >= 18:
+                candidates.add(shared)
+
+    def split(row, text):
+        pieces = row[:2]
+        for part in row[2:]:
+            if isinstance(part, int):
+                pieces.append(part)
+                continue
+            for i, literal in enumerate(part.split(text)):
+                if i:
+                    pieces.append(len(fragments))
+                if literal:
+                    pieces.append(literal)
+        return pieces
+
+    fragments = []
+    # Process frequent long phrases first, with stable ordering on ties.
+    def priority(text):
+        return (sum(row[2].count(text) for row in rows) - 1) * (len(text) - 5), text
+    for text in sorted(candidates, key=priority, reverse=True):
+        changes = [(row, split(row, text)) for row in rows
+                   if any(isinstance(s, str) and text in s for s in row[2:])]
+        if sum(edit_size(row) - edit_size(edit) for row, edit in changes) > edit_size(text) + 2:
+            fragments.append(text)
+            for row, edit in changes:
+                row[:] = edit
+    return fragments
+
+fragments = share_lua_lines(updates)
+
+
 # One splice per line keeps its coordinates beside its replacement text.
-groups = []
+groups = ['  "$fragments": [\n    ' + ',\n    '.join(map(render, fragments)) + '\n  ]']
 for name, edits in updates.items():
     rows = ',\n    '.join(map(render, edits))
     groups.append(f'  {render(name)}: [\n    {rows}\n  ]')

@@ -23,18 +23,32 @@ const version=bundle.version,root=bundle.root;
 try{bundle.version=-1;assert.throws(()=>loadGameAssets(),/Unknown bundled game asset format/);bundle.version=version;bundle.root='/invalid';assert.throws(()=>loadGameAssets(),/Unknown bundled game asset format/);}
 finally{bundle.version=version;bundle.root=root;}
 const edits=updates['Mon-loca.lua'], original=edits[0];
+const invalidEdits=[
+    [-1,0,''],[0,-1,''],[0,Number.MAX_SAFE_INTEGER,''],[0.5,0,''],[0,1,null],[0,edits[1][0]+1,''],
+    [0,1],[0,1,-1],[0,1,0.5],[0,1,'prefix',updates.$fragments.length]
+];
 try {
-    for (const invalid of [[-1,0,''],[0,-1,''],[0,Number.MAX_SAFE_INTEGER,''],[0.5,0,''],[0,1,null],[0,edits[1][0]+1,'']]) {
+    for (const invalid of invalidEdits) {
         edits[0]=invalid;
         assert.throws(()=>loadGameAssets(),/Invalid asset edit at Mon-loca\.lua:/);
     }
 } finally { edits[0]=original; }
+const fragments=updates.$fragments;
+try {
+    delete updates.$fragments;
+    assert.throws(()=>loadGameAssets(),/Invalid asset edit/);
+} finally { updates.$fragments=fragments; }
 // Offsets count UTF-16 code units in the original source, regardless of replacement length.
 const entry=bundle.entries.find(row=>row.path==='Mon-loca.lua'), base64=entry.base64;
 try {
     entry.base64=Buffer.from('a🌵bcé').toString('base64');
+    // Literal strings, successive fragment references and a repeated reference.
+    updates[entry.path]=[[0,1,'0',0,1,'🐈',0]];
+    assert.equal(Buffer.from(loadGameAssets()['/nethack/'+entry.path].bytes).toString(),
+        '0'+updates.$fragments[0]+updates.$fragments[1]+'🐈'+updates.$fragments[0]+'🌵bcé');
     updates[entry.path]=[[0,1,'new'],[3,1,''],[5,1,'🐈']];
     assert.equal(Buffer.from(loadGameAssets()['/nethack/'+entry.path].bytes).toString(),'new🌵c🐈');
 } finally {entry.base64=base64;updates[entry.path]=edits;}
 assert.equal(Object.keys(loadGameAssets()).length,157);
-console.log('PASS:157 sealed base resources and Phase II manifest byte/mode witnesses, independent game buffers and license;2 malformed bundle and 6 invalid edits and UTF-16 offsets; Wasm/network unavailable.');
+console.log('PASS 157 assets and modes, independent buffers, license, two malformed bundles, '
+    +invalidEdits.length+' invalid edits, missing fragments and UTF-16 offsets with Wasm and network unavailable.');
