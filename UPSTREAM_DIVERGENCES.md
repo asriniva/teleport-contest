@@ -1,5 +1,14 @@
 ## Active Phase II profile and validation
 
+### Allocate Undo page lists at the prior checkpoint length
+
+The public Phase II data dated 2026-12-23 08:04 UTC still grades 7617c4cd at 84.9969 correctness, down from 90.5129 for 00b037fa. Undo passed 36/64 and LiveSnap 140/161. The cause of the private failures is unknown. Against 87baf07 the local scorer measured 701,908 weighted bytes, down 24 from b81332fb, for 39.0872/50.
+
+* In this workspace js/nethack/command-checkpoint.js reserves one slot per previous span, fills the slots in address order and extends the array for splits or heap growth. Only a restore can shrink the heap and it also reinstates the matching lists. One loop restores both ranges, skipping the fixed literal arena. The split size stays at 512 bytes. This changes storage overhead without changing history limits or the portable format. scripts/test-phase2-command-retry.mjs now checks contiguous coverage, growth after splits and repeated restoration on both sides of that growth.
+* On Darwin Node 25.6, two trials per revision with other tests running measured heapUsed plus arrayBuffers growth after garbage collection for 250 alternating redraws and searches following 130 redraws. Mean growth fell from 10,488 to 10,441 KiB in Base and 14,022 to 13,961 KiB in Quendor. Timing varied in both directions. This does not establish lower peak RSS or a judge speedup. A temporary 256-byte split trial showed little Quendor memory benefit and was discarded.
+* Before and after the change, 24 role and race runs matched 6,940 recorded C observations including RNG and animations. The 144 fresh imports, redraw/Undo checks and save digests matched. One C recording ended before the proposed inputs ran out. Only recorded steps were compared. Both games also passed a 250-move rewind, full Redo, replay and save checks. These temporary tests used the inherited contest-patched Darwin recorder from f08b2abe3, distinct from pristine 16ff591. No changes to C, build flags, generated data, dependencies, defaults, terminal capabilities, transport, shadow recording or emulation.
+* Undo, Undo options, LiveSnap, command retry, ordinary handoffs, extension maps and extension relaunch passed, along with the worked example and metadata inventory.
+
 ### Derive shared LiveSnap scalar keys and formats from the pinned schema
 
 The public Phase II table generated 2026-12-23 at 08:04 UTC still grades 7617c4cd at 84.9969 correctness, down from 90.5129 on 00b037fa. Undo passed 36/64 and LiveSnap 140/161. The remaining private failures are unexplained. The local scorer reports 701,932 weighted bytes (39.0869/50), down 857 from 8049a1a0.

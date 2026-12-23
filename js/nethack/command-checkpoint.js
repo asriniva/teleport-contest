@@ -6,30 +6,23 @@ import { captureMapDescriptions } from './map-descriptions.js';
 
 // Keep untouched spans together. Bisect changed spans at 512-byte boundaries.
 function captureHeapRange(memory, start, end, previous) {
-    const pages = [];
+    // Every prior span contributes at least one page. Splits and new bytes append more.
+    const pages = Array(previous?.length ?? 0), heap = memory.HEAPU8;
+    let i = 0;
     function capture(page) {
-        if (memory.matches(start,page)) pages.push(page);
-        else if (page.length <= 512) pages.push(memory.HEAPU8.slice(start, start + page.length));
+        const n = page.length;
+        if (memory.matches(start, page)) pages[i++] = page;
+        else if (n <= 512) pages[i++] = heap.slice(start, start + n);
         else {
-            const mid = Math.ceil(page.length / 1024) * 512;
+            const mid = Math.ceil(n / 1024) * 512;
             capture(page.subarray(0, mid));
-            capture(page.subarray(mid));
-            return;
+            return capture(page.subarray(mid));
         }
-        start += page.length;
+        start += n;
     }
-    // The arena stays fixed. Only a restore can shrink memory.end, and it
-    // reinstates the corresponding pages at the same time.
     previous?.forEach(capture);
-    if (start < end) pages.push(memory.HEAPU8.slice(start, end));
+    if (start < end) pages[i] = heap.slice(start, end);
     return pages;
-}
-
-function restoreHeapRange(heap, start, pages) {
-    for (const page of pages) {
-        heap.set(page, start);
-        start += page.length;
-    }
 }
 
 function copyRngState(state) {
@@ -159,8 +152,14 @@ export function captureCommand(program) {
             luaReads[first++] = read;
         }
         const heap = memory.HEAPU8;
-        restoreHeapRange(heap, 0, before);
-        restoreHeapRange(heap, tail, after);
+        // Leave the fixed literal arena between the two ranges intact.
+        for (const range of [before, after]) {
+            let at = range === before ? 0 : tail;
+            for (const page of range) {
+                heap.set(page, at);
+                at += page.length;
+            }
+        }
         memory.commandPages = pages;
         heap.fill(0, end, memory.end);
         memory.end = end;
