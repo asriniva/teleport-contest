@@ -2953,6 +2953,24 @@ try {
             }
         } finally { await session.close(); }
     }
+    // A cached leash can gain a live target while the hero is on another level.
+    {
+        const record=structuredClone(saved), id=Number(record.game.parts.global.identity.nextEntity);
+        const leash=doc=>doc.game.parts['level:1'].entities.objects['object:4'];
+        Object.assign(leash(record),{type:'leash',weight:12,unmodeledState:{corpsenm:id,usecount:1}});
+        const {session}=await importLivesnap(record);
+        try {
+            await advance(session,'\x07giant rat\n');
+            const live=await session.exportLivesnap();
+            assert.deepEqual(leash(live).leashedMonster,{$ref:'level:2#/entities/monsters/monster:'+id});
+            assert.deepEqual(leash(live).unmodeledState,{usecount:1});
+            await (await importLivesnap(live)).session.close();
+            await advance(session,'\x1a');
+            assert.deepEqual(leash(await session.exportLivesnap()),leash(record));
+            await advance(session,'#redo\n');
+            assert.deepEqual(await session.exportLivesnap(),live);
+        } finally { await session.close(); }
+    }
     saved.game.manifest.levels.find(level=>level.levelId==='level:1').roomOrder.push('room:999');
     saved.game.manifest.ruleset.name='edited by caller';
     await away.session.step('\x12');

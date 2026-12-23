@@ -16,7 +16,7 @@ import { menuToggles, readCrashOptions, readMapOptionState, readOptions, readWiz
 import { readHistory,readPresentation } from './livesnap-presentation.js';
 
 const defaultRuleset={name:'NetHack',variant:'upstream',version:'5.0.0'};
-const partRef=(id,format)=>({partId:id,format:'nethack-livesnap-'+format+'-1'});
+const partRef=(id,format=id)=>({partId:id,format:'nethack-livesnap-'+format+'-1'});
 
 function collectLevel(env, levelOnly) {
     const emptyEntityExtras = [];
@@ -60,12 +60,10 @@ export function serializeLivesnap(program,config,{inputSequence=0,screen,share}=
     function include(key,value) {
         if (value) extensions[key]=value;
     }
-    const {level,data,queues}=collectLevel(env,false),levelId=level.levelId, world=transferWorld(env,undefined,extensions);
-    const {ruleset}=level;
+    const {level,data,queues}=collectLevel(env,false),{levelId,ruleset}=level, world=transferWorld(env,undefined,extensions);
     const backing = env.readReflectionBacking?.();
     if (backing) (level.extensions??={})[snap.reflection] = backing;
-    const parts=new Map(env.livesnapLevels);
-    parts.set(levelId,{level,queues});
+    const parts=new Map(env.livesnapLevels).set(levelId,{level,queues});
     const levels=[...parts.keys()].sort().map(id=>parts.get(id).level);
     const overviewFallbacks = [];
     for(const part of levels){
@@ -89,7 +87,7 @@ export function serializeLivesnap(program,config,{inputSequence=0,screen,share}=
     const {globalEntities:entities,globalOrdering:ordering}=data;
     const commandContext=readContext(env,extensions,history,world.dungeon,entities,presentation);
     const {toggles,messages,parsed,ambiguous,display}=menuToggles(env,{commandContext,history});
-    const global={...partRef('global','global'),schemaVersion:1,ruleset,...world,hero,entities,ordering,
+    const global={...partRef('global'),schemaVersion:1,ruleset,...world,hero,entities,ordering,
         player,rng:readRng(env,config.seed),history,gameplayFlags:readOptions(env,extensions,toggles),commandContext,scheduler:{},
         scriptState:{kind:'upstream-5.0.0',data:{...transferCallbacks(env),...questTextLoaded(env,layouts.questpgr)&&{questTextLoaded:true}}},
         extensions,time:{moves,turnSequence:moves,elapsedSimulationSeconds:'0',realTimeSeconds:String(clock.realtime),
@@ -144,7 +142,7 @@ export function serializeLivesnap(program,config,{inputSequence=0,screen,share}=
     if (data.engravingStylus) commandContext.engraving.stylus = data.engravingStylus;
     const manifest={format:'nethack-livesnap-manifest-1',schemaVersion:1,profile:'continuous',ruleset,gameId,
         generation:String(BigInt(inputSequence)+1n),checkpoint:{kind:'top-level-command-boundary',moves,turnSequence:moves,inputSequence:String(inputSequence)},
-        currentLevel:levelId,global:partRef('global','global'),presentation:partRef('presentation','presentation'),
+        currentLevel:levelId,global:partRef('global'),presentation:partRef('presentation'),
         levels:levels.map(({levelId,roomOrder=[]})=>({levelId,part:partRef(levelId,'level'),roomOrder}))};
     include(snap.modules,env.extensions?.exportState());
     include(snap.transfer,env.pendingExtensionTransfer && readPendingTransfer(env));
@@ -160,11 +158,12 @@ export function serializeLivesnap(program,config,{inputSequence=0,screen,share}=
         let entities;
         for(const kind of ['objects','monsters','engravings','regions']){
             const rows=part.entities[kind];
-            if(!rows)continue;
-            for(let row of Object.values(rows)){
-                if(kind==='objects')collect(row.extra.attachedMonster);
+            const object=kind==='objects';
+            for(let row of Object.values(rows??{})){
+                const raw=row.type==='leash' && row.unmodeledState?.corpsenm;
+                if(object)collect(row.extra.attachedMonster);
                 const ref=row.leashedMonster ?? row.attachment?.monster;
-                const id=refId(ref) ?? row.extensions?.[snap.absentMonster]?.monster;
+                const id=refId(ref) ?? (object ? raw && 'monster:'+(raw>>>0) : row.extensions?.[snap.absentMonster]?.monster);
                 if(id){
                     const owner=all.find(p=>p.entities.monsters?.[id]);
                     const monster=owner && entityLink('monsters',id,owner===part?'':owner.partId);
@@ -173,22 +172,14 @@ export function serializeLivesnap(program,config,{inputSequence=0,screen,share}=
                         entities??={...part.entities};
                         if(entities[kind]===rows)entities[kind]={...rows};
                         row=entities[kind][row.id]=structuredClone(row);
-                        if(kind==='objects'){
-                            if(monster)row.leashedMonster=monster;
-                            else {
-                                delete row.leashedMonster;
-                                (row.unmodeledState??={}).corpsenm=Number(id.slice(8))|0;
-                            }
-                        }else if(monster){
-                            row.attachment={kind:'monster',monster};
-                            if(row.extensions){
-                                delete row.extensions[snap.absentMonster];
-                                if(!Object.keys(row.extensions).length)delete row.extensions;
-                            }
-                        }else{
-                            row.attachment={kind:'none'};
-                            (row.extensions??={})[snap.absentMonster]={monster:id};
+                        const bag=object?'unmodeledState':'extensions', key=object?'corpsenm':snap.absentMonster;
+                        if(!monster)(row[bag]??={})[key]=object?Number(id.slice(8))|0:{monster:id};
+                        else if(row[bag]){
+                            delete row[bag][key];
+                            if(!Object.keys(row[bag]).length)delete row[bag];
                         }
+                        if(object)row.leashedMonster=monster; // JSON omits missing targets
+                        else row.attachment=monster?{kind:'monster',monster}:{kind:'none'};
                     }
                 }
                 collect(row);

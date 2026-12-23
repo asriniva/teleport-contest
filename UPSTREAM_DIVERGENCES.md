@@ -1,5 +1,14 @@
 ## Active Phase II profile and validation
 
+### Restore cross-level leash references when a target ID becomes live
+
+The public grade for 00b037fa fell to 90.51 from 92.51 for 823efb48 and 92.91 for 29cacae6. Undo passed 40/64, down from 44 and 50. LiveSnap passed 142/161, down from 144. The board gives no failing inputs or separate Undo timing results. This case demonstrates a local defect and does not explain the aggregate decline.
+
+* In this workspace js/nethack/livesnap-export.js now checks a stock leash's signed corpsenm slot as an unsigned monster ID if no reference is present. The exporter previously left the raw ID on an inactive level after another level gained that monster, so the adapter rejected its own save. It now shares fallback cleanup with region attachments on a copied row, preserving unrelated fields and historical levels. Missing targets retain their fallback. Part references default to the part ID for global and presentation. Import validation, wire format, gameplay, C sources, build settings and dependencies are unchanged.
+* scripts/test-phase2-livesnap.mjs starts from an edited, valid two-level save with a missing target on the frozen first level. Summoning a giant rat on level two allocated ID 104 in the local reproduction. The parent failed fresh import with “Invalid Livesnap unlinked leash target”. The test checks the cross-level link, preservation of usecount, fresh import, Undo and complete Redo equality. A separate probe covered removal of the last fallback field. This is a constructed case. Frequency in ordinary play is unknown.
+* Full LiveSnap, Undo, Undo options, command retry, extension relaunch, ball regions, extension objects and the four worked segments passed. Across 42 Base traces from the inherited contest-patched Darwin recorder f08b2abe3 (pristine reference 16ff591), 7,159 observations matched including animation frames and RNG in separate runs with 630 discarded search branches and 294 fresh imports. Undo checks compared the adapter's pre-search observation and save with the restored boundary. Thirty paired Base and Quendor multilevel branches matched prior output. Quendor lacked an independent C comparison.
+* The local scorer against 87baf07 measures 705,523 weighted bytes, 21 fewer than 81a03d71, for 39.0371 points. Full credit remains 443,379 bytes away. The livesnap-prefixed files alone account for 274,626 bytes. No private score improvement is verified.
+
 ### Check LiveSnap map column lengths before caching a validated level
 
 The latest public result checked for 00b037fa was 90.51 correctness, down from 92.51 at 823efb48 and 92.91 at 29cacae6. Undo passed 40/64 and LiveSnap 142/161. The public breakdown gives no individual failures. Local scoring against 87baf07 measures 705,544 weighted bytes, 47 fewer than 74be3dee. That earns 39.0368 points and leaves 443,400 bytes to remove for 50.
