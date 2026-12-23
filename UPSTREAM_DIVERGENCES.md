@@ -1,5 +1,15 @@
 ## Active Phase II profile and validation
 
+### Name lexer fields, map-description storage and builder prefixes
+
+This is a workspace-only readability follow-up to the extension host constants entry below. It makes no intended behavior change and no C, Lua, dependency, build, default, terminal, RNG or wire-format change. Local scoring adds 1,080 normalized bytes.
+
+* js/nethack/extension-loader.js destructures es-module-lexer records into named fields (specifierStart/End, statementStart/End, kind, specifier, assertion, exportedName) and names the lexer kinds STATIC_IMPORT (-1) and IMPORT_META (-2).
+* js/nethack/map-descriptions.js renames the single-letter store to `landmarks`, `state` to `landmarkStore` and `change` to `changeMapDescription`. It adds squareIndex(x, y), MAP_COLUMNS and MAP_ROWS, and MAX_DESCRIPTION_LENGTH (160).
+* js/nethack/extension-build.js names the runtime coder's map size and the `level:` history prefix, and writes the trap redraw test with descriptive locals.
+* js/nethack/extension-callback-history.js is unchanged. Undo & Redo owns it, and its names are already descriptive.
+* Verification: the worked example passed, as did the extensions, extension-relaunch, builder, extension-map, extension-objects, item-hooks, permutation-structures, prize, endgame-stash, monster-hooks, monster-create, nested-objects, livesnap and undo suites. Four seeded 400-key differential games (levels B, D and F, plus C with a pet) matched main e549b9b9 observation for observation and in the final export. Each check ran as a single Node process with a 768 MiB heap.
+
 ### Spell out LiveSnap wire-to-native field mappings
 
 No public grade exists for this revision. Accept/reject decisions and wire output are unchanged.
