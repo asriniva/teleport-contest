@@ -86,33 +86,37 @@ function travelCursorFromHistory(context, history, env, move, presentation) {
 // Native mazes and Rogue bypass des.level_init. Returning to the
 // starting floor also leaves the last builder's flags in effect.
 function transferTerrain(env,G,dungeon,level,extensions,writing) {
-    const memory=env.memory.HEAPU8, init=env.requireGlobal('sp_lev.splev_init_present'), ice=env.requireGlobal('sp_lev.icedpools');
-    const {levelAnchors,generatedLevels,mainDungeon}=dungeon;
+    const {rogueLevel,oracle,sokobanEnd}=dungeon.levelAnchors;
+    const branchOf=key=>dungeon.generatedLevels[key].address.dungeon;
     const specials=Object.values(dungeon.specialLevels??{});
-    const inherited=(key,maze)=>key==='level:1' || key===levelAnchors.rogueLevel ||
-        (maze && generatedLevels[key].address.dungeon===mainDungeon && !specials.some(s=>s.level===key));
-    let flags=G.svl.level.flags, maze=flags.is_maze_lev, cavern=flags.is_cavernous_lev;
+    const at=key=>specials.find(s=>s.level===key);
+    const inherited=(key,maze)=>key==='level:1' || key===rogueLevel ||
+        (maze && branchOf(key)===dungeon.mainDungeon && !at(key));
+    let {is_maze_lev:maze,is_cavernous_lev:cavern}=G.svl.level.flags;
     if(inherited(level,maze)){
         // Same-turn travel can tie departure times. Use the newest entity
         // as a hint, retaining an explicit override whenever this is wrong.
         const current=level; let latest=-1n, newest=-1;
-        for(const {level:part} of env.livesnapLevels?.values()??[]){
-            if(part.levelId===current || inherited(part.levelId,part.flags.maze))continue;
-            const move=BigInt(part.lastActiveMove);
+        for(const {level:{levelId:key,flags,entities,lastActiveMove}} of env.livesnapLevels?.values()??[]){
+            if(key===current || inherited(key,flags.maze))continue;
+            const move=BigInt(lastActiveMove);
             if(move<latest)continue;
             let last=0;
-            for(const group of [part.entities.objects,part.entities.monsters])
-                for(const key in group)last=Math.max(last,id(key));
-            if(move===latest && (last<newest || (last===newest && part.levelId>=level)))continue;
-            latest=move; newest=last; level=part.levelId;
-            maze=part.flags.maze; cavern=part.flags.cavernous;
+            for(const group of [entities.objects,entities.monsters])
+                for(const name in group)last=Math.max(last,id(name));
+            if(move===latest && (last<newest || (last===newest && key>=level)))continue;
+            latest=move; newest=last; level=key;
+            ({maze,cavernous:cavern}=flags);
         }
     }
-    const special=specials.find(s=>s.level===level);
-    const branch=generatedLevels[level].address.dungeon, quest=branch===dungeon.questDungeon;
+    const special=at(level), branch=branchOf(level), quest=branch===dungeon.questDungeon;
+    // The Oracle and the replacement branch's final map can be built without
+    // level_init. Preserve explicit flags for alternate builders and revisits.
     const initialized=special?.flags?.town || (quest && !special) ? !!(maze || cavern)
-        : special ? level!==levelAnchors.oracle : !!dungeon.dungeons[branch].fillLevel;
+        : special ? level!==oracle && !(level===sokobanEnd && env.extensions?.installed?.definitions.size)
+        : !!dungeon.dungeons[branch].fillLevel;
     const icedPools=quest && enumKey('role',G.flags.initrole)==='valkyrie';
+    const memory=env.memory.HEAPU8, init=env.requireGlobal('sp_lev.splev_init_present'), ice=env.requireGlobal('sp_lev.icedpools');
     if(writing){
         const state=extensions[snap.terrain]??{initialized,icedPools};
         memory[init]=+state.initialized;
@@ -129,6 +133,15 @@ const {main:contextFields, ...contextGlobals} = schemaFields('commandContextStat
     bypasses door_opened resume_wish`);
 function transferContextFields(env,G,c,s,writing) {
     for(const [global,fields] of Object.entries(contextGlobals)) scalars(G[global],s,fields,writing);
+    const at=env.requireGlobal('shk.pick_pick.pickmovetime');
+    const pickMove=writing ? BigInt(s.lastShopkeeperPickComplaintMove??0) : env.ctypes.load('long',at);
+    if(pickMove){
+        if(writing){
+            // SHK initializes its statics on first use. A room lookup does no gameplay work.
+            env.invoke('inside_shop',G.u.ux,G.u.uy);
+            env.ctypes.store('long',at,pickMove);
+        }else s.lastShopkeeperPickComplaintMove=String(pickMove);
+    }
     const b=G.gb;
     transferLevel(env,c.digging.level,s.digging,'level',writing);
     coord(writing,c.digging.pos,s.digging,'position');
@@ -238,8 +251,6 @@ export function readContext(env, extensions = {}, history, dungeon, globalEntiti
     transferContextFields(env,G,c,out,false);
     const iFlags=G.iflags;
     if(iFlags.travelcc.x)coord(false,iFlags.travelcc,out,'rememberedTravelTarget');
-    const pickMove=env.ctypes.load('long',env.requireGlobal('shk.pick_pick.pickmovetime'));
-    if(pickMove)out.lastShopkeeperPickComplaintMove=String(pickMove);
     const selection=env.start('monster-selection').environment;
     const move=G.svm.moves, cached=selection.oldmoves;
     if(cached>0n && (cached>=move || (G.gg.gmst_stored && cached>=G.gg.gmst_moves))){
@@ -275,12 +286,6 @@ export function writeContext(env, global, entities, presentation, command) {
     const G=env.globals,c=G.svc.context;
     G.gc.Cmd.extcmd_char=extensions[snap.promptKey]?.byte??env.promptKey();
     transferContextFields(env,G,c,s,true);
-    if(BigInt(s.lastShopkeeperPickComplaintMove??0)){
-        // SHK initializes its statics on first use. A room lookup does no gameplay work.
-        const hero=G.u;
-        env.invoke('inside_shop', hero.ux,hero.uy);
-        env.ctypes.store('long',env.requireGlobal('shk.pick_pick.pickmovetime'),BigInt(s.lastShopkeeperPickComplaintMove));
-    }
     env.savedMealHunger=s.savedMealHungerCategory==null?null:hungerCategories.indexOf(s.savedMealHungerCategory);
     const selection=env.start('monster-selection').environment;
     const historicalCache=extensions[snap.alignmentCache], cache=historicalCache??s, cachedMove=BigInt(cache.monsterAlignmentCacheMove??0);

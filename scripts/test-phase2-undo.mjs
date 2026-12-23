@@ -1848,7 +1848,11 @@ try {
         api.on('cmd_before', async cmd => {
             if (cmd === 'redraw') await api.des.terrain(31,10,'I');
         });`);
-    for (const [route,origin] of [[[1],'moat'], [[2,16],undefined], [[2,25,27],'moat']]) {
+    for (const [route,origin] of [
+        [[1],'moat'], [[2,16],undefined], [[2,25,27],'moat'],
+        // The final replacement map skips level_init. The starting floor inherits it.
+        [[5],undefined], [[5,1],undefined], [[6],'moat']
+    ]) {
         const {session:live} = await importLivesnap(record);
         try {
             let prior;
@@ -1871,6 +1875,24 @@ try {
             } finally { await copy.close(); }
         } finally { await live.close(); }
     }
+    // An alternate final builder can still initialize the terrain explicitly.
+    const house='levels/white_house.mjs', original=mod.files[house];
+    mod.files[house]=original.replace('await h.flags(...w.flags);',init+' await h.flags(...w.flags);');
+    const alternate=await importLivesnap(record);
+    try {
+        let arrival=await navigate(alternate.session,'\x165\n');
+        while(arrival.phase==='prompt')arrival=await alternate.session.step(' ');
+        const save=await alternate.session.exportLivesnap();
+        assert.deepEqual(save.game.parts.global.extensions['org.nethack.terrain-placement'],
+            {initialized:true,icedPools:false});
+        const {session:copy}=await importLivesnap(save);
+        try {
+            await copy.step('\x12');
+            const level=(await copy.exportLivesnap()).game.parts[save.game.manifest.currentLevel];
+            assert.equal(level.map.columns.iceOrigin[831],'moat');
+        } finally { await copy.close(); }
+    } finally { await alternate.session.close(); }
+    mod.files[house]=original;
     mod.files[board] = mod.files[board].replace(init,init+" await api.des.level_flags('icedpools');");
     const {session} = await importLivesnap(record);
     async function command(keys) {
