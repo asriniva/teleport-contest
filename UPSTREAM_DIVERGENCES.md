@@ -1,5 +1,13 @@
 ## Active Phase II profile and validation
 
+### Show Phase II game-data edits with the text they replace
+
+No public grade exists for this revision. The 157 loaded game assets are byte-identical before and after.
+
+* Workspace js/nethack/game-asset-updates.json lists each Phase II text change to the sealed Lua and data files as `{"at": offset, "old": replacedText, "new": replacementText}`. It previously used `[offset, length, ...parts]` with integer references into a shared `$fragments` table. js/nethack/game-assets.js applies an edit only when the original text at `at` equals `old`. scripts/export-standalone-game-assets.py emits the same format and no longer shares fragments. The game-assets manifest's updates and loader hashes and docs/runtime-environment/runtime-metadata-inventory.json are updated.
+* Reason: offsets, lengths and fragment numbers hid what changed in quest.lua, the Monk and Tourist quest levels, themerms.lua, knox.lua, medusa-1.lua, the tutorial, nhcore/nhlib, options, data and history. Code delta rises by the replaced text, about 11 KB.
+* Verification: loadGameAssets() returned identical bytes and modes for all 157 assets under the old and new formats. scripts/test-game-assets-branches.mjs (rewritten malformed-edit cases) passed against a reference directory reconstructed from the sealed bundle. check-runtime-metadata-inventory, the worked example, test-phase2-session, -ordinary-handoffs and -builder passed. The Python exporter's new rendering was not run, because the prepared Phase II asset install is not in this workspace.
+
 ### Name lexer fields, map-description storage and builder prefixes
 
 This is a workspace-only readability follow-up to the extension host constants entry below. It makes no intended behavior change and no C, Lua, dependency, build, default, terminal, RNG or wire-format change. Local scoring adds 1,080 normalized bytes.

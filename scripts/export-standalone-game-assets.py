@@ -88,55 +88,17 @@ for row in manifest:
     row.update(bytes=len(data), sha256=sha(data))
 assert updates.keys() == changed
 
-# Share repeated Lua lines and their common prefixes/suffixes. Keep names
-# intact by comparing whole tokens, including punctuation and whitespace.
-def share_lua_lines(updates):
-    import re
-    rows = [edit for name, edits in updates.items() if name.endswith('.lua') for edit in edits]
-    lines = [re.findall(r'\w+|[^\w]', line)
-             for _, _, text in rows for line in text.splitlines(keepends=True)]
-    candidates = set()
-    for direction in (1, -1):
-        ordered = sorted(line[::direction] for line in lines)
-        for a, b in zip(ordered, ordered[1:]):
-            size = next((i for i, pair in enumerate(zip(a, b)) if pair[0] != pair[1]), len(a))
-            shared = ''.join(a[:size][::direction])
-            if len(shared) >= 18:
-                candidates.add(shared)
+# Each edit names its UTF-16 offset in the prepared text, the text it replaces
+# and the replacement, so a reader sees the whole Phase II change in place.
+def edit_row(name, edit):
+    pos, remove, text = edit
+    source = (assets/name).read_bytes().decode('utf-8').encode('utf-16-le')
+    old = source[2 * pos:2 * (pos + remove)].decode('utf-16-le')
+    return '{"at": %d, "old": %s, "new": %s}' % (pos, render(old), render(text))
 
-    def split(row, text):
-        pieces = row[:2]
-        for part in row[2:]:
-            if isinstance(part, int):
-                pieces.append(part)
-                continue
-            for i, literal in enumerate(part.split(text)):
-                if i:
-                    pieces.append(len(fragments))
-                if literal:
-                    pieces.append(literal)
-        return pieces
-
-    fragments = []
-    # Process frequent long phrases first, with stable ordering on ties.
-    def priority(text):
-        return (sum(row[2].count(text) for row in rows) - 1) * (len(text) - 5), text
-    for text in sorted(candidates, key=priority, reverse=True):
-        changes = [(row, split(row, text)) for row in rows
-                   if any(isinstance(s, str) and text in s for s in row[2:])]
-        if sum(edit_size(row) - edit_size(edit) for row, edit in changes) > edit_size(text) + 2:
-            fragments.append(text)
-            for row, edit in changes:
-                row[:] = edit
-    return fragments
-
-fragments = share_lua_lines(updates)
-
-
-# One splice per line keeps its coordinates beside its replacement text.
-groups = ['  "$fragments": [\n    ' + ',\n    '.join(map(render, fragments)) + '\n  ]']
+groups = []
 for name, edits in updates.items():
-    rows = ',\n    '.join(map(render, edits))
+    rows = ',\n    '.join(edit_row(name, edit) for edit in edits)
     groups.append(f'  {render(name)}: [\n    {rows}\n  ]')
 update_bytes = ('{\n' + ',\n'.join(groups) + '\n}\n').encode('utf-8')
 metadata={'version':1,'files':manifest,'fileCount':len(entries),'totalBytes':sum(e['bytes']for e in manifest),'bundleSha256':sha(bundle_bytes),'updatesSha256':sha(update_bytes),'provenance':{'source':'Sealed prepared Phase I assets with the Phase II resource updates. The file manifest describes the loaded bytes.','upstream':receipt['upstream'],'profile':receipt['profile'],'buildEnvironment':receipt['buildEnvironment'],'referenceReceiptSha256':sha(receipt_path.read_bytes()),'preparedPristineDifferencesSha256':difference_hash,'exporterSha256':sha(Path(__file__).read_bytes()),'originalCBuilderSha256':builder_hash,'loaderSha256':sha((root/'js/nethack/game-assets.js').read_bytes()),'phase2':'Text changes from the f08b2abe3 recorder install; nhcore.lua and nhlib.lua retain their prepared Phase I header lines.'},'licenses':{'NetHack':'Verbatim original game license is both the /nethack/license bundle member and game-assets.LICENSE.','terminfo':'Pinned compiled xterm-256color entry; nethack-c/wasm/terminfo/README.md and LICENSE.ncurses remain unchanged.'},'scope':'Game data only: exact157 filenames/bytes/source modes, including five empty600 baseline files. No Wasm, compiled runtime, expected session output, saved games or engine policies. Loader/default selection is a separate gated change.'}
