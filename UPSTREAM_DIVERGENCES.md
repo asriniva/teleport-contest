@@ -1,5 +1,13 @@
 ## Active Phase II profile and validation
 
+### Restore cached module leash targets through Undo and Redo
+
+The published result for 00b037fa remains 90.51, down from 92.51 for 823efb48 and 92.91 for 29cacae6. Undo passed 40/64 (previously 44 and 50), LiveSnap 142/161 (previously 144), Base 111/125 and extensions 58/62. The grade groups Undo behavior and performance together. The private failures remain unidentified. The probe below uses a synthetic module and does not show that this defect caused the decline.
+
+* In this workspace js/nethack/livesnap-export.js resolves a stored monster number on a module object based on a leash when the monster appears on a different level. A module's initial -1 remains unattached. Stock leashes retain the unsigned conversion. The exporter also uses the supplied ruleset metadata, iterates extension keys directly on the generated records and compares map, crash and wizard settings in one helper. Map changes still emit the full presentation settings and the other two emit only differences.
+* scripts/test-phase2-livesnap.mjs exercises the same transition for a stock and a module leash. The module probe on 22fd53d0 omitted the link to monster:101. The new version preserves unrelated residue, imports the linked save, restores the unlinked state on Undo and reproduces the linked save on Redo. No ordinary run in a 36-run local sample used a required extension at the sampled boundaries.
+* Node 25.6 passed LiveSnap, Undo, command retry, Undo options, menu and symbol options, ordinary handoffs (60 C input boundaries), metadata inventory and the worked example. Comparisons against the inherited contest-patched Darwin recorder f08b2abe3 (distinct from pristine 16ff591) matched 8,107 observations in 36 runs including repeats, with 216 reloads and unchanged branch digests. No C, build flags, generated configuration, dependencies, launch defaults, terminal capabilities, transport, emulation or shadow recording changed. Local phase2/score-diff.mjs against 87baf07 measured 704,130 weighted bytes, down 45, for 39.05636 points. The gap to full delta credit remains 441,986 bytes.
+
 ### Preserve explicitly empty worm tails during transit
 
 The latest public Phase II result checked still covers 00b037fa at 90.51, down from 92.51 on 823efb48. Undo passed 40/64 (previously 44, earlier 50), LiveSnap 142/161 (previously 144), Base 111/125 and extensions 58/62. The zero-count export condition also existed on both higher-scoring revisions. The decline remains unexplained and no increase is verified.
