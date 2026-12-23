@@ -56,14 +56,10 @@ function trackAllocations(memory, live) {
 }
 
 // Mutable containers need a fresh copy on every restore. Other fields retain identity.
-function field(object, key, copy) {
+const identity = value => value;
+function field(object, key, copy = identity) {
     const saved = copy(object[key]);
     return () => { object[key] = copy(saved); };
-}
-function save(object, ...keys) {
-    const saved = keys.length ? {} : {...object};
-    for (const key of keys) saved[key] = object[key];
-    return Object.assign.bind(null, object, saved);
 }
 
 // Only the append-only chronicle can identify its prefix by the final entry.
@@ -92,17 +88,17 @@ export function captureCommand(program) {
     const { movement, turn, worms } = program.commandState;
     // Movement owns a mutable coordinate pair. Save its fields as well as the reference.
     const resets = [env.capitalizedMonsterNames, owner.plineState, movement, movement.spotloc, turn, env.state('rect')]
-        .map(state => state && save(state));
+        .map(state => state && Object.assign.bind(null, state, {...state}));
     resets.push(
         field(owner.repeatCommands, 'entries', entries => entries?.slice() ?? null),
-        save(owner.toplHistory, 'pending'),
+        field(owner.toplHistory, 'pending'),
         field(env, 'commandBindingChanges', changes => changes?.size ? new Map(changes) : undefined),
         env.restoreLevels ??= env.captureLevels?.(),
-        save(timers.weapon, 'do_not_annoy'),
-        save(timers.siege, 'value'),
-        save(timers.cannibal, 'value'),
-        save(env.libc, 'errno'),
-        save(env, 'engravingStylusAllocation', 'viewClouds', 'savedMealHunger', 'customGlyphPreferences'),
+        field(timers.weapon, 'do_not_annoy'),
+        field(timers.siege, 'value'),
+        field(timers.cannibal, 'value'),
+        field(env.libc, 'errno'),
+        ...['engravingStylusAllocation', 'viewClouds', 'savedMealHunger', 'customGlyphPreferences'].map(key => field(env, key)),
         env.captureRegexHandles(), env.captureGetpos(), env.captureHiliteMenu(),
         restoreExtension && captureMapDescriptions(env), restoreExtension
     );

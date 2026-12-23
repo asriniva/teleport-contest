@@ -1,5 +1,14 @@
 ## Active Phase II profile and validation
 
+### Protect canonical inputs and simplify single-field Undo restores
+
+The Phase II board generated 2026-12-23 13:50 UTC grades f345bf3f at 84.9482 correctness, below 84.9969 on 7617c4cd and 92.91 on 29cacae6. Undo passed 35/64 and LiveSnap 140/161. Hidden failures remain unidentified. This change is ungraded. Local scoring against 87baf07 gives 700,021 weighted bytes, down 76 from c3c70b83, for 39.11355 points. Full credit requires removing another 437,877 bytes.
+
+* scripts/test-phase2-undo.mjs checks Phase I SHA-256 digests for isaac64.js, terminal.js and storage.js in both js and frozen. This detects simultaneous changes to both copies when this test runs. It does not enforce a Git hook. The earlier DEC rendering edit 06b0273e and RNG edit 92cd0194 were undone in 0d0b9ee1 and a84094eb respectively. The protected files and frozen tree match 87baf07. The Phase II kit matches 84201da3.
+* Workspace js/nethack/command-checkpoint.js now uses the field restore helper with an identity default for scalar fields and retained references. Repeat commands and bindings still get fresh copies. Whole records still restore by shallow assignment. This removes a second helper without changing portable serialization or any frozen implementation.
+* Undo, Undo options, LiveSnap, extensions, command retry, monster message cooldowns, ordinary handoffs, extension map, extension relaunch, runtime metadata and the worked example passed. Temporary mixed navigation comparisons matched for 650 commands per game. Fresh imports matched 74 checkpoints per game and 297 follow-up inputs in total. After 130 redraws, 250 mixed inputs and ten navigation pairs produced matching observation digests. Single-run forward p95 changed from 3.210 to 3.755 ms in Base and 5.629 to 5.637 ms in Quendor. Four additional Base runs gave parent p95 values of 5.977 and 6.263 ms and candidate values of 4.882 and 6.182 ms. Retained heap plus array buffer growth was about 87 KiB higher in the candidate over 250 inputs. These local timings do not establish a speedup or judge performance.
+* Replay output matched the previous 32 traces with 192 detours from the inherited contest-patched Darwin recorder f08b2abe3, distinct from pristine 16ff591. The eight known device-name version screen differences remain out of 3,548 observations.
+
 ### Reuse the first typed Undo prompt after Redo
 
 The Phase II board generated 2026-12-23 13:50 UTC still grades f345bf3f at 84.9482 correctness, down from 84.9969 on 7617c4cd and 92.91 on 29cacae6. Undo passed 35/64 and LiveSnap 140/161. No private case details or result for this change are available. The official local scorer against 87baf07 reports 700,097 weighted bytes, down 80, for 39.11249 points. Full credit requires removing another 437,953 weighted bytes.

@@ -1,6 +1,19 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createSession, importLivesnap } from '../phase2-adapter.mjs';
+
+// Pin both copies to Phase I (87baf07), even in a checkout without Git history.
+for (const [name, digest] of Object.entries({
+    isaac64: '0e6f41b795f49e58f0d410785c8d14c8dd9d68ac9143ae68319bd555ea247d1e',
+    terminal: '43cdd662b628f28b76fca03c426782d25d1b6b3d1762ae09010f49d2eb96af8e',
+    storage: '38804e1048c8b2520d60c2dcbe90f86c47627a6d3094a832b85af8756a07fe6c',
+})) {
+    for (const dir of ['frozen', 'js']) {
+        const file = new URL(`../${dir}/${name}.js`, import.meta.url);
+        assert.equal(createHash('sha256').update(readFileSync(file)).digest('hex'), digest, file.pathname);
+    }
+}
 
 const { segments } = JSON.parse(readFileSync(new URL('../phase2/example/session.json', import.meta.url)));
 const config = segments[0].config;
