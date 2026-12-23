@@ -4082,6 +4082,19 @@ for (const [key, target] of [
     if (owner !== manifest) manifest.requirements = [key];
     await assert.rejects(importLivesnap(record), /unsupported extension|extension owner/);
 }
+// Another port's optional extensions are opaque: accepted, ignored and not re-exported.
+{
+    const record = structuredClone(base), key = 'org.example.port-cache', {parts} = record.game;
+    const object = Object.values(parts.global.entities.objects)[0];
+    const owners = [parts.global, parts.presentation, parts[record.game.manifest.currentLevel], object];
+    assert.ok(owners.every(Boolean));
+    for (const owner of owners) (owner.extensions ??= {})[key] = {opaque:[1,2,3]};
+    const {session} = await importLivesnap(record);
+    try { assert.ok(!JSON.stringify(await session.exportLivesnap()).includes(key)); }
+    finally { await session.close(); }
+    record.game.manifest.requirements = [key];
+    await assert.rejects(importLivesnap(record), /unsupported extension/);
+}
 const levelId = quendor.game.manifest.currentLevel;
 const namespace = 'ai.mazesofmenace.phase2.map-descriptions.v1';
 for (const key of ['ai.mazesofmenace.phase2.modules.v1',namespace]) {

@@ -1,5 +1,12 @@
 ## Active Phase II profile and validation
 
+### Ignore other ports' optional LiveSnap extensions on import
+
+* Workspace js/nethack/livesnap-validation.js (checkExtension) previously rejected every unrecognized extension key except a non-required one on the manifest. It now rejects an unrecognized key only when manifest.requirements lists it. Otherwise the key is ignored on global, presentation, level and entity records, as FIELDS.md 4.1.1 specifies ("treats port-specific global extensions as opaque objects"). Recognized extensions keep all their owner and content checks.
+* Reason: another public Phase II engine adds its own non-required presentation extension (io.github.vtjeng.teleport.tty-screen.v1) to its saves, and we rejected those saves. The reference example saves carry no such keys, so the change affects only saves from other ports.
+* Effect: such saves now import, and ignored keys are not re-exported. Limitation: state held only in an ignored extension is lost, by design.
+* Verification: a new test in scripts/test-phase2-livesnap.mjs adds an unknown key to the global, presentation, current-level and object records. The test checks that the save imports, that the key is absent on re-export, and that the same key is still rejected when listed in requirements. The existing required-capability rejections still pass, as do test-phase2-livesnap.mjs and run-example.
+
 ### Keep one Phase II copy of generated native policies and restore baseline line layout
 
 No public grade for these changes. The local Phase II scorer against 87baf07 reports 746,893 weighted bytes, down 3,808 from f1f717c6 (750,701), or about 38.48/50. The layout step below landed earlier as 38949b23.

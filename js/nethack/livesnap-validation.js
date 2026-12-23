@@ -451,7 +451,8 @@ export function validateReferences(manifest,parts) {
     }
     function checkExtension(key,state,owner,part) {
         if (!supported.has(key)) {
-            if (owner !== manifest || manifest.requirements?.includes(key)) invalid('unsupported extension ' + key);
+            // Port-specific extensions not listed as requirements are opaque and ignored.
+            if (manifest.requirements?.includes(key)) invalid('unsupported extension ' + key);
             return;
         }
         if (owner === manifest) invalid('manifest extension owner');
