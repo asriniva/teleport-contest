@@ -947,6 +947,12 @@ for (const kind of ['free','deleted']) {
     level.entities.monsters[id].statuses.leashed = true;
     const leash = global.entities.objects['object:51'];
     Object.assign(leash, {type:'leash', weight:12, leashedMonster:{$ref:'level:1#/entities/monsters/'+id}});
+    // A raw signed value must not attach an otherwise loose leash to a live pet.
+    const loose = structuredClone(record);
+    const item = loose.game.parts.global.entities.objects[leash.id];
+    delete item.leashedMonster;
+    item.unmodeledState = {corpsenm:-2147483648};
+    await assert.rejects(importLivesnap(loose), /unlinked leash target/);
     const {session} = await importLivesnap(record);
     try {
         const save = await session.exportLivesnap();
