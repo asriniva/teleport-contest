@@ -60,6 +60,28 @@ for(const command of ['search','toggle(showexp)']){
     assert.throws(()=>undoKeyBindings(env,saved),/changed command binding/);
     assert.ok(old());
 }
+// Swapping back can return an alias to a Meta key with the same command.
+// Its assignment must survive the first save, even after clearing its partner.
+for (const [y,z] of [[153,154],[217,218],[249,250]]) for (const [key,partner] of [[y,z],[z,y]]) {
+    const layout = (num_pad,num_pad_mode) => {
+        Object.assign(env.globals.iflags,{num_pad,num_pad_mode});
+        env.resolve('reset_commands')(0);
+    };
+    bind(partner,'inventory');
+    layout(0,1);
+    bind(key,'search');
+    layout(1,2);
+    bind(key,'inventory');
+    bind(partner,'nothing');
+    const before=undoKeyBindings(env), extensions={}, saved=readOptions(env,extensions);
+    assert.ok(old());
+    writeOptions(env,saved,extensions);
+    const restored={};
+    assert.deepEqual(readOptions(env,restored),saved);
+    assert.deepEqual(restored,extensions);
+    undoKeyBindings(env,before);
+    assert.ok(old());
+}
 // Two identical aliases can belong to different layouts even when the visible commands match.
 for(const [key,partner,pad,mode] of [['M-1',183,1,2],['M-y',250,0,1]]){
     writeOptions(env,{...flags,directionKeyLayout:'vi',commandBindings:[binding(key,'search')]});

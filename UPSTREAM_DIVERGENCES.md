@@ -1,5 +1,13 @@
 ## Active Phase II profile and validation
 
+### Preserve Meta aliases after keyboard layout changes
+
+The public grade checked December 23 still covers 823efb48 at 92.51, down from 92.91 at 29cacae6. Undo fell from 50/64 to 44/64 and LiveSnap is 144/161. No public case identifies the cause. Local scoring against 87baf07 gives 706,132 weighted bytes (39.0286 points), down ten from 0a15f192 and still 443,988 above full credit.
+
+* js/nethack/commands.js now tests the low seven bits for membership in the Y/Z and keypad layout key set when recording a reassigned command. Stock command comparison, map indexing and key dispatch still use the full byte. Unbinding still tracks the ordinary Z keys. With a previous alias restored by a layout swap, assigning that same command could drop the edit, so a subsequent import recreated it with a different original command. Only JavaScript tracking changes. Existing records lacking this history cannot recover it.
+* scripts/test-phase2-livesnap-command-bindings.mjs exercises both directions of the three Meta Y/Z pairs, checking the second export and native table. The old code failed the new assertion. Two of 1,400 generated eight-edit histories changed on a second export before the fix and zero after. Another 3,000 histories with Space option changes passed. In the actual options menu, changing from vi to swapped vi and then phone keypad with adjust bound initially to Meta Ctrl-Z, Meta Z or Meta z reproduced the missing history on the parent. All three revised sessions retained identical exports across import, and a subsequent layout change, search, Undo and Redo agreed with uninterrupted play. This demonstrates metadata drift, with no verified effect on private scores.
+* The inherited contest-patched Darwin C recorder f08b2abe3 (pristine reference 16ff591) matched across 2,238 Base observations with 1,436 branch probes and a pet subset with 56 fresh imports. Base and Quendor matched the parent over 3,906 mixed inputs and 150 exports, 727 high-limit digests and 1,542 storage inputs with 60 exports and final files. Quendor completed 40 transitions with ten branch cycles. No Quendor C comparison. The worked example, metadata inventory, command binding, Undo, Undo options and LiveSnap suites passed.
+
 ### Keep scalar callback answers in the Undo journal
 
 The December 22 19:38 UTC public result still covers 823efb48. Correctness fell from 92.91 at 29cacae6 to 92.51. Undo fell from 50/64 to 44/64 and LiveSnap is 144/161. The private failures remain unidentified. Against 87baf07 the local contest scorer gives 706,142 weighted bytes (39.0285 points), down 64 from 403d74a5 and 443,998 over full credit.
