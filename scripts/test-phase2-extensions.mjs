@@ -917,6 +917,23 @@ assert.notEqual(fresh.order,another.order);
 assert.equal(fresh.next(),12);
 assert.equal(another.next(),12);
 
+// Native requests nest inside both kinds of quotes. URL decoding must preserve
+// literal escapes, percent sequences, control bytes, non-ASCII text and line ends.
+{
+    const text = "a#?%'\"\\%20%0a +,; 🚪雪\u2028\u2029\u007f";
+    const files = {
+        'index.mjs': "import {value} from './1.mjs'; export const get=()=>value;",
+        '1.mjs': 'import {s} from "./2.mjs"; export const value=s;',
+        '2.mjs': "export const s=" + JSON.stringify(text) + "+'\x00\t';// comment\r\n"
+    };
+    for(let i=0;i<3;i++)assert.equal((await open({...tree,files})).get(),text+'\x00\t');
+    files['index.mjs']="export const get=async()=>(await import('./1.mjs')).value";
+    assert.equal(await (await open({...tree,files})).get(),text+'\x00\t');
+}
+
+await assert.rejects(open({...tree, files:{...tree.files, 'common.mjs':"import './index.mjs';"}}),
+    /cyclic import at index.mjs/);
+
 // A cache hit requires the same own files as a fresh load.
 const inherited = Object.assign(Object.create(tree.files), tree.files);
 delete inherited['common.mjs'];
