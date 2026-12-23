@@ -1,3 +1,4 @@
+import {O_APPEND} from '../js/c-runtime/vfs.js';
 import {transferMap} from '../js/nethack/livesnap-level.js';
 // Verify the Lua and file state restored alongside a private command checkpoint.
 import assert from 'node:assert/strict';
@@ -606,6 +607,36 @@ const fs=env.filesystem, fd=fs.open('/rng.log','a+');
 const append=text=>{fs.write(fd,new TextEncoder().encode(text));program.stdio.hostError(text);};
 const contents=()=>[fs.readFile('/rng.log'),program.stdio.captured(2)];
 const io = program.stdio;
+{
+    const file=fs.open('/rng.log','r+'), alias=fs.dup(file);
+    const flags=io.descriptorFlags(file), stdout=io.descriptorFlags(1);
+    assert.equal(flags & O_APPEND,0);
+    const normal=captureCommand(program);
+    io.addDescriptorFlags(alias,O_APPEND);
+    io.addDescriptorFlags(1,O_APPEND);
+    const appending=captureCommand(program);
+    for(const [restore,extra] of [[normal,0],[appending,O_APPEND],[normal,0]]){
+        assert.ok(restore());
+        assert.equal(io.descriptorFlags(file),flags|extra);
+        assert.equal(io.descriptorFlags(alias),flags|extra);
+        assert.equal(io.descriptorFlags(1),stdout|extra);
+        assert.equal(fs.descriptors.get(alias),fs.descriptors.get(file));
+    }
+    // Standard streams have a private FILE table and a separate closed descriptor set.
+    assert.equal(io.ungetc(67,io.stdin),67);
+    const open=captureCommand(program);
+    assert.equal(io.fclose(io.stdin),0);
+    const closed=captureCommand(program);
+    for(let i=0;i<2;i++){
+        assert.ok(open());
+        assert.equal(io.fgetc(io.stdin),67);
+        assert.ok(closed());
+        assert.throws(()=>io.descriptorFlags(0),/EBADF/);
+    }
+    assert.ok(normal());
+    fs.close(alias);
+    fs.close(file);
+}
 assert.equal(io.ungetc(65, io.stdin), 65);
 append('A');
 const first=contents(), restoreFirst=captureCommand(program);
@@ -839,6 +870,27 @@ assert.deepEqual([...heap.live.keys()],originalOrder);
 for (const [address,block,size] of originalBlocks) {
     assert.equal(heap.live.get(address),block);
     assert.equal(block.size,size);
+}
+
+// Repeated restores must never expose saved free ranges to split or coalescing writes.
+{
+    heap.free(addr);
+    const released=captureCommand(program), ranges=heap.commandPages.free;
+    const expected=structuredClone(heap.available);
+    captureCommand(program);
+    assert.ok(ranges.length && ranges.every((range,i)=>range===heap.commandPages.free[i]));
+    const part=heap.malloc(blockSize/2), split=captureCommand(program);
+    const remaining=structuredClone(heap.available);
+    for(let i=0;i<2;i++){
+        assert.ok(released());
+        assert.deepEqual(heap.available,expected);
+        assert.equal(heap.malloc(blockSize/2),part);
+        assert.ok(split());
+        assert.deepEqual(heap.available,remaining);
+        heap.free(part);
+        assert.deepEqual(heap.available,expected);
+    }
+    assert.ok(original());
 }
 
 // When more than a third of the new table is appended, the next capture

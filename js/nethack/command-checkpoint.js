@@ -108,7 +108,11 @@ export function captureCommand(program) {
     const previous = memory.commandAllocationChanges;
     const { live } = previous && !previous.added.size && !previous.resized.size
         ? previous : trackAllocations(memory);
-    const restoreFree = field(memory, 'available', ranges => ranges.map(range => ({ ...range })));
+    // Saved ranges may be shared. Splitting and coalescing mutate only the live copies.
+    const free = memory.available.map(({address,capacity},i) => {
+        const old = last?.free[i];
+        return old?.address === address && old.capacity === capacity ? old : {address,capacity};
+    });
     const rng = env.state('rnd'), randomState = copyRngState(rng);
     // pline appends a fresh object per event. A shared event identifies its whole
     // prefix, even after branching. Worm slots can change independently.
@@ -122,24 +126,24 @@ export function captureCommand(program) {
         }
         return prior;
     });
-    const pages = memory.commandPages = { before, after, copies, base:live[0] };
+    const pages = memory.commandPages = { before, after, copies, free, base:live[0] };
     const restoreStack = env.transport.captureStackChunks();
     resets.push(program.stdio.commandCheckpoint());
     // A later branch can replace the log with different bytes of the same length.
     const streams = Array.from(fs.descriptors, ([fd, stream]) =>
-        ({ fd, stream, position:stream.position,
-            log: stream.node.name === 'rng.log' && fs.checkpointFile(stream.node) }));
+        [fd, stream, stream.position, stream.flags,
+            stream.node.name === 'rng.log' && fs.checkpointFile(stream.node)]);
     const cwd = fs.currentPath, rc = env.undoOptionsFile;
 
     return (discardReadFile = false) => {
         const {descriptors} = fs;
         if (arena.overflow !== overflow || fs.currentPath !== cwd
             || (rc && rc !== env.undoOptionsFile)
-            || streams.some(({fd, stream}) => descriptors.get(fd) !== stream)) return false;
+            || streams.some(([fd, stream]) => descriptors.get(fd) !== stream)) return false;
         let readFd;
         if (streams.length !== descriptors.size) {
             if (!discardReadFile || descriptors.size !== streams.length + 1) return false;
-            const [fd, stream] = descriptors.entries().find(([fd]) => !streams.some(saved => saved.fd === fd));
+            const [fd, stream] = descriptors.entries().find(([fd]) => !streams.some(([key]) => key === fd));
             if (stream.node.type !== 'file' || (stream.flags & 3) !== 0) return false;
             readFd = fd;
         }
@@ -188,7 +192,7 @@ export function captureCommand(program) {
             }
             trackAllocations(memory, live);
         }
-        restoreFree();
+        memory.available = free.map(range => ({...range}));
         Object.assign(rng, copyRngState(randomState));
         arrays.forEach((array, i) => {
             const saved = copies[i];
@@ -199,8 +203,9 @@ export function captureCommand(program) {
                 else delete array[j];
             }
         });
-        for (const { stream, position, log } of streams) {
+        for (const [, stream, position, flags, log] of streams) {
             stream.position = position;
+            stream.flags = flags;
             if (log) fs.checkpointFile(stream.node, log);
         }
         // A pending editor belongs to the abandoned command.
