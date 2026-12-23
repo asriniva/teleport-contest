@@ -1,5 +1,13 @@
 ## Active Phase II profile and validation
 
+### Restore an explicit LiveSnap command order once
+
+The public grade checked for 00b037fa remains 90.51, down from 92.51 at 823efb48 and 92.91 at 29cacae6. Undo passed 40/64, down from 44 and 50. LiveSnap passed 142/161, down from 144. The individual failures remain unknown. The local scorer against 87baf07 gives 705,484 weighted bytes, down 32 from ecc76ca8, or 39.0376 points. Full credit remains 443,340 bytes away.
+
+* In this workspace js/nethack/livesnap-options.js calls restoreBindingOrder once in writeOptions. An explicit org.nethack.binding-order key list already orders aliases. Previously the importer linked those nodes again from the commandBindings menu sequence. Without a key list the reversed menu reconstruction remains, including for records carrying only missing parameter markers. For hand-edited records that contradict their explicit order, that order now controls alias positions. Key validation and command assignments are unchanged. No change to C, build settings, dependencies, launch defaults, terminal behavior or record format.
+* Temporary checks on 40 Base records with keypad, swapped vi and ordinary vi changes counted 5,612 native list link writes versus 11,224 on ecc76ca8. Each restored record matched its input. Observation and final export digests agreed through Search, Undo, Redo and three more layout changes. In 1,800 generated remap sequences, native command pointers relative to their table, parameters and direction backups matched after restore and after further layout changes. The command binding, menu options, Undo options and full Undo suites and all worked segments passed.
+* Before this edit, comparisons between ecc76ca8 and 29cacae6 found no observation differences across 7,189 mixed Base and Quendor inputs, plus 1,903 multilevel inputs with 41 matching parsed checkpoints and fresh loads. Those checks cannot establish why the public grade fell. These are comparisons across local implementations without an independent C replay. The inherited contest-patched recorder f08b2abe3 and pristine reference 16ff591 remain unchanged.
+
 ### Return fresh empty arrays directly during Quendor Undo reconstruction
 
 The latest public grade checked for 00b037fa remains 90.51 correctness, below 92.51 at 823efb48 and 92.91 at 29cacae6. Undo passed 40/64, down from 44 and 50. LiveSnap passed 142/161, down from 144. The public data does not separate Undo performance from behavior or name failed cases.

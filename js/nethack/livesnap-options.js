@@ -624,8 +624,8 @@ export function writeOptions(env,saved,extensions) {
             call('cmdbind_add',32,0,0);
             call('update_rest_on_space');
         }
-        if(keys)restoreBindingOrder(env,bytes,order);
-        restoreBindingOrder(env,bytes);
+        // An explicit list already orders aliases. Only reconstruct menu order when it is absent.
+        restoreBindingOrder(env,bytes,keys && order);
     }
     // parseautocomplete accepts internal commands that bind_key excludes.
     if(completions?.length){
