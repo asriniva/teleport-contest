@@ -1215,7 +1215,7 @@ for (const [record, padding] of [[quendor,'\x12'], [baseRecord,'#foo\n']]) {
     } finally { await session.close(); await control.close(); }
 }
 const hideQuestion='MSGTYPE=hide "Where do you want"\n', hideAnswer='MSGTYPE=hide "You are already here"\n';
-for (const [keys,filters,active=true,ambiguous=false,coords=''] of [
+for (const [keys,filters,active=true,ambiguous=false,coords='',describe='autodescribe'] of [
     ['_._h.\x1a#redo\n',hideAnswer,false], ['_._h.\x1a#redo\n',hideQuestion,false],
     ['_.\x01\x1b',hideQuestion,false], ['_hl.\x01\x1b\x1a#redo\n',hideQuestion,false],
     ['_.\x01h\x1b',hideQuestion,false], ['_.\x01.',hideQuestion],
@@ -1229,6 +1229,12 @@ for (const [keys,filters,active=true,ambiguous=false,coords=''] of [
     ['h_.\x1a#redo\n',hideAnswer+hideQuestion], ['l_.',hideAnswer+hideQuestion],
     ['_h._.\x1a#redo\n',hideAnswer+hideQuestion], ['_h._lh.',hideAnswer+hideQuestion],
     ['_hl.\x1a#redo\n',hideAnswer+hideQuestion], ['_h._l.',hideAnswer+hideQuestion,false],
+    // A cursor prompt survives a hidden confirmation, and sometimes a step.
+    ...['_##.', '_h#l#.', '_? .', '_+.', '_$.', 'h_? .', '_h._##.']
+        .map(keys=>[keys+'\x1a#redo\n',hideAnswer+hideQuestion]),
+    ...['_h##.', '_h+.', '_? h.'].map(keys=>[keys+'\x1a#redo\n',hideAnswer+hideQuestion,false]),
+    ['_#.\x1a#redo\n',hideAnswer+hideQuestion,true,false,'','!autodescribe'],
+    ['_h#.\x1a#redo\n',hideAnswer+hideQuestion,false,false,'','!autodescribe'],
     // The hero label can continue after the name, or disappear when invisible.
     ['\x17cursed scroll of punishment\nre \x12_hl.\x1a#redo\n',hideAnswer+hideQuestion],
     ['#polyself\ngiant mimic\n   \x1b\x1b\x12#monster\n   \x1b\x1b\x12_hl.',hideAnswer+hideQuestion],
@@ -1243,7 +1249,7 @@ for (const [keys,filters,active=true,ambiguous=false,coords=''] of [
     ['_.',hideAnswer], ['ss_.',hideAnswer+hideQuestion], ['#annotate\nHi\n_.',hideAnswer+hideQuestion],
     ['_.s',hideAnswer], ['_.\x12',hideQuestion], ['_.@',hideAnswer], ['_.@',hideQuestion]
 ]) {
-    const {session}=await start({nethackrc:config.nethackrc+'\nOPTIONS=!tips,!verbose,autodescribe\n'+filters});
+    const {session}=await start({nethackrc:config.nethackrc+'\nOPTIONS=!tips,!verbose,'+describe+'\n'+filters});
     try {
         assert.equal(play(session,keys).phase,'command');
         const saved=await session.exportLivesnap();

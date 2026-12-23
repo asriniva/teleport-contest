@@ -188,6 +188,23 @@ const base = await load('base.livesnap.json');
         hero: `?moved corridorTurnBias movementPoints mortality $moneyAtStart vaultTurns $sleepStartMove
             confuseMonsterCharges creamBlindnessTurns ?inWater ?canSenseUnsafeFood
             $lastCleansedMove ?buried ?undetected`,
+        direction3: 'dx dy dz',
+        heroHealth: 'current maximum peakMaximum',
+        heroEnergy: 'current maximum peakMaximum',
+        visionRanges: 'night xray unblindTelepathy',
+        luckState: 'base carriedBonus',
+        hungerState: 'nutrition',
+        alignmentState: 'record abuse',
+        heroEventState: `?minorOracle ?majorOracle ?readTribute ?questCalled ?questExpelled ?questCompleted
+            castleTuneKnowledge ?openedCastleDrawbridge ?invoked ?enteredGehennom handOfElbereth
+            ?demigod ?vibratingSquare ?ascended ?amuletWish`,
+        uniquePossessions: '?amulet ?bell ?book ?candelabrum ?questArtifact',
+        heroPolymorph: 'currentHp maximumHp remainingTurns',
+        skillState: 'slots advances ?twoWeaponing',
+        heroTrapState: 'remainingTurns',
+        ridingState: 'gallopTurns $totalRidingTurns',
+        swallowState: '?active swallowedTurns',
+        punishmentState: 'feltMask',
         heroExperience: `currentLevel highestRecoverableLevel highestLevelEver $experiencePoints $scoreExperience`,
         combatBonuses: `toHit damage armorClass spellProtection spellProtectionRemaining spellProtectionInterval`,
         prayerState: `godAnger artifactGifts blessing blessingCooldown ?invulnerable demigodTurns`,

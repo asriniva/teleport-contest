@@ -35,6 +35,9 @@ function travelCursorFromHistory(context, history, env, move, presentation) {
             if (!presentation) return !!pending;
             const line=presentation.messageWindow.currentMessages?.at(-1)?.trimEnd();
             if (!line || line.endsWith(' (here)')) return true;
+            // Cursor help or a toggle can leave its prompt visible. A step
+            // to a different square advances the move past that prompt.
+            if (pending?.move===String(move) && pending.text===line) return true;
             // Invisible heroes can see terrain instead of their name. Map and
             // screen coordinates alone can also match after a successful step.
             if (!pending && stationary() && !line.endsWith(' (no travel path)')) return true;
