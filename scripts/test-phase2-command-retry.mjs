@@ -859,11 +859,27 @@ for (const growth of [Math.floor(originalOrder.length/2)+1, originalOrder.length
     assert.ok(original());
 }
 
-heap.malloc(16);
-captureCommand(program);
-assert.ok(originalSnapshot[0].length && heap.commandAllocationChanges.live[0] === originalSnapshot[0]);
-assert.ok(original());
-assert.deepEqual([...heap.live.keys()],originalOrder);
+// Keep the common Map prefix, including after changing an original block
+// between captures. A later suffix can use the same address at a new size.
+{
+    const table=heap.live, extra=heap.malloc(16), added=heap.live.get(extra);
+    const appended=captureCommand(program);
+    assert.ok(originalSnapshot[0].length && heap.commandAllocationChanges.live[0] === originalSnapshot[0]);
+    heap.realloc(extra,8);
+    const resized=captureCommand(program);
+    heap.realloc(addr,blockSize-8);
+    heap.malloc(16);
+    for(const [restore,size] of [[appended,16],[resized,8],[original,0],[resized,8],[original,0]]){
+        assert.ok(restore());
+        assert.ok(heap.live===table, 'Shared prefix must survive suffix replacement');
+        assert.equal(originalBlock.size,blockSize);
+        assert.deepEqual([...table.keys()],size?[...originalOrder,extra]:originalOrder);
+        if(size){
+            assert.equal(table.get(extra),added);
+            assert.equal(added.size,size);
+        }
+    }
+}
 
 // A restored rule must match its own expression even if another rule reused its address.
 const setRule = (pattern, action) => writeOptions(env, {...record.game.parts.global.gameplayFlags,
