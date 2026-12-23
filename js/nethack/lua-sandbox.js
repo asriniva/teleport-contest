@@ -163,11 +163,26 @@ export function enableLuaSandbox(environment, layouts) {
             const builder = filename.startsWith('@floor') && declared
                 ? installed.builders.get(declared.level.id + '.lua') : declared;
             if (builder) {
-                const L = policies.nhl_init(sandbox);
-                if (!L) throw Error('Could not initialize Lua for ' + filename);
-                const result = buildExtensionLevel(environment, L, builder.level.id + '.lua', installed, builder.moduleId, builder.level);
-                policies.nhl_done(L);
-                return result ? 1 : 0;
+                // Only this builder's private Lua state dies before checkpoint restore.
+                let L, pending;
+                function close() {
+                    try {
+                        if (L) environment.invoke('nhl_done', L);
+                        else environment.invalidateCommandRetry?.();
+                    } finally { environment.levelLua = undefined; }
+                }
+                environment.levelLua = 0;
+                try {
+                    L = policies.nhl_init(sandbox);
+                    if (!L) throw Error('Could not initialize Lua for ' + filename);
+                    return buildExtensionLevel(environment, L, builder.level.id + '.lua', installed, builder.moduleId, builder.level) ? 1 : 0;
+                } catch (error) {
+                    if (environment.isExtensionSuspension?.(error) && error?.ready) {
+                        error.ready = error.ready.finally(close);
+                        pending = true;
+                    }
+                    throw error;
+                } finally { if (!pending) close(); }
             }
         }
         return ordinaryLoad(name, sandbox);

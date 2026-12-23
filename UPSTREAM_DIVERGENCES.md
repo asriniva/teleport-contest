@@ -1,5 +1,14 @@
 ## Active Phase II profile and validation
 
+### Preserve Undo across temporary module level builders
+
+The public table generated at 08:04 UTC on 2026-12-23 still grades 7617c4cd at 84.9969 correctness, down from 90.5129 at 00b037fa. Undo fell from 40 to 36 of 64 and LiveSnap from 142 to 140 of 161. Hidden case failures and the score for this revision are unknown.
+
+* In this workspace js/nethack/lua-sandbox.js and lua.js mark the private Lua handle created for a JS level builder. Its calls no longer discard an earlier command checkpoint. Close it on synchronous exit or when the suspended builder settles, clearing the marker even on failure. Failed initialization invalidates retry. Persistent themed rooms still use the existing lookup checks. In js/nethack/bindings/sp_lev.js record initial static bytes after filling each table so older checkpoints restore them. Refresh the adapter hash and moved declaration line in docs/runtime-environment/runtime-metadata-inventory.json.
+* phase2-adapter.mjs shortens local names for the spare game, selected modules and callback journal. js/nethack/livesnap-world.js uses env consistently. Public keys are unchanged. The combined runtime reduces weighted delta by 133 bytes relative to c38253db. scripts/test-phase2-undo.mjs adds floor five to the branch comparison against direct play, including cancellation, partial Redo and the resulting save.
+* An instrumented eight-round trial reduced launches from 12 to 6. In an offline two-CPU Linux ARM64 VM with Node 25.6.0, 768 MiB old space and a 1 GiB worker limit, 12-round Quendor Undo runs took 11.18 and 10.95 seconds on the parent and 7.61 and 7.69 seconds here. Peak memory fell from 835–857 to 645–652 MiB. A 934-input travel run took 31.15 seconds on the parent and 31.14 here, peaking at 1005 and 925 MiB respectively. All round digests matched without OOM kills. These local routes cannot identify hidden timeouts.
+* Undo, options, LiveSnap, command bindings, builder, extension map, extensions, relaunch, retry and ordinary handoffs passed, including 60 C boundaries. The full suites started before the local renames. The added floor case passed separately. The final runtime passed the example and metadata checks and matched 11,579 observations with 312 reloads across 52 runs including repeats and message recall. Reference recordings use the inherited contest-patched Darwin build f08b2abe3, distinct from pristine 16ff591. No C or build changes.
+
 ### Reuse a post-travel checkpoint when Redo has more moves to play
 
 The 2026-12-23 08:04 UTC public grade still covers 7617c4cd at 84.9969 correctness, down from 90.5129 at 00b037fa. Undo passed 36/64 and LiveSnap 140/161. The leaderboard does not disclose failing decisions. This revision has no confirmed public result.

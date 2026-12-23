@@ -2209,15 +2209,16 @@ for (const record of [baseRecord, quendor]) {
 }
 
 // A prompt on the old level and a count on the new one need both native
-// games. The abandoned arrival must not change the next move or its save.
-for (const historyLimit of [1, 2]) {
+// games on ordinary levels. Also cross into a module-built level.
+// The abandoned arrival must not change the next move or its save.
+for (const [historyLimit, floor] of [[1, 2], [2, 2], [2, 5]]) {
     const config = {...quendor.config, historyLimit};
     const {session} = await importLivesnap(quendor,config);
     const {session:direct} = await importLivesnap(quendor,config);
     try {
         const before = await session.step('s');
         await direct.step('s');
-        let arrival = await navigate(session,'\x162\n');
+        let arrival = await navigate(session,'\x16'+floor+'\n');
         while (arrival.phase === 'prompt') arrival = await session.step(' ');
         assert.equal(arrival.phase,'command');
         const tip = historyLimit === 2 ? await session.step('s') : arrival;
