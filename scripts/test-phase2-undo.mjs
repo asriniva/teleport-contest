@@ -1054,13 +1054,18 @@ for (const [record, padding] of [[quendor,'\x12'], [baseRecord,'#foo\n']]) {
         for (const key of '\x10\x1b#chronicle\n ') assert.deepEqual(await session.step(key),await control.step(key));
     } finally { await session.close(); await control.close(); }
 }
-// An inactive level can carry a name whose original bytes differ from its UTF-8 display.
+// Equal decoded names on different levels need their own original bytes after Undo.
 {
     const record = structuredClone(baseRecord), key = 'org.nethack.monster-name-bytes';
     const monster = record.game.parts['level:1'].entities.monsters['monster:14'];
     monster.extra.givenName = 'K\uFFFD';
     monster.extensions = {[key]:{bytes:[75,255]}};
-    record.game.manifest.requirements = [key];
+    const itemKey = 'org.nethack.object-name-bytes';
+    const item = Object.values(record.game.parts.global.entities.objects).find(o=>!o.artifact);
+    item.extra.givenName = monster.extra.givenName;
+    item.nameSource = 'player';
+    item.extensions = {[itemKey]:{bytes:[75,233]}};
+    record.game.manifest.requirements = [key,itemKey];
     const {session} = await importLivesnap(record);
     try {
         async function visit(depth) {
@@ -1075,7 +1080,10 @@ for (const [record, padding] of [[quendor,'\x12'], [baseRecord,'#foo\n']]) {
         await visit(3);
         restored(await session.step(ctrlZ),before);
         await session.step('s');
-        const after = name(await session.exportLivesnap());
+        const resumed = await session.exportLivesnap(), after = name(resumed);
+        const carried = resumed.game.parts.global.entities.objects[item.id];
+        assert.equal(carried.extra.givenName,after.extra.givenName);
+        assert.deepEqual(carried.extensions[itemKey].bytes,[75,233]);
         assert.equal(after.extra.givenName,monster.extra.givenName);
         assert.deepEqual(after.extensions[key].bytes,[75,255]);
     } finally { await session.close(); }

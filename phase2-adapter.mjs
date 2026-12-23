@@ -298,6 +298,12 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     }
     // Module selection is final by the first command. Departures replace inactive levels.
     const documents = new WeakMap();
+    // Given names, history and staged messages carry native spellings. Module state is JSON.
+    const preserved = new Set(['givenName','history','stagedMessages','moduleState']);
+    function ambiguous(text) {
+        return text.includes('\uFFFD') && JSON.stringify(JSON.parse(text),
+            (key,value) => preserved.has(key) ? undefined : value).includes('\uFFFD');
+    }
     function capturePoint(point) {
         let previous;
         const shared = new Map();
@@ -309,7 +315,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 previous ??= [replayPoints[0], [...exportedPoints.values()].at(-1)];
                 // A relaunched game can have equivalent levels with new identities.
                 doc = previous.map(p => p?.shared.get(id)).find(d => d?.json === json) ?? {json,
-                    ambiguous: id !== 'config' && json.includes('\uFFFD')};
+                    ambiguous: id !== 'config' && ambiguous(json)};
                 documents.set(source,doc);
             }
             shared.set(id,doc);
@@ -385,17 +391,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             // Each tracked binding retains a key, two command addresses, its layout and JS entry storage.
             const bindingSize = keyBindings.bindings.length + 16 + 96 * keyBindings.changes.length;
             const booleanOptions = env.booleanOptionValues(), size = snapshot.size + disk.length + (optionsFile?.bytes.length ?? 0) + bindingSize + visualState.byteLength + booleanOptions.length;
-            if (size > exportBudget) return;
-            if (snapshot.text.includes('\uFFFD')) {
-                // Only inactive levels and config are shared. Strip the byte-preserving
-                // history, its staged copy and module-owned text from this temporary parse.
-                const {game} = JSON.parse(snapshot.text);
-                const {global, presentation} = game.parts;
-                delete global.history;
-                delete global.extensions?.[snap.modules]?.moduleState;
-                delete presentation?.messageWindow?.stagedMessages;
-                if (JSON.stringify(game).includes('\uFFFD')) return;
-            }
+            if (size > exportBudget || ambiguous(snapshot.text)) return;
             // Public saves canonicalize this host marker even if the module changed it.
             const markers = (knownSelection?.selected ?? []).map(({id}) => [id, structuredClone(store.readState(id, '__host_enabled'))]);
             const point = {...snapshot, size, disk, optionsFile, tip,
