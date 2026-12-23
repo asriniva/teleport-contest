@@ -1,5 +1,13 @@
 ## Active Phase II profile and validation
 
+### Recover DEC liquid symbols in LiveSnap recall
+
+The public grade for 00b037fa is 90.51, down from 92.51 at 823efb48 and 92.91 at 29cacae6. Undo passed 40/64, down from 44 and 50. LiveSnap passed 142/161, down from 144. Base passed 111/125 and extensions 58/62. The board does not identify failing cases. This change has no public grade yet.
+
+* In this workspace js/nethack/livesnap-presentation.js now matches liquid descriptions from pager.c add_cmap_descr (js/ported/pager.js) to the current pool, lava and water symbols. The generic terrain descriptions missed these names when farlook had left the visible line. On ac385efb, importing the Medusa pool message without org.nethack.message-history-bytes expanded its leading byte into three bytes and clipped Ctrl-P recall. A recoverable symbol now needs no private override. Explicit bytes still take precedence. Unrecognized or conflicting descriptions still require extra bytes for lossless recovery.
+* scripts/test-phase2-livesnap-symbol-options.mjs checks the Medusa message through import, recall, Undo, Redo and re-export and tests older byte overrides for the other liquid names. The Medusa assertion failed on the parent. The updated suite, metadata inventory (one line reference moved), command retry, Undo, LiveSnap and worked example passed. Against 87baf07 this adds 196 weighted bytes over ac385efb, reaching 704,664 and 39.049/50. Full credit requires at most 262,144.
+* The inherited contest-patched Darwin recorder f08b2abe3 supplied Base recordings. Neither that build nor pristine 16ff591 changed. No changes to dependencies, startup defaults, transport, terminal capabilities, shadow recording, emulation or save schema. The Medusa recording matched for 164 observations and seven reloads without private history bytes. Across 42 recordings, 7,159 observations matched with 168 detours through counted Undo, partial Redo and cancellation. Another 26 recordings spanning all 13 roles matched over 5,252 observations with 182 imports. Fifteen Quendor branches matched the previous paired-session digest, without an independent Quendor C comparison.
+
 ### Share repeated Lua text across Phase II resource edits
 
 The public result checked for 00b037fa still shows 90.51 correctness, below 92.51 at 823efb48 and 92.91 at 29cacae6. Undo passed 40/64, down from 44 and 50, and LiveSnap passed 142/161, down from 144. The breakdown cannot identify the private failures. The local scorer against 87baf07 gives 704,468 weighted bytes, down 1,016 from 47e5118c, for 39.0517 points. Full credit still requires removing 442,324 bytes.

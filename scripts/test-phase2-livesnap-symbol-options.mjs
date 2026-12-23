@@ -111,6 +111,43 @@ for(const keys of [';  hh.',';  hh.s',';  kk.',';  l. ']){
     }finally{await copy?.close();await session.close();}
 }
 
+// A farlook entry in the message ring no longer has a visible line to supply the DEC byte.
+{
+    const {session}=await createSession({...base.config,seed:65102,nethackrc:base.config.nethackrc+
+        'OPTIONS=catname:Snow0,!tips,showexp,time,hilite_pet,!verbose,pettype:cat\n'});
+    let copy;
+    try {
+        for(const key of ' s\x16medusa\n ;h.  ')await session.step(key);
+        const saved=await session.exportLivesnap(), {global}=saved.game.parts;
+        assert.ok(global.history.messages.some(m=>m.text.startsWith('\uFFFD        pool or shallow sea')));
+        assert.equal(global.extensions?.['org.nethack.message-history-bytes'],undefined);
+        ({session:copy}=await importLivesnap(saved));
+        for(const key of '\x10\x10  \x1b\x12\x10  \x1b\x1a#redo\ns')
+            assert.deepEqual(await copy.step(key),await session.step(key));
+        assert.deepEqual(await copy.exportLivesnap(),await session.exportLivesnap());
+    } finally {await copy?.close();await session.close();}
+}
+
+// Legacy history overrides become redundant when the active DEC symbol is recoverable.
+{
+    const record=structuredClone(base), {global}=record.game.parts;
+    const key='org.nethack.message-history-bytes', bytes={};
+    for(const name of ['pool of water','lava','wall of water','limitless water']){
+        const suffix='        '+name;
+        bytes['messages:'+global.history.messages.length]=[224,...Buffer.from(suffix)];
+        global.history.messages.push({text:'\uFFFD'+suffix});
+    }
+    (global.extensions??={})[key]=bytes;
+    (record.game.manifest.requirements??=[]).push(key);
+    record.game.manifest.requirements.sort();
+    const {session}=await importLivesnap(record);
+    try {
+        const saved=await session.exportLivesnap();
+        assert.deepEqual(saved.game.parts.global.history.messages,global.history.messages);
+        assert.equal(saved.game.parts.global.extensions?.[key],undefined);
+    } finally {await session.close();}
+}
+
 // A module may print a literal replacement character with the same spacing.
 {
     const record=JSON.parse(await readFile(new URL('../phase2/example/quendor.livesnap.json',import.meta.url)));
