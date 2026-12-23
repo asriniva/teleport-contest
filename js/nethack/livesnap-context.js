@@ -26,14 +26,14 @@ function travelCursorFromHistory(context, history, env, move, presentation) {
     const question='Where do you want to travel to?', answer='You are already here.';
     const hidden=text=>env.invoke('msgtype_type', env.services.literal(text),0)===2;
     const G=env.globals, u=G.u;
-    const autoDescribe=travel && G.iflags.autodescribe;
+    const line=presentation?.messageWindow.currentMessages?.at(-1)?.trimEnd();
+    const sameSquare=()=>u.ux===u.ux0 && u.uy===u.uy0;
     // A blocked step can reset the previous position but retains a direction.
-    const stationary=()=>!u.dx && !u.dy && u.ux===u.ux0 && u.uy===u.uy0;
+    const stationary=()=>!u.dx && !u.dy && sameSquare();
     if (travel && hidden(answer) && hidden(question)) {
         // Moving the cursor replaces the top line even if an earlier trip cleared the pending message.
-        if (autoDescribe) {
+        if (G.iflags.autodescribe) {
             if (!presentation) return !!pending;
-            const line=presentation.messageWindow.currentMessages?.at(-1)?.trimEnd();
             // Escape clears the visible toggle message but leaves it pending.
             if (!line) return !/^Automatic description (of features under cursor )?is on\.$/.test(pending?.text);
             if (line.endsWith(' (here)')) return true;
@@ -48,11 +48,11 @@ function travelCursorFromHistory(context, history, env, move, presentation) {
             const label=line.replace(/ (?:<\d+,\d+>|\[\d+,\d+\])$/, '');
             return label.endsWith(name) || label.includes(name+', ');
         }
-        if (pending && (pending.move===String(move) || (u.ux===u.ux0 && u.uy===u.uy0))) return true;
+        if (pending && (pending.move===String(move) || sameSquare())) return true;
     }
     // Ctrl-A restores the travel command on Escape. The prompt clears even
     // when a hidden question leaves the previous confirmation in history.
-    if (autoDescribe && presentation && !presentation.messageWindow.currentMessages?.length) return false;
+    if (travel && presentation && !line && (G.iflags.autodescribe || !hidden(answer))) return false;
     let confirmation;
     for (let i=messages.length; i>=0; --i) {
         const message=i===messages.length ? pending : messages[i];

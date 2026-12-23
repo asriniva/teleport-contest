@@ -1,5 +1,12 @@
 ## Active Phase II profile and validation
 
+### Restore cancelled repeated travel when the question is hidden
+
+The public Phase II board generated 2026-12-23 08:04 UTC still grades 7617c4cd at 84.9969, down from 90.5129 on 00b037fa and 92.91 on 29cacae6. Undo is 36/64 and LiveSnap 140/161. The board gives no per-case explanation. Local weighted delta versus 87baf07 is 700,825 bytes (39.1023 points), down 31 and still 438,681 above full credit.
+
+* Workspace js/nethack/livesnap-context.js shares the current line and previous-square comparison across travel inference paths. With travel in the repeat queue, a cleared prompt now indicates cancellation even after turning automatic descriptions off if the self-selection message is visible under the message rules. This avoids inheriting an older confirmation when the question was hidden. The existing travel marker remains necessary where confirmation and Escape leave identical standard fields, including some hidden answers. A marker-free import in those cases can still show the wrong path suffix. No changes to C, dependencies, builds, defaults, terminal capabilities, transport, shadow recording or emulation.
+* scripts/test-phase2-undo.mjs covers Escape and confirmation after a repeat and description toggle through Undo, Redo, export, import and cursor inspection. Temporary tests used the inherited contest-patched Darwin C recorder at f08b2abe3, distinct from pristine 16ff591. Removing the private travel marker to exercise standard imports exposed 26 incorrect screens across two of twelve routes on a54157f9. All 300 observations matched after the change, as did 1,137 observations across 24 previous travel recordings. The combined comparisons included 36 reloads and checked screens, animations and RNG. The Undo, Undo options, LiveSnap, monster message cooldowns, command retry, ordinary handoffs, extension map and extension relaunch suites, runtime metadata check and worked example passed. No hidden-score gain is established.
+
 ### Avoid unused native field plans and release temporary builder callbacks
 
 The public Phase II table generated 2026-12-23 08:04 UTC still grades 7617c4cd at 84.9969, down from 90.5129 on 00b037fa and 92.91 on 29cacae6. Undo is 36/64, down from 40 and 50. LiveSnap is 140/161, down from 142 and 144. The judge provides no per-case cause or grade for this revision yet. Local weighted delta against 87baf07 is 700,856 bytes (39.10189 points), three fewer than the parent. The full-credit threshold is 262,144.

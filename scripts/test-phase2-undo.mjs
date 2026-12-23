@@ -1218,6 +1218,7 @@ const hideQuestion='MSGTYPE=hide "Where do you want"\n', hideAnswer='MSGTYPE=hid
 for (const [keys,filters,active=true,ambiguous=false,coords='',describe='autodescribe'] of [
     ['_._h.\x1a#redo\n',hideAnswer,false], ['_._h.\x1a#redo\n',hideQuestion,false],
     ['_.\x01\x1b',hideQuestion,false], ['_hl.\x01\x1b\x1a#redo\n',hideQuestion,false],
+    ['_.\x01#\x1b\x1a#redo\n',hideQuestion,false], ['_.\x01#.\x1a#redo\n',hideQuestion],
     ['_.\x01h\x1b',hideQuestion,false], ['_.\x01.',hideQuestion],
     ['_.\x01\x1b','',false], ['_.\x01h.\x1a#redo\n','',false],
     ['_hh.\x01\x1b',hideAnswer,false], ['_hh.\x01.',hideAnswer],
@@ -1258,7 +1259,7 @@ for (const [keys,filters,active=true,ambiguous=false,coords='',describe='autodes
         assert.equal(!!saved.game.manifest.requirements?.includes('org.nethack.travel-cursor'),ambiguous);
         const {session:copy}=await importLivesnap(saved);
         try {
-            const look='\x14'+'h'.repeat(saved.game.parts.global.hero.position[0]-2), cursor=play(copy,look);
+            const look='\x14'+(saved.game.parts.global.gameplayFlags.autoDescribe?'':'#')+'h'.repeat(saved.game.parts.global.hero.position[0]-2), cursor=play(copy,look);
             assert.deepEqual(cursor,play(session,look));
             assert.equal(cursor.screen.cells[0].map(cell=>cell.ch).join('').trim(),'wall'+coords+(active?' (no travel path)':''));
         } finally { await copy.close(); }
