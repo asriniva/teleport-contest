@@ -1,7 +1,7 @@
 """Bounded DETECT source/profile/ABI/data guard, not an equivalence proof."""
 from pathlib import Path
 import json,re,hashlib,subprocess,ast
-r=Path(__file__).resolve().parents[3];w=r/'.cache/detect-first-pass';j=json.load(open(r/'nethack-c/wasm/tu-fragments/detect-schema.json'));inv=json.load(open(r/'nethack-c/wasm/tu-fragments/detect-provenance.json'));profile=inv['productionProfile'];command=[arg.replace(inv['recordedRoot'],str(r))for arg in profile['command']];cwd=profile['cwd'].replace(inv['recordedRoot'],str(r));source=(r/'.cache/wasm64-build/tree/src/detect.c').read_text();js=(r/'src/ported/detect.js').read_text()
+r=Path(__file__).resolve().parents[3];w=r/'.cache/detect-first-pass';j=json.load(open(r/'nethack-c/wasm/tu-fragments/detect-schema.json'));inv=json.load(open(r/'nethack-c/wasm/tu-fragments/detect-provenance.json'));profile=inv['productionProfile'];command=[arg.replace(inv['recordedRoot'],str(r))for arg in profile['command']];cwd=profile['cwd'].replace(inv['recordedRoot'],str(r));source=(r/'.cache/wasm64-build/tree/src/detect.c').read_text();js=(r/'js/ported/detect.js').read_text()
 assert hashlib.sha256(source.encode()).hexdigest()==inv['sourceSHA256']
 assert (r/'nethack-c/upstream/src/detect.c').read_text()==source
 # Production uses cwd TREE/src + basename detect.c and a forced terminal header.

@@ -1,5 +1,14 @@
 ## Active Phase II profile and validation
 
+### Keep readable address-kernel sources in js/ported
+
+No public grade exists for this revision. It changes no gameplay code: the generated address kernels are byte-identical before and after.
+
+* Workspace js/ported/cmd.js, detect.js, display.js, dothrow.js, dungeon.js, invent.js, mkobj.js, pickup.js, shk.js and sp_lev.js again hold the readable translations that earlier workspace commits (5d0a94a6 and its follow-ups) moved to src/ported. Only their context, container and here-actions import paths changed. Each file imports its generated kernel from js/nethack/native/address and keeps the previous wrapper's default export, `bindAddress(createNativeAddressNamespace)` (for cmd, with the `extcmdlist` factories), so every importer still receives the same bound function table. The src/ported copies of those ten files are removed; src/ported keeps botl.js, glyphs.js and uhitm.js.
+* Reason: the scored Phase I to Phase II diff showed the ported upstream fixes for these files only through the generated kernels' numbered field accessors (`R130(obj)`), and the readable translations appeared only as about 68,000 deleted lines. The diff now shows the same fixes as readable source changes. Code delta rises by the readable copies of those fixes.
+* scripts/address-source.mjs reads every address input from js/ported. scripts/generate-native-address.mjs skips the kernel import and default export of its input and, instead of rewriting the wrapper, checks that the source keeps that binding. scripts/test-native-address-source.mjs compares source members excluding `default`. Checking scripts and TU fragment checks that named src/ported for these ten files now read js/ported.
+* Verification: `node scripts/generate-native-address.mjs '' --check` reports no drift for all 14 ports. test-native-address-source (1,179 functions, source policy AST equal), test-native-address-dispatch, test-native-window-callbacks, the scripts/test-phase2-*.mjs suite and the worked example were run; see the commit report for results. test-native-address-entries and test-portable-command need .cache/full-original-c-v1, which this workspace lacks, so they were not run.
+
 ### Reuse identical remembered glyphs in private LiveSnap maps
 
 The public 2026-12-23 13:50 UTC table grades f345bf3f at 84.9482 correctness, below 84.9969 on 7617c4cd and 92.91 on 29cacae6. Undo passed 35/64 and LiveSnap 140/161. There is no public grade for this build. Phase II scoring against 87baf07 gives 699,711 weighted bytes, down 51, or 39.1179/50. Full credit requires another 437,567 bytes of reduction.

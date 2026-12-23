@@ -19,8 +19,7 @@ function clean(v){if(Array.isArray(v))return v.map(clean);if(!v||typeof v!=='obj
 let functions=0,operations=0,nativeValueAllocations=0,nativeRngCallers=0,cellOperations=0;
 for(const[name,{schema}]of Object.entries(ports)){
  if(compiledPorts.has(name)){
-  const original=await import(pathToFileURL(addressSource(name)));
-  const {default:runtime}=await import('../js/ported/'+name+'.js');
+  const {default:runtime,...original}=await import(pathToFileURL(addressSource(name)));
   assert.deepEqual(Object.keys(runtime),Object.keys(original),name+' public members');
   for(const [key,value] of Object.entries(original)){
    if(typeof value==='function'){
@@ -41,7 +40,7 @@ for(const[name,{schema}]of Object.entries(ports)){
  const factory=next.body.find(n=>n.type==='ExportNamedDeclaration').declaration;
  const imports=next.body.filter(n=>n.type==='ImportDeclaration');
  for(const path of ['./container.js','./here-actions.js']){
-  const helper=old.body.find(n=>n.type==='ImportDeclaration'&&n.source.value===(compiledPorts.has(name) ? "../../js/ported/"+path.slice(2) : path));
+  const helper=old.body.find(n=>n.type==='ImportDeclaration'&&n.source.value===path);
   if(!helper)continue;
   const binding=imports.pop();
   assert.equal(binding.source.value,'../../../ported/'+path.slice(2));
@@ -125,7 +124,7 @@ for(const[name,{schema}]of Object.entries(ports)){
   }
   return true;
  });
- const expected=old.body.filter(n=>n.type!=='ImportDeclaration').map(n=>n.type==='ExportNamedDeclaration'?n.declaration:n)
+ const expected=old.body.filter(n=>n.type!=='ImportDeclaration'&&n.type!=='ExportDefaultDeclaration').map(n=>n.type==='ExportNamedDeclaration'?n.declaration:n)
   .filter(n=>!(name==='cmd' && ['extcmdlist','extcmdlist_length'].includes(n.declarations?.[0]?.id.name)));
  assert.deepEqual(clean(invert(actual)),clean(expected),name+' source policy/RNG AST after inverse lowering');
  functions+=expected.filter(n=>n.type==='FunctionDeclaration').length;

@@ -46,7 +46,8 @@ for(const name of names){
   throw Error('Unknown shared native initializer ' + sharedInitializer);
  function render(node,shadow=false){
   if(!node||typeof node!=='object'||node.start===undefined)return '';
-  if(node.type==='ImportDeclaration'){if(!['../c-runtime/context.js','../../js/c-runtime/context.js','./container.js','../../js/ported/container.js','./here-actions.js','../../js/ported/here-actions.js'].includes(node.source.value))throw Error('Review native import '+node.source.value);return '';}
+  if(node.type==='ImportDeclaration'){if(!['../c-runtime/context.js','../../js/c-runtime/context.js','./container.js','../../js/ported/container.js','./here-actions.js','../../js/ported/here-actions.js','../nethack/native/address/'+name+'.js'].includes(node.source.value))throw Error('Review native import '+node.source.value);return '';}
+  if(node.type==='ExportDefaultDeclaration')return '';
   if(node.type==='ExportNamedDeclaration'){
    const d=node.declaration;if(!d)throw Error('Unsupported native re-export');
    if(d.id)exports.push(d.id.name);else for(const row of d.declarations)exports.push(row.id.name);
@@ -133,23 +134,13 @@ for(const name of names){
   fs.writeFileSync(path,result);
  }
  if(compiledPorts.has(name)){
-  const entry='js/ported/'+name+'.js';
-  // Keep the large command table in its original module. Both call paths
-  // supply the same factories, each evaluated with its own game context.
-  const table=sharedInitializer && ast.body.filter(n=>n.type==='ExportNamedDeclaration' &&
-    [sharedInitializer,'extcmdlist_length'].includes(n.declaration.declarations?.[0].id.name))
-    .map(n=>source.slice(n.start,n.end)).join('\n');
-  const entryPoint=table ? table+'\n\nexport default bindAddress(C => createNativeAddressNamespace(C, {extcmdlist, extcmdlist_length}));'
+  // The readable source ships the generated kernel as its default export. The
+  // command table stays in the source; both call paths evaluate its factories.
+  const entryPoint=sharedInitializer ? 'export default bindAddress(C => createNativeAddressNamespace(C, {extcmdlist, extcmdlist_length}));'
     : 'export default bindAddress(createNativeAddressNamespace);';
-  const wrapper=`// Generated from src/ported/${name}.js by scripts/generate-native-address.mjs.
-import { bindAddress } from '../c-runtime/context.js';
-import { createNativeAddressNamespace } from '../nethack/native/address/${name}.js';
-
-${entryPoint}
-`;
-  if(process.argv.includes('--check')){
-   if(fs.readFileSync(entry,'utf8')!==wrapper)throw Error('Address binding drift '+name);
-  }else fs.writeFileSync(entry,wrapper);
+  const binding=`import { createNativeAddressNamespace } from '../nethack/native/address/${name}.js';`;
+  if(!source.includes(binding)||!source.trimEnd().endsWith(entryPoint)||!/import \{[^}]*\bbindAddress\b[^}]*\} from '\.\.\/c-runtime\/context\.js'/.test(source))
+   throw Error('Address binding drift '+name);
  }
  report[name]={...counts,fields:used.size,exports:exports.length,nativeWindowBindings:windowCalls.size};
 }

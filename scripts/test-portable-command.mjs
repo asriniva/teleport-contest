@@ -5,7 +5,7 @@ import {runStandaloneProgram} from './run-standalone-program.mjs';
 import {createCmdEnvironment} from '../js/nethack/bindings/cmd.js';
 import {withCEnvironment} from '../js/c-runtime/context.js';
 import cmd from '../js/ported/cmd.js';
-import * as translated from '../src/ported/cmd.js';
+import * as translated from '../js/ported/cmd.js';
 import layouts from '../js/wasm/tu-layouts.json' with {type:'json'};
 import abi from '../js/nethack/command-abi.json' with {type:'json'};
 

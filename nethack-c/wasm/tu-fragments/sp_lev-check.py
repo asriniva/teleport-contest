@@ -18,7 +18,7 @@ def normalized(tree):
   return n
  return visit(tree)
 assert normalized(fresh)==normalized(old),'Actual production compiler AST changed; refresh/review source metadata'
-js=(r/'src/ported/sp_lev.js').read_text();assert re.findall(r'export function (\w+)\(',js)==[f['name']for f in F]
+js=(r/'js/ported/sp_lev.js').read_text();assert re.findall(r'export function (\w+)\(',js)==[f['name']for f in F]
 for f in F:
  ps=[p['name']for p in f.get('inner',[])if p['kind']=='ParmVarDecl'];m=re.search(r'export function '+f['name']+r'\(([^)]*)\)',js);assert m
  assert [p.strip()for p in m[1].split(',')if p.strip()]==ps,(f['name'],ps,m[1])

@@ -6,7 +6,7 @@ import {pathToFileURL} from 'node:url';
 const root=resolve(new URL('../../../',import.meta.url).pathname),sdk=resolve(process.env.EMSDK??root+'/.cache/emsdk');
 const {parse}=await import(pathToFileURL(sdk+'/upstream/emscripten/node_modules/acorn/dist/acorn.mjs'));
 const schema=JSON.parse(await readFile(root+'/nethack-c/wasm/tu-fragments/detect-schema.json','utf8'));
-const tree=parse(await readFile(root+'/src/ported/detect.js','utf8'),{sourceType:'module',ecmaVersion:'latest'});
+const tree=parse(await readFile(root+'/js/ported/detect.js','utf8'),{sourceType:'module',ecmaVersion:'latest'});
 const allowed=new Set(['ptr','i8','u8','i16','u16','i32','u32','i64','u64','sizes','literal','field','cell','global','stackAlloc','stackSave','stackRestore','copyRecord','variadic','callProc','functionPointer','level_detects','dummytrap','dummytrapBacking',...schema.globals.map(g=>g.name),...schema.enums,...Object.keys(schema.dependencies)]);
 let count=0;const paths=new Set();
 // Phase II host functions have no C field descriptor. Only direct calls are valid.
