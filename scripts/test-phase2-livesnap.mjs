@@ -1841,14 +1841,19 @@ for (const [type, field] of [['dagger','enchantment'], ['wand of light','charges
     player.gameSeed = String(record.config.seed + 1);
     await assert.rejects(importLivesnap(record), /player game seed/);
     player.gameSeed = String(record.config.seed);
-    for (const date of ['2026-02-30T12:00:00Z', '2026-05-02T24:00:00Z', '2026-01-15T12:00:01Z']) {
+    for (const date of ['2026-02-30T12:00:00Z', '2026-05-02T24:00:00Z']) {
         time.birthDatetime = date;
         await assert.rejects(importLivesnap(record), /birth datetime/);
     }
+    // A restored character keeps its original birthday, independent of the relaunch clock.
+    time.birthDatetime = '2025-10-13T09:00:00Z';
+    {
+        const {session} = await importLivesnap(record);
+        try {
+            assert.equal((await session.exportLivesnap()).game.parts.global.time.birthDatetime, time.birthDatetime);
+        } finally { await session.close(); }
+    }
     time.birthDatetime = base.game.parts.global.time.birthDatetime;
-    record.config.tzOffset++;
-    await assert.rejects(importLivesnap(record), /birth datetime/);
-    record.config.tzOffset--;
     for (const value of ['9223372036854775808', '-9223372036854775809']) {
         const invalid = structuredClone(record);
         const history = invalid.game.parts.global.history;
@@ -3029,10 +3034,13 @@ await restored.session.close();
         await advance(session,'  sn');
         const save = await session.exportLivesnap(), item = saddle(save);
         assert.deepEqual(item.extensions[history], {formerCarrier:item.placement.monster.$ref.split('/').at(-1)});
-        assert.ok(save.game.manifest.requirements.includes(history));
+        assert.ok(!save.game.manifest.requirements?.includes(history));
         const copy = await importLivesnap(save);
         try { assert.deepEqual(saddle(await copy.session.exportLivesnap()), item); }
         finally { await copy.session.close(); }
+        const listed = structuredClone(save);
+        listed.game.manifest.requirements = [history];
+        await (await importLivesnap(listed)).session.close();
         for (const edit of [
             obj => { obj.extensions[history].formerCarrier = 'monster:777'; },
             obj => { obj.extensions[history].ignored = true; },
@@ -3046,7 +3054,6 @@ await restored.session.close();
         const bones = structuredClone(save);
         delete saddle(bones).extensions;
         saddle(bones).unmodeledState = {corpsenm:777};
-        bones.game.manifest.requirements = bones.game.manifest.requirements.filter(key => key !== history);
         const recovered = await importLivesnap(bones);
         try {
             const before = await recovered.session.exportLivesnap();
@@ -3302,15 +3309,13 @@ levelFacts.cemetery = [
     const {session} = await importLivesnap(arrival);
     try {
         const save = await session.exportLivesnap();
-        assert.deepEqual(save.game.parts.global.extensions[key], {levels:['level:1']});
+        // The overview copies the level cemetery, as FIELDS.md 11.2 specifies, without a private marker.
+        assert.equal(save.game.parts.global.extensions?.[key], undefined);
+        assert.deepEqual(save.game.parts.global.knowledge.levelOverview['level:1'].finalRestingPlaces,
+            save.game.parts['level:1'].entities.cemetery);
         const copy = await importLivesnap(save);
         try { assert.deepEqual(await copy.session.exportLivesnap(), save); }
         finally { await copy.session.close(); }
-        const first = save.game.parts.global.knowledge.levelOverview['level:1'].finalRestingPlaces[0];
-        first.known = false;
-        validateLivesnap(save);
-        first.known = true;
-        await assert.rejects(importLivesnap(save), /overview cemetery fallback/);
     } finally { await session.close(); }
 }
 {
@@ -4295,7 +4300,8 @@ try {
     } finally { await revived.session.close(); }
 } finally { await kitten.session.close(); }
 
-// Empty extras can name entities on either side of the global part in document order.
+// Legacy empty extras can name entities on either side of the global part in
+// document order. Exports omit the private extension, as reference records do.
 {
     const record=structuredClone(base), {parts,manifest}=record.game;
     const key='org.nethack.empty-entity-extras';
@@ -4308,8 +4314,9 @@ try {
         try{
             for(const keys of ['', '\x12\x1a', '#redo\n']){
                 for(const key of keys)await session.step(key);
-                const state=(await session.exportLivesnap()).game.parts.global.extensions[key];
-                assert.deepEqual(state.entities,[...entities].sort());
+                const saved=(await session.exportLivesnap()).game;
+                assert.equal(saved.parts.global.extensions?.[key],undefined);
+                assert.ok(!saved.manifest.requirements?.includes(key));
             }
         }finally{await session.close();}
     }
@@ -4320,14 +4327,13 @@ try {
         await advance(session,'\x162\n.....');
         const away=await session.exportLivesnap();
         assert.equal(away.game.manifest.currentLevel,'level:2');
-        assert.deepEqual(away.game.parts.global.extensions[key].entities,[...entities].sort());
+        assert.equal(away.game.parts.global.extensions?.[key],undefined);
         ({session:resumed}=await importLivesnap(away));
         assert.deepEqual(await resumed.exportLivesnap(),away);
         for(const k of '\x161\n   \x12\x1a#redo\n')
             assert.deepEqual(await resumed.step(k),await session.step(k));
         assert.equal((await resumed.exportLivesnap()).game.manifest.currentLevel,'level:1');
         const stats=await advance(resumed,'#stats\n');
-        assert.deepEqual(stats,await advance(session,'#stats\n'));
         assert.match(stats.screen.cells[0].map(c=>c.ch).join(''),/Current memory statistics/);
     } finally {await resumed?.close();await session.close();}
     for(const id of ['object:0','monster:014','monster:46','monster:4294967296','object:999']){

@@ -353,18 +353,16 @@ for (const withLandmark of [false, true]) {
         assert.equal(obs.phase, 'command');
         const restored = await resumed.session.exportLivesnap();
         assert.deepEqual(restored.game.parts.global.player, snapshot.game.parts.global.player);
-        const global = restored.game.parts.global, original = global.extensions['org.nethack.original-birth'];
-        assert.deepEqual(original, withLandmark ? {birthDatetime:snapshot.game.parts.global.time.birthDatetime} : undefined);
+        // The restored character keeps its original birthday, which the save file stored.
+        const global = restored.game.parts.global;
+        assert.equal(global.extensions?.['org.nethack.original-birth'], undefined);
+        assert.equal(global.time.birthDatetime, snapshot.game.parts.global.time.birthDatetime);
         const {session:copy} = await importLivesnap(restored,launch);
         try {
             assert.deepEqual(await copy.exportLivesnap(),restored);
             for (const key of 's.\x1a#redo\n\x1ah')
                 assert.deepEqual(await copy.step(key),await resumed.session.step(key));
         } finally { await copy.close(); }
-        if (original) {
-            original.birthDatetime = global.time.birthDatetime;
-            await assert.rejects(importLivesnap(restored),/original birth datetime/);
-        }
         assert.deepEqual(restored.game.parts[currentLevel].extensions?.[landmarkKey],
             snapshot.game.parts[currentLevel].extensions?.[landmarkKey]);
     } finally {

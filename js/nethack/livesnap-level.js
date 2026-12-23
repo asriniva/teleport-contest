@@ -428,6 +428,8 @@ export function readCurrentLevel(env, ruleset, identity, inactive = false) {
     const wire={levelId,flags:{},entities:{},ordering:{},extensions};
     readRegions(env,wire.entities,wire.ordering,inactive);
     transferFeatures(env,wire);
+    // rest_rooms clears every room resident when a level file is read back.
+    if(inactive)for(const room of Object.values(wire.rooms??{}))delete room.resident;
     if(!Object.keys(extensions).length)delete wire.extensions;
     const waterLevel = readBubbles(env,inactive);
     const arrival = {upDestination:dest(G.svu.updest),downDestination:dest(G.svd.dndest)};
