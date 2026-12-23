@@ -1,5 +1,14 @@
 ## Active Phase II profile and validation
 
+### Restore the empty Space binding before aliases after a keyboard layout reset
+
+The published grade for 00b037fa fell to 90.51 from 92.51 on 823efb48. Undo passed 40/64 (previously 44, earlier 50 on 29cacae6), LiveSnap 142/161 (previously 144), Base 111/125 and extensions 58/62. The public data does not identify failing cases. This revision has no confirmed public score. Local phase2/score-diff.mjs against 87baf07 gives 704,354 weighted bytes, down 55 from 7617c4cd, or 39.0533 points.
+
+* In this workspace js/nethack/livesnap-options.js now reconstructs the leading empty Space slot after a layout reset using the existing cmdbind_add and update_rest_on_space behavior from src/cmd.c. A new alias can follow that slot without requiring org.nethack.binding-order. An explicit list can still remove the slot or specify its position. This changes LiveSnap serialization and subsequent binding-menu order. No change to terminal capabilities, transport, shadow recording, emulation, C sources, compiler flags, dependencies or launch defaults.
+* scripts/test-phase2-livesnap-command-bindings.mjs checks the native head and the explicit order after removing that slot, then compares a fresh import with uninterrupted play through rebinding, Undo and Redo. Temporary Node 25.6 comparisons used number_pad -1 through 4 and BIND=~:toggle(undo). Given standard fields alone, all six parent sessions reversed the edited menu rows after import and produced different final saves. All six candidate sessions matched. Parent exports normally supplied extra order metadata.
+* The inherited contest-patched Darwin recorder f08b2abe3, distinct from pristine 16ff591, supplied 48 keyboard traces and six additional alias traces. All 10,206 observations matched screen, RNG and animation frames across 378 fresh imports with stable re-exports. The 48 traces required binding order at 320 checkpoints instead of 336. The six additional recordings omit mods:none and stop after inspecting the alias changes. Native recording terminated early on attempts to assign adjust to empty Space, so the subsequent rebind and Undo comparison only establishes JavaScript continuity.
+* The public worked example, runtime metadata inventory, Undo, Undo options, LiveSnap, command bindings and menu options passed locally.
+
 ### Restore native lists without copying reversed ID arrays
 
 The public grade checked for 00b037fa remains 90.51 correctness, down from 92.51 for 823efb48 and 92.91 for 29cacae6. Undo passed 40/64, down from 44 and 50. LiveSnap passed 142/161, down from 144. Base passed 111/125 and extensions 58/62. The board does not identify individual failures. The candidate scores 704,409 weighted bytes against 87baf07 (41 fewer than e8c2aa32), or 39.05249/50. Full credit requires cutting another 442,265 bytes.

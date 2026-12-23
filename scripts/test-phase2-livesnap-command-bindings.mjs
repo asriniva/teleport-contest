@@ -129,10 +129,14 @@ for(const param of ['time\n','time)\nBIND=x:toggle(foo','show(time)','time)','(t
 }
 // A layout reset can leave an empty Space slot ahead of a new alias.
 writeOptions(env,{...flags,directionKeyLayout:'numeric keypad',commandBindings:[binding('L','search')]});
+const head=env.globals.gc.Cmd.cmdbinds;
+assert.deepEqual([head.key,head.next.key],[32,76]);
+// Updating again removes the empty slot. Its absence requires explicit order.
 env.resolve('update_rest_on_space')();
 const order={};
 readOptions(env,order);
-assert.deepEqual(order['org.nethack.binding-order']?.keys.slice(0,2),[32,76]);
+assert.equal(order['org.nethack.binding-order'].keys[0],76);
+assert.ok(!order['org.nethack.binding-order'].keys.includes(32));
 assert.ok(old());
 // A lone stock command still needs its userbind flag for an Undo checkpoint.
 {
@@ -691,6 +695,25 @@ console.log('Livesnap command overrides, menu and special keys, unbinding, check
         assert.deepEqual(await copy.exportLivesnap(),await session.exportLivesnap());
     } finally {session.close();copy?.close();}
 }
+// A layout reset leaves an empty Space ahead of the alias. Rebinding it must reuse that slot.
+{
+    const {config}=JSON.parse(await readFile(new URL('../phase2/example/base.livesnap.json',import.meta.url)));
+    config.nethackrc+='\nOPTIONS=number_pad:1\nBIND=~:toggle(undo)\n';
+    const {session}=await createSession(config);
+    let copy;
+    try {
+        session.step(' ');
+        const saved=await session.exportLivesnap();
+        assert.equal(saved.game.parts.global.extensions?.['org.nethack.binding-order'],undefined);
+        ({session:copy}=await importLivesnap(saved));
+        assert.deepEqual(await copy.exportLivesnap(),saved);
+        const edits=['v:nothing: unbind','v:search',' :inventory'].map(edit=>bindMenu+edit+'\n \x1b').join('');
+        for(const key of edits+'#optionsfull\n:bind keys\n\nc\x1b\x1b\x1b\x1a#redo\ns')
+            assert.deepEqual(copy.step(key),session.step(key));
+        assert.deepEqual(await copy.exportLivesnap(),await session.exportLivesnap());
+    } finally {session.close();copy?.close();}
+}
+
 // A layout can restore an earlier command after the visible key was unbound or replaced.
 {
     const menu='#optionsfull\n:bind keys\n\n', unbind=key=>menu+'a'+key+':nothing: unbind\n \x1b';

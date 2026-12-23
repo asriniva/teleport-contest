@@ -390,7 +390,7 @@ export function readOptions(env, extensions, toggles) {
                     remember('assignments',byte,nameOf(change.command),change);
 
             const stock=[], moved=[], missing=[];
-            let passedExisting=keys[0]===32 && !active.has(32), needsOrder=false;
+            let passedExisting=false, needsOrder=false;
             for(const [key,{assigned,alias,argument}] of active){
                 const change=tracked.get(key);
                 if(assigned && argument===null)missing.push(key);
@@ -614,12 +614,11 @@ export function writeOptions(env,saved,extensions) {
         // A layout reset can leave an empty Space node that would capture the next rebind.
         // Without an explicit order, a saved empty Space could only have been first.
         const head=G.gc.Cmd.cmdbinds, space=boundCommand(env,32);
-        if(!f.rest_on_space && !bytes.has(32) && (keys ? !keys.includes(32)
-            : space===null && head.key!==32))
+        if(keys && !keys.includes(32) && !f.rest_on_space && !bytes.has(32))
             call('bind_key',32,literal('nothing'),0);
         if(keys?.includes(32) && !f.rest_on_space && space===undefined)call('cmdbind_add',32,0,0);
-        // Without a saved order, the option's Wait precedes aliases added during import.
-        if(f.rest_on_space && !keys && !bytes.has(32) && space==='wait' && head.key!==32){
+        // A layout reset puts the empty Space slot or the option's Wait before new aliases.
+        if(!keys && !bytes.has(32) && space===(f.rest_on_space?'wait':null) && head.key!==32){
             call('cmdbind_add',32,0,0);
             call('update_rest_on_space');
         }
