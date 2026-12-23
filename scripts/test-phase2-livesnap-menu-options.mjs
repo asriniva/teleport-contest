@@ -938,6 +938,16 @@ for(const [setup,rebind,expected] of [
         const invalid=structuredClone(saved);
         invalid.game.parts.global.extensions['org.nethack.binding-order'].stock=['~'.charCodeAt(0)];
         await assert.rejects(importLivesnap(invalid),/Invalid stock binding/);
+        // Explicit order must describe all and only the saved binding nodes.
+        for(const edit of [
+            order=>order.keys.push(255),
+            order=>{ order.keys=order.keys.filter(key=>key!==105); },
+            order=>{ order.moved=[105]; }
+        ]){
+            const edited=structuredClone(saved);
+            edit(edited.game.parts.global.extensions['org.nethack.binding-order']);
+            await assert.rejects(importLivesnap(edited),/Invalid Livesnap (binding order|moved binding)/);
+        }
         let menu;
         for(const key of bind+'as:wait\n \x1b'+bind+'c'){
             menu=await session.step(key);
