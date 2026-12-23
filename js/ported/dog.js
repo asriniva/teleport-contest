@@ -408,7 +408,6 @@ export function mon_arrive(mtmp, when)
     let stway;
     const fromdlev = C.levelLocal();
 
-    mtmp.mstate &= ~0x70000000n /* TERRAIN_FALLOUT_MASK */;
     mtmp.mstate |= C.MON_STILL_ARRIVING;
     mtmp.nmon = C.fmon;
     C.fmon = mtmp;
@@ -443,12 +442,10 @@ export function mon_arrive(mtmp, when)
        getlev() when returning to a previously visited level and by the
        special level code for monsters specified in the level, but needed
        here for monsters migrating to a newly created level */
+    C.restore_cham(mtmp);
+
     if (C.samePtr(mtmp, C.u.usteed))
-    {
-        C.restore_cham(mtmp);
-        mtmp.mstate &= ~C.MON_STILL_ARRIVING;
-        return;
-    }
+        return; /* don't place steed on the map */
     if (when == With_you) {
         /* When a monster accompanies you, sometimes it will arrive
            at your intended destination and you'll end up next to
@@ -460,7 +457,6 @@ export function mon_arrive(mtmp, when)
             C.rloc_to(mtmp, C.u.ux, C.u.uy);
         else
             C.mnexto(mtmp, C.RLOC_NOMSG);
-        if (mtmp.mx) C.restore_cham(mtmp);
         mtmp.mstate &= ~C.MON_STILL_ARRIVING;
         return;
     } else if (when == Wiz_arrive) {
@@ -603,8 +599,6 @@ export function mon_arrive(mtmp, when)
             C.relmon(mtmp, C.failedArrivalsReference());
         else /* when==Wiz_arrive => not being called by losedogs() */
             C.m_into_limbo(mtmp);
-    } else {
-        C.restore_cham(mtmp);
     }
     mtmp.mstate &= ~C.MON_STILL_ARRIVING;
 }
@@ -791,8 +785,6 @@ export function keepdogs(pets_only)
             mtmp.mcanmove = 1;
         }
         if (((C.monnear(mtmp, C.u.ux, C.u.uy) && C.levl_follower(mtmp))
-             /* Tutorial exit restores the rider's old coordinates before keepdogs. */
-             || C.samePtr(mtmp, C.u.usteed)
              /* the wiz will level t-port from anywhere to chase
                 the amulet; if you don't have it, will chase you
                 only if in range. -3. */
@@ -885,7 +877,6 @@ export function migrate_to_level(mtmp, tolev, xyloc, cc)
     /* prepare to take mtmp off the map */
     num_segs = mon_leave(mtmp);
     /* take off map and move mtmp from fmon list to migrating_mons */
-    mtmp.mstate &= ~0x70000000n /* TERRAIN_FALLOUT_MASK */;
     C.relmon(mtmp, C.monsterLink(C.gm, "migrating_mons")); /* mtmp->mx,my retain their value */
     mtmp.mstate |= C.MON_MIGRATING;
 
@@ -951,7 +942,7 @@ export function discard_migrations()
            which triggers the call to this routine); again we don't
            expect any objects to be migrating to the endgame but will
            keep any we find so that they could be delivered */
-        if (C.In_endgame(dest) || C.isRetainedStash?.(otmp)) {
+        if (C.In_endgame(dest)) {
             oprev = C.objectLink(otmp, "nobj"); /* keep otmp on migrating_objs */
         } else {
             /* bypass obj_extract_self() */
