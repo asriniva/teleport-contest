@@ -25,10 +25,13 @@ function captureHeapRange(memory, start, end, previous) {
     return pages;
 }
 
-function copyRngState(state) {
-    return {...state, rnglist:state.rnglist.map(stream => {
-        stream.rng_state.shared = true;
-        return {...stream, rng_state:{...stream.rng_state}};
+// Only checkpoints can share unchanged words. Live draws refill arrays in place,
+// so a restore deliberately supplies no prior state and gets fresh arrays.
+function copyRngState(state, prior) {
+    return {...state, rnglist:state.rnglist.map((stream, i) => {
+        const current = stream.rng_state, last = prior?.rnglist[i].rng_state;
+        return {...stream, rng_state:{...current,
+            m:snapshot(current.m, last?.m), r:snapshot(current.r, last?.r)}};
     })};
 }
 
@@ -110,11 +113,11 @@ export function captureCommand(program) {
     const after = captureHeapRange(memory, tail, end, last?.after);
     const log = memory.allocationLog;
     const { live } = log && !log.added.size && !log.resized.size ? log : trackAllocations(memory);
-    const rng = env.state('rnd'), randomState = copyRngState(rng);
+    const rng = env.state('rnd'), randomState = copyRngState(rng, last?.randomState);
     const arrays = [owner.chronicle, worms.wheads, worms.wtails, worms.growtimeValues, wishes.wish_history.table, owner.toplHistory.moves];
     // Splits and merges replace range objects. Only saved lists share storage.
     const pages = memory.commandPages = {
-        before, after, base:live[0], free:snapshot(memory.available, last?.free),
+        before, after, randomState, base:live[0], free:snapshot(memory.available, last?.free),
         copies:arrays.map((array, i) => snapshot(array, last?.copies[i], !i))
     };
     const restoreStack = env.transport.captureStackChunks();

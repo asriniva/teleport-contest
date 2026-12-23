@@ -407,21 +407,26 @@ assert.ok(beforeItemCommands());
     assert.notDeepEqual(readRng(env,seed+1).lua,changed.lua);
     assert.deepEqual(readRng(env,seed).lua,changed.lua);
     const core = () => env.state('rnd').rnglist[0].rng_state;
-    const {m,r} = core();
     const retry = captureCommand(program);
-    isaac64_reseed(core(), Uint8Array.of(1,2,3));
-    assert.notEqual(core().m,m);
-    assert.notEqual(core().r,r);
-    assert.ok(retry());
-    assert.equal(core().m,m);
-    assert.equal(core().r,r);
-    assert.deepEqual(readRng(env,seed),changed);
+    const batch = () => env.memory.commandPages.randomState.rnglist[0].rng_state;
+    const {m,r} = batch();
+    captureCommand(program);
+    assert.equal(batch().m,m);
+    assert.equal(batch().r,r);
+    for (let i=0;i<2;i++) {
+        assert.notEqual(core().m,m);
+        assert.notEqual(core().r,r);
+        isaac64_reseed(core(), Uint8Array.of(1,2,3));
+        assert.ok(retry());
+        assert.deepEqual(readRng(env,seed),changed);
+    }
+    const prior = {...core()};
     for (const stream of [changed.core,changed.display])
         for (const words of [stream.memory,stream.results])
             [words[0],words[1]] = [words[1],words[0]];
     writeRng(env,changed);
-    assert.notEqual(core().m,m);
-    assert.notEqual(core().r,r);
+    assert.notEqual(core().m,prior.m);
+    assert.notEqual(core().r,prior.r);
     const loaded = captureCommand(program), expected = draw();
     assert.ok(beforeItemCommands());
     assert.deepEqual(draw(),expectedDraws);
