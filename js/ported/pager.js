@@ -1207,7 +1207,10 @@ export function do_screen_description(cc, looked, sym, out_str, firstmatch, for_
         const landmark = C.moduleKey?.landmarks?.draw(cc.x, cc.y, glyphinfo);
         if (landmark?.ch != null) {
             sym = landmark.ch;
-            C.Sprintf(prefix, "%c        ", sym);
+            if (landmark.symbol != null)
+                C.Sprintf(prefix, "%s        ", C.encglyph(C.cmap_to_glyph(landmark.symbol)));
+            else
+                C.Sprintf(prefix, "%c        ", sym);
         } else {
             C.Sprintf(prefix, "%s        ", C.encglyph(glyphinfo.glyph));
         }

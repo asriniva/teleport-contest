@@ -133,7 +133,9 @@ function descriptionDrawing(env,x,y,glyphInfo){
         if(!shownLandmark(env,x,y,glyph,row))return;
     }
     const out={};
-    if(row.glyph)out.ch=row.glyph.length===1?row.glyph.charCodeAt(0):landmarks.symbolsShown[terrainSymbols.get(row.glyph)];
+    // A named map symbol also carries its cmap index for encoded glyph text.
+    if(row.glyph?.length===1)out.ch=row.glyph.charCodeAt(0);
+    else if(row.glyph)out.ch=landmarks.symbolsShown[out.symbol=terrainSymbols.get(row.glyph)];
     if(row.color)out.color=namedMapColor(row.color).cIndex;
     return out;
 }
