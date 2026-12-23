@@ -1,5 +1,14 @@
 ## Active Phase II profile and validation
 
+### Protect pristine engraving bytes after a LiveSnap read
+
+The public Phase II grade checked for 00b037fa was 90.51, down from 92.51 on 823efb48. Undo fell from 44 to 40 of 64 and LiveSnap from 144 to 142 of 161. Base passed 111 of 125 and extensions 58 of 62. The public totals do not identify failing inputs. This bug also reproduced on 823efb48 and 3e500e9a. The decline remains unexplained and the new grade is unknown.
+
+* In this workspace js/nethack/livesnap-level.js now sizes each restored engraving buffer for a copy of the visible actual bytes at the independent remembered offset and accounts for leading spaces on level reload. Previously reading could overwrite the following pristine string. A shared table pairs visible and recoverable fields, reuses validated byte spellings and avoids fetching the same string twice at an unadvanced cursor. The wire fields are unchanged.
+* scripts/test-phase2-engraving.mjs checks ASCII and multibyte prefixes through read, Undo, Redo, fresh import and another read. The parent truncated “bright glow!” to “w!” in the first case. A separate two-level probe retained pristine text on return. These examples do not exhaust combinations of hidden text and subsequent edits.
+* Node 25.6 passed the engraving, Undo, LiveSnap, ball-regions and command-retry suites, runtime metadata inventory and public worked example. Temporary comparisons against the inherited contest-patched Darwin recorder (f08b2abe3, distinct from pristine 16ff591) covered 8,107 observations across 24 ball-and-chain and 12 engraving runs including repeats, with 216 fresh import, re-export and redraw/Undo checks. No mismatches appeared. No C source, build flags, generated configuration, dependencies, launch defaults, terminal capabilities, transport, emulation or shadow recording changed here.
+* Local phase2/score-diff.mjs against 87baf07 measured 704,195 weighted bytes, down 35 from 3e500e9a, for 39.05546 points. The 50-point threshold remains 262,144 bytes.
+
 ### Retain more extension queries during Undo
 
 The public grade checked for 00b037fa remains 90.51, down from 92.51 on 823efb48. Undo passed 40/64 (previously 44 and earlier 50), LiveSnap 142/161 (previously 144), Base 111/125 and extensions 58/62. The public breakdown does not identify individual failures. Local phase2/score-diff.mjs against 87baf07 measures 704,230 weighted bytes, 69 fewer than 788f98f4, for 39.0550 points.

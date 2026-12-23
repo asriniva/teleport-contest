@@ -4,28 +4,29 @@ import { rect, readRegions } from './livesnap-regions.js';
 import { roomIndex, refId, transferList, writeCString, snap, engravingTypes, defs, scalars, coord, invalid, portableText, textSpelling, encodeNativeText, enums, enumIndex, enumKey, transferLevel, nativeLevel } from './livesnap-state.js';
 import { glyphRecord, glyphNumber } from './livesnap-glyph.js';
 
-const visibleTextKeys = ['actualText','rememberedText','pristineText'];
-const recoverableTextKeys = ['recoverableText','recoverableRememberedText'];
-function engravingText(row, key) {
-    if (row[key].includes('\0')) invalid('engraving text containing NUL');
-    return encodeNativeText(row[key],row.extensions?.[snap.engravingBytes]?.[key]);
-}
+const engravingFieldsByLine = [
+    ['actualText','recoverableText'],
+    ['rememberedText','recoverableRememberedText'],
+    ['pristineText']
+];
+
 export function engravingLines(row) {
-    const fields = row.extensions?.[snap.engravingBytes];
-    if (fields !== undefined) {
-        if (!fields || typeof fields !== 'object' || Array.isArray(fields) || !Object.keys(fields).length)
-            invalid('engraving text bytes');
-        for (const [key,bytes] of Object.entries(fields))
-            if ((!visibleTextKeys.includes(key) && !recoverableTextKeys.includes(key))
-                || typeof row[key] !== 'string' || !textSpelling(bytes,row[key]))
-                invalid('engraving text bytes');
+    const fields=row.extensions?.[snap.engravingBytes];
+    let used=0;
+    function bytes(key) {
+        const text=row[key];
+        if(text.includes('\0'))invalid('engraving text containing NUL');
+        if(!Object.hasOwn(fields??{},key))return encodeNativeText(text);
+        used++;
+        return textSpelling(fields[key],text)??invalid('engraving text bytes');
     }
-    return visibleTextKeys.map((key,i)=>{
-        const visible=engravingText(row,key), full=recoverableTextKeys[i];
-        const text=full && row[full]!=null ? engravingText(row,full) : visible;
-        if (!text.endsWith(visible)) invalid('recoverable engraving text '+row.id);
+    const lines=engravingFieldsByLine.map(([key,full])=>{
+        const visible=bytes(key), text=full && row[full]!=null ? bytes(full) : visible;
+        if(!text.endsWith(visible))invalid('recoverable engraving text '+row.id);
         return {text,offset:text.length-visible.length};
     });
+    if(fields!==undefined && (!used || used!==Object.keys(fields).length))invalid('engraving text bytes');
+    return lines;
 }
 function recordEngravingText(row,key,raw) {
     row[key]=portableText(raw, bytes => ((row.extensions??={})[snap.engravingBytes]??={})[key]=bytes);
@@ -349,14 +350,19 @@ export function transferFeatures(env,wire,actors){
         'nxt_engr','engr_x','engr_y',(p,row)=>{
         const lines=writing && engravingLines(row);
         if(writing){
-            const size=Math.max(...lines.map(line=>line.text.length))+1;
+            // read_engr_at copies the visible text at the remembered cursor.
+            // A later level load advances both cursors past leading ASCII spaces.
+            const [actual,memoryLine,original]=lines;
+            const spaces=line=>/^ */.exec(line.text)[0].length;
+            const size=1+Math.max(original.text.length,memoryLine.text.length,
+                actual.text.length+Math.max(0,memoryLine.offset-actual.offset,spaces(memoryLine)-spaces(actual)));
             p=views.allocate(type,3*size);
             p.engr_alloc=3*size;p.engr_szeach=size;
             p.engr_type=engravingTypes.indexOf(row.type);
         }else row.type=engravingTypes[p.engr_type];
         scalars(p,row,engravingFields,writing);
         const base=p.address+env.ctypes.size(type);
-        for(const [i,key] of visibleTextKeys.entries()){
+        for(const [i,[key,full]] of engravingFieldsByLine.entries()){
             const at=base+i*p.engr_szeach;
             if(writing){
                 memory.writeString(at,lines[i].text);
@@ -364,9 +370,9 @@ export function transferFeatures(env,wire,actors){
             }else{
                 const raw=memory.readString(p.engr_txt[i]);
                 recordEngravingText(row,key,raw);
-                if(i<2){
+                if(full && at!==p.engr_txt[i]){
                     const whole=memory.readString(at);
-                    if(whole!==raw)recordEngravingText(row,recoverableTextKeys[i],whole);
+                    if(whole!==raw)recordEngravingText(row,full,whole);
                 }
             }
         }

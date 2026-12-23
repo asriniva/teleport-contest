@@ -78,6 +78,42 @@ try {
     }
 } finally { await game.session.close(); }
 
+// read_engr_at copies the visible bytes into an independently advanced
+// remembered cursor. The pristine text immediately follows that buffer.
+for (const [actualText, prefix, pristineText] of [
+    ['bright glow!', '   ', 'bright glow!'],
+    ['éééé.', '雪', 'αβγδ.']
+]) {
+    const save = structuredClone(base), {parts} = save.game;
+    const {level, position} = parts.global.hero, id = 'engraving:' + position.join(':');
+    const entry = {id, position, type:'engraving', completionMove:'1', actualText, pristineText,
+        rememberedText:'x', recoverableRememberedText:prefix + 'x'};
+    parts[level].entities.engravings = {[id]:entry};
+    parts[level].ordering.engravings = [id];
+    const {session} = await importLivesnap(save);
+    let copy;
+    try {
+        const read = async game => {
+            let view = await game.step(':');
+            while (view.phase === 'prompt') view = await game.step(' ');
+            return view;
+        };
+        const before = await session.exportLivesnap();
+        await read(session);
+        const after = await session.exportLivesnap(), row = after.game.parts[level].entities.engravings[id];
+        assert.equal(row.pristineText, pristineText);
+        assert.equal(row.rememberedText, actualText);
+        assert.equal(row.recoverableRememberedText, prefix + actualText);
+        await session.step('\x1a');
+        assert.deepEqual(await session.exportLivesnap(), before);
+        for (const key of '#redo\n') await session.step(key);
+        assert.deepEqual(await session.exportLivesnap(), after);
+        ({session:copy} = await importLivesnap(after));
+        assert.deepEqual(await read(copy), await read(session));
+        assert.deepEqual(await copy.exportLivesnap(), await session.exportLivesnap());
+    } finally { await copy?.close(); await session.close(); }
+}
+
 // Wiping can replace just one byte of a valid UTF-8 character in the dust.
 {
     const config = {...base.config,seed:5101,datetime:'20260502120000',
