@@ -1054,6 +1054,32 @@ for (const [record, padding] of [[quendor,'\x12'], [baseRecord,'#foo\n']]) {
         for (const key of '\x10\x1b#chronicle\n ') assert.deepEqual(await session.step(key),await control.step(key));
     } finally { await session.close(); await control.close(); }
 }
+// An inactive level can carry a name whose original bytes differ from its UTF-8 display.
+{
+    const record = structuredClone(baseRecord), key = 'org.nethack.monster-name-bytes';
+    const monster = record.game.parts['level:1'].entities.monsters['monster:14'];
+    monster.extra.givenName = 'K\uFFFD';
+    monster.extensions = {[key]:{bytes:[75,255]}};
+    record.game.manifest.requirements = [key];
+    const {session} = await importLivesnap(record);
+    try {
+        async function visit(depth) {
+            let x = await navigate(session,'\x16'+depth+'\n');
+            while (x.phase === 'prompt') x = await session.step(' ');
+            return x;
+        }
+        const before = await visit(2), saved = await session.exportLivesnap();
+        const name = save => save.game.parts['level:1'].entities.monsters[monster.id];
+        assert.deepEqual(name(saved).extensions[key].bytes,[75,255]);
+        name(saved).extensions[key].bytes.pop();
+        await visit(3);
+        restored(await session.step(ctrlZ),before);
+        await session.step('s');
+        const after = name(await session.exportLivesnap());
+        assert.equal(after.extra.givenName,monster.extra.givenName);
+        assert.deepEqual(after.extensions[key].bytes,[75,255]);
+    } finally { await session.close(); }
+}
 // A raw tty byte in an item name must occupy the same cells after cross-level Undo.
 {
     const {session} = await importLivesnap(quendor), {session:control} = await importLivesnap(quendor);

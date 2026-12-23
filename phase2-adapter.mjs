@@ -308,7 +308,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 const json = JSON.stringify(build?.() ?? source);
                 previous ??= [replayPoints[0], [...exportedPoints.values()].at(-1)];
                 // A relaunched game can have equivalent levels with new identities.
-                doc = previous.map(p => p?.shared.get(id)).find(d => d?.json === json) ?? {json};
+                doc = previous.map(p => p?.shared.get(id)).find(d => d?.json === json) ?? {json,
+                    ambiguous: id !== 'config' && json.includes('\uFFFD')};
                 documents.set(source,doc);
             }
             shared.set(id,doc);
@@ -322,10 +323,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     function readPoint({text, shared}, portable) {
         const save = JSON.parse(text);
         for (const [id,doc] of shared) {
-            if (portable && id !== 'config' && doc.json.includes('\uFFFD')) throw Error('Ambiguous native level text');
-            const value = portable ? doc.value ??= JSON.parse(doc.json) : JSON.parse(doc.json);
-            if (id === 'config') save.config = value;
-            else save.game.parts[id] = value;
+            const target = id === 'config' ? save : save.game.parts;
+            target[id] = portable ? doc.value ??= JSON.parse(doc.json) : JSON.parse(doc.json);
         }
         return save;
     }
@@ -380,6 +379,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             const disk = tip.files ?? snapshotFiles();
             // The public copy was parsed from this private, immutable boundary.
             const snapshot = exporting ?? exportedPoints.get(tip) ?? capturePoint(tip);
+            // Reject lossy inactive levels before they can displace a usable replay point.
+            if (snapshot.shared.values().some(doc => doc.ambiguous)) return;
             const keyBindings = undoKeyBindings(env), visualState = undoVisualState(env);
             // Each tracked binding retains a key, two command addresses, its layout and JS entry storage.
             const bindingSize = keyBindings.bindings.length + 16 + 96 * keyBindings.changes.length;
@@ -388,7 +389,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             if (snapshot.text.includes('\uFFFD')) {
                 // Only inactive levels and config are shared. Strip the byte-preserving
                 // history, its staged copy and module-owned text from this temporary parse.
-                const {game} = readPoint(snapshot, true);
+                const {game} = JSON.parse(snapshot.text);
                 const {global, presentation} = game.parts;
                 delete global.history;
                 delete global.extensions?.[snap.modules]?.moduleState;
