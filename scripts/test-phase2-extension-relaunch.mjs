@@ -101,7 +101,7 @@ mod.files[mod.entry] = mod.files[mod.entry].replace('export function install(api
 async function cross(session, answer, expectedClimbs) {
     const prompt = await session.step('<');
     assert.equal(prompt.phase, 'prompt');
-    assert.match(prompt.screen.cells[0].map(cell => cell.ch).join(''), /Check the     landing\?/);
+    assert.match(prompt.screen.cells[0].map(cell => cell.ch).join(''), /Check the ☾ landing\?/);
     const result = await session.step(answer);
     assert.equal(result.phase, 'command');
     const {game} = await session.exportLivesnap();
@@ -121,7 +121,7 @@ const {session} = await importLivesnap(record);
 try {
     const first = await session.step('<');
     assert.equal(first.phase, 'command');
-    assert.match(first.screen.cells[0].map(cell => cell.ch).join(''), /Silver     marker/);
+    assert.match(first.screen.cells[0].map(cell => cell.ch).join(''), /Silver ☾ marker/);
     const prefix = await session.exportLivesnap();
     const coin = await cross(session,'y',2);
     await session.step('\x1a');

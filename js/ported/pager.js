@@ -1203,7 +1203,14 @@ export function do_screen_description(cc, looked, sym, out_str, firstmatch, for_
         /* Convert glyph at selected position to a symbol for use below. */
         C.map_glyphinfo(cc.x, cc.y, glyph, 0, glyphinfo);
         sym = glyphinfo.ttychar;
-        C.Sprintf(prefix, "%s        ", C.encglyph(glyphinfo.glyph));
+        /* A map_description glyph drawn over the square is the symbol looked at. */
+        const landmark = C.moduleKey?.landmarks?.draw(cc.x, cc.y, glyphinfo);
+        if (landmark?.ch != null) {
+            sym = landmark.ch;
+            C.Sprintf(prefix, "%c        ", sym);
+        } else {
+            C.Sprintf(prefix, "%s        ", C.encglyph(glyphinfo.glyph));
+        }
     } else
         C.Sprintf(prefix, "%c        ", sym);
 

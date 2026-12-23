@@ -377,7 +377,11 @@ try {
     assert.deepEqual(await plaques.session.exportLivesnap(), saved);
     let looking;
     for (const key of ';ll') looking = await plaques.session.step(key);
-    assert.equal(looking.screen.cells[0].map(cell => cell.ch).join('').trimEnd(), 'a silver     marker');
+    assert.equal(looking.screen.cells[0].map(cell => cell.ch).join('').trimEnd(), 'a silver ☾ marker');
+    // Farlook names the overlaid symbol, not the floor beneath it.
+    looking = await plaques.session.step('.');
+    const farlook = looking.screen.cells[0].map(cell => cell.ch).join('').trimEnd();
+    assert.match(farlook, /^! {8}\S.*\(a silver . marker\)$/, farlook);
 } finally { await plaques.session.close(); }
 
 const bumpTravel = structuredClone(initial), bumpModule = bumpTravel.config.jsModules[0];
