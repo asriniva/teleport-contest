@@ -1,5 +1,14 @@
 ## Active Phase II profile and validation
 
+### Reduce temporary Lua allocations during Quendor replay
+
+The public result checked on 2026-12-23 at 08:04 UTC still covers 7617c4cd. Correctness fell from 90.51 on 00b037fa to 85.00, including Undo at 36/64 (15.30 points) and LiveSnap at 140/161. The public totals do not identify the failing sessions or establish a cause.
+
+* In workspace js/lua/lgc.js, adopt allocates a traversal set only when entering a new collectible graph. Interned strings, scalars and existing heap entries return first. The internal set now tracks newly adopted nodes only. Ordinary call frames use Phase I reserve again. Finalizer preparation keeps its non-retrying allocation path and preserves successfully allocated frames across a refusal.
+* scripts/test-js-lua-gc.mjs covers shared cyclic tables and a second-frame refusal followed by a successful retry and close. The checksum-verified Lua 5.4.8 oracle passed 34 lifecycle, weak and finalizer cases. The refusal check exercises the JS implementation of Lua 5.5 behavior separately.
+* On Darwin, after 250 redraws, Quendor made 24 level trips and checked counted Undo, Redo, branch conduct and exports. Two runs of b84f447d took 22.80 and 22.82 seconds with peak RSS of 1,019 and 993 MiB. The two intervening candidate runs took 22.87 and 22.66 seconds with 1,034 and 1,004 MiB peaks. A separate V8 sample over trips 3–7 attributed 41,923 KiB to adopt before and 4,084 KiB after, including collected allocations. This does not demonstrate lower peak memory, faster replay or a public score gain.
+* Undo, LiveSnap, extensions, relaunch, command retry, ordinary handoffs (60 C boundaries), runtime metadata and the worked example passed. Across 36 local runs including repeats, 8,107 observations matched the inherited contest-patched Darwin recorder f08b2abe3 (distinct from pristine 16ff591), with 216 reloads and unchanged branch digests. The SDK Acorn hook was test-only. No C, build flags, generated configuration, dependencies, launch defaults, terminal capabilities, transport, shadow recording or emulation changed. Against 87baf07 the local scorer measured 704,064 weighted bytes, down 25, for 39.05728 points.
+
 ### Reduce the memory cost of nested extension imports
 
 The 2026-12-23 08:04 UTC leaderboard grades 7617c4cd at 84.9969 correctness, down from 90.5129 at 00b037fa and 92.91 at 29cacae6. Undo earned 15.30 with 36/64 passing, down from 20.37 with 40/64 and earlier 50/64. LiveSnap dropped to 140/161 from 142 and previously 144. Base passed 111/125 and extensions 58/62. The board does not identify failed branches, timed workloads or memory failures. The regression and this patch's public effect remain unverified.

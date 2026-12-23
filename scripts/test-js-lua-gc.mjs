@@ -57,6 +57,41 @@ const phaseCases=[
  ['gc-old-ephemeron',`local w=setmetatable({},{__mode='k'});collectgarbage('generational');local key={};w[key]={value=23};collectgarbage('step',0);collectgarbage('step',0);local v=w[key].value;key=nil;collectgarbage('step',0);collectgarbage('step',0);collectgarbage('step',0);return v,next(w)==nil`],
 ];
 for(const collector of ['full','incremental','generational'])for(const[name,original]of (collector==='full'?cases:[...cases,...phaseCases])){const phased=collector!=='full',source=(collector==='generational'?"collectgarbage('generational');":'')+original;const input=resolve(scratch,'gc-input.lua');writeFileSync(input,source);const native=execFileSync(resolve(scratch,'oracle-gc'),[input],{encoding:'utf8'}).trimEnd();const vm=createLua({baseError:true,baseMeta:true,baseGC:true,gcScheduler:phased});if(phased)vm.heap.attachScheduler();vm.setGlobal('host_samepointer',(a,b)=>[a===b]);assert.equal(vm.execute(source,name).map(encode).join('\n'),native,name);vm.heap.close();assert.equal(vm.heap.memoryTracker.bytes,0,name+' releases every block');}
+// A shared cycle must be registered once even when reached by several paths.
+{
+    const state=createLuaCState(), heap=state.vm.heap;
+    const a=new LuaTable(), b=new LuaTable();
+    a.rawset('left',b);
+    a.rawset('right',b);
+    b.rawset('back',a);
+    assert.equal(heap.adopt(a),a);
+    assert.equal(a.rawget('left'),a.rawget('right'));
+    assert.equal(a.rawget('right').rawget('back'),a);
+    const bytes=heap.memoryTracker.bytes;
+    assert.equal(heap.adopt(b),b);
+    assert.equal(heap.memoryTracker.bytes,bytes);
+    assert.ok(heap.objects.has(a) && heap.objects.has(b));
+    state.lua_close();
+}
+
+// The NetHack finalizer path may defer without losing an already allocated frame.
+{
+    const state=createLuaCState(), heap=state.vm.heap, tracker=heap.memoryTracker;
+    const info=heap.objects.get(state.vm.currentThread), allocate=tracker.allocator;
+    let calls=0;
+    tracker.allocator=(...args)=>++calls===2 ? null : allocate(...args);
+    assert.equal(heap.prepareFinalizerStack(),false);
+    assert.equal(calls,2);
+    assert.equal(info.callinfo.length,1);
+    const first=info.callinfo[0];
+    tracker.allocator=allocate;
+    assert.equal(heap.prepareFinalizerStack(),true);
+    assert.equal(info.callinfo.length,2);
+    assert.equal(info.callinfo[0],first);
+    state.lua_close();
+    assert.equal(tracker.bytes,0);
+}
+
 // Actual injected allocator owns every block; failures propagate ERRMEM through protected C calls.
 const blocks=new Map();let allocations=0,failed=false;
 const allocator=(_ud,ptr,old,size)=>{if(ptr!==null)assert.equal(blocks.get(ptr),old);if(size&&failed)return null;if(!size){blocks.delete(ptr);return null}const p={id:++allocations};blocks.delete(ptr);blocks.set(p,size);return p};
