@@ -44,10 +44,13 @@ for(const {cIndex:typ} of enums.terrain){
         used|=mask;
         if(group!==undefined&&!optional)required.push([key,field]);
     }
+    function bits(mask,...keys){
+        for(const key of keys){add(key,mask);mask<<=1;}
+    }
     const choice=(key,mask,optional)=>add(key,mask,key,optional);
     const wall=typ>=1&&typ<=12, door=typ===23||typ===14;
     if(wall||typ===14)add('wallMode',7,null);
-    if(typ===0||wall||typ===13||typ===22){add('wallNonDiggable',8);add('wallNonPassable',16);}
+    if(typ===0||wall||typ===13||typ===22)bits(8,'wallNonDiggable','wallNonPassable');
     if(door){
         add('doorState',typ===14?8:15,'doorMask',typ===14);
         add('doorTrapped',16);
@@ -57,14 +60,14 @@ for(const {cIndex:typ} of enums.terrain){
         choice('drawbridgeDirection',3);
         choice('drawbridgeSubstrate',28);
     }
-    if(typ===28){add('fountainLooted',1);add('fountainWarned',2);}
-    if(typ===30){add('sinkLootedPudding',1);add('sinkLootedDishwasher',2);add('sinkLootedRing',4);}
-    if(typ===13){add('treeLooted',1);add('treeSwarmReleased',2);}
+    if(typ===28)bits(1,'fountainLooted','fountainWarned');
+    if(typ===30)bits(1,'sinkLootedPudding','sinkLootedDishwasher','sinkLootedRing');
+    if(typ===13)bits(1,'treeLooted','treeSwarmReleased');
     if(typ===29)add('throneLooted',1);
     if(typ===31)add('graveEmpty',1);
     if(typ===27)choice('ladderDirection',3,true);
     if(typ===33)choice('iceOrigin',24,true);
-    if(typ===32){add('altarAlignment',7,'alignmentMask');add('altarShrine',8);add('altarSanctum',16);}
+    if(typ===32){add('altarAlignment',7,'alignmentMask');bits(8,'altarShrine','altarSanctum');}
     formats[typ]={fields,required,used,
         oriented:wall||bridge||door||typ===22};
 }
@@ -129,28 +132,29 @@ export function transferMap(env,map) {
     const wire=map??{width,height,cellOrder:'row-major-yx',columns:{},memory:{}};
     const {columns,memory}=wire;
     const keys=map&&Object.keys(columns).filter(key=>terrainFields.has(key));
+    const dig=['digDownAllowed','arborealSecretDoor'];
     let i=0;
     const val=(key,zero)=>columns[key]?.[i]??zero;
-    function column(key,value,zero,group=columns){
+    function column(key,value,zero=false,group=columns){
         if(value!==zero)(group[key]??=new Array(count).fill(zero))[i]=value;
     }
     for(let y=0;y<height;y++)for(let x=0;x<width;x++,i++){
         const tile=tiles[x][y],typ=map?enumIndex('terrain',val('terrain','stone')):tile.typ;
-        const dig=typ===14?'arborealSecretDoor':'digDownAllowed';
+        const secret=+(typ===14);
         const special=typ===28?'fountainBlessed':typ===31?'graveDisturbed':null;
         const {oriented}=formats[typ];
         if(!map){
             column('terrain',enumKey('terrain',typ),'stone');
-            if(special)column(special,!!tile.horizontal,false);
+            if(special)column(special,!!tile.horizontal);
             else if(oriented||tile.horizontal)column('orientation',tile.horizontal?'horizontal':'vertical',null);
             readTerrainFlags(typ,tile.flags,column);
-            column(dig,!!tile.candig,false);
-            column('lit',!!tile.lit,false);column('wasLit',!!tile.waslit,false);
-            column('seenDirections',tile.seenv,0);column('roomEdge',!!tile.edge,false);
+            column(dig[secret],!!tile.candig);
+            column('lit',!!tile.lit);column('wasLit',!!tile.waslit);
+            column('seenDirections',tile.seenv,0);column('roomEdge',!!tile.edge);
             const room=tile.roomno;
             if(room>=3)column('room','room:'+(room-3),null);
             else if(room)column('roomMembershipSearch',enumKey('roomMembershipSearch',room),null);
-            const last=seen[x][y];
+            const last=heap.HEAP8[b+x*height+y];
             column('lastSeenTerrain',last<0?'stone':enumKey('terrain',last),'stone',memory);
             column('rememberedGlyph',glyphRecord(tile.glyph),unexplored,memory);
             continue;
@@ -161,14 +165,14 @@ export function transferMap(env,map) {
             ||(blessed&&typ!==28)||(disturbed&&typ!==31))invalid('terrain orientation');
         tile.horizontal=orientation==='horizontal'||blessed||disturbed?1:0;
         tile.flags=writeTerrainFlags(typ,val,keys);
-        if(val(typ===14?'digDownAllowed':'arborealSecretDoor'))invalid('terrain digging flag');
-        tile.candig=val(dig)?1:0;
+        if(val(dig[1-secret]))invalid('terrain digging flag');
+        tile.candig=val(dig[secret])?1:0;
         tile.lit=val('lit')?1:0;tile.waslit=val('wasLit')?1:0;
         tile.seenv=val('seenDirections',0);tile.edge=val('roomEdge')?1:0;
         const room=val('room'),search=val('roomMembershipSearch');
         if(room&&search)invalid('conflicting room membership');
         tile.roomno=room?roomIndex(room,61,'tile room ID')+3:search?enumIndex('roomMembershipSearch',search):0;
-        seen[x][y]=enumIndex('terrain',memory.lastSeenTerrain?.[i]??'stone');
+        heap.HEAP8[b+x*height+y]=enumIndex('terrain',memory.lastSeenTerrain?.[i]??'stone');
         const glyphs=memory.rememberedGlyph;
         // Only validated, privately owned maps reach this first conversion.
         // The closed unexplored record has no per-square fields.
@@ -204,13 +208,6 @@ export function* levelDoors(env,doors) {
     for(let i=0;i<gd.doorindex;i++)
         yield env.views.record('struct nhcoord',svd.doors.address+i*size);
 }
-function transferDoors(env,doors) {
-    const rows=doors??[];
-    let i=0;
-    for(const door of levelDoors(env,doors))coord(!!doors,door,rows,i++);
-    return rows;
-}
-
 const dest=c=>({area:rect(c),exclusionArea:rect(c,'n')});
 
 const exclusionTypes=defs.exclusionZone.properties.type.enum;
@@ -242,15 +239,6 @@ function transferTrapData(p,row,writing) {
         coord(writing,p.vl.v_launch2,row,'secondaryLaunchPosition');
     } else if(type==='pit'||type==='spiked pit')scalars(p.vl,row,'adjacentPitMask:v_conjoined',writing,true);
     else if(type==='squeaky board')scalars(p.vl,row,'noteIndex:v_tnote',writing,true);
-}
-
-function transferTrack(env,wire){
-    const t=env.state('track'),capacity=t.utrack.length-1;
-    const row=wire??{capacity};
-    scalars(t,row,'count:utcnt nextIndex:utpnt',!!wire);
-    if(!wire)row.slots=[];
-    for(let i=0;i<capacity;i++)coord(!!wire,t.utrack[i],row.slots,i);
-    return row;
 }
 
 // Subrooms occupy the second native range even when the first is not full.
@@ -378,14 +366,15 @@ export function transferFeatures(env,wire,actors){
     if(writing){
         G.gf.ftrap=traps;
         env.transport.storePointer(slot,env.address(head));
-        transferDoors(env,wire.doors??[]);
-        transferRooms(env,wire,actors);
-        transferTrack(env,wire.heroTrack);
-    }else{
-        if(G.gd.doorindex)wire.doors=transferDoors(env);
-        Object.assign(wire,transferRooms(env));
-        wire.heroTrack=transferTrack(env);
-    }
+    }else if(G.gd.doorindex)wire.doors=[];
+    let i=0;
+    for(const door of levelDoors(env,writing?wire.doors??[]:null))coord(writing,door,wire.doors,i++);
+    if(writing)transferRooms(env,wire,actors);
+    else Object.assign(wire,transferRooms(env));
+    const track=env.state('track'),capacity=track.utrack.length-1;
+    if(!writing)wire.heroTrack={capacity,slots:[]};
+    scalars(track,wire.heroTrack,'count:utcnt nextIndex:utpnt',writing);
+    for(let j=0;j<capacity;j++)coord(writing,track.utrack[j],wire.heroTrack.slots,j);
     const stairs=chain('stair','struct stairway',G.gs.stairs,'next','sx','sy',(p,row)=>{
         scalars(p,row,stairFields,writing);
         transferLevel(env,p.tolev,row,'destinationLevel',writing);

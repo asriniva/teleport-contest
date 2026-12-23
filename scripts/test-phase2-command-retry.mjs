@@ -137,6 +137,15 @@ assert.equal(env.globals.iflags.in_lua,1,'opening pager follows the first themed
     assert.notEqual(changed.memory.lastSeenTerrain?.at(-1),terrain.memory.lastSeenTerrain?.at(-1));
     assert.ok(restore());
     assert.deepEqual(transferMap(env),initial);
+    lastseentyp[3][17]=-1;
+    lastseentyp[17][3]=1;
+    const asymmetric=structuredClone(transferMap(env));
+    assert.equal(asymmetric.memory.lastSeenTerrain[17*80+3],'stone');
+    lastseentyp[3][17]=1;
+    lastseentyp[17][3]=0;
+    transferMap(env,asymmetric);
+    assert.equal(lastseentyp[3][17],0);
+    assert.equal(lastseentyp[17][3],1);
     const wire=structuredClone(initial);
     const cells=wire.memory.rememberedGlyph;
     cells.splice(0,3,{kind:'unexplored'},{kind:'nothing'},{kind:'unexplored'});

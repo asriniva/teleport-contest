@@ -1,5 +1,14 @@
 ## Active Phase II profile and validation
 
+### Distinguish a cancelled travel toggle from a selection
+
+The 2026-12-23 08:04 UTC Phase II board grades 7617c4cd at 84.9969, down from 90.5129 on 00b037fa and 92.91 on 29cacae6. Undo is 36/64, down from 40 and 50. LiveSnap is 140/161, down from 142 on 00b037fa. No public per-case diagnosis or score for this change. Local weighted delta against 87baf07 is 700,892 bytes (39.1014 points), down 33 bytes. Full credit requires at most 262,144.
+
+* Workspace js/nethack/livesnap-context.js now treats a pending automatic-description enable message with an empty visible line as cancellation on repeated travel with both question and answer hidden. The two wordings come from getpos with verbose on and off. A visible toggle still permits self-selection. The explicit cursor extension takes precedence. Older or unrelated identical messages can remain ambiguous without it. scripts/test-phase2-undo.mjs covers both outcomes after Undo and Redo.
+* Workspace js/nethack/livesnap-level.js reads and writes signed lastseentyp bytes at x * 21 + y in the pinned native layout while preserving row-major wire order. It groups consecutive terrain bits, shares digging keys and the false column default, and transfers doors and track slots directly within transferFeatures. scripts/test-phase2-command-retry.mjs checks transposed coordinates and negative terrain normalization. Track slots now precede counters in exported JSON. In three cross-level Undo, Redo and branch cycles each for base and Quendor, all cumulative observation and save hashes matched the parent after moving only that property back in the comparison. No measured speedup claimed.
+* With the optional travel marker stripped, 32 routes improved from four mismatched observations on two routes to zero across 409 observations and 32 reloads. Another 24 routes retained the same results across 1,137 observations and 24 reloads. The reference was the inherited contest-patched Darwin C recorder at f08b2abe3, distinct from pristine 16ff591. This does not establish hidden workload equivalence. No C, build, dependency, schema, default, terminal capability, transport, shadow recording or emulation changes.
+* Undo, Undo options, LiveSnap, command retry, ordinary handoffs, extension map, extension relaunch, metadata and worked example checks passed locally.
+
 ### Recover a visible travel prompt after help and share hero mappings
 
 The Phase II board generated 2026-12-23 08:04 UTC still grades 7617c4cd at 84.9969 correctness, down from 90.5129 on 00b037fa and 92.91 on 29cacae6. Undo dropped from 50/64 to 36/64 and LiveSnap from 144/161 to 140/161. No private failure has been tied to these cases. Against 87baf07 the local scorer reports 700,925 weighted bytes, 655 below f345bf3f, or 39.1009/50. Full credit is still 438,781 bytes away.

@@ -1235,6 +1235,8 @@ for (const [keys,filters,active=true,ambiguous=false,coords='',describe='autodes
     ...['_h##.', '_h+.', '_? h.'].map(keys=>[keys+'\x1a#redo\n',hideAnswer+hideQuestion,false]),
     ['_#.\x1a#redo\n',hideAnswer+hideQuestion,true,false,'','!autodescribe'],
     ['_h#.\x1a#redo\n',hideAnswer+hideQuestion,false,false,'','!autodescribe'],
+    ['_.\x01#\x1b\x1a#redo\n',hideAnswer+hideQuestion,false,false,'','!autodescribe'],
+    ['_.\x01#.\x1a#redo\n',hideAnswer+hideQuestion,true,false,'','!autodescribe'],
     // The hero label can continue after the name, or disappear when invisible.
     ['\x17cursed scroll of punishment\nre \x12_hl.\x1a#redo\n',hideAnswer+hideQuestion],
     ['#polyself\ngiant mimic\n   \x1b\x1b\x12#monster\n   \x1b\x1b\x12_hl.',hideAnswer+hideQuestion],

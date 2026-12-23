@@ -34,7 +34,9 @@ function travelCursorFromHistory(context, history, env, move, presentation) {
         if (autoDescribe) {
             if (!presentation) return !!pending;
             const line=presentation.messageWindow.currentMessages?.at(-1)?.trimEnd();
-            if (!line || line.endsWith(' (here)')) return true;
+            // Escape clears the visible toggle message but leaves it pending.
+            if (!line) return !/^Automatic description (of features under cursor )?is on\.$/.test(pending?.text);
+            if (line.endsWith(' (here)')) return true;
             // Cursor help or a toggle can leave its prompt visible. A step
             // to a different square advances the move past that prompt.
             if (pending?.move===String(move) && pending.text===line) return true;
