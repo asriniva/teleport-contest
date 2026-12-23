@@ -26,8 +26,7 @@ const jsonKey = value => scalar(value) ? value : JSON.stringify(value);
 // Encode only plain data. Bare undefined cannot collide with a quoted
 // string or with a missing field. Never invoke accessors to form a key.
 function encode(value, depth) {
-    if (value === undefined) return 'undefined';
-    if (scalar(value) || typeof value === 'string') return JSON.stringify(value);
+    if (scalar(value) || typeof value === 'string') return JSON.stringify(value) ?? 'undefined';
     if (!depth || typeof value !== 'object') return;
     const array = Array.isArray(value);
     if (Object.getPrototypeOf(value) !== (array ? Array.prototype : Object.prototype)) return;
@@ -194,16 +193,14 @@ export function createCallbackHistory() {
                 const bucket = table[group] ??= new Map();
                 let call = bucket.get(index);
                 if (!call || call.promised !== promised) {
-                    const pack = inventory && !bucket.size ? inventory.length * 2 + value.inventory.length * 256 : 0;
-                    // The first eight-byte reference is now counted with the completed list.
-                    if (!charge(pack + (bucket.size ? 92 : tile ? 804 : 292) + (inventory ? 256 : 0)
-                        + 2 * (id.length + method.length + key.length + (tile && bucket.size ? 0 : text?.length ?? 0)))) return;
-                    if (tile) text = bucket.tile ??= copyTile(value);
-                    if (inventory) {
-                        bucket.inventory ??= copyHero(value).inventory;
-                        text = {...value, inventory:bucket.inventory};
-                    }
-                    bucket.set(index, call = {id, method, key, text, promised});
+                    const pack = !inventory ? 0 : bucket.size ? 256
+                        : inventory.length * 2 + (1 + value.inventory.length) * 256;
+                    // A scan bucket shares the owner, method and answer across coordinates.
+                    if (!charge(pack + (bucket.size ? 112 : tile ? 824 : 312)
+                        + 2 * (key.length + (scan && bucket.size ? 0 : id.length + method.length + (text?.length ?? 0))))) return;
+                    if (scan) text = bucket.answer ??= tile ? copyTile(value) : text;
+                    if (inventory) text = {...value, inventory:bucket.inventory ??= copyHero(value).inventory};
+                    bucket.set(index, call = {id, method, key, text, promised, position:0});
                 }
                 // Bound scratch space independently. Only retained runs count after sharing.
                 if (active.callback.calls.push(call) > limit / 8) discard();

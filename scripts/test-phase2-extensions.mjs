@@ -264,6 +264,29 @@ import { argumentDepth, canReplayEffect, callbackArguments, callbackPlayback, cr
     }
 }
 
+{
+    // A pile of named objects can move through many squares. Each callback still owns its exact query.
+    const history = createCallbackHistory(), replay = callbackPlayback(), entries = [];
+    const pile = Array.from({length:6}, (_,i) => ({oid:i+1, called:'supplies'.repeat(30)}));
+    for (let i = 0; i < 1659; i++) {
+        const entry = {key:'event:end_turn'}, square = [1 + i % 79, Math.floor(i / 79)];
+        history.begin(entry, {});
+        history.note('fixture', 'objects_at', square, pile);
+        history.end(entry);
+        assert.ok(entry.callback);
+        entries.push([entry,JSON.stringify(square)]);
+    }
+    for (const [entry,key] of entries) {
+        replay.start(entry);
+        const answer = replay.consume('fixture','objects_at',key);
+        assert.deepEqual(answer,pile);
+        answer[0].called = null;
+        replay.finish();
+    }
+    replay.start(entries[0][0]);
+    assert.throws(() => replay.consume('fixture','objects_at',entries[1][1]), /native replay/);
+}
+
 // A lossy answer must force native replay even after a valid tile in the same scan.
 for (const quantity of [undefined, -0, NaN, Infinity, -Infinity]) {
     const history = createCallbackHistory(), entry = {};
