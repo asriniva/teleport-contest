@@ -1,5 +1,15 @@
 ## Active Phase II profile and validation
 
+### Reuse the command checkpoint after an options write
+
+The December 22 19:38 UTC leaderboard still covers 823efb48. Correctness dropped from 92.91 at 29cacae6 to 92.51, with Undo down from 50/64 to 44/64 and the latest LiveSnap at 144/161. The public breakdown does not identify failed cases. Against 87baf07 the local scorer reports 706,958 weighted bytes and 39.0172 points, down 88 bytes from b9ab80bf and 444,814 above full credit.
+
+* phase2-adapter.mjs now checks the current point for an existing command checkpoint when no restored prior point is selected. A matching input offset lets the next command reuse the capture made for immediate Redo of an options-file write. A missing checkpoint still triggers capture. The openSession comment traces history selection, replay, module calls and branch conduct.
+* js/nethack/extension-map.js shares coordinate and vision checks for canSee and isLit. Terrain and structure targets share the tile update, obstruction recalculation and redraw. Structure checks still precede mutation and only terrain changes trigger liquid effects. No intended map behavior change.
+* These are workspace JavaScript changes. Launch defaults, dependencies, C source and build flags, terminal capabilities, input and output transport, shadow recording, terminal emulation and portable serialization are unchanged.
+
+On Darwin with Node 25.6, a temporary capture counter measured 15 calls versus 20 on b9ab80bf for five options writes with search, Undo, Redo and exports in each game. Observation and save digests matched. This does not establish judge timing or private correctness. Base and Quendor matched prior runs across 727 history observations and exports, 1,542 storage-enabled inputs with 60 saves and final files, and edited counts. Quendor completed 40 transitions and ten branch cycles in 1,338 inputs. Sixteen Base traces from the inherited contest-patched Darwin C recorder f08b2abe3 (pristine reference 16ff591) matched across 2,238 observations and 1,436 branch probes. Eight pet traces also matched with 56 fresh reloads. Quendor was not compared to C. The inventory, four worked segments, command retry, Undo options, session, extension map, extensions and relaunch checks passed. The full Undo and LiveSnap suites passed. LiveSnap started before the final map consolidation. The map and extension suites also passed after consolidation.
+
 ### Collect random draws directly for Phase II observations
 
 The last leaderboard result checked (December 22 19:38 UTC for 823efb48) is 92.51 with 44/64 Undo and 144/161 LiveSnap. The earlier 29cacae6 had 92.91 and 50/64 Undo. The private failures remain unexplained. The local scorer against 87baf07 gives 707,046 weighted bytes (39.0160 points), down 288 from 00b037fa and 444,902 above the full-credit threshold.

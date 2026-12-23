@@ -48,6 +48,21 @@ function sessionHandle(game) {
     };
 }
 
+// History stores the view at each command boundary, including zero-turn moves.
+// position selects a view. Its end indexes the committed input in timeline.
+// keys also includes any unfinished command, and nextKey is the runtime's
+// read cursor, which can lag behind that view after navigation.
+//
+// step handles the direct Undo key. The game calls onHistoryCommand for
+// extended commands. Both use restore to select the view. restoreRuntime
+// catches up before play or an uncached export, or immediately for file changes.
+// A native command checkpoint belongs to one runtime. When it cannot be
+// restored, restart can load a portable LiveSnap and replay the remaining keys.
+// attachExtensions journals module calls so a retry can reuse their answers.
+//
+// On a fork, readKey applies the conduct mark before game code sees the key.
+// Only observationAtBoundary commits the fork and drops the old Redo points.
+// Cancelling the extended command while Redo is available restores the view.
 async function openSession(config, { storage } = {}, checkpoint, saved) {
     const profile = phase2RecordingProfile(config);
     // Observations use the shadow screen. Raw terminal output need not survive Undo.
@@ -916,9 +931,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             else if (!resumingHook && previousPhase === 'command' && preferReplayPoint()) status = restart();
             else if (resumingHook || (previousPhase === 'command' && opened)) {
                 if (!resumingHook) {
-                    // A prompt retry should replay only its own command. A rewind
-                    // may already have restored this or an earlier command start.
-                    const prior = checkedRead?.prior;
+                    // Reuse a restored command or the checkpoint taken on an options write.
+                    const prior = checkedRead?.prior ?? current();
                     rememberCommand(current(), prior?.end === nextKey ? checkpoints.get(prior) : undefined);
                 }
                 status = resumeCommand();
