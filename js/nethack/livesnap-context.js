@@ -28,6 +28,9 @@ function travelCursorFromHistory(context, history, env, move, presentation) {
         }
         if (pending && (pending.move===String(move) || (u.ux===u.ux0 && u.uy===u.uy0))) return true;
     }
+    // Ctrl-A restores the travel command on Escape. The prompt clears even
+    // when a hidden question leaves the previous confirmation in history.
+    if (autoDescribe && presentation && !presentation.messageWindow.currentMessages?.length) return false;
     let confirmation;
     for (let i=messages.length; i>=0; --i) {
         const message=i===messages.length ? pending : messages[i];
@@ -35,8 +38,6 @@ function travelCursorFromHistory(context, history, env, move, presentation) {
         if (travel && message?.move!=null && message.move!==String(move)) break;
         if (message?.text.startsWith(question)) {
             if (!confirmation && repeat?.length && hidden(answer)) {
-                // Ctrl-A restores the travel command even on Escape, which clears the prompt.
-                if (autoDescribe && presentation && !presentation.messageWindow.currentMessages?.length) return false;
                 // A later command can replace travel in the repeat queue. settrack
                 // records the destination before the move counter advances.
                 const age=Number(BigInt(move)-BigInt(message.move??move));

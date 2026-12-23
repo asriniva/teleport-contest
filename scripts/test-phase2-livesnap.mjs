@@ -121,18 +121,7 @@ const base = await load('base.livesnap.json');
 // in a player's save. Pin that correspondence even if the kit is reordered.
 {
     const expected = {
-        gameplayFlags: `?acoustics ?autoDig ?autoQuiver ?autoOpen ?beginner ?mailEnabled ?bonesEnabled
-            ?confirmTameAttack ?debugMode ?exploreMode ?helpEnabled ?tipsEnabled ?tutorialEnabled
-            ?ignoreInterrupts ?insuranceCheckpoint ?constantInventoryLetters ?mentionDecor ?mentionWalls
-            ?timedDelay ?pickupDropped ?pickup ?pickupStolen ?pickupThrown ?pushOldWeapon ?quickFarsight
-            ?restOnSpace ?safePet ?safeWait ?armorStatus ?darkRoom ?goldUsesUnknownClass ?implicitUncursed
-            ?litCorridor ?showOwnScores ?showExperience ?showScore ?showVersion ?silentBell ?sortInventory
-            ?sparkleEffects ?standoutMore ?terrainStatus ?showTime ?tombstone ?verboseCombat ?weaponStatus
-            ?showHeroAsRace ?travelCommandEnabled ?fruitCreated ?commandAssistance ?fireAssist
-            ?autoDescribe ?accessibleMessages ?combineMetaEscape ?eightBitInput ?extendedCommandMenu
-            ?inventorySelectionMenus ?locationCommandMenu ?queryMenus ?popupDialogs ?showDamageMessages
-            ?showPriceQuotes ?announceMonsterSpots ?announceMonsterMovement ?announceMapChanges
-            !statusUpdates`,
+        mapWindowPresentation: '?highlightPets ?highlightObjectPiles ?useLocationMenus ?skipSimilarTerrain',
         displayOptionsPresentation: `!useColor !useInverse !customColors !customSymbols ?hitPointBar ?persistentInventory
             !menuOverlay ?useMenuColor ?topScoresWindow`,
         levelFlags: `?hasShop ?hasVault ?hasZoo ?hasCourt ?hasMorgue ?hasBeehive ?hasBarracks ?hasTemple ?hasSwamp
@@ -154,16 +143,33 @@ const base = await load('base.livesnap.json');
     };
     for (const [name, layout] of Object.entries(expected)) {
         const flags = layout.split(/\s+/);
-        const fields = flags.map((key,i) => key === '?pickupDropped' ? '-' : 'field'+i);
+        const fields = flags.map((_,i) => 'field'+i);
         const mapping = flagFields(name,fields.join(' '));
         assert.deepEqual(scalarFields(mapping.main).map(([key,field,mode]) => [mode+key,field]),
-            flags.flatMap((key,i) => fields[i] === '-' ? [] : [[key,fields[i]]]), name);
+            flags.map((key,i) => [key,fields[i]]), name);
     }
 }
 // Include only shared scalar fields of object and monster variants. The
 // pinned columns distinguish decimal strings, numbers and both flag defaults.
 {
     const layouts = {
+        gameplayFlags: `?acoustics ?autoDig ?autoQuiver ?autoOpen ?beginner ?mailEnabled ?bonesEnabled
+            ?confirmTameAttack ?debugMode ?exploreMode ?helpEnabled ?tipsEnabled ?tutorialEnabled
+            ?ignoreInterrupts ?insuranceCheckpoint ?constantInventoryLetters ?mentionDecor ?mentionWalls
+            ?timedDelay ?pickupDropped ?pickup ?pickupStolen ?pickupThrown ?pushOldWeapon ?quickFarsight
+            ?restOnSpace ?safePet ?safeWait ?armorStatus ?darkRoom ?goldUsesUnknownClass ?implicitUncursed
+            ?litCorridor ?showOwnScores ?showExperience ?showScore ?showVersion ?silentBell ?sortInventory
+            ?sparkleEffects ?standoutMore ?terrainStatus ?showTime ?tombstone ?verboseCombat ?weaponStatus
+            ?showHeroAsRace ?travelCommandEnabled ?fruitCreated ?commandAssistance ?fireAssist
+            ?autoDescribe ?accessibleMessages ?combineMetaEscape ?eightBitInput ?extendedCommandMenu
+            ?inventorySelectionMenus ?locationCommandMenu ?queryMenus ?popupDialogs ?showDamageMessages
+            ?showPriceQuotes ?announceMonsterSpots ?announceMonsterMovement ?announceMapChanges
+            !statusUpdates $paranoidConfirmations $versionComponents $autoUnlockActions
+            pileLimit scoreListTop scoreListAround messageHistoryLimit`,
+        historyState: `messageRecallOffset ?oldestAtNextWrite ?whatDoesIntroShown ?versionInformationInitialized
+            ?simpleOptionsHelpEnabled warningArtifactVisibleMonsterCount autoSelectHintWithoutConfirmationCount
+            autoSelectHintWithConfirmationCount $returningWeaponMessageCooldownMove $elementalSiegeMessageCooldownMove
+            $lastCannibalismCheckMove`,
         object: `$quantity weight $age $wornMask $propertiesMask nutritionRemaining timersAttached ?blessed
             ?cursed ?knownExact ?knownDescription ?knownBuc ?knownErosionProof ?knownContents
             ?knownLock ?knownTrap ?unpaid ?noCharge ?lit ?greased ?globby ?pickedUpPreviously

@@ -1217,6 +1217,8 @@ for (const [record, padding] of [[quendor,'\x12'], [baseRecord,'#foo\n']]) {
 const hideQuestion='MSGTYPE=hide "Where do you want"\n', hideAnswer='MSGTYPE=hide "You are already here"\n';
 for (const [keys,filters,active=true,ambiguous=false,coords=''] of [
     ['_._h.\x1a#redo\n',hideAnswer,false], ['_._h.\x1a#redo\n',hideQuestion,false],
+    ['_.\x01\x1b',hideQuestion,false], ['_hl.\x01\x1b\x1a#redo\n',hideQuestion,false],
+    ['_.\x01h\x1b',hideQuestion,false], ['_.\x01.',hideQuestion],
     ['_.\x01\x1b','',false], ['_.\x01h.\x1a#redo\n','',false],
     ['_hh.\x01\x1b',hideAnswer,false], ['_hh.\x01.',hideAnswer],
     ['_hh.#retravel\n',hideAnswer,false],

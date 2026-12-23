@@ -1,5 +1,5 @@
 import { patternSpellings, savePattern } from './livesnap-menu-options.js';
-import { transferList, snap, defs, flagFields, scalars, scalarFields, decodeNativeText, encodeNativeText, enumKey, enumIndex, invalid, invalidState } from './livesnap-state.js';
+import { transferList, snap, defs, schemaFields, scalars, scalarFields, decodeNativeText, encodeNativeText, enumKey, enumIndex, invalid, invalidState } from './livesnap-state.js';
 
 // Option names from optlist.h and their fields in struct instance_flags.
 // Native bytes in the order of the version-1 disclosure choices.
@@ -430,7 +430,7 @@ export function transferChoices(writing,properties,row,fields) {
 }
 
 // i selects instance flags, a selects accessibility. pickupDropped is inverted.
-const optionFlags = flagFields('gameplayFlags', `acoustics autodig autoquiver autoopen beginner biff
+const optionFields = schemaFields('gameplayFlags', `acoustics autodig autoquiver autoopen beginner biff
     bones confirm debug explore help tips
     tutorial ignintr ins_chkpt invlet_constant mention_decor mention_walls
     nap - pickup pickup_stolen pickup_thrown pushweapon
@@ -440,7 +440,8 @@ const optionFlags = flagFields('gameplayFlags', `acoustics autodig autoquiver au
     time tombstone verbose weaponstatus showrace travelcmd
     made_fruit i.cmdassist i.fireassist i.autodescribe a.accessiblemsg i.altmeta
     i.wc_eight_bit_input i.extmenu i.force_invmenu i.herecmd_menu i.query_menu i.wc_popup_dialog
-    i.showdamage i.pricequotes a.mon_notices a.mon_movement a.glyph_updates i.status_updates`);
+    i.showdamage i.pricequotes a.mon_notices a.mon_movement a.glyph_updates i.status_updates
+    paranoia_bits versinfo autounlock pile_limit end_top end_around i.msg_history`);
 
 function transferOptions(G,f,i,out,writing) {
     transferDisclosure(f.end_disclose,out.disclosurePolicy,writing);
@@ -450,11 +451,9 @@ function transferOptions(G,f,i,out,writing) {
         [i,'menuInvertBehavior','menuinvertmode'],[i,'previousMessageDisplay','prevmsg_window','scfr']
     ]);
     scalars(f,out,`pickupBurden:pickup_burden:burden selectedPantheon:pantheon:pantheon
-        menuStyle:menu_style:menuStyle runDisplayMode:runmode:runDisplayMode
-        paranoidConfirmations:$paranoia_bits versionComponents:$versinfo autoUnlockActions:$autounlock
-        pileLimit scoreListTop:end_top scoreListAround:end_around ` + optionFlags.main,writing);
-    scalars(i,out,'messageHistoryLimit:msg_history ' + optionFlags.i,writing);
-    scalars(G.a11y,out,optionFlags.a,writing);
+        menuStyle:menu_style:menuStyle runDisplayMode:runmode:runDisplayMode ` + optionFields.main,writing);
+    scalars(i,out,optionFields.i,writing);
+    scalars(G.a11y,out,optionFields.a,writing);
 }
 
 function badOption(reason) { throw Error('Invalid '+reason); }
