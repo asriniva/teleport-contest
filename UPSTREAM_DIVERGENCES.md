@@ -1,5 +1,14 @@
 ## Active Phase II profile and validation
 
+### Copy blank rows and resolve the active palette once per screen run
+
+The public grade checked for 00b037fa is still 90.51, down from 92.51 on 823efb48. Undo passed 40/64 (formerly 44 and earlier 50), LiveSnap 142/161 (formerly 144), Base 111/125 and extensions 58/62. The combined Undo result does not separate screen failures from performance losses. The local delta against 87baf07 is 704,299 weighted bytes, down 55 from 247ffbbe, for 39.0540 points.
+
+* In this workspace js/phase2-observation.js copies a private blank row for each output row, scans the recorder's controls with matchAll and selects the bounded cell cache once per text run. Each observation retains independent rows and cursor, with frozen cells and full Unicode character checks on cache collisions. Only the adapter's decoding of completed screens changes. Terminal capability selection, transport, shadow recording, terminal emulation, snapshot serialization, C patches, build flags, defaults and dependencies are unchanged.
+* On Darwin Node 25.6 all 36,126 frames from seven recording sets decoded identically to the parent. The recordings use the inherited contest-patched f08b2abe3 recorder, distinct from pristine 16ff591. Median thread CPU time for decoding the set fell from 413 to 297.5 ms over six paired runs. This comparison checks decoding equivalence, not gameplay against all the traces.
+* The worked example, metadata inventory, session, Undo, Undo options and LiveSnap suites passed. A temporary probe on each revision checked 26 navigation sequences three times on each of six keyboard layouts, including cancellations with Redo available, count editing and repeated spaces. All 468 returned the expected boundary, turn and phase with empty RNG and animation arrays on each revision.
+* Base and Quendor 250-move history benchmarks matched gameplay digests across redraws, searches, counted Undo, Redo and branching. The concurrent Quendor run was slower. In two isolated runs per revision with 130 warmup redraws and 28 rounds per command, p95 thread CPU time for eight searches was 55.10–55.73 ms on the parent and 55.46–55.88 ms here. Counted Undo after those searches took 0.35–0.36 and 0.36–0.37 ms respectively. No overall speedup or private score gain is established.
+
 ### Restore the empty Space binding before aliases after a keyboard layout reset
 
 The published grade for 00b037fa fell to 90.51 from 92.51 on 823efb48. Undo passed 40/64 (previously 44, earlier 50 on 29cacae6), LiveSnap 142/161 (previously 144), Base 111/125 and extensions 58/62. The public data does not identify failing cases. This revision has no confirmed public score. Local phase2/score-diff.mjs against 87baf07 gives 704,354 weighted bytes, down 55 from 7617c4cd, or 39.0533 points.
