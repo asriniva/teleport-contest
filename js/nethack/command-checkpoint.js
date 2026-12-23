@@ -84,7 +84,7 @@ export function captureCommand(program) {
     const owner = nativeStateFor(env), wishes = wishState(env), cursor = wishes.wish_history_idx;
     const { movement, turn, worms } = program.commandState;
     // Movement owns a mutable coordinate pair. Save its fields as well as the reference.
-    const resets = [env.capitalizedMonsterNames, owner.plineState, movement, movement.spotloc, turn]
+    const resets = [env.capitalizedMonsterNames, owner.plineState, movement, movement.spotloc, turn, env.state('rect')]
         .map(state => state && save(state));
     resets.push(
         field(owner.repeatCommands, 'entries', entries => entries?.slice() ?? null),

@@ -1,5 +1,14 @@
 ## Active Phase II profile and validation
 
+### Restore level generation state when undoing special levels
+
+The public table generated 2026-12-23 at 08:04 UTC grades 7617c4cd at 84.9969 correctness, down from 90.5129 for 00b037fa. Undo passed 36/64 and LiveSnap 140/161. The table gives no individual failures. The impact of this change on grading is unknown.
+
+* In this workspace js/nethack/lua-sandbox.js now tracks the private Lua state of ordinary load_lua calls through cleanup just as it does for module builders. Persistent Lua mutations can still require replay. The runtime metadata inventory follows the moved globals declaration. js/nethack/command-checkpoint.js restores the rectangle pool reference, capacity and count alongside the heap. Without that part, reusing a checkpoint after importing, traveling to floor 34, undoing and traveling to floor 9 can overwrite a dungeon overview link. The parent replayed that route without crashing.
+* scripts/test-phase2-command-retry.mjs checks the pool before and after allocation in both directions. scripts/test-phase2-undo.mjs checks the alternate arrival and save against direct play. A temporary ten-trip comparison matched observations and saves with two launches versus eleven on the parent. This does not measure judge performance. The local scorer reports 702,845 weighted bytes, 18 fewer than the parent, or 39.0742/50.
+* Sixteen temporary wizard recordings matched all 1,776 screens, animation sequences and RNG logs across 96 LiveSnap reloads with Undo. These use the inherited contest-patched Darwin C build f08b2abe3, distinct from pristine 16ff591. No C, recording, build or judging changes.
+* Undo, Undo options, command retry, LiveSnap, command bindings, builders, extensions, map, relaunch, ordinary handoffs, the worked example and metadata checks passed. Temporary base and Quendor runs matched the parent across 108 branch comparisons. Both large multi-scenario Undo and LiveSnap test processes exceeded 1 GiB RSS on Darwin. Per-workload Linux memory limits remain unverified.
+
 ### Read LiveSnap boolean keys and defaults from the pinned schema
 
 At the last check the public table generated 2026-12-23 at 08:04 UTC still graded 7617c4cd at 84.9969 correctness, down from 90.5129 at 00b037fa. Undo passed 36/64 and LiveSnap 140/161. The new score is unknown.

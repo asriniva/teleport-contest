@@ -673,6 +673,19 @@ record.game.parts.global.commandContext.lastShopkeeperPickComplaintMove = record
 const wished = launch(()=>32).program;
 restoreLivesnap(wished,validateLivesnap(record),record);
 const wizard = wished.environment;
+// Undo can release the first rectangle allocation made after importing.
+const pool = wizard.state('rect');
+const originalPool = {...pool};
+const beforeLevel = captureCommand(wished);
+wizard.invoke('init_rect');
+assert.ok(pool.rect);
+const allocatedPool = {...pool};
+const afterLevel = captureCommand(wished);
+assert.ok(beforeLevel());
+assert.deepEqual(pool,originalPool);
+assert.ok(afterLevel());
+assert.deepEqual(pool,allocatedPool);
+assert.ok(beforeLevel());
 wizard.resolve('inside_shop')(4,5);
 assert.equal(readContext(wizard).lastShopkeeperPickComplaintMove,record.game.parts.global.time.moves);
 assert.equal(readHistory(wizard).lastCannibalismCheckMove,record.game.parts.global.time.moves);

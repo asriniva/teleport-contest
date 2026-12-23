@@ -2242,6 +2242,23 @@ for (const [historyLimit, floor] of [[1, 2], [2, 2], [2, 5]]) {
     } finally { await session.close(); await direct.close(); }
 }
 
+// Reusing the abandoned level's rectangle array can overwrite the new overview.
+{
+    const {session} = await importLivesnap(baseRecord,baseRecord.config);
+    const {session:direct} = await importLivesnap(baseRecord,baseRecord.config);
+    try {
+        const before = await session.step('s');
+        await direct.step('s');
+        let arrival = await navigate(session,'\x1634\n');
+        while (arrival.phase === 'prompt') arrival = await session.step(' ');
+        restored(await session.step(ctrlZ),before);
+        for (const key of '\x169\n') assert.deepEqual(await session.step(key),await direct.step(key));
+        const expected = await direct.exportLivesnap();
+        expected.game.parts.global.hero.conduct.reserved1++;
+        assert.deepEqual(await session.exportLivesnap(),expected);
+    } finally { await session.close(); await direct.close(); }
+}
+
 // Partial Redo can return to different commands on either side of a level change.
 for (const record of [baseRecord, quendor]) for (const exporting of [false, true]) {
     const {session} = await importLivesnap(record, {...record.config, historyLimit:16});
