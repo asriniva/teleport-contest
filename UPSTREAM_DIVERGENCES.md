@@ -1,5 +1,13 @@
 ## Active Phase II profile and validation
 
+### Share unchanged wish history across Undo checkpoints
+
+The public table generated on 2026-12-23 at 08:04 UTC still grades 7617c4cd at 84.9969 correctness (Undo 36/64, LiveSnap 140/161), down from 90.5129 at 00b037fa. This change has no published grade.
+
+* In this workspace js/nethack/zap.js exposes the existing per-game wish state to js/nethack/command-checkpoint.js. The checkpoint saves the cursor and uses the existing array comparison and restore loop for the 20 wish pointers, replacing a dedicated slice and splice closure. Identical slots share storage while native heap bytes remain in the corresponding heap snapshot. The weighted delta drops by 144 bytes from 37479cec. No change to wish selection, screen rendering, input transport or LiveSnap format is intended.
+* scripts/test-phase2-command-retry.mjs verifies unchanged storage reuse and restores both sides of a full ring wrap with the same cursor. Command retry, Undo, Undo options, LiveSnap, metadata inventory and the worked example passed. A temporary 120-round Quendor search, counted Undo, Redo and branch comparison after 100 redraws retained the parent observation and save digest. No judge timing gain is established.
+* Twenty new temporary sessions matched 5,708 observations of the inherited contest-patched Darwin C recorder f08b2abe3, distinct from pristine 16ff591, with 120 fresh reloads. These include monster creation and wish menus with 2, 19, 20 and 23 prior wishes. No recorder, C or build changes. These cases do not establish hidden session coverage.
+
 ### Preserve Undo across temporary module level builders
 
 The public table generated at 08:04 UTC on 2026-12-23 still grades 7617c4cd at 84.9969 correctness, down from 90.5129 at 00b037fa. Undo fell from 40 to 36 of 64 and LiveSnap from 142 to 140 of 161. Hidden case failures and the score for this revision are unknown.

@@ -1,7 +1,7 @@
 // One private command start. Portable saves and undo history have separate lifetimes.
 import { nativeStateFor } from './native/state-bridge.js';
 
-import { captureWishHistory } from './zap.js';
+import { wishState } from './zap.js';
 import { captureMapDescriptions } from './map-descriptions.js';
 
 // Keep untouched spans together. Bisect changed spans at 512-byte boundaries.
@@ -81,7 +81,7 @@ export function captureCommand(program) {
     const luaReads = env.luaLookupUndo ??= [];
     const readCount = luaReads.length, lastRead = luaReads.at(-1);
     const restoreExtension = env.extensions?.captureCommand?.();
-    const owner = nativeStateFor(env);
+    const owner = nativeStateFor(env), wishes = wishState(env), cursor = wishes.wish_history_idx;
     const { movement, turn, worms } = program.commandState;
     // Movement owns a mutable coordinate pair. Save its fields as well as the reference.
     const resets = [env.capitalizedMonsterNames, owner.plineState, movement, movement.spotloc, turn]
@@ -90,7 +90,6 @@ export function captureCommand(program) {
         field(owner.repeatCommands, 'entries', entries => entries?.slice() ?? null),
         save(owner.toplHistory, 'pending'),
         field(env, 'commandBindingChanges', changes => changes?.size ? new Map(changes) : undefined),
-        captureWishHistory(env),
         env.restoreLevels ??= env.captureLevels?.(),
         save(env.enableMthrowu().context, 'do_not_annoy'),
         save(env.enableMonsterLifecycle().siegeMessageMove, 'value'),
@@ -116,11 +115,11 @@ export function captureCommand(program) {
     const rng = env.state('rnd'), randomState = copyRngState(rng);
     // pline appends a fresh object per event. A shared event identifies its whole
     // prefix, even after branching. Worm slots can change independently.
-    const arrays = [owner.chronicle, worms.wheads, worms.wtails, worms.growtimeValues, owner.toplHistory.moves];
+    const arrays = [owner.chronicle, worms.wheads, worms.wtails, worms.growtimeValues, wishes.wish_history.table, owner.toplHistory.moves];
     const copies = arrays.map((array, i) => {
         const prior = last?.copies[i];
         if (prior?.length !== array.length || (!i && array.at(-1) !== prior.at(-1))) return array.slice();
-        // Message slots may be sparse and can change anywhere in the ring.
+        // Message and wish rings can wrap to the same cursor with changed slots.
         if (i) for (let j = 0; j < array.length; j++) {
             if (array[j] !== prior[j] || (j in array) !== (j in prior)) return array.slice();
         }
@@ -194,6 +193,7 @@ export function captureCommand(program) {
         }
         memory.available = free.map(range => ({...range}));
         Object.assign(rng, copyRngState(randomState));
+        wishes.wish_history_idx = cursor;
         arrays.forEach((array, i) => {
             const saved = copies[i];
             if (Array.isArray(array)) array.length = saved.length;

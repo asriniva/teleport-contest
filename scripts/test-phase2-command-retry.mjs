@@ -686,10 +686,23 @@ assert.deepEqual(history(),wishes);
 addWish('blessed leash');
 assert.deepEqual(history(),[...wishes.slice(1),'blessed leash']);
 const afterWish = captureCommand(wished);
+const wishSlots = wizard.memory.commandPages.copies.at(-2);
+captureCommand(wished);
+assert.equal(wizard.memory.commandPages.copies.at(-2),wishSlots);
 assert.ok(beforeWish());
 assert.deepEqual(history(),wishes);
 assert.ok(afterWish());
 assert.deepEqual(history(),[...wishes.slice(1),'blessed leash']);
+// A full wrap leaves the cursor unchanged. Every slot must still rewind.
+const wrapped = Array.from({length:20}, (_,i) => 'wrapped wish ' + (100+i));
+for (const text of wrapped) addWish(text);
+assert.deepEqual(history(),wrapped);
+const afterWrap = captureCommand(wished);
+assert.notEqual(wizard.memory.commandPages.copies.at(-2),wishSlots);
+assert.ok(afterWish());
+assert.deepEqual(history(),[...wishes.slice(1),'blessed leash']);
+assert.ok(afterWrap());
+assert.deepEqual(history(),wrapped);
 console.log('Verified imported wizard wish history, prefix deduplication, ring eviction, undo and redo.');
 
 // Pinned getdir reduces each queued horizontal displacement to a unit step.
