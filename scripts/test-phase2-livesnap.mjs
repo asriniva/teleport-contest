@@ -1205,6 +1205,33 @@ for (const [group, field, value] of [
     monster.wormState = {kind:'detached segments',segmentCount:33};
     assert.throws(()=>validateLivesnap(record), /detached worm length/);
     await assert.rejects(importLivesnap(record), /detached worm length/);
+    // Both representations use native wormno 0. Preserve the selected wire arm.
+    for (const placement of ['following','migrating']) {
+        if(placement==='migrating'){
+            delete global.ordering.followersInTransit;
+            global.ordering.migratingMonsters=[monster.id];
+            Object.assign(monster,{placement,track:[],believedHeroPosition:[0,0],arrivalMode:'exact coordinates',
+                originLevel:level.identity,destinationLevel:level.levelId,preferredPosition:[2,3]});
+        }
+        for (const state of [{kind:'detached segments',segmentCount:0},{kind:'none'}]) {
+            monster.wormState=state;
+            const {session}=await importLivesnap(record);
+            try {
+                for(const keys of ['', '\x12','\x1a','#redo\n']){
+                    await advance(session,keys);
+                    const saved=await session.exportLivesnap();
+                    assert.deepEqual(saved.game.parts.global.entities.monsters[monster.id].wormState,state);
+                }
+            } finally { await session.close(); }
+        }
+    }
+}
+{
+    const record=structuredClone(base);
+    for(const reason of ['used','sold','migrated']){
+        record.game.parts.global.entities.objects['object:51'].lossReason=reason;
+        await assert.rejects(importLivesnap(record),new RegExp('lossReason '+reason));
+    }
 }
 // A non-swallowing hold can name a monster in the global follower list.
 // A level-scoped link here would leave the exported document unresolved.

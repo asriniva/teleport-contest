@@ -37,12 +37,11 @@ function numericId(id, prefix) {
     return entityNumber(id,prefix) || invalidState('entity ID ' + id);
 }
 export function label(labels, value) {
-    if (labels[value] == null) throw Error('Unsupported native entity value ' + value);
-    return labels[value];
+    return labels[value] ?? unsupported('native entity value ' + value);
 }
-export function index(labels, value) {
+export function index(labels, value, field = 'entity value') {
     const i = labels.indexOf(value);
-    if (i < 0) throw Error('Unsupported Livesnap entity value ' + value);
+    if (i < 0) unsupported(field+' '+value);
     return i;
 }
 function unsupported(name) { throw Error('Unsupported Livesnap ' + name); }
@@ -113,7 +112,7 @@ function objectState(env, c, row, placement, writing) {
         c.oclass = enumIndex('objectClass', def.class);
         c.where = index(where, placement.kind);
         c.o_id = numericId(row.id, 'object');
-        c.how_lost = index(losses,row.lossReason);
+        c.how_lost = index(losses,row.lossReason,'lossReason');
         const letter = row.inventoryLetter.charCodeAt(0);
         if (letter === 0 || letter > 255) unsupported('inventory letter');
         c.invlet = letter || 0;
@@ -407,13 +406,14 @@ function monsterExtra(env,c,row,writing){
 }
 
 export function transferAppearance(env,c,a,writing){
-    const kinds=['self','map feature','object','monster'],groups=[null,'mapSymbol','object','monster'];
+    const kinds=['self','map feature','object','monster'];
     const kind=writing?index(kinds,a.kind):c.m_ap_type&7;
+    const group=kind===1?'mapSymbol':kinds[kind];
     if(writing){
         c.m_ap_type=kind+(a.descriptionKnown?8:0);
-        c.mappearance=kind?typeIndex(env,groups[kind],a.value):0;
+        c.mappearance=kind?typeIndex(env,group,a.value):0;
     }else {
-        a.kind=label(kinds,kind);a.value=kind?typeKey(env,groups[kind],c.mappearance):null;
+        a.kind=label(kinds,kind);a.value=kind?typeKey(env,group,c.mappearance):null;
         if(c.m_ap_type&8)a.descriptionKnown=true;
     }
     const object = kind === 2 ? env.extensions?.installed?.baseKey('object',a.value) ?? a.value : null;
@@ -427,6 +427,9 @@ export function transferAppearance(env,c,a,writing){
         else if(c.mextra&&c.mextra.mcorpsenm>=0)a.objectSpecies=typeKey(env,'monster',c.mextra.mcorpsenm);
     }
 }
+// Native wormno zero can mean no worm or a detached tail with no segments.
+// Allocation identity survives Undo but cannot alias a later occupant of the address.
+const emptyTails = new WeakSet();
 function monsterPlacement(chain, state, hp) {
     if (state & 8) return 'limbo';
     if (chain === 'following' || chain === 'migrating') return chain;
@@ -449,14 +452,14 @@ function monsterState(env, c, row, writing, chainKind='floor') {
         Object.assign(row,{id:monId(c), species:typeKey(env,'monster',c.mnum), placement:monsterPlacement(chainKind, state, c.mhp),
             track:[],
             speed:label(speeds,c.mspeed), intrinsicSpeed:label(speeds,c.permspeed),
-            appearance:{kind:'self',value:null}, wormState:{kind:'none'}, transitState:{}, statuses:{}, extra:{}});
+            appearance:{}, wormState:{kind:'none'}, transitState:{}, statuses:{}, extra:{}});
         if (c.cham >= 0) row.originalShapechangerSpecies = typeKey(env,'monster',c.cham);
     }
     if(writing ? row.position : c.mx || c.my) coord(writing,c,row,'position','mx','my');
     coord(writing,c.mgoal,row,'goal');
-    const migrating=row.placement==='migrating' || row.placement==='limbo';
     // Migration reuses mux/muy and mtrack. Only one interpretation can survive a reload.
     const placementBits={floor:0,following:0,detached:1,deleted:2,migrating:4,limbo:12}[row.placement];
+    const migrating=!!(placementBits&4);
     state=transferBits(writing,row.transitState,writing?placementBits:state,
         16,'bubbleMoving','endgameFree','endgameMigrating','obliterate','stillArriving');
     if(writing){
@@ -478,35 +481,36 @@ function monsterState(env, c, row, writing, chainKind='floor') {
             row.unmodeledState={mstate:state};
         if(c.migflags&8192n)row.speciesLeftovers=true;
     }
+    const track=c.mtrack;
     if(migrating){
         if(writing && (row.track?.length || row.believedHeroPosition.some(Boolean)))
             invalidState('migration track or hero position');
-        coord(writing,c.mtrack[1],row,'preferredPosition');
-        const origin=transferBits(writing,row,writing?0:c.mtrack[0].y,1,'arrivingFromDeeperLevel','originWasWizardTower');
+        coord(writing,track[1],row,'preferredPosition');
+        scalars(track[0],row,'arrivalMode:x:migrationArrival',writing);
+        const origin=transferBits(writing,row,writing?0:track[0].y,1,'arrivingFromDeeperLevel','originWasWizardTower');
         if(writing){
             [c.mux,c.muy]=nativeLevel(env,row.destinationLevel);
-            c.mtrack[0].x=enumIndex('migrationArrival',row.arrivalMode);
-            c.mtrack[0].y=origin;
-            [c.mtrack[2].x,c.mtrack[2].y]=nativeLevel(env,row.originLevel.levelId);
+            track[0].y=origin;
+            [track[2].x,track[2].y]=nativeLevel(env,row.originLevel.levelId);
         }else{
             row.believedHeroPosition=[0,0];
             row.destinationLevel=levelAddress(env,c.mux,c.muy).levelId;
-            row.arrivalMode=enumKey('migrationArrival',c.mtrack[0].x);
-            row.originLevel=levelAddress(env,c.mtrack[2].x,c.mtrack[2].y);
+            row.originLevel=levelAddress(env,track[2].x,track[2].y);
         }
     }else{
         coord(writing,c,row,'believedHeroPosition','mux','muy');
-        const count=writing ? row.track?.length ?? 0 : c.mtrack.length;
-        if(count && count!==c.mtrack.length)invalidState('monster track length');
-        for(let i=0;i<count;i++)coord(writing,c.mtrack[i],row.track,i);
+        const count=writing ? row.track?.length ?? 0 : track.length;
+        if(count && count!==track.length)invalidState('monster track length');
+        for(let i=0;i<count;i++)coord(writing,track[i],row.track,i);
     }
-    const worm=row.wormState;
-    if(writing ? worm.kind!=='none' : c.wormno){
-        const detached=migrating || row.placement==='following';
+    const worm=row.wormState, detached=migrating || row.placement==='following';
+    const block=detached && env.memory.live.get(c.address);
+    if(writing ? worm.kind!=='none' : c.wormno || emptyTails.has(block)){
         const kind=detached?'detached segments':'level worm';
         if(writing){
             if(worm.kind!==kind)invalidState(kind);
             c.wormno=worm.segmentCount??numericId(worm.wormId,'worm');
+            if(!c.wormno)emptyTails.add(block);
         }else row.wormState=detached?{kind,segmentCount:c.wormno}:{kind,wormId:'worm:'+c.wormno};
     }
     monsterExtra(env,c,row,writing);
