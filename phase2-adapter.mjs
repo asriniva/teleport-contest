@@ -81,6 +81,10 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     function forgetPoint(point) {
         point.editor = undefined;
         exportedPoints.delete(point);
+        // A command checkpoint belongs to exactly one history boundary.
+        // A parked game can also hold a copy of the same boundary.
+        checkpoints.delete(point);
+        alternateRuntime?.commands.delete(point);
     }
     const conductMarks = new Set();
     let position = -1, timeline = '', branchStart = null;
@@ -1047,8 +1051,6 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 if (replayPoints[0]?.tip !== point) nextDeparture = branchStart;
                 for (const offset of conductMarks) if (offset >= branchStart) conductMarks.delete(offset);
                 conductMarks.add(branchStart);
-                for (const prior of checkpoints.keys())
-                    if (prior.end > branchStart) checkpoints.delete(prior);
                 while (!atTip()) forgetPoint(history.pop());
                 branchStart = null;
                 redoRuntime = redoCalls = redoScope = undefined;
@@ -1061,20 +1063,15 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             if (cancelled && position >= 0) {
                 // The cancelled prompt replaces this boundary. Capture its new screen on departure.
                 retry = undefined;
-                checkpoints.delete(point);
                 forgetPoint(point);
                 history[position] = boundary;
             } else {
                 history.push(boundary);
                 if (history.length > limit + 1) {
-                    const expired = history.shift();
-                    forgetPoint(expired);
-                    // Ordered newest first. Only the nearest earlier save can supply the history floor.
+                    forgetPoint(history.shift());
+                    // A portable save can supply several later commands. Retain
+                    // the nearest one at or before the oldest reachable boundary.
                     while (replayPoints.at(-2)?.tip.end <= history[0].end) replayPoints.pop();
-                    // Base can skip captures. Keep the last expired checkpoint to replay to the floor.
-                    for (const commands of [checkpoints, alternateRuntime?.commands])
-                        if (commands?.has(expired)) for (const prior of commands.keys())
-                            if (prior.end < expired.end) commands.delete(prior);
                 }
                 position = history.length - 1;
             }

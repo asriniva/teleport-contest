@@ -1,5 +1,14 @@
 ## Active Phase II profile and validation
 
+### Release command checkpoints with their Undo boundaries
+
+The December 23 public result for 00b037fa fell to 90.51 from 92.51 at 823efb48 and 92.91 at 29cacae6. Base earned 24.71 (111/125), LiveSnap 20.49 (142/161), Undo 20.37 (40/64), and extensions 24.95 (58/62). The previous two Undo counts were 44 and 50, with 144 LiveSnap passes each. The aggregate results do not identify failing inputs or isolate performance. This change and the preceding seven commits are outside that grade. Local delta against 87baf07 is 705,869 weighted bytes, down 263 from 7188c9c2, for 39.0323 points. Full credit still requires cutting 443,725 bytes.
+
+* In phase2-adapter.mjs, forgetPoint deletes the boundary's native checkpoint from both the active and parked games on history expiration, prompt replacement or abandonment of Redo. This replaces scans of the command maps and drops an expired predecessor. Portable replay still retains the nearest earlier save. Losing the predecessor can require more replay if the oldest available command lacks a native checkpoint. The history limit, controls, save format and recorder are unchanged.
+* A temporary diagnostic compared 7188c9c2 and this adapter at history limits 1, 7 and 250 in Base and Quendor. The prior maps contained an expired boundary on 60 returns in each run and the new maps contained none. All 882 observed returns and 42 exports matched across redraw, cancellation, counted navigation and replacement. Both games also matched the parent across mixed input, storage and high-limit runs and completed 40 transitions with ten branches each.
+* The inherited contest-patched Darwin recorder f08b2abe3 (pristine reference 16ff591) matched 2,238 Base observations including 1,436 branch probes, with 56 fresh imports in the pet subset. Quendor was checked locally without a C comparison. The worked example, metadata inventory, command retry, extension relaunch, session, Undo, Undo options and LiveSnap checks passed. These tests cannot establish a public score recovery.
+* In separate temporary comparisons, 29cacae6 and 7188c9c2 agreed over 3,240 Base observations and 120 reloads. A rollback trial retaining the movement and Meta fixes passed its older Undo and LiveSnap suites but failed newer checks for dungeon state, disabled status timers, extension relaunch and command memory comparison. A sparse Base checkpoint trial gave inconsistent timing and no clear memory gain. Neither trial was adopted.
+
 ### Preserve Meta aliases after keyboard layout changes
 
 The public grade checked December 23 still covers 823efb48 at 92.51, down from 92.91 at 29cacae6. Undo fell from 50/64 to 44/64 and LiveSnap is 144/161. No public case identifies the cause. Local scoring against 87baf07 gives 706,132 weighted bytes (39.0286 points), down ten from 0a15f192 and still 443,988 above full credit.
