@@ -946,6 +946,11 @@ for (const [record, padding] of [[quendor,'\x12'], [baseRecord,'#foo\n']]) {
         restored(await navigate(session, '#redo\n#redo\n'), search);
         const wait = await session.step('.');
         const tip = await session.step('\x12');
+        for (const undo of ['3#undo\n', '#unx\bdo\n', '3#undo\n', '#unx\bdo\n']) {
+            restored(await navigate(session, undo), wait);
+            restored(await navigate(session, '#u\x1b\x1b'), wait);
+            restored(await navigate(session, '#rex\bdo\n'), tip);
+        }
         // Alternate counts with a shared prompt prefix and cancel between visits.
         for (const count of [99, 1, 2, 99, 1, 2]) {
             restored(await navigate(session, '#undo ' + count + '\n'), wait);

@@ -557,11 +557,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             count = 0; // Cancellation stays at this boundary while Redo is available.
         }
         navigation.delta = current().undoKey ? (action === 'undo' ? -count : count) : 0;
-        if (editorFrames) {
-            const text = keys.slice(current().end);
-            if (/^(?:(?:undo|redo)(?: +[0-9]+)?[\n\r]|[\n\r\x1b])$/i.test(text.slice(1)))
-                rememberEditor(text, navigation.delta);
-        }
+        // Cache the actual keystrokes only after the editor accepted navigation.
+        if (editorFrames) rememberEditor(keys.slice(current().end), navigation.delta);
         throw navigation;
     }
 

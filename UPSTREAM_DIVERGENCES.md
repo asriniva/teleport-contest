@@ -1,5 +1,13 @@
 ## Active Phase II profile and validation
 
+### Reuse prompt frames for edited Undo and Redo commands
+
+The Phase II board generated 2026-12-23 13:50 UTC grades f345bf3f at 84.9482, down from 84.9969 at 7617c4cd and 92.91 at 29cacae6. Undo passed 35/64 and LiveSnap 140/161. This revision is ungraded. Local delta against 87baf07 is 700,581 weighted bytes (39.10573 points), down 101 and still 438,437 above full credit.
+
+* Workspace phase2-adapter.mjs uses the history editor's accepted input in onHistoryCommand instead of checking the raw keystrokes against a second command grammar. This lets repeated count prefixes, corrected typos and cancellation with pending Redo reuse their original prompt frames. Existing frame checks, the 20-frame limit and the 32,768-character per-boundary budget remain. scripts/test-phase2-undo.mjs exercises repeated counted and corrected input, cancellation and module state. C, builds, dependencies, terminal settings, transport, shadow recording and save formats are unchanged.
+* Undo, Undo options, LiveSnap, command retry, ordinary handoffs, monster message cooldowns, extension map and relaunch passed along with metadata inventory and the worked example. Temporary Base and Quendor editor probes matched b84aa87e observation and save hashes including changed prefixes. Across the five repeated input groups, Base readKey calls fell from 1,638 to 163 and Quendor from 2,090 to 274. This measures repeated editor work only. It does not establish a private case fix or a timed workload improvement.
+* All 288 cancellation checks passed. Branching and reload traces matched b84aa87e across 32 recordings with 192 branch probes and 192 imports. Each pass matched 3,540 of 3,548 observations from the inherited contest-patched Darwin recorder f08b2abe3, distinct from pristine 16ff591. Eight version screens show the Linux profile /dev/urandom versus Darwin /dev/random.
+
 ### Reuse the Undo callback encoder for argument lists
 
 The Phase II board generated 2026-12-23 13:50 UTC grades f345bf3f at 84.9482, down from 84.9969 on 7617c4cd and 92.91 on 29cacae6. Undo is 35/64 and LiveSnap 140/161. The latest change is ungraded. Local delta against 87baf07 is 700,682 bytes (39.10432 points), down 73 and still 438,538 above full credit.
