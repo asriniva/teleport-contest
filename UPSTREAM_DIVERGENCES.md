@@ -1,5 +1,13 @@
 ## Active Phase II profile and validation
 
+### Reduce retained memory for sparse Undo writes
+
+The latest public result checked was still 00b037fa at 90.51 correctness, down from 92.51 for 823efb48. Undo passed 40/64 (formerly 44, earlier 50), LiveSnap 142/161 (formerly 144), Base 111/125 and extensions 58/62. These totals do not isolate performance losses or identify failing branches. A temporary comparison on parent 2c45d00f found identical observations and exported states with and without prompt prediction across 128 sequences including rejected input and Undo branches. The public regression remains unresolved.
+
+* Workspace js/nethack/command-checkpoint.js now bisects changed spans down to 512 bytes instead of 1,024. Unchanged spans still share storage. scripts/test-phase2-command-retry.mjs checks edge writes, page size, restoration in both directions and reuse at the smaller boundary. No history limit, public save format, C source, build flags, generated configuration, dependency, defaults, terminal capability, transport, shadow recording or emulation changes.
+* Temporary Node 25.6 comparisons with 130 warmup redraws and 250 alternating redraws and searches showed lower growth in heapUsed plus arrayBuffers after garbage collection. Base fell from 11,458–11,472 to 10,517–10,555 KiB and Quendor from 14,685–14,704 to 14,029–14,049 KiB. Four Base and ten Quendor runs matched parent observation and export digests through counted Undo, full Redo and a different branch. Extra page comparisons cost time. Isolated Quendor median checkpoint capture rose from 0.205–0.211 to 0.221–0.226 ms, while p95 fell from 0.350–0.472 to 0.312–0.323 ms. Whole-game results varied in both directions. Judge timing and score effects are unknown.
+* Full Undo, LiveSnap and command-retry suites, metadata inventory and worked example passed. The inherited contest-patched Darwin recorder (f08b2abe3, distinct from pristine 16ff591) matched for 8,107 observations across 36 runs including repeats. The 216 fresh imports, immediate exports and redraw/Undo checks matched the previous run. Local phase2/score-diff.mjs against 87baf07 measured 704,193 weighted bytes, two fewer than the parent, for 39.05549 points.
+
 ### Protect pristine engraving bytes after a LiveSnap read
 
 The public Phase II grade checked for 00b037fa was 90.51, down from 92.51 on 823efb48. Undo fell from 44 to 40 of 64 and LiveSnap from 144 to 142 of 161. Base passed 111 of 125 and extensions 58 of 62. The public totals do not identify failing inputs. This bug also reproduced on 823efb48 and 3e500e9a. The decline remains unexplained and the new grade is unknown.

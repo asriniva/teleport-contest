@@ -4,14 +4,14 @@ import { nativeStateFor } from './native/state-bridge.js';
 import { captureWishHistory } from './zap.js';
 import { captureMapDescriptions } from './map-descriptions.js';
 
-// Keep untouched spans together. Bisect changed spans at 1 KiB boundaries.
+// Keep untouched spans together. Bisect changed spans at 512-byte boundaries.
 function captureHeapRange(memory, start, end, previous) {
     const pages = [];
     function capture(page) {
         if (memory.matches(start,page)) pages.push(page);
-        else if (page.length <= 1024) pages.push(memory.HEAPU8.slice(start, start + page.length));
+        else if (page.length <= 512) pages.push(memory.HEAPU8.slice(start, start + page.length));
         else {
-            const mid = Math.ceil(page.length / 2048) * 1024;
+            const mid = Math.ceil(page.length / 1024) * 512;
             capture(page.subarray(0, mid));
             capture(page.subarray(mid));
             return;
