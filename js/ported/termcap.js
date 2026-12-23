@@ -1410,7 +1410,8 @@ export function term_end_raw_bold()
 
 export function term_end_color()
 {
-    if (!C.shadowColorsOnly) C.callLocal(xputs, C.nh_HE);
+    if (!C.shadowColorsOnly)
+    C.callLocal(xputs, C.nh_HE);
 
     C.callLocal(nomux_end_fg,);
     C.callLocal(nomux_end_attr,);

@@ -174,7 +174,9 @@ export async function runSegment(input, {
             if (keyIndex >= moves.length) throw exhausted;
             return recorderKey(moves.charCodeAt(keyIndex++));
         }, previous, preservePublishedSaveCursor);
-        const { baseline, name } = opened;
+        const { baseline, name
+            }
+        = opened;
         program = opened.program;
         try {
             const status = program.run(['-u', name], { programName: 'nethack' });

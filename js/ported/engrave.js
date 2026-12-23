@@ -638,7 +638,8 @@ export function doengrave_sfx_item_WAN(de)
     case C.WAN_CANCELLATION:
     case C.WAN_MAKE_INVISIBLE:
         if (de.oep && de.oep.engr_type != C.HEADSTONE) {
-            if (!C.Blind) {
+            if (!C.Blind)
+            {
                 C.pline_The("engraving on the %s vanishes!",
                           C.surface(C.u.ux, C.u.uy));
                 de.hero_told_it_vanished = true;
@@ -648,7 +649,8 @@ export function doengrave_sfx_item_WAN(de)
         break;
     case C.WAN_TELEPORTATION:
         if (de.oep && de.oep.engr_type != C.HEADSTONE) {
-            if (!C.Blind) {
+            if (!C.Blind)
+            {
                 C.pline_The("engraving on the %s vanishes!",
                           C.surface(C.u.ux, C.u.uy));
                 de.hero_told_it_vanished = true;
@@ -1569,7 +1571,8 @@ export function rest_engravings(nhfp)
         szeach = ep.engr_szeach;
         ep.nxt_engr = 0;
         if (tail) tail.nxt_engr = ep;
-        else C.head_engr = ep;
+        else
+        C.head_engr = ep;
         tail = ep;
         ep.engr_txt[C.actual_text] = C.engr_text_space(ep); /* Andreas Bormann */
         ep.engr_txt[C.remembered_text] = ep.engr_txt[C.actual_text] + szeach;

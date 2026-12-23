@@ -676,7 +676,8 @@ export function vision_recalc(control)
         start = C.min(C.gv.viz_rmin[row], next_rmin[row]);
         stop = C.max(C.gv.viz_rmax[row], next_rmax[row]);
         const angles = C.seenv_matrix[dy + 1];
-        for (col = start; col <= stop; ++col) {
+        for (col = start; col <= stop;
+        ++col) {
             const angle = 1 + Math.sign(col - ux);
             lev = C.levl[col][row];
             not_in_sight: {

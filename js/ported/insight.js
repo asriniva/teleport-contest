@@ -2410,7 +2410,8 @@ export function record_achievement(achidx)
     } else {
         const branch = achidx === C.ACH_SOKO && C.branchDisclosure?.()?.name;
         C.livelog_printf(C.achieve_msg[absidx].llflag, "%s",
-                       branch ? "entered " + branch : C.achieve_msg[absidx].msg);
+                       branch ? "entered " + branch :
+                       C.achieve_msg[absidx].msg);
     }
 }
 

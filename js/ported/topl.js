@@ -172,7 +172,8 @@ export function remember_topl()
     let idx = C.int(cw.maxrow);
     let len = C.uint(C.strlen(C.gt.toplines) + C.long(1));
 
-    if (cw.flags & C.WIN_LOCKHISTORY) return;
+    if (cw.flags & C.WIN_LOCKHISTORY)
+        return;
     // An empty pending line expires without taking a history slot.
     C.historyStorage?.commitLine(len > 1 ? idx : null, C.program_state.in_checkpoint);
     if (len === 1) return;
@@ -259,7 +260,8 @@ export function update_topl(bp)
     /* But messages like "You die..." deserve their own line */
     n0 = C.int(C.strlen(bp));
     if ((C.ttyDisplay.toplin == C.TOPLINE_NEED_MORE || skip)
-        && cw.cury == 0 && C.byte(C.gt.toplines).value
+        && cw.cury == 0
+        && C.byte(C.gt.toplines).value
         && n0 + C.int(C.strlen(C.gt.toplines)) + 3 < C.CO - 8 /* room for --More-- */
         && (notdied = C.int(C.strncmp(bp, "You die", 7))) != 0) {
         C.Strcat(C.gt.toplines, "  ");

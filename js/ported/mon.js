@@ -974,13 +974,15 @@ export function movemon_singlemon(mtmp)
         mtmp.movement = 0;
         return C.char(0);
     }
-    if (C.DEADMONSTER(mtmp)) {
+    if (C.DEADMONSTER(mtmp))
+    {
         mtmp.movement = 0;
         return C.char(0);
     }
 
     /* monster isn't on this map anymore */
-    if (C.mon_offmap(mtmp)) {
+    if (C.mon_offmap(mtmp))
+    {
         mtmp.movement = 0;
         return C.char(0);
     }
@@ -3669,7 +3671,8 @@ export function mnexto(mtmp, rlocflags)
     if (C.iflags.mon_telecontrol) {
         const savemm = C.coordLocal(mm);
 
-        if (!C.control_mon_tele(mtmp, mm, rlocflags, 0)) {
+        if (!C.control_mon_tele(mtmp, mm, rlocflags, 0))
+        {
             mm.x = savemm.x;
             mm.y = savemm.y;
         }

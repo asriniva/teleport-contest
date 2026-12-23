@@ -1557,7 +1557,8 @@ function term_end_raw_bold()
 function term_end_color()
 {
     
-    if (!C.shadowColorsOnly) xputs(C.nh_HE);
+    if (!C.shadowColorsOnly)
+    xputs(C.nh_HE);
                     
     nomux_end_fg();
     nomux_end_attr();
