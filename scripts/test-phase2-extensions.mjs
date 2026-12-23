@@ -28,6 +28,14 @@ import { argumentDepth, canReplayEffect, callbackArguments, callbackPlayback, cr
     }
     for (const bad of [{get spe(){throw Error('getter');}}, {set spe(v){}}, {spe:Symbol()}, {items:[,]}])
         assert.equal(key('createObject',[bad]),undefined);
+    // Reject non-data arguments without calling getters or a custom array method.
+    const altered = [1];
+    Object.defineProperty(altered, 'map', {get(){assert.fail('read array method');}});
+    assert.equal(key('hero',altered),undefined);
+    assert.equal(key('hero',Array(1)),undefined);
+    assert.equal(key('monster.create',[{inventory:[{id:'rock',spe:undefined}]}]),
+        '[{"inventory":[{"id":"rock","spe":undefined}]}]');
+    assert.equal(key('createObject',[{inventory:[{id:'rock'}]}]),undefined);
     const optional = createCallbackHistory(), event = {}, replay = callbackPlayback();
     const spec = {id:'rock',spe:undefined};
     optional.begin(event,{});

@@ -1,5 +1,13 @@
 ## Active Phase II profile and validation
 
+### Reuse the Undo callback encoder for argument lists
+
+The Phase II board generated 2026-12-23 13:50 UTC grades f345bf3f at 84.9482, down from 84.9969 on 7617c4cd and 92.91 on 29cacae6. Undo is 35/64 and LiveSnap 140/161. The latest change is ungraded. Local delta against 87baf07 is 700,682 bytes (39.10432 points), down 73 and still 438,538 above full credit.
+
+* Workspace js/nethack/extension-callback-history.js uses the existing plain-data encoder for the outer argument list, adding one nesting level for that list. Empty calls, validated builder operations and in-bounds coordinate pairs keep their original fast paths. The general path rejects sparse lists and extra array properties without calling a custom map method. Host rest arguments are ordinary arrays. scripts/test-phase2-extensions.mjs covers a throwing map getter, holes, the nesting limit and explicit undefined. No changes to C, build, dependencies, game rules, terminal settings or transport, shadow recording or save format.
+* Eleven suites passed covering extensions, relaunch, maps, objects, item and monster hooks, builders, command retry, Undo, Undo options and LiveSnap. Metadata inventory and the worked example passed. A temporary comparison matched 17,500 argument lists against 5eef205c. Base and Quendor each matched a prior 650-command branching trace. The inherited contest-patched Darwin C recorder at f08b2abe3, distinct from pristine 16ff591, supplied 24 ordinary travel recordings with 1,137 matching observations including animations and draw logs and 24 reloads.
+* Temporary shared linker descriptors and split callback routing were discarded. The split router had similar cumulative allocations in six-trip sampling and two concurrent Linux runs exceeded 60 seconds. No general speed or hosted improvement is established. For the final encoder alone, an isolated Linux ARM64 Node 25.6.0 pair with 768 MiB old space and a 1 GiB worker matched all 24 cumulative observation and save hashes after 250 redraws, Quendor trips, counted Undo, Redo and divergent branches. Control and candidate respectively used 38.38 and 37.33 seconds and peaked at 1,001 and 983 MiB. Both remain close to the memory limit.
+
 ### Restore terrain placement at the replacement branch endpoint
 
 The public Phase II board generated 2026-12-23 13:50 UTC grades f345bf3f at 84.9482, down from 84.9969 on 7617c4cd and 92.91 on 29cacae6. Undo fell from 36 to 35 of 64 and LiveSnap held at 140 of 161 while losing 0.125 points. The current patch has no public grade. Local delta against 87baf07 is 700,755 weighted bytes (39.1033 points), down 41 and still 438,611 above full credit.

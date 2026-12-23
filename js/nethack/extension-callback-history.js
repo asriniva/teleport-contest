@@ -61,8 +61,8 @@ export function callbackArguments(args, depth) {
         if (integer(x) && x >= 0 && x < 80 && integer(y) && y >= 0 && y < 21)
             return y * 80 + x;
     }
-    const parts = args.map(v => encode(v, depth));
-    if (!parts.includes(undefined)) return '[' + parts + ']';
+    // The outer list consumes one level before the method-specific depth.
+    return encode(args, depth + 1);
 }
 
 const copyTile = view => ({...view, flags:{...view.flags}});
