@@ -57,7 +57,7 @@ export function callbackArguments(args, depth) {
     // Builders have already validated and normalized their operations.
     if (depth === undefined) return JSON.stringify(args);
     if (args.length === 2) {
-        const x = args[0], y = args[1];
+        const [x, y] = args;
         if (integer(x) && x >= 0 && x < 80 && integer(y) && y >= 0 && y < 21)
             return y * 80 + x;
     }
@@ -65,6 +65,7 @@ export function callbackArguments(args, depth) {
     return encode(args, depth + 1);
 }
 
+const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
 const copyTile = view => ({...view, flags:{...view.flags}});
 
 // Hero fields are scalars except for the array of flat item views.
@@ -88,7 +89,6 @@ export function createCallbackHistory() {
         const {calls} = callback, n = calls.length;
         if (n < 16 || typeof key !== 'string') return n * 8;
         const scans = samples[key] ??= [];
-        const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
         nextScan: for (const {sample, variants} of scans) {
             if (same(calls, sample)) {
                 callback.calls = sample;
@@ -113,7 +113,9 @@ export function createCallbackHistory() {
                 }
                 else if (offset) changes.push(-i, offset);
                 else changes.push(i);
-                if (changes.length > n / 4) continue nextScan;
+                // Leave room for a second baseline when the scene changes.
+                // With multiple baselines, accept variants up to half a scan.
+                if (changes.length > n / (scans[1] ? 2 : 4)) continue nextScan;
             }
             callback.shared = sample;
             // Offsets are relative to this sample. Never share them across samples.
@@ -126,12 +128,11 @@ export function createCallbackHistory() {
             return changes.length * 8 + 48; // Include the reference in variants.
         }
         if (scans.unshift({sample:calls, variants:[]}) > 16) scans.pop();
-        return n * 8 + 80 + (scans.length === 1 ? 256 + 2 * key.length : 0);
+        return n * 8 + 80 + (scans[1] ? 0 : 256 + 2 * key.length);
     }
     function discard() {
         delete active?.callback;
-        active = undefined;
-        paused = false;
+        active = paused = undefined;
     }
     return {
         // Keep reusable map scans until the discarded charge exceeds free space.
@@ -158,8 +159,7 @@ export function createCallbackHistory() {
         end(entry) {
             if (active === entry && charge(shareScan(entry))) {
                 entry.callback.bytes = bytes;
-                active = undefined;
-                paused = false;
+                active = paused = undefined;
             }
         },
         pause() { paused = !!active; },

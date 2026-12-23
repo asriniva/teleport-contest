@@ -601,6 +601,36 @@ for (const repeated of [false, true]) {
     }
 }
 
+// Two listeners scan changing lighting over a full Undo window. With the
+// quarter-size cutoff, turn 129 exhausted the journal and forced native replay.
+// A permanent lighting change followed by sparse updates needs a second
+// baseline. A fixed half-size cutoff lost the callback at turn 318.
+for (const [period, last] of [[5,250],[53,600]]) {
+    const history = createCallbackHistory(), entries = [], replay = callbackPlayback();
+    function scan(turn, visit) {
+        let seed = turn;
+        for (const id of ['east','west']) for (let y = 0; y < 21; y++) for (let x = 1; x < 80; x++) {
+            const key = callbackArguments([x,y], 0);
+            if (key % period === 0) seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+            const fixed = period === 53 && key % 5 === 0;
+            visit(id, key, turn > 0 && (fixed || key % period === Math.floor(seed * period / 2 ** 32)));
+        }
+    }
+    for (let t = 0; t <= last; t++) {
+        const entry = {key:'event:end_turn'};
+        history.begin(entry, {t});
+        scan(t, (id, key, lit) => history.note(id, 'map.isLit', key, lit));
+        history.end(entry);
+        assert.ok(entry.callback, 'lost two-listener scan at turn ' + t);
+        entries.push(entry);
+    }
+    for (let t = last; t >= 0; t--) {
+        replay.start(entries[t]);
+        scan(t, (id, key, lit) => assert.equal(replay.consume(id, 'map.isLit', key), lit));
+        replay.finish();
+    }
+}
+
 // One changing query in each group of eleven leaves short aligned runs.
 // Check both sides of the journal's sample limit and replay older entries.
 {
