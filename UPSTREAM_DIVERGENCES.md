@@ -1,5 +1,19 @@
 ## Active Phase II profile and validation
 
+### Restore empty object and monster storage while loading each level
+
+The December 22 19:38 UTC leaderboard still grades 823efb48 at 92.51 with Undo 44/64 and LiveSnap 144/161, down from 92.91 with Undo 50/64 at 29cacae6. Private failure causes remain unknown. The local scorer against 87baf07 reports 706,687 weighted bytes (39.0210 points), down 157 from 31eddf63 and still 444,543 above full credit.
+
+* js/nethack/livesnap-import.js indexes the validated org.nethack.empty-entity-extras IDs once. js/nethack/livesnap-entities.js now reconstructs empty storage during the existing object and monster loops. Each inactive level retains only its own IDs in a separate queue record. Previously the importer rescanned every ID for every level. This changes native allocation order, which could affect untested address-sensitive behavior.
+* js/nethack/livesnap-export.js gathers those IDs from the active and inactive batches before sorting, accepting older native saves without the optional list. The wire format and #stats accounting are intended to stay the same. scripts/test-phase2-livesnap.mjs checks the list across a fresh two-level import, returns to the first level, checks Undo and Redo, and compares the memory statistics screen.
+* Workspace JavaScript only. No changes to launch defaults, dependencies, C sources or compiler flags, terminal capabilities, input or output transport, shadow recording or terminal emulation.
+
+On Darwin with Node 25.6, a synthetic nine-level save with 274 empty allocations took 277 entity membership checks plus index construction versus 2,466 prior owner lookups. The save and observation digests matched through Undo, Redo, travel and #stats. Sparse lists can involve more membership checks than before. This comparison measures work counts, not judge latency.
+
+Twenty special-level travel attempts (including an unrecognized destination) matched the inherited contest-patched Darwin C recorder f08b2abe3 (pristine reference 16ff591) over 1,906 observations with 139 fresh imports or 1,130 branch probes. Sixteen polymorph attempts (including two rejected forms) matched 2,025 observations with 112 fresh imports or 816 branch probes. Minetown and Juiblex statistics traces matched another 192 observations with 14 fresh imports including six #stats screens. Against the parent, storage matched over 1,542 inputs, 60 exports and final files in Base and Quendor. Quendor completed 40 transitions and ten branch cycles over 1,338 inputs. No Quendor C comparison. The worked example, metadata inventory, nested objects, session, command retry, Undo options and full Undo and LiveSnap suites passed.
+
+Before the edit, ten of twelve clock and seed probes matched after using the recorder's RERECORD_TZ fallback for the five fractional-hour offsets rejected by its recipe parser. At UTC seconds −1 and 0 the C recorder fell back to wall time, causing four mismatches each. The existing Phase II pinned-clock behavior remains as documented below. Expanding defaults and reversing JSON property order in the supplied examples did not reproduce the private grade loss.
+
 ### Reduce work when reconstructing extension calls after Undo
 
 The December 22 19:38 UTC public result still grades 823efb48 at 92.51, down from 92.91 at 29cacae6. Undo dropped from 50 to 44 of 64, and LiveSnap is 144 of 161. No individual failures are published. Local scoring against 87baf07 gives 706,844 weighted bytes (39.0188 points), down 114 from 3f0ea66b and still 444,700 over full credit.

@@ -18,14 +18,15 @@ import { readHistory,readPresentation } from './livesnap-presentation.js';
 const defaultRuleset={name:'NetHack',variant:'upstream',version:'5.0.0'};
 const partRef=(id,format)=>({partId:id,format:'nethack-livesnap-'+format+'-1'});
 
-function collectLevel(env, levelOnly, emptyEntityExtras = []) {
+function collectLevel(env, levelOnly) {
+    const emptyEntityExtras = [];
     const {dnum,dlevel}=env.globals.u.uz;
     const identity=levelAddress(env,dnum,dlevel), {levelId}=identity;
     const level=readCurrentLevel(env,env.livesnapRuleset??defaultRuleset,identity,levelOnly);
     const data=readEntities(env,levelId,{levelOnly,emptyEntityExtras,levelEntities:level.entities,levelOrdering:level.ordering});
     const queues=readQueues(env,level,data,levelOnly);
+    if(emptyEntityExtras.length)queues.emptyEntityExtras=emptyEntityExtras;
     if(levelOnly){
-        if(emptyEntityExtras.length)queues.emptyEntityExtras=emptyEntityExtras;
         queues.billObjects=data.globalOrdering.billObjects??[];
         queues.billRecords=data.globalEntities.objects??{};
     }
@@ -54,13 +55,12 @@ export function exportLivesnap(program,config,options) {
 }
 
 export function serializeLivesnap(program,config,{inputSequence=0,screen,share}={}) {
-    const emptyEntityExtras = [];
     const env=program.environment,G=env.globals, f=G.flags;
     const extensions={};
     function include(key,value) {
         if (value) extensions[key]=value;
     }
-    const {level,data,queues}=collectLevel(env,false,emptyEntityExtras),levelId=level.levelId, world=transferWorld(env,undefined,extensions);
+    const {level,data,queues}=collectLevel(env,false),levelId=level.levelId, world=transferWorld(env,undefined,extensions);
     const {ruleset}=level;
     const backing = env.readReflectionBacking?.();
     if (backing) (level.extensions??={})[snap.reflection] = backing;
@@ -132,13 +132,13 @@ export function serializeLivesnap(program,config,{inputSequence=0,screen,share}=
         .sort((a,b)=>a.identity.ledger-b.identity.ledger).map(p=>parts.get(p.levelId).queues)];
     collectTimers(global,batches);
     for(const batch of batches){
-        for(const id of batch.emptyEntityExtras??[])emptyEntityExtras.push(id);
         if(batch.billObjects?.length){
             Object.assign(entities.objects??={},batch.billRecords);
             (ordering.billObjects??=[]).push(...batch.billObjects);
         }
         if(batch.lights.length)(ordering.lightSources??=[]).push(...batch.lights);
     }
+    const emptyEntityExtras=batches.flatMap(batch=>batch.emptyEntityExtras??[]);
     include(snap.emptyExtras,emptyEntityExtras.length && {entities:emptyEntityExtras.sort()});
     include(snap.trapSetting,data.trapSetting);
     if (data.engravingStylus) commandContext.engraving.stylus = data.engravingStylus;

@@ -4063,6 +4063,23 @@ try {
             }
         }finally{await session.close();}
     }
+    // The hero carries one item away. The other item and a monster stay behind.
+    const {session}=await importLivesnap(record);
+    let resumed;
+    try {
+        await advance(session,'\x162\n.....');
+        const away=await session.exportLivesnap();
+        assert.equal(away.game.manifest.currentLevel,'level:2');
+        assert.deepEqual(away.game.parts.global.extensions[key].entities,[...entities].sort());
+        ({session:resumed}=await importLivesnap(away));
+        assert.deepEqual(await resumed.exportLivesnap(),away);
+        for(const k of '\x161\n   \x12\x1a#redo\n')
+            assert.deepEqual(await resumed.step(k),await session.step(k));
+        assert.equal((await resumed.exportLivesnap()).game.manifest.currentLevel,'level:1');
+        const stats=await advance(resumed,'#stats\n');
+        assert.deepEqual(stats,await advance(session,'#stats\n'));
+        assert.match(stats.screen.cells[0].map(c=>c.ch).join(''),/Current memory statistics/);
+    } finally {await resumed?.close();await session.close();}
     for(const id of ['object:0','monster:014','monster:46','monster:4294967296','object:999']){
         entities[0]=id;
         assert.throws(()=>validateLivesnap(record), /empty extra owner/);
