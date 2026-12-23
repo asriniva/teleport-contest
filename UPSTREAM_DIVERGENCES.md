@@ -1,5 +1,14 @@
 ## Active Phase II profile and validation
 
+### Retain more extension queries during Undo
+
+The public grade checked for 00b037fa remains 90.51, down from 92.51 on 823efb48. Undo passed 40/64 (previously 44 and earlier 50), LiveSnap 142/161 (previously 144), Base 111/125 and extensions 58/62. The public breakdown does not identify individual failures. Local phase2/score-diff.mjs against 87baf07 measures 704,230 weighted bytes, 69 fewer than 788f98f4, for 39.0550 points.
+
+* In this workspace js/nethack/extension-callback-history.js uses the unique numeric position y * 80 + x for exactly two integer arguments inside the 80 by 21 grid. The private log retains its existing owner, method, argument and result checks. Numeric keys fit in the call's existing slot, removing the shared string cache and the per-call string charge. Builders still serialize their normalized operations. Public module arguments and LiveSnap records, launch defaults, dependencies, build, C patches, terminal selection, transport, shadow recording and emulation are unchanged.
+* scripts/test-phase2-extensions.mjs now checks all 1,680 positions, bounds, nonnumeric values and arity, and retains twenty separate floor scans. A temporary Darwin Node 25.6 probe retained and replayed 33,180 queries (20 scans) versus 29,862 (18 scans) with the same 4 MiB journal budget. This measures journal accounting, not resident memory.
+* With 19 installed listeners scanning the floor each turn, three counted Undo, Redo and branch cycles produced identical observation and save digests and correct private counters. Tracking .nethackrc writes on distinct virtual filesystems counted five games on the parent and two here, avoiding three branch relaunches. The result repeated. With 20 simultaneous listeners the candidate exceeded the journal budget by 12,132 bytes, and both builds opened five games with identical digests. Native replay remains the fallback.
+* Base and Quendor matched parent gameplay digests on 250-move histories with 130 warmup redraws, 28 rounds each of eight redraws and eight searches, Undo, Redo and branching. Two isolated runs per build gave p95 Quendor Redo after eight searches of 13.81–13.88 ms on the parent and 13.31–14.25 ms here. This does not establish a general speedup. Extension, relaunch, map, object, command retry, Undo options, Undo, LiveSnap, metadata inventory and four worked segments passed. The private grade is unverified.
+
 ### Copy blank rows and resolve the active palette once per screen run
 
 The public grade checked for 00b037fa is still 90.51, down from 92.51 on 823efb48. Undo passed 40/64 (formerly 44 and earlier 50), LiveSnap 142/161 (formerly 144), Base 111/125 and extensions 58/62. The combined Undo result does not separate screen failures from performance losses. The local delta against 87baf07 is 704,299 weighted bytes, down 55 from 247ffbbe, for 39.0540 points.

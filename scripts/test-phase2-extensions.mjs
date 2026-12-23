@@ -6,7 +6,11 @@ import { argumentDepth, canReplayEffect, callbackArguments, callbackPlayback, cr
 
 {
     const key = (name, args) => callbackArguments(args, argumentDepth(name));
-    assert.equal(key('objects_at', [0,4]), '[0,4]');
+    // A square key must distinguish both axes, including zero, from every other argument list.
+    for (let y = 0; y < 21; y++) for (let x = 0; x < 80; x++)
+        assert.equal(key('objects_at', [x,y]), 80*y + x);
+    for (const args of [[80,0],[-1,1],[0,21],[0,-1],[0],[0,0,0],['0',0],[null,0]])
+        assert.equal(key('objects_at',args),JSON.stringify(args));
     assert.equal(key('unknown', [0,4]), undefined);
     assert.equal(key('objects_at', [-0,4]), undefined);
     assert.equal(key('objects_at', [0,NaN]), undefined);
@@ -91,18 +95,19 @@ import { argumentDepth, canReplayEffect, callbackArguments, callbackPlayback, cr
     history.note('fixture', 'hero', [], hero);
     history.end(entry);
     playback.start(entry);
-    const next = () => playback.consume('fixture', 'objects_at', '[17,4]');
+    const at = callbackArguments(square, 0);
+    const next = () => playback.consume('fixture', 'objects_at', at);
     next().push('changed');
     assert.deepEqual(next(), []);
     next()[0].contents.push(2);
     assert.deepEqual(next(), [{contents:[1]}]);
     assert.equal(next(), null);
     assert.equal(next(), undefined);
-    assert.deepEqual(playback.consume('constructor', 'objects_at', '[17,4]'), []);
+    assert.deepEqual(playback.consume('constructor', 'objects_at', at), []);
     assert.deepEqual(next(), []);
-    assert.deepEqual(playback.consume('fixture', 'monsterAt', '[17,4]'), {id: 7});
-    assert.deepEqual(playback.consume('fixture', 'map.getmap', '[17,4]'), {id: 7});
-    assert.deepEqual(playback.consume('fixture', 'map.getmap', '[17,4]'), {mapchr: '.'});
+    assert.deepEqual(playback.consume('fixture', 'monsterAt', at), {id: 7});
+    assert.deepEqual(playback.consume('fixture', 'map.getmap', at), {id: 7});
+    assert.deepEqual(playback.consume('fixture', 'map.getmap', at), {mapchr: '.'});
     const seen = playback.consume('fixture', 'hero', '');
     seen.x = 9;
     seen.inventory[0].called = null;
@@ -246,9 +251,10 @@ import { argumentDepth, canReplayEffect, callbackArguments, callbackPlayback, cr
 }
 
 {
-    // Many coordinates return the same floor contents. Keep their distinct arguments and owners.
+    // Retain twenty separately recorded floor scans in the 4 MiB callback journal.
+    // Most squares have the same answer. Each query still has a distinct owner and position.
     const history = createCallbackHistory(), playback = callbackPlayback();
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 20; i++) {
         const id = 'fixture' + i, entry = {key:'event:end_turn'};
         history.begin(entry, {});
         for (let x = 1; x < 80; x++) for (let y = 0; y < 21; y++)
@@ -257,7 +263,7 @@ import { argumentDepth, canReplayEffect, callbackArguments, callbackPlayback, cr
         assert.ok(entry.callback, 'lost floor scan for ' + id);
         playback.start(entry);
         for (let x = 1; x < 80; x++) for (let y = 0; y < 21; y++) {
-            const items = playback.consume(id, 'objects_at', JSON.stringify([x,y]));
+            const items = playback.consume(id, 'objects_at', callbackArguments([x,y],0));
             assert.deepEqual(items, x === 2 && y === i ? [{oid:i}] : []);
         }
         playback.finish();
@@ -274,7 +280,7 @@ import { argumentDepth, canReplayEffect, callbackArguments, callbackPlayback, cr
         history.note('fixture', 'objects_at', square, pile);
         history.end(entry);
         assert.ok(entry.callback);
-        entries.push([entry,JSON.stringify(square)]);
+        entries.push([entry,callbackArguments(square,0)]);
     }
     for (const [entry,key] of entries) {
         replay.start(entry);
@@ -317,7 +323,7 @@ for (const quantity of [undefined, -0, NaN, Infinity, -Infinity]) {
     for (const [turn, entry] of entries.entries()) {
         replay.start(entry);
         for (let y = 0; y < 21; y++) for (let x = 1; x < 80; x++) {
-            const view = replay.consume('fixture','map.getmap',JSON.stringify([x,y]));
+            const view = replay.consume('fixture','map.getmap',callbackArguments([x,y],0));
             assert.deepEqual(view,{...tile, roomno:(x + turn) % 5});
             view.roomno = -1;
             view.flags.open = true;
@@ -533,7 +539,7 @@ for (const repeated of [false, true]) {
     function visit(check) {
         for (const id of ['a','b','c','d'])
             for (let x = 1; x < 80; x++) for (let y = 0; y < 21; y++) {
-                const key = JSON.stringify([x,y]);
+                const key = callbackArguments([x,y],0);
                 check(id, 'map.isLit', key, x > y);
                 check(id, 'map.canSee', key, y === x, true);
                 check(id, 'monsterAt', key, null);
