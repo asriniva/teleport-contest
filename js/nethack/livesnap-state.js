@@ -236,7 +236,7 @@ export function writeRng(env, {core,display,boundaryReseeding}) {
 // separately handled value. Variants share only their common fields.
 export function schemaFields(name, fields, numbers = true) {
     const {properties, oneOf} = defs[name];
-    const names = fields.split(/\s+/), groups = {};
+    const names = fields.match(/\S+/g) ?? [], groups = {};
     let i = 0;
     for (const [key, spec] of Object.entries(properties ?? oneOf[0].properties)) {
         let mode;

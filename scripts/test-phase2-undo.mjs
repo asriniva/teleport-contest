@@ -1229,6 +1229,14 @@ for (const [keys,filters,active=true,ambiguous=false,coords=''] of [
     ['h_.\x1a#redo\n',hideAnswer+hideQuestion], ['l_.',hideAnswer+hideQuestion],
     ['_h._.\x1a#redo\n',hideAnswer+hideQuestion], ['_h._lh.',hideAnswer+hideQuestion],
     ['_hl.\x1a#redo\n',hideAnswer+hideQuestion], ['_h._l.',hideAnswer+hideQuestion,false],
+    // The hero label can continue after the name, or disappear when invisible.
+    ['\x17cursed scroll of punishment\nre \x12_hl.\x1a#redo\n',hideAnswer+hideQuestion],
+    ['#polyself\ngiant mimic\n   \x1b\x1b\x12#monster\n   \x1b\x1b\x12_hl.',hideAnswer+hideQuestion],
+    ['\x17potion of invisibility\nqe\x12_hl.',hideAnswer+hideQuestion],
+    ['\x17potion of invisibility\nqe\x12_h.',hideAnswer+hideQuestion,false],
+    ...[['map',' <2,5>'],['screen',' [07,02]'],['compass',' (2w)']]
+        .map(([mode,suffix])=>['\x17potion of invisibility\nqe\x12_hl.\x1a#redo\n',
+            hideAnswer+hideQuestion+'OPTIONS=whatis_coord:'+mode+'\n',true,false,suffix]),
     ['_h.\x1a#redo\n',hideAnswer+hideQuestion+'OPTIONS=whatis_coord:map\n',false,false,' <2,5>'],
     ...[['map',' <2,5>'],['screen',' [07,02]'],['compass',' (2w)'],['full compass',' (2west)']]
         .map(([mode,suffix])=>['_hl.\x1a#redo\n',hideAnswer+hideQuestion+'OPTIONS=whatis_coord:'+mode+'\n',true,false,suffix]),

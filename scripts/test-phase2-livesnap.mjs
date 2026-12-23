@@ -211,6 +211,12 @@ const base = await load('base.livesnap.json');
             ?doorOpenedThisMonsterTurn ?resumeWish`,
         mealContext: `usedTurns requiredTurns nutritionPerTurnCode ?couldChoke ?fullWarningGiven ?eating
             ?resetAtTurnEnd`,
+        tinContext: 'usedTurns requiredTurns',
+        spellbookContext: 'remainingDelay',
+        takeoffContext: '$remainingMask $currentMask remainingDelay ?cancelledPuttingOn',
+        engravingContext: 'nextCharacterIndex actionCount',
+        tributeContext: '?enabled ?bookStocked ?deathNoticed',
+        lifeListsContext: '$seenUpClose $photographed',
         diggingContext: `effort $lastDigMove ?down ?chewing ?warned ?quiet`,
         levelFlags: `fountainCount sinkCount temperature $stasisUntilMove ?hasShop ?hasVault ?hasZoo ?hasCourt
             ?hasMorgue ?hasBeehive ?hasBarracks ?hasTemple ?hasSwamp ?noTeleport ?hardFloor
