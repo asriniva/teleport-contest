@@ -1,5 +1,13 @@
 ## Active Phase II profile and validation
 
+### Bound the size of changed Undo spans
+
+The public table generated 2026-12-23 08:04 UTC still grades 7617c4cd at 84.9969 correctness, down from 90.5129 on 00b037fa and 92.91 on 29cacae6. Undo fell from 50/64 to 36/64 and LiveSnap from 144/161 to 140/161. No private failure has been isolated. The official local scorer against 87baf07 reports 701,580 weighted bytes, one fewer than bc19bc9f. That is 39.0918/50, still 439,436 bytes over full credit.
+
+* In this workspace js/nethack/command-checkpoint.js splits modified heap spans at 384-byte intervals, down from 512. This can copy fewer bytes for sparse changes at the cost of more comparisons and more references per history point. scripts/test-phase2-command-retry.mjs now measures the split from the start of the actual span after heap growth and verifies distinct pages on both sides. No changes to public save format, history limits, launch defaults, C, build flags, dependencies, generated data, terminal capabilities, input or output transport, shadow recording or emulation.
+* All 56 temporary recordings from the inherited contest-patched Darwin C recorder at f08b2abe3 (distinct from pristine 16ff591) matched across 6,065 observations and 216 reloads, including travel, container use and branching. The worked example, metadata inventory, command retry, ordinary handoffs, extension maps and extension relaunch passed. Undo, Undo options and LiveSnap passed.
+* On Darwin Node 25.6 with 768 MiB old space, two isolated runs per version and game filled history with 130 redraws then 250 alternating redraws and searches. Mean growth of heapUsed plus arrayBuffers after collection fell from 10,431 to 10,153 KiB in Base and from 13,951 to 13,843 KiB in Quendor. After filling history the probe alternated 24 counted Undo and Redo pairs, then rewound, replayed and branched. Observation and export digests matched the parent. Counted Undo p95 stayed below 1.8 ms. Forward play p95 averaged 3.28 to 3.25 ms in Base and 5.67 to 5.60 ms in Quendor. Some higher percentiles were slower. The 320-byte trial raised Quendor forward p95 from 5.59 to 5.69 ms and was dropped. Neither lower peak RSS nor improved judge performance is established.
+
 ### Restore travel after a longer hero description or invisible selection
 
 The public Phase II table generated 2026-12-23 08:04 UTC still grades 7617c4cd at 84.9969 correctness, down from 90.5129 on 00b037fa. Undo passed 36/64 and LiveSnap 140/161. No private failures have been tied to these routes. Against 87baf07 the local scorer measured 701,581 weighted bytes, down 156 from 44f2c142, for 39.0918/50.

@@ -838,10 +838,16 @@ const heap=env.memory, blockSize=65536, addr=heap.malloc(blockSize);
     const prior=heap.HEAPU8.slice(addr,end), undo=captureCommand(program);
     const arena=env.transport.commandLiteralArena();
     const base=addr<arena.base?0:arena.base+arena.capacity;
-    const edge=base+(Math.floor((addr-base)/512)+1)*512;
-    const page=()=>{
+    // Growth appends a span starting at the former heap end, which can be unaligned.
+    let start=base;
+    for(const span of heap.commandPages[base?'after':'before']){
+        if(start+span.length>addr) break;
+        start+=span.length;
+    }
+    const pageSize=384, edge=start+(Math.floor((addr-start)/pageSize)+1)*pageSize;
+    const page=(at=edge)=>{
         let end=base;
-        return heap.commandPages[base?'after':'before'].find(span=>(end+=span.length)>edge);
+        return heap.commandPages[base?'after':'before'].find(span=>(end+=span.length)>at);
     };
     const originalPage=page();
     for(const at of [addr,edge-1,edge,edge+1,end-1])heap.HEAPU8[at]^=255;
@@ -861,7 +867,9 @@ const heap=env.memory, blockSize=65536, addr=heap.malloc(blockSize);
     assert.ok(redo());
     const changedPage=page();
     assert.notEqual(originalPage,changedPage);
-    assert.ok(changedPage.length<=512);
+    assert.ok(changedPage.length<=pageSize);
+    assert.ok(page(edge-1).length<=pageSize);
+    assert.notEqual(page(edge-1),changedPage);
     for(const [restore,expected,saved] of [[undo,prior,originalPage],[redo,changed,changedPage],[undo,prior,originalPage]]){
         assert.ok(restore());
         assert.deepEqual(heap.HEAPU8.slice(addr,end),expected);
