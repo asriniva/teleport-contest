@@ -1,5 +1,13 @@
 ## Active Phase II profile and validation
 
+### Share budget checks between Undo prompts and portable saves
+
+The Phase II table generated 2026-12-23 13:50 UTC grades f345bf3f at 84.9482 correctness, below 84.9969 on 7617c4cd and 92.91 on 29cacae6. Undo passed 35/64 and LiveSnap 140/161. No public result for this change. The local Phase II scorer against 87baf07 reports 699,762 weighted bytes, down 72, or 39.1172/50. Full credit requires another 437,618 bytes of reduction.
+
+* Workspace phase2-adapter.mjs now charges shared documents and cached prompt screens once per identity with one budget helper. A snapshot's private size excludes the four characters per null placeholder. Cache checks stop after the first point over the limit. The two 12 Mi code-unit allowances and the 32,768-character editor limit are unchanged. A single replay point is checked after assembling its metadata. No change intended to eviction order, input handling or public records. These allowances estimate retained content and do not bound total process memory.
+* Temporary checks compared 900 document budget decisions with f0555064 and covered 72 editor threshold cases. Across Base and Quendor all 106 exports while rewinding six level transfers matched their parent JSON hashes. Ten travel rounds per game with Undo, Redo and a replayed branch passed. Neither test found identical documents missed by the existing lookup, so lookup stays unchanged.
+* Undo, Undo options, LiveSnap, extensions, monster message cooldowns, command retry, ordinary handoffs, extension map, extension relaunch, metadata and the worked example passed. Temporary checks matched earlier results for 650 mixed navigation commands per game. Counted Undo and Redo between commands reproduced direct play across 572 commands. Discarding detours before 568 commands also matched, omitting the conduct display and excluding conduct from periodic save comparisons. The 32 inherited contest-patched Darwin recorder traces at f08b2abe3, distinct from pristine 16ff591, matched the previous result through 192 detours. The eight version screens with different random device names remain among 3,548 observations.
+
 ### Store dense Undo scans as compact call indices
 
 The Phase II leaderboard generated 2026-12-23 13:50 UTC grades f345bf3f at 84.9482 correctness, below 84.9969 on 7617c4cd and 92.91 on 29cacae6. Undo passed 35/64 and LiveSnap 140/161. The private cases remain unknown. This revision has no public grade. The official local scorer against 87baf07 gives 699,834 weighted bytes, down 108 from b3a45446, for 39.11616 points. Another 437,690 bytes separate this from full delta credit.
