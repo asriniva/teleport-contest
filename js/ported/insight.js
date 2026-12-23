@@ -3113,7 +3113,6 @@ export function doborn()
 
     C.putstr(datawin, 0, "");
     C.Sprintf(buf, fmt, ndied, nborn, 32, "");
-    C.putstr(datawin, 0, buf);
 
     C.display_nhwindow(datawin, 0);
     C.destroy_nhwindow(datawin);
