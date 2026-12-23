@@ -2,16 +2,60 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { buildExtensionImports, createExtensionCatalogue } from '../js/nethack/extensions.js';
 import { installExtensions } from '../js/nethack/extension-state.js';
-import { argumentCheck, callbackArguments, callbackPlayback, createCallbackHistory } from '../js/nethack/extension-callback-history.js';
+import { argumentDepth, canReplayEffect, callbackArguments, callbackPlayback, createCallbackHistory } from '../js/nethack/extension-callback-history.js';
 
 {
-    const key = (name, args) => callbackArguments(args, argumentCheck(name));
+    const key = (name, args) => callbackArguments(args, argumentDepth(name));
     assert.equal(key('objects_at', [0,4]), '[0,4]');
     assert.equal(key('unknown', [0,4]), undefined);
     assert.equal(key('objects_at', [-0,4]), undefined);
     assert.equal(key('objects_at', [0,NaN]), undefined);
     assert.equal(key('monster.create', [{id:'cat', peaceful:true}]), '[{"id":"cat","peaceful":true}]');
     assert.equal(key('monster.create', [{id:'cat', x:-0}]), undefined);
+    // Optional positional arguments can be passed explicitly. Preserve their
+    // count and position, including optional fields inside a creation spec.
+    const variants = [[], [null], [undefined], ['undefined'], [undefined,null], [null,undefined]];
+    assert.equal(new Set(variants.map(args => key('hero',args))).size, variants.length);
+    const specs = [{id:'rock'}, ...[undefined,null,'undefined',0].map(spe=>({id:'rock',spe}))];
+    for (const method of ['createObject','monster.create']) {
+        const keys = specs.map(spec => key(method, [method === 'createObject' ? spec : {id:'cat',inventory:[spec]}]));
+        assert.ok(keys.every(k=>typeof k === 'string'));
+        assert.equal(new Set(keys).size, specs.length);
+    }
+    for (const bad of [{get spe(){throw Error('getter');}}, {set spe(v){}}, {spe:Symbol()}, {items:[,]}])
+        assert.equal(key('createObject',[bad]),undefined);
+    const optional = createCallbackHistory(), event = {}, replay = callbackPlayback();
+    const spec = {id:'rock',spe:undefined};
+    optional.begin(event,{});
+    optional.host('one','hero',[undefined],{x:4,inventory:[]});
+    optional.host('one','createObject',[spec,undefined,undefined],null);
+    optional.host('one','setLock',[7,'locked',undefined],true);
+    optional.end(event);
+    replay.start(event);
+    assert.equal(replay.consume('one','hero',key('hero',[undefined])).x,4);
+    assert.equal(replay.consume('one','createObject',key('createObject',[spec,undefined,undefined])),null);
+    assert.equal(replay.consume('one','setLock',key('setLock',[7,'locked',undefined])),true);
+    replay.finish();
+    replay.start(event);
+    assert.throws(() => replay.consume('one','hero',key('hero',[null])), /native replay/);
+    const plaque = {x:34, y:9, text:'silver marker', color:null, glyph:'!'};
+    const method = 'des.map_description';
+    assert.equal(key(method, [plaque]), JSON.stringify([plaque]));
+    assert.ok(canReplayEffect({name:'map_description'}));
+    assert.equal(canReplayEffect({name:'map_description', failed:true}), false);
+    assert.equal(canReplayEffect({name:'runtimeDes'}), false);
+    assert.notEqual(key(method,[{...plaque,glyph:undefined}]),key(method,[{...plaque,glyph:null}]));
+    for (const bad of [-0, NaN, 2n, new Date(0), [,], {get text(){ throw Error('unexpected read'); }}])
+        assert.equal(key(method, [{...plaque, text:bad}]), undefined);
+    const markers = createCallbackHistory(), mark = {}, player = callbackPlayback();
+    markers.begin(mark, {});
+    markers.host('one', method, [plaque], undefined);
+    markers.end(mark);
+    player.start(mark);
+    assert.equal(player.consume('one', method, key(method, [plaque])), undefined);
+    player.finish();
+    player.start(mark);
+    assert.throws(() => player.consume('one', method, key(method, [{...plaque,x:35}])), /native replay/);
     const history = createCallbackHistory(), entry = {};
     history.begin(entry, {});
     history.host('one', 'objects_at', [0,4], []);
@@ -425,6 +469,103 @@ for (const repeated of [false, true]) {
     replay(scan(3301), 3301);
 }
 
+// One changing square per row cycles through all 79 playable columns.
+// The 4 MiB history used to run out before the last turn.
+{
+    const history = createCallbackHistory(), entries = [];
+    function scan(turn) {
+        const entry = {key:'event:end_turn'};
+        history.begin(entry, {turn});
+        for (let i = 0; i < 1659; i++)
+            history.note('fixture', 'objects_at', String(i), (i + turn) % 79 ? [] : [1]);
+        history.end(entry);
+        assert.ok(entry.callback, 'lost rotating scan at turn ' + turn);
+        return entry;
+    }
+    for (let turn = 0; turn < 4000; turn++) entries.push(scan(turn));
+    assert.equal(entries[1].callback.calls, entries[80].callback.calls);
+    assert.notEqual(entries[1].callback.calls, entries[2].callback.calls);
+    for (const turn of [0, 1, 2, 79, 80, 3999]) {
+        const replay = callbackPlayback();
+        replay.start(entries[turn]);
+        for (let i = 0; i < 1659; i++)
+            assert.deepEqual(replay.consume('fixture', 'objects_at', String(i)), (i + turn) % 79 ? [] : [1]);
+        replay.finish();
+    }
+}
+
+// Four listeners query the same squares. Preserve the owner and async result.
+{
+    const history = createCallbackHistory(), replay = callbackPlayback();
+    const entry = {key:'event:end_turn'};
+    function visit(check) {
+        for (const id of ['a','b','c','d'])
+            for (let x = 1; x < 80; x++) for (let y = 0; y < 21; y++) {
+                const key = JSON.stringify([x,y]);
+                check(id, 'map.isLit', key, x > y);
+                check(id, 'map.canSee', key, y === x, true);
+                check(id, 'monsterAt', key, null);
+            }
+    }
+    history.begin(entry, {});
+    visit(history.note.bind(history));
+    history.end(entry);
+    assert.ok(entry.callback);
+    replay.start(entry);
+    const pending = [];
+    visit((id, method, key, expected, asyncResult) => {
+        const result = replay.consume(id, method, key);
+        if (asyncResult) pending.push(result.then(value => assert.equal(value, expected)));
+        else assert.equal(result, expected);
+    });
+    await Promise.all(pending);
+    replay.finish();
+}
+
+// One changing query in each group of eleven leaves short aligned runs.
+// Check both sides of the journal's sample limit and replay older entries.
+{
+    const history = createCallbackHistory(), replay = callbackPlayback(), entries = [];
+    function scan(turn, visit) {
+        let seed = turn;
+        for (let i = 0; i < 1659; i++) {
+            if (i % 11 === 0) seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+            visit(String(i), turn > 0 && i % 11 === Math.floor(11 * seed / 2 ** 32));
+        }
+    }
+    for (let turn = 0; turn < 1100; turn++) {
+        const entry = {key:'event:end_turn'};
+        history.begin(entry, {turn});
+        scan(turn, (key, lit) => history.note('fixture', 'map.isLit', key, lit));
+        history.end(entry);
+        assert.ok(entry.callback, 'lost lighting scan at turn ' + turn);
+        entries.push(entry);
+    }
+    for (const turn of [0, 1, 252, 1099]) {
+        replay.start(entries[turn]);
+        scan(turn, (key, lit) => assert.equal(replay.consume('fixture', 'map.isLit', key), lit));
+        replay.finish();
+    }
+}
+
+// Evicting a lookup candidate must not change old branches or their payloads.
+{
+    const history = createCallbackHistory(), entries = [];
+    for (let turn = 0; turn < 160; turn++) {
+        const entry = {key:'event:end_turn'};
+        history.begin(entry, {turn});
+        for (let i = 0; i < 40; i++) history.note('fixture', 'get', String(i), i === 20 ? turn : i);
+        history.end(entry);
+        entries.push(entry);
+    }
+    for (const turn of [1, 159, 2, 129]) {
+        const replay = callbackPlayback();
+        replay.start(entries[turn]);
+        for (let i = 0; i < 40; i++) replay.consume('fixture', 'get', String(i), i === 20 ? turn : i);
+        replay.finish();
+    }
+}
+
 const source = new URL('../phase2/extensions/quendor/', import.meta.url);
 const files = Object.fromEntries(readdirSync(source, { recursive: true })
     .filter(name => name === 'module.json' || name.endsWith('.mjs'))
@@ -604,6 +745,27 @@ assert.throws(()=>createExtensionCatalogue([{...simple,invalid:true}]),/expected
         assert.equal(catalog.installed.apis.get(simple.id).state.get('answer'),42);
     }
 }
+// A shared dependency runs once per game. Named and side-effect imports
+// must run in source order on the first native load and on every replay.
+{
+    const record = {id:'ordered',entry:'entry.mjs',files:{
+        'log.mjs': "export const events = ['log'];",
+        'first.mjs': "import {events} from './log.mjs'; events.push('first');",
+        'second.mjs': "import {events} from './log.mjs'; events.push('second'); export const list = events;",
+        'last.mjs': "import {events} from './log.mjs'; events.push('last');",
+        'entry.mjs': `import './first.mjs';
+            import {list as items} from './second.mjs';
+            import {} from './last.mjs';
+            import './first.mjs';
+            items.push('entry');
+            export const order = items;`
+    }};
+    for (let i=0;i<4;i++) {
+        const {order} = (await buildExtensionImports([record])).get(record.id);
+        assert.deepEqual(order,['log','first','second','last','entry']);
+        order.push('previous game');
+    }
+}
 // Only literal module requests are rewritten, even with comments or attributes.
 {
     const tree = source => ({id:'test',entry:'index.mjs',files:{
@@ -635,6 +797,27 @@ assert.throws(()=>createExtensionCatalogue([{...simple,invalid:true}]),/expected
 for(const request of ['node:fs','../escape.mjs','./absent.mjs']){
     const invalid={...simple,files:{...simple.files,'start.mjs':`import ${JSON.stringify(request)};`}};
     await assert.rejects(buildExtensionImports([invalid]),/relative|leaves module tree|missing import/);
+}
+
+// The saved state and the callback replay must both use JSON property names.
+{
+    const history = createCallbackHistory(), replay = callbackPlayback(), entry = {};
+    const id = 'numeric', namespaces = new Map([[id,{install(){}}]]);
+    const open = observer => installExtensions([{id}], namespaces, undefined, undefined, observer)
+        .apis.get(id).state;
+    const state = open(history.note.bind(history));
+    history.begin(entry,{});
+    state.set(17, [1]);
+    assert.deepEqual(state.get(17), [1]);
+    assert.equal(state.get(18), undefined);
+    history.end(entry);
+    assert.ok(entry.callback);
+    const restored = open(replay.consume.bind(replay));
+    replay.start(entry);
+    restored.set('17', [1]);
+    assert.deepEqual(restored.get('17'), [1]);
+    assert.equal(restored.get('18'), undefined);
+    replay.finish();
 }
 
 // A listener registered during play still belongs to its module's dispatch slot.

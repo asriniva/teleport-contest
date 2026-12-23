@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { CVFS } from '../js/c-runtime/vfs.js';
 import { createSession, importLivesnap } from '../phase2-adapter.mjs';
 
 const record = JSON.parse(fs.readFileSync('phase2/example/quendor.livesnap.json'));
@@ -32,6 +33,49 @@ for (const configured of ['quendor','none']) {
         assert.deepEqual(await copy.step('s'),await session.step('s'));
     } finally { await session.close(); await copy?.close(); }
 }
+// A callback using an explicit optional argument should rebuild its private
+// variables from the journal without restarting the native game on each fork.
+{
+    const save = structuredClone(record), module = save.config.jsModules[0];
+    save.config.configfile_path = '/nethack/.nethackrc';
+    const install = 'export function install(api) {';
+    module.files[module.entry] = module.files[module.entry].replace(install, install + `
+        let count = 0;
+        api.on('cmd_before', name => {
+            const {x,y} = api.hero(undefined);
+            api.state.set('probe', [++count,x,y,name]);
+        });`);
+    const change = CVFS.prototype._changed, games = new Set();
+    CVFS.prototype._changed = function (file) {
+        if (file.name === '.nethackrc') games.add(this);
+        return change.call(this, file);
+    };
+    let session;
+    try {
+        ({session} = await importLivesnap(save));
+        const count = async () => (await session.exportLivesnap()).game.parts.global
+            .extensions['ai.mazesofmenace.phase2.modules.v1'].moduleState.quendor.probe[0];
+        const play = async keys => {
+            let observation;
+            for (const key of keys) observation = await session.step(key);
+            return observation;
+        };
+        for (let i = 0; i < 3; i++) {
+            const prior = await play('s'), before = await count();
+            const tip = await play('\x12\x12\x12');
+            assert.deepEqual(await play('3\x1a'), {...prior, rng: [], animationFrames: []});
+            assert.deepEqual(await play('#redo 3\n'), {...tip, rng: [], animationFrames: []});
+            const branch = await play('3\x1as');
+            assert.equal(await count(), before + 1);
+            assert.deepEqual(await play('#redo\n'), {...branch, rng: [], animationFrames: []});
+        }
+        assert.equal(games.size, 1, 'replaying optional callback arguments relaunched the game');
+    } finally {
+        CVFS.prototype._changed = change;
+        await session?.close();
+    }
+}
+
 mod.files[mod.entry] = mod.files[mod.entry].replace('export function install(api) {', `export function install(api) {
     let climbs = 0, arrivals = 0;
     const { hero, yn, createObject } = api;
