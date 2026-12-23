@@ -493,8 +493,10 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             extensionCalls.pop();
         branchStart = null;
         const reusable = !rebuildSave && !rebuildingScope && !moduleScope.dynamicRegistration;
+        // The last native checkpoint can precede the tip. If it is ahead of the
+        // rewind target, Redo can restore it and replay the remaining callbacks.
         const keepTip = reusable && knownSelection && origin === history.at(-1)
-            && retry?.extensionIndex === extensionCalls.length && retry === checkpoints.get(origin);
+            && retry?.offset > point.end && extensionIndex === extensionCalls.length;
         retry = checkedRead = undefined;
         const alternate = alternateRuntime;
         const resumeModule = reusable && alternate?.scope === moduleScope
@@ -528,7 +530,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             break;
         }
         if (!checkedRead && (switchRuntime || !parked)) {
-            // Keep the native tip when Redo would otherwise have to replay a level crossing.
+            // Keep the newer game when Redo would otherwise replay a level crossing.
             const tip = keepTip && longReplay(point.end, origin.end, extensionCalls);
             if (switchRuntime) alternateRuntime = undefined;
             else if (tip || !knownSelection) {

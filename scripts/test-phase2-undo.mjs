@@ -2210,8 +2210,8 @@ for (const record of [baseRecord, quendor]) {
 
 // A prompt on the old level and a count on the new one need both native
 // games. The abandoned arrival must not change the next move or its save.
-{
-    const config = {...quendor.config, historyLimit:1};
+for (const historyLimit of [1, 2]) {
+    const config = {...quendor.config, historyLimit};
     const {session} = await importLivesnap(quendor,config);
     const {session:direct} = await importLivesnap(quendor,config);
     try {
@@ -2220,10 +2220,18 @@ for (const record of [baseRecord, quendor]) {
         let arrival = await navigate(session,'\x162\n');
         while (arrival.phase === 'prompt') arrival = await session.step(' ');
         assert.equal(arrival.phase,'command');
+        const tip = historyLimit === 2 ? await session.step('s') : arrival;
+        if (historyLimit === 2) restored(await session.step(ctrlZ),arrival);
         restored(await session.step(ctrlZ),before);
         restored(await navigate(session,'#\x1b'),before);
-        restored(await navigate(session,'#redo\n'),arrival);
-        restored(await navigate(session,'1'+ctrlZ),before);
+        restored(await navigate(session,'#redo '+historyLimit+'\n'),tip);
+        restored(await navigate(session,historyLimit+ctrlZ),before);
+        if (historyLimit === 2) {
+            restored(await navigate(session,'#redo\n'),arrival);
+            restored(await navigate(session,'#\x1b'),arrival);
+            restored(await navigate(session,'#redo\n'),tip);
+            restored(await navigate(session,'2'+ctrlZ),before);
+        }
         const branch = await session.step('.');
         assert.deepEqual(branch,await direct.step('.'));
         restored(await navigate(session,'#redo\n'),branch);
