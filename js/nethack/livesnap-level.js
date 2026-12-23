@@ -1,7 +1,7 @@
 import { readMapDescriptions } from './map-descriptions.js';
 import { readBubbles } from './livesnap-bubbles.js';
 import { rect, readRegions } from './livesnap-regions.js';
-import { sameJson, roomIndex, refId, transferList, writeCString, snap, engravingTypes, defs, recordFields, scalars, coord, invalid, portableText, textSpelling, encodeNativeText, enums, enumIndex, enumKey, transferLevel, nativeLevel } from './livesnap-state.js';
+import { sameJson, roomIndex, refId, transferList, writeCString, snap, engravingTypes, defs, scalars, coord, invalid, portableText, textSpelling, encodeNativeText, enums, enumIndex, enumKey, transferLevel, nativeLevel } from './livesnap-state.js';
 import { glyphRecord, glyphNumber } from './livesnap-glyph.js';
 
 const engravingFieldsByLine = [
@@ -194,17 +194,54 @@ export function transferMap(env,map) {
     return wire;
 }
 
-const levelFields=recordFields('levelFlags', `nfountains nsinks temperature stasis_until
-    has_shop has_vault has_zoo has_court has_morgue has_beehive
-    has_barracks has_temple has_swamp noteleport hardfloor nommap
-    hero_memory shortsighted graveyard sokoban_rules is_maze_lev is_cavernous_lev
-    arboreal has_town wizard_bones corrmaze rndmongen deathdrops
-    noautosearch fumaroles stormy`);
+const levelFields=`fountainCount:nfountains
+    sinkCount:nsinks
+    temperature:temperature
+    stasisUntilMove:$stasis_until
+    hasShop:?has_shop
+    hasVault:?has_vault
+    hasZoo:?has_zoo
+    hasCourt:?has_court
+    hasMorgue:?has_morgue
+    hasBeehive:?has_beehive
+    hasBarracks:?has_barracks
+    hasTemple:?has_temple
+    hasSwamp:?has_swamp
+    noTeleport:?noteleport
+    hardFloor:?hardfloor
+    noMagicMapping:?nommap
+    heroMemory:?hero_memory
+    shortSightedMonsters:?shortsighted
+    graveyard:?graveyard
+    sokobanRules:?sokoban_rules
+    maze:?is_maze_lev
+    cavernous:?is_cavernous_lev
+    arboreal:?arboreal
+    hasTown:?has_town
+    wizardBones:?wizard_bones
+    corridorMaze:?corrmaze
+    randomMonsterGeneration:?rndmongen
+    deathDrops:?deathdrops
+    noAutoSearch:?noautosearch
+    fumaroles:?fumaroles
+    stormy:?stormy`;
 export const destinationTraps=['level teleporter','magic portal','trap door','hole'];
 const trapFields='type:ttyp:trap seen:?tseen triggeredOnce:?once madeByHero:?madeby_u';
-const engravingFields=recordFields('engraving', `engr_time guardobjects nowipeout eread erevealed`);
+const engravingFields=`completionMove:$engr_time
+    guardsObjects:?guardobjects
+    wipeproof:?nowipeout
+    read:?eread
+    revealed:?erevealed`;
 const stairFields='?up ladder:?isladder traversedByHero:?u_traversed';
-const roomFields=recordFields('room', `rlit needfill needjoining fdoor doorct irregular roomnoidx`) + ' type:rtype:roomType originalType:orig_rtype:roomType';
+const roomFields=`lit:?rlit
+    needsFilling:?needfill
+    needsJoining:?needjoining
+    firstDoorIndex:fdoor
+    doorCount:doorct
+    irregular:?irregular
+    roomNumberIndex:roomnoidx
+    type:rtype:roomType
+    originalType:orig_rtype:roomType`;
 
 export function* levelDoors(env,doors) {
     const {svd,gd}=env.globals, size=env.ctypes.size('coord');

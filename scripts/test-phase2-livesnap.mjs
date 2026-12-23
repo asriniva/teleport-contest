@@ -4,7 +4,32 @@ import { validateLivesnap } from '../js/nethack/livesnap-import.js';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { transferSpells } from '../js/nethack/livesnap-hero.js';
-import { defs, flagFields, schemaFields, scalarFields, scalars } from '../js/nethack/livesnap-state.js';
+import { defs, scalarFields, scalars } from '../js/nethack/livesnap-state.js';
+
+// Native names follow the pinned v1 property order. A dash reserves a
+// separately handled value. Variants share only their common fields.
+function schemaFields(name, fields, numbers = true) {
+    const {properties, oneOf} = defs[name];
+    const names = fields.match(/\S+/g) ?? [], groups = {};
+    let i = 0;
+    for (const [key, spec] of Object.entries(properties ?? oneOf[0].properties)) {
+        let mode;
+        if (spec.type === 'boolean') mode = spec.default ? '!' : '?';
+        else if (numbers && spec.type === 'integer') mode = '';
+        else if (numbers && spec.$ref === '#/$defs/int64') mode = '$';
+        else continue;
+        if (oneOf && !oneOf.every(row => Object.hasOwn(row.properties,key))) continue;
+        const native = names[i++];
+        if (!native || native === '-') continue;
+        const [field, owner = 'main'] = native.split('.').reverse();
+        (groups[owner] ??= []).push(key + ':' + mode + field);
+    }
+    if (i !== names.length) throw Error('Review fields for ' + name);
+    for (const owner in groups) groups[owner] = groups[owner].join(' ');
+    return groups;
+}
+const flagFields = (name, fields) => schemaFields(name, fields, false);
+const recordFields = (name, fields) => schemaFields(name, fields).main;
 import { glyphRecord, glyphNumber } from '../js/nethack/livesnap-glyph.js';
 import layouts from '../js/wasm/tu-layouts.json' with { type: 'json' };
 import { createSession, importLivesnap } from '../phase2-adapter.mjs';

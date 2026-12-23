@@ -1,5 +1,13 @@
 ## Active Phase II profile and validation
 
+### Spell out LiveSnap wire-to-native field mappings
+
+No public grade exists for this revision. Accept/reject decisions and wire output are unchanged.
+
+* Workspace js/nethack/livesnap-context.js, -entities.js, -hero.js, -level.js, -options.js, -presentation.js and -world.js now write every scalar mapping as explicit `wireKey:nativeField` pairs (for example `hitPoints:mhp`, `corridorTurnBias:last_str_turn`). Previously they listed only native names, which were paired at load time with the pinned schema's property order. The `?`, `!` and `$` markers and enum groups are those the schema order produced. js/nethack/livesnap-state.js no longer exports `schemaFields`, `recordFields` or `flagFields`. scripts/test-phase2-livesnap.mjs keeps its own copy of `schemaFields` for its schema-order checks.
+* Reason: with comments stripped, the positional lists did not show which portable field each native field fills.
+* Verification: all 62 distinct mappings produced by `schemaFields` on the parent revision appear verbatim (whitespace-normalized) in the new literals; four also carry the extra pairs previously appended by string concatenation. The worked example, test-phase2-livesnap, -livesnap-command-bindings, -livesnap-locks, -livesnap-menu-options, -livesnap-symbol-options, -command-retry, -undo-options, -extension-relaunch, -ordinary-handoffs and -endgame-stash passed.
+
 ### Name extension host constants, listener rules and permutation phases
 
 Workspace-only readability refactor of the Phase II extension host. It makes no intended behavior change and no C, Lua, dependency, build, default, terminal, RNG or wire-format change. The Extension component was 58/62 on f345bf3f, the same fraction to 16 digits (0.9979750398349521) as vtjeng and jon-bell, so the remaining four cases appear to be a shared ceiling. This change does not target them. Local scoring adds about 9.2 KB of normalized bytes to these seven files, from 79,326 to 88,493.
