@@ -12,25 +12,22 @@ export function canReplayEffect(op) {
     return !op.failed && (replayable.has(op.name) || replayable.has('map.' + op.name));
 }
 
-// State is already JSON and getmap builds records from native integers,
-// strings and booleans. Distinguish literal strings from serialized objects.
-function jsonKey(value) {
-    return typeof value === 'string' ? ':' + value : value && typeof value === 'object' ? JSON.stringify(value) : value;
-}
-
 const squareQueries = ['objects_at', 'monsterAt', 'map.isLit', 'map.canSee'];
 const queries = new Set([...squareQueries, 'hero', 'moves', 'monsters', 'monster.current',
     'monster.inventory', 'map.getmap', 'rn2', 'displayRn2', 'markPrize', ...recordedAsyncActions]);
 
 const integer = n => Number.isSafeInteger(n) && !Object.is(n, -0);
 
-const scalar = v => v === null || typeof v === 'string' || typeof v === 'boolean' || integer(v);
+// Preserve simple results directly. JSON quotes distinguish strings from
+// serialized records and arrays when comparing saved module state.
+const scalar = v => v == null || typeof v === 'boolean' || integer(v);
+const jsonKey = value => scalar(value) ? value : JSON.stringify(value);
 
 // Encode only plain data. Bare undefined cannot collide with a quoted
 // string or with a missing field. Never invoke accessors to form a key.
 function encode(value, depth) {
     if (value === undefined) return 'undefined';
-    if (scalar(value)) return JSON.stringify(value);
+    if (scalar(value) || typeof value === 'string') return JSON.stringify(value);
     if (!depth || typeof value !== 'object') return;
     const array = Array.isArray(value);
     if (Object.getPrototypeOf(value) !== (array ? Array.prototype : Object.prototype)) return;
@@ -174,16 +171,16 @@ export function createCallbackHistory() {
                 // Native map views have scalar fields and one flat flag record.
                 const tile = method === 'map.getmap' && value?.flags;
                 const scan = tile || squareQueries.includes(method);
-                let text, inventory;
+                let text = value, inventory;
                 // Floor scans usually return an empty array. Its wire form is constant.
                 if (tile || method === 'get' || method === 'set') text = jsonKey(value);
                 else if (method === 'hero') {
                     inventory = JSON.stringify(value.inventory);
                     text = JSON.stringify({...value, inventory:null});
                 } else if (Array.isArray(value) && !value.length) text = '[]';
-                else if (value !== undefined) {
+                else if (!scalar(value)) {
                     // For other host results, abort recording if JSON would change a field.
-                    text = JSON.stringify(value, scalar(value) ? null : (name, field) => {
+                    text = JSON.stringify(value, (name, field) => {
                         if (field === undefined || typeof field === 'number'
                             && (!Number.isFinite(field) || Object.is(field, -0))) throw new TypeError();
                         return field;
@@ -241,7 +238,8 @@ export function callbackPlayback() {
                 if (jsonKey(value) !== text) unsupported();
                 return;
             }
-            const result = text === '[]' ? [] : text && JSON.parse(text);
+            // Strings and records carry JSON. Boolean, integer and null results replay directly.
+            const result = typeof text !== 'string' ? text : text === '[]' ? [] : JSON.parse(text);
             return call.promised ? Promise.resolve(result) : result;
         },
         finish() { if (invalid || cursor !== calls.length) unsupported(); }

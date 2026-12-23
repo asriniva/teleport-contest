@@ -1,5 +1,13 @@
 ## Active Phase II profile and validation
 
+### Keep scalar callback answers in the Undo journal
+
+The December 22 19:38 UTC public result still covers 823efb48. Correctness fell from 92.91 at 29cacae6 to 92.51. Undo fell from 50/64 to 44/64 and LiveSnap is 144/161. The private failures remain unidentified. Against 87baf07 the local contest scorer gives 706,142 weighted bytes (39.0285 points), down 64 from 403d74a5 and 443,998 over full credit.
+
+* js/nethack/extension-callback-history.js retains safe integer, boolean, null and undefined answers directly during private callback reconstruction. It uses JSON quoting to distinguish strings from arrays and records in state comparisons. The argument encoder still distinguishes omitted arguments from explicit undefined. scripts/test-phase2-extensions.mjs checks exact playback types across repeated calls. This changes the internal history charge and when a session falls back to native replay. It does not change the LiveSnap format.
+* A synthetic scan of the 1,659 playable squares with three queries per square charged 695,688 bytes instead of 739,396. Six distinct module scans fit the existing 4 MiB budget, previously five. Replaying a single scan 500 times took about 37 ms of thread CPU instead of 105 ms in the local probe. Quendor gameplay timings were mixed, with identical observation and final save hashes. These are local measurements only.
+* In Base and Quendor, all 290 pre-edit snapshots over two 144-move trips matched and both sessions returned the expected screens and saves on alternating rewinds and advances. The seven-move history checks matched across 3,906 inputs and 150 saves. High-limit comparisons matched 727 digests and storage checks matched over 1,542 inputs, 60 exports and final files. Quendor completed 40 transitions with ten branches. The inherited contest-patched Darwin C recorder f08b2abe3 (pristine reference 16ff591) matched on 2,238 Base observations with 1,436 branch checks, including a pet subset also compared over 56 fresh imports. No Quendor C comparison. The worked example, runtime metadata, extension, relaunch, map, monster hook, Undo, Undo options and LiveSnap checks passed.
+
 ### Preserve extension movement during command replay
 
 The December 22 19:38 UTC public grade for 823efb48 is 92.51, down from 92.91 at 29cacae6. Undo fell from 50/64 to 44/64. LiveSnap is 144/161. The board gives no case details. This local fix has no confirmed effect on that decline. Against 87baf07 the contest scorer reports 706,206 weighted bytes (39.0276 points), down 481 from 6df6564a and still 444,062 over full credit.

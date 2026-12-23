@@ -138,6 +138,15 @@ import { argumentDepth, canReplayEffect, callbackArguments, callbackPlayback, cr
     const history = createCallbackHistory();
     // Scalar states and strings containing JSON must never share a replay entry.
     const values = [undefined, null, 'null', false, 'false', 0, '0', [], '[]', {}, '{}', ':{}', [1], '[1]'];
+    const entry = {}, historyKeys = ['monsterAt','map.isLit','moves','yn'];
+    history.begin(entry, {});
+    for (const name of historyKeys) for (const value of values) history.note('fixture', name, [], value);
+    history.end(entry);
+    const playback = callbackPlayback();
+    playback.start(entry);
+    for (const name of historyKeys) for (const value of values)
+        assert.deepEqual(playback.consume('fixture',name,''),value);
+    playback.finish();
     for (const method of ['get', 'set']) {
         const entry = {};
         history.begin(entry, {});
