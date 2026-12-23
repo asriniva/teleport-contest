@@ -4,7 +4,7 @@ import { validateLivesnap } from '../js/nethack/livesnap-import.js';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { transferSpells } from '../js/nethack/livesnap-hero.js';
-import { scalars } from '../js/nethack/livesnap-state.js';
+import { defs, scalars } from '../js/nethack/livesnap-state.js';
 import { glyphRecord, glyphNumber } from '../js/nethack/livesnap-glyph.js';
 import layouts from '../js/wasm/tu-layouts.json' with { type: 'json' };
 import { createSession, importLivesnap } from '../phase2-adapter.mjs';
@@ -2030,6 +2030,20 @@ for (const [configured, saved, shown] of [
     }
 }
 {
+    // The level schema must reject malformed columns before a private replay can cache it.
+    const {levelDocument}=documentChecks(base.game.parts.global);
+    const level=structuredClone(base.game.parts['level:1']);
+    for(const [group,def] of [['columns',defs.mapColumns],['memory',defs.cellMemoryColumns]]) {
+        for(const [key,spec] of Object.entries(def.properties)) {
+            const values=Array(1680).fill(spec['x-livesnap-columnDefault']);
+            const doc={...level,map:{...level.map,[group]:{[key]:values}}};
+            assert.ok(levelDocument(doc),key);
+            values.pop();
+            assert.throws(()=>levelDocument(doc),/level column length/,key);
+            values.length=1681;
+            assert.throws(()=>levelDocument(doc),/level column length/,key);
+        }
+    }
     const columns=base.game.parts['level:1'].map.columns;
     for (const [key, values] of [['rememberedGlyph', []], ['lastSeenTerrain', Array(1681).fill('stone')]]) {
         const record = structuredClone(base);

@@ -84,8 +84,6 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
         check(level.levelId === levelId && level.identity?.levelId === levelId &&
             sameJson(roomOrder,level.roomOrder ?? []),
             'level identity or room order ' + levelId);
-        for (const column of [...Object.values(level.map.columns), ...Object.values(level.map.memory)])
-            check(column.length === 1680, 'level column length');
         return level;
     });
     check(global.partId !== currentLevel && seen.has(currentLevel), 'missing current level');

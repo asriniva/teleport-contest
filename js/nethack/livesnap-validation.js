@@ -213,7 +213,10 @@ function compile(additions = {}) {
         if(type==='integer')tests.push(v=>range(v,minimum,maximum));
         else if(type==='array'){
             const item=validator(node.items), unique=node.uniqueItems && uniqueItems(node.items);
-            tests.push(v=>Array.isArray(v) && v.length>=(node.minItems??0) && v.length<=(node.maxItems??Infinity) &&
+            // All v1 map and cell-memory columns cover the entire 80 by 21 grid.
+            const column=own(node,'x-livesnap-columnDefault');
+            tests.push(v=>Array.isArray(v) && (column ? v.length===1680 || invalid('level column length')
+                : range(v.length,node.minItems??0,node.maxItems??Infinity)) &&
                 Object.keys(v).length===v.length && validArrayItems(v,item) && (!unique || unique(v)));
         }else if(type)tests.push(primitives[type]);
         if(node.enum || own(node,'const')){
