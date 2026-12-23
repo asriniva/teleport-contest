@@ -1,7 +1,7 @@
 import { readMapDescriptions } from './map-descriptions.js';
 import { readBubbles } from './livesnap-bubbles.js';
 import { rect, readRegions } from './livesnap-regions.js';
-import { roomIndex, refId, transferList, writeCString, snap, engravingTypes, defs, recordFields, scalars, coord, invalid, portableText, textSpelling, encodeNativeText, enums, enumIndex, enumKey, transferLevel, nativeLevel } from './livesnap-state.js';
+import { sameJson, roomIndex, refId, transferList, writeCString, snap, engravingTypes, defs, recordFields, scalars, coord, invalid, portableText, textSpelling, encodeNativeText, enums, enumIndex, enumKey, transferLevel, nativeLevel } from './livesnap-state.js';
 import { glyphRecord, glyphNumber } from './livesnap-glyph.js';
 
 const engravingFieldsByLine = [
@@ -133,13 +133,18 @@ export function transferMap(env,map) {
     const {columns,memory}=wire;
     const keys=map&&Object.keys(columns).filter(key=>terrainFields.has(key));
     const dig=['digDownAllowed','arborealSecretDoor'];
-    let i=0;
+    let i=0,tile;
+    function field(key,name,zero=false){
+        if(map)tile[name]=+val(key,zero);
+        else column(key,zero===false?!!tile[name]:tile[name],zero);
+    }
     const val=(key,zero)=>columns[key]?.[i]??zero;
     function column(key,value,zero=false,group=columns){
         if(value!==zero)(group[key]??=new Array(count).fill(zero))[i]=value;
     }
     for(let y=0;y<height;y++)for(let x=0;x<width;x++,i++){
-        const tile=tiles[x][y],typ=map?enumIndex('terrain',val('terrain','stone')):tile.typ;
+        tile=tiles[x][y];
+        const typ=map?enumIndex('terrain',val('terrain','stone')):tile.typ;
         const secret=+(typ===14);
         const special=typ===28?'fountainBlessed':typ===31?'graveDisturbed':null;
         const {oriented}=formats[typ];
@@ -148,9 +153,13 @@ export function transferMap(env,map) {
             if(special)column(special,!!tile.horizontal);
             else if(oriented||tile.horizontal)column('orientation',tile.horizontal?'horizontal':'vertical',null);
             readTerrainFlags(typ,tile.flags,column);
-            column(dig[secret],!!tile.candig);
-            column('lit',!!tile.lit);column('wasLit',!!tile.waslit);
-            column('seenDirections',tile.seenv,0);column('roomEdge',!!tile.edge);
+        }
+        field(dig[secret],'candig');
+        field('lit','lit');
+        field('wasLit','waslit');
+        field('seenDirections','seenv',0);
+        field('roomEdge','edge');
+        if(!map){
             const room=tile.roomno;
             if(room>=3)column('room','room:'+(room-3),null);
             else if(room)column('roomMembershipSearch',enumKey('roomMembershipSearch',room),null);
@@ -166,20 +175,18 @@ export function transferMap(env,map) {
         tile.horizontal=orientation==='horizontal'||blessed||disturbed?1:0;
         tile.flags=writeTerrainFlags(typ,val,keys);
         if(val(dig[1-secret]))invalid('terrain digging flag');
-        tile.candig=val(dig[secret])?1:0;
-        tile.lit=val('lit')?1:0;tile.waslit=val('wasLit')?1:0;
-        tile.seenv=val('seenDirections',0);tile.edge=val('roomEdge')?1:0;
         const room=val('room'),search=val('roomMembershipSearch');
         if(room&&search)invalid('conflicting room membership');
         tile.roomno=room?roomIndex(room,61,'tile room ID')+3:search?enumIndex('roomMembershipSearch',search):0;
         heap.HEAP8[b+x*height+y]=enumIndex('terrain',memory.lastSeenTerrain?.[i]??'stone');
-        const glyphs=memory.rememberedGlyph;
-        // Only validated, privately owned maps reach this first conversion.
-        // The closed unexplored record has no per-square fields.
-        if (glyphs && glyphs[i].kind !== 'unexplored') tile.glyph=glyphNumber(glyphs[i]);
-        else {
-            tile.glyph=unexploredNumber;
-            if (glyphs) glyphs[i]=unexplored;
+        // Preserve aliases and explicit defaults on inactive levels. Public exports
+        // parse fresh copies of the immutable descriptors shared here.
+        const glyphs=memory.rememberedGlyph, cell=glyphs?.[i];
+        const number=cell && cell.kind!=='unexplored' ? glyphNumber(cell) : unexploredNumber;
+        tile.glyph=number;
+        if(cell){
+            const record=glyphRecord(number);
+            if(record===unexplored || sameJson(cell,record))glyphs[i]=record;
         }
     }
     const copy=(at,size=1)=>heap.HEAPU8.slice(at,at+count*size);
@@ -227,20 +234,6 @@ export function transferCemetery(env,writing,owner,field,rows,key,extensions,id)
     });
 }
 
-// The native launch union has a different meaning for each trap kind.
-function transferTrapData(p,row,writing) {
-    scalars(p,row,trapFields,writing);
-    const {type}=row;
-    if(type==='teleportation trap'){
-        if(writing && !row.destinationPosition)p.launch.x=p.launch.y=-1;
-        else if(writing || p.launch.x>=0)coord(writing,p.launch,row,'destinationPosition');
-    } else if(type==='rolling boulder trap'){
-        coord(writing,p.launch,row,'launchPosition');
-        coord(writing,p.vl.v_launch2,row,'secondaryLaunchPosition');
-    } else if(type==='pit'||type==='spiked pit')scalars(p.vl,row,'adjacentPitMask:v_conjoined',writing,true);
-    else if(type==='squeaky board')scalars(p.vl,row,'noteIndex:v_tnote',writing,true);
-}
-
 // Subrooms occupy the second native range even when the first is not full.
 export function* roomIndices({svn,gn}){
     for(let i=0;i<svn.nroom;i++)yield i;
@@ -249,8 +242,8 @@ export function* roomIndices({svn,gn}){
 
 function transferRooms(env,wire,actors){
     const {svr:{rooms:r},svn,gn}=env.globals;
-    const {rooms={},roomOrder=[]}=wire??{};
-    if(wire){
+    const {rooms={},roomOrder=[]}=wire;
+    if(actors){
         const first=roomOrder.indexOf('room:41');
         svn.nroom=first<0?roomOrder.length:first;
         gn.nsubroom=roomOrder.length-svn.nroom;
@@ -258,8 +251,8 @@ function transferRooms(env,wire,actors){
     }
     for(const index of roomIndices(env.globals)){
         const c=r[index],id='room:'+index;
-        const room=wire?rooms[id]:rooms[id]={id,bounds:rect(c)};
-        if(wire){
+        const room=actors?rooms[id]:rooms[id]={id,bounds:rect(c)};
+        if(actors){
             rect(c,'',room.bounds);
             if(room.resident)c.resident=actors.monsters.get(refId(room.resident));
             c.nsubrooms=room.subrooms?.length??0;
@@ -271,10 +264,10 @@ function transferRooms(env,wire,actors){
                 'room:'+((c.sbrooms[n].address-r.address)/env.ctypes.size('struct mkroom')));
             if(c.resident)room.resident={$ref:'#/entities/monsters/monster:'+c.resident.m_id};
         }
-        scalars(c,room,roomFields,!!wire);
-        if(wire&&room.fillingMode)c.needfill=2;
+        scalars(c,room,roomFields,!!actors);
+        if(actors&&room.fillingMode)c.needfill=2;
     }
-    if(roomOrder.length)return {rooms,roomOrder};
+    if(!actors && roomOrder.length)Object.assign(wire,{rooms,roomOrder});
 }
 
 // The wire arrays and native chains both start at the head. Import in reverse
@@ -318,10 +311,20 @@ export function transferFeatures(env,wire,actors){
         }
     }
     const traps=chain('trap','struct trap',G.gf.ftrap,'ntrap','tx','ty',(p,row)=>{
-        transferTrapData(p,row,writing);
-        if(destinationTraps.includes(row.type))
+        // The launch union depends on the trap type.
+        scalars(p,row,trapFields,writing);
+        const {type}=row;
+        if(type==='teleportation trap'){
+            if(writing && !row.destinationPosition)p.launch.x=p.launch.y=-1;
+            else if(writing || p.launch.x>=0)coord(writing,p.launch,row,'destinationPosition');
+        } else if(type==='rolling boulder trap'){
+            coord(writing,p.launch,row,'launchPosition');
+            coord(writing,p.vl.v_launch2,row,'secondaryLaunchPosition');
+        } else if(type==='pit'||type==='spiked pit')scalars(p.vl,row,'adjacentPitMask:v_conjoined',writing,true);
+        else if(type==='squeaky board')scalars(p.vl,row,'noteIndex:v_tnote',writing,true);
+        if(destinationTraps.includes(type))
             transferLevel(env,p.dst,row,'destinationLevel',writing);
-        if(writing && row.type==='magic portal' && !row.destinationLevel){
+        if(writing && type==='magic portal' && !row.destinationLevel){
             // Floating branches retain their original depth for monster migration.
             const [d,n]=nativeLevel(env,levelId);
             for(let b=G.svb.branches;b;b=b.next)
@@ -369,8 +372,7 @@ export function transferFeatures(env,wire,actors){
     }else if(G.gd.doorindex)wire.doors=[];
     let i=0;
     for(const door of levelDoors(env,writing?wire.doors??[]:null))coord(writing,door,wire.doors,i++);
-    if(writing)transferRooms(env,wire,actors);
-    else Object.assign(wire,transferRooms(env));
+    transferRooms(env,wire,actors);
     const track=env.state('track'),capacity=track.utrack.length-1;
     if(!writing)wire.heroTrack={capacity,slots:[]};
     scalars(track,wire.heroTrack,'count:utcnt nextIndex:utpnt',writing);

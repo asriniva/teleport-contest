@@ -160,7 +160,13 @@ assert.equal(env.globals.iflags.in_lua,1,'opening pager follows the first themed
     const wire=structuredClone(initial);
     const cells=wire.memory.rememberedGlyph;
     cells.splice(0,3,{kind:'unexplored'},{kind:'nothing'},{kind:'unexplored'});
+    const gold={kind:'object',detail:{kind:'object',object:'gold piece'}};
+    cells.splice(3,4,{kind:'nothing'},gold,structuredClone(gold),{...gold,pileTop:false});
     transferMap(env,wire);
+    assert.equal(cells[1],cells[3]);
+    assert.equal(cells[4],cells[5]);
+    assert.ok(Object.isFrozen(cells[4].detail));
+    assert.equal(cells[6].pileTop,false);
     assert.equal(cells[0],cells[2]);
     assert.ok(Object.isFrozen(cells[0]));
     assert.equal(transferMap(env).memory.rememberedGlyph[1].kind,'nothing');
