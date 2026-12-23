@@ -714,13 +714,11 @@ export function writeEntities(env, saved, levelPart) {
     }
     // Ownership was validated on the wire. Piles use a second, independent link.
     function link(ids,registry,assign) {
-        let head=0;
-        for(const id of (ids??[]).toReversed()) {
+        return ids?.reduceRight((next,id)=>{
             const node=lookup(registry,id);
-            assign(node,head,id);
-            head=node;
-        }
-        return head;
+            assign(node,next,id);
+            return node;
+        },0)??0;
     }
     function chain(ids,field,parent) {
         return link(ids,objects,(obj,next)=>{

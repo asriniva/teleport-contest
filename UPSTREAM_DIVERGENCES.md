@@ -1,5 +1,13 @@
 ## Active Phase II profile and validation
 
+### Restore native lists without copying reversed ID arrays
+
+The public grade checked for 00b037fa remains 90.51 correctness, down from 92.51 for 823efb48 and 92.91 for 29cacae6. Undo passed 40/64, down from 44 and 50. LiveSnap passed 142/161, down from 144. Base passed 111/125 and extensions 58/62. The board does not identify individual failures. The candidate scores 704,409 weighted bytes against 87baf07 (41 fewer than e8c2aa32), or 39.05249/50. Full credit requires cutting another 442,265 bytes.
+
+* In this workspace js/nethack/livesnap-entities.js writeEntities and js/nethack/livesnap-level.js transferFeatures now use reduceRight on the validated ID arrays to link native nodes. This preserves tail-first allocation and head-first iteration for monsters, inventories, piles, traps, stairs and engravings without allocating a reversed copy of each list. Missing and empty lists still terminate at zero. No changes to public save fields, history limits, C builds, dependencies, launch settings, terminal capabilities, transport, recording or emulation.
+* A temporary Node 25.6 probe counted 7,534 reversed arrays covering 7,557 entries on the parent and zero on this revision in scripts/test-phase2-nested-objects.mjs. Both passed with a 7,500-deep inventory, Undo, Redo, branching, detached stash and extension lookup. This counts copies, not total memory or execution time. The full LiveSnap and Undo suites, command retry, extension objects, runtime metadata inventory and worked example passed. Fifteen paired Quendor branches matched the earlier digest without independent Quendor C verification.
+* The inherited contest-patched Darwin recorder f08b2abe3 supplied 48 Base sessions including level transitions, summoned monsters, combat, light sources, eggs, corpses and containers. The pristine 16ff591 tree was unchanged. All 15,146 observations matched screens, RNG calls and animation frames with 336 fresh imports and equal re-exports. Twelve of these sessions also matched 3,584 observations with 96 detours through counted Undo, partial Redo, cancellation and rollback. These local comparisons do not establish the source of the public decline or a higher score.
+
 ### Share the native command lookup within a LiveSnap import
 
 The public grade checked for 00b037fa is 90.51 correctness, down from 92.51 on 823efb48 and 92.91 on 29cacae6. Base passed 111/125, extensions 58/62, Undo 40/64 (previously 44 and 50) and LiveSnap 142/161 (previously 144). The public results do not identify individual failures. Local scoring against 87baf07 gives 704,450 weighted bytes, down 85 from ad3ec91d, or 39.05192/50. Full delta credit still requires cutting 442,306 bytes.
