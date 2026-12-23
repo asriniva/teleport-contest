@@ -1,7 +1,7 @@
 import { readMapDescriptions } from './map-descriptions.js';
 import { readBubbles } from './livesnap-bubbles.js';
 import { rect, readRegions } from './livesnap-regions.js';
-import { roomIndex, refId, transferList, writeCString, snap, engravingTypes, defs, scalars, coord, invalid, portableText, textSpelling, encodeNativeText, enums, enumIndex, enumKey, transferLevel, nativeLevel } from './livesnap-state.js';
+import { roomIndex, refId, transferList, writeCString, snap, engravingTypes, defs, flagFields, scalars, coord, invalid, portableText, textSpelling, encodeNativeText, enums, enumIndex, enumKey, transferLevel, nativeLevel } from './livesnap-state.js';
 import { glyphRecord, glyphNumber } from './livesnap-glyph.js';
 
 const engravingFieldsByLine = [
@@ -183,14 +183,12 @@ export function transferMap(env,map) {
     return wire;
 }
 
-const levelFields=`fountainCount:nfountains sinkCount:nsinks temperature stasisUntilMove:$stasis_until
-    ?hasShop ?hasVault ?hasZoo ?hasCourt
-    ?hasMorgue ?hasBeehive ?hasBarracks ?hasTemple
-    ?hasSwamp noTeleport:?noteleport hardFloor:?hardfloor noMagicMapping:?nommap
-    ?heroMemory shortSightedMonsters:?shortsighted ?graveyard ?sokobanRules
-    maze:?is_maze_lev cavernous:?is_cavernous_lev ?arboreal ?hasTown ?wizardBones
-    corridorMaze:?corrmaze randomMonsterGeneration:?rndmongen deathDrops:?deathdrops noAutoSearch:?noautosearch
-    ?fumaroles ?stormy`;
+const levelFields=`fountainCount:nfountains sinkCount:nsinks temperature stasisUntilMove:$stasis_until `
+    + flagFields('levelFlags', `has_shop has_vault has_zoo has_court has_morgue has_beehive
+    has_barracks has_temple has_swamp noteleport hardfloor nommap
+    hero_memory shortsighted graveyard sokoban_rules is_maze_lev is_cavernous_lev
+    arboreal has_town wizard_bones corrmaze rndmongen deathdrops
+    noautosearch fumaroles stormy`).main;
 export const destinationTraps=['level teleporter','magic portal','trap door','hole'];
 const trapFields='type:ttyp:trap seen:?tseen triggeredOnce:?once madeByHero:?madeby_u';
 const engravingFields='completionMove:$engr_time guardsObjects:?guardobjects wipeproof:?nowipeout read:?eread revealed:?erevealed';

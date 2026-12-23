@@ -1,6 +1,6 @@
 import { defsyms } from '../ported/drawing.js';
 import { nativeStateFor } from './native/state-bridge.js';
-import { tty, signed64, writeCString, snap, defs, scalars, invalidState, enumMask, maskKeys, decodeNativeText, encodeNativeText, invalid } from './livesnap-state.js';
+import { tty, signed64, writeCString, snap, defs, flagFields, scalars, invalidState, enumMask, maskKeys, decodeNativeText, encodeNativeText, invalid } from './livesnap-state.js';
 import { readWishHistory, writeWishHistory } from './zap.js';
 import layouts from '../wasm/tu-layouts.json' with {type:'json'};
 import { optionLines, conditionRows, transferChoices } from './livesnap-options.js';
@@ -15,9 +15,9 @@ const liquids=new Map([['pool',pager.S_pool],['pool of water',pager.S_pool],['la
     ['wall of water',pager.S_water],['limitless water',pager.S_water]]);
 const decBytes=new Map(Object.entries(DEC_TO_UNICODE).map(([byte,glyph])=>[glyph,byte]));
 const decRuns=new RegExp('(['+[...decBytes.keys()].join('')+']+)','u');
-const displayFlags=`useColor:!wc_color useInverse:!wc_inverse customColors:!customcolors customSymbols:!customsymbols
-    hitPointBar:?wc2_hitpointbar persistentInventory:?perm_invent !menuOverlay
-    ?useMenuColor topScoresWindow:?toptenwin`;
+// The schema defaults color, inverse, custom colors and symbols, and menu overlay to true.
+const displayFlags=flagFields('displayOptionsPresentation', `wc_color wc_inverse customcolors customsymbols wc2_hitpointbar perm_invent
+    menu_overlay use_menu_color toptenwin`).main;
 const mapFlags=`highlightPets:?wc_hilite_pet highlightObjectPiles:?hilite_pile
     useLocationMenus:?getloc_usemenu skipSimilarTerrain:?getloc_moveskip`;
 const displayProperties=defs.displayOptionsPresentation.properties;

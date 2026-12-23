@@ -232,6 +232,21 @@ export function writeRng(env, {core,display,boundaryReseeding}) {
     }
 }
 
+// Boolean fields follow the pinned v1 schema's property order. A dash
+// reserves a field handled separately. Qualified fields select another struct.
+export function flagFields(name, fields) {
+    const flags = Object.entries(defs[name].properties).filter(([,p]) => p.type === 'boolean');
+    const names = fields.split(/\s+/), groups = {};
+    if (names.length !== flags.length) throw Error('Review flags for ' + name);
+    flags.forEach(([key, spec], i) => {
+        if (names[i] === '-') return;
+        const [field, owner = 'main'] = names[i].split('.').reverse();
+        (groups[owner] ??= []).push(key + ':' + (spec.default ? '!' : '?') + field);
+    });
+    for (const owner in groups) groups[owner] = groups[owner].join(' ');
+    return groups;
+}
+
 // Static wire key -> native field mappings. ? and ! mark flags defaulting to false and true, $ a decimal
 // string. A lone wire key maps camelCase to snake_case. A third component names a ruleset enum.
 const mappings = new Map();

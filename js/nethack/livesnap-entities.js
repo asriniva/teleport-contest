@@ -1,5 +1,5 @@
 import { readSavedTerrain, writeSavedTerrain } from './livesnap-level.js';
-import { emptyExtra, punishmentOrder, refId, entityLink, lookup, roomIndex, writeCString, snap, nativeSpelling, portableText, textLabel, textSpelling, coord, transferBits, writeNumber, scalars, entityNumber, invalidState, enums, enumMask, maskKeys, objectTypes, enumIndex, enumKey, decodeNativeText, nativeLevel, transferLevel, invalid } from './livesnap-state.js';
+import { emptyExtra, punishmentOrder, refId, entityLink, lookup, roomIndex, writeCString, snap, nativeSpelling, portableText, textLabel, textSpelling, coord, transferBits, writeNumber, flagFields, scalars, entityNumber, invalidState, enums, enumMask, maskKeys, objectTypes, enumIndex, enumKey, decodeNativeText, nativeLevel, transferLevel, invalid } from './livesnap-state.js';
 
 const losses = ['none', 'other', 'dropped', 'stolen', 'destroyed'];
 const speeds = ['normal', 'slowed', 'fast'];
@@ -13,13 +13,11 @@ const objectFields = `?blessed ?cursed knownExact:?known knownDescription:?dknow
         knownErosionProof:?rknown knownContents:?cknown knownLock:?lknown knownTrap:?tknown ?unpaid
         ?noCharge lit:?lamplit ?greased ?globby pickedUpPreviously:?pickup_prev ?ghostly
         weight:owt nutritionRemaining:oeaten timersAttached:timed quantity:$quan $age wornMask:$owornmask`;
-const monBools = `?female invisible:?minvis invisibilityBlocked:?invis_blkd intrinsicallyInvisible:?perminvis
-        cancelled:?mcan buried:?mburied undetected:?mundetected canSee:?mcansee revived:?mrevived
-        cloned:?mcloned vengeful:?mavenge fleeing:?mflee sleeping:?msleeping stunned:?mstun
-        canMove:?mcanmove confused:?mconf peaceful:?mpeaceful trapped:?mtrapped leashed:?mleashed
-        shopkeeper:?isshk minion:?isminion vaultGuard:?isgd priest:?ispriest wizard:?iswiz
-        temporarilyLit:?mtemplit everSeen:?meverseen currentlySpotted:?mspotted wandExperienced:?mwandexp
-        generatedWithLevel:?mgenmklev`;
+const monBools = flagFields('monsterStatuses', `female minvis invis_blkd perminvis mcan mburied
+    mundetected mcansee mrevived mcloned mavenge mflee
+    msleeping mstun mcanmove mconf mpeaceful mtrapped
+    mleashed isshk isminion isgd ispriest iswiz
+    mtemplit meverseen mspotted mwandexp mgenmklev`).main;
 const monsterFields = `weaponPreference:weapon_check:weaponCheck hitPoints:mhp maximumHitPoints:mhpmax level:m_lev alignmentValue:malign movement
         specialCooldown:mspec_used eatingTurns:meating tameness:mtame fleeTurns:mfleetim blindTurns:mblinded
         frozenTurns:mfrozen lastMove:$mlstmv strategy:$mstrategy trapKnowledge:$mtrapseen

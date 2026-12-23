@@ -1,7 +1,10 @@
 import { transferAppearance, index, label, typeIndex, typeKey } from './livesnap-entities.js';
 import { glyphRecord, glyphNumber } from './livesnap-glyph.js';
-import { transferSlots, refId, entityLink, lookup, roomIndex, defs, distinct, coord, transferBits, scalars, writeNumber, invalidState, enums, enumKey, enumIndex, transferLevel } from './livesnap-state.js';
+import { transferSlots, refId, entityLink, lookup, roomIndex, defs, distinct, coord, transferBits, flagFields, scalars, writeNumber, invalidState, enums, enumKey, enumIndex, transferLevel } from './livesnap-state.js';
 
+const eventFields = flagFields('heroEventState', `minor_oracle major_oracle read_tribute qcalled qexpelled qcompleted
+    uopened_dbridge invoked gehennom_entered udemigod uvibrated ascended
+    amulet_wish`).main;
 // The pinned v1 schema lists these in native A_STR through A_CHA order.
 const attributes = defs.attributes.required;
 export const hungerCategories = defs.hungerState.properties.category.enum;
@@ -68,7 +71,7 @@ export function transferHero(environment, saved, entities, suspended) {
     choice('uhandedness',hero,'handedness',['right-handed','left-handed']);
     group('roleplay',u.uroleplay,'?blind ?nudist ?deaf ?pauper rerollEnabled:?reroll bonesFilesLoaded:numbones rerollsUsed:numrerolls');
     group('conduct',u.uconduct,'animalFood:unvegetarian animalProduct:unvegan food gnostic weaponHits:weaphit kills:killer literate objectPolymorphs:polypiles selfPolymorphs:polyselfs wishes artifactWishes:wisharti historicElbereth:hf_reserved1 sokobanCheats:sokocheat petsObtained:pets reserved1 reserved2 reserved3 reserved4');
-    group('events',u.uevent,'?minorOracle ?majorOracle ?readTribute questCalled:?qcalled questExpelled:?qexpelled questCompleted:?qcompleted castleTuneKnowledge:uheard_tune openedCastleDrawbridge:?uopened_dbridge ?invoked enteredGehennom:?gehennom_entered handOfElbereth:uhand_of_elbereth demigod:?udemigod vibratingSquare:?uvibrated ?ascended ?amuletWish');
+    group('events',u.uevent,eventFields + ' castleTuneKnowledge:uheard_tune handOfElbereth:uhand_of_elbereth');
     group('possessions',u.uhave,'?amulet ?bell ?book candelabrum:?menorah questArtifact:?questart');
     const pol=group('polymorph',u,'currentHp:mh maximumHp:mhmax remainingTurns:mtimedone');
     species('umonster',pol,'baseSpecies');species('umonnum',pol,'currentSpecies');

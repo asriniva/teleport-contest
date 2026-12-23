@@ -1,8 +1,14 @@
 // World tables which remain mutable after NetHack initializes its ruleset.
 import { typeIndex, typeKey } from './livesnap-entities.js';
 import { transferCemetery } from './livesnap-level.js';
-import { transferList, transferSlots, entityNumber, roomIndex, writeList, writeCString, snap, defs, distinct, nativeSpelling, portableText, scalars, scalarFields, invalid, invalidState, enums, objectTypes, enumKey, enumIndex, decodeNativeText, encodeNativeText, levelId, transferLevel } from './livesnap-state.js';
+import { transferList, transferSlots, entityNumber, roomIndex, writeList, writeCString, snap, defs, distinct, nativeSpelling, portableText, flagFields, scalars, scalarFields, invalid, invalidState, enums, objectTypes, enumKey, enumIndex, decodeNativeText, encodeNativeText, levelId, transferLevel } from './livesnap-state.js';
 
+const memoryFlags = flagFields('levelMemoryFlags', `notreachable forgot knownbones oracle sokosolved bigroom
+    castle castletune valley msanctum ludios roguelevel
+    quest_summons questing vibrating_square`).main;
+const questFields = flagFields('questState', `first_start met_leader pissed_off got_quest killed_leader first_locate
+    met_intermed got_final met_nemesis killed_nemesis in_battle cheater
+    touched_artifact offered_artifact got_thanks leader_is_dead`).main;
 const objectSlots = [...enums.object, ...enums.objectAppearance].sort((a,b) => a.cIndex-b.cIndex);
 // o_init skips one generic slot per class plus slot zero. The stock
 // discovery ranges stop before module types and end with two sentinels.
@@ -221,12 +227,7 @@ export function transferWorld(env, saved, extensions) {
         oracles.oracle_loc=oracles.oracle_cnt=oracleState.oracle_flg=0;
     }
     const q=global.svq.quest_status;
-    scalars(q,progress.quest,`firstHomeReached:?first_start ?metLeader leaderAngry:?pissed_off questAssigned:?got_quest
-        leaderKilled:?killed_leader firstLocateReached:?first_locate metIntermediary:?met_intermed
-        finalQuestAssigned:?got_final ?metNemesis nemesisKilled:?killed_nemesis
-        fightingNemesis:?in_battle cheatingDetected:?cheater ?touchedArtifact
-        ?offeredArtifact receivedThanks:?got_thanks leaderDead:?leader_is_dead
-        readinessRejections:not_ready goalVisits:made_goal
+    scalars(q,progress.quest,questFields + ` readinessRejections:not_ready goalVisits:made_goal
         leaderGender:ldrgend:gender nemesisGender:nemgend:gender deityGender:godgend:gender`,writing);
     if(writing) q.leader_m_id=Number(progress.quest.leader?.split(':')[1]??0);
     else if(q.leader_m_id)progress.quest.leader='monster:'+q.leader_m_id;
@@ -388,10 +389,6 @@ export function transferWorld(env, saved, extensions) {
 
     const featureFields=`altars:naltar fountains:nfount graves:ngrave ice lava shops:nshop sinks:nsink temples:ntemple
         thrones:nthrone trees:ntree water`;
-    const memoryFlags=`notReachable:?notreachable forgotten:?forgot knownBones:?knownbones ?oracle
-        sokobanSolved:?sokosolved bigRoom:?bigroom ?castle castleTuneKnown:?castletune ?valley
-        sanctum:?msanctum ?ludios rogueLevel:?roguelevel ?questSummons ?questing
-        ?vibratingSquare`;
     const overviewOrder=Object.keys(knowledge.levelOverview ?? {}).sort((a,b)=>Number(a.slice(6))-Number(b.slice(6)));
     chain(svm,'mapseenchn','struct mapseen',overviewOrder,(item,index)=>{
         const id=writing?index:levelId(env,item.lev);

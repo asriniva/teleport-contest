@@ -4,7 +4,7 @@ import { validateLivesnap } from '../js/nethack/livesnap-import.js';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { transferSpells } from '../js/nethack/livesnap-hero.js';
-import { defs, scalars } from '../js/nethack/livesnap-state.js';
+import { defs, flagFields, scalarFields, scalars } from '../js/nethack/livesnap-state.js';
 import { glyphRecord, glyphNumber } from '../js/nethack/livesnap-glyph.js';
 import layouts from '../js/wasm/tu-layouts.json' with { type: 'json' };
 import { createSession, importLivesnap } from '../phase2-adapter.mjs';
@@ -117,6 +117,49 @@ const base = await load('base.livesnap.json');
         assert.equal(glyphNumber(record), i);
     }
 }
+// The native flag lists follow the bundled schema, never the order of keys
+// in a player's save. Pin that correspondence even if the kit is reordered.
+{
+    const expected = {
+        gameplayFlags: `?acoustics ?autoDig ?autoQuiver ?autoOpen ?beginner ?mailEnabled ?bonesEnabled
+            ?confirmTameAttack ?debugMode ?exploreMode ?helpEnabled ?tipsEnabled ?tutorialEnabled
+            ?ignoreInterrupts ?insuranceCheckpoint ?constantInventoryLetters ?mentionDecor ?mentionWalls
+            ?timedDelay ?pickupDropped ?pickup ?pickupStolen ?pickupThrown ?pushOldWeapon ?quickFarsight
+            ?restOnSpace ?safePet ?safeWait ?armorStatus ?darkRoom ?goldUsesUnknownClass ?implicitUncursed
+            ?litCorridor ?showOwnScores ?showExperience ?showScore ?showVersion ?silentBell ?sortInventory
+            ?sparkleEffects ?standoutMore ?terrainStatus ?showTime ?tombstone ?verboseCombat ?weaponStatus
+            ?showHeroAsRace ?travelCommandEnabled ?fruitCreated ?commandAssistance ?fireAssist
+            ?autoDescribe ?accessibleMessages ?combineMetaEscape ?eightBitInput ?extendedCommandMenu
+            ?inventorySelectionMenus ?locationCommandMenu ?queryMenus ?popupDialogs ?showDamageMessages
+            ?showPriceQuotes ?announceMonsterSpots ?announceMonsterMovement ?announceMapChanges
+            !statusUpdates`,
+        displayOptionsPresentation: `!useColor !useInverse !customColors !customSymbols ?hitPointBar ?persistentInventory
+            !menuOverlay ?useMenuColor ?topScoresWindow`,
+        levelFlags: `?hasShop ?hasVault ?hasZoo ?hasCourt ?hasMorgue ?hasBeehive ?hasBarracks ?hasTemple ?hasSwamp
+            ?noTeleport ?hardFloor ?noMagicMapping ?heroMemory ?shortSightedMonsters ?graveyard
+            ?sokobanRules ?maze ?cavernous ?arboreal ?hasTown ?wizardBones ?corridorMaze
+            ?randomMonsterGeneration ?deathDrops ?noAutoSearch ?fumaroles ?stormy`,
+        levelMemoryFlags: `?notReachable ?forgotten ?knownBones ?oracle ?sokobanSolved ?bigRoom ?castle ?castleTuneKnown
+            ?valley ?sanctum ?ludios ?rogueLevel ?questSummons ?questing ?vibratingSquare`,
+        monsterStatuses: `?female ?invisible ?invisibilityBlocked ?intrinsicallyInvisible ?cancelled ?buried ?undetected
+            ?canSee ?revived ?cloned ?vengeful ?fleeing ?sleeping ?stunned ?canMove ?confused ?peaceful
+            ?trapped ?leashed ?shopkeeper ?minion ?vaultGuard ?priest ?wizard ?temporarilyLit ?everSeen
+            ?currentlySpotted ?wandExperienced ?generatedWithLevel`,
+        questState: `?firstHomeReached ?metLeader ?leaderAngry ?questAssigned ?leaderKilled ?firstLocateReached
+            ?metIntermediary ?finalQuestAssigned ?metNemesis ?nemesisKilled ?fightingNemesis
+            ?cheatingDetected ?touchedArtifact ?offeredArtifact ?receivedThanks ?leaderDead`,
+        heroEventState: `?minorOracle ?majorOracle ?readTribute ?questCalled ?questExpelled ?questCompleted
+            ?openedCastleDrawbridge ?invoked ?enteredGehennom ?demigod ?vibratingSquare ?ascended
+            ?amuletWish`,
+    };
+    for (const [name, layout] of Object.entries(expected)) {
+        const flags = layout.split(/\s+/);
+        const fields = flags.map((key,i) => key === '?pickupDropped' ? '-' : 'field'+i);
+        const mapping = flagFields(name,fields.join(' '));
+        assert.deepEqual(scalarFields(mapping.main).map(([key,field,mode]) => [mode+key,field]),
+            flags.flatMap((key,i) => fields[i] === '-' ? [] : [[key,fields[i]]]), name);
+    }
+}
 // Round-trip every enum value, including defaults, character codes and gaps in native numbering.
 {
     const { $defs } = await load('../state/livesnap.schema.json');
@@ -134,6 +177,10 @@ const base = await load('base.livesnap.json');
         const field = $defs[group + suffix].properties[key];
         return {part,group,key,values:field.enum ?? $defs[field.$ref.split('/').at(-1)].enum, fallback:field.default};
     }));
+    // Exercise the inverted pickup bit and each native owner, including a default-true flag.
+    for (const key of ['pickupDropped','autoQuiver','statusUpdates','accessibleMessages'])
+        choices.push({part:'global', group:'gameplayFlags', key, values:[true,false],
+            fallback:$defs.gameplayFlags.properties[key].default});
     for (let i = 0; i < Math.max(...choices.map(c => c.values.length)); i++) {
         const record = structuredClone(base);
         for (const {part,group,key,values} of choices)

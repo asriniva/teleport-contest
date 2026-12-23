@@ -1,5 +1,13 @@
 ## Active Phase II profile and validation
 
+### Read LiveSnap boolean keys and defaults from the pinned schema
+
+At the last check the public table generated 2026-12-23 at 08:04 UTC still graded 7617c4cd at 84.9969 correctness, down from 90.5129 at 00b037fa. Undo passed 36/64 and LiveSnap 140/161. The new score is unknown.
+
+* In this workspace js/nethack/livesnap-state.js pairs explicit native flag names with the ordered boolean properties and defaults in the supplied v1 schema. The new helper checks field counts at startup. In js/nethack the consumers are livesnap-entities.js (monster statuses), livesnap-hero.js (events), livesnap-level.js (level flags), livesnap-world.js (overview and quest flags), livesnap-presentation.js (display options) and livesnap-options.js (gameplay, instance and accessibility flags). The inverted pickupDropped flag still uses its separate conversion. This removes 904 weighted bytes relative to 181cdf91. Serialized object key order may change. No change is intended to values, accepted saves, gameplay, input or terminal rendering.
+* The lists depend on the pinned schema order, independent of the key order in an imported save. Review them on any schema update. scripts/test-phase2-livesnap.mjs pins the 175 keys and defaults and round-trips both values for pickupDropped and flags from all three settings groups. An independent temporary comparison matched all 174 direct field mappings against the parent. The trial matched 16 prior wizard session summaries including save digests and 96 reloads.
+* Undo, Undo options, LiveSnap, command bindings, menu options, symbol options, locks, ordinary handoffs (60 C boundaries), the worked example and metadata inventory passed. Temporary C comparisons using 16 valid settings combinations and seven option-error cases matched 3,887 observations through 138 reloads. The initial seven error runs differed on 40 frames each with the recorder's random temporary path versus the adapter default. All matched when both launches specified the same configfile_path. These recordings use the inherited contest-patched Darwin build f08b2abe3, distinct from pristine 16ff591. No C, kit, recorder or build changes.
+
 ### Share unchanged wish history across Undo checkpoints
 
 The public table generated on 2026-12-23 at 08:04 UTC still grades 7617c4cd at 84.9969 correctness (Undo 36/64, LiveSnap 140/161), down from 90.5129 at 00b037fa. This change has no published grade.
