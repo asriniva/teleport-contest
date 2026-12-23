@@ -15,12 +15,17 @@ assert.notEqual(env.services._legacy_dispatch_probe,native);
 assert.equal(derived._native_dispatch_probe,env.services._native_dispatch_probe);
 assert.ok(Object.keys(env.services).includes('_native_dispatch_probe'));
 assert.equal(env.services._native_dispatch_probe.nativeEntry,native);assert.equal(initialized,0);
-// A second game can replace an unread service without resolving either module.
+// Registration publishes the callable immediately without running the module.
 const other=createStandaloneEnvironment();
-other.register('_dispatch',{_native_dispatch_probe:legacy});
-assert.ok(Object.getOwnPropertyDescriptor(other.services,'_native_dispatch_probe').get);
+let otherStarts=0;
+other.register('_dispatch',{_native_dispatch_probe:legacy},other.services,{initialize(){otherStarts++;}});
+const published=Object.getOwnPropertyDescriptor(other.services,'_native_dispatch_probe');
+assert.equal(typeof published.value,'function');
+assert.ok(published.writable && published.enumerable && published.configurable);
+assert.notEqual(published.value,derived._native_dispatch_probe);
 other.services._native_dispatch_probe=legacy;
 assert.equal(other.services._native_dispatch_probe,legacy);
+assert.equal(otherStarts,0);
 const installed=Object.getOwnPropertyDescriptor(env.services,'_native_dispatch_probe');
 assert.ok(installed.writable && installed.enumerable && installed.configurable);
 assert.equal(installed.value,derived._native_dispatch_probe);
