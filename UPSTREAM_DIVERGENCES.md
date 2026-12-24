@@ -1,5 +1,14 @@
 ## Active Phase II profile and validation
 
+### mon_offmap tests only the off-map state bits
+
+This is a workspace fix that restores reference behavior. It is not a new divergence from C.
+
+* Location and exact change (workspace): `mon_offmap` in js/nethack/native/monmove-state.js, js/nethack/bindings/{monmove,dogmove,mhitm}.js and js/nethack/teleport.js now tests `(mstate & MON_OFF_MAP_BITS) != 0`, using the 0x27f mask exported by js/ported/monster-terrain.js. That is the definition in monst.h. Before the change, these five copies treated any nonzero `mstate` as off the map. js/nethack/{native/mon-state,bindings/mon}.js already used the mask.
+* Reason: `mstate` also holds bits that do not mean off-map. The pending-terrain bits (TERRAIN_FALLOUT_MASK, 0x70000000) are set when a monster moves onto water, lava or a fountain, and MON_STILL_ARRIVING and MON_OBLITERATE are also excluded from the mask. With the old test, such a monster counted as off the map. For example, dochug returned right after m_move and skipped its second distfleeck() draw, so the PRNG stream shifted and the level played out differently from then on.
+* Behavioral effect: monsters standing on liquid or a fountain in the turn they arrive keep the C movement, pet and fight sequence. RNG and screens follow C after such a step.
+* Verification: on the pinned C recorder built for linux/amd64, a wizard-mode tour (seed 1569, Caveman, `^V` baalz, `#pray`, then `^V` wizard2) diverged at the third prayer turn: a bat skipped its post-move distfleeck rn2(5). From step 31 on, JS no longer matched, with 134/221 screens. With the fix, all 221 screens match. Regression check: 254 amd64 recordings (the 44 public sessions, 80 random wizard games from the base deep audit, 100 tours, 30 ordinary-play cases) give the same results before and after the change, except the tour above, which now matches. The three mismatches in both runs are recorder temp-config-path artifacts. phase2/run-example.mjs passes. Untested: which private Base cases contain such a step.
+
 ### Restore the #wizborn totals line in doborn (partly reverts 1f878c3b)
 
 This is a workspace fix that restores reference behavior. It is not a new divergence from C.
