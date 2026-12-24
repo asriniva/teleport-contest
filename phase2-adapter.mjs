@@ -621,7 +621,11 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         // A provisional branch can need its own redo runtime. Drop the extra module tip before launching another game.
         if (spareGame?.navigationOnly || (spareGame?.scope && redoRuntime?.opened && spareGame.opened !== redoRuntime.opened))
             spareGame = undefined;
+        const replaced = runtimes.size > 0;
         discardRuntime();
+        // Each startup prompt relaunches the game. Collect the discarded launch first,
+        // but not last-resort, which would shrink the young generation.
+        if (replaced && position < 0) releaseMemory?.({type: 'major', execution: 'sync'});
         checkedRead = undefined;
         invalidateRetry();
         const point = current();

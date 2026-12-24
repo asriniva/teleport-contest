@@ -1108,8 +1108,14 @@ for (const [record, padding] of [[quendor,'\x12'], [baseRecord,'#foo\n']]) {
         const snapshot = await session.exportLivesnap();
         const {session:copy} = await importLivesnap(snapshot);
         const before = await rows();
-        try { assert.deepEqual(await rows(copy),before); }
-        finally { await copy.close(); }
+        // A portable record carries no empty name blocks, so a reloaded copy
+        // counts the same entities at their base sizes.
+        const counts = lines => lines.map(row => row.replace(/\s+\d+\s*$/,''));
+        try {
+            const reloaded = await rows(copy);
+            assert.deepEqual(counts(reloaded),counts(before));
+            assert.ok(reloaded.some(row=>/contained\s+1\s+112/.test(row)));
+        } finally { await copy.close(); }
         assert.ok(before.some(row=>/contained\s+1\s+144/.test(row)));
         await navigate(session,'   \x165\n'+'\x12'.repeat(20)+'21'+ctrlZ);
         assert.deepEqual((await monsters()).find(m=>m.id===pet.id).extra,pet.extra);
@@ -2408,3 +2414,19 @@ for (const record of [baseRecord, quendor]) {
     }
     assert.deepEqual(await search(true),await search(false));
 }
+// A cancelled extended command joins the previous move, so twelve Undo keys
+// after '#q', two Backspaces and Esc reach turn 344, as in three other ports.
+{
+    const [segment] = JSON.parse(readFileSync(new URL('../sessions/seed0002-healer-reflection-drummer.session.json',import.meta.url))).segments;
+    const keys = segment.steps.slice(1).map(step=>step.key);
+    const {session} = await createSession({seed:segment.seed,datetime:segment.datetime,nethackrc:segment.nethackrc});
+    try {
+        for (const key of keys.slice(0,321)) await session.step(key);
+        const turns = [];
+        let undone;
+        for (let i = 0; i < 12; i++) turns.push((undone = await session.step(ctrlZ)).turn);
+        assert.deepEqual(turns,[368,367,366,364,363,362,359,358,347,346,346,344]);
+        assert.equal(undone.screen.cells[0].map(cell=>cell.ch).join('').trimEnd(),'You miss the fox.  The fox bites!  The fox bites!');
+    } finally { await session.close(); }
+}
+console.log('Verified that a cancelled extended command is not a move.');

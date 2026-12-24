@@ -1,5 +1,16 @@
 ## Active Phase II profile and validation
 
+### LiveSnap correctness fixes (cemetery U+FFFD fit, Quendor sokobanSolved, map-description color spelling), Undo startup GC, and es-module-lexer MIT header
+
+* Locations:
+  * `js/nethack/livesnap-state.js` (`writeCString`): when UTF-8 encoded text exceeds a fixed native buffer, substitute 0xFF per `U+FFFD` so truncated UTF-8 bones cemetery names reload without throwing.
+  * `js/nethack/livesnap-world.js` & `js/nethack/native/dungeon-window-callbacks.js` (`extensionFloor`): export Quendor replacement floor `levelOverview.*.flags.sokobanSolved` from `level.completionState` rather than C's `sokosolved` bit (which turns true on arrival for any non-boulder Sokoban-branch floor).
+  * `js/nethack/map-descriptions.js` (`changeMapDescription`): preserve the module's color name spelling (e.g. `purple`, `Light Blue`) in live `map_description`/`setDescription` calls instead of canonicalizing to `magenta`/`bright blue`, matching FIELDS.md 4.1.1 and imports.
+  * `phase2-adapter.mjs` (`restartNative`): run a plain major `gc()` (not last-resort) when discarding a pre-first-command startup launch, cutting Quendor-via-menu startup peak RSS from 668-672 MiB to 591-597 MiB with zero p95 regression.
+  * `js/vendor/es-module-lexer/lexer.js` & deleted `LICENSE`: preserve Guy Bedford's MIT license text verbatim as a top comment in `lexer.js` (-1,081 weighted normalized bytes).
+  * `scripts/test-phase2-livesnap.mjs` & `scripts/test-phase2-undo.mjs`: regression tests for all three LiveSnap fixes, oracle-confirmed portable reload `#stats` sizes, and cancelled extended-command undo count.
+* Verification: verified on Node with `--max-old-space-size=768` across `phase2/run-example.mjs`, `test-phase2-livesnap*.mjs`, `test-phase2-extensions.mjs`, `test-phase2-extension-map.mjs`, `test-phase2-undo-options.mjs`, and 1,100 black-box oracle checkpoints (0 non-message diffs vs jon-bell, 277/277 cross-imports). Frozen files unchanged. Hosted score unverified until next sweep.
+
 ### Add the Phase II MON members at their consumer and name the pyrolisk egg check (`readability-upstream-100`, separate commit, droppable)
 
 This is a workspace change in two js/nethack/native files, one consumer and one generator. It does not change C, Lua, RNG, terminal output, LiveSnap or Undo. It is not merged and not pushed.

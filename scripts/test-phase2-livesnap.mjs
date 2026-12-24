@@ -1500,6 +1500,13 @@ for (const [configured, saved, shown] of [
         await advance(next.session,' #wizlevelport\n4\nyy');
         const saved = await next.session.exportLivesnap(), level = saved.game.parts[saved.game.manifest.currentLevel];
         assert.equal(level.entities.cemetery[0].who,'N'.repeat(30)+'\uFFFD-Arc-Hum-Mal-Law');
+        // The replacement character is three UTF-8 bytes but was one native byte; reload must still fit it.
+        const copy = await importLivesnap(structuredClone(saved));
+        try {
+            const again = await copy.session.exportLivesnap();
+            assert.deepEqual(again.game.parts[saved.game.manifest.currentLevel].entities.cemetery,level.entities.cemetery);
+            for (const key of 's#overview\r') assert.deepEqual(await copy.session.step(key),await next.session.step(key));
+        } finally { await copy.session.close(); }
     } finally { await next.session.close(); }
 }
 {
@@ -2684,6 +2691,41 @@ for (const [source,target] of [['level:72','level:1'],['level:1','level:72']]) {
     const {session}=await importLivesnap(record);
     try { assert.deepEqual(stateOf(await session.exportLivesnap()),stateOf(record)); }
     finally { await session.close(); }
+}
+{
+    // A description keeps the color name the module gave: the dam buttons are 'purple', not 'magenta'.
+    const record = structuredClone(quendor), mod = record.config.jsModules[0];
+    mod.files[mod.entry] = mod.files[mod.entry].replace('export function install(api) {', `export function install(api) {
+    api.on('cmd_before', async cmd => {
+        if (cmd !== 'search') return;
+        await api.map.setDescription(30, 5, 'a button', 'purple', '^');
+        await api.map.setDescription(31, 5, 'a lamp', 'Light Blue');
+        return 'handled';
+    });`);
+    const {session} = await importLivesnap(record);
+    try {
+        await advance(session,'s');
+        const saved = await session.exportLivesnap();
+        const rows = saved.game.parts['level:72'].extensions['ai.mazesofmenace.phase2.map-descriptions.v1'].descriptions;
+        assert.equal(rows.find(row => row.position[0] === 30 && row.position[1] === 5).color, 'purple');
+        assert.equal(rows.find(row => row.position[0] === 31 && row.position[1] === 5).color, 'Light Blue');
+        const again = await importLivesnap(saved);
+        try { assert.deepEqual(await again.session.exportLivesnap(), saved); }
+        finally { await again.session.close(); }
+    } finally { await session.close(); }
+}
+for (const done of [false, true]) {
+    // A Quendor floor is solved when its completion state says so, as #overview shows. Native
+    // sokosolved is set on arrival at any Sokoban-branch floor without boulder rules.
+    const record = structuredClone(quendor);
+    record.game.parts.global.extensions['ai.mazesofmenace.phase2.modules.v1'].moduleState.quendor.mirror_complete = done;
+    const {session} = await importLivesnap(record);
+    try {
+        await advance(session,'\x168\r\x169\r');
+        const overview = (await session.exportLivesnap()).game.parts.global.knowledge.levelOverview;
+        assert.equal(overview['level:72'].flags.sokobanSolved ?? false, done);
+        assert.equal(overview['level:71'].flags.sokobanSolved ?? false, false);
+    } finally { await session.close(); }
 }
 {
     const record = structuredClone(quendor);

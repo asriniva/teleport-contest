@@ -72,7 +72,6 @@ function changeMapDescription(env, levelId, spec, replace, preserveColor) {
         if (!previous) return false;
     } else {
         const entry = validateDescription(spec);
-        if (!preserveColor) color = entry?.key;
         const sameColor = preserveColor ? previous?.color === (color ?? undefined)
             : namedMapColor(previous?.color) === entry;
         if (previous?.text === text && previous.glyph === (glyph ?? undefined) && sameColor) return false;

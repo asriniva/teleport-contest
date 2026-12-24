@@ -137,7 +137,10 @@ export function encodeNativeText(text) {
 }
 
 // The input already contains native bytes, including any truncated launch UTF-8 sequence.
+// Each U+FFFD decoded from an invalid byte was at least one native byte, so a
+// text too long in UTF-8 still fits when each U+FFFD becomes the invalid byte 0xFF.
 export function writeCString(memory, field, bytes, label = 'native string') {
+    if (bytes.length >= field.length) bytes = bytes.replaceAll('\xef\xbf\xbd', '\xff');
     if (bytes.includes('\0') || bytes.length >= field.length) invalidState(label);
     memory.writeString(field.address, bytes);
 }
