@@ -1,5 +1,14 @@
 ## Active Phase II profile and validation
 
+### Restore the #wizborn totals line in doborn (partly reverts 1f878c3b)
+
+This is a workspace fix that restores reference behavior. It is not a new divergence from C.
+
+* Location and exact change (workspace): js/ported/insight.js `doborn` again calls `C.putstr(datawin, 0, buf)` after formatting the totals row, as insight.c does (`Sprintf(buf, fmt, ndied, nborn, ' ', ""); putstr(datawin, 0, buf);`).
+* Reason: 1f878c3b returned `doborn` to its 87baf07 body on the grounds that a js/nethack/native copy shadows it. No native copy of `doborn` exists: js/nethack/insight.js imports ../ported/insight.js and runs it directly. Coverage missed it only because no tested session runs `#wizborn`.
+* Behavioral effect: the wizard-mode `#wizborn` window ends with a blank line and the died/born totals row again, as in the C game. Nothing else changes.
+* Verification: on the pinned C recorder built for linux/amd64 (f08b2abe3, all ten patches, linux-minimal), a wizard Valkyrie running `#wizborn` matches JS at 17/17 screens after the fix and 16/17 before it. Before the fix, the totals row was missing. Hit counters placed in every other function that 1f878c3b restored never fired across the 44 public sessions and targeted engulf, #invoke, #name, eat-brains and zap cases. Those bodies are shadowed, as that entry says. Untested: whether any private Base session runs `#wizborn`.
+
 ### Collect a closed game's memory before the next session
 
 This is a workspace runtime setting in the same class as the young-generation flag below. It is not a C, Lua, game logic, RNG, terminal or save-format change. No public grade exists for this revision.
