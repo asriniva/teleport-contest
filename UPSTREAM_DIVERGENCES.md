@@ -1,5 +1,11 @@
 ## Active Phase II profile and validation
 
+### Revert aarch64 high-byte change in Phase II nomux_putch (reverts a83be810)
+
+* Location: js/nethack/native/termcap.js `nomux_putch`, plus restored signed-char test expectations in scripts/test-phase2-extension-{map,relaunch}.mjs.
+* Reason: the 2026-12-24T01:48Z hosted judge sweep on 1f878c3b dropped Base from 112/125 (24.7824) to 110/125 (24.6995), proving the hosted judge records Base on signed-char x86-64 Linux rather than aarch64.
+* Verification: phase2/run-example.mjs passes; scripts/test-phase2-extension-map.mjs (line 380) and scripts/test-phase2-extension-relaunch.mjs (lines 104, 124) pass their signed-char blank assertions (both later hit pre-existing ff49725c retired extension-owner rejection checks at lines 483 / 182).
+
 ### Validate LiveSnap imports against the schema only, and retire legacy private extensions
 
 This workspace change narrows the importer's checks. It does not change C, Lua, RNG, terminal or export behavior, and the wire format is unchanged. This is a deliberate deviation from FIELDS.md: the spec's semantic "MUST reject" rules are no longer enforced on import. Local scoring: see Verification.
