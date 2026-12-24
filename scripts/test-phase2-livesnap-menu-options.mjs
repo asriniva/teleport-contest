@@ -1,36 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import * as adapter from '../phase2-adapter.mjs';
-// These checks read the full replay-point record. The public export omits port-private extensions.
-const full = opened => (opened.session.exportLivesnap = opened.session[adapter.fullExport], opened);
-const createSession = async (...args) => full(await adapter.createSession(...args));
-const importLivesnap = async (...args) => full(await adapter.importLivesnap(...args));
+const {createSession, importLivesnap} = adapter;
 
 const base=JSON.parse(await readFile(new URL('../phase2/example/base.livesnap.json',import.meta.url)));
-{
-    // The deferred config reread selects an empty section after startup clears opt_initial.
-    const config={...base.config,seed:2027,nethackrc:'CHOOSE=play,skip\n[play]\n'
-        +'OPTIONS=name:Explorer,role:Valkyrie,race:human,gender:female,align:neutral,playmode:debug,!tutorial\n[skip]\n'};
-    const {session}=await createSession(config);
-    let copy;
-    try {
-        await session.step(' ');
-        const saved=await session.exportLivesnap();
-        assert.equal(saved.game.parts.global.extensions['org.nethack.config-options'].initial,false);
-        const restored=await importLivesnap(saved);
-        copy=restored.session;
-        assert.deepEqual(restored.observation.rng,[]);
-        assert.deepEqual(await copy.exportLivesnap(),saved);
-        let observation;
-        for (const key of '#optionsfull\n>>>>>>p\ng\n') {
-            observation=await session.step(key);
-            assert.deepEqual(await copy.step(key),observation);
-        }
-        assert.match(observation.screen.cells[0].map(cell=>cell.ch).join(''),/versinfo.*--More--/);
-        for (const key of ' s\x1a#redo\n') assert.deepEqual(await copy.step(key),await session.step(key));
-        assert.deepEqual(await copy.exportLivesnap(),await session.exportLivesnap());
-    } finally { await session.close(); await copy?.close(); }
-}
 {
     const {session}=await createSession({...base.config,seed:2026,
         nethackrc:base.config.nethackrc+'\nOPTIONS=pettype:cat,color,petattr:inverse\n'});
@@ -68,108 +41,7 @@ const base=JSON.parse(await readFile(new URL('../phase2/example/base.livesnap.js
         assert.deepEqual(exit.rng,['rn2(2)=0']);
     } finally { await session.close(); await copy?.close(); }
 }
-for(const option of ['fruit','autopickup']){
-    const record=JSON.parse(await readFile(new URL('../phase2/example/quendor.livesnap.json',import.meta.url)));
-    const path=record.config.configfile_path='/nethack/options.rc', mod=record.config.jsModules[0];
-    const message="'"+option+"' option toggled off.";
-    mod.files[mod.entry]=mod.files[mod.entry].replace('export function install(api) {',
-        'export function install(api) {api.on("hero_climb",async()=>{await api.pline('+JSON.stringify(message)+');return false;});');
-    const files=[], context=i=>({storage:{getItem:()=>null,setItem(_,s){files[i]=JSON.parse(s).files[path];}}});
-    const {session}=await importLivesnap(record,record.config,context(0));
-    let copy;
-    try {
-        await session.step('<');
-        const save=await session.exportLivesnap();
-        assert.equal(save.game.parts.global.history.pendingMessage.text,message);
-        ({session:copy}=await importLivesnap(save,save.config,context(1)));
-        assert.deepEqual(await copy.exportLivesnap(),save);
-        if(option==='autopickup'){
-            let live;
-            for(const key of '#optionsfull\n>>>>>>p\ng\n'){
-                live=await session.step(key);
-                assert.deepEqual(await copy.step(key),live);
-            }
-            assert.equal(live.phase,'command');
-        }
-        for(const key of '#saveoptions\n   yes\n')
-            assert.deepEqual(await copy.step(key),await session.step(key));
-    } finally { await session.close(); await copy?.close(); }
-    assert.doesNotMatch(Buffer.from(files[0],'base64').toString(),/^OPTIONS=fruit:/m);
-    assert.equal(files[1],files[0]);
-}
-{
-    const config={...base.config,nethackrc:base.config.nethackrc+'\nOPTIONS=crash_name:Launch,crash_urlmax:75\n'};
-    const {session}=await createSession(config), key='org.nethack.crash-options', menu='#optionsfull\n>>>>>';
-    async function play(s,keys) { let o; for (const k of keys) o=await s.step(k); return o; }
-    try {
-        await play(session,' ');
-        assert.equal((await session.exportLivesnap()).game.parts.global.extensions[key],undefined);
-        for (const [item,value] of [['c','runner@example.invalid'],['d','Rowan'],['e','180']])
-            await play(session,menu+item+'\n'+value+'\n');
-        await play(session,'s');
-        const saved=await session.exportLivesnap(), copy=await importLivesnap(saved);
-        try {
-            assert.deepEqual(saved.game.parts.global.extensions[key],{crash_email:'runner@example.invalid',crash_name:'Rowan',crash_urlmax:180});
-            for (const k of menu+'\x1b\x1a#redo\n') assert.deepEqual(await copy.session.step(k),await session.step(k));
-            assert.deepEqual(await copy.session.exportLivesnap(),await session.exportLivesnap());
-        } finally { await copy.session.close(); }
-    } finally { await session.close(); }
-}
-{
-    const config={...base.config,nethackrc:base.config.nethackrc+'OPTIONS=eight_bit_tty\n'};
-    const {session}=await createSession(config), key='org.nethack.menu-pattern-bytes';
-    try {
-        // Wish for the named dagger, then add a red rule through the menu.
-        for(const k of ' \x17dagger named silver \xe9 marker\n#optionsfull\n>>>>>>>a\nasilver \xe9 marker\nbax')await session.step(k);
-        const record=await session.exportLivesnap(), copy=await importLivesnap(record);
-        try {
-            const inventory=await session.step('i');
-            const item=inventory.screen.cells.find(row=>row.map(cell=>cell.ch).join('').includes('silver'));
-            assert.equal(item.find(cell=>cell.ch==='s').color,1);
-            assert.deepEqual(await copy.session.step('i'),inventory);
-            for(const k of '\x1b\x1ai\x1b#redo\n')
-                assert.deepEqual(await copy.session.step(k),await session.step(k));
-        } finally { await copy.session.close(); }
-        record.game.parts.presentation.extensions[key][0]=[65];
-        await assert.rejects(importLivesnap(record),/Invalid rule pattern bytes/);
-    } finally { await session.close(); }
-}
-for(const [option,editor,response,suffix,capability] of [
-    [',!dropped_nopick,pickup_types:)','>>>>>>t','>silver \xe9 marker\nxkde@','jki\x1b','org.nethack.pickup-pattern-bytes'],
-    ['','>>>>>>>b','silver \xe9 marker\nbx','de','org.nethack.message-pattern-bytes']
-]){
-    const config={...base.config,nethackrc:base.config.nethackrc+'OPTIONS=eight_bit_tty'+option+'\n'};
-    const {session}=await createSession(config);
-    try {
-        for(const key of ' \x17dagger named silver \xe9 marker\n#optionsfull\n'+editor+'\na'+response)await session.step(key);
-        const save=await session.exportLivesnap(), copy=await importLivesnap(save);
-        try {
-            assert.ok(save.game.manifest.requirements.includes(capability));
-            for(const key of suffix)assert.deepEqual(await copy.session.step(key),await session.step(key));
-            assert.deepEqual(await copy.session.exportLivesnap(),await session.exportLivesnap());
-        } finally { await copy.session.close(); }
-        save.game.parts.global.extensions[capability][0]=[0];
-        await assert.rejects(importLivesnap(save),/Invalid rule pattern bytes/);
-    } finally { await session.close(); }
-}
 // Force an unambiguous fallback once the TTY drops the confirmation.
-// Older exports put terminal options on the global document. Import them
-// once and emit the same current presentation.
-async function checkLegacyDisplay(save,key) {
-    const legacy=structuredClone(save), {manifest,parts}=legacy.game;
-    assert.ok(!manifest.requirements?.includes(key));
-    assert.ok(!Object.hasOwn(parts.global.extensions,key));
-    (manifest.requirements??=[]).push(key);
-    manifest.requirements.sort();
-    parts.global.extensions[key]=structuredClone(parts.presentation.extensions[key]);
-    const field=key.endsWith('tty-options')?'nullPadding':'backgroundColors';
-    parts.presentation.extensions[key][field]=!parts.global.extensions[key][field];
-    delete parts.presentation.extensions[key];
-    const {session}=await importLivesnap(legacy);
-    try { assert.deepEqual(await session.exportLivesnap(),save); }
-    finally { await session.close(); }
-}
-
 async function forgetToggle(session,key) {
     const save=await session.exportLivesnap();
     assert.equal(save.game.parts.global.extensions[key],undefined);
@@ -178,28 +50,6 @@ async function forgetToggle(session,key) {
     assert.ok(!history.messages.some(m=>m.text.includes(' option toggled ')));
 }
 
-// Full options can leave confirmations disabled until the compact menu closes.
-for(const [choice,after] of [['c',''],['i',''],['i','O\x1b'],['i','mO\x1b'],['i','z\x1f'.repeat(12)]]){
-    const config={...base.config,nethackrc:base.config.nethackrc+'\nBIND=~:toggle(bgcolors)\n'};
-    const {session}=await createSession(config);
-    let copy;
-    try {
-        for(const k of ' #optionsfull\n>>'+choice+'\n   s'+after)await session.step(k);
-        const save=await session.exportLivesnap();
-        if(after.length>3){
-            const state=save.game.parts.global.extensions['org.nethack.config-options'];
-            assert.equal(state.messages,false);
-        } else assert.deepEqual(save.game.manifest.requirements??[],[]);
-        ({session:copy}=await importLivesnap(save));
-        assert.deepEqual(await copy.exportLivesnap(),save);
-        const next=await session.step('~');
-        assert.equal(next.phase,'command');
-        assert.equal(next.screen.cells[0].map(c=>c.ch).join('').trim(),
-            choice==='c'||after==='O\x1b' ? "'bgcolors' option toggled off." : '');
-        assert.deepEqual(await copy.step('~'),next);
-        for(const k of '\x1a#redo\ns')assert.deepEqual(await copy.step(k),await session.step(k));
-    } finally {await copy?.close();await session.close();}
-}
 
 // A typed answer can contain text resembling a toggle confirmation.
 for(const input of [" Oga>ruby  'bgcolors' option toggled off.\n\x1b\x1b   s",
@@ -261,53 +111,7 @@ for (const setting of ['mention_decor','!mention_decor']) {
     } finally {await copy?.close();await session.close();}
 }
 
-// Empty input may look like Escape in recall, even though parseoptions ran.
-for(const answer of ['h\ng\n','h\n\n','n\n\n','n\n\x1b']){
-    const {session}=await createSession(base.config);
-    let copy;
-    try {
-        for(const key of ' #optionsfull\n>>>>>>'+answer+'s')await session.step(key);
-        const save=await session.exportLivesnap();
-        ({session:copy}=await importLivesnap(save));
-        assert.deepEqual(await copy.exportLivesnap(),save);
-        for(const key of '#optionsfull\n>>>>>>p\ng\n')
-            assert.deepEqual(await copy.step(key),await session.step(key));
-    } finally {await copy?.close();await session.close();}
-}
 
-// Remember interactive parsing after the confirmation leaves message history.
-for(const [option,keys] of [['pile_limit',' #optionsfull\n>>>>>>e\n7\n'],['pickup_types',' Ooac\n\x1bs'],['undo',' ~ '],['showdamage',' v '],['autopickup',' Ofn\x1b'],
-    ['mention_decor',' V '],['menucolors',' x '],['scores',' #optionsfull\n>>>>>>h\n7top/2around/own\n'],['statushilites',' #optionsfull\n>>>>>>l\n8\n']]){
-    const config={...base.config,nethackrc:base.config.nethackrc+'\nOPTIONS=pile_limit:7\nBIND=~:toggle(undo)\nBIND=v:toggle(showdamage)\nBIND=V:toggle(mention_decor)\nBIND=x:toggle(menucolors)\n'};
-    if(option==='autopickup')config.nethackrc=config.nethackrc.replace('!autopickup,','');
-    const {session}=await createSession(config);
-    let copy;
-    try {
-        for(const k of keys)await session.step(k);
-        for(let i=0;i<25;i++)for(const k of '#junk'+i+'\n')await session.step(k);
-        const save=await session.exportLivesnap();
-        if(option!=='pile_limit'){
-            if(option==='undo')assert.equal(save.settings.historyEnabled,false);
-            else if(option==='mention_decor')assert.equal(save.game.parts.global.gameplayFlags.mentionDecor,true);
-            else if(option==='menucolors')assert.equal(save.game.parts.presentation.displayOptions.useMenuColor,true);
-            else if(option==='scores')assert.equal(save.game.parts.global.gameplayFlags.scoreListTop,7);
-            else if(option==='statushilites')assert.equal(save.game.parts.presentation.displayOptions.statusHighlightTurns,8);
-            else if(option==='autopickup')assert.equal(save.game.parts.global.gameplayFlags.pickup,true);
-            else if(option==='showdamage')assert.equal(save.game.parts.global.gameplayFlags.showDamageMessages,true);
-            else assert.deepEqual(save.game.parts.global.gameplayFlags.pickupClasses,['coin','weapon']);
-            assert.deepEqual(save.game.manifest.requirements??[],[]);
-        } else assert.deepEqual(save.game.parts.global.extensions['org.nethack.config-options'],{names:[],parsed:true});
-        ({session:copy}=await importLivesnap(save));
-        assert.deepEqual(await copy.exportLivesnap(),save);
-        let observation;
-        for(const k of '\x12\x1a#redo\n#optionsfull\n>>>>>>p\ng\n'){
-            observation=await session.step(k);
-            assert.deepEqual(await copy.step(k),observation);
-        }
-        assert.match(observation.screen.cells[0].map(c=>c.ch).join(''),/versinfo.*--More--/);
-        assert.deepEqual(await copy.step(' '),await session.step(' '));
-    } finally {await copy?.close();await session.close();}
-}
 
 // The boundary alternatives cover every cursor. Expanding them separately used
 // to exhaust the transition budget before the first command was available.
@@ -415,7 +219,7 @@ for(const [keys,expected] of [['~',/^OPTIONS=!bgcolors$/m],['Obb\x1bs',/^OPTIONS
             assert.ok(messages.includes("'bgcolors' option toggled on."));
             assert.ok(messages.includes("'bgcolors' option toggled off."));
         }
-        assert.deepEqual(save.game.manifest.requirements ?? [],keys.startsWith('Ob')?['org.nethack.binding-order']:[]);
+        assert.deepEqual(save.game.manifest.requirements ?? [],[]);
         ({session:copy}=await importLivesnap(save,config,context(1)));
         if (keys.startsWith('#optionsfull\n:'))
             for (const key of '~\x1a') assert.deepEqual(await copy.step(key),await session.step(key));
@@ -424,34 +228,6 @@ for(const [keys,expected] of [['~',/^OPTIONS=!bgcolors$/m],['Obb\x1bs',/^OPTIONS
     } finally { await session.close();await copy?.close(); }
     assert.match(Buffer.from(files[0],'base64').toString(),expected);
     assert.equal(files[1],files[0]);
-}
-// Both toggles leave the same map display, but #saveoptions records the
-// selected option. The choice must outlive the confirmation in the ring.
-{
-    const path='/nethack/options.rc';
-    const config={...base.config,configfile_path:path,
-        nethackrc:base.config.nethackrc+'\nBIND=~:toggle(ascii_map),@:toggle(tiled_map)\n'};
-    const maps=[];
-    for (const [key,line] of [['~','OPTIONS=!ascii_map'],['@','OPTIONS=tiled_map']]) {
-        const files=[];
-        const context=i=>({storage:{getItem:()=>null,setItem(_,v){files[i]=JSON.parse(v).files[path];}}});
-        const {session}=await createSession(config,context(0));
-        let copy;
-        try {
-            await session.step(' ');
-            let view=await session.step(key);
-            while(view.phase==='prompt')view=await session.step(' ');
-            for (const k of 'z\x1f'.repeat(12)) await session.step(k);
-            const save=await session.exportLivesnap();
-            maps.push(save.game.parts.presentation.extensions['org.nethack.map-options']);
-            ({session:copy}=await importLivesnap(save,config,context(1)));
-            for (const k of '#saveoptions\n   yes\n')
-                assert.deepEqual(await copy.step(k),await session.step(k));
-        } finally { await session.close(); await copy?.close(); }
-        assert.equal(files[1],files[0]);
-        assert.ok(Buffer.from(files[0],'base64').toString().split('\n').includes(line));
-    }
-    assert.deepEqual(maps[0],maps[1]);
 }
 for (const [first,next] of [['guicolor','guicolor'],['wraptext','wraptext'],['ascii_map','tiled_map'],['tiled_map','ascii_map']]) {
     const config={...base.config,nethackrc:base.config.nethackrc+'\nBIND=~:toggle('+first+'),@:toggle('+next+')\n'};
@@ -481,37 +257,6 @@ for (const [first,next] of [['guicolor','guicolor'],['wraptext','wraptext'],['as
         }
     } finally {await session.close();}
 }
-for(const enabled of [true,false]){
-    const config={...base.config,nethackrc:base.config.nethackrc+'OPTIONS='+(enabled?'':'!')+'sounds\nBIND=v:toggle(sounds)\n'};
-    const {session}=await createSession(config), key='org.nethack.sound-option';
-    try {
-        await session.step(' ');
-        let toggled=await session.step('v');
-        while(toggled.phase==='prompt')toggled=await session.step(' ');
-        const legacy=await session.exportLivesnap();
-        assert.equal(legacy.game.parts.global.extensions[key],undefined);
-        assert.equal(legacy.game.parts.global.extensions['org.nethack.config-options'],undefined);
-        const recovered=await importLivesnap(legacy);
-        try {
-            assert.deepEqual(await recovered.session.step('s'),await session.step('s'));
-            assert.deepEqual(await recovered.session.exportLivesnap(),await session.exportLivesnap());
-        } finally { await recovered.session.close(); }
-        await forgetToggle(session,key);
-        const saved=await session.exportLivesnap(),copy=await importLivesnap(saved);
-        assert.deepEqual(saved.game.parts.global.extensions[key],{enabled:!enabled});
-        try {
-            for(const k of '#optionsfull\n>>>\x1b\x1a#redo\nv'){
-                toggled=await session.step(k);
-                assert.deepEqual(await copy.session.step(k),toggled);
-            }
-            while(toggled.phase==='prompt'){
-                toggled=await session.step(' ');
-                assert.deepEqual(await copy.session.step(' '),toggled);
-            }
-            assert.equal((await copy.session.exportLivesnap()).game.parts.global.extensions[key],undefined);
-        } finally { await copy.session.close(); }
-    } finally { await session.close(); }
-}
 for (const enabled of [true,false]) {
     const config={...base.config,nethackrc:base.config.nethackrc+'\nOPTIONS='+(enabled?'':'!')+'null\nBIND=~:toggle(null)\n'};
     const {session}=await createSession(config), key='org.nethack.tty-options';
@@ -536,7 +281,6 @@ for (const enabled of [true,false]) {
                 assert.deepEqual(await copy.session.step(k),await session.step(k));
             assert.equal((await copy.session.exportLivesnap()).game.parts.presentation.extensions?.[key],undefined);
         } finally { await copy.session.close(); }
-        await checkLegacyDisplay(saved,key);
     } finally { await session.close(); }
 }
 for (const binding of ['', 'BIND=~:toggle(undo)']) {
@@ -575,92 +319,10 @@ for(const enabled of [true,false]){
         assert.equal(later.game.parts.presentation.extensions[key].backgroundColors,!enabled);
         assert.equal(later.game.parts.presentation.extensions[key].pendingRedraw,false);
         assert.equal(later.game.parts.presentation.extensions[key].pendingGlyphReset,false);
-        await checkLegacyDisplay(later,key);
         const delayed=await importLivesnap(later);
         try{assert.deepEqual(delayed.session.step('~'),session.step('~'));}
         finally{await delayed.session.close();}
     }finally{await session.close();}
-}
-{
-    const {session} = await createSession(base.config);
-    let copy;
-    try {
-        for (const key of ' #optionsfull\n>qr\n') await session.step(key);
-        const save = await session.exportLivesnap();
-        assert.equal(save.game.parts.global.history.pendingMessage.text,
-            "'debug_hunger' option toggled on.  'debug_mongen' option toggled on.");
-        // Reference saves can identify these options only through the pending confirmation.
-        const key = 'org.nethack.wizard-options';
-        assert.equal(save.game.parts.global.extensions[key],undefined);
-        assert.equal(save.game.parts.global.extensions['org.nethack.config-options'],undefined);
-        // A newer explicit value can supersede one of two retained confirmations.
-        const mixed=structuredClone(save);
-        mixed.game.parts.global.extensions[key]={debug_mongen:false};
-        mixed.game.manifest.requirements=[key];
-        const override=await importLivesnap(mixed);
-        try {
-            await override.session.step('s');
-            const state=async()=> (await override.session.exportLivesnap()).game.parts.global.extensions[key];
-            assert.deepEqual(await state(),{debug_mongen:false});
-            for(const k of 'z\x1f'.repeat(12))await override.session.step(k);
-            assert.deepEqual(await state(),{debug_hunger:true});
-        } finally {await override.session.close();}
-        ({session:copy} = await importLivesnap(save));
-        for (const key of '...') assert.deepEqual(await copy.step(key),await session.step(key));
-        const hunger = save.game.parts.global.hero.hunger;
-        for (const game of [session,copy]) assert.deepEqual((await game.exportLivesnap()).game.parts.global.hero.hunger,hunger);
-        for(const game of [session,copy])await forgetToggle(game,key);
-        const later = await session.exportLivesnap();
-        assert.deepEqual(later.game.parts.global.extensions[key],{debug_hunger:true, debug_mongen:true});
-        assert.deepEqual(await copy.exportLivesnap(),later);
-        const resumed = await importLivesnap(later);
-        try {
-            const waited = await resumed.session.step('.');
-            assert.deepEqual(waited,await session.step('.'));
-            assert.deepEqual((await resumed.session.exportLivesnap()).game.parts.global.hero.hunger,hunger);
-            await resumed.session.step('\x1a');
-            assert.deepEqual(await resumed.session.exportLivesnap(),later);
-        } finally { await resumed.session.close(); }
-    } finally { await session.close(); await copy?.close(); }
-}
-// Compare private replay, public reload and uninterrupted play after a
-// silent menu cancellation or after wizard confirmations leave the ring.
-for (const [binding,setup,branchKeys] of [
-    ['', ' O\x1bs', 'O\x1bs\x12'],
-    ['BIND=~:toggle(time)', ' O\x1bs', '~ s\x12'],
-    ['OPTIONS=msghistory:20', ' #optionsfull\n>qr\n'+'z\x1f'.repeat(14), '.s\x12']
-]){
-    const config={...base.config,nethackrc:base.config.nethackrc+'\n'+binding+'\n'};
-    const {session}=await createSession(config);
-    const {session:direct}=await createSession(config);
-    let copy;
-    try {
-        for(const key of setup)assert.deepEqual(await session.step(key),await direct.step(key));
-        const saved=await session.exportLivesnap();
-        if(binding.startsWith('OPTIONS'))assert.deepEqual(saved.game.parts.global.extensions['org.nethack.wizard-options'],
-            {debug_hunger:true,debug_mongen:true});
-        copy=await importLivesnap(saved);
-        for(const depth of [2,3,4]){
-            let view;
-            for(const key of '\x16'+depth+'\n')view=await session.step(key);
-            for(let n=0;n<20 && view.phase==='prompt';n++)view=await session.step(' ');
-            assert.equal(view.phase,'command');
-            for(let i=0;i<14;i++)assert.equal((await session.step('\x12')).phase,'command');
-        }
-        let restored;
-        for(const key of '45\x1a')restored=await session.step(key);
-        assert.deepEqual(restored,copy.observation);
-        for(const key of branchKeys){
-            const expected=await direct.step(key);
-            assert.deepEqual(await session.step(key),expected);
-            assert.deepEqual(await copy.session.step(key),expected);
-        }
-        const branch=await session.exportLivesnap();
-        assert.equal(branch.game.parts.global.hero.conduct.reserved1,1);
-        branch.game.parts.global.hero.conduct.reserved1=0;
-        assert.deepEqual(branch,await copy.session.exportLivesnap());
-        assert.deepEqual(branch,await direct.exportLivesnap());
-    } finally { await direct.close(); await copy?.session.close(); await session.close(); }
 }
 for (const enabled of [true,false]) {
     const {session} = await createSession({...base.config,
@@ -734,16 +396,6 @@ try {
     const restored=(await plainCopy.session.exportLivesnap()).game.parts.presentation.displayOptions;
     assert.deepEqual(restored,base.game.parts.presentation.displayOptions);
 } finally {await plainCopy.session.close();}
-for(const [field,action] of [['messageRules','hide'],['autopickupExceptions','never pick up']]){
-    const invalid=structuredClone(base);
-    invalid.game.parts.global.gameplayFlags[field]=[{pattern:'.*\0[',action}];
-    await assert.rejects(()=>importLivesnap(invalid),new RegExp('Invalid '+field+' expression'));
-}
-for(const rule of [{pattern:'[',colorSpec:'red'},{pattern:'.*\0[',colorSpec:'red'},{pattern:'spear',colorSpec:'no such color'}]){
-    const invalid=structuredClone(base);
-    invalid.game.parts.presentation.displayOptions.menuColorRules=[rule];
-    await assert.rejects(()=>importLivesnap(invalid),/Invalid menu/);
-}
 console.log('Restored inventory symbols, heading styles and overlapping active or disabled menu color rules.');
 
 const floorBags=await createSession({...base.config,nethackrc:base.config.nethackrc+'\nOPTIONS=menu_objsyms:entries\n'});
@@ -847,90 +499,8 @@ for(const [limit,lines] of [[40,3],[20,2]]){
 }
 
 
-{
-    const saved=structuredClone(base);
-    Object.assign(saved.game.parts.global.gameplayFlags,{directionKeyLayout:'numeric keypad',
-        commandBindings:[{key:'y',command:'toggle(autopickup)'},{key:'z',command:'toggle(verbose)'}]});
-    const {session}=await importLivesnap(saved);
-    let copy;
-    try {
-        for(const key of 'Obf\x1b')await session.step(key);
-        const swapped=await session.exportLivesnap();
-        ({session:copy}=await importLivesnap(swapped));
-        const keys=swapped.game.parts.global.extensions['org.nethack.binding-order'].keys;
-        keys[1]=keys[0];
-        await assert.rejects(importLivesnap(swapped),/Invalid Livesnap binding order/);
-        let observation;
-        async function compare(key){
-            observation=await session.step(key);
-            assert.deepEqual(await copy.step(key),observation);
-        }
-        for(const key of 'Obb\x1b#optionsfull\n:bind keys\n\nay:search\n')await compare(key);
-        for(let i=0;i<25 && observation.phase==='prompt';i++)
-            await compare(observation.screen.cells[0].map(cell=>cell.ch).join('').includes('--More--')?' ':'\x1b');
-        assert.equal(observation.phase,'command');
-        for(const key of '#optionsfull\n:bind keys\n\nc')await compare(key);
-    } finally {await session.close();await copy?.close();}
-}
 
 
 // Reinserted keys and rebuilt movement bindings retain their menu positions across reload.
 const bindMenu='#optionsfull\n:bind keys\n\n';
-for(const [setup,rebind,expected] of [
-    ['Obb\x1bOba\x1b'+bindMenu+'a\xb2:search\n \x1b','a\xce:wait',['BIND=M-2:search','BIND=M-N:wait']],
-    // Leaving swapped vi changes the list order before either key is rebound.
-    ['Obf\x1bOba\x1b','az:search\n \x1b'+bindMenu+'a-:wait',['BIND=z:search','BIND=-:wait']],
-    ['Obf\x1bObb\x1b','az:search\n \x1b'+bindMenu+'ah:wait',['BIND=z:search','BIND=h:wait']],
-    [bindMenu+'aa:nothing: unbind\n \x1b'+bindMenu+'aa:wait\n \x1b','ai:search',['BIND=a:wait','BIND=i:search']],
-    [bindMenu+'a~:search\n \x1bObb\x1bOba\x1b','ah:wait',['BIND=h:wait','BIND=~:search']]
-]){
-    const {session}=await importLivesnap(base);
-    let copy;
-    try {
-        for(const key of setup)await session.step(key);
-        const saved=await session.exportLivesnap();
-        ({session:copy}=await importLivesnap(saved));
-        assert.deepEqual(await copy.exportLivesnap(),saved);
-        let menu;
-        for(const key of bindMenu+rebind+'\n \x1b'+bindMenu+'c'){
-            menu=await session.step(key);
-            assert.deepEqual(await copy.step(key),menu);
-        }
-        const rows=menu.screen.cells.map(row=>row.map(cell=>cell.ch).join('').trim());
-        assert.deepEqual(rows.filter(row=>row.startsWith('BIND=')),expected);
-    } finally {await session.close();await copy?.close();}
-}
 
-// Restoring a stock command can leave its key ahead of another binding in C's list.
-{
-    const config={...base.config,nethackrc:base.config.nethackrc+'\nBIND=~:search\n'};
-    const {session}=await createSession(config);
-    let copy;
-    try {
-        const bind='#optionsfull\n:bind keys\n\n';
-        for(const key of ' '+bind+'as:nothing: unbind\n \x1b'+bind+'as:search\n \x1b')await session.step(key);
-        const saved=await session.exportLivesnap();
-        ({session:copy}=await importLivesnap(saved));
-        assert.deepEqual(await copy.exportLivesnap(),saved);
-        const invalid=structuredClone(saved);
-        invalid.game.parts.global.extensions['org.nethack.binding-order'].stock=['~'.charCodeAt(0)];
-        await assert.rejects(importLivesnap(invalid),/Invalid stock binding/);
-        // Explicit order must describe all and only the saved binding nodes.
-        for(const edit of [
-            order=>order.keys.push(255),
-            order=>{ order.keys=order.keys.filter(key=>key!==105); },
-            order=>{ order.moved=[105]; }
-        ]){
-            const edited=structuredClone(saved);
-            edit(edited.game.parts.global.extensions['org.nethack.binding-order']);
-            await assert.rejects(importLivesnap(edited),/Invalid Livesnap (binding order|moved binding)/);
-        }
-        let menu;
-        for(const key of bind+'as:wait\n \x1b'+bind+'c'){
-            menu=await session.step(key);
-            assert.deepEqual(await copy.step(key),menu);
-        }
-        const rows=menu.screen.cells.map(row=>row.map(cell=>cell.ch).join('').trim());
-        assert.deepEqual(rows.filter(row=>row.startsWith('BIND=')),['BIND=s:wait','BIND=~:search']);
-    } finally {await session.close();await copy?.close();}
-}

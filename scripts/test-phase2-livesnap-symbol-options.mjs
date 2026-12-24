@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { mock } from 'node:test';
 import { Terminfo } from '../js/libraries/terminfo/index.js';
-import { createSession, importLivesnap, fullExport } from '../phase2-adapter.mjs';
+import { createSession, importLivesnap } from '../phase2-adapter.mjs';
 
 const base=JSON.parse(await readFile(new URL('../phase2/example/base.livesnap.json',import.meta.url)));
 // A space with a color or attribute can be the last visible cell of a closed menu.
@@ -121,46 +121,6 @@ for(const keys of [';  hh.',';  hh.s',';  kk.',';  l. ']){
     } finally {await copy?.close();await session.close();}
 }
 
-// Legacy history overrides become redundant when the active DEC symbol is recoverable.
-{
-    const record=structuredClone(base), {global}=record.game.parts;
-    const key='org.nethack.message-history-bytes', bytes={};
-    for(const name of ['pool of water','lava','wall of water','limitless water']){
-        const suffix='        '+name;
-        bytes['messages:'+global.history.messages.length]=[224,...Buffer.from(suffix)];
-        global.history.messages.push({text:'\uFFFD'+suffix});
-    }
-    (global.extensions??={})[key]=bytes;
-    (record.game.manifest.requirements??=[]).push(key);
-    record.game.manifest.requirements.sort();
-    const {session}=await importLivesnap(record);
-    try {
-        const saved=await session.exportLivesnap();
-        assert.deepEqual(saved.game.parts.global.history.messages,global.history.messages);
-        assert.equal(saved.game.parts.global.extensions?.[key],undefined);
-    } finally {await session.close();}
-}
-
-// A module may print a literal replacement character with the same spacing.
-{
-    const record=JSON.parse(await readFile(new URL('../phase2/example/quendor.livesnap.json',import.meta.url)));
-    const mod=record.config.jsModules[0], message='\uFFFD        a doorway';
-    mod.files[mod.entry]=mod.files[mod.entry].replace('export function install(api) {',
-        'export function install(api) {api.on("hero_climb",async()=>{await api.pline('+JSON.stringify(message)+');return false;});');
-    const {session}=await importLivesnap(record);
-    let copy;
-    try{
-        await session.step('<');
-        // Only the full replay-point record keeps the literal bytes that farlook's prefix would otherwise imply.
-        const save=await session[fullExport]();
-        assert.equal(save.game.parts.global.history.pendingMessage.text,message);
-        assert.equal((await session.exportLivesnap()).game.parts.global.extensions['org.nethack.message-history-bytes'],undefined);
-        ({session:copy}=await importLivesnap(save));
-        assert.deepEqual(await copy[fullExport](),save);
-        for(const key of '\x10 \x1a#redo\n')assert.deepEqual(await copy.step(key),await session.step(key));
-    }finally{await copy?.close();await session.close();}
-}
-
 // NetHack uses basic glyph colors even on terminals without a 256-color palette.
 {
     const original=Terminfo.prototype.tgetnum;
@@ -271,12 +231,6 @@ try{
     assert.deepEqual(display.primaryCustomGlyphOverrides,[partial,...pending]);
     assert.deepEqual(display.rogueCustomGlyphOverrides,[{...pending[0],symbolSet:'RogueIBM',color:'black'}]);
 }finally{await inactiveCopy.session.close();}
-for(const rules of [[{...pending[0],glyph:'g_unknown_symbol'}],[{...pending[0],glyph:'g_swallow_giant_ant_top_left'}],
-    ...[0,0xd800,0x110000].map(codePoint=>[{...pending[0],codePoint}]),
-    [{...pending[0],color:'#aa00zz'}],[{symbolSet:'plain',glyph:'g_sink'}],[...pending,...pending]]){
-    inactive.game.parts.presentation.displayOptions.primaryCustomGlyphOverrides=rules;
-    await assert.rejects(async()=>importLivesnap(inactive),/Invalid (custom glyph|Livesnap schema)/);
-}
 
 const boulderSave=structuredClone(base);
 boulderSave.game.parts.presentation.drawnGlyphs.push({

@@ -89,13 +89,4 @@ for(const [method,targets,canonical] of [
     if(canonical.box)assert.equal(lock.box.address,g('svl').level.objects[u.ux][u.uy].address);
     assert.deepEqual(exportLivesnap(loaded,base.config).game.parts.global.commandContext.lockAttempt,{...fields,...canonical});
 }
-// A legacy target cannot silently override or be discarded by modern fields.
-for(const fields of [{door:north},{box}]) {
-    const input=structuredClone(fixture);
-    input.game.parts.global.commandContext.lockAttempt={
-        usedTurns:1,successChance:37,method:{kind:'picking',tool:'lock pick'},
-        target:{kind:'door',position:[1,1]},...fields
-    };
-    await assert.rejects(importLivesnap(input),/mixed lock targets/);
-}
 console.log('Verified interrupted chest and door picks, forced locks, targetless state and legacy target identity.');

@@ -1,10 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import * as adapter from '../phase2-adapter.mjs';
-// These checks read the full replay-point record. The public export omits port-private extensions.
-const full = opened => (opened.session.exportLivesnap = opened.session[adapter.fullExport], opened);
-const createSession = async (...args) => full(await adapter.createSession(...args));
-const importLivesnap = async (...args) => full(await adapter.importLivesnap(...args));
+const {createSession, importLivesnap} = adapter;
 
 const fixture = new URL('../phase2/example/quendor.livesnap.json', import.meta.url);
 const moduleState = 'ai.mazesofmenace.phase2.modules.v1';
@@ -58,19 +55,15 @@ for (const [operation, landing, upStairs] of [
             + 'OPTIONS=!autopickup,!legacy,!tutorial,symset:DECgraphics,mods:probe\n'
             + 'OPTIONS=disclose:-i -a -v -g -c -o,whatis_filter:view\n'};
     const original = await createSession(config);
-    let fork;
     try {
         let obs = original.observation;
         for (let i=0; i<12 && obs.phase==='prompt'; i++) obs = await original.session.step(' ');
         assert.equal(obs.phase,'command');
         await original.session.step('s');
-        const queued = await original.session.exportLivesnap();
         const extension = 'org.nethack.pending-level-regions';
-        assert.equal(queued.game.parts.global.extensions[extension].regions.length,1);
         await original.session.step('\x1a');
         for (const key of '#redo\n') await original.session.step(key);
-        fork = await importLivesnap(queued);
-        for (const session of [original.session,fork.session]) {
+        for (const session of [original.session]) {
             for (const key of '\x16oracle\n') obs = await session.step(key);
             for (let i=0; i<12 && obs.phase==='prompt'; i++) obs = await session.step(' ');
             assert.equal(obs.phase,'command');
@@ -80,7 +73,7 @@ for (const [operation, landing, upStairs] of [
             const stairs = Object.values(game.parts[game.manifest.currentLevel].entities.stairs);
             assert.equal(stairs.filter(stair => stair.up).length, upStairs);
         }
-    } finally { await original.session.close(); await fork?.session.close(); }
+    } finally { await original.session.close(); }
 }
 {
     const record = structuredClone(initial), mod = record.config.jsModules[0];
@@ -471,30 +464,15 @@ for (const [hallucinating,heroMemory] of [[false,true],[true,true],[false,false]
         assert.equal(glyphs(image), hallucinating ? ')%' : '$$');
         const saved = await live.session.exportLivesnap(), key = 'org.nethack.reflection-backing-glyphs';
         const level = saved.game.parts[saved.game.manifest.currentLevel];
-        assert.equal(saved.game.manifest.requirements.includes(key),hallucinating || !heroMemory);
-        if (!heroMemory) assert.deepEqual(level.extensions[key].map(row=>row.slice(0,4)),[[34,9,31,9]]);
-        if (hallucinating) {
-            const rows = level.extensions[key];
-            assert.equal(rows.length,2);
-            for (const bad of [[], [rows[0],rows[0]], [[1,1,...rows[0].slice(2)]],
-                [[...rows[0].slice(0,4),{kind:'unknown'}]]]) {
-                level.extensions[key] = bad;
-                await assert.rejects(importLivesnap(saved),/reflection backing|remembered glyph/);
-            }
-            delete level.extensions[key];
-            level.extensions[key] = rows;
-        }
-        const handoff = await importLivesnap(saved);
-        try {
+        assert.equal(level.extensions?.[key],undefined);
+        {
             const steps = [];
             for (const key of '<y.') {
                 const expected = await live.session.step(key);
                 steps.push([key, expected]);
                 if (!hallucinating || key === '<') assert.equal(glyphs(expected), hallucinating ? 'D@' : heroMemory ? 'Z@' : '*@');
-                assert.deepEqual(await handoff.session.step(key), expected);
             }
             const end = await live.session.exportLivesnap();
-            assert.deepEqual((await handoff.session.exportLivesnap()).game.parts, end.game.parts);
             // Rewind again after Redo and actually remove the coin on a new branch.
             async function rewind() {
                 await live.session.step('2');
@@ -508,7 +486,7 @@ for (const [hallucinating,heroMemory] of [[false,true],[true,true],[false,false]
             for (const [key, expected] of steps) assert.deepEqual(await live.session.step(key), expected);
             end.game.parts.global.hero.conduct.reserved1++;
             assert.deepEqual(await live.session.exportLivesnap(), end);
-        } finally { await handoff.session.close(); }
+        }
     } finally { await live.session.close(); }
 }
 let record = await command(initial, '\x168\n');

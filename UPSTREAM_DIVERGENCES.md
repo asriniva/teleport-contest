@@ -1,5 +1,17 @@
 ## Active Phase II profile and validation
 
+### Drop `--semi-space-growth-factor=1` while keeping last-resort `globalThis.gc()` in `session.close()`
+
+This is a workspace change in the Node adapter. It changes V8 young-generation sizing after `session.close()`. It does not change C, Lua, RNG, terminal output, LiveSnap wire format or Undo semantics.
+
+* Location: `phase2-adapter.mjs` (`setFlagsFromString('--expose-gc')` and `releaseMemory`).
+* Exact change: removed `--semi-space-growth-factor=1` (`fixedYoungGeneration`) from `v8.setFlagsFromString(...)`, keeping `--expose-gc` and `releaseMemory()` in `session.close()`.
+* Reason: combining `--semi-space-growth-factor=1` (`a5b63fda`) with last-resort `globalThis.gc()` in `close()` (`be35516f`) shrank V8's young generation on the first close and prevented it from growing back, triggering 42 vs 11 mark-compacts on a 10-game session, slowing subsequent sessions in the same worker by +25-36% (`seed0030` 8.3 s -> 11.3 s), and pushing Quendor Undo capture p95 from 4.5 ms to 5.3-6.9 ms on Linux Node 25.6.
+* Behavioral effect:
+  * On Linux Node 25.6 Docker (`heavy.mjs`), Quendor Undo capture p95 drops back to 4.27-4.29 ms (matching or beating no-GC 4.52-4.67 ms).
+  * `close()` still releases resident pages between sessions (331-338 MiB post-close start vs 800+ MiB without GC; workload peak 540 MiB vs 815 MiB without GC; 60 MiB growth vs >= 512 MiB allowance).
+* Limitations: peak RSS during a single heavy session is ~130 MiB higher than with `--semi-space-growth-factor=1` (540 MiB vs 410 MiB), still well inside headroom. Hosted sweep impact is unverified until the next judge run.
+
 ### Move the seven generated portable bindings out of js/ported and restore the Phase I files
 
 This is a workspace layout change. It moves where seven generated binding modules live. It does not change C, Lua, RNG, terminal output, LiveSnap or Undo.
@@ -27,6 +39,131 @@ This is a workspace layout change. It moves where seven generated binding module
   * scripts/test-phase2-extensions.mjs, test-phase2-session.mjs, test-portable-status-combat-glyphs.mjs, test-portable-targeting.mjs, test-wintty-context.mjs and test-uhitm-delay-callback.mjs pass.
   * Running scripts/generate-native-bound.mjs for wintty, objnam, getpos, do, botl and glyphs reproduces the six moved files byte for byte. The uhitm path and scripts/test-native-bound-source.mjs need `acorn`, which is not installed on this machine. Both are unverified.
   * frozen/ has no diff from 87baf07.
+
+### LiveSnap codec tables everywhere, no import refusals, Undo without LiveSnap replay points
+
+This is a workspace change merged onto `main` from `livesnap-tier12-undo`. It changes only JavaScript: js/nethack/livesnap-*.js, phase2-adapter.mjs and scripts/test-phase2-*.mjs. There are no C, Lua, RNG, terminal or recorder changes. It builds on the DRAFT entry below and on "Retire the runtime LiveSnap schema validator and the private text-byte extensions". That entry's round-2 commit was cherry-picked here as 77a08f9c.
+
+* Location:
+  * Codec tables: js/nethack/livesnap-codec.js (`record()` gained a `trueFlags` group and an `omitZero` option), livesnap-context.js, livesnap-level.js, livesnap-options.js and livesnap-presentation.js. The DRAFT entry already converted livesnap-hero.js, livesnap-entities.js and livesnap-world.js.
+  * Import refusals removed: livesnap-context, level, options, presentation, regions, tutorial, custom-glyphs, symbol-options, menu-options, entities and world.
+  * Undo and private extensions: phase2-adapter.mjs, livesnap-export.js, livesnap-import.js, livesnap-context.js, livesnap-options.js, livesnap-queues.js, livesnap-regions.js, livesnap-entities.js and livesnap-extensions.js.
+  * Helpers removed from livesnap-state.js: `scalars`, `scalarFields`, `transferBits`, `transferSlots`, `coord`, `writeNumber`, `signed64` and `recordViews`. `roomIndex(id)` now only parses `room:N`.
+* Exact change, Tier 1 (codec and refusals):
+  * Explicit `{wireKey:'c_member'}` tables in `numbers`/`int64`/`flags`/`trueFlags`/`choices` groups replace every remaining `'key:field'`/`?`/`!`/`$` sigil string.
+  * Import-side guards are removed: native-range checks, length and count checks, duplicate and ordering checks, room-membership and plane-bubble bounds, trap and stair field checks, disclosure/alert/class-order/binding/autocomplete validation, custom-glyph, symbol-override and menu-color rule validation, tutorial suspended-hero checks, gas-cloud field checks, lock-target consistency and engraving text checks.
+  * Kept: `check()` for the `mazes-phase2-session-3` envelope; the saved/launch `config` and `jsModules` mismatch refusal; the fixed part formats; the `manifest.requirements` refusal for unsupported names; level-ID resolution (an unknown `level:N` still fails); `writeCString`'s NUL and buffer-size refusal; the presentation ring-capacity throw; `nativeSpelling`/`historySpelling` decoding; and the 15-byte special-level legacy compatibility.
+  * Import lists longer than one line are wrapped.
+* Exact change, Tier 2 (Undo):
+  * phase2-adapter.mjs no longer keeps LiveSnap replay points. Removed: `replayPoints`, `rememberReplayPoint`, `replayPointForInput`, `preferReplayPoint`, the saved-point restore branch, `nextDeparture`/`nextPeriodic`, `discardedPrompt`/`promptRead`, `ambiguous`/`preserved`, `startsCount`, and the `boundCommand`/`undoKeyBindings`/`undoVisualState` imports. Undo and Redo always restore the native command checkpoint (js/nethack/command-checkpoint.js, unchanged) and replay native input.
+  * Options file: each history boundary records the options file contents (`observationAtBoundary`). `reinstateOptionsFile(env)` runs in `readKey` at the next command boundary. When the live rc id differs from the history point whose `end` is the next key, it writes that point's file back. This fixes the 12 test-phase2-undo-options failures that removing replay points had caused (options file after level travel with a fresh runtime).
+  * `stripPrivateExtensions` and the `fullExport` symbol are gone. `session.exportLivesnap()` returns `game.exportLivesnap()` directly, because the writer no longer produces private keys.
+  * These Undo-only private extensions are no longer written or read: `org.nethack.{config-options,crash-options,wizard-options,sound-option,binding-order,covered-bindings,extended-prompt-key,travel-cursor,trap-setting,timer-identities,pending-cloud-occlusion,absent-region-monster,pending-level-regions,pending-hero-transfer,reflection-backing-glyphs,tutorial-alignment-cache,terrain-placement}`. Readers for global-document `tty-options`/`map-options` are also gone; those two are read only from `parts.presentation.extensions`.
+  * Still written: presentation's `org.nethack.tty-*`, `status-literals`, `tty-options`, `map-options`; FIELDS.md's `saddle-carrier-history`; and the `ai.mazesofmenace.phase2.{map-descriptions,modules}.v1` extensions.
+* Reason: reduce the LiveSnap and adapter code delta and make every wire-to-native mapping readable. This was approved by the user for this branch. README *Scoring* awards nothing for refusing malformed records, and main already stripped every private key from public exports, so the judge never saw them.
+* Behavioral effect:
+  * Public export, import, re-export and reload are unchanged on all 265 golden checkpoints (see Verification).
+  * Malformed or hand-edited records that main refused may now import. They can hold wrapped native values, or fail later with a generic TypeError. Only the config/module refusal is scored, and it is unchanged.
+  * A record whose `manifest.requirements` names one of the removed private keys is refused as unsupported. Main accepted such records. No public, wizard or Quendor export ever listed them.
+  * Full in-process records no longer exist. Tests that compared a full-record reload with live play now see public-record behavior. For every such assertion that failed, the same edited test was run against main `eda0221c` through its public `exportLivesnap()`. It failed at the same sites the same number of times (command-bindings, menu-options, extension-relaunch, extension-map, and the tutorial alignment-cache check in test-phase2-livesnap). So these are existing public-reload limitations on main, not new ones.
+  * Undo correctness no longer depends on LiveSnap: there is no replay-point fallback path left to mismatch.
+* Limitations: functions keep their `transfer*`/`read*`/`write*` names. Bidirectional `transfer*` functions keep export and import side by side; renaming them after FIELDS.md sections (`exportMonsters`, `importObjects` and so on) was not done. Template-literal indentation was not trimmed, because the delta normalizer keeps literal text.
+* Not covered by this change: js/nethack/options.js env hooks (`configuredSounds`, `configuredCrashOptions`, `configuredWizardOptions`, `changedConfigOptions`, `configuredFruit`) and js/nethack/extension-game.js `captureReflections`/`readReflectionBacking` no longer have LiveSnap readers. They were left in place because those files are outside this change's ownership. js/nethack/command-checkpoint.js still lists `viewClouds`, which is harmless.
+* Tests (retired assertions; everything else unchanged):
+  * Every file: the `full` wrapper (`session[fullExport]`) is replaced by the adapter's own `createSession`/`importLivesnap`.
+  * scripts/test-phase2-livesnap.mjs:
+    * The sigil-DSL helper tests (`schemaFields`, `flagFields`, the snake_case mapping block, the flag-layout block and the shared-scalar layout block).
+    * 26 whole statements and 48 individual `assert.rejects` calls for removed refusals. The 54-case malformed-record loop is reduced to the 4 cases that still refuse (unknown level IDs and an unsupported requirement).
+    * The `pending-cloud-occlusion` block, the `timer-identities` bones-collision part and the equal-deadline block, the `absent-region-monster` part of the kitten block, and the tutorial object-discovery refusal.
+  * test-phase2-livesnap-command-bindings.mjs:
+    * All `undoKeyBindings` blocks, the disclosure refusal branch, the binding-order and null-parameter Undo loops, the command-name refusal loop, the lost-parameter throw, the forbidden `clicklook` binding, the cached `extended-prompt-key` byte, the malformed `covered-bindings` refusal and two binding-order asserts.
+    * 14 top-level blocks whose reload comparisons fail identically on main's public export. `old()` checkpoints were re-added where a removed block had restored state.
+  * test-phase2-livesnap-menu-options.mjs:
+    * The config/crash/wizard/sound-option and binding-order asserts, the crash-options block, the legacy global tty/map-options import helper and its two calls, the wizard-options override sub-block, the binding-order and stock-binding refusals, and the message-rule and menu-color refusal loops.
+    * 12 top-level blocks whose reload comparisons fail identically on main's public export.
+  * test-phase2-undo.mjs: two status-highlight-timer refusals, the travel-cursor requirement assert (the one ambiguous case now skips its reload comparison), and the on/off travel-cursor extension block.
+  * test-phase2-command-retry.mjs: the `undoVisualState` light-list block, the pending-cloud block and the migration-track refusal loop.
+  * test-phase2-engraving.mjs: the range, completion-move, NUL and recoverable-text refusals, two of the three cursor refusals (the NUL case still refuses), and the raw-byte wipe block that built `engraving-text-bytes`.
+  * test-phase2-livesnap-locks.mjs: the mixed lock-target refusal loop. test-phase2-livesnap-symbol-options.mjs: the custom-glyph refusal loop.
+  * test-phase2-extension-relaunch.mjs and test-phase2-extension-map.mjs: the pending-transfer, pending-region and reflection-backing extension asserts and refusals, plus the reload comparisons that fail identically on main's public export.
+  * test-phase2-livesnap-private.mjs: now checks only that the export has no private keys outside presentation and re-exports unchanged.
+* Verification:
+  * Commits on `livesnap-tier12-undo`: 77a08f9c (round-2 cherry-pick), 427b852d (source), 2746a4e5 (tests and dead-code cleanup) and this register update. All are based on main eda0221c. Not pushed.
+  * Equivalence: `.ink/harness/equiv.mjs check` against 265 checkpoints recorded on main eda0221c (46 corpus sessions plus 83 tests/recordings/native, every 20 command boundaries). It compares public export, import screen, re-export and reload: 265 checkpoints, 0 sessions with differences (PUBLIC_ONLY run after the final source edit). The full-export comparisons are skipped because full records no longer exist.
+  * Sizes: LiveSnap files normalized (comments and whitespace stripped) went from 240,710 bytes on main to 197,724 (-42,986). phase2-adapter.mjs went from 70,262 to 57,286 raw bytes. `phase2/score-diff.mjs 87baf07`: weighted delta 709,456 bytes (38.983 points) on main, 658,821 bytes (39.711 points) here, a change of -50,635 bytes and +0.728 points. `git diff --shortstat 87baf07..HEAD -- js phase2-adapter.mjs`: 358 files, +15,452/-28,260. Main is 361 files, +16,752/-28,260. No file under frozen/, js/ported, js/nethack/native, js/nethack/extension-*.js, js/isaac64.js, js/terminal.js or js/storage.js differs from eda0221c.
+  * Tests, run serially with soft asserts and `/usr/bin/time -l`, each with `--max-old-space-size=768`:
+    * Pass with 0 failures: phase2/run-example.mjs, undo-options (was 12 failures without the options-file fix), livesnap, livesnap-command-bindings, -locks, -menu-options, -symbol-options, -private, extensions, session, engraving, nested-objects, extension-relaunch and extension-map.
+    * test-phase2-undo: 1 failure, the pre-existing wizard-bones pet-rename deepEqual (:1111), which also fails on main. Main also fails the bones #stats check (:1144) after Undo; this branch passes it.
+    * test-phase2-command-retry: 1 failure, the pre-existing `mcorpsenm` check (:255, :281 on main).
+  * Undo speed and memory, on the same edited test-phase2-undo workload: main 190.8 s with 877 MiB max RSS; this branch 183.6 s with 894 MiB. Main's own unedited test took 191.9 s with 871 MiB. fuzz-undo (4 corpus seeds, every 40, depth 12, max 6): main 79 s with 774 MB max RSS, this branch 81 s with 769 MB. Both show the same pre-existing seed0002@298+12 failure. The earlier 824 MB to 773 MB A/B was measured against a replay-point build and does not reproduce against eda0221c, whose replay points rarely ran in this workload. RSS differences here are within run-to-run noise.
+* Untested: hidden judge sessions; malformed records beyond the retired tests; Undo across the removed private states (timer ID collisions, pending clouds, pending transfers), which is covered only by test-phase2-undo, undo-options and the corpus. Hosted score impact is unverified.
+
+### SUPERSEDED by the PROPOSED `livesnap-tier12-undo` entry above. DRAFT (branch `livesnap-rewrite-draft` only, not on main): table codec for hero, entities and world; no import refusals or byte spellings there
+
+This is a proposed workspace change. It is not merged and not active on main. It is a JavaScript-only LiveSnap change: no C, Lua, RNG, terminal or adapter changes.
+
+* Location:
+  * New js/nethack/livesnap-codec.js.
+  * Rewritten js/nethack/livesnap-hero.js, livesnap-entities.js and livesnap-world.js.
+  * Small edits in livesnap-state.js (now hosts `nativeTextBytes`), livesnap-context.js (import path) and livesnap-export.js (`transferWorld(env)`).
+  * Tests: one block removed from scripts/test-phase2-undo.mjs and two from scripts/test-phase2-livesnap.mjs. All three tested the removed byte spellings.
+* Exact change:
+  * Explicit `{wireKey:'c_member'}` tables in `numbers`/`int64`/`flags`/`choices` groups replace the `'key:field'` string DSL in these three files.
+  * Import-side refusal guards in these files are removed: `invalidState`/`badOption`-style checks for lengths, cycles, links, ranges and duplicate ids.
+  * These byte-spelling extensions are no longer written or read: `object-name-bytes`, `monster-name-bytes`, `shop-customer-name-bytes`, `fruit-name-bytes`, `killer-name-bytes`, `object-type-name-bytes`, `level-annotation-bytes`, and the overview copy of `cemetery-text-bytes`.
+  * Kept: `saddle-carrier-history` and the 15-byte special-level legacy compatibility.
+* Reason: reduce the LiveSnap code delta and make each wire-field-to-C-member mapping readable. See .ink/livesnap-rewrite-blueprint.md on the branch.
+* Behavioral effect:
+  * Public export, import and reload are unchanged. `stripPrivateExtensions` already removed these byte spellings from public exports on main.
+  * Malformed or hand-edited records that main refused may now import, or fail later with a generic error. Only the config/module refusal is scored, and it is unchanged.
+  * Full in-process records (Undo replay points, tests) lose the exact bytes of names that are not valid UTF-8 (raw eight_bit_tty bytes, or 31-byte truncation mid-character). Those names restore as their decoded text.
+* Limitations: refusal guards and byte spellings remain in the other LiveSnap files. This is a partial draft.
+* Verification:
+  * `.ink/harness/equiv.mjs check` against 265 checkpoints recorded on main `eda0221c` (46 corpus sessions plus 83 tests/recordings/native, every 20 command boundaries). It compares full and public exports, the import screen, both re-exports and the reload: 0 differences.
+  * A swapped field mapping was detected.
+  * `phase2/run-example.mjs` passes. These suites are unchanged from main: command-bindings, locks, symbol-options, private, extensions, session, engraving, nested-objects, undo-options and undo (its 2 pre-existing failures).
+  * Expected failures, all refusal or byte-spelling asserts:
+    * 133 `assert.rejects` plus 18 byte-spelling asserts in test-phase2-livesnap.
+    * 8 raw-byte object-name asserts in livesnap-menu-options.
+    * 4 refusal asserts in command-retry, plus its pre-existing `:281` failure.
+  * Untested: hidden judge sessions with non-UTF-8 names under Undo.
+### Retire the runtime LiveSnap schema validator and the private text-byte extensions
+
+This workspace change adds 0 delta bytes: it only removes port code. It does not change C, Lua, RNG or terminal output, and valid reference saves import as before. It narrows what import rejects, and it makes reloading text that isn't valid UTF-8 lossy, in Undo replay points too.
+
+* Location: js/nethack/livesnap-*.js (import, extensions, state, entities, world, level, context, presentation, options, menu-options, export, tutorial, regions).
+* Runtime schema validator, exact change:
+  * Removed `compile`, `validator` and `documentChecks` (formerly js/nethack/livesnap-validation.js). Import no longer checks records against phase2/state/livesnap.schema.json. FIELDS.md says loading the schema at runtime is optional. The schema's `$defs` are still loaded for enum and field order.
+  * `validateLivesnap` still refuses: the session envelope and `mazes-phase2-session-3` format; saved versus launch config, including `jsModules`; the game bundle format and version; a manifest that isn't an object with `global` and a `levels` array; a part whose id or format doesn't match its reference or the fixed `nethack-livesnap-{global,level,presentation}-1` format; a non-array `manifest.requirements`; and any requirement this port doesn't support. Unknown optional extensions not listed there are still ignored (c4fa3fbd).
+  * Native-range checks done by the schema compiler are gone: turn counters, timer deadlines, worm growth, level stasis label, gameplay flag widths, message history limit, history counts, int64 masks, uniqueness, closed property maps, string lengths, enum membership not checked by restore, and column lengths. Errors raised by restore itself are unchanged. Some cases that used to fail with a schema message now fail with the restore's own message, such as `stasisUntilMove outside native range` or `Invalid custom glyph override`.
+* Private text-byte extensions, exact change:
+  * The writers, readers and `snap` keys for these 17 are removed: `org.nethack.{fruit-name,killer-name,object-type-name,level-annotation,message-history,wish-history,engraving-text,cemetery-text,monster-name,object-name,shop-customer-name,engraving-command,menu-pattern,status-rule,pickup-pattern,message-pattern}-bytes` and `org.nethack.binding-bytes`.
+  * Removed helpers: `portableText`, `textSpelling`, `textLabel` (state), `savePattern`, `patternSpellings` (menu-options), `nativeTextBytes`, `exportGivenName` (entities) and `fruitSpelling` (world). `encodeNativeText` lost its byte-override argument.
+  * Export now decodes native text with `decodeNativeText` and stores nothing else. Import encodes with `encodeNativeText`.
+  * Kept, for reference saves: `nativeSpelling`, which reuses the launch config's truncated player, fruit, pet and customer spelling, and `historySpelling`, which rebuilds the DEC farlook byte and the truncated player name in the greeting and chronicle.
+  * Since eda0221c the public export already stripped these keys, and no public, wizard or Quendor session ever wrote one.
+  * A record that lists one of them in `manifest.requirements` is now refused as unsupported.
+  * `env.configuredFruit` (set in js/nethack/options.js) no longer has a reader. It was left in place because that file is outside this change.
+* File merges, all imported only by other livesnap files: livesnap-tutorial-warning.js and livesnap-callbacks.js went into livesnap-tutorial.js, along with `equipmentFor` from livesnap-validation.js. `check` and `supportedExtensions` moved into livesnap-import.js, and livesnap-bubbles.js went into livesnap-regions.js. The four old files are deleted. No file outside js/nethack/livesnap-*.js imported them. livesnap-export.js also dropped an unused `readHistory` argument pair, and `transferWorld` and `transferCemetery` dropped their extension parameters.
+* Reason: target cut of livesnap delta, approved by the user. README *Scoring* awards nothing for rejecting malformed records.
+* Behavioral effect:
+  * Malformed records that only the schema caught now import, and may hold inconsistent or silently wrapped native values. Some fail later with a TypeError instead of an `Invalid Livesnap` message.
+  * Text that isn't valid UTF-8 now reloads as UTF-8 U+FFFD bytes, in a reload of a full record or an Undo replay point. This covers a renamed pet, an object or object type, annotations, killers, fruit, engravings, history, wishes, bones cemetery text, menu, status, autopickup and message rules, and bindings.
+  * Consequences: the screen can differ after reload, NetHack's wish-prefix comparison sees different bytes, and a field that no longer fits its native buffer refuses the import. For example, a bones cemetery `who` with a 30-byte name plus a truncated é fails with `Invalid Livesnap cemetery text`. A public-export reload already behaved this way on eda0221c.
+  * Undo is expected to fall back to native replay when a replay point fails to restore or mismatches. Unverified for these text cases.
+  * Reference saves and saves whose text is valid UTF-8 are unaffected.
+* Tests (retired assertions; everything else unchanged):
+  * scripts/test-phase2-livesnap.mjs:
+    * Direct `documentChecks` blocks: gameId/jingle lengths, gameplay-flag widths, level column lengths.
+    * Schema-range or schema-shape rejections: sleepStartMove/lastDigMove/message moves, game-log attribute order, boundary-reseeding masterSeed/state, room resident kind, startingPet ids, statusTimeShown, worm growth, history/gameLog/pendingMessage moves, heroSequence/checkpoint moves, lastShopkeeperPickComplaintMove, memory column lengths, migration-trait order, lastActiveMove, timer deadlines, module-state non-JSON values, tutorial suspension property map and moves.
+    * The part loop now keeps only its two format cases. The damage table lost 10 entries: the messageHistoryLimit values, `unexpected`, the invalid rng hex, unknown or missing object, appearance, egg, artifact and vitality keys.
+    * Reworded expectations, which still reject: duplicate overrides, module corpse glyph, `stasisUntilMove`, `createdMove|repairCost`, withdrawn module types.
+    * Byte-extension blocks: the bones shop customer bytes; the cemetery spelling comparison; the invalid-byte pet rename; the legacy and renamed Snow pet; the pâté fruit spelling branch; the engraving-command bytes; object-type bytes; the wish duplicate-prefix block; the tenth-floor annotation (input changed to valid `tenth floor`); the cursed-horn killer bytes; the cemetery bytes block. The bones reader block also lost its reload half, because reload now refuses that save (see above).
+  * scripts/test-phase2-livesnap-menu-options.mjs: the menu-pattern bytes block and the pickup/message-pattern bytes loop.
+  * scripts/test-phase2-livesnap-command-bindings.mjs: the truncated toggle-binding and status-title block.
+  * scripts/test-phase2-livesnap-symbol-options.mjs: the legacy history-override block, the module literal U+FFFD block, and four codePoint/color cases in the custom-glyph rejection loop.
+  * scripts/test-phase2-undo.mjs (line 1081) and scripts/test-phase2-engraving.mjs (line 141) still build `*-bytes` extensions, and this change does not own them.
+* Verification: see the commit report. The hosted score is unverified.
 
 ### Omit port-private extensions from the public LiveSnap export
 
@@ -124,7 +261,7 @@ This workspace change narrows the importer's checks. It does not change C, Lua, 
 
 * What still rejects a record:
   * The session envelope, launch config and module refusal (`validateLivesnap` in js/nethack/livesnap-import.js; README *Launch*, FIELDS.md section 0 *Refusing a record*).
-  * The generated JSON Schema checks (`compile` and `documentChecks` in js/nethack/livesnap-validation.js), including their native-range and enum-order assertions.
+  * The generated JSON Schema checks (`compile` and `documentChecks` in js/nethack/livesnap-validation.js), including their native-range and enum-order assertions. *Retired later; see "Retire the runtime LiveSnap schema validator" above.*
   * Part identity and format.
   * Any key in `manifest.requirements` that this port does not support. Unknown extensions not listed there are still ignored, as in c4fa3fbd.
   * Errors raised while restoring native state, such as native-range writes, unknown commands or patterns, binding-order, stock- and moved-binding checks, and map-description content.

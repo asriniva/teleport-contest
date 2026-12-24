@@ -7,7 +7,6 @@ import {withCEnvironment} from '../js/c-runtime/context.js';
 import {tele_trap} from '../js/ported/teleport.js';
 import {nativeStateFor} from '../js/nethack/native/state-bridge.js';
 import {isaac64_reseed} from '../js/isaac64.js';
-import {undoVisualState} from '../js/nethack/livesnap-queues.js';
 import {captureCommand} from '../js/nethack/command-checkpoint.js';
 import {colornames} from '../js/ported/coloratt.js';
 import {namedMapColor, captureMapDescriptions, forgetMapDescriptions, getMapDescription, setMapDescription} from '../js/nethack/map-descriptions.js';
@@ -172,31 +171,6 @@ assert.equal(env.globals.iflags.in_lua,1,'opening pager follows the first themed
     assert.equal(transferMap(env).memory.rememberedGlyph[1].kind,'nothing');
     assert.ok(restore());
 }
-// A failed private replay must not partially restore the view or its light list.
-{
-    const restore=captureCommand(program), {gv,gl}=env.globals;
-    const initial=undoVisualState(env), head=gl.light_base;
-    const light=env.views.allocate('struct ls_t');
-    light.next=head;
-    light.x=75;
-    light.y=10;
-    light.flags=1;
-    gl.light_base=light;
-    gv.vision_full_recalc^=1;
-    const lit=undoVisualState(env);
-    assert.throws(()=>undoVisualState(env,initial),/light count/);
-    assert.deepEqual(undoVisualState(env),lit);
-    light.x=0;
-    light.y=0;
-    light.flags=0;
-    undoVisualState(env,lit);
-    assert.deepEqual(undoVisualState(env),lit);
-    gl.light_base=head;
-    undoVisualState(env,initial);
-    assert.throws(()=>undoVisualState(env,lit),/light count/);
-    assert.deepEqual(undoVisualState(env),initial);
-    assert.ok(restore());
-}
 // The raw cursor remains visible after teardown, even if the saved command
 // was taken before another branch printed a different number of lines.
 {
@@ -324,44 +298,6 @@ const beforeItemCommands = captureCommand(program);
     assert.equal(raw(),count+1n);
     assert.equal(conduct.reserved1,count+1n);
     assert.ok(beforeItemCommands());
-}
-// Expiring a distant cloud can release its address before another vision rebuild.
-{
-    const start = captureCommand(program);
-    const r = env.enableRegion().context;
-    const pending = () => exportLivesnap(program,record.config).game.parts['level:1']
-        .entities.regions['region:1'].extensions?.['org.nethack.pending-cloud-occlusion'];
-    env.invoke('create_gas_cloud',65,8,1,0);
-    env.invoke('vision_recalc',0);
-    const first = r.gr.regions[0], saved = captureCommand(program);
-    assert.equal(pending(),undefined);
-    first.ttl = 0n;
-    env.invoke('run_regions');
-    env.invoke('create_gas_cloud',5,5,1,0);
-    assert.equal(r.gr.regions[0].address,first.address);
-    assert.deepEqual(pending(),{pending:true});
-    const replacement = captureCommand(program);
-    assert.ok(saved());
-    assert.equal(pending(),undefined);
-    assert.ok(replacement());
-    assert.deepEqual(pending(),{pending:true});
-    // Before the next redraw, the replacement already blocks paths but the last view is unchanged.
-    function visibility(game) {
-        const {memory,ctypes} = game.environment;
-        const pointer = at => Number(memory.view.getBigUint64(at,true));
-        const rows = pointer(ctypes.fieldAddress('struct instance_globals_v',game.environment.requireGlobal('gv'),'viz_array'));
-        return Array.from({length:21},(_,y) => {
-            const row = pointer(rows + 8*y);
-            return Array.from(memory.HEAPU8.subarray(row,row+80), bits => bits & 3); // COULD_SEE and IN_SIGHT
-        });
-    }
-    const snapshot = exportLivesnap(program,record.config);
-    const {program:copy} = launch(()=>32);
-    restoreLivesnap(copy,validateLivesnap(snapshot),snapshot);
-    assert.deepEqual(visibility(copy),visibility(program));
-    env.invoke('vision_recalc',0);
-    assert.equal(pending(),undefined);
-    assert.ok(start());
 }
 // A peek moves the repeat queue to native nodes, where callers can edit it.
 {
@@ -1098,11 +1034,6 @@ for (const offMap of [0n,1n]) {
     const id='monster:'+mon.m_id;
     assert.deepEqual(g.ordering.migratingMonsters,[id]);
     assert.equal(g.entities.monsters[id].placement,'limbo');
-    for(const change of [{track:[[2,1]]},{believedHeroPosition:[5,1]}]){
-        const bad=structuredClone(snapshot);
-        Object.assign(bad.game.parts.global.entities.monsters[id],change);
-        assert.throws(()=>restoreLivesnap(launch(()=>32).program,validateLivesnap(bad),bad),/migration track or hero position/);
-    }
     // A limbo monster can also be retained in the level processing list.
     const local=structuredClone(snapshot), parts=local.game.parts, level=parts['level:1'];
     level.entities.monsters[id]=parts.global.entities.monsters[id];
