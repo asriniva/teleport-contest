@@ -1,5 +1,18 @@
 ## Active Phase II profile and validation
 
+### Add the Phase II MON members at their consumer and name the pyrolisk egg check (`readability-upstream-100`, separate commit, droppable)
+
+This is a workspace change in two js/nethack/native files, one consumer and one generator. It does not change C, Lua, RNG, terminal output, LiveSnap or Undo. It is not merged and not pushed.
+
+* Location: js/nethack/native/mon-state.js, js/nethack/native/monster-lifecycle.js, js/nethack/monster-lifecycle.js, scripts/generate-native-mon-state.mjs.
+* Exact change:
+  * native/mon-state.js ends with its Phase I `nativeMonMembers` line again. The two Phase II lines after it (`push(...["nativeState","queueMonsterTerrain"])` and `sort()`) are gone. js/nethack/monster-lifecycle.js now iterates `[...nativeMonMembers, 'nativeState', 'queueMonsterTerrain'].sort()`. The generator stops emitting the two lines and still asserts that both names are MON members.
+  * native/monster-lifecycle.js renames the curated fix #6 (`0067db415`) local `pyroEgg` to `pyroliskEgg` at its four uses in `m_consume_obj` and `meatobj`.
+* Reason: the two appended lines pulled the 12.5 KB `nativeMonMembers` line into the diff as context. `pyroliskEgg` makes a search for `pyrolisk` find both the explosion and the stale next-object reset.
+* Behavioral effect: none intended. `nativeMonMembers` was read only by js/nethack/monster-lifecycle.js, and the same sorted name list reaches `Object.defineProperty`. The module-level array no longer contains the two names.
+* Limitations: generate-native-mon-state.mjs could not be run here (acorn is not installed); its output edit was made by hand to match. This touches files the Base lane also edits; it is a separate commit so it can be dropped.
+* Verification: `[...nativeMonMembers, 'nativeState', 'queueMonsterTerrain'].sort()` deep-equals the 956-name list exported at 80a52a09, in order (.ink/verify-monmembers.mjs). The test list in the entry above ran with this commit applied, with the same results. `phase2/score-diff.mjs 87baf07` at this commit: 669,892 bytes (39.546 points), +48 bytes over the previous commit; js diff 2,014,987 bytes, 141 lines over 500 characters. frozen/ has no diff from 87baf07.
+
 ### Keep the remaining giant generated lines out of the Phase II diff (`readability-upstream-100`, not on main)
 
 This is a workspace change on top of main `80a52a09`. It only changes how the Phase II changes are laid out in the comment-stripped Phase I (`87baf07`) to HEAD diff that the Diff Readability judge reads. It does not change C, Lua, RNG, terminal output, game data, LiveSnap or Undo. It is not merged and not pushed.
@@ -28,7 +41,7 @@ This is a workspace change on top of main `80a52a09`. It only changes how the Ph
   * The readability gain is a hypothesis. Hosted Diff Readability is unmeasured for this change.
 * Verification (Node 26.15.1, one process at a time, `--max-old-space-size=768`):
   * Diff from 87baf07 over js/ and phase2-adapter.mjs (both commits of this lane): 2,133,393 to 2,014,987 bytes; lines over 500 characters 169 to 141; js/nethack/bindings diff 225,288 to 143,716 bytes. The `trapSchema` (js/ported/trap.js) and js/ported/nhlua.js giant lines named in the brief were already absent at 80a52a09.
-  * Score: SCORE_PLACEHOLDER
+  * `phase2/score-diff.mjs 87baf07`: weighted delta 667,595 bytes (39.580 points) at 80a52a09, 669,844 (39.547 points) at the first commit of this lane `3cff2780` (+2,249 bytes, -0.033 points). That commit alone: diff 2,027,517 bytes, 142 lines over 500 characters.
   * Pass: phase2/run-example.mjs, test-phase2-extensions, -extension-map, -extension-relaunch, -session, -livesnap, -undo-options, test-portable-status-combat-glyphs, test-portable-targeting, test-uhitm-delay-callback, test-wintty-context.
   * Same failure as pristine 80a52a09 (checked from a `git archive` copy): test-phase2-undo (wizard-bones pet-rename deepEqual at :1111), test-game-assets-branches (gets past the manifest and loader hash checks, then needs .cache/full-original-c-v1), test-standalone-game-assets (exporter provenance hash already stale at 80a52a09), check-runtime-metadata-inventory (acorn). test-portable-command, check-objnam-data, check-wintty-data and test-native-connected-monsters need .cache or nethack-c sources that this machine lacks.
   * docs/runtime-environment/runtime-metadata-inventory.json hashes updated for command-abi.json, game-asset-updates.json and game-assets-manifest.json. The manifest's `exporterSha256` was already stale and is left as it was.
