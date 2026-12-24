@@ -1,3 +1,4 @@
+import {addBuyUndoRedoCommands} from '../js/nethack/bindings/cmd.js';
 import {addressSource, compiledPorts} from './address-source.mjs';
 // Generate game-bound kernels and eliminate ordinary C.field lvalue carriers.
 import fs from 'node:fs';
@@ -5,7 +6,7 @@ import {sourceLayoutSignature} from './source-layout-signature.mjs';
 import {pathToFileURL} from 'node:url';
 const {parse}=await import(process.argv[2]?pathToFileURL(process.argv[2]):'acorn');
 const metadata=JSON.parse(fs.readFileSync('js/nethack/address-ports.json')).ports;
-metadata.cmd={schema:JSON.parse(fs.readFileSync('js/nethack/command-abi.json')).schema};
+metadata.cmd={schema:addBuyUndoRedoCommands(JSON.parse(fs.readFileSync('js/nethack/command-abi.json')).schema)};
 const scalarCells=Object.entries({
  char:'Int8','signed char':'Int8','unsigned char':'Uint8',short:'Int16','unsigned short':'Uint16',
  int:'Int32','unsigned int':'Uint32',unsigned:'Uint32',long:'BigInt64',

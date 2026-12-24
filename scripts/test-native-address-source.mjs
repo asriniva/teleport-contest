@@ -1,3 +1,4 @@
+import {addBuyUndoRedoCommands} from '../js/nethack/bindings/cmd.js';
 import {addressSource, compiledPorts} from './address-source.mjs';
 // Invert the lowering at AST level and compare every source policy node.
 import assert from 'node:assert/strict';
@@ -5,7 +6,7 @@ import fs from 'node:fs';
 import {pathToFileURL} from 'node:url';
 const {parse}=await import(process.argv[2]?pathToFileURL(process.argv[2]):'acorn');
 const ports=JSON.parse(fs.readFileSync('js/nethack/address-ports.json')).ports;
-ports.cmd={schema:JSON.parse(fs.readFileSync('js/nethack/command-abi.json')).schema};
+ports.cmd={schema:addBuyUndoRedoCommands(JSON.parse(fs.readFileSync('js/nethack/command-abi.json')).schema)};
 const identifier=name=>({type:'Identifier',name});
 const literal=value=>({type:'Literal',value});
 const member=(object,property)=>({type:'MemberExpression',object,property:identifier(property),computed:false,optional:false});

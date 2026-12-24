@@ -94,7 +94,13 @@ def edit_row(name, edit):
     pos, remove, text = edit
     source = (assets/name).read_bytes().decode('utf-8').encode('utf-16-le')
     old = source[2 * pos:2 * (pos + remove)].decode('utf-16-le')
-    return '{"at": %d, "old": %s, "new": %s}' % (pos, render(old), render(text))
+    return '{"at": %d, "old": %s, "new": %s}' % (pos, render_text(old), render_text(text))
+
+# A multi-line edit text is written as its array of lines, one per row.
+def render_text(value):
+    if '\n' not in value:
+        return render(value)
+    return '[\n      ' + ',\n      '.join(render(line) for line in value.split('\n')) + '\n    ]'
 
 groups = []
 for name, edits in updates.items():

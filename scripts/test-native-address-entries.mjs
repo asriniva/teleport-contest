@@ -1,3 +1,4 @@
+import {addBuyUndoRedoCommands} from '../js/nethack/bindings/cmd.js';
 import {addressSource} from './address-source.mjs';
 import {parseCPrototype} from '../js/c-runtime/prototypes.js';
 // All generated entry signatures/plans plus observed actual MAIN execution.
@@ -6,7 +7,7 @@ import {bindNativeAddressEntry,prepareNativeAddressText} from '../js/nethack/nat
 import {createServiceForwarder,serviceScopeFor} from '../js/c-runtime/service-scope.js';
 import {runStandaloneProgram} from './run-standalone-program.mjs';
 import {nativeStateFor} from '../js/nethack/native/state-bridge.js';
-const ports=JSON.parse(fs.readFileSync('js/nethack/address-ports.json')).ports;ports.cmd={schema:JSON.parse(fs.readFileSync('js/nethack/command-abi.json')).schema};
+const ports=JSON.parse(fs.readFileSync('js/nethack/address-ports.json')).ports;ports.cmd={schema:addBuyUndoRedoCommands(JSON.parse(fs.readFileSync('js/nethack/command-abi.json')).schema)};
 let runtime,checks=0,entries=0,textArguments=0,addressGetters=0;const eq=(a,b,label)=>{assert.deepEqual(a,b,label);checks++;};
 const result=runStandaloneProgram(process.env.STANDALONE_ORIGINAL_ASSETS??'.cache/full-original-c-v1/assets',{seed:1,timezone:'UTC',options:'OPTIONS=!news\n',keys:'  nl.Fyy ',observeRuntime:r=>runtime=r});eq(result.status.kind,'input-exhausted','actual complete turns');
 const env=runtime.environment,owner=nativeStateFor(env),byPort={};

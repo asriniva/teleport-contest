@@ -76,7 +76,7 @@
     {
       "file": "js/nethack/command-abi.json",
       "group": "component_abis",
-      "sha256": "4614a12b3a0a1e1494af357f49203417a937ff8e81b6a39e801383d6abc93604"
+      "sha256": "a38d6cd6a9f1aba343a275cc7a555addcc17f3f8f436d8c20be1a04835f2af84"
     },
     {
       "file": "js/nethack/configuration-abi.json",
@@ -191,12 +191,12 @@
     {
       "file": "js/nethack/game-asset-updates.json",
       "group": "supporting_data_manifests",
-      "sha256": "1b180c7602d5578b3c42c71b5819bcde60e5179ad66221615c54d8a5d3b149a1"
+      "sha256": "69b526b7196f3ce3154f7f95f8c8210ca21abae344e4d829711e9e1e49164204"
     },
     {
       "file": "js/nethack/game-assets-manifest.json",
       "group": "supporting_data_manifests",
-      "sha256": "b17fb73440b8a104e9cf87835c1780cb7416451ba4299965d455b8d4183501f6"
+      "sha256": "f9232d5d7e06c301ce18c1fba872111ba87035ccd82a5c9fcb4016ac4f6aece5"
     },
     {
       "file": "js/nethack/game-assets.json",

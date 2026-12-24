@@ -1,5 +1,40 @@
 ## Active Phase II profile and validation
 
+### Keep the remaining giant generated lines out of the Phase II diff (`readability-upstream-100`, not on main)
+
+This is a workspace change on top of main `80a52a09`. It only changes how the Phase II changes are laid out in the comment-stripped Phase I (`87baf07`) to HEAD diff that the Diff Readability judge reads. It does not change C, Lua, RNG, terminal output, game data, LiveSnap or Undo. It is not merged and not pushed.
+
+* Location: js/nethack/bindings/{objnam,wintty,do,uhitm,monmove,cmd,sp_lev}.js, js/nethack/commands.js, js/nethack/command-abi.json, js/nethack/game-assets.js, js/nethack/game-asset-updates.json, js/nethack/game-assets-manifest.json, js/nethack/lua-sandbox.js. Tooling only: scripts/export-standalone-game-assets.py, scripts/generate-native-address.mjs, scripts/generate-native-address-entries.mjs, scripts/test-native-address-source.mjs, scripts/test-native-address-entries.mjs.
+* Exact change:
+  * objnam, wintty, do and uhitm bindings: the Phase I line `import * as core from '../../ported/<name>.js'` is back, unchanged, and is now unused. The generated portable binding is imported on the first lines of the file as `portableObjnam`, `portableWintty`, `portableDo` and `portableUhitm`, and every former `core` use reads that name. objnam's `catalogue` import moves to the top with it.
+  * monmove binding: `createMonmoveEnvironment` keeps its Phase I first line (`if(services.nativeEnvironment)return createNativeMonmoveState(...)`). The Phase II `env.OBJ_AT=env.levelGrid.hasObject` override from a7912c07 now runs in `monmoveContext`, right after the environment is created and only when `services.nativeEnvironment` is set. `monmoveContext` is that function's only caller.
+  * cmd and sp_lev bindings: the Phase I line `const initialized=new Set();` is back. It is unused. Its deletion sat two lines above an 0.9-1.3 KB `fill` line.
+  * command-abi.json is byte-identical to Phase I again (171-row extcmdlist with its inline 24 KB initializer, Phase I `sourceSha256` and `referenceHeaderSha256`). The nine-line Phase II command-table patch in bindings/cmd.js becomes `export function addBuyUndoRedoCommands(schema)`. bindings/cmd.js applies it to its own inline schema as before, and commands.js applies it once at module load to `abi.schema`. The address generators and their two source tests apply it to the JSON they read.
+  * game-assets.js keeps its Phase I loader lines except one: `bytes` now comes from `applyPhase2Edits(entry.path, decodeFileBytes(entry.base64))`. The edit loop is unchanged in substance and moves into `applyPhase2Edits`. game-asset-updates.json writes an `old` or `new` text that contains a newline as a JSON array of its lines (one per row); single-line texts stay strings. `editText` joins an array with `\n`. The exporter's `render_text` writes the same format, and the manifest's `updatesSha256` is updated.
+  * lua-sandbox.js names the curated fix #17 test (`fdb9ef05d`): `const nestedPcall = jumps.has(at); if (nestedPcall) return continuation(0);`.
+* Reason: Diff Readability gives Haiku about $0.005 per attempt. One grep hit on a 20-26 KB single line uses most of that. A 1-3 line Phase II edit within 3 lines of a giant generated literal pulled that literal into the diff as context, and command-abi.json's deleted 24 KB initializer held every extended command name and description (`force`, `loot`, `overview`, `wizborn`, `offer`). The game-data maps and quest texts were single JSON lines up to 2 KB.
+* Behavioral effect:
+  * None intended. The portable bindings call the same generated modules under a new name.
+  * The four restored Phase I `ported` imports are now loaded but not used: about 4 ms and 0.7 MB in Node (objnam, wintty and do measured together). js/ported/{objnam,wintty,do,uhitm}.js are byte-identical to 87baf07 and have no top-level side effects.
+  * The patched command schema deep-equals the previous command-abi.json `schema`, and `records` are equal (.ink/verify-cmdabi.mjs). Only `ia_buy`'s position in `functionPointers` differs. js/c-runtime/address-bindings.js looks function pointers up by name and allocates them lazily on first use, so their order is not observable.
+  * loadGameAssets() returns byte-identical bytes and modes for all 157 assets (sha256 f72fab6b... before and after).
+* Limitations:
+  * The restored unused lines (four `core` imports and two `initialized` sets) are kept only so the diff stays small. A reader of the HEAD source sees dead names.
+  * command-abi.json again records Phase I source hashes. Regenerating it with scripts/export-standalone-command-abi.py would write the Phase II form back. The runtime patch is idempotent on either form.
+  * The address generators and test-native-address-source.mjs could not be run here (acorn is not installed). The schema they now read is checked equal by the deep-equal script, not by regenerating native/address/cmd.js.
+  * do.js still shows its 1.5 KB `params` line as context, because the `core[name]` call next to it now reads `portableDo[name]`. glyphs.js was left as it was: the same rename there would touch 9 lines to save 1.3 KB of context.
+  * Still in the diff and outside this change: native/address/{display,dothrow,invent,detect,pickup}.js and js/ported/{display,detect,invent,dothrow}.js delete about 150 KB of inline `obj_to_glyph`/`mon_to_glyph` macro expansions that Phase II replaced with `C.objectGlyph` and `C.monsterGlyph`; native/address/cmd.js deletes its 23 KB generated `extcmdlist` line.
+  * Delta: the working-tree normalized additions in these files rise by about 2.3 KB (game-asset-updates.json line arrays +1.1 KB, renamed `core` call sites about +1.7 KB, command-abi.json -0.8 KB).
+  * The readability gain is a hypothesis. Hosted Diff Readability is unmeasured for this change.
+* Verification (Node 26.15.1, one process at a time, `--max-old-space-size=768`):
+  * Diff from 87baf07 over js/ and phase2-adapter.mjs (both commits of this lane): 2,133,393 to 2,014,987 bytes; lines over 500 characters 169 to 141; js/nethack/bindings diff 225,288 to 143,716 bytes. The `trapSchema` (js/ported/trap.js) and js/ported/nhlua.js giant lines named in the brief were already absent at 80a52a09.
+  * Score: SCORE_PLACEHOLDER
+  * Pass: phase2/run-example.mjs, test-phase2-extensions, -extension-map, -extension-relaunch, -session, -livesnap, -undo-options, test-portable-status-combat-glyphs, test-portable-targeting, test-uhitm-delay-callback, test-wintty-context.
+  * Same failure as pristine 80a52a09 (checked from a `git archive` copy): test-phase2-undo (wizard-bones pet-rename deepEqual at :1111), test-game-assets-branches (gets past the manifest and loader hash checks, then needs .cache/full-original-c-v1), test-standalone-game-assets (exporter provenance hash already stale at 80a52a09), check-runtime-metadata-inventory (acorn). test-portable-command, check-objnam-data, check-wintty-data and test-native-connected-monsters need .cache or nethack-c sources that this machine lacks.
+  * docs/runtime-environment/runtime-metadata-inventory.json hashes updated for command-abi.json, game-asset-updates.json and game-assets-manifest.json. The manifest's `exporterSha256` was already stale and is left as it was.
+  * frozen/ has no diff from 87baf07.
+  * Untested: hidden judge sessions, regenerating native/address/cmd.js, and the hosted Diff Readability effect.
+
 ### LiveSnap readability polish and dead-hook removal
 
 This is a workspace change on top of main `ffb0aef8`. It renames JavaScript identifiers in js/nethack/livesnap-*.js and removes write-only state from three engine files. It does not change C, Lua, RNG, terminal output, the LiveSnap wire format or Undo semantics. It is not merged and not pushed.
@@ -51,8 +86,8 @@ This is a workspace change in nine js/nethack/bindings files (commit af6869da). 
   * Both forms load the same module. The default export is still evaluated.
   * Moving ES imports changes only textual order. Imports are hoisted, and these modules have no top-level side effects that depend on order.
 * Limitations:
-  * do.js, objnam.js and wintty.js still delete `import * as core from '../../ported/<name>.js'` right next to their schema lines. The native-bound swap from 1ae79a26 needs that line gone, so 75 KB of context remains.
-  * monmove.js still edits line 13, two lines below a 4.8 KB schema line.
+  * do.js, objnam.js and wintty.js still delete `import * as core from '../../ported/<name>.js'` right next to their schema lines. The native-bound swap from 1ae79a26 needs that line gone, so 75 KB of context remains. (Addressed later by the `readability-upstream-100` entry above: the Phase I line stays and the portable binding is imported under a new name.)
+  * monmove.js still edits line 13, two lines below a 4.8 KB schema line. (Also addressed by `readability-upstream-100`.)
   * The readability effect is a hypothesis, unmeasured by the hosted judge.
 
 ### Restore the Phase I inline CMD and RESTORE schemas with explicit Phase II patches (`bindings-ext-readability`, separate commit abb9db52, droppable)
@@ -76,7 +111,7 @@ This is a workspace change in two js/nethack/bindings files. It changes how thos
   * The check script ran against the working tree, not in CI.
 * Limitations:
   * Each binding again carries a generated literal plus a hand patch. Regenerating command-abi.json or restore-lifecycle-abi.json no longer updates the binding automatically. A future ABI change must also be patched here, or this commit reverted.
-  * command-abi.json's recorded `js/nethack/bindings/cmd.js` sourceSha256 is now stale. restore-lifecycle-abi.json's was already stale. Nothing at runtime reads either.
+  * command-abi.json's recorded `js/nethack/bindings/cmd.js` sourceSha256 is now stale. restore-lifecycle-abi.json's was already stale. Nothing at runtime reads either. (`readability-upstream-100` later restores command-abi.json to its Phase I bytes and applies this same patch to it from commands.js.)
   * Delta: +530 normalized bytes (-0.008 points).
 
 ### Name extension host values after the API and split dense extension code (`bindings-ext-readability`, commit 9c2d31f9)

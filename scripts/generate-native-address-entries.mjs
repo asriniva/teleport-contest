@@ -1,10 +1,11 @@
+import {addBuyUndoRedoCommands} from '../js/nethack/bindings/cmd.js';
 import {addressSource} from './address-source.mjs';
 import {parseCPrototype} from '../js/c-runtime/prototypes.js';
 // Compile fixed entry signatures from the original engine source. No eval or
 // runtime code generation; the existing source/ABI metadata stays authoritative.
 import fs from 'node:fs';import assert from 'node:assert/strict';import {parse} from 'acorn';
 const ports=JSON.parse(fs.readFileSync('js/nethack/address-ports.json')).ports;
-ports.cmd={schema:JSON.parse(fs.readFileSync('js/nethack/command-abi.json')).schema};
+ports.cmd={schema:addBuyUndoRedoCommands(JSON.parse(fs.readFileSync('js/nethack/command-abi.json')).schema)};
 const aliases=JSON.parse(fs.readFileSync('js/nethack/records.json')).aliases;
 const canonical=type=>{const clean=t=>t.replace(/\b(const|volatile|restrict)\b/g,'').replace(/\s+/g,' ').trim(),resolve=t=>{const seen=new Set();for(t=clean(t);aliases[t];t=clean(aliases[t])){if(seen.has(t))throw Error('Type alias cycle '+t);seen.add(t);}return t;};type=resolve(type);const pointer=type.match(/^(.*?)\s*(\*+)$/);return pointer?resolve(pointer[1])+pointer[2]:type;};
 const factoryPorts=new Set(['mkobj','muse','pray','detect']),counts={},textPlans=[];
