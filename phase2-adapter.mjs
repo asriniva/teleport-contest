@@ -9,6 +9,7 @@ import { enableLevelCapture, serializeLivesnap } from './js/nethack/livesnap-exp
 import { undoVisualState } from './js/nethack/livesnap-queues.js';
 import { boundCommand, undoKeyBindings } from './js/nethack/livesnap-options.js';
 import { snap } from './js/nethack/livesnap-state.js';
+import { stripPrivateExtensions } from './js/nethack/livesnap-extensions.js';
 
 import { createCallbackHistory, canReplayEffect } from './js/nethack/extension-callback-history.js';
 import { attachExtensionSave } from './js/nethack/extension-save.js';
@@ -40,17 +41,22 @@ export function createSession(config, context) {
     return openSession(structuredClone(config), context);
 }
 
+// Tests and tools can read the full record, including port-private extensions.
+export const fullExport = Symbol('full Livesnap export');
+
 // Keep the public methods outside the game scope. A caller can retain
 // any of them after close without keeping the game or its history alive.
 function sessionHandle(game) {
+    const full = () => game ? game.exportLivesnap() : Promise.reject(Error('Livesnap requires a command boundary'));
     return {
         step(key) {
             if (!game) throw Error('NetHack session has ended');
             return game.step(key);
         },
         exportLivesnap() {
-            return game ? game.exportLivesnap() : Promise.reject(Error('Livesnap requires a command boundary'));
+            return full().then(stripPrivateExtensions);
         },
+        [fullExport]: full,
         close() {
             if (!game) return;
             game.close();

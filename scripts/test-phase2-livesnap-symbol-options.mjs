@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { mock } from 'node:test';
 import { Terminfo } from '../js/libraries/terminfo/index.js';
-import { createSession, importLivesnap } from '../phase2-adapter.mjs';
+import { createSession, importLivesnap, fullExport } from '../phase2-adapter.mjs';
 
 const base=JSON.parse(await readFile(new URL('../phase2/example/base.livesnap.json',import.meta.url)));
 // A space with a color or attribute can be the last visible cell of a closed menu.
@@ -151,10 +151,12 @@ for(const keys of [';  hh.',';  hh.s',';  kk.',';  l. ']){
     let copy;
     try{
         await session.step('<');
-        const save=await session.exportLivesnap();
+        // Only the full replay-point record keeps the literal bytes that farlook's prefix would otherwise imply.
+        const save=await session[fullExport]();
         assert.equal(save.game.parts.global.history.pendingMessage.text,message);
+        assert.equal((await session.exportLivesnap()).game.parts.global.extensions['org.nethack.message-history-bytes'],undefined);
         ({session:copy}=await importLivesnap(save));
-        assert.deepEqual(await copy.exportLivesnap(),save);
+        assert.deepEqual(await copy[fullExport](),save);
         for(const key of '\x10 \x1a#redo\n')assert.deepEqual(await copy.step(key),await session.step(key));
     }finally{await copy?.close();await session.close();}
 }

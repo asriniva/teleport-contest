@@ -1,7 +1,6 @@
 // The saved command arrays replace rc ordinary commands; special and menu keys still use rc.
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {createSession,importLivesnap} from '../phase2-adapter.mjs';
 import {captureCommand} from '../js/nethack/command-checkpoint.js';
 import {restoreLivesnap, validateLivesnap} from '../js/nethack/livesnap-import.js';
 import {readOptions, writeOptions, undoKeyBindings} from '../js/nethack/livesnap-options.js';
@@ -9,6 +8,11 @@ import {gameGlobals} from '../js/nethack/livesnap-state.js';
 import {phase2RecordingProfile} from '../js/recording-profile.js';
 import {prepareRecorderLaunch} from '../js/standalone-recorder-adapter.js';
 import {DEFAULT_RECORDING_EPOCH} from '../js/wasm-replay-support.js';
+import * as adapter from '../phase2-adapter.mjs';
+// These checks read the full replay-point record. The public export omits port-private extensions.
+const full = opened => (opened.session.exportLivesnap = opened.session[adapter.fullExport], opened);
+const createSession = async (...args) => full(await adapter.createSession(...args));
+const importLivesnap = async (...args) => full(await adapter.importLivesnap(...args));
 
 const record=JSON.parse(await readFile(new URL('../phase2/example/base.livesnap.json',import.meta.url)));
 record.config.nethackrc+='\nBIND=v:inventory,x:getdir.self\nBIND=~:menu_next_page\nAUTOCOMPLETE=inventory\n';

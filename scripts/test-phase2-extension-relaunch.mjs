@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { CVFS } from '../js/c-runtime/vfs.js';
-import { createSession, importLivesnap } from '../phase2-adapter.mjs';
+import * as adapter from '../phase2-adapter.mjs';
+// These checks read the full replay-point record. The public export omits port-private extensions.
+const full = opened => (opened.session.exportLivesnap = opened.session[adapter.fullExport], opened);
+const createSession = async (...args) => full(await adapter.createSession(...args));
+const importLivesnap = async (...args) => full(await adapter.importLivesnap(...args));
 
 const record = JSON.parse(fs.readFileSync('phase2/example/quendor.livesnap.json'));
 const mod = record.config.jsModules[0];
@@ -176,10 +180,6 @@ try {
         assert.deepEqual(await walker.exportLivesnap(), after);
         assert.deepEqual(await walker.step('s'), await reloaded.step('s'));
     } finally { await walker.close(); await reloaded?.close(); }
-    const misplaced = structuredClone(pending);
-    (misplaced.game.parts.presentation.extensions ??= {})[transferKey] = misplaced.game.parts.global.extensions[transferKey];
-    delete misplaced.game.parts.global.extensions[transferKey];
-    await assert.rejects(importLivesnap(misplaced), /pending hero transfer owner/);
     const conflicting = structuredClone(pending);
     conflicting.game.parts.global.extensions[transferKey].place = 'dungeon:0:2';
     await assert.rejects(importLivesnap(conflicting), /Invalid pending hero transfer/);

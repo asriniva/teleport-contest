@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { createSession, importLivesnap } from '../phase2-adapter.mjs';
+import * as adapter from '../phase2-adapter.mjs';
+// These checks read the full replay-point record. The public export omits port-private extensions.
+const full = opened => (opened.session.exportLivesnap = opened.session[adapter.fullExport], opened);
+const createSession = async (...args) => full(await adapter.createSession(...args));
+const importLivesnap = async (...args) => full(await adapter.importLivesnap(...args));
 
 const base=JSON.parse(await readFile(new URL('../phase2/example/base.livesnap.json',import.meta.url)));
 {

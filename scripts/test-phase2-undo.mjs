@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { createSession, importLivesnap } from '../phase2-adapter.mjs';
+import * as adapter from '../phase2-adapter.mjs';
+// These checks read the full replay-point record. The public export omits port-private extensions.
+const full = opened => (opened.session.exportLivesnap = opened.session[adapter.fullExport], opened);
+const createSession = async (...args) => full(await adapter.createSession(...args));
+const importLivesnap = async (...args) => full(await adapter.importLivesnap(...args));
 
 // Pin both copies to Phase I (87baf07), even in a checkout without Git history.
 for (const [name, digest] of Object.entries({

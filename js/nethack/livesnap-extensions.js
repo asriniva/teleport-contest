@@ -29,3 +29,27 @@ wish-history-bytes:wishBytes wizard-options`),
 });
 // FIELDS.md defines these record extensions itself, so manifest.requirements omits them.
 export const registeredExtensions = new Set([snap.saddleHistory]);
+const portPrivate = key => key.startsWith('org.nethack.') && !registeredExtensions.has(key);
+
+// The reference writes no port-private extensions, and exports are compared with it after
+// deleting only parts.presentation. Undo keeps them in its own replay points.
+export function stripPrivateExtensions(record) {
+    const {manifest, parts} = record.game;
+    (function visit(node) {
+        for (const key in node) {
+            const value = node[key];
+            if (value === null || typeof value !== 'object') continue;
+            if (key === 'extensions' && !Array.isArray(value)) {
+                const names = Object.keys(value), kept = names.filter(name => !portPrivate(name));
+                if (!kept.length && names.length) delete node[key];
+                else for (const name of names) if (portPrivate(name)) delete value[name];
+            } else if (!Array.isArray(value) || value.some(item => item !== null && typeof item === 'object')) visit(value);
+        }
+    })({...parts, presentation: undefined});
+    // The writer omits other empty maps (default {}) but always writes the global one.
+    parts.global.extensions ??= {};
+    const requirements = manifest.requirements?.filter(name => !portPrivate(name));
+    if (requirements?.length) manifest.requirements = requirements;
+    else delete manifest.requirements;
+    return record;
+}

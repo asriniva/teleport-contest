@@ -1,5 +1,57 @@
 ## Active Phase II profile and validation
 
+### Omit port-private extensions from the public LiveSnap export
+
+This is a workspace change at the public export boundary. It does not change C, Lua, RNG or terminal output, and it doesn't change Undo's replay points. It does change what a reload of our own save restores: see *Behavioral effect*.
+
+* Location:
+  * `stripPrivateExtensions` in js/nethack/livesnap-extensions.js.
+  * `sessionHandle` in phase2-adapter.mjs. Its `exportLivesnap()` now returns the internal record with private keys stripped.
+  * A new export `fullExport` (a Symbol) in phase2-adapter.mjs. `session[fullExport]()` returns the unstripped record. The judge never calls it; tests use it.
+* Exact change:
+  * The public export deletes every `org.nethack.*` key from every `extensions` map outside `parts.presentation`. That covers global, every level part and every record inside them.
+  * It removes those keys from `manifest.requirements` too, and deletes `requirements` when nothing is left.
+  * A map that held only private keys is deleted, as the writer does for any empty map. The global part keeps its `extensions: {}`, which the writer always emits.
+  * Not affected:
+    * The FIELDS.md-registered `org.nethack.saddle-carrier-history` stays in place, and it was never in requirements.
+    * `parts.presentation`, including every `tty-*` extension, is unchanged.
+    * `serializeLivesnap`, Undo replay points, `exportedPoints` and import are unchanged. Import still accepts private keys, so replay points and full records restore losslessly.
+* Reason: the judge compares an export with the reference after deleting only `parts.presentation` (FIELDS.md section 0, *Semantic comparison*). The reference never writes `org.nethack.*`, so any export that held one outside presentation failed exact match.
+  * On 09d99a79, I exported at every third command boundary of the 45 public sessions/, 14 synthetic wizard sessions and the Phase II example. Four sessions leaked:
+    * `config-options`: seed0006, 10 of 13 exports
+    * `tutorial-alignment-cache`: seed0009, 11 of 11
+    * `pending-cloud-occlusion`: seed0360, 1 of 111; seed4500, 10 of 167
+  * No other private key fired in that corpus.
+  * Arjun chose to omit the keys outright rather than carry them in presentation. 9a4e42a3, which carried them in presentation, was dropped before merge.
+* Behavioral effect:
+  * A public export now matches the reference wherever its standard fields do.
+  * Reloading a public export, as the judge's reload sessions do, imports exactly the same record shape as a reference save. Any state that only a private key held is lost on that reload.
+  * Undo is unaffected.
+* Reload verification. Each run exports through the public path, closes, imports, exports again and keeps playing, compared step by step against a twin that never reloads:
+  * The four leaking sessions, at every command boundary (41, 33, 335 and 503 reloads): every import screen, second export, later export and later screen matched.
+  * All 45 sessions and 14 synthetic sessions at every fourth boundary: all matched.
+  * Ten Quendor games (^V, ?, Enter, >, letter scripts) at every second boundary: nine matched.
+* Known loss, Quendor qF2:
+  * When a reload lands right after a gas cloud appears, before vision has counted it as blocking, the reloaded game counts it as blocking at once.
+  * Six squares behind the cloud are then remembered as "floor of a room" rather than "dark part of a room", and the screen differs for the rest of that run.
+  * Reloading the full record matches the twin.
+  * Portable fields can't rebuild this state. No field records it, and derivations.json rebuilds vision from regions on every import. A reference-format import, presumably including the reference's own reload, therefore treats the cloud as blocking at once, as we now do.
+  * Whether the judge's reload sessions expect the unbroken-game screen is unknown. Unverified.
+* Other private keys (bindings, travel cursor, timers, text bytes and so on) were added for specific constructed scenarios. Those scenarios now lose that state on a public-record reload, as a reference save already does on import. None of them fired in the corpus above.
+* Tests:
+  * New: scripts/test-phase2-livesnap-private.mjs. The public export omits a fired `config-options`, otherwise equals the full record, and reloads unchanged. The full record keeps the key and continues identically.
+  * scripts/test-phase2-{livesnap,livesnap-command-bindings,livesnap-menu-options,engraving,extension-map,extension-relaunch,undo}.mjs wrap `createSession` and `importLivesnap`, so their sessions' `exportLivesnap` reads `session[fullExport]()`. Their assertions about private keys now check the replay-point record.
+  * scripts/test-phase2-livesnap-symbol-options.mjs: the literal-U+FFFD module message case uses the full record and checks that the public export omits `message-history-bytes`.
+  * scripts/test-phase2-livesnap.mjs expects `silver     marker` in the wished-dagger inventory line. This is the signed-char expectation 09d99a79 missed.
+  * Removed the retired owner rejections at scripts/test-phase2-extension-map.mjs (old line 483, `reflection backing owner`) and scripts/test-phase2-extension-relaunch.mjs (old line 182, `pending hero transfer owner`). Both expected validation that ff49725c retired.
+* Verification (Node 26.15.1, one process at a time, 768 MiB heap):
+  * phase2/run-example.mjs passes.
+  * scripts/test-phase2-{livesnap-private,livesnap,livesnap-command-bindings,livesnap-locks,livesnap-menu-options,livesnap-symbol-options,extensions,session,engraving,extension-map,extension-relaunch}.mjs pass.
+  * scripts/test-phase2-command-retry.mjs still fails at line 281, and scripts/test-phase2-undo.mjs at the stale #stats checks (now lines 1152 and 1185, previously 1148 and 1181). With every assertion made non-fatal, the failing sites match unmodified b4b9db95 exactly.
+  * Local scorer against 87baf07: 709,456 weighted normalized bytes (38.983 points), up from 708,283 (38.999) at b4b9db95. That is 1,173 bytes, or 0.016 points.
+  * frozen/ has no diff from 87baf07.
+  * Hosted LiveSnap score is unverified.
+
 ### mon_offmap tests only the off-map state bits
 
 This is a workspace fix that restores reference behavior. It is not a new divergence from C.

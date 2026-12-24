@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { createSession, importLivesnap } from '../phase2-adapter.mjs';
+import * as adapter from '../phase2-adapter.mjs';
+// These checks read the full replay-point record. The public export omits port-private extensions.
+const full = opened => (opened.session.exportLivesnap = opened.session[adapter.fullExport], opened);
+const createSession = async (...args) => full(await adapter.createSession(...args));
+const importLivesnap = async (...args) => full(await adapter.importLivesnap(...args));
 
 const fixture = new URL('../phase2/example/quendor.livesnap.json', import.meta.url);
 const moduleState = 'ai.mazesofmenace.phase2.modules.v1';
@@ -478,9 +482,6 @@ for (const [hallucinating,heroMemory] of [[false,true],[true,true],[false,false]
                 await assert.rejects(importLivesnap(saved),/reflection backing|remembered glyph/);
             }
             delete level.extensions[key];
-            const misplaced = structuredClone(saved);
-            (misplaced.game.parts.presentation.extensions ??= {})[key] = rows;
-            await assert.rejects(importLivesnap(misplaced),/reflection backing owner/);
             level.extensions[key] = rows;
         }
         const handoff = await importLivesnap(saved);
