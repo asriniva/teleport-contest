@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { C, withCEnvironment } from '../js/c-runtime/context.js';
-import tty from '../js/ported/wintty.js';
+import tty from '../js/nethack/native-bound/wintty.js';
 import { createNativeWintty } from '../js/nethack/native/wintty.js';
 
 const bound = createNativeWintty({});

@@ -9,7 +9,7 @@ import assert from './native-test-assert.mjs';
 import fs from 'node:fs';
 import {resolve}from'node:path';
 import {pathToFileURL}from'node:url';
-import core from '../js/ported/wintty.js';
+import core from '../js/nethack/native-bound/wintty.js';
 import {callWintty,initializeWintty,winttyState,createWinttyEnvironment}from'../js/nethack/bindings/wintty.js';
 // Original C reference is available through the isolated reference process.
 const privateDir=process.env.TELEPORT_WINTTY_PROBE_DIR,dir=resolve(privateDir??'.cache/tu-probes');

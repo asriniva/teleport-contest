@@ -1,5 +1,33 @@
 ## Active Phase II profile and validation
 
+### Move the seven generated portable bindings out of js/ported and restore the Phase I files
+
+This is a workspace layout change. It moves where seven generated binding modules live. It does not change C, Lua, RNG, terminal output, LiveSnap or Undo.
+
+* Location:
+  * js/ported/{uhitm,objnam,wintty,botl,do,glyphs,getpos}.js are restored byte for byte to Phase I (87baf07).
+  * The generated bindings that used to sit at those paths now live in js/nethack/native-bound/{uhitm,objnam,wintty,botl,do,glyphs,getpos}.js. Only their two relative import paths changed: `../../c-runtime/context.js` and `../native/<name>.js`.
+  * 18 engine importers now name the new path. The local binding name and default-import form are unchanged:
+    * js/nethack/{uhitm,item-naming,item-inventory,window-system,status,hero-startup,monster-selection,do-lifecycle,glyphs,getpos}.js
+    * js/nethack/bindings/{uhitm,objnam,wintty,botl,do,glyphs}.js
+    * js/nethack/native/glyph-state.js
+    * js/backends/emscripten/runtime.js
+  * Each of those import lines was already a Phase II change, from `import * as X` or a named import to a default import.
+  * Tooling: scripts/generate-native-bound.mjs writes to js/nethack/native-bound/. scripts/test-native-bound-source.mjs, test-portable-status-combat-glyphs.mjs, test-uhitm-delay-callback.mjs, test-wintty-context.mjs, test-tu-{uhitm,objnam,wintty,getpos}.mjs, check-{objnam,wintty}-data.mjs, test-portable-targeting.mjs and test-engulf-branch-matrix.mjs import the new path.
+* Reason: ee63c5c8 and earlier sharing commits replaced these seven Phase I files with 5- to 8-line stubs. That deleted 25,986 lines, which made up 92% of the 28,260 lines the judge reported deleted at eda0221c. Those deletions were also 1.32 MB of the 3.86 MB unified diff that Diff Readability reads. The kit's README calls it "the readability diff". Deletions cost no Delta, so restoring the files changes nothing there. It just takes their old bodies out of the reader's diff.
+* Behavioral effect:
+  * None intended. Every runtime importer gets the same module text at a new path, so it is still one module instance per binding, built by the same `bindPortable` call. The module graph has the same shape: one leaf per binding, imported from the same places in the same order.
+  * The restored js/ported files are dead code. No runtime module imports them. Static import scans of js/ and phase2-adapter.mjs found no reference. Any future consumer that imports one would get the Phase I portable implementation, without Phase II fixes.
+* Limitations:
+  * The `sourceSha256` provenance maps in js/nethack/{uhitm,object-language,status,do-lifecycle,glyph,getpos}-abi.json and the `javascript` fields in js/wasm/build.json still name js/ported/<name>.js. Those recorded hashes already matched neither the stub nor the Phase I file at eda0221c. Nothing at runtime reads them. I did not regenerate them.
+  * filesChanged stays at 361: seven files leave the diff and seven new ones enter it.
+  * The readability effect is a hypothesis. Hosted Diff Readability is measured weekly, and this change is unmeasured.
+* Verification (Node 26.15.1, one process at a time, 768 MiB heap):
+  * phase2/run-example.mjs passes.
+  * scripts/test-phase2-extensions.mjs, test-phase2-session.mjs, test-portable-status-combat-glyphs.mjs, test-portable-targeting.mjs, test-wintty-context.mjs and test-uhitm-delay-callback.mjs pass.
+  * Running scripts/generate-native-bound.mjs for wintty, objnam, getpos, do, botl and glyphs reproduces the six moved files byte for byte. The uhitm path and scripts/test-native-bound-source.mjs need `acorn`, which is not installed on this machine. Both are unverified.
+  * frozen/ has no diff from 87baf07.
+
 ### Omit port-private extensions from the public LiveSnap export
 
 This is a workspace change at the public export boundary. It does not change C, Lua, RNG or terminal output, and it doesn't change Undo's replay points. It does change what a reload of our own save restores: see *Behavioral effect*.

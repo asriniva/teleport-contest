@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createStandaloneProgram} from '../js/nethack/program.js';
 import {withCEnvironment} from '../js/c-runtime/context.js';
-import uhitm from '../js/ported/uhitm.js';
+import uhitm from '../js/nethack/native-bound/uhitm.js';
 const { start_engulf,end_engulf } = uhitm;
 
 const layouts=JSON.parse(fs.readFileSync(new URL('../js/wasm/tu-layouts.json',import.meta.url)));

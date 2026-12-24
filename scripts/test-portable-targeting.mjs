@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { C, withCEnvironment } from '../js/c-runtime/context.js';
-import targeting from '../js/ported/getpos.js';
-import naming from '../js/ported/objnam.js';
+import targeting from '../js/nethack/native-bound/getpos.js';
+import naming from '../js/nethack/native-bound/objnam.js';
 import { createNativeGetpos } from '../js/nethack/native/getpos.js';
 import { createNativeObjnam } from '../js/nethack/native/objnam.js';
 

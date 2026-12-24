@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import {withCEnvironment} from '../js/c-runtime/context.js';
-import status from '../js/ported/botl.js';
-import glyphs from '../js/ported/glyphs.js';
+import status from '../js/nethack/native-bound/botl.js';
+import glyphs from '../js/nethack/native-bound/glyphs.js';
 
 for (const name of ['botl', 'uhitm', 'glyphs']) {
     const source = await import('../src/ported/' + name + '.js');
-    const {default: api} = await import('../js/ported/' + name + '.js');
+    const {default: api} = await import('../js/nethack/native-bound/' + name + '.js');
     assert.ok(Object.isFrozen(api));
     assert.deepEqual(Object.keys(api), Object.keys(source));
     for (const [key, value] of Object.entries(source)) {

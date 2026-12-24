@@ -4,7 +4,7 @@ import {createProbe,createReference,loadFixture,fixtureImports} from './pure-js-
 import assert from './native-test-assert.mjs';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
-import getpos from '../js/ported/getpos.js';
+import getpos from '../js/nethack/native-bound/getpos.js';
 import {createGetposEnvironment} from '../js/nethack/bindings/getpos.js';
 import {withCEnvironment,C} from '../js/c-runtime/context.js';
 // Reference selection is handled by the original-C fixture backend.
