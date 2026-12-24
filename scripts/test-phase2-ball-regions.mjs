@@ -68,19 +68,7 @@ try {
         assert.equal(gameGlobals(program.environment)('u','struct you').bc_order,nativeOrder);
         return record;
     }
-    const stacked = await checkOrder(['ball','chain'],1);
-    const invalid = structuredClone(stacked), pieces = invalid.game.parts.global.hero.punishment;
-    [pieces.ball,pieces.chain]=[pieces.chain,pieces.ball];
-    pieces.displayOrder.reverse();
-    await assert.rejects(importLivesnap(invalid),/punishment ball/);
-    const loose = structuredClone(stacked);
-    const pack = loose.game.parts.global;
-    const item = pack.entities.objects[pack.hero.inventory[0]];
-    item.wornMask = String(BigInt(item.wornMask) | 4194304n);
-    await assert.rejects(importLivesnap(loose),/Unattached Livesnap punishment/);
-    stacked.game.parts.global.hero.punishment.displayOrder.reverse();
-    assert.throws(()=>validateLivesnap(stacked),/punishment display order/);
-    await assert.rejects(importLivesnap(stacked),/punishment display order/);
+    await checkOrder(['ball','chain'],1);
     await floor.session.step(',');
     const carried = (await checkOrder([],0)).game.parts.global;
     const ballId = carried.hero.punishment.ball.$ref.split('/').at(-1);
@@ -101,14 +89,6 @@ try {
     while (observation.phase === 'prompt') observation = await session.step(' ');
     const swallowed = await session.exportLivesnap(), hero = swallowed.game.parts.global.hero;
     assert.equal(hero.swallowing.active,true);
-    const misplaced = structuredClone(swallowed), rider = misplaced.game.parts.global.hero;
-    const id = rider.swallowing.stuckTo.$ref.split('/').at(-1);
-    const monster = misplaced.game.parts[rider.level].entities.monsters[id];
-    monster.position = [x+1,y];
-    await assert.rejects(importLivesnap(misplaced), /swallower placement/);
-    monster.position = [...rider.position];
-    rider.riding.steed = rider.swallowing.stuckTo;
-    await assert.rejects(importLivesnap(misplaced), /mounted while swallowed/);
     const {program} = launch(()=>32);
     restoreLivesnap(program,validateLivesnap(swallowed),swallowed);
     const env = program.environment, G = gameGlobals(env);

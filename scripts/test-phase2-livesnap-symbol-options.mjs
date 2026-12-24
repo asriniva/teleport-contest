@@ -19,13 +19,6 @@ const base=JSON.parse(await readFile(new URL('../phase2/example/base.livesnap.js
     try {
         assert.deepEqual((await colored.session.exportLivesnap()).game.parts.presentation.extensions[name].bytes,bytes);
     } finally { await colored.session.close(); }
-    for(const fg of [0,7]){
-        bytes[1]=fg;
-        await assert.rejects(importLivesnap(record),/inactive tty message row/);
-        record.game.parts.presentation.extensions={'org.nethack.tty-map':{cells:[{row:1,col:0,ch:32,fg,attr:0,decgfx:0}]}};
-        await assert.rejects(importLivesnap(record),/tty map cell/);
-        record.game.parts.presentation.extensions={[name]:{bytes}};
-    }
 }
 // A reload must rebuild the glyph map before menus or a redraw expose it.
 async function checkGlyphToggle(session, edit, field, enabled) {

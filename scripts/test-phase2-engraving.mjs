@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { validateLivesnap } from '../js/nethack/livesnap-import.js';
 import { createSession, importLivesnap } from '../phase2-adapter.mjs';
 
 const { segments } = JSON.parse(readFileSync(new URL('../phase2/example/session.json', import.meta.url)));
@@ -53,7 +52,7 @@ try {
     for (const key of ['recoverableText','recoverableRememberedText']) {
         const malformed = structuredClone(saved);
         malformed.game.parts[level.levelId].entities.engravings[entry.id][key] += '!';
-        assert.throws(() => validateLivesnap(malformed), /recoverable engraving text/);
+        await assert.rejects(importLivesnap(malformed), /recoverable engraving text/);
     }
     const context = saved.game.parts.global.commandContext.engraving;
     context.text = 'silver ☾ mark';

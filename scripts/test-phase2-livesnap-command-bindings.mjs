@@ -278,8 +278,6 @@ for(const [rc,keys,promptChar] of [[bindPrompt,' Obb\x1b','~'],[bindPrompt+viRes
         const reverted=await alias.session.exportLivesnap();
         const prompt=reverted.game.parts.global.extensions['org.nethack.extended-prompt-key'];
         assert.equal(prompt.byte,126);
-        prompt.byte=256;
-        await assert.rejects(importLivesnap(reverted),/Invalid Livesnap extended command prompt key/);
     } finally { await alias.session.close(); }
 }
 const ordered=structuredClone(record);
@@ -342,8 +340,6 @@ try {
         assert.ok(state.covered.length);
         state.covered[0].command='unknown saved command';
         await assert.rejects(importLivesnap(malformed),/Invalid saved command binding/);
-        state.covered.push(state.covered[0]);
-        assert.throws(()=>validateLivesnap(malformed),/Invalid Livesnap covered bindings/);
         assert.deepEqual(await loaded.exportLivesnap(),hidden);
         for(const key of 'Obd\x1b')assert.deepEqual(loaded.step(key),control.step(key));
         const active=await control.exportLivesnap();

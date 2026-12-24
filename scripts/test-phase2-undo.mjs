@@ -1226,10 +1226,6 @@ for (const [record, padding] of [[quendor,'\x12'], [baseRecord,'#foo\n']]) {
             assert.equal(cleared.game.parts.global.extensions[namespace], undefined);
             assert.ok(!cleared.game.manifest.requirements?.includes(namespace));
         } finally { await imported.close(); }
-        expected.game.parts.global.extensions[namespace] = {active:1};
-        (expected.game.manifest.requirements??=[]).push(namespace);
-        expected.game.manifest.requirements.sort();
-        await assert.rejects(importLivesnap(expected), /Invalid Livesnap travel cursor/);
     } finally { await session.close(); await control.close(); }
 }
 const hideQuestion='MSGTYPE=hide "Where do you want"\n', hideAnswer='MSGTYPE=hide "You are already here"\n';

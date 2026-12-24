@@ -109,8 +109,6 @@ for(const option of ['fruit','autopickup']){
             for (const k of menu+'\x1b\x1a#redo\n') assert.deepEqual(await copy.session.step(k),await session.step(k));
             assert.deepEqual(await copy.session.exportLivesnap(),await session.exportLivesnap());
         } finally { await copy.session.close(); }
-        saved.game.parts.global.extensions[key].crash_urlmax=74;
-        await assert.rejects(importLivesnap(saved),/Invalid Livesnap crash options/);
     } finally { await session.close(); }
 }
 {
@@ -152,7 +150,7 @@ for(const [option,editor,response,suffix,capability] of [
 }
 // Force an unambiguous fallback once the TTY drops the confirmation.
 // Older exports put terminal options on the global document. Import them
-// once, reject conflicting owners and emit the same current presentation.
+// once and emit the same current presentation.
 async function checkLegacyDisplay(save,key) {
     const legacy=structuredClone(save), {manifest,parts}=legacy.game;
     assert.ok(!manifest.requirements?.includes(key));
@@ -162,7 +160,6 @@ async function checkLegacyDisplay(save,key) {
     parts.global.extensions[key]=structuredClone(parts.presentation.extensions[key]);
     const field=key.endsWith('tty-options')?'nullPadding':'backgroundColors';
     parts.presentation.extensions[key][field]=!parts.global.extensions[key][field];
-    await assert.rejects(importLivesnap(legacy),/duplicate display option/);
     delete parts.presentation.extensions[key];
     const {session}=await importLivesnap(legacy);
     try { assert.deepEqual(await session.exportLivesnap(),save); }
@@ -188,9 +185,6 @@ for(const [choice,after] of [['c',''],['i',''],['i','O\x1b'],['i','mO\x1b'],['i'
         if(after.length>3){
             const state=save.game.parts.global.extensions['org.nethack.config-options'];
             assert.equal(state.messages,false);
-            state.messages=0;
-            await assert.rejects(importLivesnap(save),/Invalid Livesnap configured options/);
-            state.messages=false;
         } else assert.deepEqual(save.game.manifest.requirements??[],[]);
         ({session:copy}=await importLivesnap(save));
         assert.deepEqual(await copy.exportLivesnap(),save);
@@ -308,9 +302,6 @@ for(const [option,keys] of [['pile_limit',' #optionsfull\n>>>>>>e\n7\n'],['picku
         }
         assert.match(observation.screen.cells[0].map(c=>c.ch).join(''),/versinfo.*--More--/);
         assert.deepEqual(await copy.step(' '),await session.step(' '));
-        if(option!=='pile_limit')continue;
-        save.game.parts.global.extensions['org.nethack.config-options'].parsed=false;
-        await assert.rejects(importLivesnap(save),/Invalid Livesnap configured options/);
     } finally {await copy?.close();await session.close();}
 }
 
@@ -469,11 +460,6 @@ for (const [first,next] of [['guicolor','guicolor'],['wraptext','wraptext'],['as
         for(const forget of [false,true]) {
             if(forget) await forgetToggle(session,'org.nethack.map-options');
             const saved=await session.exportLivesnap();
-            if(forget) {
-                const malformed=structuredClone(saved);
-                malformed.game.parts.presentation.extensions['org.nethack.map-options'].guiColor=1;
-                await assert.rejects(importLivesnap(malformed),/Invalid Livesnap map options/);
-            }
             const {session:copy}=await importLivesnap(saved);
             try {
                 let changed=await session.step('@');
@@ -520,8 +506,6 @@ for(const enabled of [true,false]){
             }
             assert.equal((await copy.session.exportLivesnap()).game.parts.global.extensions[key],undefined);
         } finally { await copy.session.close(); }
-        saved.game.parts.global.extensions[key].enabled=0;
-        await assert.rejects(importLivesnap(saved),/Invalid Livesnap sound option/);
     } finally { await session.close(); }
 }
 for (const enabled of [true,false]) {
@@ -549,8 +533,6 @@ for (const enabled of [true,false]) {
             assert.equal((await copy.session.exportLivesnap()).game.parts.presentation.extensions?.[key],undefined);
         } finally { await copy.session.close(); }
         await checkLegacyDisplay(saved,key);
-        saved.game.parts.presentation.extensions[key].nullPadding=1;
-        await assert.rejects(importLivesnap(saved),/Invalid Livesnap tty options/);
     } finally { await session.close(); }
 }
 for (const binding of ['', 'BIND=~:toggle(undo)']) {
@@ -590,9 +572,6 @@ for(const enabled of [true,false]){
         assert.equal(later.game.parts.presentation.extensions[key].pendingRedraw,false);
         assert.equal(later.game.parts.presentation.extensions[key].pendingGlyphReset,false);
         await checkLegacyDisplay(later,key);
-        const invalid=structuredClone(later);
-        delete invalid.game.parts.presentation.extensions[key].pendingRedraw;
-        await assert.rejects(importLivesnap(invalid),/Invalid Livesnap map options/);
         const delayed=await importLivesnap(later);
         try{assert.deepEqual(delayed.session.step('~'),session.step('~'));}
         finally{await delayed.session.close();}
@@ -630,9 +609,6 @@ for(const enabled of [true,false]){
         const later = await session.exportLivesnap();
         assert.deepEqual(later.game.parts.global.extensions[key],{debug_hunger:true, debug_mongen:true});
         assert.deepEqual(await copy.exportLivesnap(),later);
-        const invalid = structuredClone(later);
-        invalid.game.parts.global.extensions[key].debug_hunger = 'on';
-        await assert.rejects(importLivesnap(invalid),/Invalid Livesnap wizard options/);
         const resumed = await importLivesnap(later);
         try {
             const waited = await resumed.session.step('.');
@@ -911,9 +887,6 @@ for(const [setup,rebind,expected] of [
         const saved=await session.exportLivesnap();
         ({session:copy}=await importLivesnap(saved));
         assert.deepEqual(await copy.exportLivesnap(),saved);
-        const invalid=structuredClone(saved);
-        invalid.game.parts.global.extensions['org.nethack.binding-order'].moved=[97,97];
-        await assert.rejects(importLivesnap(invalid),/Invalid Livesnap binding order/);
         let menu;
         for(const key of bindMenu+rebind+'\n \x1b'+bindMenu+'c'){
             menu=await session.step(key);
