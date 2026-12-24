@@ -1,5 +1,40 @@
 ## Active Phase II profile and validation
 
+### LiveSnap readability polish and dead-hook removal
+
+This is a workspace change on top of main `ffb0aef8`. It renames JavaScript identifiers in js/nethack/livesnap-*.js and removes write-only state from three engine files. It does not change C, Lua, RNG, terminal output, the LiveSnap wire format or Undo semantics. It is not merged and not pushed.
+
+* Location:
+  * Renames: all 19 js/nethack/livesnap-*.js files.
+  * Dead hooks: js/nethack/options.js, js/nethack/extension-game.js and js/nethack/command-checkpoint.js. Two helpers they used were removed from js/nethack/livesnap-options.js.
+  * Repository hygiene: .ink/livesnap-rewrite-blueprint.md is no longer tracked. It was a scratch design note committed with ffb0aef8; no code reads it.
+* Exact change, names (no logic change):
+  * One-letter bindings renamed with a scope-aware tool (acorn and eslint-scope, run from untracked .ink/rt). The tool refuses a rename that would shadow or capture another binding and rewrites shorthand properties (`{p}` becomes `{p: part}`). Examples: `G` to `globals`; the C-side struct parameter `c` to `native`, `obj` or `mon`; wire-side `r`/`s` to `wire`; `p` to `native`, `node`, `trap`, `engr`, `stair`, `damage`, `zone` or `seg`; `L` to `lua` or `layout`; `V` to `views`; `t` to `ttyState` or `timer`; `i` meaning `G.iflags` to `iflags`; `f` meaning `G.flags` to `flags`.
+  * The direction flag `writing` is now `importing` in every LiveSnap transfer function. True still means wire to native (import).
+  * Function renames, at the export and at every livesnap-internal import site: `readPresentation`/`writePresentation` to `exportPresentation`/`importPresentation`, `readQueues`/`installQueues` to `exportQueues`/`importQueues`, `readRegions`/`writeRegions` to `exportRegions`/`importRegions`, `readBubbles`/`writeBubbles` to `exportBubbles`/`importBubbles`, `readCurrentLevel` to `exportLevel`, and livesnap-import.js's private `installLevel` to `importLevel`.
+  * Five lines over 160 characters were wrapped. One of them, the starting-pet option lookup in livesnap-entities.js `monsterExtra`, now builds its three-entry name table before the `m_id` test instead of only after it. The entries are plain struct field reads.
+  * Kept on purpose: `u` where it is the C global `struct you` (the NetHack name), `(a, b)` sort comparators, and the names that files outside js/nethack/livesnap-*.js import (`readContext`, `readEntities`, `readHistory`, `readOptions`/`writeOptions`, `readRng`/`writeRng`, `transferMap`, `transferSpells`, `restoreStashTree` and others). Renaming those would have meant editing tests and engine files outside this change.
+* Exact change, dead hooks:
+  * options.js `captureConfig` no longer sets `env.configuredWizardOptions`, `env.configuredCrashOptions`, `env.configuredSounds` or `env.configuredFruit`. Nothing read them after ffb0aef8. `readCrashOptions`, `crashTextOptions` and `readWizardOptions` were removed from livesnap-options.js because this code was their only caller.
+  * options.js `env.changedConfigOptions` was a function nobody called, but `bind_key` and `reset_commands` tested whether it existed, as a "captureConfig has run" marker. It is replaced by `env.configCaptured = true`, set at the same point in `captureConfig`, and both tests now read `configCaptured`.
+  * extension-game.js `env.readReflectionBacking` is removed. It had no caller.
+  * command-checkpoint.js no longer saves and restores `env.viewClouds` around a command. Its only reader was the pending-cloud-occlusion extension that ffb0aef8 removed. js/nethack/native/spatial-state.js `rememberClouds()` still writes it. That file is outside this change, so the write-only property remains there.
+  * Not removed: extension-game.js `env.captureReflections`. It was listed as dead, but extension-game.js `captureCommand()` and scripts/test-phase2-permutation-structures.mjs both call it.
+* Reason: Diff Readability strips comments, so Haiku sees only identifiers. `writing`, `c`, `p`, `G` and read/write pairs whose direction was explained only in comments were the least readable parts of the LiveSnap diff.
+* Behavioral effect: none intended. The renames are identifier-only. The marker swap keeps the same truthiness at the same program points. The removed properties and helpers had no readers.
+* Limitations:
+  * Normalized delta goes up, because the names are longer: `phase2/score-diff.mjs 87baf07` weighted delta 658,786 bytes (39.712 points) at ffb0aef8, 664,443 bytes (39.627 points) here: +5,657 bytes, -0.085 points. LiveSnap files normalized: 197,724 to 204,323 (+6,599). The dead-hook removal saves 942 of that back. Lines over 120 characters in livesnap-*.js went from 111 to 131 because the names are longer; lines over 160 went from 2 to 0.
+  * The readability gain is a hypothesis. Hosted Diff Readability is measured weekly, and this change is unmeasured.
+* Verification:
+  * Source commit `2c50cb9f` on `livesnap-readability-polish`, based on main `ffb0aef8`. Node 26.15.1, one process at a time, `--max-old-space-size=768`, soft asserts.
+  * Dead-hook check: `rg` over js/, scripts/ and phase2-adapter.mjs finds no reader of any removed name. The only remaining hit is the `viewClouds` write in native/spatial-state.js.
+  * Equivalence: `.ink/harness/equiv.mjs check` (PUBLIC_ONLY) against the 265 golden checkpoints recorded on main `eda0221c` (46 corpus sessions plus 83 tests/recordings/native, every 20 command boundaries): 265 checkpoints, 0 sessions with differences. It compares public export, import screen, re-export and reload.
+  * Pass with 0 failures: phase2/run-example.mjs, test-phase2-livesnap, -livesnap-private, -livesnap-command-bindings, -livesnap-locks, -livesnap-menu-options, -livesnap-symbol-options, -undo-options, -extensions, -session, -permutation-structures, -extension-relaunch, -extension-map, -engraving and -nested-objects.
+  * test-phase2-undo: 1 failure, the pre-existing wizard-bones pet-rename deepEqual at :1111 (also fails at ffb0aef8 and eda0221c). test-phase2-command-retry: 1 failure, the pre-existing `mcorpsenm` check at :255.
+  * One-letter non-loop bindings left in livesnap-*.js: 17, all intentional (7 `(a, b)` sort comparator pairs and 3 uses of `u` for `struct you`). About 200 were renamed.
+  * frozen/ has no diff from 87baf07.
+  * Untested: hidden judge sessions, and the hosted Diff Readability effect.
+
 ### Keep giant binding schema lines out of the Phase II diff context (`bindings-ext-readability`, not on main)
 
 This is a workspace change in nine js/nethack/bindings files (commit af6869da). It only moves or reverts lines. It does not change C, Lua, RNG, terminal output, LiveSnap or Undo.
@@ -154,8 +189,8 @@ This is a workspace change merged onto `main` from `livesnap-tier12-undo`. It ch
   * A record whose `manifest.requirements` names one of the removed private keys is refused as unsupported. Main accepted such records. No public, wizard or Quendor export ever listed them.
   * Full in-process records no longer exist. Tests that compared a full-record reload with live play now see public-record behavior. For every such assertion that failed, the same edited test was run against main `eda0221c` through its public `exportLivesnap()`. It failed at the same sites the same number of times (command-bindings, menu-options, extension-relaunch, extension-map, and the tutorial alignment-cache check in test-phase2-livesnap). So these are existing public-reload limitations on main, not new ones.
   * Undo correctness no longer depends on LiveSnap: there is no replay-point fallback path left to mismatch.
-* Limitations: functions keep their `transfer*`/`read*`/`write*` names. Bidirectional `transfer*` functions keep export and import side by side; renaming them after FIELDS.md sections (`exportMonsters`, `importObjects` and so on) was not done. Template-literal indentation was not trimmed, because the delta normalizer keeps literal text.
-* Not covered by this change: js/nethack/options.js env hooks (`configuredSounds`, `configuredCrashOptions`, `configuredWizardOptions`, `changedConfigOptions`, `configuredFruit`) and js/nethack/extension-game.js `captureReflections`/`readReflectionBacking` no longer have LiveSnap readers. They were left in place because those files are outside this change's ownership. js/nethack/command-checkpoint.js still lists `viewClouds`, which is harmless.
+* Limitations: functions keep their `transfer*`/`read*`/`write*` names. Bidirectional `transfer*` functions keep export and import side by side; renaming them after FIELDS.md sections (`exportMonsters`, `importObjects` and so on) was not done. (Later: the PROPOSED `livesnap-readability-polish` entry above renames the livesnap-internal read/write pairs and the `writing` flag.) Template-literal indentation was not trimmed, because the delta normalizer keeps literal text.
+* Not covered by this change: js/nethack/options.js env hooks (`configuredSounds`, `configuredCrashOptions`, `configuredWizardOptions`, `changedConfigOptions`, `configuredFruit`) and js/nethack/extension-game.js `captureReflections`/`readReflectionBacking` no longer have LiveSnap readers. They were left in place because those files are outside this change's ownership. (Later: the PROPOSED `livesnap-readability-polish` entry above removes all of them except `captureReflections`, which still has callers, and drops `viewClouds` from command-checkpoint.js.) js/nethack/command-checkpoint.js still lists `viewClouds`, which is harmless.
 * Tests (retired assertions; everything else unchanged):
   * Every file: the `full` wrapper (`session[fullExport]`) is replaced by the adapter's own `createSession`/`importLivesnap`.
   * scripts/test-phase2-livesnap.mjs:
