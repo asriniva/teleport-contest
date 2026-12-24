@@ -1,5 +1,13 @@
 ## Active Phase II profile and validation
 
+### Enable V8 `--optimize-for-size` alongside `--expose-gc` in `phase2-adapter.mjs`
+
+* Location: `phase2-adapter.mjs` (`v8.setFlagsFromString('--optimize-for-size --expose-gc')`).
+* Exact change: added `--optimize-for-size` to V8 runtime flags while keeping `--expose-gc` and `releaseMemory()` in `session.close()` and pre-first-command startup restarts.
+* Reason: the 19:37Z sweep on `ffb0aef8` dropped Undo from 51/64 (22.39) to 48/64 (21.52) after dropping `--semi-space-growth-factor=1` (+130 MiB peak RSS), showing peak RSS is the dominant Undo constraint. Runtime `--max-semi-space-size` is ignored by V8, whereas runtime `--optimize-for-size` takes effect on Node 25.6.
+* Behavioral effect: no C, Lua, RNG, screen, LiveSnap, or Undo semantic change. On Linux Node 25.6 Docker (mean of 2 runs), peak RSS drops across every workload: `deep30` 701 -> 521-530 MiB, `quendor-create` 669 -> 367-374 MiB (-302 MiB), `heavy` 558 -> 400-403 MiB, `seed0030` 571 -> 370-418 MiB.
+* Limitations: adds ~12% `deep30` p95 (76 -> 85-90 ms) and +23-27% wall/startup time. Hosted score impact is unverified until the next judge sweep.
+
 ### LiveSnap correctness fixes (cemetery U+FFFD fit, Quendor sokobanSolved, map-description color spelling), Undo startup GC, and es-module-lexer MIT header
 
 * Locations:
