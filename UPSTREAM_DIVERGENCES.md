@@ -1,5 +1,92 @@
 ## Active Phase II profile and validation
 
+### Keep giant binding schema lines out of the Phase II diff context (`bindings-ext-readability`, not on main)
+
+This is a workspace change in nine js/nethack/bindings files (commit af6869da). It only moves or reverts lines. It does not change C, Lua, RNG, terminal output, LiveSnap or Undo.
+
+* Location: js/nethack/bindings/{shk,pickup,dothrow,invent,dungeon,display,dogmove,monmove,pager}.js.
+* Exact change:
+  * shk, pickup, dothrow, invent, dungeon and display go back to their Phase I line `import * as <name> from '../../ported/<name>.js'`, replacing `import <name> from ...`. Each binding reads only `<name>.<name>StaticInitializers(env)` from that import.
+  * The `records`/`layouts` JSON imports in invent.js and the `MON_OFF_MAP_BITS` imports in dogmove.js and monmove.js move to line 1.
+  * dungeon.js's `labelArgument` table and its comment move from module scope (directly above the schema line) into `createDungeonEnvironment`, just above `env.variadic`.
+  * pager.js keeps the Phase I line `export function createPagerBridge(layout){` and reads its two optional Phase II arguments with `const [, intro, fixedServices] = arguments;`.
+* Reason: a 1-3 line Phase II edit within 3 lines of a 13-66 KB single-line `schema=` literal pulled that literal into the unified diff as context. This happened in 9 files. The bindings diff was 761 KB for +439/-110 lines.
+* Behavioral effect:
+  * None intended. The default export of those six js/ported modules is the frozen address namespace from `bindAddress(createNativeAddressNamespace)`. Its `<name>StaticInitializers` body is identical (ignoring whitespace) to the named export in js/ported/<name>.js. I checked all six against js/nethack/native/address/<name>.js.
+  * Both forms load the same module. The default export is still evaluated.
+  * Moving ES imports changes only textual order. Imports are hoisted, and these modules have no top-level side effects that depend on order.
+* Limitations:
+  * do.js, objnam.js and wintty.js still delete `import * as core from '../../ported/<name>.js'` right next to their schema lines. The native-bound swap from 1ae79a26 needs that line gone, so 75 KB of context remains.
+  * monmove.js still edits line 13, two lines below a 4.8 KB schema line.
+  * The readability effect is a hypothesis, unmeasured by the hosted judge.
+
+### Restore the Phase I inline CMD and RESTORE schemas with explicit Phase II patches (`bindings-ext-readability`, separate commit abb9db52, droppable)
+
+This is a workspace change in two js/nethack/bindings files. It changes how those bindings obtain their ABI schema, not the schema values. It does not change C, Lua, RNG, terminal output, LiveSnap or Undo.
+
+* Location: js/nethack/bindings/cmd.js and js/nethack/bindings/restore.js.
+* Exact change:
+  * cmd.js: the Phase I line `const schema={...}` (154 KB) is back, in place of `import abi from '../command-abi.json'` and `const {schema} = abi`. Nine module-level lines at the end of the file apply the Phase II command-table changes:
+    * `extcmdlist` becomes `struct ext_func_tab[174]` with `initializerExport: 'extcmdlist'`.
+    * `extcmdlist_length` uses `*174`.
+    * The `extcmdlist` backing becomes `struct ext_func_tab[174]`.
+    * The `extcmds_match.retmatchlist` backing and local static become `int[173]`.
+    * `functionPointers` gains `ia_buy`, `doredo` and `doundo`.
+    * The `records` import moves to line 1.
+  * restore.js: the Phase I `schemas` and `globals` lines (22.5 KB and 2 KB) are back, in place of the restore-lifecycle-abi.json import. One line after `const instances` pushes the `monst.movement` field (`{name:'movement',d:{t:'i16'},ctype:'short',bit:false,const:false}`).
+* Reason: those three deleted single lines were 179 KB of the bindings diff.
+* Behavioral effect:
+  * None intended. The patched cmd schema deep-equals `command-abi.json`'s `schema` when key order is ignored. The only order difference is where `ia_buy` sits in `functionPointers`, which is looked up only by key: `services.functionPointers[name]` and `schema.functionPointers?.[fn]`.
+  * The restore schemas and globals are exactly equal to restore-lifecycle-abi.json's.
+  * The check script ran against the working tree, not in CI.
+* Limitations:
+  * Each binding again carries a generated literal plus a hand patch. Regenerating command-abi.json or restore-lifecycle-abi.json no longer updates the binding automatically. A future ABI change must also be patched here, or this commit reverted.
+  * command-abi.json's recorded `js/nethack/bindings/cmd.js` sourceSha256 is now stale. restore-lifecycle-abi.json's was already stale. Nothing at runtime reads either.
+  * Delta: +530 normalized bytes (-0.008 points).
+
+### Name extension host values after the API and split dense extension code (`bindings-ext-readability`, commit 9c2d31f9)
+
+This is a workspace change in js/nethack/extension-*.js, extensions.js and map-descriptions.js. It renames identifiers and restructures code. It does not change C, Lua, RNG, terminal output, LiveSnap or Undo.
+
+* Location and exact change:
+  * `G`/`V` are renamed to `globals`/`views` in nine files.
+  * extension-game.js:
+    * Reflection functions use API.md's `sourceX, sourceY, targetX, targetY`.
+    * `m`/`o` become `mon`/`obj`.
+    * `monByID` becomes `livingMonsterById`.
+    * `captureReflections` and `readReflectionBacking` were left untouched for another lane.
+  * extension-types.js: `installNativeTypes` is split into `installMonster`, `installObject`, `installArtifact` and `copyPrototype`, with `validObjectPrototype`/`validFixedMessage` predicates.
+  * map-descriptions.js is reformatted with spaces and named predicates (`validText`, `validGlyph`, `colorKey`, `background`, `previous`, `drawing`).
+  * extensions.js: `installSessionScope` names `recordStateWrite` and `recordRegistration`.
+  * extension-callback-history.js: `count`/`sameCalls` names, a wrapped action list and a split charge expression.
+  * extension-loader.js: declaration spans use `{start, end, name}`.
+  * Smaller renames (`z`, `r`, `g`, `cc`) are spelled out.
+  * Every line over 140 characters is wrapped.
+* Reason: 39 of the 200 Diff Readability questions are about extensions. The reader sees these new files with comments stripped.
+* Behavioral effect: none intended. Each restructure keeps the evaluation order of native reads, allocations and throws. Two spots now evaluate an extra pure read:
+  * `hasListeners` is a Map lookup.
+  * `mon.mextra?.ebones?.mnum` is a view read.
+* Limitations: Delta +2,913 normalized bytes (-0.044 points). The readability effect is unmeasured.
+
+Verification for all three (Node 26.15.1, one process at a time, 768 MiB heap, at 9c2d31f9's tree):
+
+* These pass:
+  * phase2/run-example.mjs
+  * scripts/test-phase2-extensions.mjs, test-phase2-extension-map.mjs, test-phase2-extension-relaunch.mjs, test-phase2-session.mjs, test-phase2-livesnap.mjs, test-phase2-undo-options.mjs
+  * test-phase2-livesnap-command-bindings.mjs, test-phase2-livesnap-menu-options.mjs, test-phase2-livesnap-locks.mjs
+  * test-portable-status-combat-glyphs.mjs, test-portable-targeting.mjs, test-uhitm-delay-callback.mjs, test-wintty-context.mjs
+* frozen/ has no diff from 87baf07.
+* Metrics, 87baf07 to each commit:
+
+| Commit | `git diff -- js phase2-adapter.mjs` | filesChanged | lines >500 chars | bindings diff | score-diff rawPoints (added bytes) |
+|---|---|---|---|---|---|
+| ffb0aef8 | 2,659,902 B | 358 | 181 | 760,753 B | 39.7117 (658,786) |
+| af6869da | 2,302,389 B | 358 | 172 | 403,240 B | 39.7161 (658,495) |
+| abb9db52 | 2,124,437 B | 358 | 169 | 225,288 B | 39.7081 (659,025) |
+| 9c2d31f9 | 2,127,930 B | 358 | 169 | 225,288 B | 39.6644 (661,938) |
+
+* The bindings diff's giant lines went from 35 context lines (452 KB) and 4 deleted lines (180 KB) to 26 context lines (97 KB) and 1 deleted line (643 B).
+
 ### Drop `--semi-space-growth-factor=1` while keeping last-resort `globalThis.gc()` in `session.close()`
 
 This is a workspace change in the Node adapter. It changes V8 young-generation sizing after `session.close()`. It does not change C, Lua, RNG, terminal output, LiveSnap wire format or Undo semantics.
