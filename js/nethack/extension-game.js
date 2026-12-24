@@ -194,17 +194,6 @@ export function extensionGame(env, scope = {}) {
         return squareKey(targetX, targetY);
     }
     const usesMapMemory = (x,y) => !actorAt(x,y) || env.extensionHeroSenses().hallucinating;
-    env.readReflectionBacking = () => {
-        if (!reflections.size) return;
-        const rows = new Map();
-        for (const [key,[sx,sy,x,y]] of mirrorRows()) {
-            const [a,b,glyph] = reflections.get(key) ?? [];
-            if (a === sx && b === sy && occupied(sx,sy) && usesMapMemory(x,y)
-                && glyph !== undefined && glyph !== level.locations[x][y].glyph)
-                rows.set(key, [sx,sy,x,y,glyphRecord(glyph)]);
-        }
-        if (rows.size) return [...rows.values()];
-    };
     env.restoreReflections = (saved, backing) => {
         reflections = saved ? copyMirrors(saved) : new Map();
         if (saved !== undefined) return;
