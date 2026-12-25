@@ -1,5 +1,12 @@
 ## Active Phase II profile and validation
 
+### 2026-12-25: LiveSnap priest departure visits, boulder push-flag rejection, and symbol-set reload preservation
+- **Location**: `js/nethack/livesnap-export.js` (`collectLevel`), `js/nethack/livesnap-entities.js` (`objectState`), `js/nethack/livesnap-symbol-options.js` (`desiredOverrides`, `transferSymbolOptions`), `scripts/test-phase2-livesnap.mjs`, `scripts/test-phase2-livesnap-symbol-options.mjs`.
+- **Change**: (1) Zero `PriestExtra` `lastIntoneMove`, `lastEnterMove`, `lastHostileMove`, and `lastPeacefulMove` on departing (`levelOnly`) level captures, matching native `savemonchn()` calling `forget_temple_entry()`. (2) Restore rejection of importing a boulder (or boulder-derived type) with nonzero `unmodeledState.corpsenm` (`next_boulder` push-time flag must be clear at a legal checkpoint per `FIELDS.md` §6; restores check dropped in `ffb0aef8`). (3) In `transferSymbolOptions`, reload a symbol set on import only when the set name or `get_othersym()` override slots differ from the target record, instead of whenever the new game has any override (e.g., `OPTIONS=boulder:0`).
+- **Reason**: Three-oracle black-box export and import-direction sweeps across tutorial, Planes/special-level, rare-option, and focus corpora (~1,400 checkpoints/oracle).
+- **Behavioral effect**: Departing levels with priests match C save files and all 3 public adapters; `OPTIONS=boulder:0` + `DECgraphics` imports no longer trigger a full `assign_graphics()` repaint that wipes live terminal colors; illegal boulder push-flag imports are rejected.
+- **Verification**: `test-phase2-livesnap-symbol-options.mjs`, `test-phase2-extension-objects.mjs`, `test-phase2-livesnap.mjs`, `phase2/run-example.mjs`, `phase2/score-diff.mjs`, and frozen-file diff check. Hosted score impact unverified.
+
 ### Make LiveSnap, extension and session decisions searchable by domain
 
 * Workspace JavaScript only: `js/nethack/livesnap-world.js` makes the two-way `transferWorld` codec's execution order explicit. It applies object overlays, discovery, vitality, artifact, killer, oracle, quest and fruit state before dungeons, anchors, branches, special levels and overview. Imports build level addresses before resolving anchors. Exports fill generated-level ledgers only after the overview supplies annotations. Named `mvflags`, level-info bits and the untended shop code preserve their native values.

@@ -245,3 +245,29 @@ try{
         assert.deepEqual(transferred.observation,reference.observation);
     }finally{await transferred.session.close();}
 }finally{await reference.session.close();}
+
+// A boulder override the new game already has must not reload the symbol set
+// and repaint a screen whose colors came from the running terminal.
+{
+    const config={...base.config,seed:7020,datetime:'20260702170000',nethackrc:
+        'OPTIONS=name:Explorer,role:Samurai,race:human,gender:female,align:lawful\n'+
+        'OPTIONS=playmode:debug,!tutorial,!autopickup,mods:none\nOPTIONS=suppress_alert:3.4.3\n'+
+        'OPTIONS=symset:DECgraphics\nOPTIONS=boulder:0\nOPTIONS=fruit:mango\n'};
+    const live=await createSession(config);
+    let copy;
+    try{
+        let observation;
+        for(const key of ' khjbjhi\x1bylnj10shynbbnnhkldt::\x07chickatrice\r#polyself\rwerewolf\r10sU'+
+            '\x17Candelabrum of Invocation\r :10sblkhyn\x07chickatrice\r\x07green slime\r\x16?\r>w')
+            observation=await live.session.step(key);
+        assert.equal(observation.screen.cells[14][26].color,3);
+        const record=await live.session.exportLivesnap();
+        assert.equal(record.game.parts.presentation.displayOptions.boulderCodePoint,48);
+        copy=await importLivesnap(record);
+        assert.deepEqual(copy.observation.screen,observation.screen);
+    }finally{
+        await live.session.close();
+        await copy?.session.close();
+    }
+}
+console.log('A matching boulder override keeps the imported screen as the running game drew it.');

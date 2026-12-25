@@ -4,7 +4,7 @@ import { readSavedTerrain, writeSavedTerrain } from './livesnap-level.js';
 import { record, coord, bits, store } from './livesnap-codec.js';
 import {
     refId, entityLink, snap, nativeSpelling, decodeNativeText, entityNumber, enums,
-    enumMask, maskKeys, objectTypes, enumIndex, enumKey, nativeLevel, transferLevel
+    enumMask, maskKeys, objectTypes, enumIndex, enumKey, nativeLevel, transferLevel, invalid
 } from './livesnap-state.js';
 
 // mextra records. Each also names its owner in parentMonster.
@@ -159,7 +159,11 @@ function objectState(env, obj, row, placement, importing) {
     const carrier = transferSaddleHistory(obj, row, saddle, corpsenm, importing);
     if (importing) {
         store(obj, 'corpsenm', carrier ?? stored);
-        for (const [key, value] of Object.entries(row.unmodeledState ?? {})) store(obj, key, value);
+        for (const [key, value] of Object.entries(row.unmodeledState ?? {})) {
+            // next_boulder is a push-time flag that must be clear at a checkpoint.
+            if (key === 'corpsenm' && baseType === 'boulder' && value) invalid('boulder push flag');
+            store(obj, key, value);
+        }
         if (migrating) migrateObject(env, obj, placement, true);
     } else if (!toSpecies && baseType !== 'boulder' && corpsenm !== (carrier ?? stored)) {
         // Migration traits and the temporary next_boulder flag have no raw wire value.

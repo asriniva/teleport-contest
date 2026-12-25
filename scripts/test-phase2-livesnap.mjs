@@ -3286,3 +3286,24 @@ for(const [keys,rule] of [['tt1','dungeon-level/1'],[' btchanged','weapon/change
         for(const key of 'hhj')assert.deepEqual(await copy.step(key),await live.session.step(key));
     } finally { await copy?.close(); await live.session.close(); }
 }
+
+// savemonchn forgets a priest's temple visit, so a level left behind exports zero visit moves.
+{
+    const record=structuredClone(base), level=record.game.parts['level:1'];
+    const mon=level.entities.monsters['monster:14'], visits={lastIntoneMove:'9',lastEnterMove:'8',lastHostileMove:'7',lastPeacefulMove:'6'};
+    Object.assign(mon,{species:'priest (aligned cleric)',statuses:{...mon.statuses,priest:true,peaceful:true},extra:{priest:{parentMonster:mon.id,
+        shrineAlignment:'neutral',shrineRoom:'room:0',shrinePosition:mon.position,shrineLevel:'level:1',cheapskateCount:0,...visits}}});
+    const live=await importLivesnap(record);
+    let copy;
+    try {
+        const priest=async session=>(await session.exportLivesnap()).game.parts['level:1'].entities.monsters[mon.id].extra.priest;
+        assert.deepEqual(await priest(live.session),mon.extra.priest);
+        await advance(live.session,'\x162\n');
+        const away=await live.session.exportLivesnap();
+        assert.deepEqual(await priest(live.session),{...mon.extra.priest,...Object.fromEntries(Object.keys(visits).map(key=>[key,'0']))});
+        ({session:copy}=await importLivesnap(away));
+        assert.deepEqual(await copy.exportLivesnap(),away);
+        for(const key of '\x161\n:')assert.deepEqual(await copy.step(key),await live.session.step(key));
+        assert.deepEqual(await priest(copy),await priest(live.session));
+    } finally { await copy?.close(); await live.session.close(); }
+}
