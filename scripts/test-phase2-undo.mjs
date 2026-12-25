@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { CVFS } from '../js/c-runtime/vfs.js';
 import * as adapter from '../phase2-adapter.mjs';
 const {createSession, importLivesnap} = adapter;
 
@@ -121,6 +122,31 @@ for(const [layout,key] of [[0,ctrlZ],[-1,'\x19'],[1,ctrlZ]]){
         assert.match(possessions.screen.cells[0].map(c => c.ch).join(''), /possessions identified/);
         restored(play(session, 'aAa'), possessions);
     } finally { await session.close(); }
+}
+
+// Dying removes the level files. Each disclosure answer still retries the
+// final command from its checkpoint instead of relaunching the game. The
+// score files written afterwards are persistent and end that checkpoint.
+{
+    const change = CVFS.prototype._changed, games = new Set();
+    CVFS.prototype._changed = function (...args) {
+        games.add(this);
+        return change.apply(this, args);
+    };
+    const { session } = await start();
+    try {
+        play(session, '\x16?\n  M' + ' '.repeat(15) + '\x1b\x1bsh');
+        let o = play(session, 'j    k    y');
+        assert.match(o.screen.cells[0].map(c => c.ch).join(''), /possessions identified/);
+        const launched = games.size, question = o => /\[ynq\]/.test(o.screen.cells[0].map(c => c.ch).join(''));
+        for (let i = 0; question(o) && i < 10; i++) o = session.step('n');
+        assert.equal(games.size, launched, 'a disclosure answer relaunched the game');
+        for (let i = 0; o.phase === 'prompt' && i < 10; i++) o = session.step('\r');
+        assert.equal(o.phase, 'terminal');
+    } finally {
+        CVFS.prototype._changed = change;
+        await session.close();
+    }
 }
 
 // A report opened on a new branch sees the mark before its last page closes.

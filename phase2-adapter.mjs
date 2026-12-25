@@ -706,11 +706,11 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 env.restoreLevels = restore;
             };
         };
-        fs.onChange = (path,node,created) => {
+        fs.onChange = (path,node,entry) => {
             if (path === '/rng.log') return;
-            // Only newly created level files can be removed and reattached on Redo.
+            // Restoring a command removes level files it created and reattaches those it removed.
             env.restoreLevels = undefined;
-            if (node === dir && created && levelFile(created)) return;
+            if (node === dir && entry && levelFile(entry)) return;
             const options = path === optionsPath, persistent = shouldPersistGameFile(path);
             if (!options && !persistent) return;
             const rc = env.undoOptionsFile;
