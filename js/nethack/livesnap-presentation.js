@@ -120,12 +120,8 @@ function captureStatusHighlights(gb,extensions) {
 function restoreStatusHighlights(env,globals,saved) {
     const gb=globals.gb, current=gb.blstats[globals.gn.now_or_before_idx], update=env.resolve('tty_status_update');
     gb.bl_hilite_moves=BigInt(saved.moves);
-    for (const {index,selected,relation,color,time,changed,behavior=botl.BL_TH_UPDOWN} of saved.fields) {
-        const rules=highlightRules(gb.blstats[0][index]);
-        // Older snapshots identified the first match by its visible properties.
-        const rule=selected===undefined
-            ? rules.find(candidate=>candidate.behavior===behavior && candidate.rel===relation && candidate.coloridx===color)
-            : Number.isInteger(selected) && rules[selected];
+    for (const {index,selected,time,changed} of saved.fields) {
+        const rule=highlightRules(gb.blstats[0][index])[selected];
         for (const bank of [0,1]) {
             const field=gb.blstats[bank][index];
             field.hilite_rule=rule||0;

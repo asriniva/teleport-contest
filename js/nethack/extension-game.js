@@ -8,7 +8,7 @@ import { setMapDescription } from './map-descriptions.js';
 import { runtimeDes, runtimeMapBuilderApi, runtimeTrap } from './extension-build.js';
 import { extensionMap } from './extension-map.js';
 import { permuteRectangles } from './extension-permute.js';
-import { sameJson, decodeNativeText, encodeNativeText, enumKey, enumIndex, inMap } from './livesnap-state.js';
+import { sameJson, decodeNativeText, encodeNativeText, enumKey, enumIndex, inMap, globalRecord } from './livesnap-state.js';
 import { nativeStateFor } from './native/state-bridge.js';
 
 const MAP_COLUMNS = 80;
@@ -32,10 +32,7 @@ export function extensionGame(env, scope = {}) {
     const installed = () => env.extensions.installed;
     const text = p => p ? decodeNativeText(env.memory.readString(Number(p))) : null;
     const call = env.invoke;
-    function table(name,type) {
-        const base=env.requireGlobal(name), size=env.ctypes.size(type);
-        return i=>views.record(type,base+i*size);
-    }
+    const table = (name, type) => index => globalRecord(env, name, type, index);
     const objectClass=table('objects','struct objclass'), descriptor=table('obj_descr','struct objdescr');
     const classSymbol=table('def_oc_syms','struct class_sym');
     function objectViewOf(obj) {

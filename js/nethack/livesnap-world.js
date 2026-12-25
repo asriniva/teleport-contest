@@ -7,7 +7,7 @@ import { record, slots } from './livesnap-codec.js';
 import { extensionFloor } from './native/dungeon-window-callbacks.js';
 import {
     transferList, writeList, entityNumber, defs, nativeSpelling, enums, objectTypes, enumKey,
-    enumIndex, decodeNativeText, encodeNativeText, levelId, transferLevel
+    enumIndex, decodeNativeText, encodeNativeText, levelId, transferLevel, globalRecord
 } from './livesnap-state.js';
 
 // struct mapseen: what the hero remembers of each visited level.
@@ -93,7 +93,7 @@ export function transferVitality(env, vitals, progress, knowledge, importing) {
 }
 
 export function transferWorld(env, saved) {
-    const {ctypes, memory, requireGlobal, views, globals:global} = env;
+    const {memory, requireGlobal, views, globals:global} = env;
     const importing = saved !== undefined;
     const world = saved ?? {
         knowledge: {objectTypeKnowledge:{}, objectDiscoveries:[], eggKnowledge:{}, levelOverview:{}},
@@ -111,15 +111,13 @@ export function transferWorld(env, saved) {
         else if (item[field]) row[key] = decodeNativeText(text(item[field]));
     }
     const readChar = byte => byte ? String.fromCharCode(byte & 255) : '';
-    const row = (type, base, index) => views.record(type, base + ctypes.size(type) * index);
     const {svd, svm} = global;
-    const objects = requireGlobal('objects');
     const types = env.extensionTypes?.groups;
     const allObjects = types ? [...objectSlots, ...types.object] : objectSlots;
 
     // struct objclass: per-type definition overlays and the hero's knowledge of each type.
     for (const slot of allObjects) {
-        const obj = row('struct objclass', objects, slot.cIndex);
+        const obj = globalRecord(env, 'objects', 'struct objclass', slot.cIndex);
         const named = slot.stateKind;
         const overlay = (named ? overlays.objectDefinitions : overlays.appearanceDefinitions)[slot.key] ??= {};
         const spell = slot.class === 'wand' || slot.class === 'spellbook';
@@ -173,9 +171,8 @@ export function transferWorld(env, saved) {
     transferVitality(env, svm.mvitals, progress, knowledge, importing);
 
     const artifacts = types ? [...enums.artifact, ...types.artifact] : enums.artifact;
-    const artiexist = requireGlobal('artiexist');
     for (const art of artifacts)
-        record(row('struct arti_info', artiexist, art.cIndex), progress.artifacts[art.key] ??= {}, artifactFields, importing);
+        record(globalRecord(env, 'artiexist', 'struct arti_info', art.cIndex), progress.artifacts[art.key] ??= {}, artifactFields, importing);
     slots(importing, views.array('short', requireGlobal('artidisco'), artifacts.length), progress, 'artifactDiscoveryOrder',
         key => typeIndex(env, 'artifact', key), id => typeKey(env, 'artifact', id));
 
