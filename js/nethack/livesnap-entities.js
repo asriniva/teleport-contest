@@ -624,6 +624,16 @@ export function readEntities(env, levelId, {stashFilter, levelOnly = !!stashFilt
             if (levelOnly && globals.iflags.purge_monsters && mon.mhp < 1 && !mon.isgd) continue;
             const row = {};
             monsterState(env, mon, row, false, placement);
+            if (levelOnly) {
+                // savelev zeroes mtemplit in savemon and clears priest visit times in savemonchn.
+                delete row.statuses.temporarilyLit;
+                if (mon.ispriest && row.extra.priest) {
+                    row.extra.priest.lastIntoneMove = '0';
+                    row.extra.priest.lastEnterMove = '0';
+                    row.extra.priest.lastHostileMove = '0';
+                    row.extra.priest.lastPeacefulMove = '0';
+                }
+            }
             (entities.monsters ??= {})[row.id] = row;
             if (row.wormState.kind === 'level worm') {
                 const id = row.wormState.wormId, slot = mon.wormno;
@@ -729,10 +739,11 @@ export function writeEntities(env, saved, levelPart) {
         if (onMap) level.monsters[mon.mx][mon.my] = mon;
         if (row.wormState.kind === 'level worm') restoreWorm(mon, part.worms[row.wormState.wormId], onMap);
         if (part === levelPart.entities) {
-            if (row.placement === 'deleted') globals.iflags.purge_monsters++;
+            if (row.placement === 'deleted' && !mon.isgd) globals.iflags.purge_monsters++;
             globals.gp.pending_terrain_effects |= Number(mon.mstate) & 0x70000000;
         }
     });
+    globals.iflags.purge_monsters = 0;
     globals.gp.pending_terrain_effects = 0;
     level.monlist = chainMonsters(levelPart.ordering.monsters, levelPart.entities);
     gm.migrating_mons = chainMonsters(ordering.migratingMonsters, entities);

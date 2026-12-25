@@ -2889,6 +2889,7 @@ function glyphAppearance(x, y, glyph, mgflags)
             + C.MAXPCHARS + C.MAXOCLASSES;
     }
     if (monster && !isYou && C.extensionMonsterColor &&
+        C.display_read_instance_flags_wc_color(C.iflags) &&
         !(C.display_read_instance_globals_g_glyphmap_perlevel_flags(C.gg) & GMAP_ROGUELEVEL)) {
         // Only the invisible glyph breaks the alignment of NUMMONS-sized banks.
         const first = glyph < C.GLYPH_DETECT_MALE_OFF ? C.GLYPH_MON_MALE_OFF : C.GLYPH_DETECT_MALE_OFF;

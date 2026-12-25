@@ -120,22 +120,28 @@ export function installExtensions(choices, namespaces, host, recordStateWrite, o
         else data[key] = value;
     }
     const modules = [], identities = { modules, objectTypes:[], monsterTypes:[], artifactTypes:[] };
-    const owners = new Set(), segment = id => typeof id === 'string' && /^[a-z][a-z0-9_]{1,31}$/.test(id);
+    const segment = id => typeof id === 'string' && /^[a-z][a-z0-9_]{1,31}$/.test(id);
     for (const [moduleIndex, { id, version, replaces }] of choices.entries()) {
         function fail(reason) { throw new TypeError(id + ': ' + reason); }
         const ns = namespaces.get(id);
         if (typeof ns?.install !== 'function') fail('missing install(api)');
         const namespace = ns.content?.namespace ?? null;
-        if (namespace !== null && (!segment(namespace) || owners.has(namespace)))
-            fail('invalid or duplicate namespace');
-        if (namespace !== null) owners.add(namespace);
+        if (namespace !== null && !segment(namespace))
+            fail('invalid namespace');
         modules.push({id, version, namespace});
         for (const [kind, registry] of Object.entries(types)) {
+            const seen = new Set();
             for (const type of ns.content?.[kind + 's'] ?? []) {
                 const key = 'mod:' + type.id;
                 const [prefix, name, extra] = typeof type.id === 'string' ? type.id.split(':') : [];
-                if (prefix !== namespace || !segment(name) || extra !== undefined || registry.has(key))
+                if (prefix !== namespace || !segment(name) || extra !== undefined || seen.has(key))
                     fail('invalid or duplicate ' + kind + 's id ' + type.id);
+                seen.add(key);
+                if (registry.has(key)) {
+                    if (!sameJson(registry.get(key), type))
+                        fail('conflicting ' + kind + 's id ' + type.id);
+                    continue;
+                }
                 registry.set(key, {...type});
                 identities[kind + 'Types'].push({ key, ...(kind !== 'artifact' && { like: type.like }) });
             }

@@ -2948,8 +2948,8 @@ function tty_print_glyph(window, x, y, glyphinfo, bkglyphinfo, frameColor = unde
         (inverse_on = C.TRUE);
     }
     let utf8;
-    if (C.currentGraphicsHandling() === C.H_UTF8 && landmark?.ch == null
-        && (C.tty_procs.wincap2 & C.WC2_U_UTF8STR) && (utf8 = C.glyphUtf8(glyphinfo))) {
+    if (C.currentGraphicsHandling() === C.H_UTF8 && (C.tty_procs.wincap2 & C.WC2_U_UTF8STR)
+        && (utf8 = landmark?.ch == null ? C.glyphUtf8(glyphinfo) : landmark.utf8)) {
 /* we have a sequence to do */
         g_pututf8(utf8);
     }

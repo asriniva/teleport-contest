@@ -246,7 +246,8 @@ function captureMapTty(env, globals, display, window, firstGlyph, stride) {
                         &ttyLayout.MG_PET))) continue;
             const [ch,fg,attr,decgfx]=env.memory.HEAPU8.subarray(at,at+size);
             if (blankCell(ch,fg,attr)) continue;
-            if (env.landmarks?.draw(x,y,glyph)?.ch!=null) continue;
+            const landmark = env.landmarks?.draw(x,y,glyph);
+            if (landmark?.ch!=null && !landmark.utf8) continue;
             cells.push({row,col,ch:ch||32,fg,attr,decgfx});
         }
     }
@@ -326,8 +327,10 @@ export function exportPresentation(env,history,screen) {
     if (mapTty) extensions[snap.ttyMap]=mapTty;
     if(displayOptions.statusHighlightTurns && displayOptions.statusHighlightRules)captureStatusHighlights(globals.gb,extensions);
     const gold=status[botl.BL_GOLD].rawval.a_long;
+    const burden=status[botl.BL_CAP].a.a_int;
     if (gold!==env.invoke('money_cnt', globals.gi.invent?.address??0)) extensions[snap.displayedGold]={current:String(gold)};
     if (power!==globals.u.uen) extensions[snap.displayedPower]={current:power};
+    if (burden!==env.invoke('near_capacity')) extensions[snap.displayedBurden]={current:burden};
     return {format:'nethack-livesnap-presentation-1',schemaVersion:1,partId:'presentation',
         ...Object.keys(extensions).length && {extensions},
         terminal:{columns:display.cols,rows:display.rows},messageWindow,drawnGlyphs,displayOptions,

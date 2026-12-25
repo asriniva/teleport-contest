@@ -546,7 +546,7 @@ function installNativeEvents(env, actors, dispatch) {
         const mon = liveMonster(target);
         if (!monsterKey(mon)) return run(target);
         if (dispatch('monster_action',{...monsterViewOf(mon),phase:'before'}) === false) return 0;
-        if (mon.mhp <= 0) return 1;
+        if (mon.mhp <= 0 || offMap(target)) return 1;
         const result = run(target);
         if (mon.mhp > 0 && !offMap(target)) dispatch('monster_action',{...monsterViewOf(mon),phase:'after'});
         return result;

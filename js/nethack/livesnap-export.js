@@ -21,9 +21,6 @@ function collectLevel(env, levelOnly) {
     const identity=levelAddress(env,dnum,dlevel), {levelId}=identity;
     const level=exportLevel(env,env.livesnapRuleset??ruleset.ruleset,identity,levelOnly);
     const data=readEntities(env,levelId,{levelOnly,levelEntities:level.entities,levelOrdering:level.ordering});
-    // savemonchn() forgets each priest's temple visit before it writes a level left behind.
-    if(levelOnly)for(const {extra} of Object.values(level.entities.monsters??{}))if(extra?.priest)
-        for(const key of ['lastIntoneMove','lastEnterMove','lastHostileMove','lastPeacefulMove'])extra.priest[key]='0';
     const queues=exportQueues(env,level,data,levelOnly);
     if(levelOnly){
         queues.billObjects=data.globalOrdering.billObjects??[];
