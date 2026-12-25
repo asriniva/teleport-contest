@@ -501,6 +501,25 @@ for (const [place,level] of [['Fort Ludios','level:20'],['Rogue','level:16']]) {
         assert.deepEqual(await session.exportLivesnap(),fresh);
     } finally { await session.close(); }
 }
+// Pets keep avoiding a kicked square until the hero takes time with another command.
+{
+    const {session}=await createSession({...example.segments[0].config,seed:56,
+        nethackrc:'OPTIONS=name:Zora,role:Valkyrie,race:human,gender:female,align:neutral\n'
+            +'OPTIONS=!tutorial,!legacy,pettype:cat,playmode:debug,!autopickup,!tips\n'});
+    try {
+        await advance(session,'\x04l');
+        const saved=await session.exportLivesnap();
+        assert.deepEqual(saved.game.parts.global.commandContext.repeatCommand,
+            [{kind:'command',command:'kick'},{kind:'key',character:'l'}]);
+        const copy=await importLivesnap(saved);
+        try {
+            assert.deepEqual(await copy.session.exportLivesnap(),saved);
+            // Engraving runs the next turns as an occupation, before any command clears the square.
+            for(const key of 'E-\rElberethElberethElbereth\r')
+                assert.deepEqual(await copy.session.step(key),await session.step(key));
+        } finally { await copy.session.close(); }
+    } finally { await session.close(); }
+}
 // Dismissing the floor-object list leaves part of row zero on screen with an empty message window.
 {
     const {session}=await createSession({...example.segments[0].config,seed:2026,

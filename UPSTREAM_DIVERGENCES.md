@@ -1,5 +1,16 @@
 ## Active Phase II profile and validation
 
+### Derive the pet-avoided kicked square on LiveSnap import (`livesnap-158-push`)
+
+This is a workspace change to LiveSnap import derivation only. It adds no private extension keys and changes no C source, Lua, RNG, terminal emulation, or Undo behavior.
+
+* Location: `js/nethack/livesnap-context.js` (`writeContext`). Regression test in `scripts/test-phase2-livesnap.mjs`.
+* Exact change: on import, clear `gk.kickedloc` and derive it from `commandContext.repeatCommand` when the saved repeat queue starts with `[{kind:'command',command:'kick'}, aim]` (direction vector or movement key via `movecmd`), adding `(dx, dy)` to `(u.ux, u.uy)` while restoring `u.{dx,dy,dz}`.
+* Reason: pets avoid `gk.kickedloc` (`m_avoid_kicked_loc`) until a later command takes time, and an occupation started immediately after kicking (such as engraving) runs monster turns before that reset. Because every time-taking command replaces the repeat queue, deriving `gk.kickedloc` from `repeatCommand` matches live play on both self-reloads and imported reference saves without adding any private wire field.
+* Behavioral effect: fixes pet-pathing divergence on reloads right after a kick (e.g. `g9/s514` segment 3 after `^Dh`, and 85/192 seeded kick-then-engrave routes).
+* Limitations: cannot reconstruct `gk.kickedloc` if a non-time-taking command replaced `repeatCommand` after kicking; hosted score impact is unverified until the next judge sweep.
+* Verification: `test-phase2-livesnap.mjs` (new regression block), `phase2/run-example.mjs`, 192 seeded kick-engrave routes (0/192 divergences vs 85/192 before), and ~4,400 twin self-reloads. Frozen files unchanged.
+
 ### Copy a Lua state instead of dropping the command checkpoint (`speed-undo-63`, from `engine-speed-lua-mklev` 0cc181d0, not on main)
 
 This is a workspace change, written on top of main `8906dba8` and cherry-picked unchanged onto `eb1a76e1` on branch `speed-undo-63`. It changes how Phase II command checkpoints (Undo history and prompt-key retry) treat Lua. It does not change C, Lua source, game data, RNG draws, terminal output or the LiveSnap wire format. It is not merged and not pushed.
