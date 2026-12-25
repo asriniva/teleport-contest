@@ -1,6 +1,32 @@
 ## Active Phase II profile and validation
 
-### Enable V8 `--optimize-for-size` alongside `--expose-gc` in `phase2-adapter.mjs`
+### Restore eda0221c's V8 memory settings: `--semi-space-growth-factor=1` with last-resort `gc()` in `close()`; withdraw `--optimize-for-size` and the startup `gc()`
+
+This is a workspace runtime setting in phase2-adapter.mjs only. It changes no C, Lua, RNG, screen, LiveSnap, extension or Undo behavior. It is committed on branch `emergency-undo-fix` and not pushed.
+
+* Location: phase2-adapter.mjs, module-level `setFlagsFromString` call and `restartNative()`.
+* Exact change:
+  * The flags are `--semi-space-growth-factor=1 --expose-gc` again. They were `--optimize-for-size --expose-gc` (37bebc3a), and before that `--expose-gc` alone (ffb0aef8). `session.close()` still runs `gc({type: 'major', execution: 'sync', flavor: 'last-resort'})`.
+  * `restartNative()` no longer runs a plain major `gc()` when it discards a launch before the first command (added in 5df8a4f0).
+  * The adapter now differs from ffb0aef8 only in the flag string. Its V8 memory settings are eda0221c's again.
+* Reason: the 02:00Z sweep on 37bebc3a dropped Undo from 48/64 (21.52, ffb0aef8) to 33/64 (14.04). Undo's case-mean fraction fell from 0.861 to 0.561, about 19 of 64 case units, while only 15 cases stopped being perfect. Several cases therefore went to about zero, which looks like a time or memory cliff rather than a uniform slowdown. LiveSnap fell 147 -> 143 on the same sweep. Base and Extension did not change. Across the 10 commits ffb0aef8..37bebc3a, the only runtime changes were `--optimize-for-size` and the startup `gc()`. eda0221c's settings scored Undo's best result, 22.39.
+* Behavioral effect: none on observations. GC timing and resident memory change only. On Linux Node 25.6 arm64 (Docker, judge flags `--permission --allow-fs-read=<js,phase2,package.json,adapter> --max-old-space-size=768`), 242 Undo scripts run back to back in one process:
+  * 37bebc3a: 280 s, maxRSS 681-726 MiB.
+  * This change: 243 s, maxRSS 849 MiB.
+  * ffb0aef8 settings: 215 s, 939-953 MiB.
+  * Per-session wall with `--optimize-for-size` was a median 1.22x this change's (1.18x on x86-64), worst 1.6x. `new_space` was 4 MiB, 0.25 MiB after close.
+* Limitations:
+  * The judge-side mechanism of the 37bebc3a drop is not reproduced locally. Local perf workloads show no cliff under any setting. Capture p95, restore, close time and the redo checks are within run-to-run noise (restore <= 0.23 ms, close <= 69 ms, all checks pass).
+  * Peak RSS is about 95 MiB higher than 37bebc3a in the perf workloads (583 vs 488 MiB) and about 125 MiB higher in the 242-session worker.
+  * Hosted score impact is unverified until the next judge sweep.
+  * The ffb0aef8 comment's warning still holds: last-resort `gc()` with growth factor 1 keeps the young generation shrunk after the first close. This change accepts that cost, because eda0221c's hosted score was the best with it.
+* Verification:
+  * 242 Undo scripts (145 edge specs, 96 fuzz scripts, s2undo) match 37bebc3a and ffb0aef8 at every step. The comparison covers phase, turn, screen hash, cursor, attributes, frames, rng, errors and close errors. 37bebc3a also matches itself on x86-64 Node 25.6, run under Rosetta.
+  * Test results: Undo suites on macOS Node 25.6.0 with `--max-old-space-size=768`: test-phase2-undo (215 s), test-phase2-undo-options, test-phase2-engraving, test-phase2-nested-objects, test-phase2-permutation-structures and phase2/run-example.mjs pass. test-phase2-command-retry fails at :255 (`undefined !== -1`), and it fails identically at 37bebc3a. Perf workloads (base, base-import, quendor-import, quendor-create, long250, deep30; 2 runs each on Linux): capture p95 2.47-5.67 ms (106.6 ms deep30) vs 2.37-6.00 (100.4) at 37bebc3a; restore <= 0.23 ms; close <= 69 ms; growth <= 201 MiB; peak 583 MiB; every undo/redo check passes.
+
+### Withdrawn: Enable V8 `--optimize-for-size` alongside `--expose-gc` in `phase2-adapter.mjs` (37bebc3a)
+
+* Status: withdrawn on `emergency-undo-fix` by the entry above. Hosted Undo fell to 33/64 (14.04) on this commit.
 
 * Location: `phase2-adapter.mjs` (`v8.setFlagsFromString('--optimize-for-size --expose-gc')`).
 * Exact change: added `--optimize-for-size` to V8 runtime flags while keeping `--expose-gc` and `releaseMemory()` in `session.close()` and pre-first-command startup restarts.
@@ -14,7 +40,7 @@
   * `js/nethack/livesnap-state.js` (`writeCString`): when UTF-8 encoded text exceeds a fixed native buffer, substitute 0xFF per `U+FFFD` so truncated UTF-8 bones cemetery names reload without throwing.
   * `js/nethack/livesnap-world.js` & `js/nethack/native/dungeon-window-callbacks.js` (`extensionFloor`): export Quendor replacement floor `levelOverview.*.flags.sokobanSolved` from `level.completionState` rather than C's `sokosolved` bit (which turns true on arrival for any non-boulder Sokoban-branch floor).
   * `js/nethack/map-descriptions.js` (`changeMapDescription`): preserve the module's color name spelling (e.g. `purple`, `Light Blue`) in live `map_description`/`setDescription` calls instead of canonicalizing to `magenta`/`bright blue`, matching FIELDS.md 4.1.1 and imports.
-  * `phase2-adapter.mjs` (`restartNative`): run a plain major `gc()` (not last-resort) when discarding a pre-first-command startup launch, cutting Quendor-via-menu startup peak RSS from 668-672 MiB to 591-597 MiB with zero p95 regression.
+  * `phase2-adapter.mjs` (`restartNative`): run a plain major `gc()` (not last-resort) when discarding a pre-first-command startup launch, cutting Quendor-via-menu startup peak RSS from 668-672 MiB to 591-597 MiB with zero p95 regression. Withdrawn on `emergency-undo-fix` (see the first entry).
   * `js/vendor/es-module-lexer/lexer.js` & deleted `LICENSE`: preserve Guy Bedford's MIT license text verbatim as a top comment in `lexer.js` (-1,081 weighted normalized bytes).
   * `scripts/test-phase2-livesnap.mjs` & `scripts/test-phase2-undo.mjs`: regression tests for all three LiveSnap fixes, oracle-confirmed portable reload `#stats` sizes, and cancelled extended-command undo count.
 * Verification: verified on Node with `--max-old-space-size=768` across `phase2/run-example.mjs`, `test-phase2-livesnap*.mjs`, `test-phase2-extensions.mjs`, `test-phase2-extension-map.mjs`, `test-phase2-undo-options.mjs`, and 1,100 black-box oracle checkpoints (0 non-message diffs vs jon-bell, 277/277 cross-imports). Frozen files unchanged. Hosted score unverified until next sweep.
