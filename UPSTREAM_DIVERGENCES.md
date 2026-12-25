@@ -1,5 +1,25 @@
 ## Active Phase II profile and validation
 
+### Cursor-forward runs keep the active SGR style when decoding observation screens (`base-125-tty-fix`, not pushed)
+
+This is a workspace change to snapshot serialization in the adapter's screen decoder. It changes no C source, recorder patch, build flag, Lua, RNG, terminal emulation, game logic, LiveSnap record or Undo history. Terminal capability selection, input/output transport and shadow recording are unchanged.
+
+* Location: `js/phase2-observation.js` (`decodeFrame`). Regression test in `scripts/test-phase2-session.mjs`.
+* Exact change: an `ESC[NC` cursor-forward run now writes N space cells in the current color and attribute, clipped at column 80. Before this change it moved the column and left the skipped cells as default blanks. With default color and no attribute the cells stay the shared blank, so plain screens decode exactly as before.
+* Reason: the C recorder's shadow buffer (`nomux_buf`, patched `win/tty/termcap.c`) stores spaces drawn inside SGR with their attribute. `scripts/record-session.mjs` (kit, unchanged) then compresses every run of 5 or more spaces into `ESC[NC` without regard to SGR state, and the engine's frame encoder emits the identical compression. A space run never spans an SGR change, so painting the run with the active style restores the shadow buffer exactly. Leaving those cells plain followed Phase I's `frozen/screen-decode.mjs`. That decoder treats the skipped cells as invisible, but Phase II observations are compared as closed `{ch, color, attr}` cells.
+* Behavioral effect on observations (all Base, Extension, Undo and LiveSnap-import screens and animation frames):
+  * tty menu headings (`O` section headings, `Z`/`+` column headers, `i`/`D`/`I` class headings, `#overview`, level-teleport menu) are inverse across their padding, for example `O` " General" over columns 1-32.
+  * The highlighted topten entry is bold across columns 0-78, because `topten.c` pads it to 79 columns before the bold raw print.
+  * Any other styled run of 5 or more spaces gains its attribute or color. Unstyled screens are unchanged.
+* Limitations:
+  * The judge's exact cell decoder is not public. Evidence that it paints these cells comes from the public example's reference screens, where inverse spaces appear in prompt headings and `#overview` (62 such cells), and from the black-box jon-bell oracle (125/125 Base).
+  * LiveSnap export reads only screen text, and it is not otherwise affected. Hosted score impact is unverified until the next judge sweep.
+* Verification:
+  * New C recordings (O, Z, +, i, I, D, #overview, #conduct, ^X, ^P, three #quit/topten/disclose variants) all match JS under the new decoder.
+  * 81 of 83 earlier C recordings match JS strictly (bones, chaos, revisit and options cases on which the jon-bell oracle differed only in blank-cell styling under the old decoder). The 2 that differ (`shell`, `suspend`) differ only at `^Z` and the resulting `#conduct` undo line, both spec behavior.
+  * The jon-bell oracle matches these C recordings strictly under the new decoder (18 sampled).
+  * macOS Node, `--max-old-space-size=768`: `test-phase2-session` (with the new decoder test), `phase2/run-example.mjs`, `test-phase2-livesnap`, `test-phase2-ordinary-handoffs` and `test-wasm-replay-support` pass. frozen/ is unchanged.
+
 ### Restore eda0221c's V8 memory settings: `--semi-space-growth-factor=1` with last-resort `gc()` in `close()`; withdraw `--optimize-for-size` and the startup `gc()`
 
 This is a workspace runtime setting in phase2-adapter.mjs only. It changes no C, Lua, RNG, screen, LiveSnap, extension or Undo behavior. It is committed on branch `emergency-undo-fix` and not pushed.

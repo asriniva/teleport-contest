@@ -32,6 +32,22 @@ assert.deepEqual(styled.cells[0].slice(0, 3), [
     assert.equal(collision.cells[0].slice(0,6).map(cell => cell.ch).join(''), 'AŁA😀😁😀');
 }
 
+// The recorder compresses padded spaces into cursor-forward runs even inside SGR.
+// The C shadow buffer drew them styled: an options heading is inverse through its
+// padding and topten bolds its whole 79-column entry.
+{
+    const heading = decodeFrame({screen:' \x1b[7m General\x1b[24C\x1b[0m', cursor:[0,0]});
+    assert.deepEqual(heading.cells[0].map(cell => cell.attr).join(''), '0' + '1'.repeat(32) + '0'.repeat(47));
+    assert.equal(heading.cells[0][32].ch, ' ');
+    const topten = decodeFrame({screen:'\n\x1b[1m\x1b[13C0  Agnes\x1b[58C\x1b[0m\n\x1b[31m\x1b[6CX', cursor:[0,0]});
+    assert.deepEqual(topten.cells[1].map(cell => cell.attr).join(''), '2'.repeat(79) + '0');
+    assert.deepEqual(topten.cells[2].slice(0, 7), [...Array(6).fill({ch:' ', color:1, attr:0}), {ch:'X', color:1, attr:0}]);
+    const plain = decodeFrame({screen:'a\x1b[5Cb\x1b[7m\x1b[90C', cursor:[0,0]});
+    assert.deepEqual(plain.cells[0].slice(1, 6), Array(5).fill({ch:' ', color:'default', attr:0}));
+    assert.equal(plain.cells[0].length, 80);
+    assert.deepEqual(plain.cells[0][79], {ch:' ', color:'default', attr:1});
+}
+
 const example = JSON.parse(readFileSync(new URL('../phase2/example/session.json', import.meta.url)));
 const { config, keys } = example.segments[0];
 {
