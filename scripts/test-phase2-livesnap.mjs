@@ -3226,3 +3226,63 @@ for(const [keys,rule] of [['tt1','dungeon-level/1'],[' btchanged','weapon/change
             assert.deepEqual(await copy.step(key),await session.step(key));
     } finally { await copy?.close(); await session.close(); }
 }
+
+// save_engravings rewinds wiped cursors, so a level left behind exports each whole buffer (FIELDS 9.2).
+{
+    const record=structuredClone(base), level=record.game.parts['level:1'], {position}=record.game.parts.global.hero;
+    const id='engraving:'+position.join(':');
+    (level.entities.engravings??={})[id]={id,position,type:'dust',completionMove:'1',actualText:'abc',
+        recoverableText:'  abc',rememberedText:'r',recoverableRememberedText:' r',pristineText:'abc'};
+    (level.ordering.engravings??=[]).unshift(id);
+    const live=await importLivesnap(record);
+    let copy;
+    try {
+        await advance(live.session,'\x162\n');
+        const away=await live.session.exportLivesnap(), row=away.game.parts['level:1'].entities.engravings[id];
+        assert.deepEqual([row.actualText,row.rememberedText,row.recoverableText,row.recoverableRememberedText],['  abc',' r',undefined,undefined]);
+        ({session:copy}=await importLivesnap(away));
+        assert.deepEqual(await copy.exportLivesnap(),away);
+        for(const key of '\x161\n:')assert.deepEqual(await copy.step(key),await live.session.step(key));
+        const back=(await copy.exportLivesnap()).game.parts['level:1'].entities.engravings[id];
+        assert.deepEqual(back,(await live.session.exportLivesnap()).game.parts['level:1'].entities.engravings[id]);
+        assert.deepEqual([back.actualText,back.rememberedText,back.completionMove],['  abc',' r','6']);
+    } finally { await copy?.close(); await live.session.close(); }
+}
+
+// A shop level left behind keeps its saved resident; rest_rooms clears it only on the way back in.
+{
+    const live=await importLivesnap(base);
+    let copy;
+    try {
+        await advance(live.session,'\x164\n');
+        const shop=Object.values((await live.session.exportLivesnap()).game.parts['level:4'].rooms).find(room=>room.resident);
+        assert.equal(shop.type,'armor shop');
+        await advance(live.session,'\x161\n');
+        const away=await live.session.exportLivesnap();
+        assert.deepEqual(away.game.parts['level:4'].rooms[shop.id].resident,shop.resident);
+        ({session:copy}=await importLivesnap(away));
+        assert.deepEqual(await copy.exportLivesnap(),away);
+        for(const key of '\x164\n.')assert.deepEqual(await copy.step(key),await live.session.step(key));
+        assert.deepEqual((await copy.exportLivesnap()).game.parts['level:4'].rooms,(await live.session.exportLivesnap()).game.parts['level:4'].rooms);
+    } finally { await copy?.close(); await live.session.close(); }
+}
+
+// u.bc_order outlives a sighted drag that separates the ball and chain.
+{
+    const record=structuredClone(base), global=record.game.parts.global;
+    Object.assign(Object.values(global.entities.objects).find(obj=>obj.inventoryLetter==='d'),{type:'scroll of punishment',cursed:true});
+    const live=await importLivesnap(record);
+    let copy;
+    try {
+        let view=await advance(live.session,'rd');
+        while(view.phase==='prompt')view=await live.session.step(' ');
+        await advance(live.session,'llll');
+        const dragged=await live.session.exportLivesnap(), {punishment}=dragged.game.parts.global.hero;
+        const at=key=>dragged.game.parts['level:1'].entities.objects[punishment[key].$ref.split('/').at(-1)].position;
+        assert.notDeepEqual(at('ball'),at('chain'));
+        assert.deepEqual(punishment.displayOrder,['ball','chain']);
+        ({session:copy}=await importLivesnap(dragged));
+        assert.deepEqual(await copy.exportLivesnap(),dragged);
+        for(const key of 'hhj')assert.deepEqual(await copy.step(key),await live.session.step(key));
+    } finally { await copy?.close(); await live.session.close(); }
+}

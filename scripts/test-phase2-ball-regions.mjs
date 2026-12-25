@@ -69,12 +69,13 @@ try {
         return record;
     }
     await checkOrder(['ball','chain'],1);
+    // Picking up and dropping the ball leave u.bc_order unchanged.
     await floor.session.step(',');
-    const carried = (await checkOrder([],0)).game.parts.global;
+    const carried = (await checkOrder(['ball','chain'],1)).game.parts.global;
     const ballId = carried.hero.punishment.ball.$ref.split('/').at(-1);
     await floor.session.step('d');
     await floor.session.step(carried.entities.objects[ballId].inventoryLetter);
-    await checkOrder(['chain','ball'],2);
+    await checkOrder(['ball','chain'],1);
 } finally { await floor.session.close(); }
 
 Object.assign(global.hero.health, {current:300, maximum:300, peakMaximum:300});
