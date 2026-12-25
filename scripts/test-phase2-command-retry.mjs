@@ -565,10 +565,16 @@ assert.ok(before());
 lua('createtable',0,0);
 lua('createtable',0,0);
 lua('setmetatable',-2);
-captureCommand(program);
+const metatable = captureCommand(program), withMetatable = size();
 invalidations=0;
+// An __index lookup can run Lua. The state is copied instead of invalidating the checkpoint.
 lua('getfield',-1,key);
-assert.equal(invalidations,1);
+lua('createtable',0,0);
+assert.equal(invalidations,0);
+assert.notDeepEqual(size(),withMetatable);
+assert.ok(metatable());
+assert.deepEqual(size(),withMetatable);
+assert.equal(lua('type',-1),5);
 
 const fs=env.filesystem, fd=fs.open('/rng.log','a+');
 const append=text=>{fs.write(fd,new TextEncoder().encode(text));program.stdio.hostError(text);};
