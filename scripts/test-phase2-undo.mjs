@@ -444,6 +444,17 @@ const baseRecord = JSON.parse(readFileSync(new URL('../phase2/example/base.lives
             /You used undo thrice\./);
     } finally { await session.close(); }
 }
+// Agreeing to the wizard-mode core dump aborts the game: it ends on the screen last shown.
+{
+    const {session} = await importLivesnap(baseRecord);
+    try {
+        const question = play(session, 's' + ctrlZ + '#redo\n#quit\ny');
+        assert.match(question.screen.cells[0].map(c => c.ch).join(''), /^Dump core\? \[ynq\] \(q\)/);
+        const ended = session.step('y');
+        assert.deepEqual(ended, { ...question, phase: 'terminal', rng: [], animationFrames: [] });
+        assert.throws(() => session.step(ctrlZ), /session has ended/);
+    } finally { await session.close(); }
+}
 // A single species hides the 'a' response but still accepts it.
 for (const count of [1, 2]) {
     const record = structuredClone(baseRecord);

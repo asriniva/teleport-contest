@@ -3,6 +3,7 @@ import { phase2RecordingProfile } from './js/recording-profile.js';
 import { DEFAULT_RECORDING_EPOCH, shouldPersistGameFile } from './js/wasm-replay-support.js';
 import { captureCommand } from './js/nethack/command-checkpoint.js';
 import { CExit } from './js/nethack/functions.js';
+import { SdkAbortError } from './js/nethack/sdk-boundary.js';
 import { rngArgument } from './js/nethack/native/rng-output.js';
 import { decodeFrame } from './js/phase2-observation.js';
 import { enableLevelCapture, serializeLivesnap } from './js/nethack/livesnap-export.js';
@@ -33,6 +34,10 @@ function regrowYoungGeneration() {
     survivors = undefined;
     v8.setFlagsFromString('--semi-space-growth-factor=1');
 }
+
+// NetHack's own abort() (NH_abort, e.g. answering y to the wizard-mode
+// "Dump core?") ends the process, like exit(0). A failed assertion still throws.
+const processAborted = error => error instanceof SdkAbortError && error.message.startsWith('Aborted()');
 
 // initoptions runs before any saved or module types are installed. Only
 // pointer-free built-in glyph names survive the runtime that computed them.
@@ -817,7 +822,11 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             });
             if (error === navigation)
                 return restore(navigation.delta);
-            if (error !== waiting && !(error instanceof CExit && error.status === 0)) {
+            if (processAborted(error) && !pendingSpaces.length) {
+                // No input boundary follows, so no frame was captured: the screen stays as last shown.
+                const { frames } = opened.program.terminal;
+                if (!frames.some(f => !f.animation) && lastRead?.frame) frames.push(lastRead.frame);
+            } else if (error !== waiting && !(error instanceof CExit && error.status === 0)) {
                 if (!pendingSpaces.length) throw error;
                 // A failure past the accepted input belongs to that future step.
                 discardPending();
