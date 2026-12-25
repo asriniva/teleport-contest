@@ -1,5 +1,21 @@
 ## Active Phase II profile and validation
 
+### Regrow V8's young generation after `close()` (`hotloop-speed-rss`, separate commit, droppable)
+
+This is a workspace change on branch `hotloop-speed-rss`, in its own commit on top of "Keep the command checkpoint when a level file is removed". It changes only V8 heap sizing in `phase2-adapter.mjs` between sessions. It does not change game code, RNG draws, observations, the LiveSnap wire format or storage. It is not merged and not pushed. It replaces the "Not adopted: regrowing the young generation" decision in the `speed-undo-63` entry, which was rejected then because the multi-session LiveSnap peak, reached during the `qB1` relaunches, rose 891 -> 907 MiB.
+
+* Location: phase2-adapter.mjs (`regrowYoungGeneration`, called from the session handle's `close()` after the last-resort `gc()`).
+* Exact change: after the last-resort collection in `close()`, temporarily set `--semi-space-growth-factor=8`, allocate 40,000 small objects so the next scavenge grows the young generation, then restore `--semi-space-growth-factor=1`. The module also keeps its `node:v8` import in a constant instead of importing it inline.
+* Reason: the last-resort collection shrinks the young generation to its minimum, and growth factor 1 never grows it again, so every later session in the same process scavenges far more often.
+* Behavioral effect: later sessions in a process run faster. The first session is unaffected.
+* Current validation (Linux Node 25.6 arm64 in Docker, judge flags, host shared with other containers), checkpoint fix alone / with this commit:
+  * 10 heavy LiveSnap sessions: 145.5 / 132.8 s in total (`g9_s515` 22.0 / 19.9 s, `seed0030` 36.5 / 33.7 s, `qB1` 4.2 / 3.7 s). Peak RSS 663 / 672 MiB (maxRSS 670 / 678). Observations, every canonical export and every reload check are identical to `166dcedb` in all 10 sessions (same pre-existing `wizt_t203` bad reload in both).
+  * 242 Undo scripts: every step identical to `166dcedb`. 221 / 202 s, maxRSS 861 / 841 MiB. The 242-script process exceeds 768 MiB of RSS on `166dcedb` as well (862 MiB).
+  * Undo perf workloads `base`, `quendor-import`, `deep30` in one process (median capture p95, 6 / 3 runs): 2.46 / 2.27 ms, 5.77 / 4.86 ms, 98.8 / 88.9 ms. maxRSS 594 / 634 MiB.
+  * `phase2/score-diff.mjs 87baf07`: 674,398 bytes (39.4799 points), +268 bytes / -0.0039 points over the checkpoint fix alone (674,130).
+  * Tests (macOS Node 25.6.0, `--max-old-space-size=768`): phase2/run-example.mjs, test-phase2-undo, -endgame-stash, -livesnap, -extensions, -session, -undo-options, -extension-relaunch, -livesnap-locks and -livesnap-private pass. test-phase2-command-retry fails at :255, as on main.
+* Limitations: the 40,000-object allocation is a heuristic tuned on Node 25.6, not a documented V8 interface. Its effect depends on V8 honouring a runtime change to `--semi-space-growth-factor`. A single-session process gains nothing. The larger young generation costs about 40 MiB of maxRSS in the three-workload process and 8 MiB at the 10-session LiveSnap peak.
+
 ### Keep the command checkpoint when a level file is removed (`hotloop-speed-rss`, not on main)
 
 This is a workspace change on branch `hotloop-speed-rss`, written on top of main `166dcedb`. It changes when Phase II drops a private command checkpoint (prompt-key retry and Undo history). It does not change C, Lua source, game data, RNG draws, terminal output, the LiveSnap wire format or persistent storage. It is not merged and not pushed.
