@@ -20,6 +20,22 @@ This is a workspace change to snapshot serialization in the adapter's screen dec
   * The jon-bell oracle matches these C recordings strictly under the new decoder (18 sampled).
   * macOS Node, `--max-old-space-size=768`: `test-phase2-session` (with the new decoder test), `phase2/run-example.mjs`, `test-phase2-livesnap`, `test-phase2-ordinary-handoffs` and `test-wasm-replay-support` pass. frozen/ is unchanged.
 
+### Name constants that were explained only by comments (readability-delta-push)
+
+This is a readability change made in this workspace. It changes no C, Lua, RNG, screen, LiveSnap, extension or Undo behavior. The judge strips comments before Diff Readability reads the diff, so a bare `0`, `9`, `1`, `160` or `2` whose meaning sat in a comment reached the reader with no meaning at all. It is committed on branch `readability-delta-push` and not pushed.
+
+* Locations and exact changes:
+  * `js/ported/zap.js`: the four Phase II locals `tracked` are renamed `zapsCurrentWand`. The repeated test `tracked && !C.gc.current_wand` now calls a module-level helper, `currentWandUsedUp(zapsCurrentWand)`, which returns the same expression. Sites: `bhitm` (learnwand), `zapyourself` (learnwand), `weffects` (disclose), `bhit` (tethered wand). This is curated fixes 8 and 9: a wand that was used up is not touched afterwards.
+  * `js/nethack/extension-game.js`: `obj.where === 0 || obj.where === 9` becomes `OBJ_FREE` / `OBJ_DELETED`, new module constants with the same values (0, 9).
+  * `js/nethack/extension-stash.js`: `box.where=0` becomes `OBJ_FREE`, and `box.owornmask=0n` becomes `MIGR_RANDOM` (0n).
+  * `js/nethack/special-interactions.js`: the third argument of `find_mid` is a local `FM_FMON = 1`.
+  * `js/nethack/tether-display.js`: `160` becomes `TMP_AT_MAX_GLYPHS`. The viz_array bit `2` becomes `IN_SIGHT`.
+* Reason: Diff Readability strips comments. Every value is still the one display.h, obj.h or the header aliases give (`header-aliases.js`: OBJ_FREE 0, OBJ_DELETED 9, MIGR_RANDOM 0, FM_FMON 0x01).
+* Behavioral effect: none. Each name is a `const` with the literal it replaces, and the helper evaluates the same expression in the same place. `currentWandUsedUp` reads `C` from the module binding, which is what the inline expression read too: none of the four functions shadows `C`.
+* Delta: 669,289 -> 669,618 normalized added bytes (+329 B, 39.555 -> 39.550 points).
+* Limitations: the readability gain is a hypothesis and stays unmeasured until the next weekly Haiku run. `js/nethack/zap-abi.json`'s `sourceSha256` entry for `js/ported/zap.js` did not match HEAD before this change (ee47… vs 8f20…). Nothing at runtime reads it, and it was not regenerated.
+* Verification (macOS, Node 26.15.1, one process at a time, `--max-old-space-size=768`): `phase2/run-example.mjs`, `test-phase2-extensions.mjs`, `test-phase2-extension-map.mjs`, `test-phase2-livesnap.mjs`, `test-phase2-undo.mjs` and `test-phase2-session.mjs` all pass. `frozen/` is unchanged.
+
 ### Restore eda0221c's V8 memory settings: `--semi-space-growth-factor=1` with last-resort `gc()` in `close()`; withdraw `--optimize-for-size` and the startup `gc()`
 
 This is a workspace runtime setting in phase2-adapter.mjs only. It changes no C, Lua, RNG, screen, LiveSnap, extension or Undo behavior. It is committed on branch `emergency-undo-fix` and not pushed.
