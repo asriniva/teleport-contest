@@ -1962,6 +1962,18 @@ Correctness fell from 92.91 at 29cacae6 (50/64 Undo and 144/161 LiveSnap) to 91.
 
 All four worked segments passed on the restored tree. Separate Darwin Node 25.6 runs with 768 MiB old space used a scratch copy of the travel benchmark from 701d3051 with empty storage reads and discarded writes. After 250 redraws at history limit 250, each game passed 24 distinct level trips with six-command Undo, Redo, Undo, divergent replay and full export comparisons accounting for conduct. Base peaked at 1,002 MiB in 22.38 seconds and Quendor at 1,004 MiB in 24.08 seconds. A separate Quendor probe reached 1,023 MiB. The unsubmitted allocation optimization reached 1,031 MiB and is excluded. These host measurements leave little margin for the Linux judge's 1 GiB process-tree limit. Docker was unresponsive. No new C comparison or full equivalence claim for this regrade.
 
+## 2026-12-27: Optimize Lua object-graph checkpoints, hoist display loops, and flatten monomorphic native field accessors
+
+- **Locations**: `js/lua/object-graph.js`, `js/nethack/native/address/display.js`, `js/nethack/native/address-fields.js`
+- **Change**:
+  - `js/lua/object-graph.js`: Added `util.types.isProxy` check, dense plain-array `slice()` snapshot/restore fast path, `Object.isFrozen` skip-copy traversal, direct property reads for non-proxy/non-accessor keys (preserving descriptor checks for proxies and own accessor keys `bytes`, `value`, `args`, `work`, `linenumber`), and inlined primitive guards in graph traversal.
+  - `js/nethack/native/address/display.js`: Hoisted loop-invariant dungeon/display/symbol lookups and `viz_array` row pointers (when non-null) out of the 79×21 loop in `reglyph_darkroom()`, and hoisted all `C.*` table bases, struct sizes, `GLYPH_*_OFF` thresholds, and color options out of the `MAX_GLYPH` loop in `reset_glyphmap()`.
+  - `js/nethack/native/address-fields.js`: Flattened `nativeRead`/`nativeWrite` scalar and pointer accessors into single monomorphic closures per width (`Int8`, `Uint8`, `Int16`, `Uint16`, `Int32`, `Uint32`, `pointer`), eliminating nested `baseOf`/`nativeReader`/`arena[method]` dispatch and wiring `readers[id]`/`writers[id]` directly to `plan.nativeRead`/`plan.nativeWrite`.
+- **Reason**: CPU profiling of `deep30` showed `captureObjectGraph`, `reset_glyphmap`/`reglyph_darkroom`, and `address-fields` were the top remaining JS CPU and GC hotspots during level generation and undo checkpointing.
+- **Behavioral effect**: Bit-exact behavior preserved; `deep30` `wallMs` dropped from 2,466 ms to 1,801–2,038 ms, `redoMs` dropped from 10 ms to 6 ms, `captureP95` dropped from 61.6 ms to 53.6–59.2 ms, and 6-workload `maxRSS` dropped from 654 MiB to 586 MiB (`base`, `base-import`, `quendor-create`, and `long250` all within 1.44×–1.89× of `vtjeng` `captureP95`).
+- **Limitations**: `deep30` special-level `mklev` Lua generation remains ~6.9× `vtjeng` `captureP95`.
+- **Verification**: `scripts/test-native-linker-dispatch.mjs`, `scripts/test-native-typed-state.mjs`, `scripts/test-phase2-session.mjs`, `scripts/test-phase2-command-retry.mjs`, `scripts/test-phase2-livesnap-symbol-options.mjs`, `scripts/test-phase2-spec-audit.mjs`, `phase2/run-example.mjs`, `scripts/test-phase2-livesnap.mjs`, `scripts/test-phase2-undo.mjs`, plus `perf4.mjs` across all 6 workloads.
+
 ## 2026-12-27: Preserve launch display options and symbols on presentation-less LiveSnap import; validate ruleset compatibility
 
 - **Locations**: `js/nethack/livesnap-import.js`, `js/nethack/livesnap-presentation.js`, `scripts/test-phase2-livesnap.mjs`
