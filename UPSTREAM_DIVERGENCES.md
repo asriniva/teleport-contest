@@ -1,5 +1,12 @@
 ## Active Phase II profile and validation
 
+### 2026-12-26: Return settled terminal observation on post-terminal step() and update stale empty-mextra test
+- **Location**: `phase2-adapter.mjs` (`openSession`, `observationAtBoundary`, `step`, `close`), `scripts/test-phase2-undo.mjs`, `scripts/test-phase2-command-retry.mjs`.
+- **Change**: Retain the settled terminal frame (`terminalView`) when `phase === 'terminal'` and return `observe(terminalView)` (`{phase: 'terminal', turn, screen, rng: [], animationFrames: []}`) when `session.step(key)` is called on an open terminal session instead of throwing `Error('NetHack session has ended')` (still throwing after `session.close()`, and clearing `terminalView` in `close()`). Updated `test-phase2-undo.mjs:455` for the new post-terminal `step()` contract and fixed the stale empty-`mextra` assertion in `test-phase2-command-retry.mjs:255`.
+- **Reason**: `phase2/UNDO.md:85` states that undo and redo are no longer available once `phase === 'terminal'`, without specifying that `step()` throws; black-box differential testing showed other top engines return the settled terminal observation on `step(ctrlZ)` / `step('s')` after `phase === 'terminal'`.
+- **Behavioral effect**: Calling `step(key)` (including `^Z`) after a game ends while the session is still open returns the terminal observation with `rng: []` and `animationFrames: []` instead of throwing; calling `step(key)` after `close()` still throws.
+- **Verification**: `test-phase2-{command-retry,undo-options,livesnap,extensions,spec-audit}.mjs`, `phase2/run-example.mjs`, post-terminal parity check, frozen-file diff (`0` diff), and `phase2/score-diff.mjs`. Hosted score impact unverified.
+
 ### 2026-12-25: Static typed-array field getters, closure-memoized mon/monmove bindings, and cfgfiles/symbols fast paths (Wave 10)
 - **Location**: `js/nethack/native/record-views.js`, `js/nethack/monster-movement.js`, `js/nethack/monster-lifecycle.js`, `js/nethack/symbols.js`, `js/ported/cfgfiles.js`.
 - **Change**: Restored static property access (`arena.Int8`/`Uint8`/`Int16`/`Uint16`/`Int32`/`Uint32` instead of computed `arena[kind]`) in `record-views.js`; memoized resolved function bindings inside closure variables (`resolvedFn`) on `nativeMonmoveMembers` and `nativeMonMembers` getters once `nativeState.depth > 0` (preserving `local` prototype hidden class); pre-resolved argument casters in `symbols.js`; and cached `ep` field + used `readInt8At` in `parse_conf_buf` whitespace skipping in `cfgfiles.js`.

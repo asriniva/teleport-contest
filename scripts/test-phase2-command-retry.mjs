@@ -252,7 +252,7 @@ const beforeItemCommands = captureCommand(program);
     const save=exportLivesnap(program,record.config);
     const copy=launch(()=>32).program;
     restoreLivesnap(copy,validateLivesnap(save),save);
-    assert.equal(bare(copy).mextra?.mcorpsenm,-1);
+    assert.ok(!bare(copy).mextra);
     assert.deepEqual(exportLivesnap(copy,record.config),save);
     assert.ok(beforeItemCommands());
     assert.ok(!bare(program).mextra);

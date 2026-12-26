@@ -452,7 +452,8 @@ const baseRecord = JSON.parse(readFileSync(new URL('../phase2/example/base.lives
         assert.match(question.screen.cells[0].map(c => c.ch).join(''), /^Dump core\? \[ynq\] \(q\)/);
         const ended = session.step('y');
         assert.deepEqual(ended, { ...question, phase: 'terminal', rng: [], animationFrames: [] });
-        assert.throws(() => session.step(ctrlZ), /session has ended/);
+        assert.deepEqual(session.step(ctrlZ), ended);
+        assert.deepEqual(session.step('s'), ended);
     } finally { await session.close(); }
 }
 // A single species hides the 'a' response but still accepts it.
