@@ -465,7 +465,11 @@ function callbackJournal(env, scope, ops, clearReflections) {
         const op = {name,args:structuredClone(args)};
         journal.hero = undefined;
         journal.ops.push(op);
-        try { return (journal.opsForResume ?? ops)[name](...args); }
+        try {
+            const out = (journal.opsForResume ?? ops)[name](...args);
+            if (out && typeof out.then === 'function') journal.asyncOp = true;
+            return out;
+        }
         catch (error) {
             if (!env.isExtensionSuspension?.(error)) {
                 op.failed = true;
@@ -509,13 +513,26 @@ function callbackJournal(env, scope, ops, clearReflections) {
                 if (entry) suspended.set(entry,journal);
                 journals.push(journal);
                 history?.begin(entry, payload);
-                store.dispatch(event,payload).then(result => {
-                    journal.boundary.resolve({ops:journal.ops,result});
-                }, error => journal.boundary.reject(error)).finally(() => {
-                    journals.splice(journals.indexOf(journal),1);
+                const finish = () => {
+                    const idx = journals.indexOf(journal);
+                    if (idx >= 0) journals.splice(idx, 1);
                     suspended.delete(entry);
                     history?.end(entry);
-                });
+                };
+                let dispatched;
+                try { dispatched = store.dispatch(event, payload); }
+                catch (error) {
+                    finish();
+                    journal.boundary.reject(error);
+                    return journal.boundary.promise;
+                }
+                if (!(dispatched && typeof dispatched.then === 'function') && !journal.effect && !journal.asyncOp) {
+                    finish();
+                    return { sync: true, value: { ops: journal.ops, result: dispatched } };
+                }
+                Promise.resolve(dispatched).then(result => {
+                    journal.boundary.resolve({ops:journal.ops,result});
+                }, error => journal.boundary.reject(error)).finally(finish);
             }
             return journal.boundary.promise;
         },entry=>{

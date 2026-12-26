@@ -684,10 +684,10 @@ function extcmd_initiator()
     return R30(A91(C.gc));
 }
 
-function can_do_extcmd(extcmd)
+function can_do_extcmd(extcmd, skipBeforeHooks = false)
 {
     let ecflags=C.i32(R63(extcmd));
-    if(Number(!!(R102(C.gl)&&RC5(C.nhcb_counts+Number(C.NHCB_CMD_BEFORE)*4)))) {
+    if(!skipBeforeHooks && Number(!!(R102(C.gl)&&RC5(C.nhcb_counts+Number(C.NHCB_CMD_BEFORE)*4)))) {
         C.lua_getglobal(R102(C.gl),C.literal("nh_callback_run"));
         C.lua_pushstring(R102(C.gl),C.cell((C.nhcb_name+Number(C.NHCB_CMD_BEFORE)*8),"char *").value);
         C.lua_pushstring(R102(C.gl),R60(extcmd));
@@ -698,9 +698,11 @@ function can_do_extcmd(extcmd)
         }
         C.lua_settop(R102(C.gl),0);
     }
-    const extension = C.extensionBeforeCommand?.(R60(extcmd));
-    if (extension === false) return 0;
-    if (extension === 'handled') return EXTENSION_HANDLED_COMMAND;
+    if (!skipBeforeHooks) {
+        const extension = C.extensionBeforeCommand?.(R60(extcmd));
+        if (extension === false) return 0;
+        if (extension === 'handled') return EXTENSION_HANDLED_COMMAND;
+    }
     if(Number(!!(Number(!(R65(C.flags)))&&(C.i32((ecflags&4)))))) {
         C.variadic(0,C.unavailcmd,R60(extcmd));
         return (C.i8(0));
@@ -2970,6 +2972,7 @@ function rhack(key,commandInput)
     let cmdq;
     let cmdq_ec=0; let prefix_seen=0;
     let was_m_prefix=(C.i8(0));
+    let resumedBefore = commandInput?.resumedBefore;
     let func=C.functionPointer("dummyfunction");
     (W84(C.iflags,C.i8(0)));
     (W43(A108(C.svc),C.i8(0)));
@@ -2990,7 +2993,11 @@ function rhack(key,commandInput)
            to the !*cmd handling which clears out the command-queue */
                 key = C.i32(queuedKey);
             } else if(firsttime) {
-                (key=parse(prefix_seen ? undefined : commandInput));
+                if (commandInput?.resumedKey !== undefined) {
+                    key = commandInput.resumedKey;
+                } else {
+                    (key=parse(prefix_seen ? undefined : commandInput));
+                }
                 commandInput=undefined;
                 /* parse() pushed a cmd but didn't return any key */
                 if(Number(!!(Number(!(key))&&cmdq_peek(C.CQ_CANNED)))) continue got_prefix_input;
@@ -3017,7 +3024,19 @@ function rhack(key,commandInput)
  else (tlist=(R94(C.gc)?R3(R94(C.gc)):0));
             /* current - use key to directly index cmdlist array */
             if(Number(tlist!=0)) {
-                const allowed = can_do_extcmd(tlist);
+                let allowed;
+                if (resumedBefore !== undefined) {
+                    const ext = resumedBefore.result;
+                    resumedBefore = undefined;
+                    allowed = ext === false ? 0 : ext === 'handled' ? EXTENSION_HANDLED_COMMAND : can_do_extcmd(tlist, true);
+                } else {
+                    try { allowed = can_do_extcmd(tlist); }
+                    catch (error) {
+                        if (error?.canResumeBeforeCommand && !cmdqJoin && !prefix_seen && !cmdq_ec && firsttime)
+                            error.resumeCommandKey = key;
+                        throw error;
+                    }
+                }
                 if (!allowed) {
                     /* can_do_extcmd() already gave a message */
                     reset_cmd_vars((C.i8(1)));

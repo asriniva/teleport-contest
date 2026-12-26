@@ -382,9 +382,21 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
             // these effects. A resumed prompt or nested listener requires replay.
             const canResume = allowed => () => first && activeEnv() === env
                 && extensionIndex === index + 1 && entry.value?.ops.every(op => !op.failed && allowed(op.name));
-            suspend(Promise.resolve(execute(entry, callbackHistory)).then(value => { entry.value = value; }),
-                key === 'event:end_turn' && canResume(name => resumableEndTurnActions.has(name)),
-                key === 'event:level_travel' && canResume(name => name === 'stateWrite'), key);
+            const out = execute(entry, callbackHistory);
+            if (out && typeof out.then !== 'function' && out.sync) {
+                entry.value = out.value;
+                return out.value.result;
+            }
+            const ready = Promise.resolve(out).then(value => { entry.value = value; });
+            const wait = new ExtensionWait(ready);
+            wait.boundary = key;
+            wait.canFinishTurn = key === 'event:end_turn' && canResume(name => resumableEndTurnActions.has(name));
+            wait.canResumeArrival = key === 'event:level_travel' && canResume(name => name === 'stateWrite');
+            if (key === 'event:cmd_before') {
+                wait.canResumeBeforeCommand = canResume(name => name === 'stateWrite');
+                wait.resumedBeforeEntry = entry;
+            }
+            throw wait;
         };
     }
 

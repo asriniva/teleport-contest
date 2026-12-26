@@ -286,18 +286,32 @@ export function installExtensions(choices, namespaces, host, recordStateWrite, o
             store.restore = undefined;
             for (const [id, data] of replacements) store.data[id] = cloneValue(data);
         },
-        async dispatch(event, payload) {
-            for (const moduleListeners of hooks.get(event) ?? []) {
-                for (const listener of moduleListeners) {
-                    // Every listener receives its own copy of the payload.
-                    let payloadCopy;
-                    if (typeof payload === 'string') payloadCopy = payload;
-                    else if (event === 'end_turn') payloadCopy = {...payload};
-                    else payloadCopy = structuredClone(payload);
-                    const result = await listener(payloadCopy);
-                    if (stopsListenerLoop(event, payload, result)) return result;
+        dispatch(event, payload) {
+            const groups = hooks.get(event);
+            if (!groups?.length) return undefined;
+            let i = 0, j = 0;
+            const step = (result, fromAsync) => {
+                if (fromAsync && stopsListenerLoop(event, payload, result)) return result;
+                for (; i < groups.length; i++, j = 0) {
+                    const moduleListeners = groups[i];
+                    for (; j < moduleListeners.length; j++) {
+                        const listener = moduleListeners[j];
+                        // Every listener receives its own copy of the payload.
+                        let payloadCopy;
+                        if (typeof payload === 'string') payloadCopy = payload;
+                        else if (event === 'end_turn') payloadCopy = {...payload};
+                        else payloadCopy = structuredClone(payload);
+                        const out = listener(payloadCopy);
+                        if (out && typeof out.then === 'function') {
+                            j++;
+                            return out.then(resolved => step(resolved, true));
+                        }
+                        if (stopsListenerLoop(event, payload, out)) return out;
+                    }
                 }
-            }
+                return undefined;
+            };
+            return step(undefined, false);
         }
     };
 }
