@@ -1962,6 +1962,17 @@ Correctness fell from 92.91 at 29cacae6 (50/64 Undo and 144/161 LiveSnap) to 91.
 
 All four worked segments passed on the restored tree. Separate Darwin Node 25.6 runs with 768 MiB old space used a scratch copy of the travel benchmark from 701d3051 with empty storage reads and discarded writes. After 250 redraws at history limit 250, each game passed 24 distinct level trips with six-command Undo, Redo, Undo, divergent replay and full export comparisons accounting for conduct. Base peaked at 1,002 MiB in 22.38 seconds and Quendor at 1,004 MiB in 24.08 seconds. A separate Quendor probe reached 1,023 MiB. The unsubmitted allocation optimization reached 1,031 MiB and is excluded. These host measurements leave little margin for the Linux judge's 1 GiB process-tree limit. Docker was unresponsive. No new C comparison or full equivalence claim for this regrade.
 
+## 2026-12-27: Preserve launch display options and symbols on presentation-less LiveSnap import; validate ruleset compatibility
+
+- **Locations**: `js/nethack/livesnap-import.js`, `js/nethack/livesnap-presentation.js`, `scripts/test-phase2-livesnap.mjs`
+- **Change**:
+  - In `restoreLivesnap` (`js/nethack/livesnap-import.js`) and `importPresentation` (`js/nethack/livesnap-presentation.js`), guard `transferDisplayFlags`, `warningCodePoints`, and `transferSymbolOptions` on `presentation` being present so omitting the optional `presentation` part retains the display options, `customcolors`/`customsymbols`, `hilite_status`/`menucolors`, warning code points, and symbol sets established by `config.nethackrc` and enabled JS modules. When `presentation` is present (including with omitted or empty `displayOptions`), schema defaults still apply.
+  - In `validateLivesnap` (`js/nethack/livesnap-import.js`), validate `manifest.ruleset`, `global.ruleset`, and every `level.ruleset` against the supported closed `NetHack` `5.0.0` `upstream` ruleset record (allowing optional `revision`, `dataRevision`, `tableDigests`).
+- **Reason**: Omitting the optional `presentation` part previously passed `undefined` into `transferDisplayFlags` and `transferSymbolOptions`, resetting `symset` to ASCII default and clearing `customcolors`/`customsymbols` (including module wall colors). Unsupported rulesets were previously accepted without validation.
+- **Behavioral effect**: Presentation-less LiveSnap imports (base, DECgraphics, Quendor) preserve launch `nethackrc` + module display state and match black-box oracle screens identically; invalid rulesets are rejected cleanly during `importLivesnap`.
+- **Limitations**: Only `NetHack` `5.0.0` `upstream` ruleset records are supported.
+- **Verification**: `scripts/test-phase2-livesnap.mjs`, `scripts/test-phase2-livesnap-symbol-options.mjs`, `scripts/test-phase2-spec-audit.mjs`, `phase2/run-example.mjs`, plus black-box differential checks on omitted/partial presentation and ruleset rejection.
+
 ## Withdrawn changes after 29cacae6 through 701d3051
 
 ### Index moving map squares and reuse LiveSnap exclusion writes

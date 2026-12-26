@@ -1351,7 +1351,6 @@ for (const [configured, saved, shown] of [
         record.game.parts.presentation = presentation;
         record.game.manifest.presentation = base.game.manifest.presentation;
         delete presentation.drawnGlyphs;
-        delete presentation.displayOptions;
         presentation.messageWindow = {};
         const control = await importLivesnap(record);
         try {
@@ -3306,4 +3305,29 @@ for(const [keys,rule] of [['tt1','dungeon-level/1'],[' btchanged','weapon/change
         for(const key of '\x161\n:')assert.deepEqual(await copy.step(key),await live.session.step(key));
         assert.deepEqual(await priest(copy),await priest(live.session));
     } finally { await copy?.close(); await live.session.close(); }
+}
+
+// Omitting the optional presentation part preserves launch nethackrc display options and symbol sets,
+// and manifest/global/level rulesets must match the supported NetHack 5.0.0 upstream registry.
+{
+    const noPres = structuredClone(base);
+    delete noPres.game.manifest.presentation;
+    delete noPres.game.parts.presentation;
+    const {session, observation} = await importLivesnap(noPres);
+    try {
+        assert.equal(observation.screen.cells[4].map(c => c.ch).join('').trim(), '┌───────────┐');
+        const re = await session.exportLivesnap();
+        assert.equal(re.game.parts.presentation.displayOptions.primarySymbolSet, base.game.parts.presentation.displayOptions.primarySymbolSet);
+    } finally { await session.close(); }
+
+    for (const mutate of [
+        r => { r.game.manifest.ruleset = 'nethack-3.4.3'; },
+        r => { r.game.manifest.ruleset.version = '4.0.0'; },
+        r => { r.game.parts.global.ruleset.variant = 'custom'; },
+        r => { r.game.parts['level:1'].ruleset.name = 'Other'; },
+    ]) {
+        const bad = structuredClone(base);
+        mutate(bad);
+        await assert.rejects(() => importLivesnap(bad), /Invalid Livesnap: unsupported/);
+    }
 }
