@@ -337,7 +337,7 @@ export function compileNativeFieldPlans(environment, schema, ctypes = environmen
                 alignMask = bytes - 1;
             const nativeRead = pointer ? nativeReader(bytes, p => arena.pointer(p)) : bytes <=
                 4 && !method.startsWith('Float') ? nativeReader(bytes, p => {
-                    if (littleHost && (p & alignMask) === 0) {
+                    if (littleHost && p >= 16 && (p & alignMask) === 0) {
                         const value = arena[method][p >>> shift];
                         if (value !== undefined) return value;
                     }
@@ -351,7 +351,7 @@ export function compileNativeFieldPlans(environment, schema, ctypes = environmen
                 } else if (typeof v === 'bigint') v = Number(BigInt[method.startsWith(
                     'Uint') ? 'asUintN' : 'asIntN'](bytes * 8, v));
                 const view = arena[method];
-                if (littleHost && (p & alignMask) === 0) {
+                if (littleHost && p >= 16 && (p & alignMask) === 0) {
                     const index = bytes === 8 ? p / 8 : p >>> shift;
                     if (index >= 0 && index < view.length) {
                         view[index] = v;
