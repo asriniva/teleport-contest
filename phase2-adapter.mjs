@@ -69,8 +69,11 @@ function sessionHandle(game) {
             if (!game) return;
             game.close();
             game = undefined;
-            releaseMemory?.({type: 'major', execution: 'sync', flavor: 'last-resort'});
-            if (v8) regrowYoungGeneration();
+            if (releaseMemory) {
+                releaseMemory({type: 'major', execution: 'sync', flavor: 'last-resort'});
+                releaseMemory({type: 'major', execution: 'sync', flavor: 'last-resort'});
+                if (v8) regrowYoungGeneration();
+            }
         }
     };
 }
@@ -1097,6 +1100,9 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
                 }
                 closed = true;
                 discardRuntime();
+                checkpoints.clear();
+                history.length = pendingSpaces.length = journal.length = 0;
+                spareGame = redoRuntime = pendingModuleRestore = retry = moduleScope = undefined;
             }
         })
     };
