@@ -1,5 +1,12 @@
 ## Active Phase II profile and validation
 
+### 2026-12-30: Return the mthrowu and region record guards to their Phase I form (`delta-diet-450`)
+- **Location**: `js/nethack/bindings/{mthrowu,region}.js`.
+- **Change**: Eight `!('name' in o)` guards are `!Object.hasOwn(o,'name')` again, as in Phase I. `region.js` is now byte-identical to Phase I.
+- **Reason**: These records are plain `{address}` objects created by each binding's own `raw`/`struct` helper with own properties only, so the change from `ad992c2f` had no effect and put long lines in the Phase II diff. The similar guards in `bindings/{mon,monmove}.js` are kept, because their records can come from the shared record map.
+- **Behavioral effect**: None. None of the eight names exists on `Object.prototype`.
+- **Verification**: See the `delta-diet-450` results below.
+
 ### 2026-12-30: Mirror Box terrain after engulfment
 - **Workspace change**: `js/nethack/extension-game.js` refreshes a registered reflection's backing glyph to unexplored if the swallowed display has cleared its target. Native `swallowed(1)` clears the entire buffer without calling the individual glyph handlers, leaving the old backing floor and landmarks cached. Empty sources then repainted a fragment of the Mirror Box even though `phase2/extensions/API.md:1987–1992` says an empty source shows what would be there without the overlay. Occupied sources are still reflected, and the local hero/engulfer glyphs are not blanked. No changes to map memory, native display code, generator or transport.
 - **Verification**: a dust vortex in the imported Quendor example reproduced all 15 stale floor/landmark cells. `scripts/test-phase2-extension-map.mjs` checks these cells after two forced waits. All four extension suites and `phase2/run-example.mjs` passed. On a separate Quendor replay, all 946 tested observations through and after the engulfment matched two black-box comparators; a third retains the stale terrain. This targets swallowed redraws only, not every possible way of clearing the map; hosted grade impact is unknown.
