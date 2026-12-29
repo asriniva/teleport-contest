@@ -82,7 +82,7 @@ function gameViews(env) {
     }
     function ownedMonster(owner,id) {
         const mon=livingMonsterById(id);
-        return mon && monsterKey(mon)?.startsWith('mod:'+owner+':') ? mon : null;
+        return mon && installed().owns(owner, 'monster', monsterKey(mon)) ? mon : null;
     }
     const currentBranch = () => replacementBranch(env, u.uz.dnum);
     const floor = def => def?.levels[def.levels.length-u.uz.dlevel];
@@ -329,11 +329,11 @@ function nativeGameEffects(env, actors, {reflect, unreflect}, {take, stow, ...ob
             call('destroy_nhwindow', win);
         },
         transfer:extensionTransfer(env),
-        monsterTransfer(owner,namespace,id,levelId,x,y) {
+        monsterTransfer(owner,id,levelId,x,y) {
             if (!inMap(x,y)) return false;
-            const current=ownedMonster(namespace,id);
+            const current=ownedMonster(owner,id);
             const mon=current ?? linkedList(globals.gm.migrating_mons,'nmon').find(migrant=>
-                migrant.m_id===id && monsterKey(migrant)?.startsWith('mod:'+namespace+':'));
+                migrant.m_id===id && installed().owns(owner, 'monster', monsterKey(migrant)));
             if (!mon) return false;
             const dest=resolvePlace(env,owner,levelId), exact=layouts.dog.MIGR_EXACT_XY;
             if (current) {
@@ -428,7 +428,7 @@ function nativeGameEffects(env, actors, {reflect, unreflect}, {take, stow, ...ob
             return true;
         },
     };
-    // Journal the namespace and ID. Resolve the live monster in the runtime
+    // Journal the module and ID. Resolve the live monster in the runtime
     // executing the action, including when Undo replays a callback.
     for (const name of monsterEffects) {
         ops['monster.' + name] = (owner,id,...args) => {
@@ -662,32 +662,30 @@ export function extensionGame(env, scope = {}) {
             restore?.();
         };
     }
-    function apiFor(owner, namespace=owner) {
-        // The string "null" is a valid namespace. An absent one owns no types.
-        namespace ??= '';
+    function apiFor(owner) {
         const actions = {...api,
             monster:{
-                transfer:effect('monsterTransfer').bind(null,owner,namespace),
-                create:async (...args)=>effect('createMonster')(prepareMonster(namespace,...args)),
+                transfer:effect('monsterTransfer').bind(null,owner),
+                create:async (...args)=>effect('createMonster')(prepareMonster(owner,...args)),
                 current(id) {
-                    const mon = ownedMonster(namespace, id);
+                    const mon = ownedMonster(owner, id);
                     return mon ? {...monsterViewOf(mon), hp: mon.mhp, max_hp: mon.mhpmax} : null;
                 },
                 inventory(id) {
-                    const carried = ownedMonster(namespace, id)?.minvent;
+                    const carried = ownedMonster(owner, id)?.minvent;
                     return linkedList(carried, 'nobj').map(objectViewOf);
                 },
             },
             passage,
             consume:effect('consume'),
-            createObject:effect('createObject').bind(null,namespace),
-            setLock:effect('setLock').bind(null,namespace),
+            createObject:effect('createObject'),
+            setLock:effect('setLock').bind(null,owner),
             transfer:effect('transfer').bind(null,owner),
             sendObject:effect('sendObject').bind(null,owner),
             markPrize:id=>effect('markPrize')(owner,id)
         };
         for (const name of monsterEffects)
-            actions.monster[name] = effect('monster.' + name).bind(null,namespace);
+            actions.monster[name] = effect('monster.' + name).bind(null,owner);
         return actions;
     }
     return {apiFor, dispatch, captureCommand, recordStateWrite};

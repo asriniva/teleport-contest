@@ -794,7 +794,7 @@ catalog.selectFromMenu(['quendor','simple']);
 const namespaces = await buildExtensionImports(catalog.enabledConfig());
 const installed = catalog.install(namespaces,{});
 assert.deepEqual(installed.notices.map(n => n.title), ['The Zork license (MIT).', 'The Adventure license (BSD 2-Clause).']);
-for (const namespace of [true, ['fixture']]) {
+for (const namespace of [undefined, null, true, ['fixture']]) {
     const invalid = new Map([['simple', {...namespaces.get('simple'), content:{namespace, objects:[], monsters:[]}}]]);
     assert.throws(() => createExtensionCatalogue([simple]).install(invalid, {}), /namespace/);
 }

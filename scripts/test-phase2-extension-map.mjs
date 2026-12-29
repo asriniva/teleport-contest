@@ -352,6 +352,23 @@ for (const operation of ["sendObject(39, 'white-house')", "consume(39)"]) {
     assert.deepEqual(await command(record, '\x12'), saved);
 }
 
+// A remembered module object still matches its prototype glyph outside sight.
+{
+    const house = await command(initial, '\x165\n');
+    house.game.parts.global.hero.position = [16,10];
+    const seen = await command(house, '\x12');
+    seen.game.parts.global.hero.position = [35,9];
+    const {session} = await importLivesnap(seen);
+    try {
+        for (const key of '\x12;' + 'h'.repeat(18)) await session.step(key);
+        for (const key of 'h.') {
+            const look = await session.step(key);
+            assert.match(look.screen.cells[0].map(cell => cell.ch).join(''), /a mailbox/);
+            assert.deepEqual(look.rng, []);
+        }
+    } finally { await session.close(); }
+}
+
 const landmark = structuredClone(initial), landmarkModule = landmark.config.jsModules[0];
 landmarkModule.files[landmarkModule.entry] = landmarkModule.files[landmarkModule.entry].replace(
     'export function install(api) {', `export function install(api) {

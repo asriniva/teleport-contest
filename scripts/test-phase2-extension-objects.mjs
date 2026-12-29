@@ -65,31 +65,77 @@ for(const [from,to,error] of [
         try {for(const key of '?\nnny ')await game.session.step(key);} finally {await game.session.close();}
     },error);
 }
-// A module without content cannot create an item belonging to the literal namespace "null".
+// Object creation resolves any registered ID, even when the caller has no content.
 {
-    const jsModules = ['owner','observer'].map(id => {
+    const jsModules = ['owner','observer','guest'].map(id => {
         const entry = 'index.mjs', manifest = {id,entry,name:id,version:1,description:'',defaultEnabled:true};
-        const content = id === 'owner' ? 'export const content={namespace:"null",objects:[{id:"null:marble",like:"rock"}]};' : '';
+        const content = id === 'owner' ? 'export const content={namespace:"null",objects:[{id:"null:marble",like:"rock"}]};'
+            : id === 'guest' ? 'export const content={namespace:"guest"};' : '';
         const source = content + `export function install(api) {
             api.on('cmd_before', async command => {
                 if (command !== 'search') return;
                 const {x,y} = api.hero();
-                try { api.state.set('created', (await api.createObject({id:'null:marble'},x,y)).type); }
-                catch (error) { api.state.set('created', error.message); }
+                api.state.set('created', (await api.createObject({id:'null:marble'},x,y)).type);
             });
         }`;
         return {id,entry,files:{'module.json':JSON.stringify(manifest),[entry]:source}};
     });
-    const {session} = await createSession({...saved.config,jsModules,nethackrc:saved.config.nethackrc.replace('mods:quendor','mods:owner observer')});
+    const {session} = await createSession({...saved.config,jsModules,nethackrc:saved.config.nethackrc.replace('mods:quendor','mods:owner observer guest')});
     try {
         for (const key of '?\nnny s') await session.step(key);
         for (let i=0;i<2;i++) {
             const record = await session.exportLivesnap();
             const state = record.game.parts.global.extensions['ai.mazesofmenace.phase2.modules.v1'].moduleState;
             assert.equal(state.owner.created,'null:marble');
-            assert.equal(state.observer.created,'Unknown object null:marble');
+            assert.equal(state.observer.created,'null:marble');
+            assert.equal(state.guest.created,'null:marble');
             if (!i) { await session.step('\x1a'); await session.step('s'); }
         }
+    } finally { await session.close(); }
+}
+// Sharing a namespace does not grant ownership of undeclared types.
+{
+    const jsModules = ['maker', 'partner', 'observer'].map(id => {
+        const entry = 'index.mjs', manifest = {id,entry,name:id,version:1,description:'',defaultEnabled:true};
+        const content = {namespace:'team', objects:[], monsters:[]};
+        if (id !== 'observer') {
+            content.objects.push({id:'team:crate',like:'chest'});
+            content.monsters.push({id:'team:watcher',like:'gnome',speed:0});
+        }
+        const source = `export const content = ${JSON.stringify(content)};
+            export function install(api) {
+                api.on('cmd_before', async cmd => {
+                    if (cmd !== 'search') return;
+                    const {x,y} = api.hero();
+                    if ('${id}' === 'maker') {
+                        for (const dx of [1,-1,2,-2])
+                            if (await api.monster.create({id:'team:watcher',peaceful:true},x+dx,y)) break;
+                    }
+                    const box = await api.createObject({id:'team:crate'},x,y);
+                    const actor = [1,-1,2,-2].map(dx=>api.monsterAt(x+dx,y)).find(m=>m?.type==='team:watcher');
+                    api.state.set('access', [await api.setLock(box.oid,'locked'),
+                        !!api.monster.current(actor.mid), await api.monster.name(actor.mid,'Lookout')]);
+                    try { await api.monster.create({id:'team:watcher'},actor.x,actor.y); }
+                    catch (error) { api.state.set('refused',error.name); }
+                });
+            }`;
+        return {id,entry,files:{'module.json':JSON.stringify(manifest),[entry]:source}};
+    });
+    const nethackrc = saved.config.nethackrc.replace('mods:quendor','mods:maker partner observer');
+    const {session} = await createSession({...saved.config,jsModules,nethackrc});
+    try {
+        for (const key of '?\nnny s') await session.step(key);
+        const record = await session.exportLivesnap();
+        const state = record.game.parts.global.extensions['ai.mazesofmenace.phase2.modules.v1'].moduleState;
+        assert.deepEqual(state.maker.access, [true,true,true]);
+        assert.deepEqual(state.partner.access, [true,true,true]);
+        assert.deepEqual(state.observer.access, [false,false,false]);
+        assert.equal(state.partner.refused, undefined);
+        assert.equal(state.observer.refused, 'TypeError');
+        await session.step('\x1a');
+        for (const key of '#redo\n') await session.step(key);
+        const redo = await session.exportLivesnap();
+        assert.deepEqual(redo.game.parts.global.extensions['ai.mazesofmenace.phase2.modules.v1'].moduleState, state);
     } finally { await session.close(); }
 }
 // Another enabled module may consume an artifact. Its defining module can reclaim it.
@@ -144,6 +190,8 @@ for(const [from,to,error] of [
             env.extensions = createExtensionCatalogue(config.jsModules);
             env.prepareExtensions = () => env.extensions.install(modules,env);
             restoreLivesnap(program,validateLivesnap(placedSave),placedSave);
+            const api = env.extensions.installed.apis.get('quendor');
+            assert.equal(api.hero().place, `dungeon:${env.globals.u.uz.dnum}:${env.globals.u.uz.dlevel}`);
             let egg = env.globals.svl.level.objlist;
             while (egg && !egg.oartifact) egg = egg.nobj;
             const artifact = () => env.builderEntityView('object',egg.address).artifact;
