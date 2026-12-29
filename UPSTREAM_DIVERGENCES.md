@@ -1,5 +1,20 @@
 ## Active Phase II profile and validation
 
+### 2026-12-30: Keep the prepared header line in every Lua game-data file (`delta-diet-450`)
+- **Location**: `scripts/export-standalone-game-assets.py`, `js/nethack/game-asset-updates.json`, `js/nethack/game-assets-manifest.json`.
+- **Change**: The rule that already kept the Phase I first line of `nhcore.lua` and `nhlib.lua` now covers every `.lua` file. Eight header-comment edits are gone from the updates file (`Mon-loca`, `Tou-fila`, `Tou-loca`, `Tou-strt`, `knox`, `medusa-1`, `quest`, `themerms`).
+- **Reason**: The edits only rewrote `$NHDT-...$` revision comments.
+- **Behavioral effect**: Lua code and data are unchanged. The first comment line of these eight loaded files now differs from the `f08b2abe3` install.
+- **Limitations**: The sealed `.cache` inputs are not on this host, so the exporter was not rerun. Its outputs were edited by applying the same rule to the checked-in files, with `updatesSha256`, `exporterSha256`, per-file `bytes`/`sha256` and `totalBytes` recomputed. Each rebuilt file was checked equal to the previous one after its first line.
+- **Verification**: `scripts/test-standalone-game-assets.mjs` passes and all 157 loaded assets match the manifest.
+
+### 2026-12-30: Withdraw the hand-hoisted display loops from the generated address port (`delta-diet-450`, separate commit, droppable)
+- **Location**: `js/nethack/native/address/display.js`.
+- **Change**: The file is byte-identical to `89fa0b55~1`. This withdraws only the `reglyph_darkroom()`/`reset_glyphmap()` hoisting described in the `89fa0b55` entry below. The `object-graph.js` and `address-fields.js` parts of that commit remain.
+- **Reason**: The hoisting was written directly into a generated file, so `scripts/generate-native-address.mjs --check display` failed and the next regeneration would have dropped it. It also cost 18,804 normalized added bytes.
+- **Behavioral effect**: Screens and PRNG counts are unchanged. The two functions are slower: about 115 ms instead of 32 ms out of 3.7 s in a 24-level wizard-mode CPU profile on a loaded Darwin host (about 2% of that workload). Effect on the hosted performance score is unmeasured.
+- **Verification**: `--check display` passes again. See the `delta-diet-450` results below.
+
 ### 2026-12-30: Return the mthrowu and region record guards to their Phase I form (`delta-diet-450`)
 - **Location**: `js/nethack/bindings/{mthrowu,region}.js`.
 - **Change**: Eight `!('name' in o)` guards are `!Object.hasOwn(o,'name')` again, as in Phase I. `region.js` is now byte-identical to Phase I.
