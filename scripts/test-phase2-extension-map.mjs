@@ -414,6 +414,24 @@ for (const tuple of [[31,9,111,8],[0,9,31,9],[31,9,31,9,1]]) {
     await assert.rejects(importLivesnap(bad), /Invalid reflection/);
 }
 
+// Empty reflections must not repaint the cleared Mirror Box during engulfment.
+{
+    const record = structuredClone(initial), {parts, manifest} = record.game;
+    parts.global.hero.position = [40,9];
+    const monsters = Object.values(parts[manifest.currentLevel].entities.monsters);
+    Object.assign(monsters.find(m => m.species === 'gnome zombie'), {
+        species:'dust vortex', position:[41,9], level:20, hitPoints:100, maximumHitPoints:100
+    });
+    const {session} = await importLivesnap(record);
+    try {
+        for (const key of '\x12m.m.') await session.step(key);
+        const view = await session.step(' ');
+        assert.equal((await session.exportLivesnap()).game.parts.global.hero.swallowing.active, true);
+        for (const row of view.screen.cells.slice(10,13))
+            assert.equal(row.slice(27,32).map(c => c.ch).join(''), '     ');
+    } finally { await session.close(); }
+}
+
 // Hold one reflection across a handoff; the regular Mirror Box listener
 // otherwise clears and registers its targets at the next end_turn.
 const mirrorSave=structuredClone(initial), mirrorModule=mirrorSave.config.jsModules[0];

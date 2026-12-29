@@ -181,6 +181,7 @@ function monsterMovement(env, livingMonsterById) {
 
 function installReflections(env, levelState) {
     const {globals, invoke:call} = env, u = globals.u, level = globals.svl.level;
+    const blank = glyphNumber({kind:'unexplored'});
     let reflections = new Map();
     const squareKey = (x, y) => y * MAP_COLUMNS + x;
     const actorAt = (x,y) => (u.ux===x && u.uy===y) || level.monsters[x][y];
@@ -270,6 +271,8 @@ function installReflections(env, levelState) {
         for (const [key, entry] of reflections) {
             const x = key % MAP_COLUMNS;
             const y = Math.floor(key / MAP_COLUMNS);
+            // Swallowing clears the glyph buffer without redrawing individual squares.
+            if (u.uswallow && call('glyph_at', x, y) === blank) entry[2] = blank;
             drawReflection(x, y, entry);
         }
     };
