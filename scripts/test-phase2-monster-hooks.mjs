@@ -88,7 +88,14 @@ async function exercise(invoke,verify) {
                 assert.equal(key,entry.key);
                 return replay(structuredClone(entry.value));
             }
-            pending = execute().then(value=>entries.push({key,value}));
+            const next = {key};
+            entries.push(next);
+            const out = execute(next);
+            if (out.sync) {
+                next.value = out.value;
+                return out.value.result;
+            }
+            pending = out.then(value => { next.value = value; });
             throw suspended;
         };
         const initialHP = guardian.mhp;

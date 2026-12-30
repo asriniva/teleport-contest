@@ -32,7 +32,7 @@ The four Phase II features and their session adapter:
 | `js/nethack/bindings/*.js` | Per-module C environments: field layouts, macros such as `Is_box`, glue between a module and the heap | Small hooks for extension types, such as `services.extensionBox`, and new helpers such as `copyWornObject`. |
 | `js/nethack/*.js` (other) | Environment adapters that connect a module to the C runtime, such as `options.js`, `commands.js`, `turn-loop.js`, `terminal-input.js` | Phase II hooks: the `undo` option, history commands, extension dispatch. |
 | `js/nethack/game-asset-updates.json` | Line edits applied to NetHack's Lua and text data files when they are loaded | Upstream data changes (Lua levels, `nhcore.lua`, `themerms.lua`). |
-| `js/lua/` | Lua 5.4 interpreter used for level scripts | Upstream Lua fixes (`lua-sandbox.js` sits in `js/nethack`), checkpoint support for undo (`object-graph.js`, `abi.js`). |
+| `js/lua/` | Lua 5.4 interpreter used for level scripts | Upstream Lua fixes (`lua-sandbox.js` sits in `js/nethack`), checkpoint support for undo (`js/lua/object-graph.js`, `js/lua/abi.js`). |
 | `js/c-runtime/` | Heap, libc, allocation and scanf emulation | Allocation tracking for undo, small libc fixes. |
 | `js/libraries/regex/posix.js` | POSIX regular expressions for `MSGTYPE`, `MENUCOLOR` and autopickup patterns | Upstream regex behavior. |
 | `js/vendor/es-module-lexer/` | ES module import scanner | Used by `extension-loader.js` to load module files from memory. |
@@ -155,18 +155,19 @@ game is rewound lazily, when the next move or an export needs it.
 
 - `rememberCommand(point)` stores a checkpoint for a boundary:
   `captureCommand(program)` in `js/nethack/command-checkpoint.js` returns a
-  restore function. The checkpoint holds the heap in 384-byte pages
-  (`captureHeapRange`), sharing unchanged pages with the previous
-  checkpoint. It also holds the allocation map (`trackAllocations`), the
+  restore function. `captureHeapRange` keeps unchanged spans of the heap
+  together and splits out changed pages on 384-byte boundaries. The
+  checkpoint also holds the allocation map (`trackAllocations`), the
   PRNG state (`copyRngState`), open file positions, Lua state, tty message
   history, wish history and the extension module's state
   (`env.extensions.captureCommand`).
 - `captureLuaStates` connects that checkpoint to `captureStates` in
   `js/lua/abi.js`. It records every open Lua state, including the quest
   pager (`questLua`). `prepareChange` and `keepContents` copy the state
-  before its first mutation, sharing unchanged objects. Moving either way
-  restores the set of open states and their contents. An unfinished Lua
-  collection can still invalidate a checkpoint.
+  before its first mutation. `captureObjectGraph` in `js/lua/object-graph.js`
+  skips frozen prototypes and allocation records and reuses unchanged copies.
+  Restoring reinstates the open states and their contents. A collection in
+  progress or a reachable weak collection can prevent a checkpoint.
 - `restoreRuntime()` runs before the next move or an uncached export. It
   takes the newest checkpoint at or before the target (`nearest`) and calls
   `rewindCommand`. If none fits, `restart()` launches a fresh game, or
@@ -174,7 +175,10 @@ game is rewound lazily, when the next move or an export needs it.
   keys of `timeline` up to the target.
 - A level change writes level files and can make older checkpoints of the
   same runtime unusable. `retainRuntime` and `spareGame` keep a second
-  runtime for that case.
+  runtime for that case. For these native files, `bindLevelArray` in
+  `js/nethack/serialization.js` checks the layout and serializer before
+  writing each contiguous map or last-seen terrain array in one call.
+  This is not the portable Livesnap serializer.
 - Undo and redo across an extension call reuse recorded module answers: the
   adapter's `journal` and `createCallbackHistory`
   (`js/nethack/extension-callback-history.js`) replay a callback's effects
@@ -187,7 +191,7 @@ game is rewound lazily, when the next move or an export needs it.
 Spec: `phase2/state/FIELDS.md`. The record is
 `{format:'mazes-phase2-session-3', config, settings, game}`. `game` is a
 `nethack-livesnap-bundle-1` with a `manifest` and `parts`: one `global`
-document, one `presentation` document and one level document per visited
+document, an optional `presentation` document and one level document per visited
 level.
 
 ### 4.1 Export: `serializeLivesnap(program, config, options)` (`livesnap-export.js`)
@@ -220,7 +224,10 @@ level.
   configfile_path), that the modules match in order and bytes (`sameModule`
   from `extension-loader.js`), the ruleset (`NetHack 5.0.0 upstream`) and
   the part references. It throws `TypeError('Invalid Livesnap: …')` before
-  any game is allocated.
+  any game is allocated. `checkWornMasks` checks the hero's slot references
+  against inventory masks, the ball and chain bits across parts, unknown
+  bits, monster totals and the wielded weapon bit. `equipmentFor` also
+  rebuilds the suspended hero's slots during tutorial export.
 - `restoreLivesnap(program, saved, record)` calls `installLivesnapCore`,
   which works in this order:
   1. `initializeRuntime`: `early_init`, `choose_windows('tty')`,
@@ -238,15 +245,18 @@ level.
 
   It then restores options (`writeOptions`), the command context
   (`writeContext`) and the presentation: the message history, status line
-  and drawn map (`importPresentation`).
+  and drawn map (`importPresentation`). This later stage can still reject
+  invalid menu color patterns or symbol names, duplicate key bindings
+  and unknown or repeated command completions.
 - Import starts a fresh undo history at the restored boundary
   (`openSession` is called with the checkpoint).
 
-Four details that matter when continuing a game:
+Details that matter when continuing a game:
 
 - `farlookSymbol` in `js/nethack/livesnap-presentation.js` preserves the
   single native symbol byte before the eight spaces in farlook messages.
-  The rest of the text uses UTF-8.
+  The rest uses UTF-8, except that `encodeNativeText` writes U+FFFD as one
+  invalid byte (0xFF) to preserve width, not the original invalid byte.
 - Without presentation data, `initializeRuntime` keeps the launch color
   and status-line settings. In `js/nethack/livesnap-symbol-options.js`,
   `desiredOverrides` distinguishes absent symbol arrays (keep the launch
@@ -256,6 +266,11 @@ Four details that matter when continuing a game:
   cursor prompt, the suspended game's special-level cache during the tutorial,
   and line of sight while engulfed. Private presentation extensions carry
   these states; other engines' saves can omit them.
+- Monster classes are sorted once, but the difficulty of an erinys can
+  change later. `classOrderAbuse` in `js/nethack/livesnap-context.js` saves
+  an alignment abuse value that reproduces the order, not a monster list.
+  `installLivesnapCore` sorts with that value before restoring the hero's
+  current abuse and the corresponding difficulty.
 - `link` and `importObjectIdentity` in `js/nethack/livesnap-entities.js`
   reject repeated IDs within a linked list and unsupported loss reasons.
   Validation does not prove every cross-record invariant.
@@ -268,17 +283,18 @@ Four details that matter when continuing a game:
 | 3 Common records; enums, ids, RNG, text | `livesnap-state.js`, `livesnap-codec.js` | `enums`, `refId`, `entityLink`, `readRng`, `writeRng`, `encodeNativeText`, `record`, `slots` |
 | 4.4 `RngState` | `livesnap-state.js` | `readRng`, `writeRng` |
 | 4.5 `PlayerIdentity`, 11 Dungeon, knowledge, progress, overlays | `livesnap-world.js` | `transferPlayer`, `transferWorld`, `transferDiscoveries` |
-| 4.6 `GameplayFlags`, options and key bindings | `livesnap-options.js`, `livesnap-menu-options.js`, `livesnap-symbol-options.js`, `livesnap-custom-glyphs.js` | `readOptions`, `writeOptions`, `transferMenuOptions`, `transferSymbolOptions` |
+| 4.6 `GameplayFlags`, options and key bindings | `livesnap-options.js`, `livesnap-menu-options.js`, `livesnap-symbol-options.js`, `livesnap-custom-glyphs.js` | `readOptions`, `writeOptions`, `transferMenuOptions`, `transferSymbolOptions`, `transferCustomGlyphs` |
 | 5 Hero | `livesnap-hero.js` | `transferHero`, `transferSpells` |
 | 6 Monsters, 7 Objects | `livesnap-entities.js` | `readEntities`, `writeEntities`, `typeKey` |
 | 8 Level document, map, rooms | `livesnap-level.js` | `exportLevel`, `transferMap`, `transferFeatures` |
 | 9.1-9.3 Traps, engravings, stairs; 9.8 cemetery, shop damage | `livesnap-level.js` | `transferFeatures`, `transferCemetery` |
 | 9.4 Light sources, 9.5 Timers, 10.3 Scheduler | `livesnap-queues.js` | `exportQueues`, `importQueues`, `collectTimers` |
 | 9.7 Regions, 9.10 water-level bubbles | `livesnap-regions.js` | `exportRegions`, `importRegions`, `exportBubbles`, `importBubbles` |
+| 10.4 Equipment and worn masks | `livesnap-worn.js` | `equipmentFor`, `checkWornMasks` |
 | 11.5 `ScriptState`, 11.6 Tutorial | `livesnap-tutorial.js` | `transferCallbacks`, `transferTutorialSuspension` |
 | 12.1 Command context | `livesnap-context.js` | `readContext`, `writeContext` |
 | 12.2 History, presentation (screen, messages, status) | `livesnap-presentation.js`, `livesnap-glyph.js` | `readHistory`, `exportPresentation`, `importPresentation` |
-| 4.1.1 Module state and map descriptions | `extensions.js`, `map-descriptions.js` | `exportState`, `restoreState`, `readMapDescriptions`, `installMapDescriptions` |
+| 4.1.1 Module state and map descriptions | `extension-state.js`, `map-descriptions.js` | `exportState`, `restoreState`, `readMapDescriptions`, `installMapDescriptions` |
 | Registered extension keys | `livesnap-extensions.js` | `snap`, `registeredExtensions` |
 
 A function named `transferX(env, value, …)` both exports and imports. It
@@ -297,16 +313,17 @@ Spec: `phase2/extensions/API.md`. Module example:
 | Step | File | Function |
 |---|---|---|
 | List the modules in `config.jsModules`, read each `module.json`, apply the `mods` option and the `?` selection menu | `js/nethack/extensions.js` | `createExtensionCatalogue`, `select`, `showExtensionMenu`, `enabledConfig` |
-| Load module code from memory: rewrite relative `.mjs` imports to `data:text/javascript` URLs, then `import()` | `js/nethack/extension-loader.js` | `buildExtensionImports`, `entryURL`, `resolvePath` |
+| Load module code in dependency order. Reuse compiled factories for supported static imports, not game namespaces. Otherwise rewrite imports to fresh `data:` URLs. | `js/nethack/extension-loader.js` | `buildExtensionImports`, `parseTree`, `compileTree`, `entryURL`, `resolvePath` |
 | Validate `notices`, `content` and `definition`, call `install(api)`, register `api.on(event, callback)` listeners, keep `api.state` | `js/nethack/extension-state.js` | `installExtensions`, `stopsListenerLoop`, `exportState`, `restoreState` |
 | Add module objects, monsters and artifacts to NetHack's native tables (`objects[]`, `mons[]`), including types made `like` a native one | `js/nethack/extension-types.js` | `installNativeTypes` |
 | Replace Sokoban in the dungeon | `js/nethack/extension-dungeon.js` | `replacementBranch`, `initializeExtensionDungeon` |
 | Build module levels (`api.des.*`, `api.selection.*`) | `js/nethack/extension-build.js`, `js/nethack/extension-permute.js` | `buildExtensionLevel`, `runtimeDes`, `permuteRectangles` |
 | Runtime API: hero, messages, `passage`, `yn`, `teleport`, monsters, objects, map | `js/nethack/extension-game.js`, `js/nethack/extension-map.js`, `js/nethack/extension-objects.js` | `extensionGame` (its `api` object), `nativeGameEffects`, `extensionMap`, `extensionObjectActions` |
 | Level transfers requested by a module | `js/nethack/extension-travel.js` | `extensionTransfer`, `resolvePlace` |
-| Map descriptions (`api.map` labels, Livesnap `map-descriptions.v1`) | `js/nethack/map-descriptions.js` | `setMapDescription`, `captureMapDescriptions` |
-| Module state in NetHack save files, kept stashes | `js/nethack/extension-save.js`, `js/nethack/extension-stash.js` | `attachExtensionSave`, `captureStashes` |
-| Record callbacks and their effects for undo and replay | `js/nethack/extension-callback-history.js`, adapter `attachExtensions` | `createCallbackHistory`, `canReplayEffect` |
+| Map descriptions (`api.des.map_description`, `api.map.setDescription`) | `js/nethack/map-descriptions.js` | `setMapDescription`, `captureMapDescriptions`, `shownLandmark`, `descriptionDrawing` |
+| Farlook symbol, possible meanings and the specific description | `js/ported/pager.js`, `js/nethack/pager-lookup.js` | `do_screen_description`, `lookat`, `writeMapDescription`, `waterbody_name` |
+| Module state in NetHack save files, kept stashes | `js/nethack/extension-save.js`, `js/nethack/extension-stash.js` | `attachExtensionSave`, `captureStashes`, `holdsObjects` |
+| Record callbacks and their effects for undo and replay | `js/nethack/extension-callback-history.js`, `phase2-adapter.mjs` | `createCallbackHistory`, `canReplayEffect`, `attachExtensions` |
 
 ### 5.1 Ownership and remembered map objects
 
@@ -314,7 +331,9 @@ Spec: `phase2/extensions/API.md`. Module example:
   records declarations per module. `owns(id, group, key)` checks which
   module declared a type, not just which namespace it used. Monster
   operations and box locks use that check. `createObject` and inventory
-  lookups can resolve registered object IDs across modules.
+  lookups can resolve registered object IDs across modules. `holdsObjects`
+  in `extension-stash.js` is the common container test for a stash and
+  `monster.stow`; a module box can declare `holds: false`.
 - `js/ported/pager.js` can match a remembered glyph to a module object
   still atop the floor pile without requiring current visibility. This
   avoids creating a temporary prototype object and spending an RNG draw.
@@ -322,7 +341,25 @@ Spec: `phase2/extensions/API.md`. Module example:
   target's underlying glyph. If the swallowed view has blanked that target,
   the saved backing glyph is blanked too, rather than repainting terrain.
 
-### 5.2 Event dispatch
+### 5.2 Farlook: drawing a symbol versus naming a square
+
+- `shownLandmark` allows the drawing override only on the square's own
+  background (including the dark-room variant). The terrain does not change.
+- `do_screen_description` matches the **drawn** symbol. For example, the
+  groove in `phase2/extensions/quendor/levels/boards_1_3.mjs` is floor
+  drawn as `S_corr`. In DECgraphics, `#` has more than four possible meanings,
+  so the generic part says “can be many things”. The pad in
+  `phase2/extensions/quendor/levels/sliding_maze.mjs` uses
+  `S_teleportation_trap`, so its generic part says “a trap”.
+- `lookat` supplies the specific text, such as “a worn groove in the floor”,
+  for a map glyph even without a drawing override. Objects, monsters and
+  remembered invisible markers keep their own descriptions. The API specifies
+  this text but not the exact prefix; a longer prefix can add a `--More--`
+  prompt and change which subsequent inputs reach the game.
+- `add_cmap_descr` calls `waterbody_name` for the moat alternative, and
+  `lookat` calls it for the specific square. Both use the level's `waterNames`.
+
+### 5.3 Event dispatch
 
 `installExtensions` keeps listeners in `hooks`. `extensionGame` returns
 `dispatch(event, payload)`, which calls the listeners in module order.
@@ -351,6 +388,10 @@ Where the engine raises each event:
 | `door_message` | `js/ported/door-trap.js` |
 | `pickup`, `chat`, `pick_lock`, `hero_attack_monster`, `monster_attack_hero`, `monster_killed`, `monster_lifesave`, `monster_action`, `object_used` | `env.extension*` hooks installed by `installNativeEvents` in `extension-game.js` and called from the matching native module |
 
+`routeMethods` in `extensions.js` uses `callbackArguments` in
+`extension-callback-history.js` to key recorded calls. Two in-bounds integer
+coordinates use one square index. A synchronous listener that finishes without
+pending effects returns its result immediately; its effects are already live.
 An asynchronous listener suspends the C command. The adapter's
 `ExtensionWait` and `suspend` throw out of the engine, await the promise,
 then replay the command with the recorded answers (`journal`). For a
@@ -485,6 +526,7 @@ A nonzero pointer whose low byte is zero must still count as a name.
   `write_obj_in_use` sets a flag in pickup and `addr_mapseen_lev` takes a
   field address in dungeon. Each is a local alias of an existing `R<n>`,
   `W<n>` or `A<n>` function. The slot number is local to one module.
+  `js/nethack/native/member.js` handles named fields in the portable copy.
   `scripts/generate-native-address.mjs` resolves the name against the
   module's schema. `scripts/test-native-address-source.mjs` reverses that
   translation and compares syntax trees. Older `C.field` calls still use
@@ -504,10 +546,10 @@ or preserve the current slot order.
 | Live code | What the slots mean |
 |---|---|
 | `maketrap` | `A105` clears the four bytes at `F56(ttmp)`, the trap's `vl` union. |
-| `m_harmless_trap` | `R42` reads a level's dungeon number. `R151` reads the Sokoban dungeon number. |
+| `m_harmless_trap` | Case 7 (rolling boulder): compare the current dungeon number (`R42`) with Sokoban's (`R151`), not the level's `sokoban_rules` flag. |
 | `trapeffect_magic_trap` | `R54`, `R55` read the trap coordinates; `R12`, `R13` read the hero coordinates. Reacquire the trap only if they still match. |
 | `trapeffect_landmine` | `R79` tests the hero's mount; `R146` reads the level object list. Search that list by the saved saddle ID, not a potentially stale pointer. |
-| `fire_damage`, `water_damage` | `R1` reads the object type; 476 is the statue type. `R191` tests the cursed flag. |
+| `fire_damage`, `water_damage` | `R1` reads the object type; 476 is the statue type. Only a cursed waterproof container (`R191`) needs the one-in-three leak roll. `A1312` and `A1313` both call `rn2`; the former follows source logging. |
 | `knownSafeBox` | `R213` reads trap knowledge, `W213` writes it and `R112` tests whether the box is actually trapped. |
 | `lava_effects` | `R194` reads the object ID. `protectedIds` keeps up to four IDs, so inventory destruction need not dereference the original items. |
 
@@ -528,7 +570,7 @@ or preserve the current slot order.
 | Why an import is refused | `validateLivesnap` |
 | Restore order on import | `installLivesnapCore` |
 | PRNG state in a save | `readRng`, `writeRng` in `livesnap-state.js` |
-| How module code is loaded without files | `extension-loader.js` `entryURL`, `moduleURL` |
+| How module code is loaded without files | `extension-loader.js` `compileTree` or `entryURL`, `moduleURL` |
 | How a module's `api.state` is saved, undone and restored | `extension-state.js` `writeState`, `exportState`, `restoreState`; `env.extensions.captureCommand` |
 | How module monsters and objects become real NetHack types | `extension-types.js` `installNativeTypes` |
 | How Quendor replaces Sokoban | `extension-dungeon.js` `replacementBranch` |

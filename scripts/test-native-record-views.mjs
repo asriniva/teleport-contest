@@ -63,17 +63,25 @@ const before=memory.buffer,firstGrowthBytes=before.byteLength;assert.equal(memor
 assert.equal(props[1].intrinsic,456n);monster.mhp=42;assert.equal(legacy.record('struct monst',monAt).mhp,42);
 assert.equal(native.advance(props[1],1),props[2]);
 const pairAt=memory.calloc(2,ctypes.size('struct monst')),left=native.record('struct monst',pairAt),right=native.record('struct monst',pairAt+ctypes.size('struct monst'));
-for(const field of ['mhp','mx','my','m_lev','mcan','mpeaceful','nmon','data','mtrack','misc_worn_check','mstrategy']){
- const a=Object.getOwnPropertyDescriptor(left,field),b=Object.getOwnPropertyDescriptor(right,field);
- assert.ok(a.get===b.get,field+' getters are shared across real actor records');assert.ok(a.set===b.set,field+' setters are shared');
+function sharedAccessor(a,b,field){
+    const proto=Object.getPrototypeOf(a);
+    assert.equal(proto,Object.getPrototypeOf(b));
+    assert.ok(!Object.hasOwn(a,field) && !Object.hasOwn(b,field),field+' must not shadow the shared accessor');
+    const descriptor=Object.getOwnPropertyDescriptor(proto,field);
+    assert.ok(descriptor?.enumerable,field+' is enumerable on the record prototype');
+    assert.equal(typeof descriptor.get,'function');
+    assert.equal(typeof descriptor.set,'function');
+    return descriptor;
 }
+for(const field of ['mx','my','m_lev','mcan','mpeaceful','data','misc_worn_check','mstrategy'])
+    sharedAccessor(left,right,field);
 assert.equal(left[Symbol.toPrimitive],right[Symbol.toPrimitive],'native address coercion shares its method');
 left.mhp=17;right.mhp=29;assert.equal(left.mhp,17);assert.equal(right.mhp,29);
 const oldAddress=left.address;try{left.address=right.address;left.mhp=18;assert.equal(right.mhp,29);assert.equal(memory.view.getInt32(ctypes.fieldAddress('struct monst',oldAddress,'mhp'),true),18,'public address metadata never rebinds native storage');}finally{left.address=oldAddress;}
-assert.equal(Object.getOwnPropertyDescriptor(left,'mhp').get.call(right),29,'a shared accessor reads its native receiver');
+assert.equal(sharedAccessor(left,right,'mhp').get.call(right),29,'a shared accessor reads its native receiver');
 const coordAt=memory.calloc(1,ctypes.size('struct nhcoord')+1)+1,unaligned=native.record('struct nhcoord',coordAt);unaligned.x=-123;unaligned.y=321;assert.equal(memory.view.getInt16(coordAt,true),-123);assert.equal(unaligned.y,321);
 const cellAt=memory.calloc(2,ctypes.size('struct rm')),cellA=native.record('struct rm',cellAt),cellB=native.record('struct rm',cellAt+ctypes.size('struct rm'));
-assert.ok(Object.getOwnPropertyDescriptor(cellA,'lit').get===Object.getOwnPropertyDescriptor(cellB,'lit').get);cellA.lit=1;cellB.lit=0;assert.equal(cellA.lit,1);
+sharedAccessor(cellA,cellB,'lit');cellA.lit=1;cellB.lit=0;assert.equal(cellA.lit,1);
 const previousBytes=memory.buffer.byteLength;memory.grow(previousBytes+1);left.mhp=19;assert.equal(memory.view.getInt32(ctypes.fieldAddress('struct monst',left.address,'mhp'),true),19);assert.equal(unaligned.y,321);assert.equal(cellA.lit,1);
 // Shared accessors must read each receiver’s own pointers, aggregates and integers.
 left.nmon=right;right.nmon=left;assert.equal(left.nmon,right);assert.equal(right.nmon,left);
@@ -84,7 +92,8 @@ assert.equal(memory.view.getBigUint64(allocated.address+ctypes.size('struct mons
 left.mstrategy=-1n;right.mstrategy=123n;assert.equal(left.mstrategy,2n**64n-1n);assert.equal(right.mstrategy,123n);
 const strategy=ctypes.fieldAddress('struct monst',pairAt,'mstrategy');memory.view.setBigUint64(strategy,7n,true);assert.equal(left.mstrategy,7n);assert.equal(right.mstrategy,123n);
 left.mtrack[0].x=11;right.mtrack[0].x=22;assert.equal(left.mtrack[0].x,11);assert.equal(right.mtrack[0].x,22);assert.notEqual(left.mtrack,right.mtrack);
-assert.ok(Object.keys(left).includes('nmon'));assert.ok(Object.keys(left).includes('mtrack'));assert.ok(Object.hasOwn(left,'nmon'));
+sharedAccessor(left,right,'nmon');
+sharedAccessor(left,right,'mtrack');
 let late=0;owner.registerSchemas(new Map([['struct monst',p=>{if(p===right.address){late++;Object.defineProperty(right,'nativeLateProvider',{value:17,configurable:true});}}]]));assert.equal(left.nmon,right);assert.equal(right.nativeLateProvider,17);assert.ok(late>0,'pointer cache adopts late native providers');
 const signedAt=memory.calloc(2,ctypes.size('struct prop')),signedA=native.record('struct prop',signedAt),signedB=native.record('struct prop',signedAt+ctypes.size('struct prop'));
 signedA.intrinsic=-1n;signedB.intrinsic=2n**63n;assert.equal(signedA.intrinsic,-1n);assert.equal(signedB.intrinsic,-(2n**63n));memory.view.setUint32(ctypes.fieldAddress('struct prop',signedAt,'intrinsic'),7,true);assert.equal(signedA.intrinsic,-4294967289n);assert.equal(signedB.intrinsic,-(2n**63n));
@@ -116,24 +125,27 @@ assert.notEqual(other.record('struct monst',otherAt),monster);
 }
 // Fixed native tables and on-demand object projections refer to the same live rows.
 for (const [type,field] of [['struct objclass','oc_name_idx'],['struct objdescr','oc_name']]) {
-    const stride=ctypes.size(type), base=memory.calloc(3,stride);
-    const rows=native.array(type,base,3), table=native.table(type,base,stride,3);
-    assert.equal(native.table(type,base,stride,3),table);
-    assert.notEqual(other.table(type,base,stride,3),table);
-    assert.equal(native.table(type,base,stride,3,true).address,base);
+    for (const length of [3,32,33]) checkObjectRows(type,field,length);
+}
+function checkObjectRows(type,field,length) {
+    const stride=ctypes.size(type), base=memory.calloc(length,stride);
+    const rows=native.array(type,base,length), table=native.table(type,base,stride,length);
+    assert.equal(native.table(type,base,stride,length),table);
+    assert.notEqual(other.table(type,base,stride,length),table);
+    assert.equal(native.table(type,base,stride,length,true).address,base);
     assert.equal(table.address,undefined);
-    // Flat views allocate no indexed accessors, even for short arrays.
-    assert.equal(Object.hasOwn(rows,1),false);
+    // Short record arrays have inline accessors; larger object tables project rows on demand.
+    assert.equal(Object.hasOwn(rows,1),length <= 32);
     assert.equal(rows['01'],table[1]);
-    assert.equal(Object.hasOwn(rows,1),false);
+    assert.equal(Object.hasOwn(rows,1),length <= 32);
     rows[0][field]=16;
     rows[1]=rows[0];
     rows[0][field]=0;
     assert.equal(Number(table[1][field]),16);
     assert.equal([...rows][1],table[1]);
-    assert.equal(rows[3].address,base+3*stride);
-    assert.throws(()=>rows[4],RangeError);
-    assert.throws(()=>{rows[3]=rows[0];},RangeError);
+    assert.equal(rows[length].address,base+length*stride);
+    assert.throws(()=>rows[length+1],RangeError);
+    assert.throws(()=>{rows[length]=rows[0];},RangeError);
 }
 // Reading an existing row picks up schemas registered by a later adapter.
 {
@@ -198,4 +210,4 @@ first.mstrategy = (1n << 63n) + 42n;
 const high=second.ctypes.fieldAddress('struct monst',otherAt,'mstrategy')+4;
 second.memory.view.setUint32(high,0,true);
 assert.equal(first.mstrategy,42n);
-console.log(JSON.stringify({passed:true,recordTypes:types.length,fields,checks,canonicalIdentity:true,aliases:true,narrowing:true,arrays:true,growth:true,isolation:true,sharedScalarAndBitAccessors:true,sharedPointerAggregateAndWideAccessors:true,projectionCacheIsolation:true,lateProviderRefresh:true,ownEnumerableFields:true,fixedStorageAddress:true,unalignedRecords:true}));
+console.log(JSON.stringify({passed:true,recordTypes:types.length,fields,checks,canonicalIdentity:true,aliases:true,narrowing:true,arrays:true,growth:true,isolation:true,sharedScalarAndBitAccessors:true,sharedPointerAggregateAndWideAccessors:true,projectionCacheIsolation:true,lateProviderRefresh:true,enumerablePrototypeFields:true,fixedStorageAddress:true,unalignedRecords:true}));
