@@ -735,7 +735,7 @@ export function createLuaAbi(options = {}) {
                 if (undo[i].record === record && undo[i].restore) { first = i; break; }
             for (let i = undo.length - 1; i > first; i--)
                 if (undo[i].record === record && undo[i].restore && ++kept > 1) undo[i].restore = undefined;
-            undo.push({previous:undo.at(-1), identity:[restore], record, restore});
+            undo.push({previous:undo.at(-1), identity:[Symbol()], record, restore});
             return true;
         },
         // A raw table read can push a value and intern one short key. Defer to
