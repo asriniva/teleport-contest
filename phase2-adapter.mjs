@@ -237,7 +237,6 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     }
     function invalidateRetry() {
         retry = undefined;
-        if (opened) activeEnv().luaLookupUndo = undefined;
         checkpoints.clear();
     }
     function rememberCommand(point, command) {
@@ -577,7 +576,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         // Repeat and extended commands use the same single-page inventory window.
         const inventory = retry && env.pickWindow !== undefined
             && env.pickWindow === env.globals.gc.cached_pickinv_win;
-        if ((!retry || env.luaTip || env.filePagerDepth || wait === decline || wait.page || inventory || (wait.message && base))
+        if ((!retry || env.filePagerDepth || wait === decline || wait.page || inventory || (wait.message && base))
             && pendingSpaces.length < (wait.page?.file ? 16
                 : wait === disclosureAnswer || pendingSpaces.some(p => p.wait === disclosureAnswer) ? 24 : 8)
             // A module waiting on its own prompt still needs the player's actual response.

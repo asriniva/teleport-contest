@@ -464,7 +464,7 @@ unmarked();
 assert.equal(getMapDescription(env,2,3),undefined);
 const lua = (name,...args) => env.resolve('lua_'+name)(L,...args);
 let invalidations = 0;
-env.invalidateCommandRetry = () => { invalidations++; if (env.luaLookupUndo) env.luaLookupUndo.length=0; };
+env.invalidateCommandRetry = () => { invalidations++; };
 exportLivesnap(program,record.config);
 assert.equal(invalidations,0,'exporting a settled game must preserve its Lua checkpoint');
 const size = () => [lua('gettop'),lua('gc',3,0),lua('gc',4,0)];
@@ -551,16 +551,14 @@ for (let i=0;i<2;i++) {
 }
 assert.ok(before());
 lua('getglobal',core);
-assert.ok(future(), 'a repeated raw read can resume the retained future');
+assert.ok(future());
 assert.deepEqual(size(),futureSize);
 assert.ok(middle());
 assert.equal(lua('type',-1),5);
 assert.ok(before());
 lua('getglobal',env.services.literal('different_missing_key'));
-const branchSize = size();
-assert.equal(future(),false);
-assert.equal(lua('type',-1),0);
-assert.deepEqual(size(),branchSize);
+assert.ok(future(), 'a different read must not block the retained future');
+assert.deepEqual(size(),futureSize);
 assert.ok(before());
 lua('createtable',0,0);
 lua('createtable',0,0);
@@ -575,6 +573,27 @@ assert.notDeepEqual(size(),withMetatable);
 assert.ok(metatable());
 assert.deepEqual(size(),withMetatable);
 assert.equal(lua('type',-1),5);
+{
+    // Opening and closing states must be reversible in both directions.
+    const alone = captureCommand(program);
+    const extra = env.resolve('luaL_newstate')();
+    env.resolve('lua_pushinteger')(extra,41);
+    const opened = captureCommand(program);
+    env.resolve('lua_pushinteger')(extra,42);
+    env.resolve('lua_close')(extra);
+    const closed = captureCommand(program);
+    invalidations = 0;
+    for (let i=0;i<2;i++) {
+        assert.ok(alone());
+        assert.ok(opened());
+        assert.equal(env.resolve('lua_gettop')(extra),1);
+        assert.equal(env.resolve('lua_tointegerx')(extra,-1,0),41n);
+        assert.ok(closed());
+    }
+    assert.throws(() => env.resolve('lua_gettop')(extra));
+    assert.equal(invalidations,0);
+    assert.ok(metatable());
+}
 
 const fs=env.filesystem, fd=fs.open('/rng.log','a+');
 const append=text=>{fs.write(fd,new TextEncoder().encode(text));program.stdio.hostError(text);};
