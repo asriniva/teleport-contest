@@ -48,6 +48,18 @@ assert.deepEqual(styled.cells[0].slice(0, 3), [
     assert.deepEqual(plain.cells[0][79], {ch:' ', color:'default', attr:1});
 }
 
+// On a cold launch Hachi's name pointer has a zero low byte, but xkilled must still log the name.
+{
+    const {session} = await createSession({seed:7040, datetime:'20261118050000', tzOffset:0,
+        nethackrc:'OPTIONS=name:Explorer,role:Samurai,race:human,gender:female,align:lawful\n'
+            + 'OPTIONS=playmode:debug,!tutorial,!autopickup,mods:none\nOPTIONS=suppress_alert:3.4.3\nSYMBOLS=S_boulder:0\n'});
+    try {
+        for (const key of ' FhFh FkFh ') await session.step(key);
+        const {history} = (await session.exportLivesnap()).game.parts.global;
+        assert.equal(history.gameLog.at(-1).text, 'murdered Hachi, her faithful little dog');
+    } finally { await session.close(); }
+}
+
 const example = JSON.parse(readFileSync(new URL('../phase2/example/session.json', import.meta.url)));
 const { config, keys } = example.segments[0];
 {
