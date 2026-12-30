@@ -87,14 +87,15 @@ for (const set of ['Enhanced1','Enhanced2']) for (const disabled of [false,true]
     } finally { await session.close(); await copy?.close(); }
 }
 
-// Farlook writes one DEC byte before the description. Recall uses it even after --More--.
-for(const keys of [';  hh.',';  hh.s',';  kk.',';  l. ']){
+// Farlook writes one DEC byte before the description. The record spells it as Latin-1.
+// Recall uses it even after --More--.
+for(const keys of [';  hh.',';  hh.s',';  kk.',';  kk.i\x1b',';  l. ']){
     const {session}=await importLivesnap(base);
     let copy;
     try{
         for(const key of keys)await session.step(key);
         const save=await session.exportLivesnap();
-        assert.match(save.game.parts.global.history.pendingMessage.text,/^\uFFFD {8}/);
+        assert.match(save.game.parts.global.history.pendingMessage.text,/^[\x80-\xff] {8}/);
         assert.equal(save.game.parts.global.extensions['org.nethack.message-history-bytes'],undefined);
         ({session:copy}=await importLivesnap(save));
         assert.deepEqual(await copy.exportLivesnap(),save);
@@ -112,7 +113,7 @@ for(const keys of [';  hh.',';  hh.s',';  kk.',';  l. ']){
     try {
         for(const key of ' s\x16medusa\n ;h.  ')await session.step(key);
         const saved=await session.exportLivesnap(), {global}=saved.game.parts;
-        assert.ok(global.history.messages.some(m=>m.text.startsWith('\uFFFD        pool or shallow sea')));
+        assert.ok(global.history.messages.some(m=>/^[\x80-\xff] {8}pool or shallow sea/.test(m.text)));
         assert.equal(global.extensions?.['org.nethack.message-history-bytes'],undefined);
         ({session:copy}=await importLivesnap(saved));
         for(const key of '\x10\x10  \x1b\x12\x10  \x1b\x1a#redo\ns')
@@ -155,6 +156,15 @@ for(const split of [false,true]){
         copy=await importLivesnap(record);
         assert.deepEqual((await copy.session.exportLivesnap()).game.parts.presentation.displayOptions,d);
         for(const key of ':i\x1b..')assert.deepEqual(await copy.session.step(key),await original.session.step(key));
+        // Without the arrays, the launch options in the saved config still apply.
+        await copy.session.close();
+        record.config.nethackrc=config.nethackrc;
+        delete d.primarySymbolOverrides;
+        delete d.rogueSymbolOverrides;
+        copy=await importLivesnap(record);
+        const kept=(await copy.session.exportLivesnap()).game.parts.presentation.displayOptions;
+        assert.ok(kept.primarySymbolOverrides.some(({symbol,codePoint})=>symbol==='S_sink' && codePoint===59));
+        assert.ok(kept.rogueSymbolOverrides.some(({symbol,codePoint})=>symbol==='S_altar' && codePoint===37));
     }finally{
         await original.session.close();
         await copy?.session.close();

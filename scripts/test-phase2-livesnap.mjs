@@ -3320,6 +3320,14 @@ for(const [keys,rule] of [['tt1','dungeon-level/1'],[' btchanged','weapon/change
         assert.equal(re.game.parts.presentation.displayOptions.primarySymbolSet, base.game.parts.presentation.displayOptions.primarySymbolSet);
     } finally { await session.close(); }
 
+    noPres.config.nethackrc += 'OPTIONS=statuslines:3,!color\n';
+    const three = await importLivesnap(noPres);
+    try {
+        assert.match(three.observation.screen.cells[21].map(c => c.ch).join(''), /^\w.* St:/);
+        const {statusLines, useColor} = (await three.session.exportLivesnap()).game.parts.presentation.displayOptions;
+        assert.deepEqual({statusLines, useColor}, {statusLines:'three', useColor:false});
+    } finally { await three.session.close(); }
+
     for (const mutate of [
         r => { r.game.manifest.ruleset = 'nethack-3.4.3'; },
         r => { r.game.manifest.ruleset.version = '4.0.0'; },
@@ -3330,4 +3338,67 @@ for(const [keys,rule] of [['tt1','dungeon-level/1'],[' btchanged','weapon/change
         mutate(bad);
         await assert.rejects(() => importLivesnap(bad), /Invalid Livesnap: unsupported/);
     }
+}
+
+// Farlook text from another engine spells the map symbol's byte as one Latin-1 character.
+{
+    const record = structuredClone(base), text = '\xf8        a wall';
+    record.game.parts.global.history.pendingMessage = {text, move:record.game.parts.global.time.moves};
+    const {session} = await importLivesnap(record);
+    try {
+        assert.equal((await session.exportLivesnap()).game.parts.global.history.pendingMessage.text, text);
+        const recalled = await session.step('\x10');
+        assert.equal(recalled.screen.cells[0].slice(1, 15).map(c => c.ch).join(''), text.slice(1));
+    } finally { await session.close(); }
+}
+// Later messages can push an earlier travel prompt out of the saved history.
+{
+    const {session} = await importLivesnap(base);
+    let copy;
+    try {
+        let looked;
+        for (const key of '_.' + ':\x1b'.repeat(30)) looked = await session.step(key);
+        assert.equal(looked.phase, 'command');
+        const saved = await session.exportLivesnap();
+        assert.ok(!saved.game.parts.global.history.messages.some(({text}) => /travel to|already here/.test(text)));
+        ({session:copy} = await importLivesnap(saved));
+        assert.deepEqual(await copy.exportLivesnap(), saved);
+        let view;
+        for (const key of '\x14hhhhh') {
+            view = await session.step(key);
+            assert.deepEqual(await copy.step(key), view);
+        }
+        assert.match(view.screen.cells[0].map(c => c.ch).join(''), / \(no travel path\)/);
+    } finally { await session.close(); await copy?.close(); }
+}
+// NetHack keeps two facts that no standard field records. Without them, reloads draw different random numbers.
+for (const [extension, setup, next] of [
+    // The tutorial is remembered as a special level, and leaving it winds the clock back to that move.
+    ['org.nethack.suspended-alignment-cache', ' \x16?\r>>P    ss', '\x16?\r>v    '],
+    // #terrain recalculates line of sight as if a hero inside a fog cloud were free.
+    ['org.nethack.engulfed-line-of-sight', ' ' + '\x07fog cloud\r'.repeat(3) + 'msmsms\r\r#terrain\ra\r   ', 'ms']
+]) {
+    const {session} = await createSession({seed:2026, datetime:'20260113160000', nethackrc:
+        'OPTIONS=name:Explorer,role:Wizard,race:human,gender:male,align:neutral\n' +
+        'OPTIONS=playmode:debug,!tutorial,!autopickup\nOPTIONS=suppress_alert:3.4.3\n'});
+    let copy;
+    try {
+        for (const key of setup) await session.step(key);
+        const saved = await session.exportLivesnap();
+        assert.ok(saved.game.parts.presentation.extensions[extension]);
+        ({session:copy} = await importLivesnap(saved));
+        assert.deepEqual(await copy.exportLivesnap(), saved);
+        for (const key of next) assert.deepEqual(await copy.step(key), await session.step(key));
+    } finally { await session.close(); await copy?.close(); }
+}
+// Refuse a repeated list entry, which would loop forever, and a loss reason NetHack cannot hold.
+for (const [mutate, error] of [
+    [({hero}) => hero.inventory.push(hero.inventory[0]), /repeated list entry/],
+    [(global, {ordering}) => ordering.floorObjects.push(ordering.floorObjects[0]), /repeated list entry/],
+    [(global, {ordering}) => ordering.monsters.push(ordering.monsters[0]), /repeated list entry/],
+    [({entities}) => { Object.values(entities.objects)[0].lossReason = 'sold'; }, /lossReason sold/]
+]) {
+    const bad = structuredClone(base), {parts, manifest} = bad.game;
+    mutate(parts.global, parts[manifest.currentLevel]);
+    await assert.rejects(importLivesnap(bad), error);
 }
