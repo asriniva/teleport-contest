@@ -112,7 +112,9 @@ export function importQueues(env,actors,{timers,sources}) {
         node.func_index=enumIndex('timerAction',timer.action);
         if(timer.kind==='level')node.arg.a_long=(BigInt(timer.target.position[0])<<16n)|BigInt(timer.target.position[1]);
         else {
-            node.arg.a_void=lookup(actors.objects,refId(timer.target)).address;
+            const target=lookup(actors.objects,refId(timer.target));
+            node.arg.a_void=target.address;
+            target.timed++;
         }
     });
     globals.gl.light_base=writeList(views,'struct ls_t',sources,(node,light)=>{

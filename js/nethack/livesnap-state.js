@@ -121,16 +121,16 @@ export function decodeNativeText(bytes) {
     return utf8Decoder.decode(Uint8Array.from(bytes, ch => ch.charCodeAt(0)));
 }
 
+// U+FFFD stands for a byte that was not UTF-8. Writing it as one invalid byte
+// keeps the text's width on screen and lets it fit its native buffer.
 export function encodeNativeText(text) {
     if (!/[^\x00-\x7f]/.test(text)) return text;
-    return Array.from(utf8Encoder.encode(text), byte => String.fromCharCode(byte)).join('');
+    return Array.from(utf8Encoder.encode(text), byte => String.fromCharCode(byte)).join('')
+        .replaceAll('\xef\xbf\xbd', '\xff');
 }
 
 // The input already contains native bytes, including any truncated launch UTF-8 sequence.
-// Each U+FFFD decoded from an invalid byte was at least one native byte, so a
-// text too long in UTF-8 still fits when each U+FFFD becomes the invalid byte 0xFF.
 export function writeCString(memory, field, bytes, label = 'native string') {
-    if (bytes.length >= field.length) bytes = bytes.replaceAll('\xef\xbf\xbd', '\xff');
     if (bytes.includes('\0') || bytes.length >= field.length) invalidState(label);
     memory.writeString(field.address, bytes);
 }

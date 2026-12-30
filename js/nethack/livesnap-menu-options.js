@@ -1,4 +1,4 @@
-import { decodeNativeText, encodeNativeText } from './livesnap-state.js';
+import { invalidState, decodeNativeText, encodeNativeText } from './livesnap-state.js';
 
 import { colornames, attrnames } from '../ported/coloratt.js';
 import layouts from '../wasm/tu-layouts.json' with {type:'json'};
@@ -35,7 +35,8 @@ export function transferMenuOptions(env, display, importing) {
     while(menu.menu_colorings)call('free_one_menu_coloring',0);
     for(const {pattern,colorSpec} of display.menuColorRules??[]){
         const [colorName,attribute='none']=colorSpec.split('&');
-        call('add_menu_coloring_parsed',env.services.literal(encodeNativeText(pattern)),colors.indexOf(colorName),attrs.indexOf(attribute));
+        if(!call('add_menu_coloring_parsed',env.services.literal(encodeNativeText(pattern)),colors.indexOf(colorName),attrs.indexOf(attribute)))
+            invalidState('menu color pattern '+pattern);
     }
     // The native parser enables coloring when it adds a rule.
     flags.use_menu_color=Number(!!display.useMenuColor);

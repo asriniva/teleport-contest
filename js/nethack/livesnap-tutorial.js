@@ -1,7 +1,7 @@
 // The tutorial sequesters the original character until the return level change.
 import { transferHero } from './livesnap-hero.js';
 import { transferVitality, transferDiscoveries } from './livesnap-world.js';
-import { entityLink, ruleset, invalid } from './livesnap-state.js';
+import { equipmentFor } from './livesnap-worn.js';
 
 export function transferTutorialSuspension(env, saved, actors) {
     const globals=env.globals, gg=globals.gg, views=env.views;
@@ -23,34 +23,11 @@ export function transferTutorialSuspension(env, saved, actors) {
     const hero=transferHero(env,saved?.hero,actors,gg);
     if (!importing) {
         hero.inventory=actors.suspendedInventory;
+        // The tutorial keeps only the worn bits of the suspended hero's equipment.
         hero.equipment=equipmentFor(hero.inventory,actors.globalEntities.objects);
         wire.hero=hero;
     }
     return wire;
-}
-
-const {objectWornMask, monsterAggregateFlags} = ruleset.bitsets;
-const maskFor = names => objectWornMask.flags.reduce((mask, flag) =>
-    names.includes(flag.key) ? mask | BigInt(flag.value) : mask, 0n);
-const heroSlots = new Map(Object.entries(ruleset.bitsets.heroEquipmentSlots).map(([slot,names]) => [maskFor(names),slot]));
-const heroMask = [...heroSlots.keys()].reduce((mask,bits) => mask | bits, 0n);
-const equipmentMask = heroMask | maskFor(monsterAggregateFlags);
-
-// The tutorial retains only the worn bits. Both heroes use the same slot rules.
-function equipmentFor(inventory,objects) {
-    const equipment = {};
-    let used = 0n;
-    for (const id of inventory ?? []) {
-        if (!objects?.[id]) invalid('inventory object '+id);
-        const mask = BigInt(objects[id].wornMask) & equipmentMask;
-        if (!mask) continue;
-        const slot = heroSlots.get(mask);
-        if (!slot) invalid('hero equipment mask for '+id);
-        if (used & mask) throw TypeError('Competing Livesnap hero equipment for '+slot);
-        used |= mask;
-        equipment[slot] = entityLink('objects',id);
-    }
-    return equipment;
 }
 
 export function transferTutorialWarning(env, completed) {

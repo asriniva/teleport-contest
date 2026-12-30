@@ -2,7 +2,7 @@ import { commandName } from './livesnap-options.js';
 import { record, coord, store } from './livesnap-codec.js';
 import {
     refId, entityLink, lookup, writeCString, levelId, transferLevel, engravingTypes, invalidState,
-    decodeNativeText, encodeNativeText, enumKey, enumMask, maskKeys
+    decodeNativeText, encodeNativeText, enumKey, enumIndex, enumMask, maskKeys
 } from './livesnap-state.js';
 import { typeIndex, typeKey } from './livesnap-entities.js';
 import { hungerCategories } from './livesnap-hero.js';
@@ -257,6 +257,18 @@ function transferTargets(env,globals,context,wire,level,entities,importing) {
 export function alignmentCache(env) {
     const {oldmoves, lev}=env.start('monster-selection').environment;
     return {move:String(oldmoves), level:lev ? levelId(env,lev.dlevel) : null};
+}
+
+// makemon.c sorts each monster class by difficulty once, on first use. Alignment abuse
+// raises the difficulty of an erinys, so return the abuse at that time: 0 if she has since passed her place.
+export function classOrderAbuse(env) {
+    const {mongen_order_init:ready, mongenOrderAt, mons}=env.start('monster-selection').environment;
+    if(!ready)return;
+    const erinys=enumIndex('monster','erinys');
+    let at=0;
+    while(mongenOrderAt(at)!==erinys)at++;
+    const next=mons[mongenOrderAt(at+1)], {difficulty,mlet}=mons[erinys];
+    return next.mlet===mlet && next.difficulty<difficulty ? 0 : env.globals.u.ualign.abuse;
 }
 
 export function readContext(env, globalEntities) {

@@ -1,6 +1,7 @@
 import { loadSymbolSet, transferCustomGlyphs } from './livesnap-custom-glyphs.js';
 import layouts from '../wasm/tu-layouts.json' with {type:'json'};
 import { loadsyms } from '../ported/symbols.js';
+import { invalidState } from './livesnap-state.js';
 
 const layout=layouts.symbols, boulder=layout.SYM_OFF_X+layout.SYM_BOULDER;
 const overrideFields=['primarySymbolOverrides','rogueSymbolOverrides'];
@@ -21,7 +22,11 @@ function desiredOverrides(display,slot,launched){
     const desired=Uint8Array.from({length:layout.SYM_MAX},(_,sym)=>saved?0:launched[sym]);
     const {boulderCodePoint=96}=display;
     desired[boulder]=boulderCodePoint===96?0:boulderCodePoint;
-    for(const {symbol,codePoint} of saved??[])desired[symbolNames.indexOf(symbol)]=codePoint;
+    for(const {symbol,codePoint} of saved??[]){
+        const sym=symbolNames.indexOf(symbol);
+        if(sym<0)invalidState('symbol '+symbol);
+        desired[sym]=codePoint;
+    }
     return desired;
 }
 export function transferSymbolOptions(env,display,importing){

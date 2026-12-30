@@ -10,16 +10,18 @@ import { ruleset, refId, entityLink, snap, readRng } from './livesnap-state.js';
 import { registeredExtensions } from './livesnap-extensions.js';
 import { transferPlayer, transferWorld } from './livesnap-world.js';
 import { collectTimers, exportQueues } from './livesnap-queues.js';
-import { alignmentCache, readContext, recallsTravel } from './livesnap-context.js';
+import { alignmentCache, classOrderAbuse, readContext, recallsTravel } from './livesnap-context.js';
 import { menuToggles, readMapOptionState, readOptions } from './livesnap-options.js';
 import { readHistory, exportPresentation } from './livesnap-presentation.js';
 
 const partRef=(id,format=id)=>({partId:id,format:'nethack-livesnap-'+format+'-1'});
 
+// vision.h. A light source can mark the hero's own square TEMP_LIT without it.
+const COULD_SEE = 1;
 function hasLineOfSight(env, x, y) {
     const {view,HEAPU8}=env.memory, {at}=env.ctypes.locate('struct instance_globals_v',env.requireGlobal('gv'),'viz_array');
     const rows=Number(view.getBigUint64(at,true)), row=Number(view.getBigUint64(rows+8*y,true));
-    return HEAPU8[row+x]!==0;
+    return (HEAPU8[row+x] & COULD_SEE)!==0;
 }
 
 function collectLevel(env, levelOnly) {
@@ -105,6 +107,8 @@ export function serializeLivesnap(program,config,{inputSequence=0,screen,share}=
     const {uswallow,ux,uy}=globals.u;
     if (uswallow && hasLineOfSight(env,ux,uy))
         (presentation.extensions??={})[snap.engulfedSight]={active:true};
+    const abuse=classOrderAbuse(env);
+    if (abuse!==undefined) (presentation.extensions??={})[snap.classOrder]={abuse};
     const hungerWarningCompleted=transferTutorialWarning(env);
     if(suspension || hungerWarningCompleted)global.tutorial={hungerWarningCompleted,suspension};
     mergeLevelQueues(global, level, levels, parts);

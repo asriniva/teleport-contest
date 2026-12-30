@@ -3286,6 +3286,23 @@ for(const [keys,rule] of [['tt1','dungeon-level/1'],[' btchanged','weapon/change
     } finally { await copy?.close(); await live.session.close(); }
 }
 
+// It also outlives the punishment.
+{
+    const record=structuredClone(base), {objects}=record.game.parts.global.entities;
+    Object.assign(Object.values(objects).find(obj=>obj.inventoryLetter==='d'),{type:'scroll of punishment',cursed:true});
+    const live=await importLivesnap(record);
+    let copy;
+    try {
+        const view=await advance(live.session,'rd\r\x17blessed scroll of remove curse\r');
+        await advance(live.session,'r'+view.screen.cells[0][0].ch+'\r\r\r');
+        const freed=await live.session.exportLivesnap(), {punishment}=freed.game.parts.global.hero;
+        assert.equal(punishment.ball,undefined);
+        assert.deepEqual(punishment.displayOrder,['ball','chain']);
+        ({session:copy}=await importLivesnap(freed));
+        assert.deepEqual(await copy.exportLivesnap(),freed);
+    } finally { await copy?.close(); await live.session.close(); }
+}
+
 // savemonchn forgets a priest's temple visit, so a level left behind exports zero visit moves.
 {
     const record=structuredClone(base), level=record.game.parts['level:1'];
@@ -3371,12 +3388,16 @@ for(const [keys,rule] of [['tt1','dungeon-level/1'],[' btchanged','weapon/change
         assert.match(view.screen.cells[0].map(c => c.ch).join(''), / \(no travel path\)/);
     } finally { await session.close(); await copy?.close(); }
 }
-// NetHack keeps two facts that no standard field records. Without them, reloads draw different random numbers.
+// NetHack keeps some facts that no standard field records. Without them, reloads draw different random numbers.
 for (const [extension, setup, next] of [
     // The tutorial is remembered as a special level, and leaving it winds the clock back to that move.
     ['org.nethack.suspended-alignment-cache', ' \x16?\r>>P    ss', '\x16?\r>v    '],
     // #terrain recalculates line of sight as if a hero inside a fog cloud were free.
-    ['org.nethack.engulfed-line-of-sight', ' ' + '\x07fog cloud\r'.repeat(3) + 'msmsms\r\r#terrain\ra\r   ', 'ms']
+    ['org.nethack.engulfed-line-of-sight', ' ' + '\x07fog cloud\r'.repeat(3) + 'msmsms\r\r#terrain\ra\r   ', 'ms'],
+    // The first random dog sorts the monster classes. Slaying the kitten then makes an erinys more difficult.
+    ['org.nethack.monster-class-order', ' \x07d\r#wizkill\r\r\rm.m.\r\r\x1b', '\x07&\r'.repeat(5)],
+    // A yellow light beside the engulfer lights the hero's square, but the hero has no line of sight.
+    [null, ' ' + '\x07fog cloud\r'.repeat(3) + 'msmsms\r\r\x07yellow light\r', 'msmsmsmsms']
 ]) {
     const {session} = await createSession({seed:2026, datetime:'20260113160000', nethackrc:
         'OPTIONS=name:Explorer,role:Wizard,race:human,gender:male,align:neutral\n' +
@@ -3385,7 +3406,12 @@ for (const [extension, setup, next] of [
     try {
         for (const key of setup) await session.step(key);
         const saved = await session.exportLivesnap();
-        assert.ok(saved.game.parts.presentation.extensions[extension]);
+        const {extensions} = saved.game.parts.presentation;
+        if (extension) assert.ok(extensions[extension]);
+        else {
+            assert.ok(saved.game.parts.global.hero.swallowing.active);
+            assert.equal(extensions?.['org.nethack.engulfed-line-of-sight'], undefined);
+        }
         ({session:copy} = await importLivesnap(saved));
         assert.deepEqual(await copy.exportLivesnap(), saved);
         for (const key of next) assert.deepEqual(await copy.step(key), await session.step(key));
@@ -3393,12 +3419,52 @@ for (const [extension, setup, next] of [
 }
 // Refuse a repeated list entry, which would loop forever, and a loss reason NetHack cannot hold.
 for (const [mutate, error] of [
-    [({hero}) => hero.inventory.push(hero.inventory[0]), /repeated list entry/],
+    [({hero}) => hero.inventory.push(hero.inventory.at(-1)), /repeated list entry/],
     [(global, {ordering}) => ordering.floorObjects.push(ordering.floorObjects[0]), /repeated list entry/],
     [(global, {ordering}) => ordering.monsters.push(ordering.monsters[0]), /repeated list entry/],
-    [({entities}) => { Object.values(entities.objects)[0].lossReason = 'sold'; }, /lossReason sold/]
+    [({entities}) => { Object.values(entities.objects)[0].lossReason = 'sold'; }, /lossReason sold/],
+    // FIELDS.md 10.4: worn masks agree with the slots that refer to them and with each monster's total.
+    [({entities}) => { Object.values(entities.objects).at(-1).wornMask = String(1 << 30); }, /worn mask for object:/],
+    [({hero, entities}) => { entities.objects[hero.inventory[0]].wornMask = '0'; }, /worn mask for primaryWeapon/],
+    [({hero, entities}) => { entities.objects[hero.inventory[3]].wornMask = '256'; }, /Competing .* primaryWeapon/],
+    [({hero}) => { delete hero.equipment.shield; }, /worn mask for shield/],
+    [({hero}) => { hero.punishment = {ball:{$ref:'#/entities/objects/' + hero.inventory[3]}}; }, /worn mask for ball/],
+    [(global, {entities}) => { Object.values(entities.monsters)[0].wornMask = '2'; }, /worn mask for monster:/],
+    [({gameplayFlags}) => { gameplayFlags.commandBindings = [{key:'<tab>', command:'search'}]; }, /command binding <tab>/],
+    [({gameplayFlags}) => { gameplayFlags.commandBindings = [{key:'v', command:'zork'}]; }, /command binding v/],
+    [({gameplayFlags}) => { gameplayFlags.commandBindings = [{key:'v', command:'search'}, {key:'v', command:'overview'}]; }, /command binding v/],
+    [({gameplayFlags}) => { gameplayFlags.commandAutocompletions = [{command:'zork', enabled:true}]; }, /command completion zork/],
+    [({gameplayFlags}) => { gameplayFlags.commandAutocompletions = [{command:'zap', enabled:true}, {command:'zap', enabled:false}]; }, /command completion zap/],
+    [(global, level, {displayOptions}) => { displayOptions.primarySymbolOverrides = [{symbol:'S_zork', codePoint:64}]; }, /symbol S_zork/],
+    [(global, level, {displayOptions}) => { displayOptions.menuColorRules = [{pattern:'a(', colorSpec:'red'}]; }, /menu color pattern a\(/]
 ]) {
     const bad = structuredClone(base), {parts, manifest} = bad.game;
-    mutate(parts.global, parts[manifest.currentLevel]);
+    parts.presentation.displayOptions ??= {};
+    mutate(parts.global, parts[manifest.currentLevel], parts.presentation);
     await assert.rejects(importLivesnap(bad), error);
+}
+// A name typed with a byte that is not UTF-8 keeps its width when an inventory line shows it again.
+{
+    const live = await importLivesnap(structuredClone(base));
+    let copy;
+    try {
+        await advance(live.session, '#name\riaBob the \xe9x\r');
+        const saved = await live.session.exportLivesnap(), {hero, entities} = saved.game.parts.global;
+        assert.equal(entities.objects[hero.inventory[0]].extra.givenName, 'Bob the \uFFFDx');
+        ({session:copy} = await importLivesnap(saved));
+        assert.deepEqual(await copy.exportLivesnap(), saved);
+        assert.deepEqual(await copy.step('i'), await live.session.step('i'));
+    } finally { await copy?.close(); await live.session.close(); }
+}
+// timersAttached is a cache of the timer list, so an import counts the timers again.
+{
+    const stale = structuredClone(base), {parts} = stale.game;
+    for (const part of [parts.global, parts['level:1']])
+        for (const obj of Object.values(part.entities.objects)) obj.timersAttached += 2;
+    const {session} = await importLivesnap(stale);
+    try {
+        const {parts:fixed} = (await session.exportLivesnap()).game;
+        for (const id of ['global', 'level:1'])
+            assert.deepEqual(fixed[id].entities.objects, base.game.parts[id].entities.objects);
+    } finally { await session.close(); }
 }

@@ -1,6 +1,6 @@
 import { record } from './livesnap-codec.js';
 import {
-    transferList, defs, decodeNativeText, encodeNativeText, enumKey, enumIndex
+    transferList, defs, invalidState, decodeNativeText, encodeNativeText, enumKey, enumIndex
 } from './livesnap-state.js';
 
 // Option names from optlist.h and their fields in struct instance_flags.
@@ -434,7 +434,8 @@ export function writeOptions(env,saved) {
             const {key,command}=bindings[index];
             // txt2key trims trailing spaces, so Space and Meta-Space are spelled out.
             const byte=key===' ' ? space : key==='M- ' ? meta(' ') : call('txt2key',literal(key));
-            call('bind_key',byte,literal(encodeNativeText(command)),1);
+            if(!byte || bytes.has(byte) || !call('bind_key',byte,literal(encodeNativeText(command)),1))
+                invalidState('command binding '+key);
             bytes.set(byte,command);
         }
         // A layout reset puts the empty Space slot or the option's Wait before new aliases.
@@ -446,8 +447,12 @@ export function writeOptions(env,saved) {
         restoreBindingOrder(env,bytes);
     }
     // parseautocomplete accepts internal commands that bind_key excludes.
-    for(const {command,enabled} of completions??[])
+    const completed=new Set();
+    for(const {command,enabled} of completions??[]){
+        if(completed.has(command) || !lookup(command))invalidState('command completion '+command);
+        completed.add(command);
         call('parseautocomplete',literal(command),Number(!!enabled));
+    }
     transferRules(env,globals,saved,call);
     return lookup;
 }

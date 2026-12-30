@@ -15,10 +15,12 @@ import { writeContext } from './livesnap-context.js';
 import { transferPlayer, transferWorld } from './livesnap-world.js';
 import { importQueues, queueBatches } from './livesnap-queues.js';
 import { writeEntities } from './livesnap-entities.js';
+import { checkWornMasks } from './livesnap-worn.js';
 
 function check(test, message) {
     if (!test) throw new TypeError('Invalid Livesnap: ' + message);
 }
+const S_PUDDING = 42, A_LAWFUL = 1; // NetHack class and alignment numbers
 const supportedExtensions = new Set(Object.values(snap));
 
 // Validate the portable envelope before allocating a game or opening a file.
@@ -82,6 +84,7 @@ export function validateLivesnap(record, config = record?.config, {ownedLevels =
     check(!own(manifest, 'requirements') || Array.isArray(manifest.requirements), 'manifest requirements');
     for (const key of manifest.requirements ?? [])
         if (!supportedExtensions.has(key)) invalid('unsupported extension ' + key);
+    checkWornMasks(global, levels);
     // Dungeon numbers follow the ledger, independent of member order.
     const {dungeons} = global.dungeon;
     const dungeonKeys = Object.keys(dungeons).sort((a,b) => dungeons[a].ledgerStart - dungeons[b].ledgerStart);
@@ -254,7 +257,15 @@ function installLivesnapCore(program, saved, resumeModuleLoad = false) {
     importQueues(env,actors,saved.queues.get(currentLevel.levelId));
     if(global.tutorial?.suspension)transferTutorialSuspension(env,global.tutorial.suspension,actors);
     const hero=globals.u;
-    env.invoke('adj_erinys', hero.ualign.abuse);
+    const classOrder=saved.presentation?.extensions?.[snap.classOrder];
+    const {ualign}=hero, {abuse}=ualign;
+    if (classOrder) {
+        ualign.abuse=classOrder.abuse; // adj_erinys reads the difficulty from here.
+        env.invoke('adj_erinys', classOrder.abuse);
+        env.invoke('mkclass_aligned', S_PUDDING, 0, A_LAWFUL); // No pudding is lawful. This only sorts the classes.
+        ualign.abuse=abuse;
+    }
+    env.invoke('adj_erinys', abuse);
     const state=globals.program_state;
     globals.iflags.tux_penalty=Number(Boolean(
         global.hero.equipment.armor && global.player.role==='monk' && globals.gu.urole.spelarmr));

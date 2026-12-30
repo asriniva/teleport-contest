@@ -667,9 +667,9 @@ export function readEntities(env, levelId, {stashFilter, levelOnly = !!stashFilt
         return levelEntities[kind]?.[id] ? levelId : '';
     }
     // u.bc_order (BCPOS_DIFFER 0, BCPOS_CHAIN 1, BCPOS_BALL 2) keeps its value after a sighted drag
-    // separates the pieces, and a later blind drag still reads it.
+    // separates the pieces, where a later blind drag still reads it, and after the punishment ends.
     const order = [, ['ball','chain'], ['chain','ball']][globals.u.bc_order];
-    if (order && punishment.ball && punishment.chain) punishment.displayOrder = order;
+    if (order) punishment.displayOrder = order;
     return {owner, hero:{inventory, equipment, punishment}, suspendedInventory, globalEntities, globalOrdering, engravingStylus};
 }
 
@@ -684,6 +684,7 @@ export function writeEntities(env, saved, levelPart) {
     for (const part of [{objects:billRecords, monsters:entities?.monsters}, levelPart.entities]) {
         for (const [id, row] of Object.entries(part.objects ?? {})) {
             const obj = restoreObject(env, row);
+            obj.timed = 0; // importQueues counts the timers it attaches.
             const prizes = source.commandContext?.achievementTracking;
             if (id === prizes?.sokobanPrize || id === prizes?.minesPrize) obj.nomerge = 1;
             objects.set(id, obj);
