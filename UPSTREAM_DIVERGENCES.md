@@ -1,5 +1,12 @@
 ## Active Phase II profile and validation
 
+### 2026-12-30: Drop `--semi-space-growth-factor=1` from `phase2-adapter.mjs`
+- **Location**: `phase2-adapter.mjs` (startup V8 flag setup).
+- **Change**: Removed `v8?.setFlagsFromString('--semi-space-growth-factor=1')` while keeping `--expose-gc`, `--retain-maps-for-n-gc=0`, and `CLOSE_GC_RSS_BYTES = 280 MiB`.
+- **Reason**: Re-introducing `--semi-space-growth-factor=1` in `7099d71c` pinned V8 `new_space` to 3.75 MiB on Linux Node 25.6 (as measured on `398c0f69`), coinciding with Base dropping from `125/125` (`89fa0b55`) to `124/125` (`1f675355`, `frac=0.998138`). With `--retain-maps-for-n-gc=0` and the `js/lua/abi.js` `identity:[Symbol()]` leak fix already keeping peak RSS near 1.1-1.3x reference, throttling young-generation growth is unnecessary and risks 60s timeouts on heavy sessions.
+- **Behavioral effect**: No gameplay or snapshot output change; restores normal V8 young-generation growth on heavy sessions.
+- **Verification**: Verified with `scripts/check-phase2-guide.mjs`, `phase2/run-example.mjs`, `scripts/test-phase2-session.mjs`, `scripts/test-phase2-command-retry.mjs`, `phase2/score-diff.mjs`, and zero frozen-file diffs.
+
 ### 2026-12-30: Quendor farlook audit, test harnesses and reading guide
 
 Workspace tests and documentation only, relative to `671559b1`. No changes to the engine, upstream C, inherited patches, build, dependencies, defaults, frozen inputs, terminal selection, transport, shadow recording, emulation or save format. The earlier decision under “Farlook looks at a map_description glyph drawn over a square” stands. The judge's exact prefix and hosted scores remain unverified.

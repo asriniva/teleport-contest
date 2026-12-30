@@ -31,8 +31,6 @@ v8?.setFlagsFromString('--expose-gc');
 // By default V8 keeps the hidden classes of a finished or relaunched game for two
 // more major collections, and their prototypes keep that whole game reachable.
 v8?.setFlagsFromString('--retain-maps-for-n-gc=0');
-// A larger young generation adds over 100 MiB to the peak and no measured speed.
-v8?.setFlagsFromString('--semi-space-growth-factor=1');
 const releaseMemory = v8 && (await import('node:vm')).runInNewContext('globalThis.gc');
 
 function collectGarbage() {
