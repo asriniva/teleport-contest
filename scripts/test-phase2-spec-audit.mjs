@@ -190,7 +190,7 @@ async function settle(session, obs) {
     } finally { await session.close(); }
 }
 
-// 7. extension-stash isContainer rejects bag of tricks and holds:false module boxes (egg).
+// 7. extension-stash holdsObjects rejects bag of tricks and holds:false module boxes (egg).
 {
     let house;
     {
