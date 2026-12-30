@@ -1,5 +1,32 @@
 ## Active Phase II profile and validation
 
+### 2026-12-30: Faster level creation while recording Undo (`wave3a-undo-speed`, not on main)
+Workspace JavaScript changes on top of `926ba1ad`. No change to upstream C, inherited contest patches, build flags, dependencies, game data, schemas, save formats, terminal handling or frozen files. Screens, turns, animation frames and PRNG logs are meant to stay identical.
+- **C bindings** (`js/c-runtime/{adapter-factories,linker,service-scope}.js`). Every generated binding shares one `integerCasts` table instead of building eight closures. A binding keeps a linked global's address until its service provider changes, and reads services from the provider's scope rather than through the forwarding proxy. Struct and array globals resolve once when the game owns a fixed native arena. `js/nethack/bindings/vision.js` now passes that arena.
+- **Field addresses** (`js/nethack/native/address-fields.js`). Field plans expose their byte offset, so an address is one validity check and an addition.
+- **Species tables** (`js/nethack/native/{record-views,state-bridge}.js`). Tables of `struct permonst` and `struct mvitals` longer than 32 rows are plain arrays of the same row records instead of trapping views. Registering a later schema refreshes the rows in place. Writes to fields of a row still reach native memory. Assigning a whole row would not. No such assignment was found.
+- **Cave maps** (`js/nethack/bindings/mkmap.js`). `levl` and `new_locations` are cached arrays over the same storage. `new_locations` is rebuilt if its address or the memory buffer changes.
+- **Lua call names** (`js/lua/{bytecode-vm,debug,debug-library,aux-error}.js`). A frame records its call site. The call's name is decoded only when an error or `debug.getinfo` asks for it.
+- **Lua checkpoints** (`js/lua/{bytecode-vm,lgc,abi,debug,object-graph}.js`). Compiled prototypes and allocation records are frozen, so a checkpoint skips them. An unchanged object reuses its earlier copy without allocating. VM thread tables are Maps instead of WeakMaps and collected threads are removed from them. The ABI's handle and identity tables are also Maps and keep their entries until the state closes. `captureObjectGraph` no longer copies WeakMaps: a state containing one cannot be checkpointed and falls back to replay.
+- **Level files** (`js/nethack/{serialization,save-lifecycle}.js`, `js/nethack/bindings/sfbase.js`). The level map and the last-seen terrain are each written with one call instead of one per cell, giving the same file bytes. Reads are unchanged. Save forwards and file-record accessors are cached.
+- **Correction.** The `delta-diet-450` entry below says the hoisted display loops were withdrawn. They are present: `89fa0b55` is still the last commit to touch `js/nethack/native/address/display.js`, so `generate-native-address.mjs --check display` still reports drift. This change does not touch that file.
+- **Measured** (loaded Apple silicon host, Node 26, `--max-old-space-size=768`, median of three interleaved runs, 95th-percentile step in ms). The after column includes the two other changes already on main:
+
+  | workload | `1f675355` | after | vtjeng | jon-bell |
+  |---|---|---|---|---|
+  | deep30 | 61.2 | 45.7 | 10.8 | 14.8 |
+  | base | 1.74 | 1.86 | 1.22 | 1.34 |
+  | base-import | 1.69 | 1.62 | 1.21 | 1.61 |
+  | quendor-import | 3.24 | 3.27 | 1.40 | 2.02 |
+  | quendor-create | 3.09 | 4.15 | 1.64 | 2.05 |
+  | long250 | 1.35 | 1.46 | 0.88 | 1.20 |
+
+  Only deep30 changed by more than the noise. A further four rounds of the two Quendor workloads gave medians of 2.84 → 2.74 (import) and 3.68 → 3.44 (create), with single runs between 2.5 and 4.5 on every tree, so no Quendor gain is claimed. Peak resident memory was 504–508 MiB before and 484–491 MiB after.
+- **Limits.** deep30 is still about 4.2 times vtjeng, outside the twofold allowance for full credit. Quendor is near or over that allowance on this host. A key typed at a startup prompt still relaunches the game (about 140–200 ms), because no checkpoint exists before the first command. `phase2/UNDO.md` excludes startup from the timed intervals, so this was left alone.
+- **Size.** `score-diff` weighted delta 768,271 → 772,284 (+4,013 B, 38.214 → 38.165 points).
+- **Verification** (macOS). All 363 recorded key scripts give byte-identical compact observations (phase, turn, cursor, and hashes of screen, frames and PRNG log) to `1f675355`. The 97 of them run against vtjeng as a black box also match it. `check-phase2-guide`, `phase2/run-example.mjs`, `test-native-{linker-dispatch,typed-state,field-writes,state-values,inline-globals}`, `test-c-runtime-{contracts,live-views,prototypes,numeric-coercions,immutable-selectors,numeric-guards}` and `test-phase2-{session,command-retry,spec-audit,extensions,livesnap,undo}` pass. `test-native-record-views` and `test-c-runtime-adapter-memory` fail at the same lines before and after.
+- **Unverified**: Linux, the judge's Node, hosted scores, and the `test-js-lua-*` suites, whose Lua 5.4.8 sources are not on this host.
+
 ### 2026-12-30: Remove duplicated extension-host code paths (`wave3c-ext-delta-readability`, not on main)
 These are workspace changes to Phase II extension JavaScript and `js/nethack/options.js` only. No change to upstream C, inherited contest patches, build flags, schemas, game data or frozen files. Behavior is meant to stay identical.
 - **Callback routing** (`js/nethack/extensions.js`: `routeMethods`). Each routed method now calls its host through one `callHost(args)`, and it computes its journal key with `callbackArguments(args, depth)`. Before, there were two hand-unrolled `argc` 0/1/2 `call` branches and an inline copy of the map-square key rule. The inline copy returned the same key as `callbackArguments` for every input. That includes depth `null` → no key, no arguments → `''`, and two in-bounds non-negative-zero integers → `y * 80 + x`. A 2×10⁷-call microbenchmark of `apply` against the unrolled `call` was within noise (5.0–6.6 ns per call either way). No session-level timing was taken.
@@ -43,6 +70,7 @@ Workspace changes to the Livesnap JavaScript only. No change to upstream C, inhe
 - **Verification**: `scripts/test-standalone-game-assets.mjs` passes and all 157 loaded assets match the manifest.
 
 ### 2026-12-30: Withdraw the hand-hoisted display loops from the generated address port (`delta-diet-450`, separate commit, droppable)
+- **Status**: Not in effect. This commit is not in the tree and the hoisted loops remain. See the `wave3a-undo-speed` entry.
 - **Location**: `js/nethack/native/address/display.js`.
 - **Change**: The file is byte-identical to `89fa0b55~1`. This withdraws only the `reglyph_darkroom()`/`reset_glyphmap()` hoisting described in the `89fa0b55` entry below. The `object-graph.js` and `address-fields.js` parts of that commit remain.
 - **Reason**: The hoisting was written directly into a generated file, so `scripts/generate-native-address.mjs --check display` failed and the next regeneration would have dropped it. It also cost 18,804 normalized added bytes.

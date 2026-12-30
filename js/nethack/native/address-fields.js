@@ -71,7 +71,9 @@ export function createNativeAddressFields(env, services, schema, decode, convert
             }
             return value;
         };
-        addresses[id] = at => baseOf(addressRaw(baseOf(at)));
+        const offset = owner?.nativeArena ? plan?.offset : undefined;
+        addresses[id] = offset === undefined ? at => baseOf(addressRaw(baseOf(at))) :
+            at => (typeof at === 'number' && Number.isSafeInteger(at) && at >= 0 ? at : baseOf(at)) + offset;
     }));
     const compound = (get, set, at, op, rhs) => {
         const before = get(at);
@@ -198,13 +200,13 @@ export function compileNativeFieldPlans(environment, schema, ctypes = environmen
             const field = definition.fields[declaration.name];
             if (!field) throw Error('Unmeasured native field ' + row.ctype + '.' + declaration
                 .name);
+            const offset = field.offset, defSize = definition.size;
             const address = base => {
                 if (field.bits !== undefined) throw Error('C bitfields have no address');
-                return at(base) + field.offset;
+                return at(base) + offset;
             };
             const shared = owner.sharedTypes.has(row.ctype) || owner.sharedTypes.has(
                 'struct ' + row.ctype);
-            const offset = field.offset, defSize = definition.size;
             const nativeReader = (bytes, read) => {
                 if (!arena) return;
                 return base => {
@@ -309,6 +311,7 @@ export function compileNativeFieldPlans(environment, schema, ctypes = environmen
                     .size : ctypes.size(type));
                 return {
                     address,
+                    offset,
                     read: base => {
                         const p = at(base) + field.offset;
                         if (!field.record) memory.bounds(p, size());
@@ -319,6 +322,7 @@ export function compileNativeFieldPlans(environment, schema, ctypes = environmen
             }
             if (type.startsWith('enum ')) return {
                 address,
+                offset,
                 read: base => ctypes.load(type, at(base) + field.offset),
                 write: (base, v) => ctypes.store(type, at(base) + field.offset, v)
             };
@@ -476,6 +480,7 @@ export function compileNativeFieldPlans(environment, schema, ctypes = environmen
             }
             return {
                 address,
+                offset,
                 nativeRead,
                 nativeWrite,
                 read: base => {
