@@ -1,10 +1,8 @@
-import { invalidState, decodeNativeText, encodeNativeText } from './livesnap-state.js';
-
+import { layouts, invalidState, decodeNativeText, encodeNativeText, nodes } from './livesnap-state.js';
 import { colornames, attrnames } from '../ported/coloratt.js';
-import layouts from '../wasm/tu-layouts.json' with {type:'json'};
 
 // The first nameless entry separates the canonical names from the option parser's aliases.
-function canonicalNames(rows,field) {
+function canonicalNames(rows,field){
     const names=[];
     for(const row of rows){
         if(!row.name)break;
@@ -15,13 +13,11 @@ function canonicalNames(rows,field) {
 export const colors=canonicalNames(colornames,'color');
 export const attrs=canonicalNames(attrnames,'attr');
 
-export function transferMenuOptions(env, display, importing) {
-    const globals=env.globals, flags=globals.iflags;
-    const menu=globals.gm;
-    const call=env.invoke;
+export function transferMenuOptions(env,display,importing){
+    const {iflags:flags,gm:menu}=env.globals, call=env.invoke;
     if(!importing){
         const rules=[];
-        for(let rule=menu.menu_colorings;rule;rule=rule.next){
+        for(const rule of nodes(menu.menu_colorings)){
             const attr=rule.attr?'&'+attrs[rule.attr]:'';
             rules.push({bytes:env.memory.readString(rule.origstr),colorSpec:colors[rule.color]+attr});
         }

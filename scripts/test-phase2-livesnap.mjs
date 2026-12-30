@@ -3282,6 +3282,14 @@ for(const [keys,rule] of [['tt1','dungeon-level/1'],[' btchanged','weapon/change
         assert.deepEqual(punishment.displayOrder,['ball','chain']);
         ({session:copy}=await importLivesnap(dragged));
         assert.deepEqual(await copy.exportLivesnap(),dragged);
+        // NetHack's restore takes the last object with the worn bit as the hero's ball or chain.
+        const inventoryId=dragged.game.parts.global.hero.inventory.at(-1), idOf=key=>punishment[key].$ref.split('/').at(-1);
+        for(const [slot,bit,part,id] of [['ball',1<<21,'global',inventoryId],['chain',1<<22,'global',inventoryId],
+                ['ball',1<<21,'level:1',idOf('chain')],['chain',1<<22,'level:1',idOf('ball')]]){
+            const bad=structuredClone(dragged), row=bad.game.parts[part].entities.objects[id];
+            row.wornMask=String(Number(row.wornMask)|bit);
+            await assert.rejects(importLivesnap(bad),new RegExp('worn mask for '+slot),part);
+        }
         for(const key of 'hhj')assert.deepEqual(await copy.step(key),await live.session.step(key));
     } finally { await copy?.close(); await live.session.close(); }
 }
@@ -3428,6 +3436,7 @@ for (const [mutate, error] of [
     [({hero, entities}) => { entities.objects[hero.inventory[0]].wornMask = '0'; }, /worn mask for primaryWeapon/],
     [({hero, entities}) => { entities.objects[hero.inventory[3]].wornMask = '256'; }, /Competing .* primaryWeapon/],
     [({hero}) => { delete hero.equipment.shield; }, /worn mask for shield/],
+    [({hero, entities}) => { entities.objects[hero.inventory[3]].wornMask = String(1 << 21); }, /worn mask for ball/],
     [({hero}) => { hero.punishment = {ball:{$ref:'#/entities/objects/' + hero.inventory[3]}}; }, /worn mask for ball/],
     [(global, {entities}) => { Object.values(entities.monsters)[0].wornMask = '2'; }, /worn mask for monster:/],
     [({gameplayFlags}) => { gameplayFlags.commandBindings = [{key:'<tab>', command:'search'}]; }, /command binding <tab>/],
