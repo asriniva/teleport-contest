@@ -4,7 +4,8 @@ import {addressSource, compiledPorts} from './address-source.mjs';
 import fs from 'node:fs';
 import {sourceLayoutSignature} from './source-layout-signature.mjs';
 import {pathToFileURL} from 'node:url';
-const {parse}=await import(process.argv[2]?pathToFileURL(process.argv[2]):'acorn');
+const parser = process.argv[2] === '--check' ? null : process.argv[2];
+const {parse}=await import(parser ? pathToFileURL(parser) : 'acorn');
 const metadata=JSON.parse(fs.readFileSync('js/nethack/address-ports.json')).ports;
 metadata.cmd={schema:addBuyUndoRedoCommands(JSON.parse(fs.readFileSync('js/nethack/command-abi.json')).schema)};
 const scalarCells=Object.entries({
@@ -18,14 +19,33 @@ for(const name of names){
  const source=fs.readFileSync(addressSource(name),'utf8'),ast=parse(source,{ecmaVersion:'latest',sourceType:'module'}),schema=metadata[name].schema;
  const fields=new Map();let flat=0;
  for(const[kind,row]of Object.entries(schema.schema))for(const field of row.fields)fields.set(kind+'.'+field.name,{id:flat++,field});
- function hygiene(node){if(!node||typeof node!=='object')return;const bound=node.type==='VariableDeclarator'?[node.id]:/Function/.test(node.type)?[node.id,...(node.params??[])]:[];for(const id of bound)if(id?.type==='Identifier'&&(id.name==='NF'||/^(?:[RWA]|NWC|RC|WC)\d+$/.test(id.name)))throw Error('Native binding collision '+name+':'+id.name);for(const value of Object.values(node))if(Array.isArray(value))value.forEach(hygiene);else if(value&&typeof value==='object')hygiene(value);}
+ function hygiene(node){if(!node||typeof node!=='object')return;const bound=node.type==='VariableDeclarator'?[node.id]:/Function/.test(node.type)?[node.id,...(node.params??[])]:[];for(const id of bound)if(id?.type==='Identifier'&&(id.name==='NF'||id.name==='member'||/^(?:read|write|addr)_/.test(id.name)||/^(?:[RWA]|NWC|RC|WC)\d+$/.test(id.name)))throw Error('Native binding collision '+name+':'+id.name);for(const value of Object.values(node))if(Array.isArray(value))value.forEach(hygiene);else if(value&&typeof value==='object')hygiene(value);}
  hygiene(ast);
+ const namedFields = new Map();
+ const memberImport = ast.body.find(node => node.type === 'ImportDeclaration' && node.source.value === '../nethack/native/member.js');
+ function accessor(field, operation) {
+  const slot = operation + field.id;
+  if (!field.qualified) return slot;
+  const prefix = {R:'read', W:'write', A:'addr'}[operation];
+  const alias = prefix + '_' + field.qualified.replace('.', '_');
+  if (namedFields.has(alias) && namedFields.get(alias) !== slot) throw Error('Ambiguous field ' + alias);
+  namedFields.set(alias, slot);
+  return alias;
+ }
  const windowCalls=new Map();
  const cells=new Set();
  const exports=[],used=new Set(),counts={reads:0,writes:0,addresses:0,compound:0,updates:0};
  function match(node){
   if(node?.type!=='MemberExpression'||node.computed||!['value','address'].includes(node.property.name))return;
   const call=node.object;
+  if (call.type === 'CallExpression' && call.callee.name === 'member') {
+   const [at, key] = call.arguments, qualified = key?.value;
+   const entry = fields.get(qualified);
+   if (!memberImport || call.arguments.length !== 2 || !entry || !/^\w+\.\w+$/.test(qualified))
+    throw Error('Unknown named field ' + name + ':' + qualified);
+   used.add(entry.id);
+   return {...entry, at, qualified, op:node.property.name};
+  }
   if(call.type!=='CallExpression'||call.callee.type!=='MemberExpression'||call.callee.object.name!=='C'||call.callee.property.name!=='field'||call.arguments.length!==3)return;
   const[at,kind,field]=call.arguments;if(kind.type!=='Literal'||field.type!=='Literal')return;
   const entry=fields.get(kind.value+'.'+field.value);if(!entry)throw Error('Unknown native field '+name+':'+kind.value+'.'+field.value);
@@ -47,6 +67,11 @@ for(const name of names){
   throw Error('Unknown shared native initializer ' + sharedInitializer);
  function render(node,shadow=false){
   if(!node||typeof node!=='object'||node.start===undefined)return '';
+  if (node === memberImport) {
+   if (node.specifiers.length !== 1 || node.specifiers[0].imported?.name !== 'member' || node.specifiers[0].local.name !== 'member')
+    throw Error('Expected a named member import');
+   return '';
+  }
   if(node.type==='ImportDeclaration'){if(!['../c-runtime/context.js','../../js/c-runtime/context.js','./container.js','../../js/ported/container.js','./here-actions.js','../../js/ported/here-actions.js','../const.js','../nethack/native/address/'+name+'.js'].includes(node.source.value))throw Error('Review native import '+node.source.value);return '';}
   if(node.type==='ExportDefaultDeclaration')return '';
   if(node.type==='ExportNamedDeclaration'){
@@ -57,6 +82,8 @@ for(const name of names){
    return render(d,shadow);
   }
   if(/Function|ArrowFunctionExpression/.test(node.type)&&node.params?.some(p=>p.name==='C'))shadow=true;
+  if (node.type === 'CallExpression' && node.callee.name === 'member')
+   throw Error('Expected member(...).value or .address with the active C environment');
   if(!shadow){
    if(node.type==='CallExpression'&&node.callee.object?.name==='C'&&node.callee.property?.name==='rng_log_set_caller'){
     if(node.arguments.length!==3)throw Error('Review native RNG caller arity '+name);
@@ -85,17 +112,20 @@ for(const name of names){
     const field=match(node.left);
     if(field?.op==='value'){
      counts.writes++;const at=render(field.at,shadow),rhs=render(node.right,shadow);
-     if(node.operator==='=')return `W${field.id}(${at},${rhs})`;
+     if(node.operator==='=')return `${accessor(field,'W')}(${at},${rhs})`;
+     if(field.qualified)throw Error('Compound member assignment is not supported');
      counts.compound++;return `NF.compound(R${field.id},W${field.id},${at},${JSON.stringify(node.operator)},()=>(${rhs}))`;
     }
    }
    if(node.type==='UpdateExpression'){
     const cell=matchCell(node.argument);
     if(cell)return 'NF.update(RC'+cell.id+',WC'+cell.id+','+render(cell.at,shadow)+','+JSON.stringify(node.operator)+','+node.prefix+')';
-    const field=match(node.argument);if(field?.op==='value'){counts.updates++;return `NF.update(R${field.id},W${field.id},${render(field.at,shadow)},${JSON.stringify(node.operator)},${node.prefix})`;}
+    const field=match(node.argument);
+    if(field?.qualified)throw Error('Member updates are not supported');
+    if(field?.op==='value'){counts.updates++;return `NF.update(R${field.id},W${field.id},${render(field.at,shadow)},${JSON.stringify(node.operator)},${node.prefix})`;}
    }
    const cell=matchCell(node);if(cell)return 'RC'+cell.id+'('+render(cell.at,shadow)+')';
-   const field=match(node);if(field){counts[field.op==='address'?'addresses':'reads']++;return `${field.op==='address'?'A':'R'}${field.id}(${render(field.at,shadow)})`;}
+   const field=match(node);if(field){counts[field.op==='address'?'addresses':'reads']++;return `${accessor(field,field.op==='address'?'A':'R')}(${render(field.at,shadow)})`;}
   }
   const children=[];
   for(const[k,v]of Object.entries(node))if(!['start','end'].includes(k)){
@@ -107,6 +137,7 @@ for(const name of names){
   return out+source.slice(cursor,node.end);
  }
  const body=render(ast),bindings=[...used].sort((a,b)=>a-b).map(i=>`const R${i}=NF.readers[${i}],W${i}=NF.writers[${i}],A${i}=NF.addresses[${i}];`).join('\n');
+ const aliases = [...namedFields].sort().map(([alias,slot]) => `const ${alias} = ${slot};\n`).join('');
  const windowBindings=[...windowCalls.values()].map(({id,field,prototype})=>`const NWC${id}=C.nativeWindowCall(${JSON.stringify(field)},${JSON.stringify(prototype)});`).join('\n');
  const cellBindings=[...cells].sort((a,b)=>a-b).map(id=>{
   const method=scalarCells[id][1];
@@ -118,7 +149,7 @@ for(const name of names){
  // Named constants imported by the readable source keep their names in the kernel.
  const constants = ast.body.filter(n=>n.type==='ImportDeclaration' && n.source.value==='../const.js')
   .map(n=>'import { '+n.specifiers.map(s=>s.local.name).join(', ')+" } from '../../../const.js';\n").join('');
- const result=`// Generated by scripts/generate-native-address.mjs; original policy and RNG order retained.\n${sourceImport}${helper}${constants}export function createNativeAddressNamespace(C${sharedInitializer?', {extcmdlist, extcmdlist_length}':''}) {\nconst NF=C.nativeFields;\n${bindings}${windowBindings?'\n'+windowBindings:''}${cellBindings?'\n'+cellBindings:''}\n${body}\nreturn C.nativeAddressNamespaceReady(Object.freeze({${exports.join(',')}}),C);\n}\n`;
+ const result=`// Generated by scripts/generate-native-address.mjs; original policy and RNG order retained.\n${sourceImport}${helper}${constants}export function createNativeAddressNamespace(C${sharedInitializer?', {extcmdlist, extcmdlist_length}':''}) {\nconst NF=C.nativeFields;\n${bindings}${windowBindings?'\n'+windowBindings:''}${cellBindings?'\n'+cellBindings:''}\n${aliases}${body}\nreturn C.nativeAddressNamespaceReady(Object.freeze({${exports.join(',')}}),C);\n}\n`;
  parse(result,{ecmaVersion:'latest',sourceType:'module'});
  const path='js/nethack/native/address/'+name+'.js';
  // Preserve existing generated files on source-layout-only changes. Real changes

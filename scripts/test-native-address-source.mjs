@@ -4,9 +4,23 @@ import {addressSource, compiledPorts} from './address-source.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {pathToFileURL} from 'node:url';
+import {withCEnvironment} from '../js/c-runtime/context.js';
+import {member as portableMember} from '../js/nethack/native/member.js';
 const {parse}=await import(process.argv[2]?pathToFileURL(process.argv[2]):'acorn');
 const ports=JSON.parse(fs.readFileSync('js/nethack/address-ports.json')).ports;
 ports.cmd={schema:addBuyUndoRedoCommands(JSON.parse(fs.readFileSync('js/nethack/command-abi.json')).schema)};
+const selected = process.argv.slice(3);
+for (const name of selected) assert.ok(Object.hasOwn(ports, name), 'Unknown address port ' + name);
+const names = selected.length ? selected : Object.keys(ports);
+const testField = {value:1, address:32};
+withCEnvironment({field(pointer, kind, field) {
+ assert.deepEqual([pointer,kind,field], [24,'obj','where']);
+ return testField;
+}}, () => {
+ assert.equal(portableMember(24, 'obj.where').address, 32);
+ portableMember(24, 'obj.where').value = 2;
+ assert.equal(testField.value, 2);
+});
 const identifier=name=>({type:'Identifier',name});
 const literal=value=>({type:'Literal',value});
 const member=(object,property)=>({type:'MemberExpression',object,property:identifier(property),computed:false,optional:false});
@@ -18,7 +32,8 @@ const scalarCells=[
 ];
 function clean(v){if(Array.isArray(v))return v.map(clean);if(!v||typeof v!=='object')return v;return Object.fromEntries(Object.entries(v).filter(([k])=>!['start','end','raw'].includes(k)).map(([k,x])=>[k,clean(x)]));}
 let functions=0,operations=0,nativeValueAllocations=0,nativeRngCallers=0,cellOperations=0;
-for(const[name,{schema}]of Object.entries(ports)){
+for(const name of names){
+ const {schema} = ports[name];
  if(compiledPorts.has(name)){
   const {default:runtime,...original}=await import(pathToFileURL(addressSource(name)));
   assert.deepEqual(Object.keys(runtime),Object.keys(original),name+' public members');
@@ -64,6 +79,27 @@ for(const[name,{schema}]of Object.entries(ports)){
   assert.ok(d.init.arguments.every(a=>a.type==='Literal'&&typeof a.value==='string'));windowBindings.set(d.id.name,d.init.arguments);
  }
  const fields=Object.entries(schema.schema).flatMap(([kind,row])=>row.fields.map(f=>({kind,field:f.name})));
+ const named = new Map(), slots = new Set();
+ for (const statement of factory.body.body) {
+  if (statement.type !== 'VariableDeclaration') continue;
+  for (const {id, init} of statement.declarations) {
+   const slot = id.name?.match(/^([RWA])(\d+)$/);
+   if (slot) {
+    const [, op, index] = slot;
+    assert.equal(init.object.object.name, 'NF');
+    assert.equal(init.object.property.name, {R:'readers',W:'writers',A:'addresses'}[op]);
+    assert.equal(init.property.value, Number(index));
+    slots.add(id.name);
+   }
+   if (!/^(read|write|addr)_/.test(id.name)) continue;
+   assert.ok(slots.has(init.name), name + ' missing slot for ' + id.name);
+   const [,op,index] = init.name.match(/^([RWA])(\d+)$/);
+   const {kind,field} = fields[index];
+   const prefix = {R:'read',W:'write',A:'addr'}[op];
+   assert.equal(id.name, `${prefix}_${kind}_${field}`, name + ' named field binding');
+   named.set(id.name, {op, key:kind + '.' + field});
+  }
+ }
  function cellValue(id,at){
   const [type]=scalarCells[id];cellOperations++;
   return member(call(member(identifier('C'),'cell'),[at,literal(type)]),'value');
@@ -86,6 +122,13 @@ for(const[name,{schema}]of Object.entries(ports)){
    return call(member(identifier('C'),'stackAlloc'),[size]);
   }
   if(node.type==='CallExpression'&&node.callee.type==='Identifier'){
+   if (named.has(node.callee.name)) {
+    const {op,key} = named.get(node.callee.name);
+    assert.equal(node.arguments.length, op === 'W' ? 2 : 1);
+    const left = member(call(identifier('member'), [node.arguments[0], literal(key)]), op === 'A' ? 'address' : 'value');
+    operations++;
+    return op === 'W' ? {type:'AssignmentExpression',operator:'=',left,right:node.arguments[1]} : left;
+   }
    const cell=node.callee.name.match(/^(RC|WC)(\d+)$/);
    if(cell){
     const left=cellValue(Number(cell[2]),node.arguments[0]);
@@ -113,7 +156,7 @@ for(const[name,{schema}]of Object.entries(ports)){
  assert.equal(factory.id.name,'createNativeAddressNamespace');
  const actual=factory.body.body.filter((n,i,all)=>{
   if(i===all.length-1){assert.equal(n.type,'ReturnStatement');assert.equal(n.argument.callee.object.name,'C');assert.equal(n.argument.callee.property.name,'nativeAddressNamespaceReady');assert.equal(n.argument.arguments.length,2);assert.equal(n.argument.arguments[1].name,'C');assert.equal(n.argument.arguments[0].callee.object.name,'Object');assert.equal(n.argument.arguments[0].callee.property.name,'freeze');assert.equal(n.argument.arguments[0].arguments.length,1);const exported=n.argument.arguments[0].arguments[0];assert.equal(exported.type,'ObjectExpression');const names=old.body.filter(x=>x.type==='ExportNamedDeclaration').flatMap(x=>x.declaration.id?[x.declaration.id.name]:x.declaration.declarations.map(d=>d.id.name));assert.deepEqual(exported.properties.map(p=>{assert.equal(p.type,'Property');assert.equal(p.shorthand,true);assert.equal(p.computed,false);assert.equal(p.key.name,p.value.name);return p.key.name;}),names,'every original namespace export stays connected');return false;}
-  if(n.type==='VariableDeclaration'&&n.declarations.every(d=>d.id.name==='NF'||/^(?:[RWA]|NWC|RC|WC)\d+$/.test(d.id.name))){
+  if(n.type==='VariableDeclaration'&&n.declarations.every(d=>named.has(d.id.name)||d.id.name==='NF'||/^(?:[RWA]|NWC|RC|WC)\d+$/.test(d.id.name))){
    for(const d of n.declarations){
     const match=d.id.name.match(/^(RC|WC)(\d+)$/);
     if(!match)continue;
@@ -130,6 +173,6 @@ for(const[name,{schema}]of Object.entries(ports)){
  assert.deepEqual(clean(invert(actual)),clean(expected),name+' source policy/RNG AST after inverse lowering');
  functions+=expected.filter(n=>n.type==='FunctionDeclaration').length;
 }
-assert.equal(nativeValueAllocations,3,'remaining native DISPLAY glyph values invert to their original allocations');
-assert.equal(nativeRngCallers,526);
-console.log(JSON.stringify({passed:true,nativeRngCallers,nativeValueAllocations,ports:Object.keys(ports).length,functions,invertedFieldOperations:operations,invertedCellOperations:cellOperations,sourcePolicyAstEqual:true}));
+if (names.includes('display')) assert.equal(nativeValueAllocations,3,'remaining native DISPLAY glyph values invert to their original allocations');
+if (!selected.length) assert.equal(nativeRngCallers,526);
+console.log(JSON.stringify({passed:true,nativeRngCallers,nativeValueAllocations,ports:names.length,functions,invertedFieldOperations:operations,invertedCellOperations:cellOperations,sourcePolicyAstEqual:true}));

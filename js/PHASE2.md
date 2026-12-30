@@ -6,7 +6,7 @@ JavaScript over a simulated C heap. Most files therefore come in families, and
 only some members of a family run in Phase II. Read section 1 first. It tells
 you which copy of a function is the live one.
 
-The four Phase II features:
+The four Phase II features and their session adapter:
 
 | Feature | Start reading at | Section |
 |---|---|---|
@@ -27,7 +27,7 @@ The four Phase II features:
 | `js/nethack/extension-*.js`, `js/nethack/extensions.js`, `js/nethack/map-descriptions.js` | Extension host | New. |
 | `js/nethack/command-checkpoint.js` | Native snapshot taken at a command boundary, used by undo | New. |
 | `js/nethack/native/*.js` | Readable generated JavaScript for C modules. Each file holds a `createNativeX(C)` factory whose functions keep the C names. | **Live code for the C modules in section 6.1, first table.** Most upstream fixes for those modules are here. |
-| `js/nethack/native/address/*.js` | Generated "address kernels" for cmd, detect, display, dothrow, dungeon, invent, mkobj, pickup, shk, sp_lev (plus small edits to mklev, mkmaze, muse, pray). Struct fields are numbered accessors such as `R125(obj)` and `W7(addr, v)`. | Runtime form of `js/ported/<same name>.js`. **Read the `js/ported` file instead.** It is the generator's input and carries the same fix with field names. |
+| `js/nethack/native/address/*.js` | Generated address kernels. Phase II field calls like `read_obj_where(obj)` use named aliases of numbered field slots. | Runtime form of `js/ported/<same name>.js`. Read the ported source for the C names, except for the hand-optimized display loops (section 6.1). |
 | `js/ported/*.js` | Phase I translation, one file per C source file | Live for modules not listed in section 6.1, first table. For the modules in that table the file is unchanged since Phase I and **lacks the Phase II fixes**. The functions changed in Phase II run from the native copy. |
 | `js/nethack/bindings/*.js` | Per-module C environments: field layouts, macros such as `Is_box`, glue between a module and the heap | Small hooks for extension types, such as `services.extensionBox`, and new helpers such as `copyWornObject`. |
 | `js/nethack/*.js` (other) | Environment adapters that connect a module to the C runtime, such as `options.js`, `commands.js`, `turn-loop.js`, `terminal-input.js` | Phase II hooks: the `undo` option, history commands, extension dispatch. |
@@ -81,7 +81,13 @@ createSession(config, {storage})            importLivesnap(record, config, {stor
   calls `serializeLivesnap` (section 4). Exports are cached per history point
   (`livesnapCache`, about 12 MiB).
 - `close()` writes the virtual files to `storage` under
-  `vfs:/teleport-standalone-state.json` and frees every runtime.
+  `vfs:/teleport-standalone-state.json` and releases the game's runtimes.
+  The adapter limits V8's young generation growth and map retention.
+  `collectGarbage` requests a major collection above 280 MiB RSS on close or
+  runtime replacement. It requests a last-resort collection above 560 MiB.
+- `rng_log_enabled` in `js/nethack/native/rng.js` skips source-site logging
+  when `observeDraw` is installed. The observer still receives the draw:
+  `rn2` passes the numeric argument directly instead of formatting a buffer.
 
 ---
 
@@ -155,6 +161,12 @@ game is rewound lazily, when the next move or an export needs it.
   PRNG state (`copyRngState`), open file positions, Lua state, tty message
   history, wish history and the extension module's state
   (`env.extensions.captureCommand`).
+- `captureLuaStates` connects that checkpoint to `captureStates` in
+  `js/lua/abi.js`. It records every open Lua state, including the quest
+  pager (`questLua`). `prepareChange` and `keepContents` copy the state
+  before its first mutation, sharing unchanged objects. Moving either way
+  restores the set of open states and their contents. An unfinished Lua
+  collection can still invalidate a checkpoint.
 - `restoreRuntime()` runs before the next move or an uncached export. It
   takes the newest checkpoint at or before the target (`nearest`) and calls
   `rewindCommand`. If none fits, `restart()` launches a fresh game, or
@@ -230,6 +242,24 @@ level.
 - Import starts a fresh undo history at the restored boundary
   (`openSession` is called with the checkpoint).
 
+Four details that matter when continuing a game:
+
+- `farlookSymbol` in `js/nethack/livesnap-presentation.js` preserves the
+  single native symbol byte before the eight spaces in farlook messages.
+  The rest of the text uses UTF-8.
+- Without presentation data, `initializeRuntime` keeps the launch color
+  and status-line settings. In `js/nethack/livesnap-symbol-options.js`,
+  `desiredOverrides` distinguishes absent symbol arrays (keep the launch
+  overrides) from explicit empty arrays (clear them).
+- `recallsTravel` and `alignmentCache` in `js/nethack/livesnap-context.js`
+  and `hasLineOfSight` in `js/nethack/livesnap-export.js` cover the travel
+  cursor prompt, the suspended game's special-level cache during the tutorial,
+  and line of sight while engulfed. Private presentation extensions carry
+  these states; other engines' saves can omit them.
+- `link` and `importObjectIdentity` in `js/nethack/livesnap-entities.js`
+  reject repeated IDs within a linked list and unsupported loss reasons.
+  Validation does not prove every cross-record invariant.
+
 ### 4.3 Which file owns which FIELDS.md section
 
 | FIELDS.md section | File | Functions |
@@ -278,7 +308,21 @@ Spec: `phase2/extensions/API.md`. Module example:
 | Module state in NetHack save files, kept stashes | `js/nethack/extension-save.js`, `js/nethack/extension-stash.js` | `attachExtensionSave`, `captureStashes` |
 | Record callbacks and their effects for undo and replay | `js/nethack/extension-callback-history.js`, adapter `attachExtensions` | `createCallbackHistory`, `canReplayEffect` |
 
-### 5.1 Event dispatch
+### 5.1 Ownership and remembered map objects
+
+- `installExtensions` checks the namespace on a `content` export and
+  records declarations per module. `owns(id, group, key)` checks which
+  module declared a type, not just which namespace it used. Monster
+  operations and box locks use that check. `createObject` and inventory
+  lookups can resolve registered object IDs across modules.
+- `js/ported/pager.js` can match a remembered glyph to a module object
+  still atop the floor pile without requiring current visibility. This
+  avoids creating a temporary prototype object and spending an RNG draw.
+- In `js/nethack/extension-game.js` an empty Mirror Box source uses the
+  target's underlying glyph. If the swallowed view has blanked that target,
+  the saved backing glyph is blanked too, rather than repainting terrain.
+
+### 5.2 Event dispatch
 
 `installExtensions` keeps listeners in `hooks`. `extensionGame` returns
 `dispatch(event, payload)`, which calls the listeners in module order.
@@ -309,7 +353,10 @@ Where the engine raises each event:
 
 An asynchronous listener suspends the C command. The adapter's
 `ExtensionWait` and `suspend` throw out of the engine, await the promise,
-then replay the command with the recorded answers (`journal`).
+then replay the command with the recorded answers (`journal`). For a
+resumable `cmd_before`, `rhack` in `js/ported/cmd.js` takes `resumedKey`
+and `resumedBefore` and passes `skipBeforeHooks` to `can_do_extcmd` so
+neither the Lua hook nor the module listener runs twice.
 
 ---
 
@@ -337,7 +384,10 @@ Modules with a generated address kernel. Read `js/ported/<name>.js`, the
 readable source of `js/nethack/native/address/<name>.js`:
 
 `cmd.c`, `detect.c`, `display.c`, `dothrow.c`, `dungeon.c`, `invent.c`,
-`mkobj.c`, `pickup.c`, `shk.c`, `sp_lev.c`.
+`mkobj.c`, `pickup.c`, `shk.c`, `sp_lev.c`. For display's `reglyph_darkroom`
+and `reset_glyphmap`, read the running loops in `js/nethack/native/address/display.js`;
+the ported source does not include the loop optimizations. Four more kernels
+(`mklev`, `mkmaze`, `muse`, `pray`) coexist with ordinary ported exports.
 
 All other C files (`zap.c`, `lock.c`, `pager.c`, `options.c`, `priest.c`,
 `dbridge.c`, `steal.c`, `polyself.c`, `insight.c`, `potion.c`, `mkroom.c`,
@@ -346,7 +396,14 @@ All other C files (`zap.c`, `lock.c`, `pager.c`, `options.c`, `priest.c`,
 
 Lua and text data (`nhcore.lua`, `themerms.lua`, level files):
 `js/nethack/game-asset-updates.json` stores `{at, old, new}` line edits
-applied when the file is loaded.
+applied when the file is loaded. The loader keeps the prepared first-line
+revision comment in Lua assets rather than replacing it. `get_lua_version`
+reports the reference header version (5.5.1); that string does not imply
+that `js/lua/` implements the entire Lua 5.5 runtime.
+
+Pet names in the game log: `has_mgivenname` in `js/nethack/bindings/mon.js`
+and `js/nethack/native/mon-state.js` returns 0 or 1, not a name pointer.
+A nonzero pointer whose low byte is zero must still count as a name.
 
 ### 6.2 Recording-build differences (`phase2/BUGFIXES.md`)
 
@@ -354,7 +411,8 @@ applied when the file is loaded.
 |---|---|
 | `#undo` and `#redo` rows (`IFBURIED \| GENERALCMD`, no key, not autocompleted) | `js/ported/cmd.js` (`extcmdlist` rows "take back the last move", "take back an undo"), `addBuyUndoRedoCommands` in `js/nethack/bindings/cmd.js` |
 | Boolean option `undo` in the full options menu | `js/ported/options-data.js`, `js/nethack/options.js` (section 3.3) |
-| `perm_invent` and `perminv_mode` settable in the tty menu | `js/ported/options.js` (`optfn_perminv_mode`, `InvOptNone`) |
+| No development-build shopkeeper readiness message during level creation | `shop_keeper` in `js/ported/shk.js` omits the readiness check, not the invalid-resident diagnostic |
+| `perm_invent` and `perminv_mode` settable in the tty menu (no persistent window drawn) | `js/ported/options.js` (`optfn_perminv_mode`, `InvOptNone`) |
 | `statuslines:3` clears a shrinking right-aligned condition | `js/nethack/native/wintty.js` (`check_fields`, `update_right`) |
 | Version 5.0.1-0 Work-in-progress, port name `Teleport`, build date `May  2 2026 12:00:00` | `js/nethack/runtime-info-abi.json` (`PATCHLEVEL`, `NH_DEVEL_STATUS`, `PORT_ID`, `BUILD_DATE_TIME`), `js/ported/mdlib.js` (version string) |
 | `#version` names enabled modules (`Extensions: Quendor 5`); saves from 5.0.0 on are accepted | `js/nethack/native/version.js` (`extensionVersion`, `VERSION_COMPATIBILITY`) |
@@ -384,25 +442,25 @@ applied when the file is loaded.
 | 20 | `#wizborn` totals line | `js/ported/insight.js` | `doborn`: `putstr(datawin, 0, buf)` |
 | 21 | Glib status update | `js/ported/potion.js` | `make_glib`: `(!!C.Glib) ^ (!!xtime)` |
 | 22 | Subroom numbers on restore | `js/ported/mkroom.js` | `rest_room`: `MAXNROFROOMS + 1` |
-| 23 | `alter_cost()` infinite loop | `js/ported/shk.js` | `alter_cost`: `next_shkp(shkp.nmon)` |
+| 23 | `alter_cost()` infinite loop | `js/ported/shk.js` | `alter_cost`: `next_shkp(read_monst_nmon(shkp), 1)` in the kernel |
 | 24 | Crysknife reverts on level load | `js/ported/mkobj.js` | `place_object`: `if (!restoringLevel()) obj_no_longer_held` |
 | 25 | Engraving truncation cuts a glyph | `js/ported/pager.js` | `look_engrs` |
 | 26 | `perminv_mode:none` | `js/ported/options.js` | `optfn_perminv_mode`: `InvOptNone` |
 | 27 | `statuslines:3` field collisions | `js/nethack/native/wintty.js` | `check_fields`, `update_right` |
-| 28 | `gem_learned` past a used-up item | `js/ported/shk.js` | `gem_learned` |
+| 28 | `gem_learned` past a used-up item | `js/ported/shk.js` | `gem_learned`: advance the bill pointer in the loop update, even on `continue` |
 | 29 | Key-binding menu report | `js/ported/cmd.js` | `handler_rebind_keys_add`: `prevbind`, `prevcmd` |
-| 30 | Restore list order (stairs, traps, engravings) | `js/ported/restore.js` | reversed stairs, traps appended at the tail |
+| 30 | Restore list order (stairs, traps, engravings, zones) | `js/ported/restore.js`, `js/nethack/native/engrave.js`, `js/ported/dungeon.js` | reversed stairs; traps, engravings and exclusion zones appended at the tail (`load_exclusions`) |
 | 31 | Lua callbacks run in name order | `js/nethack/game-asset-updates.json` | `nhcore.lua` edit: `table.sort` |
 | 32 | `BIND=<del>` | `js/ported/options.js` | `txt2key`: `"<del>"` |
 | 33 | Mimic disguise saved | `js/ported/save.js` and `js/nethack/save-lifecycle.js`; `js/ported/restore.js` and `js/nethack/restore-lifecycle.js` | `packDisguise`, `restoreDisguise` |
 | 34 | `block_door` checks the right room | `js/ported/shk.js` | `block_door`, `block_entry`: `roomno < ROOMOFFSET` |
-| 35 | Water vault chest unlocked | `js/nethack/game-asset-updates.json` | `themerms.lua` edit |
+| 35 | Water vault chest unlocked when the escape item is glass | `js/nethack/game-asset-updates.json` | `themerms.lua` edit |
 | 36 | Hidden monsters stay hidden on restore | `js/ported/restore.js` | `getlev`: `find_lev_obj()` before the `hideunder` loop |
 | 37 | Duplicate option alias | `js/ported/options.js` | `parseoptions` resets `using_alias` after the comma split, before parsing each option |
-| 38 | Lua selection clear and clone | `js/nethack/native/selvar.js` | full-map `copyWithin` |
+| 38 | Lua selection clear and clone | `js/nethack/native/selvar.js`, `js/ported/nhlsel.js` | `selection_clone`: full-map `copyWithin`, not a string copy; Lua uses `copySelectionMap` |
 | 39 | Tutorial `mention_decor` | `js/ported/allmain.js` | `heedTutorialDecor` |
-| 40 | Message after an empty history | `js/nethack/native/topl.js` | `maxcol < 0` branch |
-| 41 | Lua boolean strings | `js/ported/nhlua.js` | `get_table_boolean`: `"true"`, `"yes"` |
+| 40 | Message after a no-history message | `js/nethack/native/topl.js` | `maxcol < 0` branch |
+| 41 | Lua boolean strings | `js/ported/nhlua.js`, `js/nethack/native/nhlua.js` | `get_table_boolean`: `"true"`, `"yes"` |
 | 42 | `des.map` short rows padded | `js/ported/sp_lev.js` | `mapfrag_fromstr` |
 | 43 | `#loot` after `#force` | `js/ported/lock.js` | `doforce`: `xlock.door = 0` |
 | 44 | Offer the selected item | `js/ported/iactions.js` | `cmdq_add_ec(CQ_CANNED, do_reqmenu)` |
@@ -422,12 +480,36 @@ applied when the file is loaded.
   function, for the PRNG log.
 - `C.samePtr(a, b)` compares two C pointers.
   `C.field(record, "struct", "member")` reads a struct member by name.
-- In `js/nethack/native/address/*.js`, `R<n>(p)`, `W<n>(p, v)` and `A<n>(p)`
-  read, write and address field number `n`. Use the `js/ported` source
-  instead.
+- `member(obj, "obj.where").value` in `js/ported/shk.js` becomes
+  `read_obj_where(obj)` in `js/nethack/native/address/shk.js`. Similarly,
+  `write_obj_in_use` sets a flag in pickup and `addr_mapseen_lev` takes a
+  field address in dungeon. Each is a local alias of an existing `R<n>`,
+  `W<n>` or `A<n>` function. The slot number is local to one module.
+  `scripts/generate-native-address.mjs` resolves the name against the
+  module's schema. `scripts/test-native-address-source.mjs` reverses that
+  translation and compares syntax trees. Older `C.field` calls still use
+  numbered slots. `RC<n>` and `WC<n>` access scalar cells, not fields.
 - Optional calls such as `C.nativeState?.extensionObjectType?.(otyp)` or
   `services.extensionBox?.(otyp)` are the extension host's hooks into stock
   code. They are absent, and do nothing, when no module is installed.
+
+### Reading TRAP's separate field table
+
+`js/nethack/native/trap.js` has its own lowering, not the address generator.
+Look up the corresponding `C.nativeField` declarations at the top, or read
+`js/ported/trap.js` for the member names. Do not regenerate over the running
+file: `scripts/generate-native-trap.mjs` does not yet handle its helper import
+or preserve the current slot order.
+
+| Live code | What the slots mean |
+|---|---|
+| `maketrap` | `A105` clears the four bytes at `F56(ttmp)`, the trap's `vl` union. |
+| `m_harmless_trap` | `R42` reads a level's dungeon number. `R151` reads the Sokoban dungeon number. |
+| `trapeffect_magic_trap` | `R54`, `R55` read the trap coordinates; `R12`, `R13` read the hero coordinates. Reacquire the trap only if they still match. |
+| `trapeffect_landmine` | `R79` tests the hero's mount; `R146` reads the level object list. Search that list by the saved saddle ID, not a potentially stale pointer. |
+| `fire_damage`, `water_damage` | `R1` reads the object type; 476 is the statue type. `R191` tests the cursed flag. |
+| `knownSafeBox` | `R213` reads trap knowledge, `W213` writes it and `R112` tests whether the box is actually trapped. |
+| `lava_effects` | `R194` reads the object ID. `protectedIds` keeps up to four IDs, so inventory destruction need not dereference the original items. |
 
 ---
 
