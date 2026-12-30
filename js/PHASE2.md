@@ -11,7 +11,7 @@ The four Phase II features and their session adapter:
 | Feature | Start reading at | Section |
 |---|---|---|
 | Judge adapter: `createSession`, `importLivesnap`, `step`, `exportLivesnap`, `close` | `phase2-adapter.mjs` | 2 |
-| Undo and redo (`^Z`, `#undo N`, `#redo N`, option `undo`) | `phase2-adapter.mjs` (`restore`, `restoreRuntime`, `onHistoryCommand`), `js/nethack/command-checkpoint.js` (`captureCommand`) | 3 |
+| Undo and redo (`^Z`, `#undo N`, `#redo N`, option `undo`) | `js/nethack/undo-history.js` (`UndoHistory`), `phase2-adapter.mjs` (`restore`, `restoreRuntime`, `onHistoryCommand`), `js/nethack/command-checkpoint.js` (`captureCommand`) | 3 |
 | Livesnap portable saves | `js/nethack/livesnap-export.js` (`serializeLivesnap`), `js/nethack/livesnap-import.js` (`validateLivesnap`, `restoreLivesnap`) | 4 |
 | JavaScript extension host (Quendor) | `js/nethack/extensions.js` (`createExtensionCatalogue`), `js/nethack/extension-state.js` (`installExtensions`), `js/nethack/extension-game.js` (`extensionGame`) | 5 |
 | Updated NetHack C (upstream commits and the 45 curated fixes) | the live file of the C module, from the table in section 6.1 | 6 |
@@ -22,7 +22,9 @@ The four Phase II features and their session adapter:
 
 | Path | What it holds | Phase II role |
 |---|---|---|
-| `phase2-adapter.mjs` | Session object, observation, undo history, export cache | New. The judge's entry point. |
+| `phase2-adapter.mjs` | Session object, observation and replay | New. The judge's entry point. |
+| `js/nethack/undo-history.js`, `js/nethack/undo-files.js` | History points, export cache and file changes | New. See section 3. |
+| `js/nethack/prompt-queue.js`, `js/nethack/extension-journal.js` | Predicted prompt answers and recorded module calls | New. Keep input and callbacks in sync on replay. |
 | `js/nethack/livesnap-*.js` | Livesnap export and import, one file per area of `phase2/state/FIELDS.md` | New. |
 | `js/nethack/extension-*.js`, `js/nethack/extensions.js`, `js/nethack/map-descriptions.js` | Extension host | New. |
 | `js/nethack/command-checkpoint.js` | Native snapshot taken at a command boundary, used by undo | New. |
@@ -62,24 +64,25 @@ createSession(config, {storage})            importLivesnap(record, config, {stor
   program with a virtual filesystem and the pinned recording profile
   (`js/recording-profile.js`, `phase2RecordingProfile`).
 - NetHack runs synchronously until it asks for a key. The adapter's
-  `readKey(isCommand)` hook supplies the next key from `keys`. When no key
-  is left it throws `waiting`. That unwinds the C stack and the session
+  `readKey(isCommand)` hook reads `inputTape` at `readCursor`. When no
+  key is left it throws `waiting`. That unwinds the C stack and the session
   reports the observation. `isCommand` is true for the first key of a
   command, read by `parse()` in `cmd.c` through `commandInput.read`
   (`js/nethack/program.js`). That gives `phase: 'command'`. Any other read
   gives `'prompt'`.
 - `step(key)` appends the key and calls `advance()` again
-  (`stepFromBoundary`). If an earlier read predicted the key, for example a
-  `--More--` dismissal, `answerQueuedPrompt` consumes it instead.
+  (`stepFromBoundary`). `previewInput` uses `PromptQueue` to predict answers
+  to `--More--`, menus and disclosure questions. If the key matches a queued
+  answer, `answerQueuedPrompt` consumes it instead.
 - `observe()` builds `{phase, turn, screen, rng, animationFrames}`.
   `screen` comes from the shadow terminal frame (`decodeFrame` in
   `js/phase2-observation.js`). `rng` is the list `env.rngCalls`. The PRNG
-  observer in `openSession` fills it with canonical strings such as
+  observer in `connectGame` fills it with canonical strings such as
   `rn2(10)=4`. Display-only draws are not added.
 - `exportLivesnap()` works only at `phase === 'command'`. It brings the live
   game to the selected history point, then calls `exportCache.capture`, which
   calls `serializeLivesnap` (section 4). Exports are cached per history point
-  (`livesnapCache`, about 12 MiB).
+  (`livesnapCache` in `undo-history.js`, about 12 MiB).
 - `close()` writes the virtual files to `storage` under
   `vfs:/teleport-standalone-state.json` and releases the game's runtimes.
   The adapter limits V8's young generation growth and map retention.
@@ -98,17 +101,18 @@ game is rewound lazily, when the next move or an export needs it.
 
 ### 3.1 History
 
-- `history` (in `openSession`) is an array of command boundaries. Each entry
-  holds `end` (offset into the input `timeline`), `turn`, `frame` (screen),
+- `UndoHistory` stores command boundaries in `history.points`. Each point
+  holds `end` (offset into `history.committedInput`), `turn`, `frame` (screen),
   `rng` (PRNG call count), `files` (virtual files), `rc` and `options` (the
   options file revision), `numberPad` and `undoKey`.
-- `commitCommandBoundary` appends one entry each time the game reaches
+- `commitCommandBoundary` calls `history.commit` when the game reaches
   `parse()` after a move, free moves such as `i` or `^R` included. It keeps
-  `limit + 1` entries, so `limit` moves can be undone. `limit` is
-  `config.historyLimit ?? 100` and is checked to be an integer in 1..250.
-- `position` is the selected entry. `restore(delta)` moves it, clamped to
-  the retained range, and returns that entry's saved screen with `rng: []`
-  and no animation frames.
+  up to `history.limit + 1` boundaries. `UndoHistory` validates the
+  limit (integer in 1..250); the adapter defaults to 100 moves.
+- `history.position` selects a point. `restore(delta)` uses `history.move`
+  to stay in the retained range and returns that point's saved screen with
+  `rng: []` and no animation frames. `rememberEditor` caches the frames of
+  a typed history command on the point where it was entered.
 
 ### 3.2 Controls
 
@@ -140,16 +144,14 @@ game is rewound lazily, when the next move or an export needs it.
 
 ### 3.4 New moves after an undo, and the undo conduct
 
-- A key typed while `position` is not the newest entry starts a branch:
-  `stepFromBoundary` sets `branchStart` to the boundary's input offset.
-- `readKey` increments `u.uconduct.reserved1` when the game reads the first
-  key of the branch. Replays of an already committed branch increment it
-  again at the offsets in `conductMarks`, so a replay rebuilds the same
-  count.
-- When the branch reaches the next command boundary, `commitCommandBoundary`
-  pops the redo tail (`forgetPoint`) and records the branch in
-  `conductMarks`. A redo before that point (`restore(+N)`) plays the undone
-  moves forward again.
+- A key typed before the newest history point starts a potential branch:
+  `stepFromBoundary` sets `history.branchStart` to the point's input offset.
+- `readKey` asks `history.startsBranch` when to increment
+  `u.uconduct.reserved1`. The first key of a new branch and the offsets in
+  `history.conductMarks` on replay therefore count the same way.
+- At the next command boundary `commitCommandBoundary` calls `history.commit`
+  to drop the redo tail and record the branch. A redo before that point
+  (`restore(+N)`) plays the undone moves forward again.
 
 ### 3.5 Rewinding the native game
 
@@ -168,21 +170,24 @@ game is rewound lazily, when the next move or an export needs it.
   skips frozen prototypes and allocation records and reuses unchanged copies.
   Restoring reinstates the open states and their contents. A collection in
   progress or a reachable weak collection can prevent a checkpoint.
-- `restoreRuntime()` runs before the next move or an uncached export. It
-  takes the newest checkpoint at or before the target (`nearest`) and calls
-  `rewindCommand`. If none fits, `restart()` launches a fresh game, or
+- `restoreRuntime()` runs before the next move or an uncached export.
+  `switchRuntime` uses `history.nearest` to compare available checkpoints.
+  `rewindCommand` tries them from the target back toward older points.
+  If none fits, `restart()` launches a fresh game, or
   re-imports the Livesnap record through `enterCheckpoint`, and replays the
-  keys of `timeline` up to the target.
-- A level change writes level files and can make older checkpoints of the
-  same runtime unusable. `retainRuntime` and `spareGame` keep a second
-  runtime for that case. For these native files, `bindLevelArray` in
+  keys of `history.committedInput` up to the target.
+- In `undo-files.js`, `trackUndoFiles` watches changes to level files and
+  the options file. `reinstateOptionsFile` restores the earlier options.
+  Writing a level file can invalidate older checkpoints in the same runtime.
+  `retainRuntime` keeps an `alternateRuntime` for that case.
+  For these native files, `bindLevelArray` in
   `js/nethack/serialization.js` checks the layout and serializer before
   writing each contiguous map or last-seen terrain array in one call.
   This is not the portable Livesnap serializer.
-- Undo and redo across an extension call reuse recorded module answers: the
-  adapter's `journal` and `createCallbackHistory`
-  (`js/nethack/extension-callback-history.js`) replay a callback's effects
-  without calling the module again (`canReplayEffect`).
+- `ExtensionJournal` in `extension-journal.js` tracks module calls in
+  `journal.calls`, their private scope and the saved redo branch. It uses
+  `createCallbackHistory` and `canReplayEffect` in `extension-callback-history.js`
+  to identify which effects can be replayed without repeating a listener.
 
 ---
 
@@ -225,8 +230,9 @@ level.
   from `extension-loader.js`), the ruleset (`NetHack 5.0.0 upstream`) and
   the part references. It throws `TypeError('Invalid Livesnap: …')` before
   any game is allocated. `checkWornMasks` checks the hero's slot references
-  against inventory masks, the ball and chain bits across parts, unknown
-  bits, monster totals and the wielded weapon bit. `equipmentFor` also
+  against inventory masks, unknown bits, monster totals and the wielded
+  weapon bit. Across all parts, only the referenced ball and chain may
+  carry their respective punishment bits. `equipmentFor` also
   rebuilds the suspended hero's slots during tutorial export.
 - `restoreLivesnap(program, saved, record)` calls `installLivesnapCore`,
   which works in this order:
@@ -243,8 +249,9 @@ level.
      `importQueues`.
   7. Vision is recomputed. `writeRng` restores every PRNG stream last.
 
-  It then restores options (`writeOptions`), the command context
-  (`writeContext`) and the presentation: the message history, status line
+  It then restores options (`writeOptions` returns a map from command names
+  to command rows), the command context (`writeContext` uses that map)
+  and the presentation: the message history, status line
   and drawn map (`importPresentation`). This later stage can still reject
   invalid menu color patterns or symbol names, duplicate key bindings
   and unknown or repeated command completions.
@@ -280,12 +287,12 @@ Details that matter when continuing a game:
 | FIELDS.md section | File | Functions |
 |---|---|---|
 | 0, 2 Envelope, manifest, parts | `livesnap-export.js`, `livesnap-import.js` | `serializeLivesnap`, `validateLivesnap` |
-| 3 Common records; enums, ids, RNG, text | `livesnap-state.js`, `livesnap-codec.js` | `enums`, `refId`, `entityLink`, `readRng`, `writeRng`, `encodeNativeText`, `record`, `slots` |
+| 3 Common records; enums, ids, RNG, text | `livesnap-state.js`, `livesnap-codec.js` | `enums`, `refId`, `entityLink`, `readRng`, `writeRng`, `encodeNativeText`, `readText`, `nodes`, `transferId`, `record`, `slots` |
 | 4.4 `RngState` | `livesnap-state.js` | `readRng`, `writeRng` |
 | 4.5 `PlayerIdentity`, 11 Dungeon, knowledge, progress, overlays | `livesnap-world.js` | `transferPlayer`, `transferWorld`, `transferDiscoveries` |
 | 4.6 `GameplayFlags`, options and key bindings | `livesnap-options.js`, `livesnap-menu-options.js`, `livesnap-symbol-options.js`, `livesnap-custom-glyphs.js` | `readOptions`, `writeOptions`, `transferMenuOptions`, `transferSymbolOptions`, `transferCustomGlyphs` |
 | 5 Hero | `livesnap-hero.js` | `transferHero`, `transferSpells` |
-| 6 Monsters, 7 Objects | `livesnap-entities.js` | `readEntities`, `writeEntities`, `typeKey` |
+| 6 Monsters, 7 Objects | `livesnap-entities.js` | `readEntities`, `writeEntities`, `typeKey`, `transferSpecies`, `alignmentFields` |
 | 8 Level document, map, rooms | `livesnap-level.js` | `exportLevel`, `transferMap`, `transferFeatures` |
 | 9.1-9.3 Traps, engravings, stairs; 9.8 cemetery, shop damage | `livesnap-level.js` | `transferFeatures`, `transferCemetery` |
 | 9.4 Light sources, 9.5 Timers, 10.3 Scheduler | `livesnap-queues.js` | `exportQueues`, `importQueues`, `collectTimers` |
@@ -323,7 +330,9 @@ Spec: `phase2/extensions/API.md`. Module example:
 | Map descriptions (`api.des.map_description`, `api.map.setDescription`) | `js/nethack/map-descriptions.js` | `setMapDescription`, `captureMapDescriptions`, `shownLandmark`, `descriptionDrawing` |
 | Farlook symbol, possible meanings and the specific description | `js/ported/pager.js`, `js/nethack/pager-lookup.js` | `do_screen_description`, `lookat`, `writeMapDescription`, `waterbody_name` |
 | Module state in NetHack save files, kept stashes | `js/nethack/extension-save.js`, `js/nethack/extension-stash.js` | `attachExtensionSave`, `captureStashes`, `holdsObjects` |
-| Record callbacks and their effects for undo and replay | `js/nethack/extension-callback-history.js`, `phase2-adapter.mjs` | `createCallbackHistory`, `canReplayEffect`, `attachExtensions` |
+| Connect native events to the session | `phase2-adapter.mjs` | `attachExtensions` |
+| Track module calls, suspension and redo | `js/nethack/extension-journal.js` | `ExtensionJournal`, `claim`, `replayablePrefix`, `waitFor`, `ExtensionWait`, `DeferredCallback` |
+| Record callback inputs and identify replayable effects | `js/nethack/extension-callback-history.js` | `createCallbackHistory`, `canReplayEffect`, `callbackArguments` |
 
 ### 5.1 Ownership and remembered map objects
 
@@ -392,9 +401,9 @@ Where the engine raises each event:
 `extension-callback-history.js` to key recorded calls. Two in-bounds integer
 coordinates use one square index. A synchronous listener that finishes without
 pending effects returns its result immediately; its effects are already live.
-An asynchronous listener suspends the C command. The adapter's
-`ExtensionWait` and `suspend` throw out of the engine, await the promise,
-then replay the command with the recorded answers (`journal`). For a
+An asynchronous listener suspends the C command. `ExtensionWait` unwinds
+the engine so the adapter can await the promise and replay the command
+with the recorded answers (`journal.calls`). For a
 resumable `cmd_before`, `rhack` in `js/ported/cmd.js` takes `resumedKey`
 and `resumedBefore` and passes `skipBeforeHooks` to `can_do_extcmd` so
 neither the Lua hook nor the module listener runs twice.
@@ -425,9 +434,9 @@ Modules with a generated address kernel. Read `js/ported/<name>.js`, the
 readable source of `js/nethack/native/address/<name>.js`:
 
 `cmd.c`, `detect.c`, `display.c`, `dothrow.c`, `dungeon.c`, `invent.c`,
-`mkobj.c`, `pickup.c`, `shk.c`, `sp_lev.c`. For display's `reglyph_darkroom`
-and `reset_glyphmap`, read the running loops in `js/nethack/native/address/display.js`;
-the ported source does not include the loop optimizations. Four more kernels
+`mkobj.c`, `pickup.c`, `shk.c`, `sp_lev.c`. For display, read `reglyph_darkroom`
+and the glyph range table in `reset_glyphmap` in `js/nethack/native/address/display.js`;
+the ported source does not include these optimizations. Four more kernels
 (`mklev`, `mkmaze`, `muse`, `pray`) coexist with ordinary ported exports.
 
 All other C files (`zap.c`, `lock.c`, `pager.c`, `options.c`, `priest.c`,
@@ -531,6 +540,10 @@ A nonzero pointer whose low byte is zero must still count as a name.
   module's schema. `scripts/test-native-address-source.mjs` reverses that
   translation and compares syntax trees. Older `C.field` calls still use
   numbered slots. `RC<n>` and `WC<n>` access scalar cells, not fields.
+- In `js/nethack/native/address-fields.js`, `compileNativeFieldPlans` uses
+  `FAST_ACCESS` to choose a typed-array or pointer accessor for a field on
+  little-endian hosts with a native arena. The plan retains checked reads
+  and writes for addresses that need them.
 - Optional calls such as `C.nativeState?.extensionObjectType?.(otyp)` or
   `services.extensionBox?.(otyp)` are the extension host's hooks into stock
   code. They are absent, and do nothing, when no module is installed.
@@ -560,10 +573,10 @@ or preserve the current slot order.
 | Question | Place |
 |---|---|
 | What `createSession` returns; when `phase` is `command`, `prompt` or `terminal` | adapter `readKey`, `observe`, `sessionHandle` |
-| Which PRNG calls are reported | adapter, `env.state('rnd').observeDraw` in `openSession`; `rngArgument` in `js/nethack/native/rng-output.js` |
-| How many moves undo keeps | adapter `limit`, `commitCommandBoundary` |
+| Which PRNG calls are reported | adapter, `env.state('rnd').observeDraw` in `connectGame`; `rngArgument` in `js/nethack/native/rng-output.js` |
+| How many moves undo keeps | adapter `DEFAULT_HISTORY_MOVES`, `UndoHistory.limit` in `undo-history.js` |
 | What undo restores and how fast | adapter `restore` (saved view), `restoreRuntime` and `captureCommand` (native state) |
-| How a new move after undo clears redo and counts the conduct | adapter `stepFromBoundary` (`branchStart`), `readKey` (`reserved1`), `commitCommandBoundary` |
+| How a new move after undo clears redo and counts the conduct | adapter `stepFromBoundary`, `readKey` (`reserved1`), `UndoHistory.commit` in `undo-history.js` |
 | `^Z` with a count, or `^Z` inside a prompt | adapter `controlUndo` |
 | Parsing `#undo 5` | `js/nethack/terminal-input.js` `submitHistoryLine` |
 | What a Livesnap record contains | `serializeLivesnap` and the table in 4.3 |
