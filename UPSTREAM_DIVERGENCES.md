@@ -1,5 +1,27 @@
 ## Active Phase II profile and validation
 
+### 2026-12-31: Guide sync with the Phase II diff (`wave6b-readability-guide-sync`, not on main)
+
+- Location: `js/PHASE2.md`, `js/nethack/README.md`, `js/ported/README.md`,
+  `scripts/check-phase2-guide.mjs` and one line of
+  `js/nethack/livesnap-entities.js`. Added in this workspace.
+- Change: `js/PHASE2.md` gains a question index (section 0, replacing section
+  8), rewind state (3.6), LiveSnap encodings (4.4), extension `api` methods
+  (5.4), more dispatch symbols (5.3), upstream behaviour changes by topic (6.4)
+  and port defects fixed (6.5); sections 2 and 7 are shorter. The checker also
+  validates the rows of 4.4, 5.4, 6.4 and 6.5. The LiveSnap importer spells the
+  terrain fallout bits `Number(TERRAIN_FALLOUT_MASK)`, imported from
+  `js/ported/monster-terrain.js`, instead of `0x70000000`.
+- Reason: locate the file and symbol for a Phase II change from one read.
+- Behavioural effect: none intended. The mask has the same value.
+- Limitations: the checker confirms that cited files and names exist, not that
+  each row's description is correct. `js/PHASE2.md` grew from 43 KB to 54 KB (about a quarter more to read).
+  The effect on the Diff Readability score has not been measured.
+- Verification: the guide checker (943 references, 45 curated fixes),
+  `test-phase2-spec-audit.mjs`, `test-phase2-extensions.mjs`,
+  `test-phase2-livesnap.mjs`, `test-phase2-rare-actions.mjs` and
+  `phase2/run-example.mjs` pass. Recording equivalence was not rescored.
+
 ### 2026-12-31: Rewind startup prompts instead of relaunching the game (`wave5a-undo-cliff`, not on main)
 
 Workspace JavaScript changes on top of `edc8bb2e`. No change to upstream C, inherited contest patches, build flags, dependencies, game data, schemas, save formats, defaults, terminal handling or frozen files. Screens, turns, animation frames and PRNG logs are meant to stay identical.
@@ -95,7 +117,7 @@ Workspace JavaScript changes on top of `6cb38857`. No change to upstream C, inhe
 - **Fire burns floor items** (`js/ported/zap.js`, `burn_floor_objects`). `cnt += delquan` added a BigInt (C `long`) to a number (C `int`). It threw whenever fire burned a scroll or spellbook on the floor through `zap_over_floor`, whether from a dragon's breath or a cursed scroll of fire. The count is now converted.
 - **Cursed towel** (`use_towel` in `js/ported/apply.js` and `js/nethack/native/apply.js`). `old` held `u.ucreamed` as a number and was then subtracted from a BigInt. It threw in the one case in three that puts gunk on the hero's face. `old` is now a C `long`.
 - **Pet mind flayer** (`js/ported/eat.js`, `eat_brains`). `hungrytime += rnd(60)` had the same fault. `js/nethack/native/eat.js`, the copy that normally runs, already converted it, so this one was never seen to throw.
-- **Death in a gas cloud** (`js/nethack/region-services.js`). `inside_gas_cloud` passed the text `"gas cloud"` to `monkilled`, which reads a C string address. It threw when the hero saw a monster die in a cloud the hero did not make. The text is now stored as a C string first.
+- **Death in a gas cloud** (`js/nethack/region-services.js`). `inside_gas_cloud` passed the text `"gas cloud"` to `monkilled`, which reads a C string address. It threw when the hero saw a monster die in a cloud the hero did not make. The text is now stored as a C string first. (Since replaced: `withTextAddress` in `js/nethack/monster-lifecycle.js` now converts the text of every `monkilled` call.)
 - **Monster drops its weapon after changing form** (`js/nethack/hero-equipment.js`). `possibly_unwield` calls `distant_name(obj, doname)`, but the binding passed no callback. It threw when a werecreature or shapeshifter lost its hands in view. The binding now supplies `doname`.
 - **LiveSnap export of an altar with mask 3** (`js/nethack/livesnap-state.js`, `alignmentMask`). `Align2amask(noncoalignment())` evaluates its argument more than once and each evaluation draws a random alignment, so a quest altar can really hold 3. Export threw `Unknown alignmentMask value 3`. It now writes `"lawful"`, which is how C's `Amask2align` reads 3. **Limitation:** import restores mask 4, so an altar drawn as unaligned before the save is drawn as lawful after it. The wire format has no name for 3.
 - **How they were found.** A wizard-mode fuzzer wished for and used every object as cursed, blessed and uncursed, and met, tamed, ate and became every monster. A type scan of `js/ported` and `js/nethack` for BigInt and number mixed in arithmetic found the towel and mind flayer cases. vtjeng, run as a black box, plays through every session that threw. No claim is made that a judged case contains one of these actions.

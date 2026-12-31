@@ -4,6 +4,7 @@ import {
     COLNO, CORPSTAT_GENDER, CORPSTAT_HISTORIC, I_SPECIAL, M_AP_F_DKNOWN, M_AP_FURNITURE, M_AP_OBJECT, M_AP_TYPMASK, MIGR_LEFTOVERS,
     MIGR_NOBREAK, MON_BUBBLEMOVE, MON_DETACH, MON_LIMBO, MON_MIGRATING, MON_OFFMAP, W_SADDLE
 } from '../const.js';
+import { TERRAIN_FALLOUT_MASK } from '../ported/monster-terrain.js';
 import { readSavedTerrain, writeSavedTerrain } from './livesnap-level.js';
 import { record, choice, coord, bits, store, transferId } from './livesnap-codec.js';
 import {
@@ -747,7 +748,7 @@ export function writeEntities(env, saved, levelPart) {
         if (row.wormState.kind === 'level worm') restoreWorm(env, mon, part.worms[row.wormState.wormId], onMap);
         if (part === levelPart.entities) {
             if (row.placement === 'deleted' && !mon.isgd) globals.iflags.purge_monsters++;
-            globals.gp.pending_terrain_effects |= Number(mon.mstate) & 0x70000000;
+            globals.gp.pending_terrain_effects |= Number(mon.mstate) & Number(TERRAIN_FALLOUT_MASK);
         }
     });
     globals.iflags.purge_monsters = 0;

@@ -62,6 +62,12 @@ for (const section of ['### 4.3 ', '## 5. ']) {
 for (const path of sources.keys())
     if (/^js\/nethack\/(?:livesnap-|extension-|undo-)[\w-]+\.js$/.test(path) && !references.has(path))
         missing.push(`undocumented module ${path}`);
+for (const section of ['### 4.4 ', '### 5.4 ', '### 6.4 ', '### 6.5 ']) {
+    const table = guide.split(section)[1]?.split(/\n(?:##|---)/)[0] ?? '';
+    const rows = [...table.matchAll(/^\| (.+) \| (`js\/[^|]+) \| ([^|]+) \|$/gm)];
+    if (!rows.length) missing.push(`table in ${section}`);
+    for (const [, label, paths, detail] of rows) checkRow(label, paths, detail);
+}
 const fixes = [];
 const table = guide.split('### 6.3 ')[1]?.split('\n---')[0] ?? '';
 for (const row of table.matchAll(/^\| ([\d, ]+) \| [^|]+ \| ([^|]+) \| (.+) \|$/gm)) {
