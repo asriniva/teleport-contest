@@ -31,6 +31,9 @@ v8?.setFlagsFromString('--expose-gc');
 // By default V8 keeps the hidden classes of a finished or relaunched game for two
 // more major collections, and their prototypes keep that whole game reachable.
 v8?.setFlagsFromString('--retain-maps-for-n-gc=0');
+// A game's scopes hold hundreds of properties each. Past this limit V8 turns an object
+// into a hash table, and every use of it becomes a lookup that cannot be inlined.
+v8?.setFlagsFromString('--fast-properties-soft-limit=1020');
 const releaseMemory = v8 && (await import('node:vm')).runInNewContext('globalThis.gc');
 
 function collectGarbage() {
@@ -579,6 +582,8 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         attachExtensions(env);
         enableLevelCapture(env);
         env.lineInputExhausted = waiting;
+        // A session never reads its crash-recovery file.
+        env.services.savestateinlock = () => env.checkpointWithoutFile();
         // A startup prompt cannot be resumed, so unwind to capture each stage before it.
         env.services.startup = {reach(stage) {
             if (stage === this.stage || checkpoint || history.current) return;

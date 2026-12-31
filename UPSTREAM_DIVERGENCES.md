@@ -7,12 +7,25 @@ Fixes a workspace JavaScript defect on top of `c441f518`; the result matches ups
 - **Evidence.** A 1,183-key session with undo that differed from all three reference engines at the kick now matches all three on every screen, random roll and frame. A script compared the bindings' other hand-written macros with the C headers and found no other missing condition; it reads names, not meaning.
 - **Test.** `scripts/test-phase2-rare-actions.mjs` kicks a stone tree on the Ranger quest home, and fails without the fix. The spell message has no test. Linux and the judge's Node are untested.
 
-### 2026-12-31: Retired: sessions skipped the crash-recovery state file (`d1cea0ca`, reverted by `c441f518`)
-No divergence remains. This entry keeps the retired decision and records its new test. No change to upstream C, inherited contest patches, build flags, dependencies, schemas, terminal handling or frozen files.
-- **What it did.** `phase2-adapter.mjs` replaced `savestateinlock` with a no-op, because nothing in a session reads the level 0 lock file. A level change took about a tenth less time.
-- **Why it was reverted.** Writing that file also copies the top line into the next message history slot without advancing it, which `phase2/state/FIELDS.md` 12.2 requires in saves. Without the copy, LiveSnap exports after a level change had a wrong `history.messages` and `oldestAtNextWrite`. In 106 sessions with random undo and redo, exports from 25 differed from both vtjeng and jon-bell. Screens were unaffected, so screen comparisons did not find it. The judged revision `e10dbbaa` predates it.
-- **Test.** `scripts/test-phase2-livesnap-private.mjs` now changes level, exports, and checks both fields. It fails when the no-op is put back.
-- **To try again.** Keep the copy (`remember_topl` while `in_checkpoint` is set), and compare exports as well as screens.
+### 2026-12-31: Browser-safe `node:util` guard in Lua object-graph checkpointing
+
+Workspace JavaScript change to `js/lua/object-graph.js` on top of `0ff77e93`. No change to upstream C, ported game code, inherited contest patches, build flags, dependencies, game data, schemas, defaults, terminal handling, or frozen files.
+
+- **Problem.** `js/lua/object-graph.js` had a static top-level `import { types } from 'node:util'`, the only unguarded Node-only static import in `phase2-adapter.mjs`'s ES-module closure, causing browser module resolution (including the leaderboard Play page) to fail immediately.
+- **Change.** Replaced the static import with `const isProxy = globalThis.process?.versions?.node ? (await import('node:util')).types.isProxy : () => true;`.
+- **Behavioral effect.** Identical in Node (`util.types.isProxy` is still used on every call, zero runtime slowdown). In browsers without `node:util`, `copyObject`/`restoreObject` safely fall back to `Object.getOwnPropertyDescriptor`/`Object.defineProperty` on all objects so `Proxy` traps are still bypassed cleanly.
+- **Verification (macOS, Node 26.15.1).** Verified `scripts/check-phase2-guide.mjs`, `scripts/test-phase2-command-retry.mjs`, `phase2/run-example.mjs`, zero static non-relative imports in `phase2-adapter.mjs`'s static module closure, and zero frozen-file diffs. Untested live in a browser against the hosted Play page until the next deploy.
+
+### 2026-12-31: Faster level changes and turns (`wave5a-undo-cliff`, not on main)
+
+Workspace JavaScript changes to `phase2-adapter.mjs`, `js/nethack/save-lifecycle.js` and `js/nethack/native/mondata.js` on top of `c441f518`. No change to upstream C, ported game code under `js/ported/`, inherited contest patches, build flags, dependencies, game data, schemas, terminal handling or frozen files. No behavior is meant to change.
+
+- **Recovery file.** Sessions again skip NetHack's crash-recovery state file, which nothing in a session can read. The first version (`d1cea0ca`, reverted in `c441f518`) replaced `savestateinlock` with nothing. That lost its side effects, so exported games could have the wrong message history after a level change. `checkpointWithoutFile` now keeps them: the top line moves into message history, the play clock restarts, `gh.havestate` is set and level file 0 is marked as existing.
+- **V8 setting.** `phase2-adapter.mjs` sets `--fast-properties-soft-limit=1020` for the whole process. V8's default of 12 turned most of the game's large scope objects into hash tables. Starting each game takes about 50 ms longer.
+- **Attack lookups.** `attacktype_fordmg` and `dmgtype_fromattack` compare the type bytes of a monster's attacks in place, as `attacktype` already did. They return the same attack record.
+- **Measured** (Apple silicon, Node 26.15.1, four alternating runs each against `c441f518`): the 95th percentile per key falls from 25.6 to 29.1 ms to 20.8 to 23.5 ms on deep30, from 19.9 to 22.2 ms to 16.6 to 17.5 ms on save, and from 9.6 to 10.4 ms to 8.3 to 8.7 ms on counts.
+- **Local verification** (macOS): 41 repository suites pass. Screens, random draws and turns match earlier builds on 170 sessions, and eight Undo workloads give the same observation hashes. `exportLivesnap()` output matches `c441f518` for all 7,937 exports in 152 sessions, taken after play, after undo and after redo; the same comparison flags `d1cea0ca` in 4 of the 5 sessions tried. The Phase I scorer still passes 26 of 44 sessions, as main does.
+- **Limits.** Skipping the file leaves some scratch memory different: the lock file's name, a static date buffer and temporary text, all rewritten before use. Linux and the judge's Node 25.6.0 are untested. A Node version without the setting prints a warning and runs at the old speed.
 
 ### 2026-12-31: Faster choice of a free square (`wave5a-undo-cliff`, not on main)
 
@@ -34,6 +47,19 @@ Workspace JavaScript changes to the native bindings on top of `d1cea0ca`. No cha
 - **Measured** (Apple silicon, Node 26.15.1, two alternating runs each, five rounds): one pass of the wizmix Undo workload takes 626 to 636 ms instead of 738 ms, and its 95th percentile per key falls from 7.5 to 7.7 ms to 6.2 ms. Other workloads change little.
 - **Local verification** (macOS): the same 41 suites as in the entries below pass. Every observation equals `edc8bb2e` on the 46 long sessions (157.5 s in total, one run), 84 generated startup, save and restore sessions and 40 module-menu sessions. Eight Undo workloads (deep30, crowd, base, quendor-create, counts, wizmix, qlong and save) give the same logs as `d1cea0ca`. The Phase I scorer gives the same result for each of its 44 sessions as `edc8bb2e` (26 pass in both).
 - **Limits.** wizmix is still several times slower than other engines on this measure. Linux and the judge's Node are untested.
+
+### 2026-12-31: Sessions skip the crash-recovery state file (`wave5a-undo-cliff`, retired)
+
+**Retired.** This is `d1cea0ca`. `c441f518` reverted it because exported games could have the wrong message history after a level change. The entry above, "Faster level changes and turns", replaces it. The text below describes the retired version, and its checks did not compare exported games. `scripts/test-phase2-livesnap-private.mjs` now checks the exported message history after a level change, and fails with this version.
+
+Workspace JavaScript change on top of `e865f4f1`. No change to upstream C, inherited contest patches, build flags, dependencies, game data, schemas, defaults, terminal handling or frozen files.
+
+- **Problem.** With the `checkpoint` option on (the default), NetHack writes its whole non-level state to the level 0 lock file at the start of a game and on every level change, so that an external `recover` program can rebuild a save after a crash. That was about a tenth of the time of a level change.
+- **Change** (`phase2-adapter.mjs`, `connectGame`). In a session, `savestateinlock` does nothing. The current level is still written to its own level file, as before. Real saves, bones files and LiveSnap exports do not use this function. Games outside a session, including Phase I recordings, still write the file.
+- **Behavioral effect.** The lock file keeps only what `main()` wrote. Nothing in a session reads the rest: lock and level files are never copied to storage (`shouldPersistGameFile`), and no `recover` program exists here. The game's own consistency check of that file ("Level #0 pid doesn't match ours") can no longer trigger from this function. The `checkpoint` option still shows and changes in the options menu, but no longer changes what is written to level 0.
+- **Measured** (Apple silicon, Node 26.15.1): one pass over 29 new levels in the deep30 Undo workload takes 710 to 716 ms instead of 807 to 841 ms (two alternating runs each, five rounds). The 95th percentile per key falls from 25.8 to 26.7 ms to 22.5 ms. The 46 long sessions change little (160.8 s against 162.3 s).
+- **Local verification** (macOS): the same 41 suites as in the entries below pass. Every observation equals `edc8bb2e` on the 46 long sessions, 84 generated startup, save and restore sessions and 40 module-menu sessions. The deep30, crowd, base and quendor-create Undo logs are unchanged.
+- **Limits.** Linux and the judge's Node are untested.
 
 ### 2026-12-31: Save without replaying the game (`wave5a-undo-cliff`, not on main)
 
