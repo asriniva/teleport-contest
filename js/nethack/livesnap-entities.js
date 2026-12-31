@@ -249,9 +249,9 @@ function transferObjectKind(env, obj, row, def, baseType, corpsenm, importing) {
             if (stored >= 0) row.species = typeKey(env, 'monster', stored);
         }
     } else if (row.globby && baseType.startsWith('glob of ')) stored = enumIndex('monster', baseType.slice(8));
-    // Stock gems can start at zero or NON_PM. Both omit the field on the wire.
-    else if (baseType === 'boulder' || baseType === 'loadstone'
-        || (baseType === row.type && def.class === 'gem' && (importing || corpsenm === 0))) stored = 0;
+    else if (baseType === 'boulder' || baseType === 'loadstone') stored = 0;
+    // Gems and rocks have no use for corpsenm: it starts at zero or NON_PM, or is left over from a broken statue.
+    else if (baseType === row.type && def.class === 'gem') stored = importing ? 0 : corpsenm;
     // spe: a debug wish can exceed the kind's range. Out-of-range values keep the default.
     const choice = speChoices[kind], raw = importing ? row.unmodeledState?.spe : obj.spe;
     const defaultSpe = Number(kind === 'candy wrapper');
