@@ -1,5 +1,19 @@
 ## Active Phase II profile and validation
 
+### 2026-12-31: Trees on forest levels (`wave5b-livesnap-161`, not on main)
+Fixes a workspace JavaScript defect on top of `c441f518`; the result matches upstream C. No change to upstream C, `js/ported/`, inherited contest patches, build flags, dependencies, schemas, defaults, terminal handling or frozen files.
+- **Problem.** Levels with the `arboreal` flag, such as the Ranger quest home, store trees as solid stone, and C's `IS_TREE` macro accepts both. The copies in `js/nethack/bindings/dokick.js` and `spell.js` accepted only `TREE`. Kicking a tree there treated it as rock: no fruit, bees or buzzing, and different random rolls from then on. The protection spell would have said "stone" instead of "vegetation" for a hero inside a tree.
+- **Change.** Both copies now also check the level flag. Every other copy already did.
+- **Evidence.** A 1,183-key session with undo that differed from all three reference engines at the kick now matches all three on every screen, random roll and frame. A script compared the bindings' other hand-written macros with the C headers and found no other missing condition; it reads names, not meaning.
+- **Test.** `scripts/test-phase2-rare-actions.mjs` kicks a stone tree on the Ranger quest home, and fails without the fix. The spell message has no test. Linux and the judge's Node are untested.
+
+### 2026-12-31: Retired: sessions skipped the crash-recovery state file (`d1cea0ca`, reverted by `c441f518`)
+No divergence remains. This entry keeps the retired decision and records its new test. No change to upstream C, inherited contest patches, build flags, dependencies, schemas, terminal handling or frozen files.
+- **What it did.** `phase2-adapter.mjs` replaced `savestateinlock` with a no-op, because nothing in a session reads the level 0 lock file. A level change took about a tenth less time.
+- **Why it was reverted.** Writing that file also copies the top line into the next message history slot without advancing it, which `phase2/state/FIELDS.md` 12.2 requires in saves. Without the copy, LiveSnap exports after a level change had a wrong `history.messages` and `oldestAtNextWrite`. In 106 sessions with random undo and redo, exports from 25 differed from both vtjeng and jon-bell. Screens were unaffected, so screen comparisons did not find it. The judged revision `e10dbbaa` predates it.
+- **Test.** `scripts/test-phase2-livesnap-private.mjs` now changes level, exports, and checks both fields. It fails when the no-op is put back.
+- **To try again.** Keep the copy (`remember_topl` while `in_checkpoint` is set), and compare exports as well as screens.
+
 ### 2026-12-31: Faster choice of a free square (`wave5a-undo-cliff`, not on main)
 
 Workspace JavaScript change to `js/nethack/bindings/teleport.js` on top of `7371db59`. No change to upstream C, ported game code (`js/ported/teleport.js`), inherited contest patches, build flags, dependencies, game data, schemas, defaults, terminal handling or frozen files. No behavior is meant to change.
@@ -20,17 +34,6 @@ Workspace JavaScript changes to the native bindings on top of `d1cea0ca`. No cha
 - **Measured** (Apple silicon, Node 26.15.1, two alternating runs each, five rounds): one pass of the wizmix Undo workload takes 626 to 636 ms instead of 738 ms, and its 95th percentile per key falls from 7.5 to 7.7 ms to 6.2 ms. Other workloads change little.
 - **Local verification** (macOS): the same 41 suites as in the entries below pass. Every observation equals `edc8bb2e` on the 46 long sessions (157.5 s in total, one run), 84 generated startup, save and restore sessions and 40 module-menu sessions. Eight Undo workloads (deep30, crowd, base, quendor-create, counts, wizmix, qlong and save) give the same logs as `d1cea0ca`. The Phase I scorer gives the same result for each of its 44 sessions as `edc8bb2e` (26 pass in both).
 - **Limits.** wizmix is still several times slower than other engines on this measure. Linux and the judge's Node are untested.
-
-### 2026-12-31: Sessions skip the crash-recovery state file (`wave5a-undo-cliff`, not on main)
-
-Workspace JavaScript change on top of `e865f4f1`. No change to upstream C, inherited contest patches, build flags, dependencies, game data, schemas, defaults, terminal handling or frozen files.
-
-- **Problem.** With the `checkpoint` option on (the default), NetHack writes its whole non-level state to the level 0 lock file at the start of a game and on every level change, so that an external `recover` program can rebuild a save after a crash. That was about a tenth of the time of a level change.
-- **Change** (`phase2-adapter.mjs`, `connectGame`). In a session, `savestateinlock` does nothing. The current level is still written to its own level file, as before. Real saves, bones files and LiveSnap exports do not use this function. Games outside a session, including Phase I recordings, still write the file.
-- **Behavioral effect.** The lock file keeps only what `main()` wrote. Nothing in a session reads the rest: lock and level files are never copied to storage (`shouldPersistGameFile`), and no `recover` program exists here. The game's own consistency check of that file ("Level #0 pid doesn't match ours") can no longer trigger from this function. The `checkpoint` option still shows and changes in the options menu, but no longer changes what is written to level 0.
-- **Measured** (Apple silicon, Node 26.15.1): one pass over 29 new levels in the deep30 Undo workload takes 710 to 716 ms instead of 807 to 841 ms (two alternating runs each, five rounds). The 95th percentile per key falls from 25.8 to 26.7 ms to 22.5 ms. The 46 long sessions change little (160.8 s against 162.3 s).
-- **Local verification** (macOS): the same 41 suites as in the entries below pass. Every observation equals `edc8bb2e` on the 46 long sessions, 84 generated startup, save and restore sessions and 40 module-menu sessions. The deep30, crowd, base and quendor-create Undo logs are unchanged.
-- **Limits.** Linux and the judge's Node are untested.
 
 ### 2026-12-31: Save without replaying the game (`wave5a-undo-cliff`, not on main)
 

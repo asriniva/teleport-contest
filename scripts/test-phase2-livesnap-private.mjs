@@ -28,3 +28,19 @@ try {
     assert.deepEqual(await copy.exportLivesnap(), saved);
 } finally { await session.close(); await copy?.close(); }
 console.log('Livesnap exports write no port-private extensions outside parts.presentation.');
+
+// Changing level writes a crash-recovery file, which first copies the top line into the message
+// history without advancing it (FIELDS.md 12.2). The screen does not show whether that happened.
+const wizard = {...config, nethackrc: 'OPTIONS=name:Explorer,role:Wizard,race:human,gender:male,align:neutral\n'
+    + 'OPTIONS=playmode:debug,!tutorial\n'};
+const travel = (await createSession(wizard)).session;
+try {
+    let view;
+    for (const key of '\r\r\x164\r') view = await travel.step(key);
+    assert.equal(view.phase, 'command');
+    const {history} = (await travel.exportLivesnap()).game.parts.global;
+    assert.equal(history.messages[0].text, 'You materialize on a different level!');
+    assert.deepEqual(history.messages[0], history.pendingMessage);
+    assert.equal(history.oldestAtNextWrite, true);
+} finally { await travel.close(); }
+console.log('A level change copies the top line into the saved message history.');
