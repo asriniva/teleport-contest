@@ -1,5 +1,16 @@
 ## Active Phase II profile and validation
 
+### 2026-12-31: Sessions skip the crash-recovery state file (`wave5a-undo-cliff`, not on main)
+
+Workspace JavaScript change on top of `e865f4f1`. No change to upstream C, inherited contest patches, build flags, dependencies, game data, schemas, defaults, terminal handling or frozen files.
+
+- **Problem.** With the `checkpoint` option on (the default), NetHack writes its whole non-level state to the level 0 lock file at the start of a game and on every level change, so that an external `recover` program can rebuild a save after a crash. That was about a tenth of the time of a level change.
+- **Change** (`phase2-adapter.mjs`, `connectGame`). In a session, `savestateinlock` does nothing. The current level is still written to its own level file, as before. Real saves, bones files and LiveSnap exports do not use this function. Games outside a session, including Phase I recordings, still write the file.
+- **Behavioral effect.** The lock file keeps only what `main()` wrote. Nothing in a session reads the rest: lock and level files are never copied to storage (`shouldPersistGameFile`), and no `recover` program exists here. The game's own consistency check of that file ("Level #0 pid doesn't match ours") can no longer trigger from this function. The `checkpoint` option still shows and changes in the options menu, but no longer changes what is written to level 0.
+- **Measured** (Apple silicon, Node 26.15.1): one pass over 29 new levels in the deep30 Undo workload takes 710 to 716 ms instead of 807 to 841 ms (two alternating runs each, five rounds). The 95th percentile per key falls from 25.8 to 26.7 ms to 22.5 ms. The 46 long sessions change little (160.8 s against 162.3 s).
+- **Local verification** (macOS): the same 41 suites as in the entries below pass. Every observation equals `edc8bb2e` on the 46 long sessions, 84 generated startup, save and restore sessions and 40 module-menu sessions. The deep30, crowd, base and quendor-create Undo logs are unchanged.
+- **Limits.** Linux and the judge's Node are untested.
+
 ### 2026-12-31: Save without replaying the game (`wave5a-undo-cliff`, not on main)
 
 Workspace JavaScript changes on top of `341ebe83`. No change to upstream C, inherited contest patches, build flags, dependencies, game data, schemas, defaults, terminal handling or frozen files.
