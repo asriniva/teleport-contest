@@ -1,5 +1,12 @@
 ## Active Phase II profile and validation
 
+### 2026-12-31: Reset the glyph name cache when a command is rerun (`wave5b-livesnap-161`, not on main)
+Workspace JavaScript change in `js/nethack/command-checkpoint.js` and `js/nethack/glyphs.js`. No change to upstream C, inherited contest patches, build flags, dependencies, schemas, terminal handling or frozen files.
+- **Change.** Restoring a command start now also empties the glyph name cache. `environment.glyphCache` exposes the cache to the checkpoint.
+- **Reason.** When a menu needs a key, the engine restores the start of the command and runs it again with that key. The restore put C memory back, but the cache is a JavaScript object and kept addresses allocated in the abandoned run. `#wizcustom` fills the cache, shows its menu and then frees the names, so the first key at its menu stopped the session with `Invalid or repeated C memory free`.
+- **Behavioral effect.** `#wizcustom` works. It is a debug-mode command. No other command that waits for a key with the cache filled is known. C empties the cache at the end of each use, so it is empty at every command start.
+- **Verification** (macOS, Node 26.15.1): `scripts/test-phase2-rare-actions.mjs` runs the command twice. 150 sessions of random commands with random options were compared with vtjeng and jon-bell: 19 failed before this change, all in `#wizcustom`. Now all 150 match jon-bell in play. Three differ from vtjeng in the PRNG log only, where jon-bell agrees with ours.
+
 ### 2026-12-31: Import a deleted object that shares its ID with a live one (`wave5b-livesnap-161`, not on main)
 Workspace JavaScript change on top of `84188712`, in `js/nethack/livesnap-entities.js` (`writeEntities`) only. No change to upstream C, inherited contest patches, build flags, dependencies, schemas, terminal handling or frozen files.
 - **Change.** The list of deleted objects (`go.objs_deleted`) is now linked from the restored nodes, not looked up by ID.

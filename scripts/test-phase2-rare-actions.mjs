@@ -37,7 +37,8 @@ const cases = [
         /(killed|destroyed) by the gas cloud!/],
     ['a mind blast that kills a monster in view says so', config(88, 'Knight', 'human', 'lawful'),
         wizard + '3\x07peaceful master mind flayer\r5\x07hostile floating eye\r20s' + '\r'.repeat(12),
-        /locks on to the floating eye\.  The floating eye is killed!/]
+        /locks on to the floating eye\.  The floating eye is killed!/],
+    ['#wizcustom closes its menu', config(77, 'Wizard'), wizard + '#wizcustom\r\r#wizcustom\r\r', /#wizcustom/]
 ];
 for (const [name, options, keys, expected] of cases) {
     const { session } = await createSession(options);
