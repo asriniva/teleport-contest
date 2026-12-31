@@ -1,5 +1,11 @@
 ## Active Phase II profile and validation
 
+### 2026-12-31: Watchmen and the edge of the map (`wave5b-livesnap-161`, not on main)
+Fixes a workspace JavaScript defect on top of `e872b111`; the result matches upstream C. No change to upstream C, `js/ported/`, inherited contest patches, build flags, dependencies, schemas, defaults, terminal handling or frozen files.
+- **Problem.** On Minetown maps whose town is an irregular room, a peaceful watchman checks whether the square the hero faces is in town. With the hero in the last column or top row, that square is outside the map. C reads the neighbouring memory and answers no. The array view in `js/nethack/level-contents.js` threw an exception, which ended the session. A hero polymorphed into a xorn can walk there.
+- **Change.** The `levl` view that `inside_room` uses now computes the address as C does when a coordinate is outside the map. Coordinates inside the map are read as before.
+- **Test.** `scripts/test-phase2-rare-actions.mjs` walks a xorn to the right and top edges of Minetown. Both cases throw without the fix. Linux and the judge's Node are untested.
+
 ### 2026-12-31: Faster menus and text windows (`e7709f68`)
 
 Workspace JavaScript changes to `js/nethack/bindings/insight.js`, `js/nethack/bindings/options.js`, `js/nethack/native/wintty.js` and `js/nethack/window-system.js` on top of `ba3c7179`. No change to upstream C, ported game code under `js/ported/`, inherited contest patches, build flags, dependencies, game data, schemas, defaults or frozen files. No behavior is meant to change.

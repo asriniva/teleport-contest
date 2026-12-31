@@ -40,6 +40,10 @@ const cases = [
         /locks on to the floating eye\.  The floating eye is killed!/],
     ['a forest level stores its trees as stone', config(77, 'Ranger', 'elf', 'chaotic'),
         wizard + '\x16?\r>y\r\r\r\rH\x04h', /Some eucalyptus leaves fall from the tree!/],
+    ["a watchman sees the hero face the map's right edge", config(16, 'Wizard'),
+        wizard + '\x16minetn\r\r\r\r#polyself\rxorn\r\r\r' + '20l\r'.repeat(6), / xorn!/],
+    ["a watchman sees the hero face the map's top edge", config(5, 'Wizard'),
+        wizard + '\x16minetn\r\r\r\r#polyself\rxorn\r\r\r' + '20k\r'.repeat(6), / xorn!/],
     ['#wizcustom closes its menu', config(77, 'Wizard'), wizard + '#wizcustom\r\r#wizcustom\r\r', /#wizcustom/]
 ];
 for (const [name, options, keys, expected] of cases) {
