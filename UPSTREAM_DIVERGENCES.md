@@ -1,5 +1,14 @@
 ## Active Phase II profile and validation
 
+### 2026-12-31: Browser-safe `node:util` guard in Lua object-graph checkpointing
+
+Workspace JavaScript change to `js/lua/object-graph.js` on top of `0ff77e93`. No change to upstream C, ported game code, inherited contest patches, build flags, dependencies, game data, schemas, defaults, terminal handling, or frozen files.
+
+- **Problem.** `js/lua/object-graph.js` had a static top-level `import { types } from 'node:util'`, the only unguarded Node-only static import in `phase2-adapter.mjs`'s ES-module closure, causing browser module resolution (including the leaderboard Play page) to fail immediately.
+- **Change.** Replaced the static import with `const isProxy = globalThis.process?.versions?.node ? (await import('node:util')).types.isProxy : () => true;`.
+- **Behavioral effect.** Identical in Node (`util.types.isProxy` is still used on every call, zero runtime slowdown). In browsers without `node:util`, `copyObject`/`restoreObject` safely fall back to `Object.getOwnPropertyDescriptor`/`Object.defineProperty` on all objects so `Proxy` traps are still bypassed cleanly.
+- **Verification (macOS, Node 26.15.1).** Verified `scripts/check-phase2-guide.mjs`, `scripts/test-phase2-command-retry.mjs`, `phase2/run-example.mjs`, zero static non-relative imports in `phase2-adapter.mjs`'s static module closure, and zero frozen-file diffs. Untested live in a browser against the hosted Play page until the next deploy.
+
 ### 2026-12-31: Faster level changes and turns (`wave5a-undo-cliff`, not on main)
 
 Workspace JavaScript changes to `phase2-adapter.mjs`, `js/nethack/save-lifecycle.js` and `js/nethack/native/mondata.js` on top of `c441f518`. No change to upstream C, ported game code under `js/ported/`, inherited contest patches, build flags, dependencies, game data, schemas, terminal handling or frozen files. No behavior is meant to change.
