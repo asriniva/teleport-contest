@@ -1,5 +1,31 @@
 ## Active Phase II profile and validation
 
+### 2026-12-31: Keep Undo checkpoints through long Quendor games (`wave5a-undo-cliff`, not on main)
+
+Workspace JavaScript changes on top of `f39631e7`. No change to upstream C, inherited contest patches, build flags, dependencies, game data, schemas, save formats, defaults, terminal handling or frozen files. Screens, turns, animation frames and PRNG logs are meant to stay identical.
+
+- **Problem.** Three limits made Undo replay the whole game from launch instead of rewinding a checkpoint. All three need extension modules.
+  - Each `api.des.*` and `api.selection.*` call was turned into Lua source and stored permanently in a 64 KiB buffer for temporary C strings. Four Quendor levels used 59,056 bytes. Once it was full, every new string invalidated the earlier checkpoints.
+  - The record of answers given to module listeners stopped at 4 MiB. A 900-move Quendor game needed 6.45 MiB.
+  - After an Undo that crossed no module call, building a module level replayed from launch, because the adapter only reused the checkpoint when the abandoned moves had called a module or the player was at the newest move.
+- **Level builders** (`js/nethack/extension-build.js`, `js/nethack/lua.js`, `js/lua/abi.js`, `js/lua/lapi.js`). A recorded operation holds a copy of its arguments instead of Lua source. `pushCall` looks up `des[name]` and pushes the arguments, then the existing `lua_pcallk` runs it. Integral numbers become Lua integers, as in the literals; strings are UTF-8; `nil` entries leave the same gaps in a table.
+- **Lua error text changes.** When a module passes invalid arguments, the message no longer has Lua's `[string "des.object(…)"]:1:` prefix. The level or operation name that `callLua` puts in front, and NetHack's own message, stay. No worked example reaches this.
+- **Literal buffer** (`js/c-runtime/memory.js`). 64 KiB → 1 MiB, reserved once per game. Other callers still add to it, so it can still fill.
+- **Listener record** (`js/nethack/extension-callback-history.js`). 4 → 16 MiB. The limit of 524,288 queries in one callback is unchanged and is now its own constant. Lists of query IDs use 32 bits once there are more than 65,536 distinct queries; the old limit kept IDs below 35,000.
+- **Checkpoint reuse** (`phase2-adapter.mjs`, `runExtensionBoundary`). The condition no longer requires the newest move when no redo journal exists. The requirements for a live checkpoint at the same input offset and a fully recorded earlier journal are unchanged.
+- **Measured** (Apple silicon, Node 26.15.1, `--max-old-space-size=768`, one process at a time, other work running on the host; single runs unless noted). Undo workloads with repeated forward play and counted `^Z`:
+
+  | Workload | Total before | Total after | Slowest key before / after | Peak RSS before / after |
+  |---|---|---|---|---|
+  | All ten Quendor levels, 20 rounds | 27.2 s | 17.5 s | 1,424 / 205 ms | 709 / 586 MiB |
+  | Four Quendor levels, 20 rounds | 14.7 s | 10.9 s | 191 / 117 ms | 575 / 557 MiB |
+  | Quendor, 900 moves, 3 rounds (before is with only the builder change) | 25.9 s | 13.4 to 14.4 s (two runs) | 105 / 104 to 119 ms | 729 / 516 to 542 MiB |
+
+  Observation logs equal those of the three black-box adapters on these workloads. Three other contest ports take 4.3 to 7.3 s on the first two, so a gap remains. A base game that creates 30 levels is not faster.
+- **Regression checks.** `scripts/test-phase2-builder.mjs` compares `pushCall` with compiled Lua for non-ASCII and control characters, integers, floats, `nil` gaps, nested tables and odd keys, and covers a callable table and a missing function. It also builds a level from 700 engravings, twice, with Undo and Redo and no relaunch; this fails on `9c5f1993`. `scripts/test-phase2-extensions.mjs` scales its budget fixtures to 16 MiB and checks a scan recorded after 65,536 distinct queries.
+- **Local verification** (macOS). `check-phase2-guide`, `test-native-{linker-dispatch,typed-state,record-views}`, `test-c-runtime-adapter-memory`, every `scripts/test-phase2-*.mjs` suite and `phase2/run-example` pass. No frozen file differs from `9c5f1993`.
+- **Not run or not known.** Six `scripts/test-js-lua-*.mjs` suites (abi, api, bytecode, game, source-memory, utf8-memory) need Lua 5.4.8 source under `.cache`, which this machine does not have; they fail the same way on `9c5f1993`. Linux and the judge's Node are untested. The judge gave one Undo performance workload no credit at `9c5f1993` (60/64). Its 120-second limit is the suspected cause, but neither the workload nor the reason is known, so this may not recover it.
+
 ### 2026-12-31: Limit Ctrl-P replay to its own yes/no question
 
 - **Workspace change** relative to `9c5f1993`, not an inherited contest patch. `js/nethack/terminal-messages.js` records the input offset when `tty_yn_function` starts a predictable question. `phase2-adapter.mjs` withholds its shortcut for rejected answers if Ctrl-P occurred since that offset. `js/nethack/prompt-queue.js` uses the choices captured at the queued read instead of scanning back to the beginning of the entire command on each rejected key.

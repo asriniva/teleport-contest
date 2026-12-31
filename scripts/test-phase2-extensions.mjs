@@ -223,7 +223,7 @@ import { argumentDepth, canReplayEffect, callbackArguments, callbackPlayback, cr
         if (i >= 4498) replay(recorded, squares);
     }
     // Fork before exhaustion, then restore the other branch's budget.
-    const large = Array.from({length:300}, (_,i) => 'x'.repeat(2048) + i);
+    const large = Array.from({length:1200}, (_,i) => 'x'.repeat(2048) + i);
     const future = record(large);
     assert.ok(future.callback);
     history.resumeBudget([entry]);
@@ -235,7 +235,7 @@ import { argumentDepth, canReplayEffect, callbackArguments, callbackPlayback, cr
     replay(future, large);
     // Distinct long event names retain separate samples under the same journal budget.
     let exhausted = false;
-    for (let i = 0; i < 600 && !exhausted; i++)
+    for (let i = 0; i < 2400 && !exhausted; i++)
         exhausted = !record(scan, 'x'.repeat(4096) + i).callback;
     assert.ok(exhausted);
     assert.equal(record(scan).callback, undefined);
@@ -257,7 +257,7 @@ import { argumentDepth, canReplayEffect, callbackArguments, callbackPlayback, cr
         history.end(entry);
         return entry;
     }
-    const first = record(1), second = record(2), payload = 'x'.repeat(1200000), future = record(payload);
+    const first = record(1), second = record(2), payload = 'x'.repeat(4800000), future = record(payload);
     history.resumeBudget([first,second]);
     const fork = record(3);
     assert.equal(first.callback.pool, second.callback.pool);
@@ -281,7 +281,7 @@ import { argumentDepth, canReplayEffect, callbackArguments, callbackPlayback, cr
         return entry;
     }
     const first = record(1600);
-    record(0, 'a'.repeat((4 * 1024 * 1024 - first.callback.bytes - 512) / 2));
+    record(0, 'a'.repeat((16 * 1024 * 1024 - first.callback.bytes - 512) / 2));
     const repeat = record(1600);
     assert.equal(repeat.callback.calls, first.callback.calls);
     replay.start(repeat);
@@ -291,7 +291,7 @@ import { argumentDepth, canReplayEffect, callbackArguments, callbackPlayback, cr
 }
 
 {
-    // Retain twenty separately recorded floor scans in the 4 MiB callback journal.
+    // Retain twenty separately recorded floor scans in the callback journal.
     // Most squares have the same answer. Each query still has a distinct owner and position.
     const history = createCallbackHistory(), playback = callbackPlayback();
     for (let i = 0; i < 20; i++) {
@@ -548,7 +548,7 @@ for (const repeated of [false, true]) {
 }
 
 // One changing square per row cycles through all 79 playable columns.
-// The 4 MiB history used to run out before the last turn.
+// A 4 MiB history used to run out before the last turn.
 {
     const history = createCallbackHistory(), entries = [];
     function scan(turn) {
@@ -570,6 +570,25 @@ for (const repeated of [false, true]) {
             assert.deepEqual(replay.consume('fixture', 'objects_at', String(i)), (i + turn) % 79 ? [] : [1]);
         replay.finish();
     }
+}
+
+// A long game records more than 65,536 distinct calls. Scans after that still find theirs.
+{
+    const history = createCallbackHistory();
+    function scan(first, count) {
+        const entry = {key:'event:end_turn'};
+        history.begin(entry, {});
+        for (let i = 0; i < count; i++) history.note('fixture', 'objects_at', String(first + i), []);
+        history.end(entry);
+        assert.ok(entry.callback, 'lost scan at call ' + first);
+        return entry;
+    }
+    for (let i = 0; i < 70; i++) scan(i * 1000, 1000);
+    const late = scan(70000, 40), replay = callbackPlayback();
+    assert.ok(late.callback.calls[0] > 65535);
+    replay.start(late);
+    for (let i = 0; i < 40; i++) assert.deepEqual(replay.consume('fixture', 'objects_at', String(70000 + i)), []);
+    replay.finish();
 }
 
 // Four listeners query the same squares. Preserve the owner and async result.

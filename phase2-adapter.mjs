@@ -267,8 +267,9 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         }
         // A shared runtime can rewind the pending command on the same
         // native checkpoint after its callback table has been replaced.
-        // At the tip a no-op history command can also leave private module state ahead of the game.
-        const prefix = (scope === redo?.scope || (isNew && !redo && history.current && history.atTip))
+        // A no-op history command, or undoing moves that called no module, leaves
+        // no redo journal but can still leave private module state ahead of the game.
+        const prefix = (scope === redo?.scope || (isNew && !redo && history.current))
             && !scope.dynamicRegistration && latestCheckpoint && activeEnv() === env
             && latestCheckpoint.offset === history.current.end && selection && journal.replayablePrefix(index);
         if (!prefix) {

@@ -183,3 +183,92 @@ await checkBuilderHistory(true);
         await play('#redo\n');assert.deepEqual(await session.exportLivesnap(),end);
     } finally { await session.close(); }
 }
+
+// Direct des.* arguments must reach Lua exactly as their literals would.
+{
+    const {createLuaCState} = await import('../js/lua/lapi.js');
+    const {createLuaBytecodeVM} = await import('../js/lua/bytecode-vm.js');
+    const state = createLuaCState({vmFactory:createLuaBytecodeVM, libraries:true}), run = (source, results = 0) => {
+        const status = state.luaL_loadstring(source) || state.lua_pcall(0, results);
+        assert.equal(status, 0, status ? String(state.lua_tostring(-1)) : undefined);
+    };
+    run(`des = {}; shown = {}
+        local function show(v)
+            if type(v) ~= 'table' then return math.type(v) or type(v), tostring(v) end
+            local out = {}
+            for k, item in pairs(v) do out[#out+1] = table.concat({show(k)}, ':')..'='..table.concat({show(item)}, ':') end
+            table.sort(out)
+            return '#'..#v..'{'..table.concat(out, ',')..'}'
+        end
+        des.probe = function(...)
+            local out = {select('#', ...)}
+            for i = 1, out[1] do out[#out+1] = table.concat({show((select(i, ...)))}, ':') end
+            shown[#shown+1] = table.concat(out, '|')
+        end`);
+    const cases = [
+        [[], ''],
+        [['plain', '"\\\n\t\x7f', 'caf\u00e9 \u2192', 'a\0b'], '"plain","\\"\\\\\\n\\t\\127","caf\\195\\169 \\226\\134\\146","a\\0b"'],
+        [[5, -7, -0, 1.5, 1e21, 2 ** 60], '5,-7,0,1.5,1e+21,1152921504606846976'],
+        [[true, false, null, 3], 'true,false,nil,3'],
+        [[[3, 4], [[1, 2], 'x']], '{3,4},{{1,2},"x"}'],
+        [[[1, null, 3], [1, null]], '{1,nil,3},{1,nil}'],
+        [[{x:1, 'odd key':[2], '7':'text', gone:null}], '{x=1,["odd key"]={2},["7"]="text",gone=nil}']
+    ];
+    for (const [args, source] of cases) {
+        run('des.probe(' + source + ')');
+        state.pushCall('des', 'probe', args);
+        assert.equal(state.lua_pcall(args.length, 0), 0);
+        run('local literal, direct = shown[1], shown[2]; shown = {}; return literal, direct', 2);
+        assert.match(String(state.lua_tostring(-1)), new RegExp('^' + args.length));
+        assert.equal(String(state.lua_tostring(-1)), String(state.lua_tostring(-2)));
+        state.lua_settop(0);
+        assert.equal(state.lua_gettop(), 0);
+    }
+    // A callable table and a missing function behave as they do in a Lua call.
+    run('callable = {}; des.callable = callable; return callable, {__call = function(_, v) got = v end}', 2);
+    state.lua_setmetatable(-2);
+    state.lua_settop(0);
+    state.pushCall('des', 'callable', [9]);
+    assert.equal(state.lua_pcall(1, 0), 0);
+    run('return got', 1);
+    assert.equal(state.lua_tointegerx(-1, {}), 9n);
+    state.lua_settop(0);
+    state.pushCall('des', 'missing', []);
+    assert.notEqual(state.lua_pcall(0, 0), 0);
+    state.lua_settop(0);
+}
+
+// Level operations are not interned, so a long construction history keeps every Undo checkpoint.
+{
+    const probe = structuredClone(config);
+    probe.jsModules[0].files[entry] = `export function install() {}
+        export const levels = {oracle: async api => {
+            await api.des.level_init({style:'solidfill', fg:'.', lit:1});
+            await api.des.stair('up', 3, 3);
+            await api.des.stair('down', 5, 5);
+            for (let i = 0; i < 700; i++)
+                await api.des.engraving({coord:[10 + i % 50, 6 + i % 9], type:'engrave', text:'mark ' + i + '-'.repeat(120)});
+        }};`;
+    const {session, observation} = await createSession(probe);
+    const games = new Set(), resize = ArrayBuffer.prototype.resize;
+    ArrayBuffer.prototype.resize = function(size) { if (!size) games.add(this); return resize.call(this, size); };
+    try {
+        let view = observation;
+        while (view.phase === 'prompt') view = await session.step(' ');
+        const start = view, save = await session.exportLivesnap();
+        const oracle = Object.values(save.game.parts.global.dungeon.specialLevels).find(row => row.key === 'oracle');
+        for (let round = 0; round < 2; round++) {
+            for (const key of '\x16' + oracle.level.slice(6) + '\n') view = await session.step(key);
+            while (view.phase === 'prompt') view = await session.step(' ');
+            view = await session.step('\x1a');
+            assert.deepEqual(view.screen, start.screen);
+            await session.step('\x12');
+            await session.step('\x1a');
+        }
+        assert.equal(games.size, 0, 'building a large level relaunched the game');
+    } finally {
+        ArrayBuffer.prototype.resize = resize;
+        await session.close();
+    }
+}
+console.log('Direct level arguments match Lua literals and large levels keep their Undo checkpoints.');
