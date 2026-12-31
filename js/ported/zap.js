@@ -4694,7 +4694,7 @@ export function burn_floor_objects(x, y, give_feedback, u_caused) /* caller need
                     ((obj).owt = C.uint(C.weight(obj)));
                 }
                     else C.delobj(obj);
-                (cnt = C.int((cnt + delquan)));
+                (cnt = C.int((cnt + Number(delquan))));
                 if (give_feedback) {
                     if (Number(delquan > 1n)) C.pline(C.literal("%ld %s burn."), delquan, buf2, "lp");
                         else C.pline(C.literal("%s burns."), C.An(buf1), "p");
