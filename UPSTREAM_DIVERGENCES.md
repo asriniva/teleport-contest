@@ -1,5 +1,16 @@
 ## Active Phase II profile and validation
 
+### 2026-12-31: Faster level changes and turns (`wave5a-undo-cliff`, not on main)
+
+Workspace JavaScript changes to `phase2-adapter.mjs`, `js/nethack/save-lifecycle.js` and `js/nethack/native/mondata.js` on top of `c441f518`. No change to upstream C, ported game code under `js/ported/`, inherited contest patches, build flags, dependencies, game data, schemas, terminal handling or frozen files. No behavior is meant to change.
+
+- **Recovery file.** Sessions again skip NetHack's crash-recovery state file, which nothing in a session can read. The first version (`d1cea0ca`, reverted in `c441f518`) replaced `savestateinlock` with nothing. That lost its side effects, so exported games could have the wrong message history after a level change. `checkpointWithoutFile` now keeps them: the top line moves into message history, the play clock restarts, `gh.havestate` is set and level file 0 is marked as existing.
+- **V8 setting.** `phase2-adapter.mjs` sets `--fast-properties-soft-limit=1020` for the whole process. V8's default of 12 turned most of the game's large scope objects into hash tables. Starting each game takes about 50 ms longer.
+- **Attack lookups.** `attacktype_fordmg` and `dmgtype_fromattack` compare the type bytes of a monster's attacks in place, as `attacktype` already did. They return the same attack record.
+- **Measured** (Apple silicon, Node 26.15.1, four alternating runs each against `c441f518`): the 95th percentile per key falls from 25.6 to 29.1 ms to 20.8 to 23.5 ms on deep30, from 19.9 to 22.2 ms to 16.6 to 17.5 ms on save, and from 9.6 to 10.4 ms to 8.3 to 8.7 ms on counts.
+- **Local verification** (macOS): 41 repository suites pass. Screens, random draws and turns match earlier builds on 170 sessions, and eight Undo workloads give the same observation hashes. `exportLivesnap()` output matches `c441f518` for all 7,937 exports in 152 sessions, taken after play, after undo and after redo; the same comparison flags `d1cea0ca` in 4 of the 5 sessions tried. The Phase I scorer still passes 26 of 44 sessions, as main does.
+- **Limits.** Skipping the file leaves some scratch memory different: the lock file's name, a static date buffer and temporary text, all rewritten before use. Linux and the judge's Node 25.6.0 are untested. A Node version without the setting prints a warning and runs at the old speed.
+
 ### 2026-12-31: Faster choice of a free square (`wave5a-undo-cliff`, not on main)
 
 Workspace JavaScript change to `js/nethack/bindings/teleport.js` on top of `7371db59`. No change to upstream C, ported game code (`js/ported/teleport.js`), inherited contest patches, build flags, dependencies, game data, schemas, defaults, terminal handling or frozen files. No behavior is meant to change.
@@ -21,7 +32,9 @@ Workspace JavaScript changes to the native bindings on top of `d1cea0ca`. No cha
 - **Local verification** (macOS): the same 41 suites as in the entries below pass. Every observation equals `edc8bb2e` on the 46 long sessions (157.5 s in total, one run), 84 generated startup, save and restore sessions and 40 module-menu sessions. Eight Undo workloads (deep30, crowd, base, quendor-create, counts, wizmix, qlong and save) give the same logs as `d1cea0ca`. The Phase I scorer gives the same result for each of its 44 sessions as `edc8bb2e` (26 pass in both).
 - **Limits.** wizmix is still several times slower than other engines on this measure. Linux and the judge's Node are untested.
 
-### 2026-12-31: Sessions skip the crash-recovery state file (`wave5a-undo-cliff`, not on main)
+### 2026-12-31: Sessions skip the crash-recovery state file (`wave5a-undo-cliff`, retired)
+
+**Retired.** This is `d1cea0ca`. `c441f518` reverted it because exported games could have the wrong message history after a level change. The entry above, "Faster level changes and turns", replaces it. The text below describes the retired version, and its checks did not compare exported games.
 
 Workspace JavaScript change on top of `e865f4f1`. No change to upstream C, inherited contest patches, build flags, dependencies, game data, schemas, defaults, terminal handling or frozen files.
 
