@@ -579,8 +579,6 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         attachExtensions(env);
         enableLevelCapture(env);
         env.lineInputExhausted = waiting;
-        // The recovery lock file is never kept between games, so nothing in a session can read it.
-        env.services.savestateinlock = () => {};
         // A startup prompt cannot be resumed, so unwind to capture each stage before it.
         env.services.startup = {reach(stage) {
             if (stage === this.stage || checkpoint || history.current) return;
