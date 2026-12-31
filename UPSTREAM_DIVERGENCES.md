@@ -1,6 +1,6 @@
 ## Active Phase II profile and validation
 
-### 2026-12-31: Faster menus and text windows (`wave5a-undo-cliff`, not on main)
+### 2026-12-31: Faster menus and text windows (`e7709f68`)
 
 Workspace JavaScript changes to `js/nethack/bindings/insight.js`, `js/nethack/bindings/options.js`, `js/nethack/native/wintty.js` and `js/nethack/window-system.js` on top of `ba3c7179`. No change to upstream C, ported game code under `js/ported/`, inherited contest patches, build flags, dependencies, game data, schemas, defaults or frozen files. No behavior is meant to change.
 
@@ -9,7 +9,7 @@ Workspace JavaScript changes to `js/nethack/bindings/insight.js`, `js/nethack/bi
 - **Cursor column.** `moveCursorColumn` in `native/wintty.js` adds to `ttyDisplay->curx` directly instead of through a general reference object, twice per menu character.
 - **Lookups.** The options menu remembers the address of each static table. `window-system.js` remembers canonical type names.
 - **Measured** (Apple silicon, Node 26.15.1, medians of 25 on one imported save, against `0ff77e93`): opening the character sheet falls from about 7.3 to 1.8 ms and turning its page from 8.4 to 2.6 ms. The vanquished list falls from 2.8 to 1.1 ms, conduct from 2.2 to 1.0, help from 1.3 to 0.7, the command list from 3.4 to 2.1, options from 3.2 to 2.2 and the inventory from 1.7 to 1.3. The discoveries list and `#version` are unchanged.
-- **Local verification** (macOS): 41 repository suites pass. Screens, random draws and turns match `0ff77e93` on 170 sessions, and eight Undo workloads give the same observation hashes. All 7,937 `exportLivesnap()` results in 152 sessions match `c441f518`. Seventeen window commands on 18 imported saves, and an undo and redo workload on 97 imported saves, give the same observations as another contest engine. The Phase I scorer gives main's result for all 44 sessions (26 pass).
+- **Local verification** (macOS): 41 repository suites pass. Screens, random draws and turns match `0ff77e93` on 170 sessions, and eight Undo workloads give the same observation hashes. All 7,937 `exportLivesnap()` results in 152 sessions match `c441f518`. Eighteen commands, most of which open windows, on 18 imported saves, 193 commands on five imported saves, and an undo and redo workload on 97 imported saves, give the same observations as another contest engine. The Phase I scorer gives main's result for all 44 sessions (26 pass).
 - **Limits.** Opening a menu is still several times slower than in other engines, because each key at a prompt runs the command again from its start. Linux and the judge's Node 25.6.0 are untested.
 ### 2026-12-31: Trees on forest levels (`wave5b-livesnap-161`, not on main)
 Fixes a workspace JavaScript defect on top of `c441f518`; the result matches upstream C. No change to upstream C, `js/ported/`, inherited contest patches, build flags, dependencies, schemas, defaults, terminal handling or frozen files.
