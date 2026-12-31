@@ -1,5 +1,13 @@
 ## Active Phase II profile and validation
 
+### 2026-12-31: A blank recalled line is not saved as a message (`wave5b-livesnap-161`, not on main)
+Workspace JavaScript change to `exportPresentation` in `js/nethack/livesnap-presentation.js`, on top of `ee95c4f4`. No change to upstream C, `js/ported/`, inherited contest patches, build flags, dependencies, schemas, defaults, terminal handling or frozen files.
+- **Problem.** Ctrl-P or `#prevmsg` with no line to recall leaves row 0 blank, but the tty still counts it as a shown message. The save then held `currentMessages: [""]` with `requiresAcknowledgement: true`. FIELDS.md section 14 forbids that flag without a message, and the judge validates the whole record, including the presentation part, before comparing it.
+- **Change.** The export writes `currentMessages` and `requiresAcknowledgement` only when the message rows hold text. The three other engines we compared, run only through their adapters, write the same.
+- **Behavioral effect.** Play and screens are unchanged. After a reload the top line is empty instead of blank and pending. The next key clears it in both cases.
+- **Limits.** Whether the judge rejected the old form is unknown.
+- **Tests.** `scripts/test-phase2-livesnap-private.mjs` saves and reloads after such a Ctrl-P. It fails on `ee95c4f4`.
+
 ### 2026-12-31: Death and fire traps no longer replay the game (`wave5b-livesnap-161`, not on main)
 Workspace JavaScript changes to `js/nethack/undo-files.js` and `js/nethack/native/trap-state.js` on top of `4391a5db`. No change to upstream C, `js/ported/`, inherited contest patches, build flags, dependencies, schemas, defaults, terminal handling or frozen files. No behavior is meant to change.
 - **Problem.** A key at a prompt reruns the command from its checkpoint. Two things discarded that checkpoint, so the next prompt replayed the whole game from launch: a death, which writes `logfile`, `xlogfile`, `record` and often bones, and the first fire trap message, which allocated its text buffer. In games of 700 to 970 keys each such prompt took 0.7 to 1.2 s, and longer games paid more.

@@ -44,3 +44,20 @@ try {
     assert.equal(history.oldestAtNextWrite, true);
 } finally { await travel.close(); }
 console.log('A level change copies the top line into the saved message history.');
+
+// The unknown-command message leaves no line to recall, so Ctrl-P then shows a blank one. FIELDS.md 14
+// requires a message wherever requiresAcknowledgement is true.
+const recall = (await createSession(wizard)).session;
+let recalled;
+try {
+    let view;
+    for (const key of '\r\r \x10') view = await recall.step(key);
+    assert.equal(view.phase, 'command');
+    assert.equal(view.screen.cells[0].map(cell => cell.ch).join('').trim(), '');
+    const saved = await recall.exportLivesnap();
+    assert.deepEqual(saved.game.parts.presentation.messageWindow, {});
+    recalled = await importLivesnap(saved);
+    assert.deepEqual(recalled.observation.screen, view.screen);
+    assert.deepEqual(await recalled.session.exportLivesnap(), saved);
+} finally { await recall.close(); await recalled?.session.close(); }
+console.log('Recalling a blank line saves no message.');
