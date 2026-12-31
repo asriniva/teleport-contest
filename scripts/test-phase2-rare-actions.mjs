@@ -34,7 +34,10 @@ const cases = [
         + '\r\r\r\r\r\r\x07tame demilich\r3\x07gnome\r5s\r\rn\r\r\r\r\r\r\r5s\r\r\r\r\r\r\r\r5s\r\r\r\r\r\r'
         + '\r\r\r\r\r\r\r\x17ring \rPgr#polyself\rdemilich\rFb\r\r\r\r\r3s\r\r\r\r\r\r\r\r\rk\r\r\r\r\r\r\r'
         + '\r\r\r\r\r\r\r\rn\r\r\r\r\r\r4\x07newt\rFk\r\r\rn\r\r\r\r\r\r\r\r\r\rn\r\r\rFj\r\r',
-        /(killed|destroyed) by the gas cloud!/]
+        /(killed|destroyed) by the gas cloud!/],
+    ['a mind blast that kills a monster in view says so', config(88, 'Knight', 'human', 'lawful'),
+        wizard + '3\x07peaceful master mind flayer\r5\x07hostile floating eye\r20s' + '\r'.repeat(12),
+        /locks on to the floating eye\.  The floating eye is killed!/]
 ];
 for (const [name, options, keys, expected] of cases) {
     const { session } = await createSession(options);
@@ -63,4 +66,14 @@ try {
     const { parts, manifest } = (await quest.exportLivesnap()).game;
     assert.deepEqual(parts[manifest.currentLevel].map.columns.altarAlignment.filter(Boolean), ['lawful']);
 } finally { await quest.close(); }
-console.log('Rare actions passed: ' + (cases.length + 1));
+
+// Rocks from a broken statue keep its species in obj.corpsenm, which means nothing for a rock.
+const { session: statue } = await createSession(config(77, 'Wizard'));
+try {
+    for (const key of wizard + '\x17statue of a newt\rdn\x17wand of striking\rzo>') await statue.step(key);
+    const { parts, manifest } = (await statue.exportLivesnap()).game;
+    const rocks = Object.values(parts[manifest.currentLevel].entities.objects).filter(o => o.type === 'rock');
+    assert.equal(rocks.length, 1);
+    assert.equal(rocks[0].unmodeledState, undefined);
+} finally { await statue.close(); }
+console.log('Rare actions passed: ' + (cases.length + 2));

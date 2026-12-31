@@ -136,7 +136,6 @@ export function bindRegionServices(environment, local, layout, speciesCount) {
                     .int(a), text(s));
         },
         pline1: s => resolve('pline')(text('%s'), text(s)),
-        monkilled: (mon, cause, how) => resolve('monkilled')(address(mon), text(cause), how),
     });
     for (const name of Object.values(abi.messages)) local[name] = (fmt, a = 0, b = 0) => resolve(name)(text(
         fmt), text(a), text(b));
