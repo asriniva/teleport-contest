@@ -1,5 +1,16 @@
 ## Active Phase II profile and validation
 
+### 2026-12-31: Measure teleport fields once (`wave5a-undo-cliff`, not on main)
+
+Workspace JavaScript change on top of `ece97ed8`, in `js/nethack/teleport.js` only. No change to `js/ported/teleport.js`, upstream C, inherited contest patches, build flags, dependencies, schemas, save formats, defaults, terminal handling or frozen files.
+
+- **Problem.** Placing a monster when the squares near it are taken (`enexto_core`, `collect_coords`, `goodpos`) can visit the whole map. Every field read in this module parsed a C type name and a field path again.
+- **Change.** `measure` works out the offset, type and bitfield of a path once; `locate` and `globalPath` add the current address. Argument and result conversions for calls into other modules are chosen once per function.
+- **Behavioral effect.** None intended. The order of PRNG calls is decided in `js/ported/teleport.js`.
+- **Measured** (Apple silicon, Node 26.15.1, one run before, two after): 100 wizard-mode moves that create groups of gnomes and newts, with four Undo rounds, take 13.0 and 13.1 s instead of 22.6 s. The 95th-percentile key takes 35 ms instead of 55 ms. vtjeng, jon-bell and lockwo take 6, 15 and 16 ms, so crowded levels are still slower here.
+- **Local verification** (macOS). `check-phase2-guide`, `test-native-{linker-dispatch,typed-state,record-views}`, `test-c-runtime-adapter-memory`, every `scripts/test-phase2-*.mjs` suite and `phase2/run-example` pass. 135 new random Undo scripts (about 32,000 keys: base, wizard, number pad, Quendor and both imports) give the same phase, turn, screen, cursor, colors, animation frames and PRNG log as vtjeng and jon-bell at every step; lockwo differs from all of them at two steps. A larger version also rewrote `js/nethack/bindings/teleport.js`. It was dropped because it saved only about 2 s more on the workload above and added 2,468 bytes to the measured diff.
+- **Limits.** `sourceSha256` in `js/nethack/teleport-abi.json` already disagreed with `bindings/teleport.js` before this change, so the checks in `scripts/test-standalone-teleport.mjs` and `scripts/check-standalone-scope.mjs` fail there on main too. The recorded hashes are left alone. Linux and the judge's Node are untested. This is not a known cause of any lost Undo point.
+
 ### 2026-12-31: Keep Undo checkpoints through long Quendor games (`wave5a-undo-cliff`, not on main)
 
 Workspace JavaScript changes on top of `f39631e7`. No change to upstream C, inherited contest patches, build flags, dependencies, game data, schemas, save formats, defaults, terminal handling or frozen files. Screens, turns, animation frames and PRNG logs are meant to stay identical.
