@@ -2,6 +2,7 @@
 // each case has to play past the action, and its save has to resume identically.
 // Debug mode wishes for the item or creates the monster.
 import assert from 'node:assert/strict';
+import { CVFS } from '../js/c-runtime/vfs.js';
 import { createSession, importLivesnap } from '../phase2-adapter.mjs';
 
 const config = (seed, role, race = 'human', align = 'neutral') => ({
@@ -91,4 +92,22 @@ try {
         for (const key of 'ss:') assert.deepEqual(await merged.step(key), await statue.step(key));
     } finally { await merged.close(); }
 } finally { await statue.close(); }
-console.log('Rare actions passed: ' + (cases.length + 2));
+
+// The fire trap's message buffer is allocated at startup, so its --More-- does not replay the game.
+const { session: trapped } = await createSession(config(2, 'Wizard')), change = CVFS.prototype._changed;
+try {
+    for (const key of wizard + '\x16orcus\r\r\r\r\r\x179 scrolls of light\r\x179 potions of booze\r\x17fire trap\r\r\rl') await trapped.step(key);
+    const games = new Set();
+    let seen = '';
+    CVFS.prototype._changed = function (...args) {
+        games.add(this);
+        return change.apply(this, args);
+    };
+    for (const key of 'h\x1b\r') seen += topLines(await trapped.step(key));
+    assert.match(seen, /tower of flame/);
+    assert.equal(games.size, 0, 'a fire trap relaunched the game');
+} finally {
+    CVFS.prototype._changed = change;
+    await trapped.close();
+}
+console.log('Rare actions passed: ' + (cases.length + 3));

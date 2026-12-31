@@ -190,7 +190,8 @@ for(const [layout,key] of [[0,ctrlZ],[-1,'\x19'],[1,ctrlZ]]){
         for (const key of 'xz#') restored(session.step(key), bones);
         assert.equal(games.size, launched, 'rejected bones answers relaunched the game');
         restored(session.step(ctrlZ), bones);
-        assert.equal(play(session, 'n  ').phase, 'terminal');
+        assert.equal(play(session, 'y  ').phase, 'terminal');
+        assert.equal(games.size, launched, 'writing bones or score files relaunched the game');
     } finally {
         CVFS.prototype._changed = change;
         session.close();
@@ -198,8 +199,7 @@ for(const [layout,key] of [[0,ctrlZ],[-1,'\x19'],[1,ctrlZ]]){
 }
 
 // Dying removes the level files. Each disclosure answer still retries the
-// final command from its checkpoint instead of relaunching the game. The
-// score files written afterwards are persistent and end that checkpoint.
+// final command from its checkpoint instead of relaunching the game.
 {
     const change = CVFS.prototype._changed, games = new Set();
     CVFS.prototype._changed = function (...args) {
