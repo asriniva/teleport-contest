@@ -1,5 +1,17 @@
 ## Active Phase II profile and validation
 
+### 2026-12-31: Faster menus and text windows (`wave5a-undo-cliff`, not on main)
+
+Workspace JavaScript changes to `js/nethack/bindings/insight.js`, `js/nethack/bindings/options.js`, `js/nethack/native/wintty.js` and `js/nethack/window-system.js` on top of `ba3c7179`. No change to upstream C, ported game code under `js/ported/`, inherited contest patches, build flags, dependencies, game data, schemas, defaults or frozen files. No behavior is meant to change.
+
+- **Record views.** `bindings/insight.js` defined an accessor for every field of a C record each time game code read one. The accessors are now defined once per record type. Parsed type names are remembered.
+- **One scope per game.** `callInsight` built its whole scope object on every call, including once per comparison while sorting vanquished monsters. It now keeps one per game. The achievement messages are still worked out on each call, because an extension can rename one.
+- **Cursor column.** `moveCursorColumn` in `native/wintty.js` adds to `ttyDisplay->curx` directly instead of through a general reference object, twice per menu character.
+- **Lookups.** The options menu remembers the address of each static table. `window-system.js` remembers canonical type names.
+- **Measured** (Apple silicon, Node 26.15.1, medians of 25 on one imported save, against `0ff77e93`): opening the character sheet falls from about 7.3 to 1.8 ms and turning its page from 8.4 to 2.6 ms. The vanquished list falls from 2.8 to 1.1 ms, conduct from 2.2 to 1.0, help from 1.3 to 0.7, the command list from 3.4 to 2.1, options from 3.2 to 2.2 and the inventory from 1.7 to 1.3. The discoveries list and `#version` are unchanged.
+- **Local verification** (macOS): 41 repository suites pass. Screens, random draws and turns match `0ff77e93` on 170 sessions, and eight Undo workloads give the same observation hashes. All 7,937 `exportLivesnap()` results in 152 sessions match `c441f518`. Seventeen window commands on 18 imported saves, and an undo and redo workload on 97 imported saves, give the same observations as another contest engine. The Phase I scorer gives main's result for all 44 sessions (26 pass).
+- **Limits.** Opening a menu is still several times slower than in other engines, because each key at a prompt runs the command again from its start. Linux and the judge's Node 25.6.0 are untested.
+
 ### 2026-12-31: Browser-safe `node:util` guard in Lua object-graph checkpointing
 
 Workspace JavaScript change to `js/lua/object-graph.js` on top of `0ff77e93`. No change to upstream C, ported game code, inherited contest patches, build flags, dependencies, game data, schemas, defaults, terminal handling, or frozen files.
@@ -9,7 +21,7 @@ Workspace JavaScript change to `js/lua/object-graph.js` on top of `0ff77e93`. No
 - **Behavioral effect.** Identical in Node (`util.types.isProxy` is still used on every call, zero runtime slowdown). In browsers without `node:util`, `copyObject`/`restoreObject` safely fall back to `Object.getOwnPropertyDescriptor`/`Object.defineProperty` on all objects so `Proxy` traps are still bypassed cleanly.
 - **Verification (macOS, Node 26.15.1).** Verified `scripts/check-phase2-guide.mjs`, `scripts/test-phase2-command-retry.mjs`, `phase2/run-example.mjs`, zero static non-relative imports in `phase2-adapter.mjs`'s static module closure, and zero frozen-file diffs. Untested live in a browser against the hosted Play page until the next deploy.
 
-### 2026-12-31: Faster level changes and turns (`wave5a-undo-cliff`, not on main)
+### 2026-12-31: Faster level changes and turns (`0ff77e93`)
 
 Workspace JavaScript changes to `phase2-adapter.mjs`, `js/nethack/save-lifecycle.js` and `js/nethack/native/mondata.js` on top of `c441f518`. No change to upstream C, ported game code under `js/ported/`, inherited contest patches, build flags, dependencies, game data, schemas, terminal handling or frozen files. No behavior is meant to change.
 
