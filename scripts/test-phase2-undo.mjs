@@ -124,6 +124,38 @@ for(const [layout,key] of [[0,ctrlZ],[-1,'\x19'],[1,ctrlZ]]){
     } finally { await session.close(); }
 }
 
+// Ctrl-P consumes the next key to restore this question, not later questions in the same move.
+{
+    const {segments:[{seed, datetime, nethackrc, moves}]} = JSON.parse(readFileSync(
+        new URL('../tests/recordings/native/wizard-bones-pair.session.json', import.meta.url)));
+    const {session} = await createSession({seed, datetime, tzOffset:0, nethackrc:nethackrc + 'OPTIONS=msg_window:single\n'});
+    const change = CVFS.prototype._changed, games = new Set();
+    CVFS.prototype._changed = function (...args) {
+        games.add(this);
+        return change.apply(this, args);
+    };
+    try {
+        const ready = play(session, moves.slice(0, moves.indexOf('ey ')));
+        const searched = session.step('s');
+        restored(session.step(ctrlZ), ready);
+        restored(play(session, '#redo\n'), searched);
+        restored(session.step(ctrlZ), ready);
+        const die = play(session, 'ey ');
+        assert.notDeepEqual(session.step('\x10').screen, die.screen);
+        restored(session.step('x'), die);
+        const bones = play(session, 'y ');
+        assert.match(bones.screen.cells[0].map(c => c.ch).join(''), /Save bones\?/);
+        const launched = games.size;
+        for (const key of 'xz#') restored(session.step(key), bones);
+        assert.equal(games.size, launched, 'rejected bones answers relaunched the game');
+        restored(session.step(ctrlZ), bones);
+        assert.equal(play(session, 'n  ').phase, 'terminal');
+    } finally {
+        CVFS.prototype._changed = change;
+        session.close();
+    }
+}
+
 // Dying removes the level files. Each disclosure answer still retries the
 // final command from its checkpoint instead of relaunching the game. The
 // score files written afterwards are persistent and end that checkpoint.
