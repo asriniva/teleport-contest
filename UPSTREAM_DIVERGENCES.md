@@ -1,5 +1,16 @@
 ## Active Phase II profile and validation
 
+### 2026-12-31: Faster choice of a free square (`wave5a-undo-cliff`, not on main)
+
+Workspace JavaScript change to `js/nethack/bindings/teleport.js` on top of `7371db59`. No change to upstream C, ported game code (`js/ported/teleport.js`), inherited contest patches, build flags, dependencies, game data, schemas, defaults, terminal handling or frozen files. No behavior is meant to change.
+
+- **Problem.** Placing a monster near an occupied square can list and shuffle most of the map, up to about 1,660 coordinates. Each coordinate was a generic record found by a text key, and each field access went through the type tables. Every call to a ported function also worked out its argument types again with regular expressions. Creating 20 newts in a crowded room took about 100 ms.
+- **Changes.** Coordinates are now a small class (`Coord`) that reads and writes its two 16-bit fields in the game's memory directly. The memory itself holds the same values as before. Other records are found by type and address, and argument types are worked out once per function.
+- **Effect on checks.** Reading or writing a coordinate no longer goes through the bounds check of the generic memory functions.
+- **Measured** (Apple silicon, Node 26.15.1, two alternating runs each, five rounds): one pass of the crowd Undo workload takes 1,586 to 1,596 ms instead of 2,195 to 2,231 ms, and its 95th percentile per key falls from 32.2 to 32.5 ms to 17.6 ms. deep30 and save do not change.
+- **Local verification** (macOS): the same 41 suites as in the entries below pass. Every observation equals `edc8bb2e` on the 46 long sessions (157.8 s in total, one run, so no change there), 84 generated startup, save and restore sessions and 40 module-menu sessions. Eight Undo workloads (deep30, crowd, base, quendor-create, counts, wizmix, qlong and save) give the same logs as `d1cea0ca`. The Phase I scorer gives the same result for each of its 44 sessions as `edc8bb2e` (26 pass in both).
+- **Limits.** Linux and the judge's Node are untested.
+
 ### 2026-12-31: Cheaper status line updates (`wave5a-undo-cliff`, not on main)
 
 Workspace JavaScript changes to the native bindings on top of `d1cea0ca`. No change to upstream C, ported game code, inherited contest patches, build flags, dependencies, game data, schemas, defaults, terminal handling or frozen files. No behavior is meant to change.
