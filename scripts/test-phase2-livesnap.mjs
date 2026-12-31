@@ -2733,17 +2733,22 @@ for (const [source,target] of [['level:72','level:1'],['level:1','level:72']]) {
     } finally { await session.close(); }
 }
 for (const done of [false, true]) {
-    // A Quendor floor is solved when its completion state says so, as #overview shows. Native
-    // sokosolved is set on arrival at any Sokoban-branch floor without boulder rules.
+    // A Quendor floor is solved when its completion state says so. The saved flag follows only when
+    // recalc_mapseen() next runs: at #overview or on leaving the floor, not when the puzzle is finished.
     const record = structuredClone(quendor);
     record.game.parts.global.extensions['ai.mazesofmenace.phase2.modules.v1'].moduleState.quendor.mirror_complete = done;
-    const {session} = await importLivesnap(record);
-    try {
-        await advance(session,'\x168\r\x169\r');
-        const overview = (await session.exportLivesnap()).game.parts.global.knowledge.levelOverview;
-        assert.equal(overview['level:72'].flags.sokobanSolved ?? false, done);
-        assert.equal(overview['level:71'].flags.sokobanSolved ?? false, false);
-    } finally { await session.close(); }
+    for (const [keys, refreshed] of [['', false], ['s', false], ['\x0f\x1b', true], ['\x168\r\x169\r', true]]) {
+        const {session} = await importLivesnap(record);
+        try {
+            await advance(session, keys);
+            const saved = await session.exportLivesnap(), overview = saved.game.parts.global.knowledge.levelOverview;
+            assert.equal(overview['level:72'].flags.sokobanSolved ?? false, done && refreshed);
+            assert.equal(overview['level:71']?.flags.sokobanSolved ?? false, false);
+            const again = await importLivesnap(saved);
+            try { assert.deepEqual((await again.session.exportLivesnap()).game.parts.global.knowledge.levelOverview, overview); }
+            finally { await again.session.close(); }
+        } finally { await session.close(); }
+    }
 }
 {
     const record = structuredClone(quendor);
