@@ -703,7 +703,7 @@ export function writeEntities(env, saved, levelPart) {
             const prizes = source.commandContext?.achievementTracking;
             if (id === prizes?.sokobanPrize || id === prizes?.minesPrize) obj.nomerge = 1;
             objects.set(id, obj);
-            if (row.placement.kind === 'deleted') deleted.push(id);
+            if (row.placement.kind === 'deleted') deleted.push(obj);
             if (row.placement.kind === 'free' && !suspended?.includes(id))
                 (env.looseObjects ??= []).push([obj, env.memory.live.get(obj.address)]);
         }
@@ -727,7 +727,11 @@ export function writeEntities(env, saved, levelPart) {
         obj.nobj = next;
         if (field) obj.v[field] = parent;
     });
-    if (deleted.length) globals.go.objs_deleted = chainObjects(deleted);
+    // Link these by node: a merge can leave a deleted object with the ID of the stack it joined.
+    globals.go.objs_deleted = deleted.reduceRight((next, obj) => {
+        obj.nobj = next;
+        return obj;
+    }, 0);
     if (suspended) globals.gg.gmst_invent = chainObjects(suspended);
     globals.gi.invent = chainObjects(hero.inventory);
     level.objlist = chainObjects(levelPart.ordering.floorObjects);

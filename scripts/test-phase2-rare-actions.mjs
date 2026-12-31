@@ -75,5 +75,13 @@ try {
     const rocks = Object.values(parts[manifest.currentLevel].entities.objects).filter(o => o.type === 'rock');
     assert.equal(rocks.length, 1);
     assert.equal(rocks[0].unmodeledState, undefined);
+
+    // Stacks that merge can leave a deleted object with the ID of the live one. Play frees the deleted object.
+    const save = await statue.exportLivesnap(), { position, ...rock } = rocks[0];
+    save.game.parts.global.entities.objects[rock.id] = { ...rock, placement: { kind: 'deleted' } };
+    const { session: merged } = await importLivesnap(save);
+    try {
+        for (const key of 'ss:') assert.deepEqual(await merged.step(key), await statue.step(key));
+    } finally { await merged.close(); }
 } finally { await statue.close(); }
 console.log('Rare actions passed: ' + (cases.length + 2));

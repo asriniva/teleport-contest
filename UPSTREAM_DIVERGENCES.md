@@ -1,5 +1,12 @@
 ## Active Phase II profile and validation
 
+### 2026-12-31: Import a deleted object that shares its ID with a live one (`wave5b-livesnap-161`, not on main)
+Workspace JavaScript change on top of `84188712`, in `js/nethack/livesnap-entities.js` (`writeEntities`) only. No change to upstream C, inherited contest patches, build flags, dependencies, schemas, terminal handling or frozen files.
+- **Change.** The list of deleted objects (`go.objs_deleted`) is now linked from the restored nodes, not looked up by ID.
+- **Reason.** When a monster picks up or drops part of a stack, C's `obfree` can give the surviving stack the ID of the merged object, which waits on `objs_deleted` until the next turn. vtjeng and jon-bell save both: the live stack in the level part and the deleted object in the global part. The lookup found the live stack twice, so it ended up on the deleted list, and the first turn after import stopped with `dobjsfree: obj where=1, not OBJ_DELETED`.
+- **Behavioral effect.** Such a save now loads and plays on. Our own export still leaves the deleted object out, as lockwo's does. It is freed at the next turn and nothing refers to it.
+- **Verification** (macOS, Node 26.15.1): `scripts/test-phase2-rare-actions.mjs` imports a save with such a pair and fails with the panic without the change. Three recorded sessions with such saves, imported from vtjeng and jon-bell, then match for 60 keys. In the wider run before the change, 1,162 imports in both directions between ours, vtjeng and jon-bell over fuzz sessions differed only there (2 imports of one save).
+
 ### 2026-12-31: Missing "is killed!" message and a leftover field on rocks (`wave5b-livesnap-161`, not on main)
 Workspace JavaScript changes on top of `c5f36c31`. No change to upstream C, inherited contest patches, build flags, dependencies, schemas, terminal handling or frozen files. Both restore reference behavior.
 - **Kill message** (`js/nethack/monster-lifecycle.js`). C's `monkilled(mdef, "", how)` prints "The X is killed!" because the empty string is not NULL. The binding passed a JavaScript `""`, which tests as false, so the message was missing when a mind flayer's blast killed a monster in view. Later prompts then came out of step. The two entry points now turn any text into a C string address. `js/ported/monmove.js`, `mthrowu` and `steed` all reach this entry. The gas cloud fix from the entry below moved here from `js/nethack/region-services.js`.
