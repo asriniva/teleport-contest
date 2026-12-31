@@ -238,6 +238,50 @@ await checkBuilderHistory(true);
     state.lua_settop(0);
 }
 
+// Terrain operations outside a room skip Lua. Inside a room they still use it.
+{
+    async function build(insideRoom) {
+        const probe = structuredClone(config);
+        probe.jsModules[0].files[entry] = `export function install() {}
+            export const levels = {oracle: async api => {
+                const {des, selection} = api, rows = Array(21).fill(' '.repeat(76));
+                rows[3] = ' '.repeat(8) + '-'.repeat(40) + ' '.repeat(28);
+                await des.level_init({style:'solidfill', fg:' '});
+                await des.level_flags('noflip');
+                await des.map({x:1, y:0, map:rows.join('\\n')});
+                const inRoom = ${insideRoom}, area = (x1, y1, x2, y2) => inRoom
+                    ? selection.area(x1, y1, x2, y2) : selection.area(x1 + 9, y1 + 5, x2 + 9, y2 + 5);
+                const paint = async () => {
+                    for (const [i, symbol] of [...'.-|#}TFLZIAC PWH{\\\\'].entries())
+                        await des.terrain(inRoom ? i : i + 9, inRoom ? 1 : 6, symbol);
+                    await des.region(area(3, 3, 7, 4), 'unlit');
+                    await des.region(area(5, 3, 5, 3), 'lit');
+                    await des.region(area(6, 0, 12, 2), 'unlit');
+                    await des.non_diggable(area(0, 1, 4, 1));
+                    await des.non_passwall(area(3, 0, 9, 2));
+                };
+                await des.region({region:[9, 5, 39, 14], lit:1, arrival_room:true,
+                    contents:async () => { if (inRoom) await paint(); }});
+                if (!inRoom) await paint();
+                await des.stair('up', 12, 12);
+                await des.stair('down', 15, 12);
+            }};`;
+        const {session, observation} = await createSession(probe);
+        try {
+            let view = observation;
+            const settle = async () => { while (view.phase === 'prompt') view = await session.step(' '); };
+            await settle();
+            const start = (await session.exportLivesnap()).game;
+            const oracle = Object.values(start.parts.global.dungeon.specialLevels).find(row => row.key === 'oracle');
+            for (const key of '\x16' + oracle.level.slice(6) + '\n') view = await session.step(key);
+            await settle();
+            const {parts, manifest} = (await session.exportLivesnap()).game;
+            return {level:parts[manifest.currentLevel], screen:view.screen};
+        } finally { await session.close(); }
+    }
+    assert.deepEqual(await build(false), await build(true));
+}
+
 // Level operations are not interned, so a long construction history keeps every Undo checkpoint.
 {
     const probe = structuredClone(config);

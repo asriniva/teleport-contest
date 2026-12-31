@@ -1,5 +1,16 @@
 ## Active Phase II profile and validation
 
+### 2026-12-31: Faster level building for extension modules (`wave5a-undo-cliff`, not on main)
+
+Workspace JavaScript change to `js/nethack/extension-build.js` on top of `4391a5db`. No change to upstream C, ported game code under `js/ported/`, inherited contest patches, build flags, dependencies, game data, schemas, defaults, terminal handling or frozen files. No behavior is meant to change.
+
+- **Problem.** A module's level builder makes one Lua call per `api.des.*` operation, well over a thousand for some Quendor levels. The level is also built twice: builders are asynchronous, so the command runs once to learn the operations and again to apply them. That second pass is still there.
+- **Direct operations.** `applyDirect` handles four forms without Lua: `selection.area(x1, y1, x2, y2)`, `des.terrain(x, y, symbol)`, `des.region(area, 'lit' | 'unlit')` and `des.non_diggable`/`des.non_passwall` with an area or no argument. It changes the same level squares as `sel_set_ter`, `lspo_region`, `sel_set_lit` and `sel_set_wall_property`. Doors, ice, clouds, air, operations inside a room, coordinates off the map and every other form still go through Lua. The same path serves modules that change terrain during play.
+- **Measured** (Apple silicon, Node 26.15.1, eight short rounds, 95th percentile per key): Quendor level changes fall from about 62 to 48 ms, 70 to 55 and 82 to 61 in three workloads, and returning to a level from 112 to 58. Base level changes show no clear difference.
+- **Test.** `scripts/test-phase2-builder.mjs` builds one level twice, with the operations outside a room (direct) and inside one (Lua), and compares the exported level and the screen. Nine deliberate mistakes in the direct path, tried one at a time, each made it fail.
+- **Local verification** (macOS): the results below are for this change together with a faster map-loading loop that is a separate commit. 41 repository suites pass. Observations match `4391a5db` in 27 short undo workloads, and observation hashes match it in five longer ones (crowd, counts, wizmix, quendor-create, base) and earlier builds in three (deep30, save, qlong). Screens, random draws and turns match earlier builds on 170 sessions, and all 7,937 `exportLivesnap()` results in 152 sessions match `c441f518`. The Phase I scorer gives main's result for all 44 sessions (26 pass).
+- **Limits.** Quendor level creation is still several times slower than in other engines. Direct operations allocate less scratch memory, so later heap addresses can differ from the Lua path. Linux and the judge's Node 25.6.0 are untested.
+
 ### 2026-12-31: Watchmen and the edge of the map (`wave5b-livesnap-161`, not on main)
 Fixes a workspace JavaScript defect on top of `e872b111`; the result matches upstream C. No change to upstream C, `js/ported/`, inherited contest patches, build flags, dependencies, schemas, defaults, terminal handling or frozen files.
 - **Problem.** On Minetown maps whose town is an irregular room, a peaceful watchman checks whether the square the hero faces is in town. With the hero in the last column or top row, that square is outside the map. C reads the neighbouring memory and answers no. The array view in `js/nethack/level-contents.js` threw an exception, which ended the session. A hero polymorphed into a xorn can walk there.
