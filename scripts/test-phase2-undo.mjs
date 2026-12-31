@@ -124,6 +124,47 @@ for(const [layout,key] of [[0,ctrlZ],[-1,'\x19'],[1,ctrlZ]]){
     } finally { await session.close(); }
 }
 
+// A key typed before the first command rewinds startup instead of relaunching the game,
+// both for a new hero and for a restored save.
+{
+    const change = CVFS.prototype._changed, games = new Set(), files = new Map();
+    CVFS.prototype._changed = function (...args) {
+        games.add(this);
+        return change.apply(this, args);
+    };
+    const storage = {getItem:key => files.get(key) ?? null, setItem:(key, value) => files.set(key, String(value)),
+        removeItem:key => files.delete(key)};
+    const top = o => o.screen.cells.slice(0, 24).map(row => row.map(c => c.ch).join('')).join('\n');
+    const launch = async () => {
+        const game = await createSession({seed:4242, datetime:'20260115120000', tzOffset:0,
+            nethackrc:'OPTIONS=name:Ann,role:Wizard,playmode:debug,mods:none\n'}, {storage});
+        games.clear();
+        return game;
+    };
+    try {
+        let {session, observation:o} = await launch();
+        for (const [question, keys] of [[/Shall I pick/, 'xy'], [/Is this ok/, 'x#y'], [/Book of/, 'x '],
+            [/welcome to NetHack/, 'x '], [/Do you want a tutorial/, 'x n']]) {
+            assert.match(top(o), question);
+            o = play(session, keys);
+        }
+        assert.equal(o.phase, 'command');
+        assert.equal(games.size, 1, 'a startup key relaunched the game');
+        assert.equal(play(session, 'Sy ').phase, 'terminal');
+        session.close();
+
+        ({session, observation:o} = await launch());
+        assert.match(top(o), /welcome back/);
+        assert.match(top(play(session, 'x ')), /keep the save file/);
+        assert.equal(play(session, 'x#3').phase, 'prompt');
+        o = session.step('n');
+        assert.equal(o.phase, 'command');
+        assert.equal(games.size, 1, 'a key typed after restoring relaunched the game');
+        assert.match(top(session.step('i')), /Weapons/);
+        session.close();
+    } finally { CVFS.prototype._changed = change; }
+}
+
 // Ctrl-P consumes the next key to restore this question, not later questions in the same move.
 {
     const {segments:[{seed, datetime, nethackrc, moves}]} = JSON.parse(readFileSync(

@@ -74,6 +74,11 @@ createSession(config, {storage})            importLivesnap(record, config, {stor
   (`stepFromBoundary`). `previewInput` uses `PromptQueue` to predict answers
   to `--More--`, menus and disclosure questions. If the key matches a queued
   answer, `answerQueuedPrompt` consumes it instead.
+- Before the first command there is no command to rewind to. `playGame` in
+  `js/ported/unixmain.js`, `newgame` and `dorecover` call
+  `C.startup.reach(stage)` before their first question or message. It unwinds
+  the game once so that `startupCheckpoint` can hold that point. Each later
+  startup key rewinds there and `resumeStartup` skips the finished part.
 - `observe()` builds `{phase, turn, screen, rng, animationFrames}`.
   `screen` comes from the shadow terminal frame (`decodeFrame` in
   `js/phase2-observation.js`). `rng` is the list `env.rngCalls`. The PRNG

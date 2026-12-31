@@ -112,6 +112,19 @@ assert.equal(env.globals.iflags.in_lua,1,'opening pager follows the first themed
     assert.ok(memory.available.every(r=>r.address+r.capacity<=base || r.address>=base+capacity),
         'Undo must keep the command literal arena allocated');
 }
+// A module can fill its own tables after the checkpoint. It never fills them again, so a rewind must keep them.
+{
+    const copy=launch(()=>32).program, {environment:fresh}=copy;
+    restoreLivesnap(copy,validateLivesnap(record),record);
+    const at=fresh.requireGlobal('weapon.kebabable'), table=()=>[...fresh.memory.HEAPU8.slice(at,at+6)];
+    const restore=captureCommand(copy);
+    assert.deepEqual(table(),[0,0,0,0,0,0]);
+    fresh.resolve('weapon_hit_bonus')(0);
+    const filled=table();
+    assert.ok(filled[0]);
+    assert.ok(restore());
+    assert.deepEqual(table(),filled);
+}
 // Checkpoint spans may start at zero or use subarrays of older pages.
 {
     const {memory}=env, buffer=globalThis.Buffer;
