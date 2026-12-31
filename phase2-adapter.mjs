@@ -150,8 +150,7 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
     let editorFrames, cachedEditor, insideEditor = false;
 
     let resumeAfterPrompts, allowPreview = true;
-    const promptQueue = new PromptQueue(() => activeEnv().invoke('tty_nhbell'),
-        () => inputTape.includes('\x10', history.current?.end));
+    const promptQueue = new PromptQueue(() => activeEnv().invoke('tty_nhbell'));
     const {prompts} = promptQueue;
 
     const journal = new ExtensionJournal();
@@ -268,8 +267,9 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         }
         // A shared runtime can rewind the pending command on the same
         // native checkpoint after its callback table has been replaced.
-        // At the tip a no-op history command can also leave private module state ahead of the game.
-        const prefix = (scope === redo?.scope || (isNew && !redo && history.current && history.atTip))
+        // A no-op history command, or undoing moves that called no module, leaves
+        // no redo journal but can still leave private module state ahead of the game.
+        const prefix = (scope === redo?.scope || (isNew && !redo && history.current))
             && !scope.dynamicRegistration && latestCheckpoint && activeEnv() === env
             && latestCheckpoint.offset === history.current.end && selection && journal.replayablePrefix(index);
         if (!prefix) {
@@ -460,7 +460,10 @@ async function openSession(config, { storage } = {}, checkpoint, saved) {
         editorFrames = undefined;
         if (storage) files ??= snapshotFiles();
         if (page) env.pendingTextPage = page;
-        inputTape += promptQueue.add({ ...readView(game.program, 'prompt'), files, wait, choices:env.promptAnswer, read:boundary,
+        // After Ctrl-P the next key may restore the question instead of answering it.
+        const answer = env.promptAnswer;
+        const choices = answer && !inputTape.includes('\x10', answer.start) ? answer.choices : undefined;
+        inputTape += promptQueue.add({ ...readView(game.program, 'prompt'), files, wait, choices, read:boundary,
             gameover:!!env.globals.program_state.gameover }, isInventory, inputTape[point?.end] ?? '', extended);
         phase = 'terminal';
     }

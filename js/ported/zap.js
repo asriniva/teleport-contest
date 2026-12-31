@@ -5514,7 +5514,7 @@ export function zap_over_floor(x, y, type, shopdamage, ignoremon, exploding_wand
             zapDoorMessage(x, y, "absorbed", () => {
                 if (!see_it) C.You_feel(C.literal("vibrations."), "");
                 else if (exploding_wand_typ) C.pline_The(C.literal("door remains intact."), "");
-                else C.pline_The(C.literal("door absorbs %s %s!"), yourzap ? C.literal("your") : C.literal("the"), zapverb, "pp");
+                else C.pline_The(C.literal("door absorbs %s %s!"), ((yourzap) ? C.literal("your") : C.literal("the")), zapverb, "pp");
             });
             break;
                 }
