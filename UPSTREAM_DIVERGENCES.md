@@ -11,6 +11,12 @@ Workspace JavaScript changes to `js/nethack/bindings/insight.js`, `js/nethack/bi
 - **Measured** (Apple silicon, Node 26.15.1, medians of 25 on one imported save, against `0ff77e93`): opening the character sheet falls from about 7.3 to 1.8 ms and turning its page from 8.4 to 2.6 ms. The vanquished list falls from 2.8 to 1.1 ms, conduct from 2.2 to 1.0, help from 1.3 to 0.7, the command list from 3.4 to 2.1, options from 3.2 to 2.2 and the inventory from 1.7 to 1.3. The discoveries list and `#version` are unchanged.
 - **Local verification** (macOS): 41 repository suites pass. Screens, random draws and turns match `0ff77e93` on 170 sessions, and eight Undo workloads give the same observation hashes. All 7,937 `exportLivesnap()` results in 152 sessions match `c441f518`. Seventeen window commands on 18 imported saves, and an undo and redo workload on 97 imported saves, give the same observations as another contest engine. The Phase I scorer gives main's result for all 44 sessions (26 pass).
 - **Limits.** Opening a menu is still several times slower than in other engines, because each key at a prompt runs the command again from its start. Linux and the judge's Node 25.6.0 are untested.
+### 2026-12-31: Trees on forest levels (`wave5b-livesnap-161`, not on main)
+Fixes a workspace JavaScript defect on top of `c441f518`; the result matches upstream C. No change to upstream C, `js/ported/`, inherited contest patches, build flags, dependencies, schemas, defaults, terminal handling or frozen files.
+- **Problem.** Levels with the `arboreal` flag, such as the Ranger quest home, store trees as solid stone, and C's `IS_TREE` macro accepts both. The copies in `js/nethack/bindings/dokick.js` and `spell.js` accepted only `TREE`. Kicking a tree there treated it as rock: no fruit, bees or buzzing, and different random rolls from then on. The protection spell would have said "stone" instead of "vegetation" for a hero inside a tree.
+- **Change.** Both copies now also check the level flag. Every other copy already did.
+- **Evidence.** A 1,183-key session with undo that differed from all three reference engines at the kick now matches all three on every screen, random roll and frame. A script compared the bindings' other hand-written macros with the C headers and found no other missing condition; it reads names, not meaning.
+- **Test.** `scripts/test-phase2-rare-actions.mjs` kicks a stone tree on the Ranger quest home, and fails without the fix. The spell message has no test. Linux and the judge's Node are untested.
 
 ### 2026-12-31: Browser-safe `node:util` guard in Lua object-graph checkpointing
 
@@ -55,7 +61,7 @@ Workspace JavaScript changes to the native bindings on top of `d1cea0ca`. No cha
 
 ### 2026-12-31: Sessions skip the crash-recovery state file (`wave5a-undo-cliff`, retired)
 
-**Retired.** This is `d1cea0ca`. `c441f518` reverted it because exported games could have the wrong message history after a level change. The entry above, "Faster level changes and turns", replaces it. The text below describes the retired version, and its checks did not compare exported games.
+**Retired.** This is `d1cea0ca`. `c441f518` reverted it because exported games could have the wrong message history after a level change. The entry above, "Faster level changes and turns", replaces it. The text below describes the retired version, and its checks did not compare exported games. `scripts/test-phase2-livesnap-private.mjs` now checks the exported message history after a level change, and fails with this version.
 
 Workspace JavaScript change on top of `e865f4f1`. No change to upstream C, inherited contest patches, build flags, dependencies, game data, schemas, defaults, terminal handling or frozen files.
 
