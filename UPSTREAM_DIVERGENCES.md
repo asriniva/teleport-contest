@@ -1,5 +1,17 @@
 ## Active Phase II profile and validation
 
+### 2026-12-31: Save without replaying the game (`wave5a-undo-cliff`, not on main)
+
+Workspace JavaScript changes on top of `341ebe83`. No change to upstream C, inherited contest patches, build flags, dependencies, game data, schemas, defaults, terminal handling or frozen files.
+
+- **Problem.** NetHack writes raw memory addresses into a native save. After any rewind (most prompts need one) the adapter replayed the whole game from launch before it saved, only so that those addresses matched a game that never rewound. That was about a fifth of one long session.
+- **Change** (`phase2-adapter.mjs`, `js/nethack/{extension-save,undo-files,files}.js`). The replay and the tracking that asked for it are removed. `captureSavedExtensions` no longer has a hook that runs first, and the file wrapper no longer reports when a save is being compressed. Bones files follow the same path.
+- **Behavioral effect.** A native save or bones file written after a rewind can hold different memory addresses from one written by a game that never rewound. This withdraws the earlier guarantee that they are byte-identical, including the **Saves** item in the startup entry below. Restoring does not use the old addresses.
+- **Evidence.** 24 generated save-and-restore games and 14 long sessions were played with and without the replay, giving 48 pairs of save files (4.9 MB uncompressed). They have equal lengths, 10 pairs are identical, and all 3,554 differing places are 8-byte values that look like heap addresses in both files. No bones file was compared this way.
+- **Measured** (Apple silicon, Node 26.15.1, one run each): 46 long recorded sessions take 162.3 s, against 187.0 s before this change and 297.5 s on `edc8bb2e`. Peak RSS was 676 MiB; runs before this change gave 621 to 658 MiB.
+- **Local verification** (macOS). The same 41 local suites as in the entry below pass. Every observation equals `edc8bb2e` on the 46 long sessions, 84 generated startup, save and restore sessions and 40 sessions that toggle modules in the startup menu.
+- **Limits.** Linux and the judge's Node are untested.
+
 ### 2026-12-31: Guide sync with the Phase II diff (`wave6b-readability-guide-sync`, not on main)
 
 - Location: `js/PHASE2.md`, `js/nethack/README.md`, `js/ported/README.md`,
