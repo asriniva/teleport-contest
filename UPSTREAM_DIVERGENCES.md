@@ -1,5 +1,15 @@
 ## Active Phase II profile and validation
 
+### 2026-12-31: Cheaper status line updates (`wave5a-undo-cliff`, not on main)
+
+Workspace JavaScript changes to the native bindings on top of `d1cea0ca`. No change to upstream C, ported game code, inherited contest patches, build flags, dependencies, game data, schemas, defaults, terminal handling or frozen files. No behavior is meant to change.
+
+- **Problem.** Every hit on the hero redraws the status line, so a turn of heavy fighting redraws it 12 to 24 times. Reading a global structure such as `u` or `gb` asked two proxies for its fixed address each time, and arrays inside a record were looked up again on every read. The end-of-game module also rebuilt its whole environment on each call, and every hit calls it.
+- **Changes.** `js/nethack/bindings/botl.js` passes the native memory arena to `installDescriptorGlobals`, which then keeps each global structure's view; it also reuses its service wrappers and character-row descriptors. `js/nethack/native/descriptor-views.js` keeps the view of a record or array embedded in another record, because it cannot move within its owner. `js/nethack/bindings/end.js` keeps one environment per game (`endEnvironment`); its records and globals are still read from memory on each access.
+- **Measured** (Apple silicon, Node 26.15.1, two alternating runs each, five rounds): one pass of the wizmix Undo workload takes 626 to 636 ms instead of 738 ms, and its 95th percentile per key falls from 7.5 to 7.7 ms to 6.2 ms. Other workloads change little.
+- **Local verification** (macOS): the same 41 suites as in the entries below pass. Every observation equals `edc8bb2e` on the 46 long sessions (157.5 s in total, one run), 84 generated startup, save and restore sessions and 40 module-menu sessions. Eight Undo workloads (deep30, crowd, base, quendor-create, counts, wizmix, qlong and save) give the same logs as `d1cea0ca`. The Phase I scorer gives the same result for each of its 44 sessions as `edc8bb2e` (26 pass in both).
+- **Limits.** wizmix is still several times slower than other engines on this measure. Linux and the judge's Node are untested.
+
 ### 2026-12-31: Sessions skip the crash-recovery state file (`wave5a-undo-cliff`, not on main)
 
 Workspace JavaScript change on top of `e865f4f1`. No change to upstream C, inherited contest patches, build flags, dependencies, game data, schemas, defaults, terminal handling or frozen files.
